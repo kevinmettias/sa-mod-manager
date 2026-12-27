@@ -10,6 +10,9 @@ use super::{
     ExternalPluginSpec, LoadedPackage, PackageOutcome, PackageSet, dependency_ids,
     platform_packages, same_plugin,
 };
+use crate::capabilities::installs::{
+    ambiguous_root_error, claiming_games, matching_installs, package_matched_install,
+};
 use crate::capabilities::plugin_operations::{OperationOwner, PluginOperation};
 use crate::prelude::*;
 
@@ -59,7 +62,7 @@ impl PackageSet
             .filter(|(id, package)| {
                 return !belongs_to_a_game(package)
                     || self.resolved(id).is_some_and(|resolved| {
-                        return crate::game::package_matched_install(&resolved, root).is_some();
+                        return package_matched_install(&resolved, root).is_some();
                     });
             })
             .map(|(id, _)| return id.to_string())
@@ -258,9 +261,12 @@ fn game_plugin(
     operation: PluginOperation,
 ) -> Result<Option<ExternalPluginSpec>, AppError>
 {
-    let context = crate::game::GameContext::resolve(root);
-    context.ensure_unambiguous()?;
-    if let Some(plugin) = context.plugin_for_operation(operation)
+    let matched = matching_installs(root, packages);
+    if matched.len() > 1
+    {
+        return Err(ambiguous_root_error(root, &claiming_games(&matched)));
+    }
+    if let Some(plugin) = matched.first().and_then(|(package, _)| return declared_plugin(package, operation))
     {
         return Ok(Some(plugin.clone()));
     }
@@ -309,8 +315,7 @@ fn declared_plugin(
 /// file (loader names), but it names no game executable there.
 pub(super) fn belongs_to_a_game(package: &LoadedPackage) -> bool
 {
-    return package.is_compiled_adapter()
-        || package.metadata.is_some()
+    return package.metadata.is_some()
         || package
             .discovery
             .as_ref()

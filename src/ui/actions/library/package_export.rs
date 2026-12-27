@@ -37,9 +37,9 @@ impl SanAndreasModUi
 impl SanAndreasModUi
 {
 
-    /// Build an OpenIV package scaffold for a GTA IV mod (the CLI's
-    /// `oiv export`). The manager never edits the RPF itself: the user applies
-    /// the package in OpenIV.
+    /// Build an OpenIV package scaffold for a mod (the CLI's `oiv export`).
+    /// The manager never edits the archive itself: the user applies the
+    /// package in OpenIV.
     pub(in crate::ui) fn export_oiv_from_ui(&mut self)
     {
         let mod_id = self.inputs.oiv.mod_id.trim().to_string();
@@ -51,7 +51,7 @@ impl SanAndreasModUi
         let mut archive = self.inputs.oiv.archive.trim().to_string();
         let destination = self.inputs.oiv.destination.trim().to_string();
         let game_root = self.game_root();
-        // Accept an absolute .rpf path under the install; the package assembly
+        // Accept an absolute archive path under the install; the package assembly
         // needs the archive relative to the game root.
         let typed = PathBuf::from(&archive);
         if typed.is_absolute()

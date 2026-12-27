@@ -2,7 +2,7 @@
 //! `categories.toml`, read through package loading.
 
 use crate::capabilities::package_store::{
-    ContentCategoryRule, HOST_CONTRACT, PackageOutcome, PackageRoots, load_packages,
+    ContentCategoryRule, PACKAGE_CONTRACT, PackageOutcome, PackageRoots, load_packages,
 };
 use crate::model::{
     CompanionFiles, ContentViewer, RuntimeCapability, ViewerBadge, ViewerColumn, ViewerColumnKind,
@@ -23,7 +23,7 @@ fn load(name: &str, text: &str) -> Result<Vec<ContentCategoryRule>, String>
     fs::write(
         directory.join("package.toml"),
         format!(
-            "id = \"{PACKAGE}\"\nversion = \"1.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{PACKAGE}\"\ncapabilities = [\"content-categories\"]\n"
+            "id = \"{PACKAGE}\"\nversion = \"1.0.0\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{PACKAGE}\"\ncapabilities = [\"content-categories\"]\n"
         ),
     )
     .fixture("write the manifest");

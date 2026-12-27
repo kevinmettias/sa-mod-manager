@@ -1,8 +1,13 @@
-//! What GTA IV's own files say about its map: the pause-map image and the
-//! marker positions its scripts create.
+//! What GTA IV's own files say about its map: the pause-map image, the names of
+//! the neighbourhoods and the marker positions its scripts create.
 
 pub mod activities;
+#[cfg(test)]
+#[allow(clippy::arithmetic_side_effects)]
+mod area_tests;
+pub mod areas;
 pub mod characters;
+mod game_text;
 mod item_places;
 pub mod odd_jobs;
 mod pause_map;

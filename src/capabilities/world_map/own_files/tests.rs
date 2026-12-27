@@ -82,6 +82,19 @@ fn own_places_can_name_their_items()
 }
 
 #[test]
+fn own_areas_name_the_districts_of_a_game_that_gives_none()
+{
+    let (root, layout) = applied(
+        "areas",
+        "[[area]]\nname = \"Harbour\"\noutline = [[0.0, 0.0], [4.0, 0.0], [0.0, 4.0]]\n",
+    );
+    let harbour = NamedArea { name: "Harbour".to_string(), outline: vec![[0.0, 0.0], [4.0, 0.0], [0.0, 4.0]] };
+    assert_eq!(layout.areas, Some(AreaSource::Own(vec![harbour])));
+    assert!(!layout.notes.is_empty(), "areas are no markers, so the reason for none stays");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn an_own_picture_replaces_the_games_and_drops_its_pixel_pairs()
 {
     let root = game_with(
@@ -142,6 +155,7 @@ fn an_own_map_file_that_cannot_be_used_changes_nothing_and_says_why()
         ("neither", "[[layer]]\ncategory = \"a\"\n", "either `positions` or `places`"),
         ("both", "[[layer]]\ncategory = \"a\"\npositions = []\nplaces = {}\n", "either `positions` or `places`"),
         ("number", "[[layer]]\ncategory = \"a\"\npositions = [[nan, 1.0]]\n", "no number"),
+        ("outline", "[[area]]\nname = \"Harbour\"\noutline = [[0.0, 0.0], [1.0, 0.0]]\n", "3 corners"),
         ("twice", "[[layer]]\ncategory = \"a\"\npositions = []\n[[layer]]\ncategory = \"a\"\npositions = []\n", "twice"),
     ]
     {

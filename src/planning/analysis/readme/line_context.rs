@@ -1,6 +1,6 @@
 //! Each readme line with its paragraph, section and wrapped continuation, and the context text built from them.
 
-use super::{normalize_readme_line, is_readme_section_heading, opened_archive_destination, navigated_folder_destination, DESTINATION_MARKERS};
+use super::{InstallRootWords, normalize_readme_line, is_readme_section_heading, opened_archive_destination, navigated_folder_destination, DESTINATION_MARKERS};
 
 pub(in crate::planning::analysis) struct ReadmeLineContext
 {
@@ -169,8 +169,7 @@ pub(in crate::planning::analysis) fn has_readme_line_paragraph_text(line: &str) 
 pub(in crate::planning::analysis) struct ReadmeLineInputs<'a>
 {
     pub(in crate::planning::analysis) source_candidates: &'a [String],
-    /// Readme-usable names for the game's install folder ("gta san andreas").
-    pub(in crate::planning::analysis) game_root_aliases: &'a [String],
+    pub(in crate::planning::analysis) root_words: &'a InstallRootWords,
     pub(in crate::planning::analysis) game_context: &'a crate::game::GameContext,
 }
 

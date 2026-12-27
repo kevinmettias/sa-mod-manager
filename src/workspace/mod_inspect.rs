@@ -143,13 +143,14 @@ pub(crate) fn inspect_imported_mod(
         return Ok(None);
     };
     let mut item = mods.remove(found);
-    enrich_step_targets(&mut item);
+    enrich_step_targets(&mut item, &crate::game::GameContext::resolve(game_root));
     return Ok(Some(item));
 }
 
-/// Read each OpenIV payload's manifest so `mod info` can show what the step
-/// writes; a failed read is named instead of silently dropping targets.
-fn enrich_step_targets(item: &mut ImportedMod)
+/// Read the manifest of each installer package among the steps so `mod info`
+/// can show what the step writes; a failed read is named instead of silently
+/// dropping targets.
+fn enrich_step_targets(item: &mut ImportedMod, context: &crate::game::GameContext)
 {
     let Some(source_root) = item.source_root.as_ref() else {
         return;
@@ -159,7 +160,7 @@ fn enrich_step_targets(item: &mut ImportedMod)
     {
         // Removal and save steps do not compete for a game file.
         let excluded_step = payload.tool == "uninstall" || payload.tool == "game saves";
-        if excluded_step || !is_openiv_manual_step(payload)
+        if excluded_step || !context.is_installer_package_path(&payload.path)
         {
             continue;
         }
@@ -181,11 +182,6 @@ fn enrich_step_targets(item: &mut ImportedMod)
     }
 }
 
-/// Whether a manual step is an OpenIV package whose manifest can be read.
-fn is_openiv_manual_step(payload: &ManualPayload) -> bool
-{
-    return payload.path.to_ascii_lowercase().ends_with(".oiv");
-}
 
 #[cfg(test)]
 mod tests
@@ -251,6 +247,7 @@ mod tests
         .fixture("write fixture");
         fs::create_dir_all(&mod_dir).fixture("create fixture");
         fs::create_dir_all(state.join("profiles")).fixture("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").fixture("write fixture");
         let config = serde_json::json!({
             "version": 1,
             "id": "probe",

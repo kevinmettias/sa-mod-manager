@@ -9,6 +9,7 @@ mod snapshot_retention;
 mod run_snapshot;
 mod journal_observation;
 mod plugin;
+mod set_history;
 mod default_save;
 
 pub(crate) use self::policy::{SavePolicyOverrides, resolve_save_policy, set_profile_save_policy};
@@ -24,6 +25,7 @@ pub(crate) use self::snapshot_retention::prune_save_snapshots;
 pub(crate) use self::run_snapshot::RunSnapshot;
 use self::snapshot_retention::{prune_snapshots, snapshot_recency};
 pub(crate) use self::journal_observation::observe_saves_for_journal;
+pub(crate) use self::set_history::{SetHistory, SetRevisionSaves, profile_set_history};
 pub(crate) use self::default_save::{DefaultSave, DefaultSaveOrigin, resolve_default_save, resolve_profile_default_save};
 
 #[cfg(test)]

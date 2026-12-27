@@ -4,6 +4,7 @@
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use super::applies::AppliesWhen;
+use super::mark_schema::{MarkRule, MarkSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
 
@@ -58,6 +59,23 @@ pub(crate) struct ProgressCategory
     pub optional: BTreeSet<usize>,
     /// The saves the category is for, when several games share the format.
     pub when: Option<AppliesWhen>,
+    /// How its items are marked in the save.
+    pub(super) mark: MarkRule,
+    /// The items, by index, that are marked in a way of their own.
+    pub(super) item_marks: BTreeMap<usize, MarkRule>,
+}
+
+impl ProgressCategory
+{
+    pub(super) fn mark_rule(&self, index: usize) -> &MarkRule
+    {
+        return self.item_marks.get(&index).unwrap_or(&self.mark);
+    }
+
+    pub(super) fn mark_rules(&self) -> impl Iterator<Item = &MarkRule>
+    {
+        return std::iter::once(&self.mark).chain(self.item_marks.values());
+    }
 }
 
 /// The validated progress data for one package.
@@ -68,6 +86,8 @@ pub(crate) struct ProgressLayout
     pub game_percent_total_field: Option<String>,
     pub game_percent_extract: Option<GamePercentExtract>,
     pub categories: Vec<ProgressCategory>,
+    /// What an item marked done does not bring with it, for the user to read.
+    pub mark_note: Option<String>,
     /// Every declared completion figure. The three fields above hold the first
     /// one until [`ProgressLayout::for_save`] picks the save's own.
     pub(super) game_percents: Vec<GamePercent>,
@@ -85,6 +105,7 @@ struct ProgressFile
 {
     /// One table, or an array of tables whose `when` tells them apart.
     game_percent: Option<toml::Value>,
+    mark_note: Option<String>,
     #[serde(default, rename = "category")]
     categories: Vec<CategorySchema>,
 }
@@ -116,6 +137,7 @@ struct CategorySchema
     counts_toward_game_percent: bool,
     companion: Option<String>,
     when: Option<AppliesWhen>,
+    mark: Option<MarkSchema>,
 }
 
 /// One item listed by hand, with its own state when the category's state does
@@ -129,6 +151,7 @@ struct ItemSchema
     state: Option<StateSchema>,
     #[serde(default)]
     optional: bool,
+    mark: Option<MarkSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -189,6 +212,7 @@ pub(crate) fn parse_progress_with_codecs(
         game_percent_total_field: None,
         game_percent_extract: None,
         categories,
+        mark_note: parsed.mark_note,
         game_percents,
     };
     layout.use_game_percent(first);
@@ -306,6 +330,7 @@ fn validate_category(
     };
     let state = resolve_states(&schema.id, schema.state.as_ref(), &item_states)?;
     let optional = optional_items(schema, &state)?;
+    let (mark, item_marks) = mark_rules(schema, &state)?;
     if let Some(companion) = &schema.companion
         && !is_plain_file_name(companion)
     {
@@ -332,7 +357,49 @@ fn validate_category(
         companion: schema.companion.clone(),
         when: schema.when.clone(),
         optional,
+        mark,
+        item_marks,
     });
+}
+
+/// How the items are marked: the category's rule, and the items with their own.
+fn mark_rules(
+    schema: &CategorySchema,
+    state: &StateSpec,
+) -> Result<(MarkRule, BTreeMap<usize, MarkRule>), AppError>
+{
+    let states = match state
+    {
+        StateSpec::PerItem { states, .. } => states.as_slice(),
+        StateSpec::Count { .. } => &[],
+    };
+    let mut item_marks = BTreeMap::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
+    {
+        if let Some(mark) = &item.mark
+        {
+            let rule = mark.resolve(&schema.id)?;
+            rule.check(&schema.id, states.get(index))?;
+            item_marks.insert(index, rule);
+        }
+    }
+    let Some(mark) = &schema.mark else
+    {
+        return Ok((MarkRule::default(), item_marks));
+    };
+    let rule = mark.resolve(&schema.id)?;
+    if states.is_empty()
+    {
+        rule.check(&schema.id, None)?;
+    }
+    for (index, state) in states.iter().enumerate()
+    {
+        if !item_marks.contains_key(&index)
+        {
+            rule.check(&schema.id, Some(state))?;
+        }
+    }
+    return Ok((rule, item_marks));
 }
 
 /// The items marked `optional`. Only a search by value can tell that a save

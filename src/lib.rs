@@ -38,9 +38,9 @@ mod prelude
         archive_password, clear_archive_password, set_archive_password,
     };
     pub(crate) use crate::game::{
-        GameInstall, GameVariant, SourceShape, discover_external_installs,
-        discover_install_at, discover_installs, external_component_rules_for_root,
-        external_save_spec_for_root, refuse_content_for_another_game,
+        GameInstall, GameVariant, SourceShape, component_rules_for_root,
+        discover_install_at, discover_installs, 
+        save_spec_for_root, refuse_content_for_another_game,
     };
     pub(crate) use crate::game_launch::{
         ensure_supported_install, game_executable_path, game_executable_path_for_launch,
@@ -108,8 +108,8 @@ mod prelude
         build_install_plan_with_id,
         effective_install_roots, group_entries, interrupted_install,
         cached_content_hash, flush_hash_cache,
-        locate_source_for_target, modloader_active_profile, modloader_conflicts,
-        modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
+        locate_source_for_target, modloader_conflicts,
+        per_mod_flags, prepare_run, PrepareRunOptions,
         PrepareRunReport, record_deploy_event, read_deploy_history, latest_deploy_evidence,
         DeployEvidence,
         print_install_plan, print_recovered_manual_steps, read_modloader_log,
@@ -233,11 +233,11 @@ mod prelude
         write_example_config,
     };
     pub(crate) use crate::workspace::{
-        CleoDiagnostics, Executable, ModDisplayOverride, ModMeta, Separator,
+        ScriptDiagnostics, Executable, ModDisplayOverride, ModMeta, Separator,
         set_mod_display_override, read_profile_display, set_profile_display,
         add_mod_to_profile_json,
-        apply_modloader_priorities, prune_stale_managed_profiles, apply_safe_doctor_fixes, collect_cleo_diagnostics, collect_overwrite_files,
-        AdoptApply, AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
+        apply_modloader_priorities, prune_stale_managed_profiles, apply_safe_doctor_fixes, offers_safe_fixes, has_compat_rules, collect_script_diagnostics, collect_overwrite_files,
+        AdoptApply, AdoptReport, BootstrapReport, ScriptRuntimeState, DoctorReport, check_profile_compat,
         ProfileMerge,
         apply_adopt,
         AssetFilter, ComposeOptions, ComposePick, ConfigFilter, ProfileConfig,
@@ -293,7 +293,7 @@ mod prelude
         DEFAULT_GC_KEEP, GcOptions, GcReport, list_trash, restore_trash, empty_trash, TrashBatch,
         LibraryRetention, ModRemoval, plan_mod_removal, remove_mod, export_wrap,
         GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,
-        detect_cleo_runtime,
+        detect_script_runtime,
         detect_game_version, ensure_state, evaluate_all_game_compat,
         evaluate_mod_game_compat, hash_tree, read_game_version_info,
         refresh_game_version,
@@ -308,7 +308,7 @@ mod prelude
         PreflightOutcome, load_profile_for_edit, print_last_run, profile_launch_executable,
         profile_launch_settings, profile_variant, launch_variant, export_profile_bundle, import_profile_bundle, BundleImportRequest, ProfileBundleImport, set_profile_launch_executable,
         set_profile_variant,
-        register_external_installs, register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
+        register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
         browse_packages,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,

@@ -1,6 +1,6 @@
 //! A made-up game folder, and the codecs asked about it.
 
-use sa_mod_manager_plugin_host::{EXTERNAL_CODEC_CONTRACT, ExternalCodec};
+use sa_mod_manager_plugin_host::Codec;
 use std::path::{Path, PathBuf};
 
 pub(super) struct Install
@@ -45,21 +45,33 @@ impl Drop for Install
     }
 }
 
-/// The codec as the package that owns it ships it: `<package>.<codec>`.
-pub(super) fn shipped_codec(codec_id: &str) -> ExternalCodec
+/// A codec as the package that owns it ships it.
+pub(super) struct ShippedCodec
+{
+    id: String,
+    module: PathBuf,
+}
+
+/// Find a codec by its id: `<package>.<codec>`.
+pub(super) fn shipped_codec(codec_id: &str) -> ShippedCodec
 {
     let (package, _) = codec_id.split_once('.').expect("a codec id starts with its package");
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("packages").join(package);
-    let module_path = ["codecs.wasm", "domain.wasm"]
+    let module = ["codecs.wasm", "domain.wasm"]
         .into_iter()
         .map(|module| return folder.join(module))
         .find(|module| return module.is_file())
         .expect("the package ships a module");
-    return ExternalCodec {
-        codec_id: codec_id.to_string(),
-        module_path,
-        contract: EXTERNAL_CODEC_CONTRACT.to_string(),
-    };
+    return ShippedCodec { id: codec_id.to_string(), module };
+}
+
+impl ShippedCodec
+{
+    /// The codec, asked about this game folder.
+    pub(super) fn of<'a>(&'a self, install: &'a Install) -> Codec<'a>
+    {
+        return Codec { id: &self.id, module: &self.module, contract: "1.0", install_root: install.root() };
+    }
 }
 
 /// Bytes that look random but are the same on every run.

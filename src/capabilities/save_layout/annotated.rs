@@ -112,6 +112,21 @@ pub(crate) struct EditBounds
     pub max: Option<serde_json::Number>,
 }
 
+impl EditBounds
+{
+    /// Whether a stored number lies inside the bounds.
+    pub(crate) fn allows(&self, value: f64) -> bool
+    {
+        let is_below = |bound: &serde_json::Number| {
+            return bound.as_f64().is_some_and(|bound| return value.total_cmp(&bound) == std::cmp::Ordering::Less);
+        };
+        let is_above = |bound: &serde_json::Number| {
+            return bound.as_f64().is_some_and(|bound| return value.total_cmp(&bound) == std::cmp::Ordering::Greater);
+        };
+        return !self.min.as_ref().is_some_and(is_below) && !self.max.as_ref().is_some_and(is_above);
+    }
+}
+
 /// The package that supplied the format used for one annotated layout.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct UsedPackage

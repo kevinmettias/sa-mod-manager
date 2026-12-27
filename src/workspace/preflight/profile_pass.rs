@@ -1,7 +1,8 @@
 //! The full preflight pass over one profile: each enabled mod's checks, then the profile-wide findings, optionally verifying each library's tree.
 
 use crate::workspace::declared_preflight::push_declared_findings;
-use super::{log_warn, Path, ForceMode, HashDepth, PreflightOutcome, AppError, state_directory, read_profile_json, BTreeSet, read_mod_config_json, push_version_finding, has_review_requirement, is_another_enabled_mod_match, manual_step_alternative_note, repair_lossy_path, check_install_roots, InstallRootCheck, is_payload_inside_unselected_option, push_no_content_warning, push_manual_only_warning, push_content_hazards, push_applied_run_warning, push_disabled_in_place_warning, EVIDENCE_LIMIT, push_shared_step_warning, CrossKindCollision, BootstrapCollision, push_stale_step_choice_warning, push_online_policy_warning, push_readme_conflict_warnings, push_broken_order_rules};
+use crate::workspace::package_problems::{PackageProblem, collect_package_problems};
+use super::{log_warn, Path, ForceMode, HashDepth, PreflightOutcome, AppError, state_directory, read_profile_json, BTreeSet, read_mod_config_json, push_version_finding, has_review_requirement, is_another_enabled_mod_match, manual_step_alternative_note, repair_lossy_path, check_install_roots, InstallRootCheck, UnreadPluginFolder, is_payload_inside_unselected_option, push_no_content_warning, push_manual_only_warning, push_content_hazards, push_applied_run_warning, push_disabled_in_place_warning, EVIDENCE_LIMIT, push_shared_step_warning, CrossKindCollision, BootstrapCollision, push_stale_step_choice_warning, push_online_policy_warning, push_readme_conflict_warnings, push_broken_order_rules};
 
 /// Same preflight, optionally verifying each library's SHA-256 tree against its
 /// import manifest. Metadata drift (file count/bytes) is always checked.
@@ -15,6 +16,9 @@ pub(crate) fn preflight_profile_verified(
     let force = force.is_forced();
     let verify_tree = depth.is_full();
     let mut outcome = PreflightOutcome::default();
+    outcome
+        .warnings
+        .extend(collect_package_problems(&[game_root.to_path_buf()]).iter().map(PackageProblem::line));
     // Detect the installed version once and evaluate every enabled mod against
     // its declared compatibility. A game update is surfaced even when no mod
     // declares a range, because older mods often break silently.
@@ -107,17 +111,8 @@ pub(crate) fn preflight_profile_verified(
     }
     let dependencies = super::super::dependencies::collect_dependency_status(game_root);
 
-    // Asked once: whether the game's CLEO reads plugins from `CLEO/` only.
-    let legacy_cleo = super::super::is_legacy_cleo_runtime(game_root);
-    let cleo_layout = crate::workspace::cleo_layout(game_root);
-    let relative_target = |path: &Path| {
-        return path
-            .strip_prefix(game_root)
-            .ok()
-            .map(|relative| relative.to_string_lossy().replace('\\', "/"));
-    };
-    let cleo_folder_target = cleo_layout.as_ref().and_then(|layout| relative_target(&layout.folder));
-    let cleo_plugins_target = cleo_layout.as_ref().and_then(|layout| relative_target(&layout.plugins));
+    // Asked once: the installed script runtime decides it for every mod.
+    let unread_plugin_folder = UnreadPluginFolder::of_game(game_root);
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
     {
         let Ok(config) = read_mod_config_json(&entry.config) else {
@@ -278,9 +273,7 @@ pub(crate) fn preflight_profile_verified(
                 entry,
                 game_root,
                 profile_name,
-                legacy_cleo,
-                cleo_folder_target: cleo_folder_target.clone(),
-                cleo_plugins_target: cleo_plugins_target.clone(),
+                unread_plugin_folder: unread_plugin_folder.as_ref(),
             },
             &mut outcome,
         )?;

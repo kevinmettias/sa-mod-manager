@@ -159,6 +159,7 @@ fn launch_active_dispatches_on_the_profile_deployment_mode()
     let state = root.join(".sa-mod-manager");
     let profiles = state.join("profiles");
     fs::create_dir_all(&profiles).expect("create profiles");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write game executable");
     fs::write(state.join("active-profile"), "native\n").expect("write active profile");
     fs::write(
         profiles.join("native.json"),

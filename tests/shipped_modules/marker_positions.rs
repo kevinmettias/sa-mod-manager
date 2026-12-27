@@ -6,22 +6,14 @@ use sa_mod_manager_plugin_host::MarkerPosition;
 
 fn positions(install: &Install, codec_id: &str) -> Result<Vec<MarkerPosition>, String>
 {
-    return sa_mod_manager_plugin_host::marker_positions(
-        &shipped_codec(codec_id),
-        install.root(),
-    )
+    return shipped_codec(codec_id).of(install).marker_positions()
     .map_err(|err| return err.to_string())
     .map(|positions| return positions.expect("a position codec answers or refuses"));
 }
 
 fn identity(install: &Install, codec_id: &str) -> String
 {
-    return sa_mod_manager_plugin_host::source_identity(
-        &shipped_codec(codec_id),
-        install.root(),
-        None,
-        None,
-    )
+    return shipped_codec(codec_id).of(install).source_identity(None, None)
     .expect("identity runs")
     .expect("identity present");
 }
@@ -74,11 +66,23 @@ fn gta_sa_positions_come_from_the_script_and_the_level_files()
         positions(&install, "gta-sa.tag-positions"),
         Ok(unnamed(&[[2046.4, -1635.8]]))
     );
+    let error = positions(&install, "gta-sa.door-positions").expect_err("no doors yet");
+    assert!(error.contains("has a door"), "{error}");
     let script_only = identity(&install, "gta-sa.snapshot-positions");
     let before = identity(&install, "gta-sa.tag-positions");
     install.write("data/maps/city.ipl", b"inst\r\nend\r\n");
     assert_ne!(identity(&install, "gta-sa.tag-positions"), before, "a map file changed");
     assert_eq!(identity(&install, "gta-sa.snapshot-positions"), script_only);
+    install.write(
+        "data/maps/city.ipl",
+        b"enex\r\n5.5, -6.5, 1, 0, 1, 1, 8, 5, -7, 1, 0, 0, 4, \"HOME\", 0, 2, 0, 24\r\n\
+          7, 8, 1000, 0, 1, 1, 8, 7, 9, 1000, 0, 3, 4, \"HOME\", 0, 2, 0, 24\r\nend\r\n",
+    );
+    assert_eq!(
+        positions(&install, "gta-sa.door-positions"),
+        Ok(unnamed(&[[5.5, -6.5], [7.0, 8.0]])),
+        "a save numbers the doors in this order"
+    );
 }
 
 #[test]
@@ -165,12 +169,7 @@ fn gta_iv_and_gta_v_say_what_the_install_lacks()
         ("gta-v.seventh", "no codec `gta-v.seventh`"),
     ]
     {
-        let error = sa_mod_manager_plugin_host::map_image(
-            &shipped_codec(codec_id),
-            install.root(),
-            None,
-            None,
-        )
+        let error = shipped_codec(codec_id).of(&install).map_image(None, None)
         .expect_err("refused")
         .to_string();
         assert!(error.contains(reason), "{codec_id}: {error}");
@@ -193,12 +192,7 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n",
         identity(&loose, "saints-row-2.cds-positions"),
         "sha256:6695be4b4e838b4f515a8c8fe8c5ee5f83694e30b46d3a34b1c1c2858e7befde"
     );
-    let names = sa_mod_manager_plugin_host::item_names(
-        &shipped_codec("saints-row-2.cts-navpoints"),
-        loose.root(),
-        "cds_sr2_city.cts",
-        "cds_sr2_city_",
-    );
+    let names = shipped_codec("saints-row-2.cts-navpoints").of(&loose).item_names("cds_sr2_city.cts", "cds_sr2_city_");
     let item = "cds_sr2_city_a".to_string();
     assert_eq!(names.expect("the module runs"), Some(vec![(item.clone(), item)]));
 

@@ -1,7 +1,7 @@
 use crate::prelude::*;
 
 mod loose_folders;
-mod saints_row;
+mod mods_tree;
 mod manager_mods;
 mod modloader_candidates;
 mod game_inventory;
@@ -10,10 +10,10 @@ mod identity_overrides;
 mod local_packages;
 mod live_folders;
 
-use self::loose_folders::{collect_package_adopt, collect_spec_adopt};
-use self::saints_row::collect_mods_tree_adopt;
+use self::loose_folders::collect_spec_adopt;
+use self::mods_tree::collect_mods_tree_adopt;
 #[cfg(test)]
-use self::saints_row::matched_manager_mod;
+use self::mods_tree::matched_manager_mod;
 use self::manager_mods::{manager_mod_folders, manager_mod_ids};
 use self::modloader_candidates::modloader_candidates;
 use self::game_inventory::{bootstrap_and_root_asis, count_files, direct_changes};
@@ -58,8 +58,8 @@ pub(crate) struct AdoptReport
     pub(crate) profile: String,
     pub(crate) candidates: Vec<AdoptCandidate>,
     pub(crate) bootstrap: Vec<String>,
-    pub(crate) root_asis: Vec<String>,
-    pub(crate) cleo_files: usize,
+    pub(crate) root_plugins: Vec<String>,
+    pub(crate) script_files: usize,
     pub(crate) direct_changes: Vec<DirectChange>,
     pub(crate) warnings: Vec<String>,
 }
@@ -76,7 +76,7 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(install) = context.install.as_ref()
     {
-        let Some(spec) = context.compiled_adopt_spec() else
+        let Some(spec) = context.adopt_spec() else
         {
             return Ok(collect_spec_adopt(
                 game_root,
@@ -104,34 +104,6 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
             )),
         };
     }
-    else if let Some(external) = context.external_install()
-    {
-        let spec = context.adopt_spec();
-        if let Some(spec) = spec.as_ref()
-        {
-            match spec.style
-            {
-                Some(AdoptStyle::ModsTree) =>
-                {
-                    return Ok(collect_mods_tree_adopt(
-                        game_root,
-                        external.game.as_str(),
-                        Some(spec),
-                    ));
-                }
-                Some(AdoptStyle::Modloader) =>
-                {
-                    return collect_modloader_adopt(game_root, Some(spec));
-                }
-                Some(AdoptStyle::Loose) | None => {}
-            }
-        }
-        return Ok(collect_package_adopt(
-            game_root,
-            &external,
-            spec.as_ref(),
-        ));
-    }
     return Ok(collect_unrecognized_adopt(game_root));
 }
 
@@ -146,8 +118,8 @@ fn collect_unrecognized_adopt(game_root: &Path) -> AdoptReport
         profile: read_active_profile(game_root),
         candidates: Vec::new(),
         bootstrap: Vec::new(),
-        root_asis: Vec::new(),
-        cleo_files: 0,
+        root_plugins: Vec::new(),
+        script_files: 0,
         direct_changes: Vec::new(),
         warnings: vec![
             "No loaded package recognizes this game folder; install or configure its game package to adopt mod folders."
@@ -186,8 +158,8 @@ fn collect_modloader_adopt(
             }
         }
     }
-    let root_asis = inventory.root_asis;
-    let cleo_files = spec
+    let root_plugins = inventory.root_plugins;
+    let script_files = spec
         .and_then(|spec| spec.counted_folder.as_ref())
         .map_or(0, |folder| count_files(&game_root.join(folder)));
     let direct_changes = direct_changes(game_root, spec);
@@ -217,8 +189,8 @@ fn collect_modloader_adopt(
         profile,
         candidates,
         bootstrap,
-        root_asis,
-        cleo_files,
+        root_plugins,
+        script_files,
         direct_changes,
         warnings,
     });

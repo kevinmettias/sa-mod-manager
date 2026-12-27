@@ -21,6 +21,7 @@ pub(crate) mod beside;
 pub(crate) mod layout;
 pub(crate) mod layout_edit;
 pub(crate) mod layout_value;
+pub(crate) mod mark;
 mod raw;
 #[cfg(test)]
 mod layout_tests;
@@ -75,6 +76,10 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         if first == "patch"
         {
             return handle_save_patch_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "mark"
+        {
+            return self::mark::handle_save_mark_command(arguments.into_iter().skip(1).collect());
         }
         if first == "diff"
         {

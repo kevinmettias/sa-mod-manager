@@ -86,39 +86,39 @@ fn sibling_resolution_folders_are_mutually_exclusive_options()
 fn sibling_runtime_versions_are_one_family_but_unrelated_folders_are_not()
 {
     assert_eq!(
-        variant_family_key("AsiVersion"),
-        variant_family_key("WrapperVersion")
+        variant_family_key("AsiVersion", &[]),
+        variant_family_key("WrapperVersion", &[])
     );
     assert_eq!(
-        variant_family_key("Loadscreens 2K Definitive"),
-        variant_family_key("Loadscreens 4K Definitive")
+        variant_family_key("Loadscreens 2K Definitive", &[]),
+        variant_family_key("Loadscreens 4K Definitive", &[])
     );
-    assert!(variant_family_key("models").is_none());
-    assert!(variant_family_key("Proper Fixes").is_none());
+    assert!(variant_family_key("models", &[]).is_none());
+    assert!(variant_family_key("Proper Fixes", &[]).is_none());
 }
 
 #[test]
 fn goal_and_quantity_tiers_are_one_family()
 {
-    let less = variant_family_key("For Less Mods");
-    let more = variant_family_key("For More Mods");
+    let less = variant_family_key("For Less Mods", &[]);
+    let more = variant_family_key("For More Mods", &[]);
     assert_eq!(less, more);
-    let low_quantity = variant_family_key("0,1x traffic");
-    let high_quantity = variant_family_key("5x traffic 5x peds");
+    let low_quantity = variant_family_key("0,1x traffic", &[]);
+    let high_quantity = variant_family_key("5x traffic 5x peds", &[]);
     assert_eq!(low_quantity, high_quantity);
-    assert_eq!(low_quantity, variant_family_key("Stock Traffic (Means Gta base)"));
-    let default_density = variant_family_key("Default Trash Density");
-    assert_eq!(default_density, variant_family_key("More Trash Density"));
-    assert_eq!(default_density, variant_family_key("Remove All Trash"));
+    assert_eq!(low_quantity, variant_family_key("Stock Traffic (Means Gta base)", &[]));
+    let default_density = variant_family_key("Default Trash Density", &[]);
+    assert_eq!(default_density, variant_family_key("More Trash Density", &[]));
+    assert_eq!(default_density, variant_family_key("Remove All Trash", &[]));
 }
 
 #[test]
 fn manual_install_and_tool_installer_are_one_delivery_choice()
 {
-    let manual = variant_family_key("Manual install");
-    assert_eq!(manual, variant_family_key("OIV installer"));
+    let manual = variant_family_key("Manual install", &[]);
+    assert_eq!(manual, variant_family_key("OIV installer", &[]));
     assert_eq!(manual, Some("kind:install-mode".to_string()));
-    assert!(variant_family_key("Screenshots").is_none());
+    assert!(variant_family_key("Screenshots", &[]).is_none());
 }
 
 #[test]

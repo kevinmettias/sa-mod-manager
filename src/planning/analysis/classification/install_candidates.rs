@@ -1,7 +1,7 @@
 //! Classifies one package entry into an install candidate, with the script and mod roots it belongs to.
 use crate::prelude::{CandidateRootKey, TargetStrategy};
 
-use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate_with_context};
+use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, detect_install_candidate_with_context};
 
 pub(in crate::planning::analysis) const MIN_PATH_PARTS: usize = 2;
 
@@ -237,6 +237,28 @@ pub(in crate::planning::analysis) struct CandidateView<'a>
     pub(in crate::planning::analysis) game_directories: &'a [String],
 }
 
+/// What a component rule of the game's own package makes of one file. It works as the rule of a
+/// shared package does; a component that names no strategy goes to the destination with its id.
+fn package_component_candidate(
+    rule: &crate::capabilities::package_store::PackageComponentRule,
+    path: &str,
+    size: u64,
+) -> Option<InstallCandidate>
+{
+    let mut recognition = rule.recognition_rule()?;
+    let is_named_by_id = recognition.strategy.is_none();
+    if is_named_by_id
+    {
+        recognition.strategy = Some(TargetStrategy::PACKAGE_COMPONENT);
+        recognition.route = true;
+    }
+    let mut candidate = crate::parsing::routed_component_candidate(&recognition, path, size)?;
+    candidate.package_component = is_named_by_id.then(|| return rule.id.clone());
+    candidate.notes.insert("package-defined content component".to_string());
+    candidate.file_paths.push(path.to_string());
+    return Some(candidate);
+}
+
 pub(in crate::planning::analysis) fn classify_install_candidate(
     candidate: CandidateView<'_>,
     roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
@@ -272,36 +294,21 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         return;
     }
 
-    let lower_for_components = path.to_ascii_lowercase();
-    if let Some(rule) = package_components
+    if let Some(candidate) = package_components
         .iter()
-        .find(|rule| rule.matches(&lower_for_components))
+        .find_map(|rule| return package_component_candidate(rule, path, entry.size))
     {
-        let mut notes = BTreeSet::new();
-        notes.insert("package-defined content component".to_string());
-        merge_install_candidate(
-            roots,
-            InstallCandidate {
-                source_root: path.to_string(),
-                target_strategy: TargetStrategy::PACKAGE_COMPONENT.label().to_string(),
-                target: TargetStrategy::PACKAGE_COMPONENT,
-                package_component: Some(rule.id.clone()),
-                file_count: 1,
-                total_bytes: entry.size,
-                component_paths: BTreeSet::new(),
-                notes,
-                file_paths: vec![path.to_string()],
-            },
-        );
+        merge_install_candidate(roots, candidate);
         return;
     }
 
-    let package_scripts_root = compatibility
-        .is_some_and(|compatibility| compatibility.content.scripts_folder_root);
-    // One scripts root, regardless of file type, so the whole folder lands in
-    // scripts/ instead of being classified as ModLoader content; under a
-    // release wrapper folder too.
-    if package_scripts_root && let Some(source_root) = scripts_source_root(path)
+    let script_folders = compatibility
+        .map(|compatibility| return compatibility.content.script_folders.as_slice())
+        .unwrap_or(&[]);
+    // One scripts root, regardless of file type, so the whole folder lands
+    // where the game loads scripts instead of being classified as loader
+    // content; under a release wrapper folder too.
+    if let Some(DeclaredFolderRoot { source_root, folder }) = script_folder_root(path, script_folders)
     {
         let mut component_paths = BTreeSet::new();
         if let Some(component) = crate::parsing::component_for_role("hook-script")
@@ -309,7 +316,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
             component_paths.insert(component);
         }
         let mut notes = BTreeSet::new();
-        notes.insert("package scripts load from the scripts/ folder".to_string());
+        notes.insert(format!("package scripts load from the {folder}/ folder"));
         let Some(target) = crate::parsing::component_routing_strategy_for_role("hook-script")
             .map(|strategy| strategy.with_label("scripts folder"))
         else
@@ -332,14 +339,15 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         );
         return;
     }
-    let package_mods_root = compatibility
-        .is_some_and(|compatibility| compatibility.content.mods_folder_mod_root);
-    // SR2's Juiced patch loads each Mods/<mod> as one mod; keep that root so
-    // a package's Mods tree is preserved, under a release wrapper folder too.
-    if package_mods_root && let Some(source_root) = mods_source_root(path)
+    let mod_root_folders = compatibility
+        .map(|compatibility| return compatibility.content.mod_root_folders.as_slice())
+        .unwrap_or(&[]);
+    // The game loads each subfolder as one mod; keep that root so the
+    // package's tree is preserved, under a release wrapper folder too.
+    if let Some(DeclaredFolderRoot { source_root, folder }) = mod_folder_root(path, mod_root_folders)
     {
         let mut notes = BTreeSet::new();
-        notes.insert("package mods load from Mods/<mod>".to_string());
+        notes.insert(format!("package mods load from {folder}/<mod>"));
         merge_install_candidate(
             roots,
             InstallCandidate {
@@ -371,30 +379,44 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     }
 }
 
-/// `[<wrapper>/]scripts` for a path inside a GTA IV/V `scripts/` folder, in
-/// the package's own spelling, or `None` outside one. Only a top-level
-/// `scripts/` was recognised, so a release wrapping the folder fell to the
-/// wrapper fallback and installed as `<game>/<wrapper>/`, where no script hook
-/// loads it. The root was also always spelled `scripts`, which names no files
-/// of a package whose folder is `Scripts/`.
-pub(in crate::planning::analysis) fn scripts_source_root(path: &str) -> Option<String>
+/// The package folder a path belongs to because it lies inside a folder the
+/// game's package names.
+pub(in crate::planning::analysis) struct DeclaredFolderRoot<'a>
 {
-    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    let scripts = parts.iter().position(|part| part.eq_ignore_ascii_case("scripts"))?;
-    return Some(parts.get(..=scripts)?.join("/"));
+    /// The package folder, in the package's own spelling.
+    pub(in crate::planning::analysis) source_root: String,
+    /// The game's folder, as its package spells it.
+    pub(in crate::planning::analysis) folder: &'a str,
 }
 
-/// `[<wrapper>/]Mods/<mod>` for a path inside a Saints Row `Mods/` tree,
-/// preserving case, or `None` outside one. Release archives often wrap their
-/// tree in a folder named after the release; only a top-level `Mods/` was
-/// recognised, so a wrapped mod was planned as loose files in the game folder
-/// (SR3) or not at all (SR2).
-pub(in crate::planning::analysis) fn mods_source_root(path: &str) -> Option<String>
+/// Where in `parts` the first folder named in `declared` stands, and which
+/// one it is. Release archives often wrap their tree in a folder named after
+/// the release, so the folder may stand at any depth.
+fn declared_folder_position<'a>(parts: &[&str], declared: &'a [String]) -> Option<(usize, &'a str)>
+{
+    return parts.iter().enumerate().find_map(|(index, part)| {
+        let folder = declared.iter().find(|folder| return folder.eq_ignore_ascii_case(part))?;
+        return Some((index, folder.as_str()));
+    });
+}
+
+/// `[<wrapper>/]<folder>` for a path inside one of the game's script folders,
+/// or `None` outside them.
+pub(in crate::planning::analysis) fn script_folder_root<'a>(path: &str, folders: &'a [String]) -> Option<DeclaredFolderRoot<'a>>
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    let mods = parts.iter().position(|part| part.eq_ignore_ascii_case("mods"))?;
-    let end = mods.saturating_add(MIN_PATH_PARTS).min(parts.len());
-    return Some(parts.get(..end)?.join("/"));
+    let (index, folder) = declared_folder_position(&parts, folders)?;
+    return Some(DeclaredFolderRoot { source_root: parts.get(..=index)?.join("/"), folder });
+}
+
+/// `[<wrapper>/]<folder>/<mod>` for a path inside a folder that holds one mod
+/// in each subfolder, or `None` outside such a folder.
+pub(in crate::planning::analysis) fn mod_folder_root<'a>(path: &str, folders: &'a [String]) -> Option<DeclaredFolderRoot<'a>>
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let (index, folder) = declared_folder_position(&parts, folders)?;
+    let end = index.saturating_add(MIN_PATH_PARTS).min(parts.len());
+    return Some(DeclaredFolderRoot { source_root: parts.get(..end)?.join("/"), folder });
 }
 
 pub(in crate::planning::analysis) fn merge_install_candidate(
@@ -501,7 +523,7 @@ mod tests
         let plugin = crate::capabilities::package_store::ExternalPluginSpec {
             id: crate::prelude::CodecId::parse("seventh.classifier").expect("plugin id"),
             module: "plugins/classifier.wasm".to_string(),
-            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
             operations: vec!["classify_entry".to_string()],
             module_path,
         };
@@ -545,7 +567,7 @@ mod tests
         let plugin = crate::capabilities::package_store::ExternalPluginSpec {
             id: crate::prelude::CodecId::parse("seventh.detector").expect("plugin id"),
             module: "plugins/detector.wasm".to_string(),
-            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
             operations: vec!["detect_install_candidate".to_string()],
             module_path,
         };

@@ -1,6 +1,6 @@
 [game]
 name = "GTA San Andreas"
-modloader_runtime = true
+acronyms = ["GTA", "GTA SA", "SA", "VC", "CJ", "CLEO"]
 
 [integrations]
 nexus = "gtasanandreas"

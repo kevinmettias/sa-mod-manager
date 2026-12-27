@@ -76,10 +76,20 @@ impl SanAndreasModUi
 
     pub(in crate::ui) fn request_prune_modloader(&mut self)
     {
-        let loader_label = crate::workspace::loader_label(&self.game_root());
+        let game_root = self.game_root();
+        let loader_label = crate::workspace::loader_label(&game_root);
+        let rules = crate::planning::LoaderRules::of_game(&game_root);
+        let Some(profiles) = rules.profiles() else
+        {
+            self.status = format!("the config of {loader_label} keeps no profiles");
+            return;
+        };
         self.request_confirm(PendingConfirm {
             title: format!("Prune {loader_label} profiles"),
-            message: "Remove [Profiles.SAMM_*] sections for profiles that no longer exist? The edit is journaled and reversible.".to_string(),
+            message: format!(
+                "Remove {} sections for profiles that no longer exist? The edit is journaled and reversible.",
+                profiles.managed_sections()
+            ),
             confirm_label: "Prune".to_string(),
             action: ConfirmAction::PruneModloaderProfiles,
         });

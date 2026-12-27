@@ -2,6 +2,11 @@ use super::*;
 use crate::prelude::FixtureValue;
 use std::env;
 
+/// The names `packages/gta-sa/special-k.toml` gives.
+const LOCAL_PROXY: &str = "d3d9.dll";
+const LOCAL_CONFIG: &str = "d3d9.ini";
+const SPECIAL_K_32: &str = "SpecialK32.dll";
+
 #[test]
 fn a_local_wrapper_is_installed_recorded_and_removed()
 {
@@ -44,6 +49,7 @@ fn a_local_wrapper_is_installed_recorded_and_removed()
     assert!(config_text.contains("d3d9=true"), "{config_text}");
     assert!(config_text.contains("d3d11=false"), "{config_text}");
     assert!(config_text.contains("AutoInjectSteamAPI=false"), "{config_text}");
+    assert!(config_text.starts_with("[Compatibility.General]\r\nAsyncInit=false\r\n"), "{config_text}");
 
     let manifest = super::super::cow::environment_overlay_entry(
         &root,
@@ -94,6 +100,23 @@ fn an_enabled_wrapper_is_restored_for_a_rebuilt_environment()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+/// Every launch of an environment comes through here, so a game whose package
+/// knows nothing of Special K must not be stopped by it.
+#[test]
+fn a_game_without_a_declared_wrapper_launches_and_is_told_when_it_asks_for_one()
+{
+    let root = fixture_root("undeclared");
+    fs::remove_file(root.join("gta_sa.exe")).fixture("make it an unknown game");
+    let profile = "plain";
+    write_environment_fixture(&root, profile);
+
+    ensure_for_launch(&root, profile).fixture("nothing to restore");
+
+    let refusal = install_special_k_local(&root, profile, None).expect_err("no package declares a wrapper");
+    assert!(refusal.to_string().contains("no loaded package says how Special K is installed"), "{refusal}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
 fn fixture_root(name: &str) -> PathBuf
 {
     let root = env::temp_dir().join(format!(
@@ -102,6 +125,7 @@ fn fixture_root(name: &str) -> PathBuf
         unix_now()
     ));
     fs::create_dir_all(&root).fixture("create fixture root");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write the game");
     return root;
 }
 

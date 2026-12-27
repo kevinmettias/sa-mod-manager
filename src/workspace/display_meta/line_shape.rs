@@ -22,6 +22,15 @@ pub(super) const LATIN1_EXTENDED_FIRST: u32 = 0xC0;
 
 pub(super) const LATIN1_EXTENDED_LAST: u32 = 0xFF;
 
+/// Whether a lowercased line names a file of a game's text data, by its
+/// extension (`.ide`).
+fn has_text_data_file_mention(lower: &str) -> bool
+{
+    return crate::settings::text_data_extensions()
+        .iter()
+        .any(|extension| return lower.contains(&format!(".{extension}")));
+}
+
 pub(super) fn is_readme_title_shaped(line: &str) -> bool
 {
     let count = line.chars().count();
@@ -71,9 +80,8 @@ pub(super) fn is_readme_title_shaped(line: &str) -> bool
         || lower.contains("attention")
         || lower.contains("just by")
         || lower.contains('\\')
-        || lower.contains(".ipl")
-        || lower.contains(".ide")
         || lower.contains(".dat")
+        || has_text_data_file_mention(&lower)
         || lower.contains("folder")
         || lower.starts_with("you ")
         || lower.starts_with("attention")
@@ -200,8 +208,8 @@ pub(super) fn is_prose_shaped(line: &str, minimum_chars: usize) -> bool
         || lower.contains("donation")
         || lower.contains("paypal")
         || lower.contains("qiwi")
-        || lower.contains(".asi")
         || lower.contains(".dll")
+        || crate::constants::component_suffix_mentioned(&lower, "plugin")
         || mentions_loader_path
     {
         return false;

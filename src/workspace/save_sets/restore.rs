@@ -1,5 +1,6 @@
 //! Writing a revision's files back into live save roots: verifying every source first, pairing roots by label, refusing machine state.
 
+use super::super::saves_reconstruction::restore_request::{RestoredRoot, RestoredSave, SaveRestoreRequest};
 use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unowned_save_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store, SaveRecency, effective_mtimes, file_mtime_nanos, set_file_mtime_nanos};
 
 /// Make `root` match the manifest: remove files the manifest does not name,
@@ -226,39 +227,35 @@ pub(crate) fn materialize_revision(
     let context = crate::game::GameContext::resolve(game_root);
     if let Some(spec) = context.plugins_spec()
     {
-        let roots_json: Vec<serde_json::Value> = roots
-            .iter()
-            .map(|root| {
-                serde_json::json!({
-                    "path": root.path.display().to_string(),
-                    "label": root.label,
+        let payload = SaveRestoreRequest {
+            snapshot: revision_id,
+            profile: None,
+            set: Some(name),
+            reason: &revision.reason,
+            force: false,
+            roots: roots
+                .iter()
+                .map(|root| {
+                    return RestoredRoot {
+                        path: root.path.display().to_string(),
+                        label: &root.label,
+                    };
                 })
-            })
-            .collect();
-        let files_json: Vec<serde_json::Value> = revision
-            .roots
-            .iter()
-            .flat_map(|manifest| manifest.files.iter())
-            .map(|file| {
-                serde_json::json!({
-                    "name": file.path,
-                    "bytes": file.bytes,
-                    "sha256": file.sha256,
+                .collect(),
+            files: revision
+                .roots
+                .iter()
+                .flat_map(|manifest| return manifest.files.iter())
+                .map(|file| {
+                    return RestoredSave {
+                        name: &file.path,
+                        bytes: file.bytes,
+                        sha256: &file.sha256,
+                    };
                 })
-            })
-            .collect();
-        let payload = serde_json::json!({
-            "snapshot": revision_id,
-            "set": name,
-            "revision": revision_id,
-            "reason": revision.reason,
-            "save_root": roots
-                .first()
-                .map(|root| root.path.display().to_string())
-                .unwrap_or_default(),
-            "roots": roots_json,
-            "files": files_json,
-        });
+                .collect(),
+        }
+        .payload()?;
         super::super::saves_reconstruction::validate_save_write_with_plugins(
             &spec.plugins,
             game_root,

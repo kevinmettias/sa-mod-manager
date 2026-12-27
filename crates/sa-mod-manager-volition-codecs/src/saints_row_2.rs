@@ -2,16 +2,22 @@
 //! Saints Row 2 codecs: `.vpp_pc` packfiles, `.cts` navpoints and `.peg_pc`
 //! textures read from the install's effective files.
 
+mod areas;
 mod cts;
+mod hood_parts;
 mod peg;
 pub mod save_name;
 mod start_places;
+mod string_table;
 mod territories;
 pub mod vpp;
 
+pub use areas::{AREA_CODEC, NamedOutline, map_areas};
 pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
+pub use hood_parts::{CITY_FILE, HOOD_TABLE};
 pub use start_places::{START_PLACES, StartPlaces, StartTable};
-pub use territories::{CITY_FILE, HOOD_TABLE, TERRITORY_CODEC, territory_places};
+pub use string_table::ENGLISH_TEXT;
+pub use territories::{TERRITORY_CODEC, territory_places};
 pub use vpp::{FileSource, parse_vpp_index, read_effective_file_from};
 use crate::MapImage;
 use crate::prelude::{AppError, Path};

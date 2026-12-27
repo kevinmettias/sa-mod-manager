@@ -2,21 +2,15 @@
 use crate::prelude::*;
 
 /// Stable profile-bundle JSON field carrying a profile's loader priority overrides.
+// domain-vocabulary: allow: stable key of exported profile bundles
 pub(crate) const BUNDLE_PRIORITY_KEY: &str = "modloader_priority";
 
-/// ModLoader's default folder priority and the lowest priority this manager
-/// will write.
-const DEFAULT_PRIORITY: i32 = 100;
-const MIN_PRIORITY: i32 = 2;
-
-/// Per-profile ModLoader priority overrides (folder name → priority), so two
+/// Per-profile loader priority overrides (folder name → priority), so two
 /// manager profiles can share the same mods but order them differently inside
-/// ModLoader. A priority of `0` means the mod is disabled *in ModLoader* — its
-/// files are still installed, but ModLoader ignores it and it appears disabled in
-/// the in-game Mod Configuration menu. Stored under
-/// `.sa-mod-manager/modloader_priority/<profile>.json`; applied to
-/// `modloader/modloader.ini`'s active-profile `[Profiles.<profile>.Priority]`
-/// section on demand.
+/// the loader. A priority of `0` means the mod is disabled *in the loader*: its
+/// files are still installed, but the loader ignores it. Stored under
+/// `.sa-mod-manager/modloader_priority/<profile>.json`; written into the profile
+/// the loader's config puts in use on demand.
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 struct ModLoaderPriorityFile
@@ -36,11 +30,11 @@ pub(crate) fn read_modloader_overrides(state_root: &Path, profile: &str) -> BTre
         .unwrap_or_default();
 }
 
-/// The ModLoader priorities a run of `profile_name` writes: its section
+/// The loader priorities a run of `profile_name` writes: its section
 /// rendered as the run renders it, from the profile's mods, load order and
-/// priority overrides. The game's `modloader.ini` holds that section only once
+/// priority overrides. The game's loader config holds that section only once
 /// a run of this profile wrote it; before then, or after its cleanup, it holds
-/// ModLoader's own priorities, which say nothing about this profile. `None`
+/// the loader's own priorities, which say nothing about this profile. `None`
 /// when the game's load-order strategy refuses the profile: a run is refused
 /// too, so it writes no priorities.
 pub(crate) fn profile_modloader_priorities(
@@ -65,30 +59,32 @@ pub(crate) fn profile_modloader_priorities(
         Ok(ordered) => ordered,
         Err(err) =>
         {
-            log_warn!("no ModLoader priorities for `{profile_name}`: {err}");
+            log_warn!("no {} priorities for `{profile_name}`: {err}", crate::workspace::loader_label(game_root));
             return None;
         }
     };
     let overrides = read_modloader_overrides(&state, profile_name);
+    let rules = crate::planning::LoaderRules::of_game(game_root);
     let render = crate::planning::ModloaderRender {
         entries: &ordered.profile.mods,
         folder_overrides: &overrides,
         ignore_files: &[],
         modloader_root: &modloader,
         loader_folders: &crate::planning::LoaderFolders::of_game(game_root),
+        rules: &rules,
     };
     let rendered = crate::planning::render_profile_modloader_ini(&existing, profile_name, render).ok().flatten();
     let Some(rendered) = rendered else {
         return crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
     };
-    let managed = crate::planning::modloader_managed_profile_name(profile_name);
-    return Some(crate::planning::parse_modloader_priorities_for(&rendered, &managed));
+    let managed = rules.profiles()?.managed_name(profile_name);
+    return Some(rules.parse_priorities_for(&rendered, &managed));
 }
 
 /// Record `folder`'s priority in an override map, replacing the value the
-/// map holds for that folder under any spelling: ModLoader matches folder
+/// map holds for that folder under any spelling: the loader matches folder
 /// names without case, so two spellings would be two rules for one folder,
-/// and the rendered modloader.ini would keep whichever sorts last rather than
+/// and the rendered loader config would keep whichever sorts last rather than
 /// the newest. `None` clears the folder's priority.
 pub(crate) fn set_folder_priority(
     overrides: &mut BTreeMap<String, i32>,
@@ -113,6 +109,7 @@ pub(crate) fn write_modloader_overrides(
     {
         before_game_state_write(
             game_root,
+            // domain-vocabulary: allow: stable key of a state write
             &format!("modloader-priorities:{profile}"),
             StateWriteKind::Routine,
         )?;
@@ -121,59 +118,32 @@ pub(crate) fn write_modloader_overrides(
     crate::reporting::ensure_store_replaceable::<ModLoaderPriorityFile>(
         &path,
         MAX_CONTROL_FILE_BYTES,
-        "ModLoader priority overrides",
+        "loader priority overrides",
     )?;
     if let Some(parent) = path.parent()
     {
         fs::create_dir_all(parent)
-            .with_context(|| format!("create modloader-priority directory {}", parent.display()))?;
+            .with_context(|| format!("create the folder of the loader priorities {}", parent.display()))?;
     }
     let file = ModLoaderPriorityFile {
         version: 1,
         priorities: priorities.clone(),
     };
     let mut text = serde_json::to_string_pretty(&file)
-        .map_err(|err| AppError::Usage(format!("serialize modloader priorities: {err}")))?;
+        .map_err(|err| AppError::Usage(format!("serialize loader priorities: {err}")))?;
     text.push('\n');
     write_text_atomic(&path, &text)
-        .with_context(|| format!("write modloader priorities {}", path.display()))?;
+        .with_context(|| format!("write loader priorities {}", path.display()))?;
     return Ok(());
-}
-
-/// The active ModLoader profile from `[Folder.Config] Profile = …` (defaults to
-/// `Default`, ModLoader's own default), i.e. the profile whose Priority section
-/// the game actually reads.
-pub(crate) fn active_profile(ini: &str) -> String
-{
-    return ini_value(IniQuery {
-        ini,
-        section: "folder.config",
-        key: "profile",
-    })
-    .unwrap_or_else(|| "Default".to_string());
-}
-
-/// `PriorityLimit` from `[Folder.Config]` (default 100, floored at 2).
-pub(crate) fn priority_limit(ini: &str) -> i32
-{
-    return ini_value(IniQuery {
-        ini,
-        section: "folder.config",
-        key: "prioritylimit",
-    })
-    .and_then(|value| value.parse::<i32>().ok())
-    .unwrap_or(DEFAULT_PRIORITY)
-    .max(MIN_PRIORITY);
 }
 
 pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
 {
     let existing = write.existing;
-    let profile = write.profile;
+    let target = write.section;
     let limit = write.limit;
     let overrides = write.overrides;
-    let limit = limit.max(MIN_PRIORITY);
-    let target = format!("Profiles.{profile}.Priority");
+    let limit = limit.max(crate::capabilities::package_store::LEAST_PRIORITY_LIMIT);
     // Remaining folders to place, keyed lowercase → (display name, priority).
     let mut pending: BTreeMap<String, (String, i32)> = overrides
         .iter()
@@ -198,7 +168,7 @@ pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
                 flush_pending(&mut out, &mut pending);
             }
             let name = trimmed.trim_start_matches('[').trim_end_matches(']').trim();
-            in_target = name.eq_ignore_ascii_case(&target);
+            in_target = name.eq_ignore_ascii_case(target);
             if in_target
             {
                 found = true;
@@ -234,13 +204,6 @@ pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
     return text;
 }
 
-struct IniQuery<'a>
-{
-    ini: &'a str,
-    section: &'a str,
-    key: &'a str,
-}
-
 fn flush_pending(out: &mut Vec<String>, pending: &mut BTreeMap<String, (String, i32)>)
 {
     for (display, priority) in pending.values()
@@ -251,15 +214,16 @@ fn flush_pending(out: &mut Vec<String>, pending: &mut BTreeMap<String, (String, 
 }
 
 /// Return `existing` with each `overrides` folder set to its priority in the
-/// active profile's `[Profiles.<profile>.Priority]` section — updating a matching
+/// active profile's priority section — updating a matching
 /// line in place (preserving its folder-name case), appending new folders to the
 /// section, and creating the section if absent. Every other line (comments, other
 /// folders, other sections) is preserved. Priorities are clamped to `[0, limit]`,
-/// where `0` disables the mod in ModLoader.
+/// where `0` disables the mod in the loader.
 pub(crate) struct PrioritySectionWrite<'a>
 {
     pub(crate) existing: &'a str,
-    pub(crate) profile: &'a str,
+    /// The name of the section, as its header has it.
+    pub(crate) section: &'a str,
     pub(crate) limit: i32,
     pub(crate) overrides: &'a BTreeMap<String, i32>,
 }
@@ -282,8 +246,8 @@ fn has_replaced_pending_priority_line(
     return true;
 }
 
-/// Apply a profile's priority overrides to `modloader/modloader.ini`, writing
-/// them into the active ModLoader profile's Priority section.
+/// Apply a profile's priority overrides to the loader's config, writing
+/// them into the active loader profile's Priority section.
 pub(crate) fn apply_modloader_priorities(
     run_lock: &crate::planning::RunLock,
     game_root: &Path,
@@ -293,21 +257,28 @@ pub(crate) fn apply_modloader_priorities(
     let Some(path) = crate::workspace::modloader_layout(game_root).and_then(|layout| layout.config_file) else
     {
         return Err(AppError::Usage(
-            "ModLoader runtime is not declared by the loaded game package".to_string(),
+            "this game's package declares no loader with folder priorities and a config file".to_string(),
         ));
+    };
+    let loader_label = crate::workspace::loader_label(game_root);
+    let rules = crate::planning::LoaderRules::of_game(game_root);
+    let Some(profiles) = rules.profiles() else
+    {
+        return Err(AppError::Usage(format!("{loader_label} keeps no profiles to write priorities into")));
     };
     let (existing, encoding) = read_text_any_encoding_capped(&path, MAX_CONTROL_FILE_BYTES).map_err(|err| {
         AppError::Usage(format!(
-            "modloader.ini not found at {} — install/run ModLoader first",
+            "{} not found at {} — install/run {loader_label} first",
+            path.file_name().unwrap_or_default().to_string_lossy(),
             path.display()
         ))
-        .context(format!("read ModLoader priority file: {err}"))
+        .context(format!("read {loader_label} priority file: {err}"))
     })?;
-    let profile = active_profile(&existing);
-    let limit = priority_limit(&existing);
+    let section = profiles.priority_section_of(&profiles.active(&existing));
+    let limit = rules.priority_limit(&existing);
     let updated = write_priority_section(PrioritySectionWrite {
         existing: &existing,
-        profile: &profile,
+        section: &section,
         limit,
         overrides,
     });
@@ -318,14 +289,15 @@ pub(crate) fn apply_modloader_priorities(
             game_root,
             path: &path,
             content: &bytes,
+            // domain-vocabulary: allow: stable journal operation key
             description: "modloader-priorities",
         },
     )?;
     return Ok(());
 }
 
-/// A rendered `modloader.ini` encoded the way the file it came from was
-/// written: its line endings, then its encoding. ModLoader writes the file in
+/// A rendered loader config encoded the way the file it came from was
+/// written: its line endings, then its encoding. The loader writes the file in
 /// the system code page and matches folder names byte for byte, so a name
 /// re-encoded as UTF-8 would no longer name its folder.
 pub(crate) fn encode_ini_as_read(
@@ -340,37 +312,14 @@ pub(crate) fn encode_ini_as_read(
         text = text.replace('\n', "\r\n");
     }
     return encode_text_strict(&text, encoding)
-        .map_err(|detail| AppError::Usage(format!("cannot write modloader.ini in its own encoding: {detail}")));
+        .map_err(|detail| AppError::Usage(format!("cannot write the loader's config in its own encoding: {detail}")));
 }
 pub(crate) fn overrides_path(state_root: &Path, profile: &str) -> PathBuf
 {
     return state_root
+        // domain-vocabulary: allow: the folder existing installs keep these files in
         .join("modloader_priority")
         .join(format!("{}.json", safe_name(profile)));
-}
-
-fn ini_value(query: IniQuery<'_>) -> Option<String>
-{
-    let ini = query.ini;
-    let section = query.section;
-    let key = query.key;
-    let mut in_section = false;
-    for raw in ini.lines()
-    {
-        let line = raw.split(';').next().unwrap_or("").trim();
-        if let Some(header) = line.strip_prefix('[').and_then(|section_text| section_text.strip_suffix(']'))
-        {
-            in_section = header.trim().eq_ignore_ascii_case(section);
-            continue;
-        }
-        if in_section
-            && let Some((found, value)) = line.split_once('=')
-            && found.trim().eq_ignore_ascii_case(key)
-        {
-            return Some(value.trim().to_string());
-        }
-    }
-    return None;
 }
 
 #[cfg(test)]
@@ -389,7 +338,7 @@ mod tests
         let write = |existing: &str| {
             return write_priority_section(PrioritySectionWrite {
                 existing,
-                profile: "Default",
+                section: "Profiles.Default.Priority",
                 // literal: allow: the fixture value is the specimen under judgment
                 limit: 100,
                 overrides: &overrides,
@@ -492,7 +441,7 @@ HD_Roads=40
         overrides.insert("OldMod".to_string(), 0); // disabled (priority 0)
         let out = write_priority_section(PrioritySectionWrite {
             existing: ini,
-            profile: "Default",
+            section: "Profiles.Default.Priority",
             limit: SAMPLE_LIMIT,
             overrides: &overrides,
         });
@@ -514,7 +463,7 @@ HD_Roads=40
         overrides.insert("Mod".to_string(), ANOTHER_PRIORITY);
         let out = write_priority_section(PrioritySectionWrite {
             existing: ini,
-            profile: "Default",
+            section: "Profiles.Default.Priority",
             limit: SAMPLE_LIMIT,
             overrides: &overrides,
         });

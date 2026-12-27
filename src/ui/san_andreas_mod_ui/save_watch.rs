@@ -4,6 +4,7 @@
 //! panels are refreshed once a write settles.
 
 use super::{Duration, Instant, PathBuf, SanAndreasModUi};
+use super::save_source::SavePlace;
 use crate::capabilities::world_map::watcher::SaveWatcher;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -15,7 +16,7 @@ struct Shown
 {
     game_root: PathBuf,
     profile: String,
-    picked: Option<PathBuf>,
+    picked: Option<SavePlace>,
 }
 
 /// Where the saves of what the window shows come from. All of it is read from
@@ -65,7 +66,7 @@ impl SanAndreasModUi
         let shown = Shown {
             game_root: self.game_root(),
             profile: self.selected_profile.clone(),
-            picked: self.save_source.picked().map(std::path::Path::to_path_buf),
+            picked: self.save_source.picked().cloned(),
         };
         let origins = save_origins(&shown);
         let Some(state) = self.save_watch.as_mut().filter(|state| {
@@ -165,7 +166,10 @@ fn save_origins(shown: &Shown) -> SaveOrigins
     let objects = crate::workspace::save_objects_root(game_root);
     roots.push(objects.parent().map_or_else(|| return objects.clone(), std::path::Path::to_path_buf));
     // A save picked elsewhere is watched alone: its folder can be anything.
-    roots.extend(shown.picked.clone());
+    if let Some(SavePlace::File(path)) = &shown.picked
+    {
+        roots.push(path.clone());
+    }
     roots.sort();
     roots.dedup();
     let save_set = crate::workspace::load_profile_for_edit(game_root, &shown.profile)

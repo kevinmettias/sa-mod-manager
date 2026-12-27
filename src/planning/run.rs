@@ -38,11 +38,8 @@ pub(crate) use self::modloader::{
 use self::modloader::{ModLoaderPriorityRunContext, write_modloader_priorities_for_run};
 #[cfg(test)]
 use self::modloader::{
-    PriorityConstraint, extract_ignore_files, modloader_run_profile, should_launch_args_select_modloader_mode,
-    solve_folder_order_with,
+    PriorityConstraint, extract_ignore_files, modloader_run_profile, solve_folder_order_with,
 };
-#[cfg(test)]
-use super::content::modloader_priority_limit;
 
 #[cfg(test)]
 mod tests;

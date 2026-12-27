@@ -20,14 +20,14 @@ impl ContentCategories
 {
     pub(crate) fn of_game(game_root: &Path) -> Self
     {
-        return Self::of_context(&GameContext::resolve(game_root));
+        return Self::of_context(game_root, &GameContext::resolve(game_root));
     }
 
-    pub(crate) fn of_context(context: &GameContext) -> Self
+    pub(crate) fn of_context(game_root: &Path, context: &GameContext) -> Self
     {
         return Self {
             rules: context.content_category_rules().into_iter().map(Arc::new).collect(),
-            loader_folders: LoaderFolders::of_context(context),
+            loader_folders: LoaderFolders::of_context(game_root, context),
         };
     }
 

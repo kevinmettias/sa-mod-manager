@@ -1,7 +1,7 @@
 //! The health panel of a category whose scripts a runtime loads.
 
 use eframe::egui;
-use super::{CARD_VERTICAL_GAP, CleoDiagnostics};
+use super::{CARD_VERTICAL_GAP, ScriptDiagnostics};
 
 /// What is wrong with the scripts in the actual game folder (from the last
 /// content scan), as opposed to the profile plan the viewer below it shows:
@@ -10,7 +10,7 @@ use super::{CARD_VERTICAL_GAP, CleoDiagnostics};
 /// report.
 pub(in crate::ui::views) fn script_health_panel(
     ui: &mut egui::Ui,
-    diagnostics: &CleoDiagnostics,
+    diagnostics: &ScriptDiagnostics,
     script_label: &str,
     conflict_color: egui::Color32,
 )

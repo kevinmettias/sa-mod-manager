@@ -140,7 +140,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     // external module overrides the compiled implementation.
     fs::write(
         package.join("codecs.toml"),
-        "[[codec]]\nid = \"gta-v.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"gta-v.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write codecs spec");
     fs::write(
@@ -178,7 +178,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write unsafe codec module");
     fs::write(
         unsafe_package.join("codecs.toml"),
-        "[[codec]]\nid = \"seventh.unsafe\"\nmodule = \"codecs/unsafe.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"seventh.unsafe\"\nmodule = \"codecs/unsafe.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write unsafe codecs spec");
     fs::write(
@@ -197,7 +197,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         .expect("write future codec module");
     fs::write(
         future_package.join("codecs.toml"),
-        "[[codec]]\nid = \"seventh.future\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\n",
+        "[[codec]]\nid = \"seventh.future\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write future codecs spec");
     let future_plugin_package = packages.join("seventh-future-plugin");
@@ -247,7 +247,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write invalid codec module");
     fs::write(
         invalid_package.join("codecs.toml"),
-        "[[codec]]\nid = \"seventh.invalid\"\nmodule = \"codecs/invalid.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"seventh.invalid\"\nmodule = \"codecs/invalid.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write invalid codecs spec");
     fs::write(
@@ -403,9 +403,8 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     let entries = listing.as_array().expect("games array");
     let external = entries
         .iter()
-        .find(|entry| entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("external-package"))
-        .expect("the external package game is listed");
-    assert_eq!(external.pointer("/game").and_then(serde_json::Value::as_str), Some("the-seventh-game"));
+        .find(|entry| entry.pointer("/adapter").and_then(serde_json::Value::as_str) == Some("the-seventh-game"))
+        .expect("the added game is listed like any other");
     assert_eq!(
         external.pointer("/display_name").and_then(serde_json::Value::as_str),
         Some("The Seventh Game"),
@@ -584,8 +583,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     let inspected = run_with_env(&root, &["game", &game_arg], &env);
     let inspected_text = String::from_utf8_lossy(&inspected.stdout);
     assert!(
-        inspected_text.contains("external package game: The Seventh Game")
-            && inspected_text.contains("game id: the-seventh-game")
+        inspected_text.contains("The Seventh Game [the-seventh-game]")
             && inspected_text.contains("seventh-classic"),
         "game inspection describes the external package game: {inspected_text}"
     );
@@ -629,7 +627,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         &env,
     );
     assert!(
-        String::from_utf8_lossy(&by_name.stdout).contains("external package game: The Seventh Game"),
+        String::from_utf8_lossy(&by_name.stdout).contains("The Seventh Game [the-seventh-game]"),
         "a registered external game resolves by display name"
     );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
@@ -1189,7 +1187,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             .as_array()
             .expect("games array")
             .iter()
-            .any(|entry| entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("external-package")),
+            .any(|entry| entry.pointer("/adapter").and_then(serde_json::Value::as_str) == Some("the-seventh-game")),
         "the external game is no longer discovered without its package: {after}"
     );
     assert!(game.join(".sa-mod-manager").join("profiles").join("default.json").is_file());
@@ -1382,7 +1380,7 @@ fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguo
     fs::create_dir_all(&compiled_package).expect("create compiled package folder");
     fs::write(
         compiled_package.join("package.toml"),
-        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncompiled_adapter = true\ncapabilities = [\"discovery\"]\ndepends = []\n",
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
     )
     .expect("write compiled package manifest");
     fs::write(
@@ -1431,9 +1429,9 @@ fn a_root_matched_by_a_compiled_adapter_and_external_package_is_reported_ambiguo
 }
 
 #[test]
-fn a_compiled_game_without_its_package_reports_missing_adapter()
+fn a_registered_game_without_its_package_names_what_is_missing()
 {
-    let root = temp_root("compiled-missing-package");
+    let root = temp_root("registered-missing-package");
     let game = root.join("GtaIv");
     fs::create_dir_all(&game).expect("create game folder");
     fs::write(game.join("GTAIV.exe"), b"exe").expect("write game executable");
@@ -1442,7 +1440,7 @@ fn a_compiled_game_without_its_package_reports_missing_adapter()
     fs::create_dir_all(&package).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"gta-iv\"\ncompiled_adapter = true\ncapabilities = [\"discovery\", \"variants\", \"game\"]\ndepends = []\n",
+        "id = \"gta-iv\"\nversion = \"0.1.0\"\ncontract = \"1.0\"\nadapter = \"gta-iv\"\ncapabilities = [\"discovery\", \"variants\", \"game\"]\ndepends = []\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -2135,7 +2133,11 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
 
     let listing = run_with_env(&root, &["games", "--roots", &root.display().to_string(), "--json"], &env);
     let games: serde_json::Value = serde_json::from_slice(&listing.stdout).expect("parse games json");
-    assert_eq!(games.as_array().map(Vec::len), Some(0), "no package means no discovered game: {games}");
+    let entries = games.as_array().expect("games list");
+    assert!(
+        matches!(entries.as_slice(), [entry] if entry["kind"] == "package-problem" && entry["problem"] == "no-game-package"),
+        "no package means no discovered game, and one entry that says why: {games}"
+    );
 
     let inspected = run_with_env(&root, &["game", &game.display().to_string()], &env);
     let inspected_text = String::from_utf8_lossy(&inspected.stdout);
@@ -2195,7 +2197,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     let adopted_text = String::from_utf8_lossy(&adopted.stdout);
     assert!(
         adopted_text.contains("candidate folders: 0")
-            && adopted_text.contains("root ASIs (unmanaged): 0")
+            && adopted_text.contains("root plugins (unmanaged): 0")
             && adopted_text.contains("No loaded package recognizes this game folder"),
         "no compiled ModLoader adoption fallback remains: {adopted_text}"
     );
@@ -2218,15 +2220,17 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         "no compiled bootstrap checks remain without packages: {bootstrapped}"
     );
 
-    let doctor = run_with_env(
+    let doctor = run_failing_with_env(
         &root,
         &["doctor", "--game", &game.display().to_string()],
         &env,
     );
     let doctor_text = String::from_utf8_lossy(&doctor.stdout);
     assert!(
-        doctor_text.contains("summary: 0 error(s), 0 warning(s), 0 info(s)"),
-        "no compiled doctor findings remain without packages: {doctor_text}"
+        doctor_text.contains("summary: 0 error(s), 1 warning(s), 0 info(s)")
+            && doctor_text.contains("no loaded game package recognizes this folder")
+            && doctor_text.contains("packages install"),
+        "the only finding without packages is that none recognizes the folder, and what to do: {doctor_text}"
     );
     assert!(
         !doctor_text.contains("CLEO") && !doctor_text.contains("modloader"),
@@ -2240,8 +2244,9 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     );
     let preflight_text = String::from_utf8_lossy(&preflight.stdout);
     assert!(
-        preflight_text.contains("blockers: none"),
-        "no compiled preflight blockers remain without packages: {preflight_text}"
+        preflight_text.contains("blockers: none")
+            && preflight_text.contains("no loaded game package recognizes this folder"),
+        "no compiled preflight blockers remain without packages, and the missing package is named: {preflight_text}"
     );
 
     let initialised = run_failing_with_env(
@@ -2312,7 +2317,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     );
     assert!(
         special_k_local_text
-            .contains("no loaded package enables the Special K plugin"),
+            .contains("no loaded package says how Special K is installed"),
         "package-less Special K local status reports the missing package capability: {special_k_local_text}"
     );
     let special_k_root = root.join("special-k");
@@ -2564,7 +2569,7 @@ fn removing_component_recognition_package_drops_compiled_component_detection()
     );
     let adopted_text = String::from_utf8_lossy(&adopted.stdout);
     assert!(
-        adopted_text.contains("root ASIs (unmanaged): 0")
+        adopted_text.contains("root plugins (unmanaged): 0")
             && !adopted_text.contains("RootThing.asi"),
         "root ASI inventory follows component rules instead of a compiled extension: {adopted_text}"
     );
@@ -2621,10 +2626,13 @@ fn removing_shared_policy_packages_reports_missing_dependencies()
         );
         let games = run_with_env(&root, &["games", "--roots", &games_arg, "--json"], &env);
         let games: serde_json::Value = serde_json::from_slice(&games.stdout).expect("parse games json");
-        assert_eq!(
-            games.as_array().map(Vec::len),
-            Some(0),
-            "without `{shared}` no compiled adapter discovers its game: {games}"
+        let (problems, found): (Vec<_>, Vec<_>) = games.as_array().expect("a list").iter().partition(|entry| {
+            return entry.pointer("/kind").and_then(serde_json::Value::as_str) == Some("package-problem");
+        });
+        assert!(found.is_empty(), "without `{shared}` nothing recognizes the game: {found:?}");
+        assert!(
+            problems.iter().any(|problem| return problem.pointer("/package") == Some(&serde_json::json!("gta-sa"))),
+            "the list says which package is refused: {problems:?}"
         );
         fs::rename(&held, packages.join(shared)).expect("restore shared policy package");
     }

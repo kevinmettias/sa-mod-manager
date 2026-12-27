@@ -1,8 +1,8 @@
-//! ModLoader log reading through the package-declared `modloader_ini` plugin.
+//! The loader's log, summarized by the plugin that answers `modloader_ini`.
 
 use super::{Path, read_text_any_encoding_capped};
 
-pub(crate) const MAX_MODLOADER_LOG_BYTES: u64 = 8 * 1024 * 1024;
+pub(crate) const MAX_LOADER_LOG_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 pub(crate) struct ModLoaderLogSummary
@@ -21,10 +21,10 @@ impl ModLoaderLogSummary
     }
 }
 
-pub(crate) fn parse_modloader_log(text: &str) -> ModLoaderLogSummary
+pub(crate) fn parse_modloader_log(game_root: &Path, text: &str) -> ModLoaderLogSummary
 {
-    let mut payload = serde_json::json!({ "text": text });
-    if let Some(response) = super::invoke_modloader_ini("parse_log", &mut payload)
+    let payload = serde_json::json!({ "text": text });
+    if let Some(response) = super::invoke_modloader_ini(game_root, "parse_log", payload)
         && let Some(summary) = response.get("summary")
         && let Ok(parsed) = serde_json::from_value::<ModLoaderLogSummary>(summary.clone())
     {
@@ -33,12 +33,12 @@ pub(crate) fn parse_modloader_log(text: &str) -> ModLoaderLogSummary
     return ModLoaderLogSummary::default();
 }
 
-/// Read and summarize `<game_root>/modloader/modloader.log`, if present.
+/// Read and summarize the loader's log, if present.
 pub(crate) fn read_modloader_log(game_root: &Path) -> Option<ModLoaderLogSummary>
 {
     let path = crate::workspace::modloader_layout(game_root)?.log?;
-    // ModLoader writes the log in the system code page, with each mod folder's
+    // A loader may write its log in the system code page, with each mod folder's
     // name in it; read only as UTF-8, one Cyrillic name hid every error.
-    let (text, _encoding) = read_text_any_encoding_capped(&path, MAX_MODLOADER_LOG_BYTES).ok()?;
-    return Some(parse_modloader_log(&text));
+    let (text, _encoding) = read_text_any_encoding_capped(&path, MAX_LOADER_LOG_BYTES).ok()?;
+    return Some(parse_modloader_log(game_root, &text));
 }

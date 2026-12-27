@@ -1,27 +1,29 @@
 //! Tests of the managed `ModLoader` profile: activation, `-modprof` selection, and keeping the user's own ini settings.
 
 use crate::prelude::FixtureValue;
-use super::super::{should_launch_args_select_modloader_mode, materialize_profile_for_run, modloader_run_profile};
+use crate::test_support::LoaderGame;
+use super::super::{materialize_profile_for_run, modloader_run_profile};
 use crate::prelude::*;
 use super::*;
 
 #[test]
 fn user_modloader_flags_suppress_our_modprof()
 {
+    let game = LoaderGame::installed("user_modloader_flags_suppress_our_modpro");
     // A user who set any ModLoader mode keeps it; we don't append a dead -modprof.
     for arg in user_modloader_flags_suppress_our_modprof_cases()
     {
         assert!(
-            should_launch_args_select_modloader_mode(&[arg.to_string()]),
+            game.profiles().is_chosen_by(&[arg.to_string()]),
             "{arg}"
         );
     }
     // Unrelated args leave us free to add -modprof.
-    assert!(!should_launch_args_select_modloader_mode(&[
+    assert!(!game.profiles().is_chosen_by(&[
         "-nointro".to_string(),
         "-windowed".to_string()
     ]));
-    assert!(!should_launch_args_select_modloader_mode(&[]));
+    assert!(!game.profiles().is_chosen_by(&[]));
 }
 
 /// Cases for `user_modloader_flags_suppress_our_modprof`, declared apart from the logic that reads them.

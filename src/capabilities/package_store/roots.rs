@@ -2,6 +2,34 @@
 
 use crate::prelude::*;
 use super::PackageRoots;
+use std::sync::OnceLock;
+
+// scope: allow: the settings are read once and never change afterwards; this is the one thing the loader needs of them
+static CONFIGURED_ROOTS: OnceLock<Vec<PathBuf>> = OnceLock::new();
+
+/// Search the package folders the settings name from now on. Whoever reads the
+/// settings says so once; before that only the environment can name some.
+pub(crate) fn use_configured_package_roots(roots: &[PathBuf])
+{
+    CONFIGURED_ROOTS.get_or_init(|| return roots.to_vec());
+}
+
+/// Whether the settings have said which package folders to search. A snapshot
+/// taken before that is not reused after it.
+pub(super) fn are_configured_roots_known() -> bool
+{
+    return CONFIGURED_ROOTS.get().is_some();
+}
+
+/// The package folders the environment names.
+pub(crate) fn environment_package_roots() -> Option<Vec<PathBuf>>
+{
+    let value = env::var_os("SA_MOD_MANAGER_PACKAGE_ROOTS")?;
+    let roots: Vec<PathBuf> = env::split_paths(&value)
+        .filter(|path| return !path.as_os_str().is_empty())
+        .collect();
+    return Some(roots).filter(|roots| return !roots.is_empty());
+}
 
 /// The path, size and time of every file under every package root. It changes
 /// when a file inside a package is edited, added or removed.
@@ -72,20 +100,12 @@ pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
             executable.display()
         )));
     };
-    // Settings initialization itself asks for game executables (startup
-    // warnings), which may consult package discovery: reading configured
-    // roots through `settings()` there would re-enter the OnceLock. Until
-    // settings exist, only installed and bundled roots are scanned.
-    let configured = if crate::settings::settings_initialized()
-    {
-        crate::settings::configured_package_roots()
-    }
-    else
-    {
-        // Settings startup warnings can probe game executables before settings
-        // exist. Environment-configured package roots are safe to read then.
-        crate::settings::environment_package_roots().unwrap_or_default()
-    };
+    // Reading the settings asks for game executables (startup warnings), which
+    // looks at packages before the settings can name any folder.
+    let configured = CONFIGURED_ROOTS
+        .get()
+        .cloned()
+        .unwrap_or_else(|| return environment_package_roots().unwrap_or_default());
     #[cfg(test)]
     let configured: Vec<PathBuf> =
         crate::test_support::added_package_root().into_iter().chain(configured).collect();

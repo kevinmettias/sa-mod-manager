@@ -4,7 +4,7 @@
 use super::*;
 use crate::prelude::FixtureValue;
 use crate::prelude::*;
-use crate::test_support::{AddedPackages, StubGame};
+use crate::test_support::{AddedPackages, MadeUpGame, StubGame};
 
 const RUNTIME: &str = r#"
 [[runtime]]
@@ -14,6 +14,12 @@ folder = "game/crates"
 kind = "crate-loader"
 capabilities = ["folder-priorities"]
 config_file = "crates.ini"
+
+[runtime.profiles]
+default = "Default"
+managed_prefix = "SAMM_"
+section_prefix = "Profiles.{profile}."
+rule_sections = ["Priority", "IgnoreMods", "IgnoreFiles"]
 "#;
 
 /// A mod of one file that installs into `target`.
@@ -57,7 +63,7 @@ fn a_run_writes_the_load_order_for_a_loader_with_a_folder_of_any_name()
 
     let config = fs::read_to_string(game_root.join("game/crates/crates.ini"))
         .fixture("the run writes the loader's config");
-    let priorities = crate::planning::parse_modloader_priorities_for(&config, "SAMM_default").by_folder;
+    let priorities = crate::planning::LoaderRules::of_game(&game_root).parse_priorities_for(&config, "SAMM_default").by_folder;
     let priority = |folder: &str| return priorities.get(folder).copied();
     assert!(priority("zulu").is_some() && priority("zulu") < priority("alpha"), "{config}");
     assert_eq!(priority("plain"), None, "{config}");
@@ -69,6 +75,56 @@ fn a_run_writes_the_load_order_for_a_loader_with_a_folder_of_any_name()
         }),
         "the mods that need the loader are counted by its folder: {warnings:?}"
     );
+    drop(loaded);
+    remove_directory_if_exists(&fixture).fixture("remove fixture");
+}
+
+#[test]
+fn a_run_uses_the_profile_names_and_argument_the_package_declares()
+{
+    let game = MadeUpGame::with_crate_loader("declared-loader-profile");
+    game.add_mod("early", "early.txt", "crates/alpha");
+    game.add_mod("late", "late.txt", "crates/zulu");
+
+    let prepared = prepare_run(game.root(), "default", PrepareRunOptions::default()).fixture("the run is prepared");
+
+    let config = fs::read_to_string(game.root().join("crates/crates.ini")).fixture("the loader's config");
+    assert!(config.starts_with("[OWN_default/Order]"), "the game's own plugin renders it: {config}");
+    assert_eq!(prepared.modloader_launch_args, vec!["-crates".to_string(), "OWN_default".to_string()]);
+    let rules = crate::planning::LoaderRules::of_game(game.root());
+    let profiles = rules.profiles().fixture("the loader keeps profiles");
+    assert!(profiles.is_chosen_by(&["-plain".to_string()]));
+    assert!(!profiles.is_chosen_by(&["-nomods".to_string()]), "another loader's argument means nothing here");
+    assert_eq!(profiles.managed_sections(), "[OWN_*]");
+    assert_eq!(profiles.priority_section_of("Main"), "Main/Order");
+}
+
+#[test]
+fn a_loader_without_profiles_gets_no_config_and_no_argument()
+{
+    let fixture = test_root("loader_without_profiles");
+    let (runtime, _) = RUNTIME.split_once("[runtime.profiles]").fixture("the profiles come last");
+    let game = StubGame {
+        id: "crate-game",
+        operations: &["propose_operations"],
+        needle: "",
+        accepted: "{}",
+        refused: "{}",
+        capabilities: &[("infrastructure", runtime)],
+    };
+    game.write(&fixture.join("packages"));
+    let game_root = fixture.join("game");
+    game.install(&game_root);
+    let loaded = AddedPackages::load(&fixture.join("packages"));
+    ensure_state(&game_root).fixture("create the manager's state");
+    let entries = [write_mod(&game_root, "only", "game/crates/only", FIRST_LOAD_ORDER)];
+    write_profile_entries(&game_root, &entries);
+
+    let prepared = prepare_run(&game_root, "default", PrepareRunOptions::default()).fixture("the run is prepared");
+
+    assert!(game_root.join("game/crates/only/shared.txt").is_file(), "the mod itself is deployed");
+    assert!(!game_root.join("game/crates/crates.ini").exists(), "nothing says how to write this config");
+    assert!(prepared.modloader_launch_args.is_empty(), "{:?}", prepared.modloader_launch_args);
     drop(loaded);
     remove_directory_if_exists(&fixture).fixture("remove fixture");
 }

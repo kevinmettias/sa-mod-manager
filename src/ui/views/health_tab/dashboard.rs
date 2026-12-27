@@ -24,6 +24,7 @@ impl SanAndreasModUi
             .loader_folders()
             .folder()
             .map_or_else(|| return loader_label.to_lowercase(), str::to_string);
+        let loader_rules = crate::planning::LoaderRules::of_game(&self.game_root());
         ui.horizontal(|ui| {
             ui.heading("Health");
             if ui.button("Refresh").clicked()
@@ -44,10 +45,11 @@ impl SanAndreasModUi
             {
                 self.collect_old_runs();
             }
-            if ui
-                .button(format!("Prune {loader_label} profiles"))
-                .on_hover_text("Journaled removal of stale [Profiles.SAMM_*] sections")
-                .clicked()
+            if let Some(profiles) = loader_rules.profiles()
+                && ui
+                    .button(format!("Prune {loader_label} profiles"))
+                    .on_hover_text(format!("Journaled removal of stale {} sections", profiles.managed_sections()))
+                    .clicked()
             {
                 self.request_prune_modloader();
             }
@@ -307,7 +309,7 @@ impl SanAndreasModUi
         }
         // Body runs only while the section is open, so the catalog check is not
         // repeated every frame.
-        ui.collapsing("Dependencies (SA catalog)", |ui| {
+        ui.collapsing("Dependencies", |ui| {
             self.dependency_catalog_panel(ui);
         });
         ui.collapsing("Trash", |ui| {

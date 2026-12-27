@@ -79,7 +79,7 @@ pub fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
     {
         for name in [
             "handle", "model", "ped_type", "x", "y", "z", "health", "armor", "ped_ref",
-            "current_weapon_slot", "wanted_level", "chaos",
+            "current_weapon_slot", "fighting_style", "wanted_level", "chaos",
         ]
         {
             push_field(save, &mut out, &format!("player.{which}.{name}"));

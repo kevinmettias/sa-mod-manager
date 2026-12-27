@@ -96,12 +96,29 @@ known; the rest are open.
 | 0x84 | u32 | a count that goes up with the day and starts again after 30; meaning open |
 | 0x8C | f32 | play time in seconds, written and never read back |
 | 0x90 | u32 | **play time in seconds**, read back; the file name holds it in minutes |
-| 0x94 | i32 | index of the nearest crib, also file-name field 6 |
+| 0x94 | i32 | index of the nearest crib, also file-name field 6; **where loading puts the player**, see below |
 
 *Verified:* written by `0x691ED0`, read by `0x6937C0`; `luafn_get_game_time`
 (`0xA30600`) returns the same three bytes as hours, minutes and seconds, and
 play time matches the file name in 24 of 24 saves. The game keeps the hour below
 24 and the other two below 60.
+
+### Where the player is
+
+**The save has no position of the player.** Saving measures the way from the player
+to every crib and keeps only the index of the nearest one at 0x94 (`0x691F6A` to
+`0x692027`). Loading puts the player at the `CribIcon` navpoint of that crib
+(`gamesave_start_position_get`, `0x691600`; the player is moved at `0x693900`). That
+is the crib's own marker on the map, and the index counts the rows of `cribs.xtbl`,
+which are also the crib records at 0x382A8. Two exceptions: an index past the last
+crib means the navpoint `sr2_city_$player_start`, and while the first mission,
+`tss01`, is not done the player starts where that mission starts.
+
+*Verified* from both functions, and by a search: no three f32 in a row anywhere in
+the 24 saves are a place inside the city, except constants of the garage records.
+
+So 0x94 may be edited: it chooses the crib the next game starts at. A crib that is
+not owned is locked, and its marker can be behind the locked door.
 
 ## The player
 
@@ -316,12 +333,22 @@ Details:
 - **The mission byte** is copied whole in both directions (`0x692A00`,
   `0x6946D0`). Bit 0 unlocked; bit 1 completed; bit 2 completed out of turn in
   somebody else's co-op game; bit 3 finished in co-op; bit 4 set on every
-  activity that was started; bit 5 the success script ran; bit 6 open. *Bits 0
-  and 1 are verified, bits 2 to 5 inferred from the code that sets them.*
+  activity that was started; bit 5 the success script ran; bit 6 its unlocks were
+  given. Completing sets bits 1 and 5 and clears bit 2 (`0x69E440`). *Bits 0
+  and 1 are verified, bits 2 to 6 read off the code that sets them.*
   The saves hold only 0, 1 and 99 for missions and 0, 1, 17 and 51 for activities.
+- **What completing a mission or stronghold gives** happens the first time only,
+  which is when bits 1 and 2 are both clear (`0x69E310`, `0x6A4D10`): cash, respect,
+  the hood and its unlocks. The unlocks wait until every mission before it is
+  completed as well, and are given once, by bit 6 (`0x6A3440`). At the end of each
+  mission the game also counts the completed ones and rebuilds the hideout from 11
+  and from 22 on (`0x6A7B60`).
 - **Unlocked** equals "every `Prereq` of the table is completed" in 1,344 of 1,368
   cases; the 24 others are `em01`, one per save. After a mission ends, `0x6A17B0`
   unlocks each mission whose prerequisites have bit 1. It never locks one again.
+  The game does this in play too, not only at the end of a mission: while none
+  runs, `sim_frame` lets it look at one record each frame (`0x6A5C23`). A mission
+  whose prerequisites an edit completes is therefore unlocked soon after loading.
 - **Activity levels:** the level mask is exactly the lowest *levels done* bits in
   every record of every save. The mission record of the same name has 51 when all
   six levels are done.
@@ -406,7 +433,13 @@ as 36.*
 The game takes the records as they are and works out the percentage, the
 statistics "stores owned" and "medals", the map and the menus from them again.
 What it does not do is give the reward of something it finds done, so an edit
-never adds cash, respect, vehicles or unlocks.
+never adds cash, respect, vehicles or unlocks. Take the edit back and finish the item
+in the game, and it gives its reward: the game gives each unlock that is not marked as
+given yet (`0x6BCD90`).
+
+"With" in the second column means that the record changes only together with the
+fields in the third one. `progress.toml` names them in the `mark` of the item, and the
+fields themselves take no edit on their own.
 
 | Record | On its own? | What else has to change |
 |---|---|---|
@@ -416,14 +449,60 @@ never adds cash, respect, vehicles or unlocks.
 | Chop shop unlocked, vehicle wanted | yes | nothing; counted from the bits (`0x5FEA50`) |
 | Crib locked | yes | nothing; loading buys or takes back the crib without charging for it (`0x548590`) and counts the cribs again |
 | Stunt jump, secret area, barnstorming found | yes | the counter of its kind (0x1D4, 0x1D0, 0x1CC) by one; the game reads it back and does not count again. The editor moves it with the edit |
-| CD collected | no | the count at 0x1D8 and one more hash at the end of the list |
-| Activity levels done | no | the level mask, always (1 << levels) − 1; at the last level also the mission record of the same name to 51 |
-| Mission or stronghold completed | no | the owner of its hoods, `unlocked` of the missions that now have all prerequisites, and the unlocks of the table |
+| CD collected | with | the count at 0x1D8 and one more hash at the end of the list, see below |
+| Activity levels done | with | the level mask, always (1 << levels) − 1, see below |
+| Stronghold completed | with | the owner of its hood, see below |
+| Mission completed | 18 with | the owner of its hood; the other 26 not at all, see below |
 | Mission unlocked | no | the game keeps it equal to "prerequisites completed", so it follows `completed` |
-| Hood owner | no | `completed` of the mission or stronghold that lists the hood |
+| Hood owner | 29 with | `completed` of the mission or stronghold that lists the hood; the other 16 not at all |
+| Crib to start at (0x94) | yes | nothing |
 
 The percentage at 0x78, and the counts in the file name, keep their old values
 until the game saves again. The game does not read either.
+
+Why these records take more than one value, and which are left alone:
+
+- **CDs.** Loading (`0x693DC0`) looks up the pickup of each hash in the list, counts
+  it and takes it out of the world. A hash that belongs to no CD makes the game read
+  through a null pointer, so only the hashes of the 50 CDs may be written. The
+  list has room for exactly 50, up to 0x2A4, and is zero after the last entry in all
+  saves. To add a CD, write its hash after the last one and raise the count; to take
+  one out, move the later ones up, clear the last slot and lower the count.
+- **Activity levels.** The percentage adds up the levels done (`0x53D020`), while the
+  map, the menus and the end of an activity ask the mask (`0x53D650`). Both must say
+  the same, and the mask has no gaps: level *n* cannot be done without the ones below
+  it. The game's own console command `activity_unlock_levels` (`0x538C40`) marks levels
+  the same way: it writes the mask and the number (`0x53D480`) and nothing else. The
+  mission record of the same name need not follow. When it says that a fully done
+  activity is not complete, the game only treats the next level won there as the first
+  completion (`0x6A2CF6`, `0x69E310`). In the saves it is 17 from the first level on
+  and 51 at the last. A level gives its unlocks when it is won and not done before
+  (`0x539BB0`).
+- **Strongholds.** All 14 have one hood each, no unlock, and a success script that
+  keeps nothing. Completed (bit 1) and the owner of the hood therefore belong
+  together, and nothing else does. With only one of them changed, the hood of a
+  finished stronghold could never be won, or a won one would be offered again. Undone,
+  the hood goes back to the `Owner` in `neighborhoods.xtbl`. *Verified* on two saves
+  before and after `sh_rn_rec_center`: its byte went from 1 to 99 and the owner of its
+  hood from 2 to 0, while the hood's flags stayed. An edit writes bit 1 alone; once
+  it is clear again, the next win counts as the first and hands over the hood. The
+  game asks bit 5 only when a save is loaded into a co-op session: it then runs the
+  success script of a completed mission without it once more (`0x6A77D0`).
+- **Missions.** 25 of the 44 give unlocks in the stock table (16) or in that of
+  Gentlemen of the Row (24): vehicles, outfits, homies, gang customisation. The game
+  hands those out only when the mission ends, a vehicle needs a whole garage record,
+  and `tss02` to `tss04` also open activities, crib buying, the hideout and the
+  recruiting of homies. These are played, not marked. `tss01` is the start of the
+  game and done in every save. The other 18 give cash and respect only and
+  are like a stronghold: `completed`, and the hood of the 15 that have one. Their
+  success scripts keep nothing. The missions that need them are unlocked by the
+  game itself, see "Unlocked" above.
+- **Territories.** A hood goes to the Saints with the one mission or stronghold that
+  lists it, so marking either marks both. 29 hoods belong to the 14 strongholds and
+  15 of those 18 missions; the other 16 stay as they are.
+- **Races.** A record without a medal has the time 0 in all saves, so taking a medal away
+  takes the time with it. A medal without a time occurs in the saves of a real
+  game. An edit gives bronze, the least that counts as won.
 
 ## The player profile
 
@@ -449,6 +528,12 @@ Whether a new game sets them back to 0 has not been tried.
 *Verified:* 329 + 16 is the 345 entries found, the three odd lengths fall on
 exactly those three ids, and ids 181 and 182 hold the chop shop and hitman sums
 above.
+
+**Editing it** would need no checksum: `profile_load` (`0x6910A0`) reads the three
+sizes and blocks and checks nothing. But the game writes the file whenever it saves,
+so it must be closed, and a change shows in every playthrough. The levels below
+are only a record: at the end of a level the game adds the difference when the new
+level is higher (`0x5F5119`), and nothing found starts a diversion from it.
 
 **The levelled diversions keep their level here and nowhere in the save.** The
 save function of section 21 writes the chop shops, hitman lists, races, tags,

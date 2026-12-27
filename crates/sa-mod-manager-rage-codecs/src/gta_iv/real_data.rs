@@ -1,6 +1,7 @@
 //! Checks against an install, run only where
 //! `SA_MOD_MANAGER_REAL_GTA_IV_ROOT` names one. The install is only read.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::PathBuf;
 
@@ -59,7 +60,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("characters", 3, characters::gay_tony_characters),
             ("seagulls", 50, script_positions::seagulls),
             ("drug wars", 25, odd_jobs::drug_wars),
-            ("triathlons", 1, activities::triathlons),
+            ("triathlons", 3, activities::triathlons),
             ("base jumps", 15, odd_jobs::base_jumps),
             ("stunt jumps", 50, script_positions::stunt_jumps),
         ],
@@ -132,6 +133,14 @@ fn difference(quarters: &MapImage, tiles: &MapImage, outwards: f64) -> f64
     return sum / count;
 }
 
+/// Whether the area, a box, has the place inside.
+fn holds(area: &areas::Area, place: &[f64; 2]) -> bool
+{
+    let [[left, bottom], _, [right, top], _] = area.outline;
+    let [x, y] = *place;
+    return (left..=right).contains(&x) && (bottom..=top).contains(&y);
+}
+
 #[test]
 fn a_real_install_gives_the_map_and_every_marker()
 {
@@ -169,6 +178,20 @@ fn a_real_install_gives_the_map_and_every_marker()
             assert!(on_land * 10 >= count * 7, "{name}: {on_land} of {count} on land");
         }
     }
+
+    let areas = areas::areas(&files).expect("read the areas");
+    let names: BTreeSet<&str> = areas.iter().map(|area| return area.name.as_str()).collect();
+    eprintln!("areas: {} outlines, {} names", areas.len(), names.len());
+    assert!(areas.len() > 200 && names.len() > 60, "{names:?}");
+    let scripts = Scripts::open(&files, Edition::Base).expect("the base game has scripts");
+    let pigeons = script_positions::pigeons(&scripts).expect("read the pigeons");
+    let ItemPlaces::Listed(pigeons) = pigeons else
+    {
+        panic!("{pigeons:?}");
+    };
+    let in_an_area = pigeons.iter().filter(|place| return areas.iter().any(|area| return holds(area, place))).count();
+    eprintln!("areas: {in_an_area} of {} pigeons inside one", pigeons.len());
+    assert!(in_an_area * 100 >= pigeons.len() * 95, "{in_an_area} pigeons");
 
     let without_tiles = WithoutTiles(HostFileSource::new(&root));
     let map = PauseMap::open(&without_tiles).expect("read the quarters").expect("quarters");

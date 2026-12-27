@@ -41,7 +41,7 @@ fn update_apply_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.update-apply").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_update_apply".to_string()],
         module_path,
     };
@@ -142,7 +142,7 @@ fn update_rollback_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.update-rollback").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_update_rollback".to_string()],
         module_path,
     };

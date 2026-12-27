@@ -2,9 +2,9 @@
 
 use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageReport, ReadmeInstruction, combined_readme_context, ReadmeContextParts, readme_local_context, strip_url_words, ReadmeInstructionContext, readme_folder, has_generic_install_guidance, has_runnable_installer_name, installer_package_named_in_text, review_only_instruction, has_skip_install_marker, readme_instruction, ReadmeInstructionDraft, ReadmeAction, ConfidenceScore, has_incompatibility_declaration, has_conflict_marker, paragraph_incompatibility_clause, inherited_conflict_instruction, has_load_after_marker, load_after_target_from_contexts, has_load_before_marker, load_before_target_from_contexts, has_install_verb, has_localized_conditional_offer, localized_optional_start, infer_source_from_line, line_named_source, has_optional_marker, has_requirement, has_negated_requirement, requirement_target_from_line, is_install_section_heading, asset_folders_named_in_line, quoted_folder_names_in_text, quoted_folder_source, relative_game_target, quoted_file_source, is_target_naming_folder, archive_target_path, line_stated_target, infer_target_from_line, step_folder_target, mirrored_destination_source, runtime_step_requirement, quoted_file_names_in_text, infer_source_from_target_and_contents, source_containing_named_file, is_source_of_another_option, copy_instruction_score, CopyInstructionScoreInput};
 
-pub(in crate::planning::analysis) const EXPLICIT_CLEO_CONFIDENCE: f32 = 0.88;
+pub(in crate::planning::analysis) const EXPLICIT_SCRIPT_CONFIDENCE: f32 = 0.88;
 
-pub(in crate::planning::analysis) const CLEO_TEXT_CONFIDENCE: f32 = 0.74;
+pub(in crate::planning::analysis) const SCRIPT_TEXT_CONFIDENCE: f32 = 0.74;
 
 pub(in crate::planning::analysis) const ROOT_HINT_CONFIDENCE: f32 = 0.66;
 
@@ -64,7 +64,8 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
         normalized_text: &evidence_context,
     };
     let document_folder = readme_folder(&document.path);
-    if has_generic_install_guidance(lower) || has_runnable_installer_name(trimmed, lower)
+    if has_generic_install_guidance(lower, inputs.game_context.installer_package_extensions())
+        || has_runnable_installer_name(trimmed, lower)
     {
         return None;
     }
@@ -92,7 +93,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                 source: None,
                 target: None,
                 confidence: ConfidenceScore {
-                    value: EXPLICIT_CLEO_CONFIDENCE,
+                    value: EXPLICIT_SCRIPT_CONFIDENCE,
                     reasons: vec!["explicit do-not-install wording".to_string()],
                 },
             },
@@ -110,7 +111,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                 source: None,
                 target: None,
                 confidence: ConfidenceScore {
-                    value: CLEO_TEXT_CONFIDENCE,
+                    value: SCRIPT_TEXT_CONFIDENCE,
                     reasons: vec!["compatibility/conflict wording".to_string()],
                 },
             },
@@ -174,7 +175,12 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
         .or_else(|| optional_clause.and_then(|clause| line_named_source(clause, inputs.source_candidates, &document_folder)));
     // A choice the line offers is a conditional copy, not a note about
     // optional content: noted, it was neither installed nor offered.
-    if has_optional_marker(lower) && conditional_source.is_none()
+    let optional_phrases = inputs
+        .game_context
+        .readme_spec()
+        .map(|spec| return spec.optional_phrases.as_slice())
+        .unwrap_or(&[]);
+    if has_optional_marker(lower, optional_phrases) && conditional_source.is_none()
     {
         let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
         return Some(readme_instruction(
@@ -342,18 +348,18 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
             // Likewise its destination: beside "Requires CLEO 4." or a "Copy
             // the CLEO folder" step, "Copy the data folder to your GTA SA
             // directory" still goes to the game folder.
-            let aliases = inputs.game_root_aliases;
+            let root_words = inputs.root_words;
             line_stated_target(
                 &line_context,
                 source.as_deref(),
-                aliases,
+                root_words,
                 inputs.game_context,
             )
             .or_else(|| {
                 infer_target_from_line(
                     &evidence_context,
                     source.as_deref(),
-                    aliases,
+                    root_words,
                     inputs.game_context,
                 )
             })
@@ -361,7 +367,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                     let keep_name = target == "."
                         && !crate::planning::readme_prose::is_game_root_folder_name(
                             source.as_deref(),
-                            inputs.game_root_aliases,
+                            &root_words.aliases,
                         );
                     if keep_name
                     {
@@ -445,7 +451,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
         line: &evidence_context,
         install_verb,
         install_section,
-        game_root_aliases: inputs.game_root_aliases,
+        root_words: inputs.root_words,
     });
     // Deletion guidance is not a copy destination; keep it out of auto.
     if ["delete", "remove", "apagar", "borrar", "eliminar"].iter().any(|word| lower.contains(word))

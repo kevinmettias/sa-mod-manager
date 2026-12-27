@@ -3,8 +3,10 @@
 use crate::prelude::{AppError, BTreeMap, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, read_save_with, resolve};
 use super::layout::{SaveCommandRoute, display_field, resolve_save_command_route};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
-use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
+use super::{default_game_root_path, GAME_FLAG, game_flag_value, usage_error, print_json_report};
+use crate::prelude::Path;
 use crate::workspace::save_write::OpenedSave;
+use crate::workspace::{DefaultSaveOrigin, SetSave, resolve_default_save};
 
 pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -142,18 +144,30 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
             }
         }
     }
-    let path = path.ok_or_else(|| usage_error("saves patch needs a save file"))?;
-    let bytes = fs::read(&path)
-        .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+    if edits.is_empty()
+    {
+        return Err(usage_error("saves patch needs --set address=value"));
+    }
+    let (path, bytes, in_set) = match path
+    {
+        Some(path) =>
+        {
+            let bytes = fs::read(&path)
+                .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+            (path, bytes, None)
+        }
+        None => save_to_play_on(&default_game_root_path())?,
+    };
+    let opened = OpenedSave { path: &path, bytes: &bytes, in_set: in_set.as_ref() };
     match resolve_save_command_route(&path, &bytes, game.as_deref())?
     {
         SaveCommandRoute::Interpreter(route) =>
         {
             let request = LayoutPatchRequest {
-                source: &path,
+                opened,
                 route: &route,
-                original: &bytes,
                 edits: &edits,
+                marks: &[],
                 options: LayoutPatchOptions { output, backup_dir },
             };
             let report = edit_layout_save(&request)?;
@@ -163,7 +177,6 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
         {}
     }
     let codec = SaveCodec::for_save(&path, game.as_deref())?;
-    let opened = OpenedSave { path: &path, bytes: &bytes };
     let report = edit_save(&codec, opened, output.as_deref(), backup_dir.as_deref(), &edits)?;
     let summary = PatchSummary {
         source: report.source,
@@ -187,7 +200,25 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     return print_patch_summary(&summary, json);
 }
 
-fn summarize_layout_report(report: super::layout_edit::LayoutEditReport) -> PatchSummary
+/// The save the active profile goes on from, and the save set it is in. While
+/// the game runs that save is the game's, so it is not edited then.
+pub(super) fn save_to_play_on(game_root: &Path) -> Result<(PathBuf, Vec<u8>, Option<SetSave>), AppError>
+{
+    let save = resolve_default_save(game_root)?.ok_or_else(|| {
+        return usage_error("no save of the active profile was found; name the save file to edit");
+    })?;
+    return match save.origin
+    {
+        DefaultSaveOrigin::Vault(stored) => Ok((save.path, save.bytes, Some(stored))),
+        DefaultSaveOrigin::LiveRoot => Ok((save.path, save.bytes, None)),
+        DefaultSaveOrigin::LiveSession { .. } => Err(AppError::Usage(format!(
+            "a session is running on {}; end it before editing its save",
+            save.path.display()
+        ))),
+    };
+}
+
+pub(super) fn summarize_layout_report(report: super::layout_edit::LayoutEditReport) -> PatchSummary
 {
     return PatchSummary {
         source: report.source,
@@ -219,7 +250,7 @@ struct PatchChange
 }
 
 #[derive(Serialize)]
-struct PatchSummary
+pub(super) struct PatchSummary
 {
     source: String,
     source_sha256: String,
@@ -234,7 +265,7 @@ struct PatchSummary
     notes: Vec<String>,
 }
 
-fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<(), AppError>
+pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<(), AppError>
 {
     if json
     {
@@ -250,6 +281,10 @@ fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<(), AppErro
     for change in &summary.changes
     {
         println!("  {}: {} -> {}", change.address, change.old, change.new);
+    }
+    for note in &summary.notes
+    {
+        println!("note: {note}");
     }
     println!("checksum: {}", if summary.checksum_ok { "ok" } else { "mismatch" });
     return Ok(());

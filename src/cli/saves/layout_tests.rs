@@ -6,6 +6,7 @@ use super::layout::{
     SaveCommandRoute, SaveRoute, display_field, load_route, resolve_save_command_route,
     route_from_layout,
 };
+use crate::workspace::save_write::OpenedSave;
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 
 fn repo_path(parts: &[&str]) -> PathBuf
@@ -236,10 +237,10 @@ fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
 
     let edits = vec![("player.cash".to_string(), "85600.50".to_string())];
     let request = LayoutPatchRequest {
-        source: &source,
+        opened: OpenedSave::file(&source, &original),
         route: &route,
-        original: &original,
         edits: &edits,
+        marks: &[],
         options: LayoutPatchOptions {
             output: None,
             backup_dir: Some(backup_dir),
@@ -293,10 +294,10 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
     fs::write(&refused_source, &original).expect("write refusal source");
     let percent_edits = vec![("progress.percent_complete".to_string(), "40".to_string())];
     let percent_request = LayoutPatchRequest {
-        source: &refused_source,
+        opened: OpenedSave::file(&refused_source, &original),
         route: &route,
-        original: &original,
         edits: &percent_edits,
+        marks: &[],
         options: LayoutPatchOptions {
             output: None,
             backup_dir: None,
@@ -307,10 +308,10 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
 
     let too_much = vec![("player.cash".to_string(), "30000000".to_string())];
     let too_much_request = LayoutPatchRequest {
-        source: &refused_source,
+        opened: OpenedSave::file(&refused_source, &original),
         route: &route,
-        original: &original,
         edits: &too_much,
+        marks: &[],
         options: LayoutPatchOptions {
             output: None,
             backup_dir: None,
@@ -323,10 +324,10 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
     let derived = root.join("derived.bbsave");
     let derived_edits = vec![("player.cash".to_string(), "123.45".to_string())];
     let derived_request = LayoutPatchRequest {
-        source: &refused_source,
+        opened: OpenedSave::file(&refused_source, &original),
         route: &route,
-        original: &original,
         edits: &derived_edits,
+        marks: &[],
         options: LayoutPatchOptions {
             output: Some(derived.clone()),
             backup_dir: None,
@@ -430,10 +431,10 @@ in_file_name = true
     let edits = vec![("label".to_string(), "new".to_string())];
 
     let request = LayoutPatchRequest {
-        source: &source,
+        opened: OpenedSave::file(&source, &original),
         route: &route,
-        original: &original,
         edits: &edits,
+        marks: &[],
         options: LayoutPatchOptions {
             output: None,
             backup_dir: Some(root.join("backups")),
@@ -476,7 +477,7 @@ fn sr2_save_layout_moves_the_saves_own_total_with_the_stunts_it_counts()
         let edits: Vec<(String, String)> =
             edits.iter().map(|(path, value)| return (path.to_string(), value.to_string())).collect();
         let options = LayoutPatchOptions { output: Some(root.join("edited.bbsave")), backup_dir: None };
-        let request = LayoutPatchRequest { source: &source, route: &route, original: &original, edits: &edits, options };
+        let request = LayoutPatchRequest { opened: OpenedSave::file(&source, &original), route: &route, edits: &edits, marks: &[], options };
         let report = edit_layout_save(&request).expect("patch");
         fs::remove_file(root.join("edited.bbsave")).expect("remove the edited save");
         assert!(report.checksum_ok);

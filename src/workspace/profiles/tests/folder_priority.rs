@@ -30,7 +30,7 @@ fn a_folder_priority_set_in_another_case_replaces_the_old_one()
     let rendered = crate::workspace::modloader_priority::write_priority_section(
         crate::workspace::modloader_priority::PrioritySectionWrite {
             existing: "[Profiles.Default.Priority]\n",
-            profile: "Default",
+            section: "Profiles.Default.Priority",
             // literal: allow: the fixture value is the specimen under judgment
             limit: 100,
             overrides: &overrides,

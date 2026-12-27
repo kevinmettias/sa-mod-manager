@@ -1,4 +1,4 @@
-//! The `IgnoreFiles` entries `ModLoader` applies to a profile.
+//! The `IgnoreFiles` entries the loader applies to a profile.
 
 use super::{Path, state_directory, read_profile_json};
 
@@ -8,8 +8,8 @@ pub(super) fn has_profile_file_ignore(game_root: &Path, profile_name: &str, file
     return crate::planning::should_skip_file(&entries, Path::new(file));
 }
 
-/// Every `IgnoreFiles` entry ModLoader applies to the profile, matched the way
-/// ModLoader matches them (globs against the name or mod-relative path): the
+/// Every `IgnoreFiles` entry the loader applies to the profile, matched the way
+/// the loader matches them (globs against the name or mod-relative path): the
 /// profile's own list, which a run writes into the ini, and the ini's entries.
 pub(super) fn profile_ignore_entries(game_root: &Path, profile_name: &str) -> Vec<String>
 {
@@ -25,22 +25,29 @@ pub(super) fn profile_ignore_entries(game_root: &Path, profile_name: &str) -> Ve
         .filter_map(serde_json::Value::as_str)
         .map(str::to_string)
         .collect();
-    let ini = crate::planning::read_modloader_ini(game_root).unwrap_or_default();
-    let ini_entries = modloader_ini_ignore_entries(&ini, profile_name);
-    entries.extend(ini_entries);
+    if let Some(ini) = crate::planning::read_modloader_ini(game_root)
+    {
+        let rules = crate::planning::LoaderRules::of_game(game_root);
+        entries.extend(modloader_ini_ignore_entries(&rules, &ini, profile_name));
+    }
     return entries;
 }
 
-/// The entries ModLoader itself ignores for this profile: the `IgnoreFiles`
+/// The entries the loader itself ignores for this profile: the `IgnoreFiles`
 /// of the manager's profile and of the user's active profile it inherits. A
 /// mention anywhere else in the ini ignores nothing.
-pub(super) fn modloader_ini_ignore_entries(ini: &str, profile_name: &str) -> Vec<String>
+pub(super) fn modloader_ini_ignore_entries(
+    rules: &crate::planning::LoaderRules,
+    ini: &str,
+    profile_name: &str,
+) -> Vec<String>
 {
-    let headers = [
-        crate::planning::modloader_managed_profile_name(profile_name),
-        crate::planning::modloader_active_profile(ini),
-    ]
-    .map(|profile| format!("[Profiles.{profile}.IgnoreFiles]"));
+    let Some(profiles) = rules.profiles() else
+    {
+        return Vec::new();
+    };
+    let headers = [profiles.managed_name(profile_name), profiles.active(ini)]
+        .map(|profile| return format!("[{}IgnoreFiles]", profiles.section_prefix_of(&profile)));
     let mut entries: Vec<String> = Vec::new();
     let mut in_section = false;
     for raw in ini.lines()

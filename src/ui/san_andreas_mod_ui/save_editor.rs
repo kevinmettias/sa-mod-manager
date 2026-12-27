@@ -1,6 +1,6 @@
 //! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
 
-use super::{BTreeMap, PathBuf, PresetInfo, SaSaveFile, FieldKind};
+use super::{BTreeMap, PathBuf, PresetInfo, SaSaveFile, SavePlace, FieldKind};
 use crate::capabilities::progress::FieldItem;
 use crate::capabilities::raw_view::RawView;
 
@@ -43,6 +43,10 @@ pub(in crate::ui) struct SaveEditorState
 /// values for diffing, and the parser's summary and notes.
 pub(in crate::ui) struct SaveEditorLoaded
 {
+    /// Where it was read from and an edit in place goes.
+    pub(in crate::ui) place: SavePlace,
+    /// The path that names it: for a save of a save set, where it lies while
+    /// the set is played.
     pub(in crate::ui) path: PathBuf,
     pub(in crate::ui) save: Option<SaSaveFile>,
     /// The edits the save's codec offers by name; none in the package view.

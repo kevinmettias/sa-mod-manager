@@ -1,0 +1,437 @@
+//! `game.toml`: the game's name, ids and words.
+
+use super::{KnownFields, LoadedPackage, optional_string_list, parse_known_fields};
+use crate::prelude::*;
+
+/// Game metadata and external integration identifiers a package declares in
+/// `game.toml`: a display name, a Nexus game domain and a Vortex game bucket.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct GameMetadataSpec
+{
+    pub(crate) name: Option<String>,
+    pub(crate) nexus: Option<String>,
+    pub(crate) vortex: Option<String>,
+    pub(crate) vortex_aliases: Vec<String>,
+    /// Acronyms in mod and profile names, as a reader expects them written
+    /// (`XyZ` rather than `Xyz`). An entry of more than one word also says how
+    /// the same words run together are written: `ABC II` for `abcii`.
+    pub(crate) acronyms: Vec<String>,
+    pub(crate) online_services: Option<bool>,
+    pub(crate) offline_launch_args: Vec<String>,
+    pub(crate) placement_rules: Vec<String>,
+    pub(crate) openiv_scaffold: Option<bool>,
+    /// OpenIV `assembly.xml` package target name (`ui.openiv_target`).
+    pub(crate) openiv_target: Option<String>,
+    /// Human game name in the OpenIV scaffold README (`ui.openiv_game_name`).
+    pub(crate) openiv_game_name: Option<String>,
+    /// Content extensions packaged by default by an OpenIV export.
+    pub(crate) openiv_extensions: Vec<String>,
+    /// The game-relative archive an OpenIV export suggests as its target.
+    pub(crate) openiv_archive: Option<String>,
+    /// Extensions of the archives an OpenIV export may target.
+    pub(crate) openiv_archive_extensions: Vec<String>,
+}
+
+pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.metadata.is_some();
+    for dependency in dependencies
+    {
+        let Some(metadata) = &dependency.metadata else
+        {
+            continue;
+        };
+        let target = resolved.metadata.get_or_insert_with(GameMetadataSpec::default);
+        if target.name.is_none()
+        {
+            target.name = metadata.name.clone();
+        }
+        if target.nexus.is_none()
+        {
+            target.nexus = metadata.nexus.clone();
+        }
+        if target.vortex.is_none()
+        {
+            target.vortex = metadata.vortex.clone();
+        }
+        for alias in &metadata.vortex_aliases
+        {
+            if !target.vortex_aliases.contains(alias)
+            {
+                target.vortex_aliases.push(alias.clone());
+            }
+        }
+        if target.online_services.is_none()
+        {
+            target.online_services = metadata.online_services;
+        }
+        if target.openiv_scaffold.is_none()
+        {
+            target.openiv_scaffold = metadata.openiv_scaffold;
+        }
+        if target.openiv_target.is_none()
+        {
+            target.openiv_target = metadata.openiv_target.clone();
+        }
+        if target.openiv_game_name.is_none()
+        {
+            target.openiv_game_name = metadata.openiv_game_name.clone();
+        }
+        for extension in &metadata.openiv_extensions
+        {
+            if !target.openiv_extensions.contains(extension)
+            {
+                target.openiv_extensions.push(extension.clone());
+            }
+        }
+        if target.openiv_archive.is_none()
+        {
+            target.openiv_archive = metadata.openiv_archive.clone();
+        }
+        for extension in &metadata.openiv_archive_extensions
+        {
+            if !target.openiv_archive_extensions.contains(extension)
+            {
+                target.openiv_archive_extensions.push(extension.clone());
+            }
+        }
+        for acronym in &metadata.acronyms
+        {
+            if !target.acronyms.contains(acronym)
+            {
+                target.acronyms.push(acronym.clone());
+            }
+        }
+        for argument in &metadata.offline_launch_args
+        {
+            if !target.offline_launch_args.contains(argument)
+            {
+                target.offline_launch_args.push(argument.clone());
+            }
+        }
+        for rule in &metadata.placement_rules
+        {
+            if !target.placement_rules.contains(rule)
+            {
+                target.placement_rules.push(rule.clone());
+            }
+        }
+    }
+    if !declared
+        && resolved.metadata.as_ref().is_some_and(|metadata| {
+            metadata.name.is_none()
+                && metadata.nexus.is_none()
+                && metadata.vortex.is_none()
+                && metadata.vortex_aliases.is_empty()
+                && metadata.online_services.is_none()
+                && metadata.offline_launch_args.is_empty()
+                && metadata.placement_rules.is_empty()
+                && metadata.openiv_scaffold.is_none()
+                && metadata.openiv_target.is_none()
+                && metadata.openiv_game_name.is_none()
+                && metadata.openiv_extensions.is_empty()
+                && metadata.openiv_archive.is_none()
+                && metadata.openiv_archive_extensions.is_empty()
+                && metadata.acronyms.is_empty()
+        })
+    {
+        resolved.metadata = None;
+    }
+}
+
+/// The file extensions one `[ui]` list names: lowercased, without their dot.
+fn openiv_extension_list(table: &toml::Table, path: &Path, key: &str) -> Result<Vec<String>, String>
+{
+    let mut extensions = Vec::new();
+    for extension in optional_string_list(table, key)?
+    {
+        let lower = extension.trim().trim_start_matches('.').to_ascii_lowercase();
+        if lower.is_empty()
+            || !lower
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+        {
+            return Err(format!(
+                "{} field `ui.{key}` entry `{extension}` is not a file extension",
+                path.display()
+            ));
+        }
+        if !extensions.contains(&lower)
+        {
+            extensions.push(lower);
+        }
+    }
+    return Ok(extensions);
+}
+
+/// The acronyms of `[game]`, each written once.
+fn parse_acronyms(table: &toml::Table, path: &Path) -> Result<Vec<String>, String>
+{
+    let mut acronyms = Vec::new();
+    for acronym in optional_string_list(table, "acronyms")?
+    {
+        let spelling = acronym.split_whitespace().collect::<Vec<_>>().join(" ");
+        let is_plain = spelling
+            .chars()
+            .all(|character| return character.is_alphanumeric() || character == ' ');
+        if spelling.is_empty() || !is_plain
+        {
+            return Err(format!(
+                "{} field `game.acronyms` entry `{acronym}` must be letters and digits, written as a reader expects them",
+                path.display()
+            ));
+        }
+        if !acronyms.contains(&spelling)
+        {
+            acronyms.push(spelling);
+        }
+    }
+    return Ok(acronyms);
+}
+
+/// The archive an OpenIV export suggests, as a path inside the game folder.
+fn parse_openiv_archive(table: &toml::Table, path: &Path) -> Result<Option<String>, String>
+{
+    let Some(value) = table.get("openiv_archive") else
+    {
+        return Ok(None);
+    };
+    let Some(text) = value.as_str() else
+    {
+        return Err(format!("{} field `ui.openiv_archive` must be a string", path.display()));
+    };
+    let archive = text.trim().replace('\\', "/");
+    let is_inside_game = !archive.contains(':')
+        && archive
+            .split('/')
+            .all(|part| return !part.is_empty() && part != "." && part != "..");
+    if !is_inside_game
+    {
+        return Err(format!(
+            "{} field `ui.openiv_archive` must be a file path relative to the game folder",
+            path.display()
+        ));
+    }
+    return Ok(Some(archive));
+}
+
+/// Every field this file may have.
+const FIELDS: &KnownFields = &[
+    ("", &["game", "integrations", "online", "ui", "strategies"]),
+    ("game", &["name", "acronyms"]),
+    ("integrations", &["nexus", "vortex", "vortex_aliases"]),
+    ("online", &["services", "offline_launch_args"]),
+    (
+        "ui",
+        &[
+            "openiv_scaffold", "openiv_target", "openiv_game_name", "openiv_archive",
+            "openiv_extensions", "openiv_archive_extensions", "placement_rules",
+        ],
+    ),
+];
+
+pub(super) fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
+{
+    let root = parse_known_fields(path, FIELDS)?;
+    let mut spec = GameMetadataSpec::default();
+    if let Some(game) = root.get("game")
+    {
+        let Some(table) = game.as_table() else
+        {
+            return Err(format!("{} field `game` must be a table", path.display()));
+        };
+        if let Some(name) = table.get("name")
+        {
+            let Some(text) = name.as_str() else
+            {
+                return Err(format!("{} field `game.name` must be a string", path.display()));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!("{} field `game.name` must not be empty", path.display()));
+            }
+            spec.name = Some(trimmed.to_string());
+        }
+        spec.acronyms = parse_acronyms(table, path)?;
+    }
+    if let Some(integrations) = root.get("integrations")
+    {
+        let Some(table) = integrations.as_table() else
+        {
+            return Err(format!("{} field `integrations` must be a table", path.display()));
+        };
+        for (key, field) in [("nexus", &mut spec.nexus), ("vortex", &mut spec.vortex)]
+        {
+            let Some(value) = table.get(key) else
+            {
+                continue;
+            };
+            let Some(text) = value.as_str() else
+            {
+                return Err(format!("{} field `integrations.{key}` must be a string", path.display()));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty()
+                || trimmed.len() > 64
+                || !trimmed
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+            {
+                return Err(format!(
+                    "{} integration `{key}` value `{text}` must be a short identifier",
+                    path.display()
+                ));
+            }
+            *field = Some(trimmed.to_string());
+        }
+        for alias in optional_string_list(table, "vortex_aliases")?
+        {
+            let trimmed = alias.trim();
+            if trimmed.is_empty()
+                || trimmed.len() > 64
+                || !trimmed
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+            {
+                return Err(format!(
+                    "{} integration `vortex_aliases` entry `{alias}` must be a short identifier",
+                    path.display()
+                ));
+            }
+            if !spec.vortex_aliases.iter().any(|known| return known.eq_ignore_ascii_case(trimmed))
+            {
+                spec.vortex_aliases.push(trimmed.to_string());
+            }
+        }
+    }
+    if let Some(online) = root.get("online")
+    {
+        let Some(table) = online.as_table() else
+        {
+            return Err(format!("{} field `online` must be a table", path.display()));
+        };
+        if let Some(services) = table.get("services")
+        {
+            let Some(value) = services.as_bool() else
+            {
+                return Err(format!(
+                    "{} field `online.services` must be a boolean",
+                    path.display()
+                ));
+            };
+            spec.online_services = Some(value);
+        }
+        for argument in optional_string_list(table, "offline_launch_args")?
+        {
+            let trimmed = argument.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!(
+                    "{} field `online.offline_launch_args` has an empty argument",
+                    path.display()
+                ));
+            }
+            spec.offline_launch_args.push(trimmed.to_string());
+        }
+    }
+    if let Some(ui) = root.get("ui")
+    {
+        let Some(table) = ui.as_table() else
+        {
+            return Err(format!("{} field `ui` must be a table", path.display()));
+        };
+        if let Some(scaffold) = table.get("openiv_scaffold")
+        {
+            let Some(value) = scaffold.as_bool() else
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_scaffold` must be a boolean",
+                    path.display()
+                ));
+            };
+            spec.openiv_scaffold = Some(value);
+        }
+        if let Some(target) = table.get("openiv_target")
+        {
+            let Some(text) = target.as_str() else
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_target` must be a string",
+                    path.display()
+                ));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty() || trimmed.chars().any(char::is_control)
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_target` must be a non-empty single line",
+                    path.display()
+                ));
+            }
+            spec.openiv_target = Some(trimmed.to_string());
+        }
+        if let Some(game_name) = table.get("openiv_game_name")
+        {
+            let Some(text) = game_name.as_str() else
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_game_name` must be a string",
+                    path.display()
+                ));
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty() || trimmed.chars().any(char::is_control)
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_game_name` must be a non-empty single line",
+                    path.display()
+                ));
+            }
+            spec.openiv_game_name = Some(trimmed.to_string());
+        }
+        spec.openiv_extensions = openiv_extension_list(table, path, "openiv_extensions")?;
+        spec.openiv_archive_extensions =
+            openiv_extension_list(table, path, "openiv_archive_extensions")?;
+        spec.openiv_archive = parse_openiv_archive(table, path)?;
+        for rule in optional_string_list(table, "placement_rules")?
+        {
+            let trimmed = rule.trim();
+            if trimmed.is_empty()
+            {
+                return Err(format!(
+                    "{} field `ui.placement_rules` has an empty rule",
+                    path.display()
+                ));
+            }
+            spec.placement_rules.push(trimmed.to_string());
+        }
+    }
+    if root.contains_key("strategies")
+    {
+        return Err(format!(
+            "{} field `strategies` is not supported: declare each strategy id in the policy file that executes it (placement.toml, deployment.toml, load-order.toml, conflicts.toml, launch.toml, saves.toml, bootstrap.toml)",
+            path.display()
+        ));
+    }
+    if spec.name.is_none()
+        && spec.nexus.is_none()
+        && spec.vortex.is_none()
+        && spec.online_services.is_none()
+        && spec.offline_launch_args.is_empty()
+        && spec.placement_rules.is_empty()
+        && spec.openiv_scaffold.is_none()
+        && spec.openiv_target.is_none()
+        && spec.openiv_game_name.is_none()
+        && spec.openiv_extensions.is_empty()
+        && spec.openiv_archive.is_none()
+        && spec.openiv_archive_extensions.is_empty()
+        && spec.acronyms.is_empty()
+    {
+        return Err(format!(
+            "{} declares no game metadata, integrations or online policy",
+            path.display()
+        ));
+    }
+    return Ok(spec);
+}

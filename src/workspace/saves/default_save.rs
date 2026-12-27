@@ -8,13 +8,10 @@
 use crate::capabilities::SaveMatcher;
 use crate::prelude::*;
 use crate::workspace::save_sets::{
-    DatedSave, SaveRecency, SaveRootSource, profile_save_set, read_save_set_index, save_objects_root,
+    DatedSave, SaveRecency, SaveRootSource, SetSave, profile_save_set, read_save_set_index, saves_of_revision,
 };
 use crate::workspace::save_session::{active_session, has_outside_progress};
-use crate::workspace::content_store::ContentStore;
 use super::{SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
-
-const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
 /// Where the default save was read from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,7 +21,7 @@ pub(crate) enum DefaultSaveOrigin
     /// profile that session plays: the saves there are that profile's.
     LiveSession { profile: String },
     /// The active revision of a bound save set, read from the object store.
-    Vault { set: String, revision: String },
+    Vault(SetSave),
     /// The newest save in the live save root.
     LiveRoot,
 }
@@ -185,44 +182,33 @@ fn vault_default_save(
         return Ok(None);
     };
     let matcher = SaveMatcher::resolve(spec)?;
-    let store = ContentStore::new(save_objects_root(game_root));
-    let mut saves = Vec::new();
-    for root in &revision.roots
-    {
-        for file in &root.files
-        {
-            let file_name = file.path.rsplit('/').next().unwrap_or(file.path.as_str());
-            if !matcher.matches_file_name(game_root, file_name)?
-            {
-                continue;
-            }
-            saves.push(DatedSave {
-                path: file.path.clone(),
-                written_unix: file.mtime_unix_nanos.unwrap_or(0) / NANOS_PER_SECOND,
-                content: store.object_path(&file.sha256),
-            });
-        }
-    }
-    let Some(DatedSave { path: relative, content: object, .. }) = SaveRecency::for_game(game_root).newest(&saves) else
+    let mut listed = saves_of_revision(game_root, &set, revision, |name| return matcher.matches_file_name(game_root, name))?;
+    let dated: Vec<DatedSave> = listed
+        .iter()
+        .map(|listed| return DatedSave {
+            path: listed.save.file.clone(),
+            written_unix: listed.written_unix,
+            content: listed.content.clone(),
+        })
+        .collect();
+    let newest = SaveRecency::for_game(game_root).newest(&dated).map(|save| return save.content.clone());
+    let Some(at) = newest.and_then(|content| return listed.iter().position(|listed| return listed.content == content)) else
     {
         return Ok(None);
     };
-    let bytes = fs::read(object)
-        .map_err(|err| return AppError::Tool(format!("read save object {}: {err}", object.display())))?;
+    let save = listed.swap_remove(at).save;
+    let bytes = save.read()?;
     // The bytes come from the store; the live folder only completes the path
     // the save is shown under, so the save is found without it too.
     let path = match policy.save_root.as_ref()
     {
-        Some(root) => root.join(relative),
-        None => PathBuf::from(relative.rsplit('/').next().unwrap_or(relative.as_str())),
+        Some(root) => root.join(&save.file),
+        None => PathBuf::from(save.file_name()),
     };
     return Ok(Some(DefaultSave {
         path,
         bytes,
-        origin: DefaultSaveOrigin::Vault {
-            set,
-            revision: revision.id.clone(),
-        },
+        origin: DefaultSaveOrigin::Vault(save),
     }));
 }
 
@@ -412,10 +398,13 @@ mod tests
             .expect("vault default save");
         assert_eq!(
             save.origin,
-            DefaultSaveOrigin::Vault {
+            DefaultSaveOrigin::Vault(SetSave {
+                game_root: root.clone(),
                 set: "main".to_string(),
                 revision: active,
-            }
+                folder: "saves".to_string(),
+                file: "GTASAsf1.b".to_string(),
+            })
         );
         assert_eq!(save.bytes, b"vault revision");
         assert_eq!(

@@ -1,6 +1,6 @@
 //! `launch-active`: launch the active profile through its deployment mode.
 
-use crate::prelude::{AppError, Command, DeploymentMode, ErrorContext, effective_deployment_mode, prepare_environment_for_launch, read_active_profile, read_profile_json, safe_name, state_directory};
+use crate::prelude::{AppError, Command, DeploymentMode, ErrorContext, effective_deployment_mode, ensure_supported_install, prepare_environment_for_launch, read_active_profile, read_profile_json, safe_name, state_directory};
 use super::{parse_game_root_from_arguments, default_game_root_path, usage_error, print_json_report};
 use crate::ui::{BuildProgressRequest, run_with_build_progress};
 use crate::workspace::{CowBuildReport, is_environment_build_due, prepare_environment_for_launch_with_progress};
@@ -30,6 +30,7 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
     // a side effect of taking the run lock, so a launch of a current
     // environment, and the game session it ran, logged nothing at all.
     crate::logging::open_for_game_root(&game_root);
+    ensure_supported_install(&game_root)?;
     let profile = read_active_profile(&game_root);
     let profile_path = state_directory(&game_root)
         .join("profiles")

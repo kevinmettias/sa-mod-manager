@@ -40,9 +40,17 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
             "OpenIV export requires a loaded game package declaring `ui.openiv_extensions`".to_string(),
         ));
     }
+    let archive_extensions = context.openiv_archive_extensions();
+    if archive_extensions.is_empty()
+    {
+        return Err(AppError::Usage(
+            "OpenIV export requires a loaded game package declaring `ui.openiv_archive_extensions`".to_string(),
+        ));
+    }
     return build_oiv_package(OivBuildRequest {
         source_dir: &source_dir,
         archive: request.archive,
+        archive_extensions,
         destination: request.destination,
         output: &output,
         includes: request.includes,
@@ -55,7 +63,7 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
 
 /// Generate an OpenIV `.oiv` package scaffold from an imported mod's source.
 /// This writes files and `assembly.xml` only; it never touches the game or an
-/// RPF. The user reviews/applies it in OpenIV.
+/// archive. The user reviews/applies it in OpenIV.
 pub(crate) struct OivExportRequest<'a>
 {
     pub(crate) game_root: &'a Path,
@@ -76,6 +84,8 @@ pub(crate) struct OivBuildRequest<'a>
 {
     pub(crate) source_dir: &'a Path,
     pub(crate) archive: &'a str,
+    /// Extensions of the archives the game's package lets an export target.
+    pub(crate) archive_extensions: &'a [String],
     pub(crate) destination: &'a str,
     pub(crate) output: &'a Path,
     pub(crate) includes: &'a [String],
@@ -92,6 +102,7 @@ pub(crate) fn build_oiv_package(
     let OivBuildRequest {
         source_dir,
         archive,
+        archive_extensions,
         destination,
         output,
         includes,
@@ -101,10 +112,15 @@ pub(crate) fn build_oiv_package(
         extensions,
     } = request;
     let archive_rel = validate_relative_path(archive, "archive")?;
-    if !archive_rel.to_ascii_lowercase().ends_with(".rpf")
+    let lower_archive = archive_rel.to_ascii_lowercase();
+    let is_supported_archive = lower_archive
+        .rsplit_once('.')
+        .is_some_and(|(_, extension)| return archive_extensions.iter().any(|known| return known == extension));
+    if !is_supported_archive
     {
         return Err(AppError::Usage(format!(
-            "OpenIV assembly targets an .rpf archive, got `{archive}`"
+            "an OpenIV package for {game_name} targets a .{} archive, got `{archive}`",
+            archive_extensions.join(" or .")
         )));
     }
     let destination_rel = normalize_relative_destination(destination)?;

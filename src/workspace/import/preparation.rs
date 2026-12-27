@@ -1,4 +1,4 @@
-//! Analyze a package into the plan an import would persist, refusing installer payloads, `OpenIV` packages, standalone tools and documentation-only packages.
+//! Analyze a package into the plan an import would persist, refusing installer payloads, packages the game's own rules refuse, standalone tools and documentation-only packages.
 
 use super::{PackageReport, InstallPlan, Path, CommandOptions, OptionSelection, AppError, ensure_supported_install, analyze_package, detected_option_sources, safe_name, package_id, build_install_plan_with_id, PackageEntry, BTreeSet, normalize_path, OsStr};
 
@@ -22,8 +22,8 @@ pub(super) fn prepare_import(
 }
 
 /// Analyze a package and build the plan a real import would persist. All
-/// refusals (installer payload, OpenIV package, standalone tool, nothing to
-/// install) happen here, so a preview and an import agree.
+/// refusals (installer payload, a package another tool applies, standalone
+/// tool, nothing to install) happen here, so a preview and an import agree.
 pub(super) fn prepare_import_with_id(
     package: &Path,
     options: &CommandOptions,
@@ -47,10 +47,11 @@ pub(super) fn prepare_import_with_id(
             package.display()
         )));
     }
-    if is_openiv_package(&report.entries)
+    let context = crate::game::GameContext::resolve(&options.game_root);
+    if let Some((file, message)) = refused_package_file(&report.entries, &context)
     {
         return Err(AppError::Usage(format!(
-            "{} is an OpenIV (.oiv) package with an assembly.xml; apply it in OpenIV instead of importing its content loose",
+            "{} cannot be imported because of `{file}`: {message}",
             package.display()
         )));
     }
@@ -114,14 +115,33 @@ pub(super) fn prepare_import_with_id(
     return Ok(PreparedImport { report, plan });
 }
 
-/// An OpenIV package: its `assembly.xml` describes archive edits OpenIV must
-/// apply. Copying the content loose would install the wrong thing, so import
-/// refuses and points at the right tool.
-pub(super) fn is_openiv_package(entries: &[PackageEntry]) -> bool
+/// The file that marks a package as one the game's rules refuse to import,
+/// with what the rule says about it. Such a package is applied by another
+/// tool, so copying its content loose would install the wrong thing. Only a
+/// file at the top of the package speaks for the whole of it.
+pub(super) fn refused_package_file(
+    entries: &[PackageEntry],
+    context: &crate::game::GameContext,
+) -> Option<(String, String)>
 {
-    return entries
-        .iter()
-        .any(|entry| !entry.is_dir && entry.path.eq_ignore_ascii_case("assembly.xml"));
+    let rules = &context.compatibility()?.content.risk_rules;
+    for entry in entries.iter().filter(|entry| return !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        if path.contains('/')
+        {
+            continue;
+        }
+        let lower = path.to_ascii_lowercase();
+        let refusal = rules
+            .iter()
+            .find(|rule| return rule.refuse_import && rule.matches(&lower, &lower));
+        if let Some(rule) = refusal
+        {
+            return Some((path, rule.message.clone()));
+        }
+    }
+    return None;
 }
 
 /// A package whose only payload is an installer executable. Importing it would
@@ -135,18 +155,8 @@ pub(super) fn standalone_tool(report: &PackageReport, game_root: &Path) -> Optio
     let mut executables: BTreeSet<String> = BTreeSet::new();
     if let Some(install) = context.install.as_ref()
     {
+        executables.insert(install.executable.to_ascii_lowercase());
         for variant in &install.variants
-        {
-            for name in &variant.executables
-            {
-                executables.insert(name.to_ascii_lowercase());
-            }
-        }
-    }
-    if let Some(external) = context.external_install()
-    {
-        executables.insert(external.executable.to_ascii_lowercase());
-        for variant in &external.variants
         {
             for name in &variant.executables
             {

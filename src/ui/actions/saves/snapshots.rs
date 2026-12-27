@@ -5,6 +5,7 @@ use super::super::super::san_andreas_mod_ui::{
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
 use crate::prelude::{SnapshotOrigin, scan_saves_for_rules};
+use crate::workspace::profile_set_history;
 
 impl SanAndreasModUi
 {
@@ -56,6 +57,8 @@ impl SanAndreasModUi
         self.save_panel.snapshots =
             list_save_snapshots(&policy.backup_dir, policy.save_root.as_ref().map(PathBuf::as_path));
         self.save_panel.files = saves;
+        self.save_panel.set =
+            Some(profile_set_history(&game_root, &self.selected_profile).map_err(|error| return error.to_string()));
         self.save_panel.files_error = failure.as_ref().map(ToString::to_string);
         self.save_panel.provenance = save_history(&game_root);
         self.save_panel.newest = Some(self.save_source.newest(&game_root).read().map(|save| return save.label));

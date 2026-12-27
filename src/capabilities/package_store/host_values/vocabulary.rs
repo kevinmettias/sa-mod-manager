@@ -19,7 +19,13 @@ pub(crate) struct PackageVocabulary
     pub(crate) streamed_asset_extensions: Vec<String>,
     pub(crate) linkable_extensions: Vec<String>,
     pub(crate) copy_only_extensions: Vec<String>,
+    pub(crate) text_data_extensions: Vec<String>,
+    pub(crate) data_extensions: Vec<String>,
+    pub(crate) executable_extensions: Vec<String>,
     pub(crate) loader_state_folders: Vec<String>,
+    /// The spelling of an acronym in a readable name, by its lowercased form
+    /// without spaces.
+    pub(crate) acronyms: BTreeMap<String, String>,
     pub(crate) vortex_aliases: BTreeMap<String, Vec<String>>,
 }
 
@@ -78,6 +84,15 @@ impl PackageVocabulary
         values.extend(metadata.vortex_aliases.iter().map(|alias| return alias.to_ascii_lowercase()));
         extend_unique(self.vortex_aliases.entry(name).or_default(), &values);
     }
+
+    fn add_acronyms(&mut self, metadata: &GameMetadataSpec)
+    {
+        for acronym in &metadata.acronyms
+        {
+            let word: String = acronym.split_whitespace().collect();
+            self.acronyms.entry(word.to_lowercase()).or_insert_with(|| return acronym.clone());
+        }
+    }
 }
 
 fn gather(packages: &PackageSet) -> PackageVocabulary
@@ -96,6 +111,7 @@ fn gather(packages: &PackageSet) -> PackageVocabulary
         if let Some(metadata) = &package.metadata
         {
             vocabulary.add_vortex_aliases(metadata);
+            vocabulary.add_acronyms(metadata);
         }
         if let Some(compatibility) = &package.compatibility
         {
@@ -107,6 +123,9 @@ fn gather(packages: &PackageSet) -> PackageVocabulary
             );
             extend_unique(&mut vocabulary.linkable_extensions, &content.linkable_extensions);
             extend_unique(&mut vocabulary.copy_only_extensions, &content.copy_only_extensions);
+            extend_unique(&mut vocabulary.text_data_extensions, &content.text_data_extensions);
+            extend_unique(&mut vocabulary.data_extensions, &content.data_extensions);
+            extend_unique(&mut vocabulary.executable_extensions, &content.executable_extensions);
             extend_unique(&mut vocabulary.loader_state_folders, &content.loader_state_folders);
         }
     }

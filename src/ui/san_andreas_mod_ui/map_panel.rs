@@ -8,12 +8,13 @@ use super::map_camera::MapCamera;
 use super::map_picture::MapPicture;
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
-use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{ManualMarks, ProgressLayout, ProgressReport};
 use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_calibration};
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
-use crate::capabilities::world_map::{MapMarker, MarkerState, WorldMapModel, calibration, load_world_map_model};
+use crate::capabilities::world_map::{
+    Grounded, MapMarker, MarkerState, WorldMapModel, calibration, load_world_map_model, player_places,
+};
 use std::sync::Arc;
 
 /// How close a marker opened from a link or the list is shown.
@@ -80,13 +81,10 @@ impl ShownMap
             }
         }
         let opened = request.read()?;
-        let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-        let codecs = CodecSet::from_catalogs(&catalogs);
         let loaded = load_world_map_model(&WorldMapLoadRequest {
             path: &opened.label.path,
             game_root: &request.install_root,
             bytes: &opened.bytes,
-            codecs: &codecs,
             install_root: &files_root,
             marks,
             held_picture: held_picture.as_ref().map(|picture| return picture_size(picture)),
@@ -153,6 +151,10 @@ impl ShownMap
     {
         let mut model = self.model.clone();
         restate(&mut model.markers, &checklist.data.progress, &checklist.report);
+        let ground = Grounded { markers: &model.markers, landmarks: &model.landmarks };
+        model.players =
+            player_places(&model.layout.players, &checklist.data.annotated, &checklist.data.progress, &ground);
+        model.unmarkable = checklist.unmarkable;
         model.progress = checklist.report;
         return Self {
             save: checklist.save,
@@ -169,11 +171,29 @@ impl ShownMap
         return self.transform.is_some();
     }
 
+    /// How far a marker is from the nearest place where the player saved.
+    pub(in crate::ui) fn distance(&self, marker: &MapMarker) -> Option<f64>
+    {
+        let [x, y] = marker.world?;
+        return self
+            .model
+            .players
+            .iter()
+            .map(|player| return (x - player.world[0]).hypot(y - player.world[1]))
+            .min_by(f64::total_cmp);
+    }
+
     /// Where a marker lies on the picture, 0 to 1 on both axes; `None` without
     /// a position or a transform.
     pub(in crate::ui) fn place(&self, marker: &MapMarker) -> Option<egui::Pos2>
     {
-        let [x, y] = self.transform?.world_to_pixel(marker.world?);
+        return self.place_of(marker.world?);
+    }
+
+    /// The same for any place of the world.
+    pub(in crate::ui) fn place_of(&self, world: [f64; 2]) -> Option<egui::Pos2>
+    {
+        let [x, y] = self.transform?.world_to_pixel(world);
         let [width, height] = self.picture.as_ref()?.size();
         return Some(egui::pos2(narrow(x / side(width)), narrow(y / side(height))));
     }
@@ -290,6 +310,8 @@ pub(in crate::ui) struct MapPanelState
     pub(in crate::ui) notice: Option<String>,
     pub(in crate::ui) search: String,
     pub(in crate::ui) only_missing: bool,
+    /// List the markers from where the player saved outwards.
+    pub(in crate::ui) nearest_first: bool,
     pub(in crate::ui) hidden_categories: BTreeSet<String>,
     pub(in crate::ui) selected: Option<MarkerKey>,
     pub(in crate::ui) camera: MapCamera,
@@ -394,7 +416,8 @@ impl MapPanelState
         let wanted = self.search.trim().to_lowercase();
         return wanted.is_empty()
             || marker.item_name.to_lowercase().contains(&wanted)
-            || marker.item_id.to_lowercase().contains(&wanted);
+            || marker.item_id.to_lowercase().contains(&wanted)
+            || marker.area.as_ref().is_some_and(|area| return area.to_lowercase().contains(&wanted));
     }
 
     pub(in crate::ui) fn selected_marker<'a>(&self, map: &'a ShownMap) -> Option<&'a MapMarker>
@@ -414,6 +437,16 @@ impl MapPanelState
     {
         self.select(marker);
         if let Some(point) = map.place(marker)
+        {
+            self.camera.look_at(point, MARKER_ZOOM);
+        }
+    }
+
+    /// Show where the player saved.
+    pub(in crate::ui) fn look_at_player(&mut self, map: &ShownMap, player: usize)
+    {
+        let place = map.model.players.get(player).and_then(|player| return map.place_of(player.world));
+        if let Some(point) = place
         {
             self.camera.look_at(point, MARKER_ZOOM);
         }

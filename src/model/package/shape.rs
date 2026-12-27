@@ -146,12 +146,14 @@ pub(crate) struct PackageShapeRule
     pub(crate) installer_extensions: Vec<String>,
 }
 
-/// Classify package entries by the ordered shape rules loaded from package
-/// data. Unmatched entries take the declared fallback shape, or `None` when no
+/// Classify package entries by the shape rules of one game, in their order.
+/// Unmatched entries take the declared fallback shape, or `None` when no
 /// package supplies shape rules.
-pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
+pub(crate) fn classify_package_shape(
+    entries: &[PackageEntry],
+    rules: &[PackageShapeRule],
+) -> PackageShape
 {
-    let rules = crate::settings::package_shape_rules();
     let content_extensions = content_extensions();
     return classify_package_shape_with(entries, rules, &content_extensions);
 }
@@ -289,43 +291,48 @@ mod tests
         return PackageShape::from_str(id).expect("bundled shape rule is declared");
     }
 
+    fn classify(entries: &[PackageEntry]) -> PackageShape
+    {
+        return classify_package_shape(entries, crate::settings::package_shape_rules());
+    }
+
     #[test]
     fn classifies_observed_package_shapes()
     {
         assert_eq!(
-            classify_package_shape(&[fixture_entry("modloader/Mod/a.dff")]),
+            classify(&[fixture_entry("modloader/Mod/a.dff")]),
             shape("modloader-archive-root")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("CLEO/script.cs")]),
+            classify(&[fixture_entry("CLEO/script.cs")]),
             shape("cleo-package")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("plugin.asi"), fixture_entry("plugin.ini")]),
+            classify(&[fixture_entry("plugin.asi"), fixture_entry("plugin.ini")]),
             shape("root-asi")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("models/player.img")]),
+            classify(&[fixture_entry("models/player.img")]),
             shape("img-pack")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("update/update.rpf")]),
+            classify(&[fixture_entry("update/update.rpf")]),
             shape("img-pack")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("packfiles/pc/customize.vpp_pc")]),
+            classify(&[fixture_entry("packfiles/pc/customize.vpp_pc")]),
             shape("img-pack")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("data/handling.cfg")]),
+            classify(&[fixture_entry("data/handling.cfg")]),
             shape("direct-game-tree")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("Wrapper/readme.txt")]),
+            classify(&[fixture_entry("Wrapper/readme.txt")]),
             shape("wrapper-folder")
         );
         assert_eq!(
-            classify_package_shape(&[fixture_entry("setup.exe"), fixture_entry("setup.mmrc")]),
+            classify(&[fixture_entry("setup.exe"), fixture_entry("setup.mmrc")]),
             shape("installer-payload")
         );
         assert!(shape("installer-payload").is_review_required());

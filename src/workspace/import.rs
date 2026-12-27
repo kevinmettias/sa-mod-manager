@@ -11,7 +11,7 @@ mod target_template;
 pub(crate) use self::preparation::PreparedImport;
 use self::preparation::prepare_import_with_id;
 #[cfg(test)]
-use self::preparation::{is_installer_payload, is_openiv_package, prepare_import};
+use self::preparation::{is_installer_payload, prepare_import, refused_package_file};
 pub(crate) use self::operation_plan::{
     ImportOperationPreview, authorized_operation_plan, preview_import_operation,
 };

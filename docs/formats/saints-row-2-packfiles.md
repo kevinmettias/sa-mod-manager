@@ -191,7 +191,47 @@ place only while the mod's files are in the game folder.
 | 3 × f32 each | x, a height that is the same for the whole border, z |
 
 *Verified: the 45 territories of the checklist all have such a record, and their
-middles lie inside the city.* The map marks the middle of the area.
+middles lie inside the city.* The map marks the middle of the area or, for a hood that
+bends around its own middle (Stoughton), the middle of its widest stretch on the line
+along x through it.
+
+### Hoods as areas
+
+The game cuts the city into hoods and finds the one a point is in with
+`district_index_at_point` (`0x4B19F0`), which tests the volume of each hood. The
+pause map shows the hood under the cursor by its `DisplayName` in
+`neighborhoods.xtbl`, looked up in `static_US.le_strings`, and the larger district
+beside it (`pause_map_cursor_update` in `pause_map.lua`). The codec
+`saints-row-2.areas` answers with those hood names and the borders above.
+
+- 53 borders belong to 52 hoods that have a name; the one more is the sea, whose
+  `DisplayName`, `HOOD_NONE`, is an empty text. The rows of the table without a
+  border are left over from the first game and from cut hoods.
+- **The height of a border is the floor of the volume.** After the corners the file
+  has as many normals (3 × f32), a u32 count and that many u32 corner numbers of
+  triangles, a u32 number of planes, a u32 number of nodes, two u32 zeros, the planes
+  (4 × f32: normal and distance) and the nodes (3 × u16) of the tree that
+  `bsp_point_in_volume` (`0xBFD510`) walks. Two planes of each tree are level: the
+  floor, at the height of the border, and the ceiling, 200 above it or, for the four
+  under the streets, 100 to 104.
+- **Four parts lie under the streets**, with floors between -122 and -101: Stilwater
+  Caverns, Rounds Square Shopping Center, Old Stilwater, and the lower part of The
+  Pyramid. Every other floor is at -50 or above. Where one hood lies above another,
+  the lower volume ends within 0.2 m of the upper floor, except in thin slivers at a
+  few edges.
+- The map is flat, so the codec leaves those four outlines out and puts a box of
+  2 × 2 metres with the hood's name around each checklist item that is in one of
+  them, and around the marker of the hood's own territory. A place is in the hood with
+  the highest floor that is not above it.
+
+*Verified against the game's own trees, on the stock files and on Gentlemen of the
+Row's:* for every start point and collectible of the checklist the rule gives the same
+hood. Three places are the exception, where the game's volume ends and the rule still
+names the hood above or below: the top of the Phillips tower, one barnstorming stunt
+high in the air (both Mission Beach) and one CD just under a floor.
+The items outside every hood have no area: the six races on the water, seven secret
+areas, four barnstorming stunts and a few CDs, two with the stock files and eight with
+Gentlemen of the Row's, which also has a crib on a yacht.
 
 ## The string tables, `.le_strings`
 

@@ -3,7 +3,7 @@
 //! packages it replaced.
 
 use super::{
-    LoadedPackage, PackageCatalogs, PackageOutcome, PackageSet, RuntimeStepSpec, SourceHintSpec,
+    LoadedPackage, PackageOutcome, PackageSet, RuntimeStepSpec, SourceHintSpec,
 };
 use std::sync::OnceLock;
 
@@ -15,7 +15,6 @@ use self::vocabulary::PackageVocabulary;
 #[derive(Debug, Default)]
 pub(super) struct HostValues
 {
-    catalogs: OnceLock<PackageCatalogs>,
     runtime_names: OnceLock<RuntimeNames>,
     merge_rules: OnceLock<ResourceMergeRules>,
     shared_readme: OnceLock<SharedReadmeVocabulary>,
@@ -52,14 +51,6 @@ pub(crate) struct SharedReadmeVocabulary
 
 impl PackageSet
 {
-    pub(crate) fn catalogs(&self) -> &PackageCatalogs
-    {
-        return self
-            .host_values
-            .catalogs
-            .get_or_init(|| return PackageCatalogs::from_packages(self));
-    }
-
     pub(crate) fn runtime_names(&self) -> &RuntimeNames
     {
         return self
@@ -142,7 +133,7 @@ fn gather_shared_readme(packages: &PackageSet) -> SharedReadmeVocabulary
     let mut vocabulary = SharedReadmeVocabulary::default();
     for package in packages.loaded()
     {
-        if package.discovery.is_some() || package.is_compiled_adapter()
+        if package.discovery.is_some()
         {
             continue;
         }

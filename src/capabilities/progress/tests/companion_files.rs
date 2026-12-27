@@ -38,7 +38,7 @@ fn companion_report(beside: &companions::ReadBeside<'_>) -> ProgressReport
     let progress = parse_progress(COMPANION_PROGRESS).expect("companion progress parses");
     let reader = companions::CompanionReader {
         layout: &parse_save_layout(COMPANION_LAYOUT).expect("companion layout parses"),
-        codecs: &CodecSet::from_catalogs(&crate::capabilities::PackageCatalogs::default()),
+        codecs: &CodecSet::default(),
         install_root: Path::new("."),
         beside,
     };

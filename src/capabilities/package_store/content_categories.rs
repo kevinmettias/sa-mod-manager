@@ -6,10 +6,9 @@
 //! that game its own meaning holds. Only packages that would speak for the same
 //! game can contradict each other.
 
+use super::claims::Clash;
 use super::plugin_scope::belongs_to_a_game;
-use super::{
-    ContentCategoriesSpec, InfrastructureSpec, LoadedPackage, PackageOutcome, PackageRecord, PackageSet,
-};
+use super::{ContentCategoriesSpec, InfrastructureSpec, LoadedPackage, PackageOutcome, PackageSet};
 use crate::model::ContentCategoryRule;
 use crate::prelude::*;
 
@@ -100,38 +99,27 @@ pub(super) fn merge_dependencies(resolved: &mut LoadedPackage, dependencies: &[L
     }
 }
 
-/// Why packages that add categories for every game contradict each other, by
-/// package id.
+/// What two packages that both add categories for every game both claim.
 pub(super) fn shared_clashes(
-    records: &BTreeMap<String, PackageRecord>,
-) -> BTreeMap<String, Vec<String>>
+    (left_owner, left): (&str, &LoadedPackage),
+    (right_owner, right): (&str, &LoadedPackage),
+) -> Vec<Clash>
 {
-    let shared: Vec<(&String, &ContentCategoriesSpec)> = records
-        .iter()
-        .filter_map(|(id, record)| {
-            return match &record.outcome
-            {
-                PackageOutcome::Loaded(package) => Some((id, package.shared_content_categories()?)),
-                _ => None,
+    let (Some(left), Some(right)) =
+        (left.shared_content_categories(), right.shared_content_categories())
+    else
+    {
+        return Vec::new();
+    };
+    return clashes_between(left, right)
+        .into_iter()
+        .map(|reason| {
+            return Clash {
+                reason: format!("{reason} (loaded packages `{left_owner}` and `{right_owner}`)"),
+                instead: "leave it out of the shared categories",
             };
         })
         .collect();
-    let mut reasons: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (index, (left_owner, left)) in shared.iter().enumerate()
-    {
-        for (right_owner, right) in shared.iter().skip(index.saturating_add(1))
-        {
-            for reason in clashes_between(left, right)
-            {
-                let reason = format!("{reason} (loaded packages `{left_owner}` and `{right_owner}`)");
-                for owner in [left_owner, right_owner]
-                {
-                    reasons.entry((*owner).clone()).or_default().push(reason.clone());
-                }
-            }
-        }
-    }
-    return reasons;
 }
 
 fn clashes_between(left: &ContentCategoriesSpec, right: &ContentCategoriesSpec) -> Vec<String>

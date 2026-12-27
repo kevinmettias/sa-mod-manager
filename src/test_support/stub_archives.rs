@@ -110,7 +110,7 @@ impl ArchiveGame
                 ),
                 (
                     "infrastructure",
-                    "[[runtime]]\nname = \"Loader\"\nasi = \"loader.asi\"\nfolder = \"modloader\"\nkind = \"loader\"\ncapabilities = [\"folder-priorities\"]\nconfig_file = \"modloader.ini\"\nlog_file = \"modloader.log\"\ninfrastructure_files = []\n",
+                    "[[runtime]]\nname = \"Loader\"\nasi = \"loader.asi\"\nfolder = \"modloader\"\nkind = \"loader\"\ncapabilities = [\"folder-priorities\"]\nconfig_file = \"modloader.ini\"\nlog_file = \"modloader.log\"\ninfrastructure_files = []\n\n[runtime.profiles]\ndefault = \"Default\"\nmanaged_prefix = \"SAMM_\"\nsection_prefix = \"Profiles.{profile}.\"\nrule_sections = [\"Priority\", \"IgnoreMods\", \"IgnoreFiles\"]\n",
                 ),
             ],
         };

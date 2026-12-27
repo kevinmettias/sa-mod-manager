@@ -82,17 +82,26 @@ pub fn sample_save_for_editing() -> Vec<u8>
     let mut paths = payload_with_len(4);
     put_u32(&mut paths, 0, 0);
     bytes.extend(block_bytes(5, paths));
-    // 6: pickups, fixed
-    bytes.extend(block_bytes(6, payload_with_len(0x4DD3)));
+    // 6: pickups, fixed: a snapshot, a horseshoe and an oyster still to be
+    // taken, a horseshoe that was taken, and another kind with an oyster's model
+    let mut pickups = payload_with_len(0x4DD3);
+    let records: [(u32, u32, u32); 5] = [(1253, 20, 0), (954, 3, 0), (953, 3, 0), (954, 0, 9), (953, 2, 0)];
+    for (record, (model, kind, flags)) in pickups.chunks_exact_mut(0x20).zip(records)
+    {
+        put_u32(record, 0x18, model);
+        put_u32(record, 0x1C, kind | flags << 8);
+    }
+    bytes.extend(block_bytes(6, pickups));
     // 7: empty
     bytes.extend(block_bytes(7, Vec::new()));
     // 8: no restarts, fixed override
     bytes.extend(block_bytes(8, payload_with_len(2 + 2 + 0x37)));
     // 9: radar blips, fixed
     bytes.extend(block_bytes(9, payload_with_len(0x1B58)));
-    // 10: zero zone entries
-    let mut zones = payload_with_len(10 + 100 + 4);
-    put_u32(&mut zones, 0, 0);
+    // 10: one zone population, with a gang of strength 30
+    let mut zones = payload_with_len(10 + 0x11 + 100 + 4);
+    put_u32(&mut zones, 4, 1 << 16);
+    put_u32(&mut zones, 10, 30 << 8);
     bytes.extend(block_bytes(10, zones));
     // 11: gangs, fixed
     bytes.extend(block_bytes(11, payload_with_len(0xA0)));
@@ -136,10 +145,13 @@ pub fn sample_save_for_editing() -> Vec<u8>
     let mut ipl = payload_with_len(0x103);
     put_u32(&mut ipl, 0, 256);
     bytes.extend(block_bytes(21, ipl));
-    // 22: shopping, one 4-byte flag section
-    let mut shopping = payload_with_len(8 + 4);
-    put_u32(&mut shopping, 0, 0);
-    put_u32(&mut shopping, 4, 4);
+    // 22: shopping, two changed prices and four flags
+    let mut shopping = payload_with_len(4 + 2 * 8 + 4 + 4);
+    put_u32(&mut shopping, 0, 2);
+    put_u32(&mut shopping, 12, 0xC0DE);
+    put_u32(&mut shopping, 16, 750);
+    put_u32(&mut shopping, 20, 4);
+    put_u32(&mut shopping, 24, 1 << 8);
     bytes.extend(block_bytes(22, shopping));
     // 23: gang wars
     let mut wars = payload_with_len(0x5C);

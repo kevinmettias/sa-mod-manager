@@ -35,7 +35,7 @@ fn gta_v_decrypts_real_saves_when_requested()
     };
     let root = PathBuf::from(root);
     let entries = fs::read_dir(PathBuf::from(folder)).expect("read GTA V save folder");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("gta-v");
     let mut checked = 0usize;
     for entry in entries.flatten()
     {

@@ -262,6 +262,34 @@ pub(super) const SCHOOLS: &[Strand] = &[
     },
 ];
 
+/// The schools whose tests give medals. The pilot school is where its mission
+/// starts, and has no point of its own.
+pub(super) const SCHOOL_MEDALS: &[Strand] = &[
+    Strand {
+        script: "TRACE",
+        starts: &[("driving-school", Title("FAR_1"))],
+    },
+    Strand {
+        script: "PSCH",
+        starts: &[("pilot-school", Title("DESERT5"))],
+    },
+    Strand {
+        script: "BSCHOO",
+        starts: &[("boat-school", OnFoot)],
+    },
+    Strand {
+        script: "BIKES",
+        starts: &[("bike-school", OnFoot)],
+    },
+];
+
+/// Both triathlons share one record, so its item is at the start the script asks
+/// about first.
+pub(super) const TRIATHLONS: &[Strand] = &[Strand {
+    script: "TRI",
+    starts: &[("beat-the-cock", OnFoot)],
+}];
+
 /// A courier job starts with its vehicle: the bicycle of Los Santos, the
 /// motorcycle of San Fierro or the scooter of Las Venturas.
 pub(super) const ASSETS: &[Strand] = &[

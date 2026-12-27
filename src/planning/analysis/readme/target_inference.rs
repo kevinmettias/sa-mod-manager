@@ -1,11 +1,11 @@
 //! Infers the game folder a readme line installs into, including the game asset folders it names.
 
-use super::{cleo_subfolder_mention, has_cleo_mention, folder_word_mentioned, has_install_folder_name, file_name, has_line_token, LineNeedle};
+use super::{InstallRootWords, script_subfolder_mention, has_script_folder_mention, folder_word_mentioned, has_install_folder_name, file_name, has_line_token, LineNeedle};
 
 pub(in crate::planning::analysis) fn infer_target_from_line(
     line: &str,
     source: Option<&str>,
-    game_root_aliases: &[String],
+    root_words: &InstallRootWords,
     game_context: &crate::game::GameContext,
 ) -> Option<String>
 {
@@ -21,11 +21,11 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
             }
         }
     }
-    if let Some(subfolder) = cleo_subfolder_mention(game_context, line)
+    if let Some(subfolder) = script_subfolder_mention(game_context, line)
     {
         return Some(subfolder);
     }
-    if has_cleo_mention(line)
+    if has_script_folder_mention(line)
         && let Some(target) = readme_target_for_role(game_context, "script")
     {
         return Some(target);
@@ -60,7 +60,7 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     {
         return Some(target);
     }
-    if has_install_folder_name(line, game_root_aliases)
+    if has_install_folder_name(line, root_words)
     {
         if let Some(source) = source
         {

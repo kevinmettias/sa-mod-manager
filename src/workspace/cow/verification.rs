@@ -305,15 +305,16 @@ pub(super) fn is_unsafe_runtime_file(path: &str) -> bool
         .unwrap_or(path)
         .to_ascii_lowercase();
     let extension = name.rsplit('.').next().unwrap_or("");
+    // What this game's loaders run as code: only its packages know that.
+    let is_declared_code = crate::constants::has_script_extension(&name)
+        || crate::constants::has_script_plugin_extension(&name)
+        || crate::settings::executable_extensions().iter().any(|known| return known == extension);
     // extension-vocabulary: allow: generic executable and script formats the host verifies in an environment
-    return matches!(
+    return is_declared_code || matches!(
         extension,
         "exe"
             | "dll"
             | "asi"
-            | "cs"
-            | "cleo" // domain-vocabulary: allow: runtime script extension rejected as an unexpected executable
-            | "sf"
             | "lua"
             | "vbs"
             | "js"

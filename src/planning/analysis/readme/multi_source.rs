@@ -1,6 +1,6 @@
 //! Sentences naming several asset folders or files at once, expanded into one instruction per source.
 
-use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageEntry, ReadmeInstruction, has_install_verb, has_alternative_list_instruction, readme_folder, asset_folders_named_in_line, push_named_folder, quoted_source_names_in_text, push_named_file, name_words, listed_folder_source, package_sources_named_in_line, is_origin_of_named_folder, readme_local_context, ReadmeInstructionContext, copy_instruction_score, CopyInstructionScoreInput, readme_instruction, ReadmeInstructionDraft, ReadmeAction, normalize_path, file_name, has_install_folder_name, has_cleo_mention, folder_word_mentioned};
+use super::{InstallRootWords, ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageEntry, ReadmeInstruction, has_install_verb, has_alternative_list_instruction, readme_folder, asset_folders_named_in_line, push_named_folder, quoted_source_names_in_text, push_named_file, name_words, listed_folder_source, package_sources_named_in_line, is_origin_of_named_folder, readme_local_context, ReadmeInstructionContext, copy_instruction_score, CopyInstructionScoreInput, readme_instruction, ReadmeInstructionDraft, ReadmeAction, normalize_path, file_name, has_install_folder_name, has_script_folder_mention, folder_word_mentioned};
 
 /// Matching heuristics shared by the analysis parts.
 pub(in crate::planning::analysis) const MATCH_MIN_ITEMS: usize = 2;
@@ -101,7 +101,7 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
     let local_context = readme_local_context(context, lower);
     let inherited = multi_folder_target(
         &local_context,
-        inputs.game_root_aliases,
+        inputs.root_words,
         inputs.game_context,
     );
     if matches!(inherited, MultiFolderTarget::Unknown)
@@ -141,7 +141,7 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
             line: &local_context,
             install_verb: true,
             install_section: false,
-            game_root_aliases: inputs.game_root_aliases,
+            root_words: inputs.root_words,
         });
         let readme_instruction_value = readme_instruction(
             &instruction_context,
@@ -206,14 +206,14 @@ pub(in crate::planning::analysis) fn package_file_for_name(entries: &[PackageEnt
 /// Package files the line names by file name, at any depth.
 pub(in crate::planning::analysis) fn multi_folder_target(
     line: &str,
-    aliases: &[String],
+    root_words: &InstallRootWords,
     game_context: &crate::game::GameContext,
 ) -> MultiFolderTarget
 {
     // "Extract the CLEO and modloader folders to your GTA SA folder": both
     // loader words are sources, and the sentence states the game folder. The
     // explicit destination wins over a loader word that merely names a source.
-    if has_install_folder_name(line, aliases)
+    if has_install_folder_name(line, root_words)
     {
         return MultiFolderTarget::KeepFolderName;
     }
@@ -227,7 +227,7 @@ pub(in crate::planning::analysis) fn multi_folder_target(
     {
         return MultiFolderTarget::Named(target);
     }
-    if has_cleo_mention(line)
+    if has_script_folder_mention(line)
         && let Some(target) = readme_target("script")
     {
         return MultiFolderTarget::Named(target);

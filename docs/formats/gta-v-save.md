@@ -309,7 +309,7 @@ flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-3`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-4`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -340,14 +340,25 @@ Sections 19–22 are results of 24 bytes (label 16, done u32, best result i32): 
 missions 0x1a50, 63 strangers 0x21d0, 39 medals 0x27b8 (5 rampages, 12 flight school
 lessons, 22 shooting range rounds), 9 places 0x2b60 (3 triathlons, 6 off-road races).
 The best result is a percentage, a medal or a place, and 0 for none. An empty label
-marks a mission or round this save cannot reach. Sections 23–26 are one byte an item:
+marks a mission or round this save cannot reach; once one version of a heist or of the
+ending is passed, that includes the other versions. Sections 23–26 are one byte an item:
 16 property owners 0x2c38 (0 nobody, 1 Michael, 2 Franklin, 3 Trevor), 27 peyote plants
 0x2c48, 7 steps of the murder mystery 0x2c63, 15 for-sale signs 0x2c6a.
 
-Section 27 at 0x2c80 is the only one that can be changed: 10 signed 32-bit words for
-each of Michael, Franklin and Trevor, in the order cash, special ability, stamina,
-strength, lung capacity, driving, flying, shooting, stealth and armour. The table ends
-at 0x2cf8.
+Section 27 at 0x2c80 holds 10 signed 32-bit words for each of Michael, Franklin and
+Trevor, in the order cash, special ability, stamina, strength, lung capacity, driving,
+flying, shooting, stealth and armour.
+
+| Offset | Content |
+| --- | --- |
+| 0x2cf8 | 3 when the entries at 0x2d0c are there, else 0 |
+| 0x2cfc | 3 when the places at 0x2d54 are there, else 0 |
+| 0x2d00 | who is played: 0 Michael, 1 Franklin, 2 Trevor, -1 when not known |
+| 0x2d04, 0x2d08 | hour and minute of the game clock, -1 when not known |
+| 0x2d0c | 3 completion entries of groups that do not count: `OJHU` hunting, `SC_FR_GOL` golf and `SC_FR_TEN` tennis with friends |
+| 0x2d54 | x, y and z (floats) of Michael, Franklin and Trevor, not a number when not known |
+
+The table ends at 0x2d78.
 
 **Unrecorded is never "not done".** A section the save does not hold has the item
 count 0, and a number it does not hold is -1 (or not a number).
@@ -356,19 +367,26 @@ count 0, and a number it does not hold is -1 (or not a number).
 
 The codec writes a decoded save back (`encode = "gta-v.save"` in the layout):
 
-1. It compares section 27 with the values in the body and writes the ones that differ
-   into the body by name.
+1. It compares the table with one made from the body, and writes what differs into the
+   body by name, together with everything else the game keeps about it (below).
 2. It computes the title checksum and `CHKS` again.
-3. It makes the table anew from the changed body. If that is not the table it was given,
-   nothing is written. This refuses a change to a number that is only shown.
+3. It makes the table anew from the changed body. Every changed value must come back as it
+   was given, and everything else must be as before, apart from what follows from the
+   change: the counters, the percentage, the entry of a finished collection, the place of
+   a race. Otherwise nothing is written. This refuses a change to a number that is only
+   shown.
 4. It encrypts the body with the same key, if the file's body was encrypted.
 
 A save whose `CHKS` does not match, or whose body cannot be read, is refused. Nothing in
 the body moves, so an unchanged save gives its own file back byte for byte. *Confidence:
 verified on two Enhanced saves and one legacy save: the unchanged file is identical;
 each of the 30 values changed alone comes back as written, with both checksums right and
-only 2 to 4 words of the body different. Not verified: loading an edited save in the
-game.*
+only 2 to 4 words of the body different. Every item that can be marked, the two parachute
+entries apart, was turned the other way and back in the two Enhanced saves, 1240 changes;
+where the game keeps nothing more than the item (all kinds but stunt jumps, races, random
+events and medals), the save was then the same to the byte, percentage, counters and title
+included. The parachute entries were marked and read back in one save. Not verified:
+loading an edited save in the game.*
 
 ### Cash and special ability
 
@@ -410,16 +428,129 @@ When a skill reaches 100 for the first time, the game writes the play time to
 `PP_INFO_STRUCT.ARMOUR.SPn_ARMOUR`, 0 to 100, is put on the character when the save
 loads. *Confidence: documented. Source: `startup_positioning.c`, `initial.c`.*
 
+### The game clock
+
+The native block `CSimpleVariablesSaveStructure` has the members `GameClockHour` and
+`GameClockMinute`, unsigned 32-bit numbers (member type 0x06). They read 23:13, 19:55 and
+3:32 in three saves. Names and types are in the save's own schema. *Confidence:
+documented; that the game sets its clock from them follows from the names and from a
+loaded game going on at the time it was saved, and was not tried with an edited save.*
+The same block has the old, new and forced weather by number; what a number stands for is
+not proven, so the weather is not offered.
+
+### The completion list
+
+Marking an entry does what the scripts do themselves when they finish one
+(`standard_global_reg.c`): `Marked_as_Completed`, and the packed flag `891 + entry number`.
+Taking a random event back also clears its `Runtime_defined_location`.
+
+`completionpercentage_controller.c` adds everything up again at each start. The codec
+writes the same results: `Game_Complete_Percentage`, `TOTAL_PROGRESS_MADE`, the percentage
+in the title, `NUM_MISSIONS_COMPLETED`, `NUM_MINIGAMES_COMPLETED`, `NUM_ODDJOBS_COMPLETED`,
+`NUM_RNDPEOPLE_COMPLETED`, `NUM_RNDEVENTS_COMPLETED` (never above 14),
+`NUM_MISC_COMPLETED` (miscellaneous and friends together), and in whole percent
+`PERCENT_STORY_MISSIONS`, `PERCENT_AMBIENT_MISSIONS` (strangers and 14 events together) and
+`PERCENT_ODDJOBS` (hobbies and group 5). *Confidence: verified — worked out again for an
+entry marked and taken back, all of these are what the game had stored in two saves.*
+
+`Has_100_Percent_Been_Reached` is left alone: the controller sets it, and gives the reward,
+when it finds 100%.
+
+What else belongs to an entry decides whether it can be marked:
+
+| Entries | What the game keeps besides | |
+| --- | --- | --- |
+| golf, darts, strip club, cinema, property and vehicle purchase, Chop, booty call, hookers, shop hold-up, all friend activities, hunting, yoga, cable car, car wash, fairground, shops, TV, stocks | nothing | can be marked |
+| tennis | bit 5 of `TENNIS_SAVE_DATA.TENNIS_iSavedFlags`, set with the first win (`tennis.c`) | can be marked |
+| random events | `RANDOM_EVENTS_SAVED.RE_VAR_COMPLETE.RAND_EVENT_Var<kind>`, one bit a variation; the scripts offer an event only while its bit is clear (`re_*.c`) | can be marked |
+| races | the place or a won bit, and which race is open (below) | can be marked when open |
+| missions | `FLOW_STRUCT`: the step each of the story's strands is at, which decides the next mission; also unlocks, calls and mails | read-only |
+| strangers and freaks, rampages | `RC_FLAGS`, the next mission of the same stranger, unlocks and mails (`randomchar_controller.c`) | read-only |
+| shooting range, flight school | the medals of each round and lesson for each character; the entry follows from them | read-only |
+| parachute jumps | `BJ_iCompletedFlags`: bits 3–6, 8 and 12 are the six base jumps, 0–2, 7 and 9–11 the seven from a helicopter; `FLAG_EXTREME4_BJUMPS_FINISHED` with the last of all, after which the player always has a parachute (`bj.c`, `initial.c`, `main.c`) | can be marked, each kind as a whole |
+| bail bonds, arms trafficking | the step each job is at, and what it unlocks | read-only |
+| spaceship parts, letter scraps, diving, sonar | set when all are brought in, with the reward | read-only |
+| stunt jumps, under the bridge, knife flights | set with the 25th, 25th and 8th | follow from the single ones |
+
+*Confidence: documented. Source: the scripts that call the function which marks an entry,
+in root-cause/v-decompiled-scripts. For five entries, booty call, hookers, fairground, TV
+and stocks, the script was not read; that they keep nothing else is inferred.* The bits of
+the 60 random events agree with their entries in both Enhanced saves, so the pairing of kind and variation with an entry is *verified*. Two
+events, the getaway driver and the crash rescue, add a heist crew member, which `main.c`
+does at the next start from the same bit; taking the event back does not take the crew
+member away.
+
+### Races
+
+| Races | Place or win | Which is open |
+| --- | --- | --- |
+| off-road 1–6 | `OFFROAD_RANKS_BestRank_n` | `OFFROAD_eCurrentRace`, the last open one |
+| triathlons 1–3 | `TRI_RANKS_BestRank_n` | `TRIATHLON_eCurrentUnlock`, the last open one |
+| street races | `iStreetRaceWon`, bits 0–4: South Los Santos, City Circuit, Airport, Freeway, Vespucci Canals | `iStreetRaceUnlocked`, the same bits; `eStreetRaceToUnlock` |
+| sea races | `iSeaRaceWon`, bits 0–3: North Coast, South Coast, Canyon, Los Santos | all open |
+
+`initial.c` places the races on the map from these at every start. Marking a race stores
+third place, the least that counts, when there is none, and opens the next; a race that is
+not open is refused. Taking it back clears the place or the bit, and leaves the races
+after it open. *Confidence: documented; places, bits and entries agree in the two Enhanced
+saves. Source: `offroad_races.c`, `triathlonsp.c`, `controller_races.c`, `initial.c`.*
+
+### Collections
+
+A single pickup, jump, flight or photograph can be marked. Each has a flag and a counter,
+and most have more:
+
+| Collection | Written together with the flag |
+| --- | --- |
+| letter scraps, spaceship parts | `NUM_HIDDEN_PACKAGES_0`, `_1`; the second copy of the flags in `LETTER_SCRAPS_SAVED_STRUCT` and `SPACESHIP_PARTS_SAVED_STRUCT`; `PERCENT_HIDDEN_PACKAGES` |
+| epsilon tracts | `NUM_HIDDEN_PACKAGES_2`; the game hides them one after the other, so they are marked in order |
+| nuclear waste, submarine pieces | `NUM_HIDDEN_PACKAGES_3`, `_4` |
+| stunt jumps | `USJS_COMPLETED`, `USJS_FOUND` and its mask, `PERCENT_USJS`, `STUNT_JUMPS_iStuntJumpsCompleted`, and the list's entry with 25 |
+| flights under bridges, knife flights | `SP_UNDER_THE_BRIDGE_COUNT`, `SP_KNIFE_FLIGHTS_COUNT`, and the list's entry with 25 and with 8 |
+| wildlife | `NUM_HIDDEN_PACKAGES_7`; bit 1 of the word when all 20 are sent |
+| monkey mosaics | `NUM_HIDDEN_PACKAGES_6`; the last one is refused, because the reward is given in the moment it is photographed |
+| peyote plants | `NUM_HIDDEN_PACKAGES_5`; taking one back also clears `PEYOTE_ANIMAL_SEEN` of its kind |
+| murder mystery | nothing; the last two steps need the five before them |
+| for-sale signs | nothing |
+
+Once the game has ended a collection and given its reward, nothing in it can be taken
+back: the reward would stay, and could come a second time. *Confidence: documented.
+Source: the scripts named above; the figure `PERCENT_USJS` is named by no script, and is 2 for one jump of 50 in both
+Enhanced saves.*
+
+### Results
+
+The best result of a mission that is passed can be changed, 0 to 100, and
+`FLOW_CUSTOM_STRUCT.iMissionGolds` moves with every 100 gained or lost, as in
+`mission_stat_watcher.c`. A medal can be changed between bronze, silver and gold once the
+game has given one, and a place in a race between 1 and 3 once it was finished.
+
+- A rampage stores its medal twice: `MedalIndex` 1, 2, 3 and the `fStatCompletion` 50, 75,
+  100 of `RC_RAMPAGE_n` (`rampage1.c`).
+- In flight school and at the shooting range the best of the three characters counts. A
+  better medal goes to the one who leads, a worse one to all who are above it. These medals
+  feed the flying and shooting skill, which the game works out again within seconds, so
+  such a change can also move that skill.
+- A mission, lesson or round without a result is refused: passing it for the first time
+  has more to it than the result.
+
+*Confidence: documented for the scripts, verified for the counter: it equals the results
+of 100 in the owner's save.* Whether a changed count of golds lets the game give the
+achievement for them was not tried.
+
 ### What cannot be changed, and why
 
+- **Properties:** a purchase also sets a stat and property bits, starts the income, calls
+  and jobs, and takes the money.
 - **Health** is saved but not put back on load.
 - **Ammunition and weapons:** one count is shared by all weapons of a kind, and owning a
   weapon is spread over bit fields, slots and attachments. A single value would leave the
   rest behind.
 - **The counters behind a skill**, such as the distance run: the game's own statistics
   page shows them, and the points do the same job without a false record.
-- **Clock, weather, missions and collectibles:** several parts of the save record each of
-  them, and a counter must stay equal to its flags.
+- **Weather:** the numbers of the weather types are not proven.
+- **Where the characters are:** see "The characters' places"; the save holds the place in
+  the script's record and in the native one, with the interior and the vehicle beside it.
 
 ## Random events
 
@@ -536,6 +667,26 @@ Builder).* As a check that is not a fit, all 59 underwater pickup coordinates in
 `ambient_sonar.c` and `ambient_diving.c` fall on water under these bounds; moving
 the map by 300 units in any direction leaves 43 to 52.
 
+### The characters' places
+
+`PP_INFO_STRUCT.LAST_KNOWN_XCOORD.SPn_LAST_KNOWN_XCOORD`, with the same for `YCOORD` and
+`ZCOORD`, is the place the scripts last noted for Michael (0), Franklin (1) and Trevor (2).
+0, 0, 0 means none. `PP_INFO_STRUCT.PP_CURRENT_PED` is the one who is played. *Confidence:
+verified for Franklin, who is played in all three saves: his place is within half a unit of
+`CPlayerPedSaveStructure.Position`, the native record of the player. Trevor's is recorded
+in two of them, inside the map's bounds; Michael's in none, so for these two the meaning
+rests on the script that writes all three the same way. Source: `standard_global_reg.c`,
+`animal_controller.c`; owner saves.* The map shows every place that is recorded.
+
+### Names of the districts
+
+The game has 97 zones in `popzone.ipl` and their names in `global.gxt2`. Both are in
+encrypted archives, so the installed game cannot supply them: reading them needs the 101
+index keys (about 27 KB) and 272 tables (about 280 KB), and the check above found none of
+these in the executable. The way community tools get them is a memory dump of the running
+game or a file with the keys, and neither belongs in this package. Published dumps of the
+zones exist, and the boxes can go into a `map.toml` of the user's own as `[[area]]` tables.
+
 ### Marker positions
 
 - Pickup and mission coordinates are only in the compiled scripts. The readable
@@ -561,7 +712,8 @@ the map by 300 units in any direction leaves 43 to 52.
 ### Package data for the map
 
 `packages/gta-v/world-map.toml` names the codec `gta-v.map-tiles` and these bounds.
-It has no marker layer, and its `no_markers` line tells the user why.
+It has no marker layer, and its `no_markers` line tells the user why. Its three
+`[[player]]` tables show the characters.
 
 ## Open questions
 
@@ -569,4 +721,6 @@ It has no marker layer, and its `no_markers` line tells the user why.
   destroyed for-sale sign would turn those facts from documented to verified.
 - The in-game names of the 60 random events; the published text list has none.
 - Whether the game loads an edited save. Every check above was made without starting it.
+- Whether the game sets its clock from `GameClockHour` and `GameClockMinute`, and whether a
+  changed count of golds makes it give the achievement.
 - The legacy game's tiles and texture layout.

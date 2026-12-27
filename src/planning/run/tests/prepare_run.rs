@@ -171,7 +171,8 @@ fn a_run_left_for_a_manual_launch_names_the_modloader_argument_it_needs()
 
         let prepared = prepare_run(&game_root, "default", options).fixture("prepare");
 
-        let managed = modloader_managed_profile_name("default");
+        let rules = crate::planning::LoaderRules::of_game(&game_root);
+        let managed = rules.profiles().fixture("the loader keeps profiles").managed_name("default");
         let needed = match activation
         {
             Activation::LeaveInactive => vec!["-modprof".to_string(), managed],

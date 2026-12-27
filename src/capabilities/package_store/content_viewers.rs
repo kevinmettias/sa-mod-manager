@@ -1,7 +1,9 @@
 //! The `[[viewer]]` descriptions of `categories.toml`, and how a category names
 //! the one it uses.
 
-use super::{optional_bool_flag, optional_extension_vocabulary, optional_string_list, required_text};
+use super::{
+    optional_bool_flag, optional_extension_vocabulary, optional_string_list, refuse_unknown_fields, required_text,
+};
 use crate::model::{
     CompanionFiles, ContentViewer, DEFAULT_VIEWER_ID, RuntimeCapability, ViewerBadge, ViewerColumn,
     ViewerColumnKind, ViewerGrouping, ViewerSection,
@@ -334,18 +336,6 @@ fn one_line(table: &toml::Table, key: &str) -> Result<Option<String>, String>
         return Err(format!("`{key}` must not be empty"));
     }
     return Ok(line);
-}
-
-fn refuse_unknown_fields(table: &toml::Table, known: &[&str]) -> Result<(), String>
-{
-    for key in table.keys()
-    {
-        if !known.contains(&key.as_str())
-        {
-            return Err(format!("field `{key}` is not known; use {}", known.join(", ")));
-        }
-    }
-    return Ok(());
 }
 
 #[cfg(test)]

@@ -3,8 +3,10 @@
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::{
-    ROW_HEIGHT, SanAndreasModUi,
+    ROW_HEIGHT, SanAndreasModUi, SavePlace,
 };
+use crate::workspace::SetRevisionSaves;
+use std::path::{Path, PathBuf};
 use super::{CARD_VERTICAL_GAP, COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, human_datetime, human_bytes};
 use super::super::state::UiTab;
 
@@ -19,8 +21,88 @@ const SNAPSHOT_LIST_HEIGHT: f32 = 200.0;
 /// What the user clicked beside a save, applied after the list is drawn.
 enum SaveAction
 {
-    Edit(String),
-    Show { path: String, tab: UiTab },
+    Edit { place: SavePlace, shown: PathBuf },
+    Show { place: SavePlace, tab: UiTab },
+    /// Have the save set go on from this revision again.
+    GoBack { set: String, revision: String },
+}
+
+/// The buttons beside a save. An old revision has no Edit: a session goes on
+/// from the active one.
+fn save_buttons(ui: &mut egui::Ui, place: &SavePlace, shown: &Path, can_edit: bool) -> Option<SaveAction>
+{
+    let mut action = None;
+    ui.horizontal(|ui| {
+        if can_edit && ui.small_button("Edit").on_hover_text("Open it in the save editor").clicked()
+        {
+            action = Some(SaveAction::Edit { place: place.clone(), shown: shown.to_path_buf() });
+        }
+        for (label, hint, tab) in [
+            ("Checklist", "What this save has left to do", UiTab::Completion),
+            ("Map", "Show this save on the map", UiTab::Map),
+        ]
+        {
+            if ui.small_button(label).on_hover_text(hint).clicked()
+            {
+                action = Some(SaveAction::Show { place: place.clone(), tab });
+            }
+        }
+    });
+    return action;
+}
+
+/// One revision of a save set as rows of the grid.
+fn revision_rows(ui: &mut egui::Ui, revision: &SetRevisionSaves) -> Option<SaveAction>
+{
+    let mut action = None;
+    for save in &revision.saves
+    {
+        let place = SavePlace::InSet(save.save.clone());
+        ui.horizontal(|ui| {
+            action = save_buttons(ui, &place, &place.path(), revision.is_active).or(action.take());
+            if !revision.is_active
+                && ui
+                    .small_button("Go back to it")
+                    .on_hover_text("The next launch goes on from this revision. The newer ones stay in the list")
+                    .clicked()
+            {
+                action = Some(SaveAction::GoBack { set: save.save.set.clone(), revision: revision.id.clone() });
+            }
+        });
+        ui.label(human_datetime(if save.written_unix == 0 { revision.captured_unix } else { save.written_unix }));
+        ui.label(human_bytes(save.bytes));
+        ui.monospace(save.save.file_name());
+        ui.label(&revision.reason).on_hover_text(format!(
+            "Revision {}, stored {}",
+            revision.id,
+            human_datetime(revision.captured_unix)
+        ));
+        ui.end_row();
+    }
+    return action;
+}
+
+fn revision_grid<'a>(
+    ui: &mut egui::Ui,
+    id: &str,
+    revisions: impl Iterator<Item = &'a SetRevisionSaves>,
+) -> Option<SaveAction>
+{
+    let mut action = None;
+    egui::ScrollArea::both().id_salt(id).max_height(SAVE_LIST_HEIGHT).show(ui, |ui| {
+        egui::Grid::new(id).striped(true).num_columns(5).show(ui, |ui| {
+            for title in ["", "Saved", "Size", "File", "Kept because"]
+            {
+                ui.weak(title);
+            }
+            ui.end_row();
+            for revision in revisions
+            {
+                action = revision_rows(ui, revision).or(action.take());
+            }
+        });
+    });
+    return action;
 }
 
 impl SanAndreasModUi
@@ -59,6 +141,7 @@ impl SanAndreasModUi
         }
         self.followed_save(ui);
         ui.separator();
+        self.set_saves_list(ui);
         self.save_slots(ui);
         ui.separator();
         self.save_snapshots(ui);
@@ -96,6 +179,61 @@ impl SanAndreasModUi
         }
     }
 
+    /// The saves of the profile's save set: the ones its next session begins
+    /// from, and the ones before them.
+    fn set_saves_list(&mut self, ui: &mut egui::Ui)
+    {
+        let action = match &self.save_panel.set
+        {
+            None | Some(Ok(None)) => return,
+            Some(Err(reason)) =>
+            {
+                ui.strong("Saves of this profile");
+                ui.colored_label(ui.visuals().warn_fg_color, format!("The save set could not be read: {reason}"));
+                None
+            }
+            Some(Ok(Some(history))) =>
+            {
+                ui.strong(format!("Saves of this profile (save set `{}`)", history.set))
+                    .on_hover_text("The next launch of this profile puts these in the game's folder");
+                let mut action = None;
+                match history.active()
+                {
+                    Some(active) => action = revision_grid(ui, "set_saves", std::iter::once(active)),
+                    None =>
+                    {
+                        ui.label("Nothing was saved in it yet.");
+                    }
+                }
+                let earlier = history.others().count();
+                if earlier > 0
+                {
+                    ui.collapsing(format!("Kept from before ({earlier})"), |ui| {
+                        action = revision_grid(ui, "set_history", history.others()).or(action.take());
+                    });
+                }
+                action
+            }
+        };
+        ui.separator();
+        self.apply_save_action(action);
+    }
+
+    fn apply_save_action(&mut self, action: Option<SaveAction>)
+    {
+        match action
+        {
+            None => {}
+            Some(SaveAction::Edit { place, shown }) => self.open_save_editor_for(&place, &shown),
+            Some(SaveAction::GoBack { set, revision }) => self.go_back_to_revision(&set, &revision),
+            Some(SaveAction::Show { place, tab }) =>
+            {
+                self.save_source.pick(place);
+                self.tab = tab;
+            }
+        }
+    }
+
     fn save_slots(&mut self, ui: &mut egui::Ui)
     {
         if let Some(reason) = &self.save_panel.files_error
@@ -123,20 +261,8 @@ impl SanAndreasModUi
                 ui.end_row();
                 for save in &self.save_panel.files
                 {
-                    ui.horizontal(|ui| {
-                        if ui.small_button("Edit").on_hover_text("Open it in the save editor").clicked()
-                        {
-                            action = Some(SaveAction::Edit(save.path.clone()));
-                        }
-                        if ui.small_button("Checklist").on_hover_text("What this save has left to do").clicked()
-                        {
-                            action = Some(SaveAction::Show { path: save.path.clone(), tab: UiTab::Completion });
-                        }
-                        if ui.small_button("Map").on_hover_text("Show this save on the map").clicked()
-                        {
-                            action = Some(SaveAction::Show { path: save.path.clone(), tab: UiTab::Map });
-                        }
-                    });
+                    let path = PathBuf::from(&save.path);
+                    action = save_buttons(ui, &SavePlace::File(path.clone()), &path, true).or(action.take());
                     ui.label(human_datetime(save.mtime_unix));
                     ui.label(save.slot.map(|slot| return slot.to_string()).unwrap_or_default());
                     ui.label(human_bytes(save.size));
@@ -145,16 +271,7 @@ impl SanAndreasModUi
                 }
             });
         });
-        match action
-        {
-            None => {}
-            Some(SaveAction::Edit(path)) => self.open_save_editor_for(&path),
-            Some(SaveAction::Show { path, tab }) =>
-            {
-                self.save_source.pick(path.into());
-                self.tab = tab;
-            }
-        }
+        self.apply_save_action(action);
     }
 
     fn save_snapshots(&mut self, ui: &mut egui::Ui)

@@ -7,10 +7,9 @@ pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatu
     return dependency_status_from(game_root, dependency_catalog());
 }
 
-/// Package-declared entries apply only to the package matching the resolved
-/// game: another game is checked against its own package entries plus the
-/// user catalog's entries. A folder no game is detected in keeps the loaded
-/// package entries as before.
+/// The entries a package declares are about its own game: another game is
+/// checked against the entries of its package and of the person's catalog, and
+/// a folder no game is detected in against those of the catalog alone.
 pub(super) fn dependency_status_from(game_root: &Path, catalog: Vec<Dependency>) -> Vec<DependencyStatus>
 {
     let context = crate::game::GameContext::resolve(game_root);
@@ -23,13 +22,10 @@ pub(super) fn dependency_status_from(game_root: &Path, catalog: Vec<Dependency>)
         .iter()
         .map(|spec| spec.id.clone())
         .collect();
-    let resolved = context.has_resolved_game();
     let mut statuses = Vec::new();
     for dependency in catalog
     {
-        if resolved
-            && declared.contains(&dependency.id)
-            && !allowed.contains(&dependency.id)
+        if declared.contains(&dependency.id) && !allowed.contains(&dependency.id)
         {
             continue;
         }

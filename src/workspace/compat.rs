@@ -11,7 +11,7 @@ mod modloader_folder_conflicts;
 mod semantic_merge;
 mod merge_deployment;
 
-pub(crate) use self::catalog_rules::{CompatFinding, check_profile_compat, apply_compat_fixes, is_id_match};
+pub(crate) use self::catalog_rules::{CompatFinding, check_profile_compat, apply_compat_fixes, has_compat_rules, is_id_match};
 pub(crate) use self::file_conflicts::{ProviderDifference, ProfileConflict, group_conflicts_by_asset_family, profile_winner_map, pick_effective_winner, ShadowedMod, collect_profile_conflicts, collect_profile_conflict_report, shared_target_conflicts, protected_target_kind, protected_target_kind_for_context, is_documentation_target, file_conflict_warnings, conflict_plugin_warnings, collect_mod_conflict_summary, ModConflictReport, ConflictDifferenceReport, collect_conflict_differences, idle_winner_rules, winner_override_problems, losing_differences_for_mod, patch_template_for_target, single_value_patch_document, is_config_conflict_target, ConflictPreference, pair_winners, prefer_conflict_copy};
 use self::file_conflicts::{effective_rule_claim, is_false_flag, provider_differences};
 pub(crate) use self::manual_steps::{BootstrapCollision, collect_bootstrap_collisions, collect_manual_step_collisions, ManualStepTarget, ManualStepTargetReport, CrossKindCollision, collect_cross_kind_collisions, collect_manual_step_targets, collect_manual_step_inventory, set_step_choice, clear_step_choice, StepSuggestion, StepSuggestionReport, suggest_step_choices, apply_step_suggestions, stale_step_choices};

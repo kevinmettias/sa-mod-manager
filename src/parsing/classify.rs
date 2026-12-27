@@ -245,6 +245,7 @@ mod tests
             .content
             .risk_rules
             .push(crate::capabilities::package_store::RiskRuleSpec {
+                refuse_import: false,
                 id: "mission-script".to_string(),
                 names: Vec::new(),
                 suffixes: vec!["main.scm".to_string()],

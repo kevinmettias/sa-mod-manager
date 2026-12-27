@@ -45,6 +45,11 @@ fn status_detects_root_files_and_folders()
     ));
     fs::create_dir_all(root.join("CLEO")).expect("create fixture");
     fs::write(root.join("PedFuncs.asi"), b"x").expect("write fixture");
+    assert!(
+        collect_dependency_status(&root).is_empty(),
+        "a folder no game is detected in has the dependencies of no game"
+    );
+    fs::write(root.join("gta_sa.exe"), b"x").expect("write fixture");
     let statuses = collect_dependency_status(&root);
     let by_id = |id: &str| {
         statuses

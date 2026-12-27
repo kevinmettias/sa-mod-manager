@@ -5,6 +5,7 @@ use super::Path;
 use crate::game::GameContext;
 use crate::model::RuntimeCapability;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 /// The label of files that lie directly in the loader's folder, in no mod's.
 const NO_MOD_FOLDER: &str = "(root)";
@@ -21,6 +22,8 @@ const UNNAMED_LOADER: &str = "Loader";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoaderFolders
 {
+    /// The game whose plugin is asked about a folder.
+    game_root: PathBuf,
     /// Game-relative, with `/` between the segments.
     folders: Vec<String>,
     label: String,
@@ -30,7 +33,7 @@ impl Default for LoaderFolders
 {
     fn default() -> Self
     {
-        return Self { folders: Vec::new(), label: UNNAMED_LOADER.to_string() };
+        return Self { game_root: PathBuf::new(), folders: Vec::new(), label: UNNAMED_LOADER.to_string() };
     }
 }
 
@@ -38,12 +41,12 @@ impl LoaderFolders
 {
     pub(crate) fn of_game(game_root: &Path) -> Self
     {
-        return Self::of_context(&GameContext::resolve(game_root));
+        return Self::of_context(game_root, &GameContext::resolve(game_root));
     }
 
     /// The folder of the context's game. For a folder no package claims, the
     /// component words stand in: its game, and so its loader, is unknown.
-    pub(crate) fn of_context(context: &GameContext) -> Self
+    pub(crate) fn of_context(game_root: &Path, context: &GameContext) -> Self
     {
         let runtime = context
             .infrastructure_spec()
@@ -62,9 +65,15 @@ impl LoaderFolders
                 .map(|rule| return rule.label);
         });
         return Self {
+            game_root: game_root.to_path_buf(),
             folders: folders.iter().map(|folder| return slash_path(folder)).filter(|folder| return !folder.is_empty()).collect(),
             label: label.unwrap_or_else(|| return UNNAMED_LOADER.to_string()),
         };
+    }
+
+    pub(crate) fn game_root(&self) -> &Path
+    {
+        return &self.game_root;
     }
 
     /// What the game's package calls the loader.
@@ -97,14 +106,14 @@ impl LoaderFolders
     pub(crate) fn mod_folder(&self, path: &str) -> Option<String>
     {
         let folder = first_segment(self.below(path)?);
-        return (!folder.is_empty() && !is_reserved_mod_folder(folder)).then(|| return folder.to_string());
+        return (!folder.is_empty() && !self.is_reserved_mod_folder(folder)).then(|| return folder.to_string());
     }
 
     /// The mod folder a file lies in; the folder itself is not a file in it.
     pub(crate) fn mod_folder_of_file(&self, path: &str) -> Option<String>
     {
         let folder = self.folder_of_file(path)?;
-        return (!is_reserved_mod_folder(folder)).then(|| return folder.to_string());
+        return (!self.is_reserved_mod_folder(folder)).then(|| return folder.to_string());
     }
 
     /// The mod folders the files lie in. The package's plugin is asked about
@@ -114,7 +123,7 @@ impl LoaderFolders
         let folders: BTreeSet<&str> = paths.filter_map(|path| return self.folder_of_file(path)).collect();
         return folders
             .into_iter()
-            .filter(|folder| return !is_reserved_mod_folder(folder))
+            .filter(|folder| return !self.is_reserved_mod_folder(folder))
             .map(str::to_string)
             .collect();
     }
@@ -141,17 +150,26 @@ impl LoaderFolders
         let (folder, below) = self.locate(path)?;
         // The plugin looks for one folder name; it need not know the parents.
         let name = folder.rsplit('/').next().unwrap_or(folder);
-        let mut payload = serde_json::json!({
+        let payload = serde_json::json!({
             "target": format!("{name}/{below}"),
             "loader_words": [name],
             "archive_extensions": crate::settings::archive_extensions(),
             "streamed_extensions": crate::settings::streamed_asset_extensions(),
         });
-        let response = super::invoke_modloader_ini("sandbox_virtual_asset", &mut payload)?;
+        let response = super::invoke_modloader_ini(&self.game_root, "sandbox_virtual_asset", payload)?;
         return response
             .get("asset")
             .and_then(serde_json::Value::as_str)
             .map(str::to_string);
+    }
+
+    /// The loader's own folders below its folder, never a mod.
+    fn is_reserved_mod_folder(&self, folder: &str) -> bool
+    {
+        let payload = serde_json::json!({ "folder": folder });
+        return super::invoke_modloader_ini(&self.game_root, "is_reserved_sandbox", payload)
+            .and_then(|response| return response.get("reserved").and_then(serde_json::Value::as_bool))
+            .unwrap_or_else(|| return folder.starts_with('.'));
     }
 
     /// The loader's folder a path lies in, and the rest of the path. Names
@@ -173,18 +191,6 @@ impl LoaderFolders
             return Some((folder.as_str(), rest));
         });
     }
-}
-
-/// The loader's own folders below its folder, never a mod.
-fn is_reserved_mod_folder(folder: &str) -> bool
-{
-    let mut payload = serde_json::json!({ "folder": folder });
-    if let Some(response) = super::invoke_modloader_ini("is_reserved_sandbox", &mut payload)
-        && let Some(reserved) = response.get("reserved").and_then(serde_json::Value::as_bool)
-    {
-        return reserved;
-    }
-    return folder.starts_with('.');
 }
 
 fn first_segment(path: &str) -> &str

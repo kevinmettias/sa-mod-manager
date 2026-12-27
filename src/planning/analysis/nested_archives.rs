@@ -4,6 +4,7 @@ use crate::prelude::{
     AppError, ExtractBudget, NestedArchiveInfo, PackageEntry, PackageReport, Path, classify_package_shape,
     extract_archive_entry_to_file, fs, is_nested_archive_entry, log_warn, state_directory,
 };
+use crate::model::PackageShapeRule;
 use super::list_archive_entries;
 
 /// Depth cap for deep inspection; matches the extractor's nested-archive cap.
@@ -21,9 +22,13 @@ pub(super) struct Extraction<'a>
 {
     pub(super) work: &'a Path,
     pub(super) budget: &'a ExtractBudget,
+    pub(super) shape_rules: &'a [PackageShapeRule],
 }
 
-pub(super) fn collect_nested_archive_inspections(report: &mut PackageReport) -> Result<(), AppError>
+pub(super) fn collect_nested_archive_inspections(
+    report: &mut PackageReport,
+    shape_rules: &[PackageShapeRule],
+) -> Result<(), AppError>
 {
     let work = state_directory(&report.game_root)
         .join("tmp")
@@ -38,7 +43,7 @@ pub(super) fn collect_nested_archive_inspections(report: &mut PackageReport) -> 
     let mut nested = Vec::new();
     let outcome = inspect_nested_entries(
         NestedPackage { package: &package, entries: &report.entries, depth: 1 },
-        Extraction { work: &work, budget: &budget },
+        Extraction { work: &work, budget: &budget, shape_rules },
         &mut nested,
     );
     // The temp tree is scratch: remove it whether or not inspection succeeded.
@@ -61,7 +66,7 @@ pub(super) fn inspect_nested_entries(
         entries,
         depth,
     } = nested;
-    let Extraction { work, budget } = extraction;
+    let Extraction { work, budget, shape_rules } = extraction;
     if depth > DEEP_INSPECT_MAX_DEPTH
     {
         return Ok(());
@@ -97,13 +102,13 @@ pub(super) fn inspect_nested_entries(
         out.push(NestedArchiveInfo {
             path: entry.path.clone(),
             depth,
-            shape: classify_package_shape(&inner_entries),
+            shape: classify_package_shape(&inner_entries, shape_rules),
             entry_count: inner_entries.len(),
             bytes: entry.size,
         });
         inspect_nested_entries(
         NestedPackage { package: &inner_file, entries: &inner_entries, depth: depth.saturating_add(1) },
-        Extraction { work: &dir, budget },
+        Extraction { work: &dir, budget, shape_rules },
         out,
     )?;
     }

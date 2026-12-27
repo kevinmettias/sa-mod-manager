@@ -1,6 +1,6 @@
 id = "rockstar-update-overlay"
 version = "0.1.0"
-contract = "1.0-draft"
+contract = "1.0"
 adapter = "rockstar-update-overlay"
 capabilities = ["hazards"]
 depends = []

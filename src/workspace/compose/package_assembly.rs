@@ -50,10 +50,10 @@ pub(crate) fn compose_package(
         {
             Some(family) =>
             {
-                if !context.has_compiled_adapter() && context.compatibility().is_none()
+                if context.compatibility().is_none()
                 {
                     return Err(AppError::Usage(
-                        "compose --take-family needs a detected game install (no adapter found)"
+                        "compose --take-family needs a game folder whose package declares asset families"
                             .to_string(),
                     ));
                 }

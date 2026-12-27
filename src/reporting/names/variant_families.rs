@@ -4,9 +4,20 @@
 /// Adjacent-token checks compare pairs.
 pub(super) const PAIR_WINDOW: usize = 2;
 
+/// Whether the words of a folder name hold an entry a game's package declares
+/// for one way to play or to install a mod. An entry is one word or two in a row.
+fn has_declared_words(tokens: &[&str], declared: &[String]) -> bool
+{
+    return declared.iter().any(|entry| {
+        let words: Vec<&str> = entry.split(' ').collect();
+        return tokens.windows(words.len()).any(|run| return run == words.as_slice());
+    });
+}
+
 /// Name key shared by sibling variant folders. `None` when the folder
 /// carries no variant marker, so ordinary folders are never a choice.
-pub(crate) fn variant_family_key(folder: &str) -> Option<String>
+/// `install_mode_words` are the game's own words for a way to play or install.
+pub(crate) fn variant_family_key(folder: &str, install_mode_words: &[String]) -> Option<String>
 {
     let lower = folder.to_ascii_lowercase();
     let tokens: Vec<&str> = lower
@@ -44,11 +55,10 @@ pub(crate) fn variant_family_key(folder: &str) -> Option<String>
     }
     // Distribution modes are one choice per package: additive vs replacement
     // content, and single-player vs multiplayer-server content. Siblings are
-    // grouped whatever the folder spelling (`[Add-On]`, `Replace`, `FiveM`,
-    // `SP - OIV`, `Multiplayer`).
-    let is_install_mode = tokens.windows(PAIR_WINDOW).any(|pair| {
+    // grouped whatever the folder spelling (`[Add-On]`, `Replace`, `SP`,
+    // `Multiplayer`, or the name of a game's multiplayer client).
+    let is_install_mode = has_declared_words(&tokens, install_mode_words) || tokens.windows(PAIR_WINDOW).any(|pair| {
         pair == ["add", "on"]
-            || pair == ["five", "m"]
             || pair == ["single", "player"]
             || pair == ["multi", "player"]
     }) || tokens.iter().any(|token| {
@@ -57,18 +67,16 @@ pub(crate) fn variant_family_key(folder: &str) -> Option<String>
             "addon"
                 | "replace"
                 | "replacement"
-                | "fivem"
                 | "sp"
                 | "mp"
                 | "singleplayer"
                 | "multiplayer"
-                | "samp" | "mta"
                 // Loader delivery for DirectX hooking mods (ENB, ReShade,
                 // dgVoodoo): a wrapper DLL and an injector are one choice.
                 | "wrapper"
                 | "injector"
                 // Delivery method stated as a folder: a loose manual install
-                // beside the tool's own installer (OIV, package installer).
+                // beside the tool's own installer package.
                 | "manual"
                 | "install"
                 | "installer"
@@ -148,10 +156,12 @@ pub(super) fn is_multiplier_token(token: &str) -> bool
 /// alternative detection then groups whole choices instead of every file
 /// candidate inside them, which otherwise turns one tier folder into dozens of
 /// per-file option roots.
-pub(crate) fn option_family_root(source: &str) -> String
+pub(crate) fn option_family_root(source: &str, install_mode_words: &[String]) -> String
 {
     let parts: Vec<&str> = source.split('/').filter(|part| !part.is_empty()).collect();
-    let marked = parts.iter().rposition(|part| variant_family_key(part).is_some());
+    let marked = parts
+        .iter()
+        .rposition(|part| return variant_family_key(part, install_mode_words).is_some());
     if let Some(family) = marked.and_then(|index| parts.get(..=index))
     {
         return family.join("/");

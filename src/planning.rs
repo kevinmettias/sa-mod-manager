@@ -3,8 +3,6 @@ mod apply;
 mod build;
 mod conditional_options;
 mod content;
-
-pub(crate) use self::content::invoke_modloader_ini;
 mod copy_journal;
 mod deploy_history;
 mod graphics_overlay;
@@ -40,14 +38,16 @@ pub(crate) use build::{
     build_install_plan_with_id, readme_copy_install_root, sort_operations_for_apply,
 };
 pub(crate) use content::{
-    ContentCategories, ContentCategory, ContentEntry, ContentIndex, IndexedMod, LoaderFolders, ModContentFlags, ModLoaderConflict, ModLoaderLogSummary,
+    ContentCategories, ContentCategory, ContentEntry, ContentIndex, IndexedMod, LoaderFolders, LoaderRules, ModContentFlags, ModLoaderConflict, ModLoaderLogSummary,
     ModLoaderPriorities, SectionRows, ViewerRow, build_content_index, effective_install_roots,
     effective_winner, group_entries, is_mergeable_game_resource_file, locate_source_for_target, viewer_sections,
-    modloader_active_profile, modloader_conflicts, modloader_managed_parent, modloader_managed_profile_name,
+    modloader_conflicts,
     per_mod_flags,
-    parse_modloader_priorities_for, read_modloader_log, read_modloader_priorities,
+    read_modloader_log, read_modloader_priorities,
     read_modloader_ini, read_modloader_priorities_for_profile,
 };
+#[cfg(test)]
+pub(crate) use content::LoaderProfiles;
 pub(crate) use deploy_history::{
     DeployEvidence, applied_runs, latest_deploy_evidence, read_deploy_history, record_deploy_event,
 };

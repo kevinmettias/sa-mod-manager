@@ -1,6 +1,6 @@
 //! Tests of package-declared executable plugins validating a proposed deployment plan.
 
-use crate::capabilities::package_store::{EXTERNAL_PLUGIN_CONTRACT, ExternalPluginSpec};
+use crate::capabilities::package_store::{MODULE_CONTRACT, ExternalPluginSpec};
 use crate::prelude::FixtureValue;
 use super::*;
 use crate::prelude::*;
@@ -32,7 +32,7 @@ fn plan_plugin_fixture(game_root: &Path, name: &str, response: &str) -> External
     return ExternalPluginSpec {
         id: CodecId::parse("seventh.plan").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: MODULE_CONTRACT.to_string(),
         operations: vec!["validate_deployment_plan".to_string()],
         module_path,
     };

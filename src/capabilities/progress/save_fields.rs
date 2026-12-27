@@ -28,6 +28,8 @@ type ElementIndex = BTreeMap<String, Vec<usize>>;
 pub(super) struct SaveFields<'a>
 {
     values: BTreeMap<&'a str, &'a serde_json::Value>,
+    /// Values that are to be written, in place of the save's own.
+    written: BTreeMap<String, serde_json::Value>,
     indexes: BTreeMap<ElementIndexKey<'a>, ElementIndex>,
 }
 
@@ -46,6 +48,7 @@ impl<'a> SaveFields<'a>
         }
         let mut fields = SaveFields {
             values,
+            written: BTreeMap::new(),
             indexes: BTreeMap::new(),
         };
         for key in searched
@@ -63,10 +66,28 @@ impl<'a> SaveFields<'a>
         return fields;
     }
 
-    /// The value the save holds at `path`.
-    pub(super) fn value(&self, path: &str) -> Option<&'a serde_json::Value>
+    /// The value the save holds at `path`, or the one written there since.
+    pub(super) fn value(&self, path: &str) -> Option<&serde_json::Value>
     {
-        return self.values.get(path).copied();
+        return self.written.get(path).or_else(|| return self.values.get(path).copied());
+    }
+
+    /// Give a field another value. Searches still find an element by the value
+    /// that the save holds.
+    pub(super) fn write(&mut self, path: &str, value: serde_json::Value)
+    {
+        self.written.insert(path.to_string(), value);
+    }
+
+    /// Go back to the values of the save, and return the written ones.
+    pub(super) fn take_writes(&mut self) -> BTreeMap<String, serde_json::Value>
+    {
+        return std::mem::take(&mut self.written);
+    }
+
+    pub(super) fn put_writes(&mut self, written: BTreeMap<String, serde_json::Value>)
+    {
+        self.written = written;
     }
 
     /// The element of an indexed array that holds `key`.

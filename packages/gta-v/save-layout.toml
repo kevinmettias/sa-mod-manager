@@ -10,9 +10,11 @@
 # A section the save does not record has the count 0, and a number it does not
 # record is -1. Sources: docs/formats/gta-v-save.md.
 #
-# The values of the three characters can be edited: the codec writes the ones
-# that changed back into the body by name, with the points the game adds up for
-# a skill, computes the checksums again and encrypts the body.
+# What can be edited here is written back into the body by name, together with
+# everything else the game keeps about it: the points it adds up for a skill,
+# the other copies of a collectible's flag, the counters, the game's own list
+# and its percentage. The codec then computes the checksums again and encrypts
+# the body. It refuses a change the game would not take, and says why.
 
 [[format]]
 id = "pc-save"
@@ -26,7 +28,7 @@ endian = "big"
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-3"
+marker = "GTA-V-PROGRESS-4"
 position = "after"
 
 [[format.field]]
@@ -900,6 +902,134 @@ description = "How many values of the three characters the save records."
 confidence = "verified"
 source = "docs/formats/gta-v-save.md"
 
+[[format.field]]
+path = "table.other_activities_count"
+at = { anchor = "table", plus = 0x2cf8 }
+type = "u32"
+category = "table"
+description = "Entries of the list in groups the percentage leaves out: 3, or 0 without the list."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "table.known_places_count"
+at = { anchor = "table", plus = 0x2cfc }
+type = "u32"
+category = "table"
+description = "Characters whose place the save keeps: 3, or 0 without the record."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "player.character"
+at = { anchor = "table", plus = 0x2d00 }
+type = "i32"
+category = "player"
+description = "Who is played: 0 Michael, 1 Franklin, 2 Trevor, -1 when the save does not say."
+confidence = "verified"
+source = "script save member PP_CURRENT_PED; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "clock.hour"
+at = { anchor = "table", plus = 0x2d04 }
+type = "i32"
+category = "clock"
+description = "Hour of the game clock; -1 when the save has none."
+confidence = "documented"
+source = "native save member GameClockHour; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 23 }
+
+[[format.field]]
+path = "clock.minute"
+at = { anchor = "table", plus = 0x2d08 }
+type = "i32"
+category = "clock"
+description = "Minute of the game clock; -1 when the save has none."
+confidence = "documented"
+source = "native save member GameClockMinute; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 59 }
+
+[[format.field]]
+path = "michael.position.x"
+at = { anchor = "table", plus = 0x2d54 }
+type = "f32"
+category = "player"
+description = "World X of the place the game last noted for Michael; no number when it noted none."
+confidence = "documented"
+source = "script save member SP0_LAST_KNOWN_XCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "michael.position.y"
+at = { anchor = "table", plus = 0x2d58 }
+type = "f32"
+category = "player"
+description = "World Y of the place the game last noted for Michael; no number when it noted none."
+confidence = "documented"
+source = "script save member SP0_LAST_KNOWN_YCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "michael.position.z"
+at = { anchor = "table", plus = 0x2d5c }
+type = "f32"
+category = "player"
+description = "World Z of the place the game last noted for Michael; no number when it noted none."
+confidence = "documented"
+source = "script save member SP0_LAST_KNOWN_ZCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "franklin.position.x"
+at = { anchor = "table", plus = 0x2d60 }
+type = "f32"
+category = "player"
+description = "World X of the place the game last noted for Franklin; no number when it noted none."
+confidence = "verified"
+source = "script save member SP1_LAST_KNOWN_XCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "franklin.position.y"
+at = { anchor = "table", plus = 0x2d64 }
+type = "f32"
+category = "player"
+description = "World Y of the place the game last noted for Franklin; no number when it noted none."
+confidence = "verified"
+source = "script save member SP1_LAST_KNOWN_YCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "franklin.position.z"
+at = { anchor = "table", plus = 0x2d68 }
+type = "f32"
+category = "player"
+description = "World Z of the place the game last noted for Franklin; no number when it noted none."
+confidence = "verified"
+source = "script save member SP1_LAST_KNOWN_ZCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "trevor.position.x"
+at = { anchor = "table", plus = 0x2d6c }
+type = "f32"
+category = "player"
+description = "World X of the place the game last noted for Trevor; no number when it noted none."
+confidence = "documented"
+source = "script save member SP2_LAST_KNOWN_XCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "trevor.position.y"
+at = { anchor = "table", plus = 0x2d70 }
+type = "f32"
+category = "player"
+description = "World Y of the place the game last noted for Trevor; no number when it noted none."
+confidence = "documented"
+source = "script save member SP2_LAST_KNOWN_YCOORD; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "trevor.position.z"
+at = { anchor = "table", plus = 0x2d74 }
+type = "f32"
+category = "player"
+description = "World Z of the place the game last noted for Trevor; no number when it noted none."
+confidence = "documented"
+source = "script save member SP2_LAST_KNOWN_ZCOORD; docs/formats/gta-v-save.md"
+
 [[format.array]]
 path = "completion.list"
 at = { anchor = "table", add = [{ field = "table.list_at" }] }
@@ -938,7 +1068,7 @@ stride = 24
 [format.array.element]
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
-    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list", edit = { min = 0, max = 1 } },
     { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
 ]
 
@@ -964,7 +1094,7 @@ stride = 24
 [format.array.element]
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
-    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list", edit = { min = 0, max = 1 } },
     { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
 ]
 
@@ -977,7 +1107,7 @@ stride = 24
 [format.array.element]
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
-    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list", edit = { min = 0, max = 1 } },
     { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
 ]
 
@@ -990,7 +1120,7 @@ stride = 24
 [format.array.element]
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
-    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list", edit = { min = 0, max = 1 } },
     { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
 ]
 
@@ -1016,7 +1146,20 @@ stride = 24
 [format.array.element]
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
-    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list", edit = { min = 0, max = 1 } },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.other_activities"
+at = { anchor = "table", plus = 0x2d0c }
+count = { field = "table.other_activities_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list", edit = { min = 0, max = 1 } },
     { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
 ]
 
@@ -1031,6 +1174,7 @@ category = "collectibles"
 description = "Letter scrap collected, by the game's own index (packed flags 705 to 754)."
 confidence = "verified"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.spaceship_parts"
@@ -1043,6 +1187,7 @@ category = "collectibles"
 description = "Spaceship part collected, by the game's own index (packed flags 755 to 804)."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.epsilon_tracts"
@@ -1055,6 +1200,7 @@ category = "collectibles"
 description = "Epsilon tract collected, by the game's own index (packed flags 805 to 814)."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.nuclear_waste"
@@ -1067,6 +1213,7 @@ category = "collectibles"
 description = "Nuclear waste barrel collected, by the game's own index (packed flags 815 to 844)."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.submarine_pieces"
@@ -1079,6 +1226,7 @@ category = "collectibles"
 description = "Submarine piece collected, by the game's own index (packed flags 845 to 874)."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.stunt_jumps_found"
@@ -1103,6 +1251,7 @@ category = "collectibles"
 description = "Stunt jump landed (USJS_COMPLETED_MASK), by the order the game registers the jumps."
 confidence = "verified"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.bridges"
@@ -1115,6 +1264,7 @@ category = "collectibles"
 description = "Flight under a bridge, one per flag the game can set. The game asks for 50 and has 53 flags; which 50 count is not proven."
 confidence = "verified"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.knife_flights"
@@ -1127,6 +1277,7 @@ category = "collectibles"
 description = "Knife flight between buildings, in flag order (bits 33 to 36 and 50 to 60)."
 confidence = "verified"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.wildlife_photos"
@@ -1139,6 +1290,7 @@ category = "collectibles"
 description = "Animal photographed for the wildlife photography challenge."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.monkey_mosaics"
@@ -1151,6 +1303,7 @@ category = "collectibles"
 description = "Monkey mosaic photographed, by the game's own index."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "results.missions"
@@ -1162,7 +1315,7 @@ stride = 24
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
     { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when the mission is passed.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
-    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best result in percent: 100 is gold, 51 to 99 silver, less is bronze.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best result in percent: 100 is gold, 51 to 99 silver, less is bronze.", confidence = "verified", source = "docs/formats/gta-v-save.md", edit = { min = 0, max = 100 } },
 ]
 
 [[format.array]]
@@ -1175,7 +1328,7 @@ stride = 24
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
     { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when the mission is passed.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
-    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best result in percent: 100 is gold. It stays 0 for a mission without objectives.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best result in percent: 100 is gold. It stays 0 for a mission without objectives.", confidence = "verified", source = "docs/formats/gta-v-save.md", edit = { min = 0, max = 100 } },
 ]
 
 [[format.array]]
@@ -1188,7 +1341,7 @@ stride = 24
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
     { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when there is a medal.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
-    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best medal of the three characters: 1 bronze, 2 silver, 3 gold.", confidence = "documented", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best medal of the three characters: 1 bronze, 2 silver, 3 gold.", confidence = "documented", source = "docs/formats/gta-v-save.md", edit = { min = 1, max = 3 } },
 ]
 
 [[format.array]]
@@ -1201,7 +1354,7 @@ stride = 24
 fields = [
     { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
     { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when the race was finished.", confidence = "documented", source = "docs/formats/gta-v-save.md" },
-    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best place in the race; 0 before the first finish.", confidence = "documented", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best place in the race; 0 before the first finish.", confidence = "documented", source = "docs/formats/gta-v-save.md", edit = { min = 1, max = 3 } },
 ]
 
 [[format.array]]
@@ -1227,6 +1380,7 @@ category = "collectibles"
 description = "Peyote plant eaten: 15 on land, 6 as a bird, 6 in the sea."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.murder_mystery"
@@ -1239,6 +1393,7 @@ category = "collectibles"
 description = "Step of the murder mystery found."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.array]]
 path = "collectibles.sale_signs"
@@ -1251,6 +1406,7 @@ category = "collectibles"
 description = "For-sale sign destroyed."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.region]]
 path = "header"

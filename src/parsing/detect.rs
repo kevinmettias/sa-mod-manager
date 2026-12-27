@@ -12,6 +12,7 @@ mod candidate_assembly;
 use self::plugins::{detect_loader_proxy_candidate, detect_plugin_config_candidate};
 use self::modloader::detect_modloader_candidate;
 use self::routed_components::detect_routed_component_candidate;
+pub(crate) use self::routed_components::routed_component_candidate;
 use self::data_replacements::{
     detect_archive_file_candidate, detect_img_candidate, detect_loader_data_candidate, detect_script_candidate,
 };
@@ -80,9 +81,9 @@ pub(crate) fn detect_install_candidate_with_rules(
         .or_else(|| package.as_ref().and_then(|package| package.compatibility.as_ref()));
     let uses_modloader_runtime = package
         .as_ref()
-        .and_then(|package| package.metadata.as_ref())
-        .and_then(|metadata| metadata.modloader_runtime)
-        .unwrap_or(false);
+        .and_then(|package| package.infrastructure.as_ref())
+        .and_then(|spec| return spec.runtime_with(crate::model::RuntimeCapability::FolderPriorities))
+        .is_some();
     let package_directories = package
         .as_ref()
         .and_then(|package| package.placement.as_ref())

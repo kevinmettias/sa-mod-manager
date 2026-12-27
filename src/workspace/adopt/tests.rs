@@ -45,7 +45,7 @@ fn adopt_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.adopt").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_adopt".to_string()],
         module_path,
     };
@@ -66,8 +66,8 @@ fn an_adopt_plugin_can_accept_or_reject_an_adopt()
         profile: "default".to_string(),
         candidates: Vec::new(),
         bootstrap: Vec::new(),
-        root_asis: Vec::new(),
-        cleo_files: 0,
+        root_plugins: Vec::new(),
+        script_files: 0,
         direct_changes: Vec::new(),
         warnings: Vec::new(),
     };

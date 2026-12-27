@@ -1,9 +1,9 @@
-//! `ModLoader` priority numbers for a profile's folders: from load-order rank, then the profile's pinned overrides.
+//! The loader's priority numbers for a profile's folders: from load-order rank, then the profile's pinned overrides.
 
 use super::super::super::content::{LoaderFolders, effective_install_roots, spread_priority};
 use super::{ProfileModEntry, AppError, BTreeSet, read_mod_config_json, is_mod_config_deployable, solve_folder_order, BTreeMap, ModConfigJson, ProfileRootOverride};
 
-/// Assign each modloader-sandboxed mod a ModLoader priority from its rank in the
+/// Assign each mod in the loader's folder a priority from its rank in the
 /// (already load-order-sorted) profile: later mods get higher priority so they
 /// win, matching how later mods overwrite in the manager's own materialize order.
 /// Mods with no target in a folder of the loader's contribute nothing.
@@ -36,9 +36,9 @@ pub(in crate::planning::run) fn modloader_folder_priorities(
         }
     }
 
-    let ordered_folders = solve_folder_order(&mods_folders)?;
+    let ordered_folders = solve_folder_order(loader_folders.game_root(), &mods_folders)?;
     let count = ordered_folders.len();
-    // ModLoader clamps every priority to its limit; more folders than the
+    // The loader clamps every priority to its limit; more folders than the
     // limit allows need a higher one, or neighbours tie (the render raises it).
     let limit = ini_limit.max(i32::try_from(count).unwrap_or(i32::MAX));
     let mut folder_priorities = BTreeMap::new();
@@ -53,12 +53,12 @@ pub(in crate::planning::run) fn modloader_folder_priorities(
     });
 }
 
-/// Layer a profile's ModLoader priority overrides on its load-order
+/// Layer a profile's loader priority overrides on its load-order
 /// priorities. A positive value pins that folder's priority, and raises the
 /// limit when it is higher: clamped, a pin above the limit landed where the
-/// load order's last folder already sat, the two tied, and ModLoader's
+/// load order's last folder already sat, the two tied, and the loader's
 /// folder-name tie-break decided instead of the pin. Zero or less disables the
-/// folder in ModLoader (`IgnoreMods`) though its files stay installed.
+/// folder in the loader though its files stay installed.
 pub(in crate::planning::run) fn apply_folder_overrides(
     folders: &mut FolderPriorities,
     overrides: &BTreeMap<String, i32>,
@@ -99,7 +99,7 @@ pub(in crate::planning::run) fn apply_folder_overrides(
     }
 }
 
-/// The ModLoader priority of each of a profile's folders, and the
+/// The loader priority of each of a profile's folders, and the
 /// `PriorityLimit` that keeps them distinct: the ini's own, or the folder
 /// count when there are more folders than it allows.
 pub(in crate::planning::run) struct FolderPriorities

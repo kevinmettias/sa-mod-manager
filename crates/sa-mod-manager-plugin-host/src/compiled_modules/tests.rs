@@ -1,5 +1,5 @@
 use super::{MAX_KEPT_BYTES, MAX_KEPT_MODULES, ModuleCache, compile, module_at};
-use crate::{EXTERNAL_PLUGIN_CONTRACT, ModuleCall, PluginError, execute_wasm_module, invoke_plugin};
+use crate::{ModuleCall, PluginError, execute_wasm_module, invoke_plugin};
 use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -69,7 +69,7 @@ fn ask(path: &Path) -> Result<u64, PluginError>
     let response = invoke_plugin(
         "test.plugin",
         path,
-        EXTERNAL_PLUGIN_CONTRACT,
+        "1.0",
         Path::new("."),
         "readme_compatibility",
         &serde_json::json!({}),
@@ -176,7 +176,7 @@ fn a_call_that_trapped_leaves_nothing_behind()
         let error = invoke_plugin(
             "test.plugin",
             &path,
-            EXTERNAL_PLUGIN_CONTRACT,
+            "1.0",
             Path::new("."),
             "readme_compatibility",
             &serde_json::json!({ "padding": "x".repeat(400) }),

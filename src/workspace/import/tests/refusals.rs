@@ -1,28 +1,40 @@
-//! Tests that installer payloads and `OpenIV` packages are recognized as packages import refuses.
+//! Tests that installer payloads and packages the game's rules refuse are recognized as packages import refuses.
 
 use super::*;
 
 #[test]
-fn openiv_assembly_is_recognized()
+fn a_package_is_refused_for_a_file_its_own_game_refuses()
 {
-    let entries = vec![
-        PackageEntry {
-            path: "assembly.xml".to_string(),
-            size: 1,
-            is_dir: false,
-        },
-        PackageEntry {
-            path: "content/vehicle.wdr".to_string(),
-            size: 1,
-            is_dir: false,
-        },
-    ];
-    assert!(is_openiv_package(&entries));
-    assert!(!is_openiv_package(&[PackageEntry {
-        path: "plugins/Mod.asi".to_string(),
-        size: 1,
-        is_dir: false,
-    }]));
+    let fixture = crate::test_support::test_fixture_root("refused-package-file");
+    let crate_game = crate::test_support::StubGame {
+        id: "crate-game",
+        operations: &["propose_operations"],
+        needle: "",
+        accepted: "{}",
+        refused: "{}",
+        capabilities: &[(
+            "compatibility",
+            "[[content.risk]]\nid = \"crate-manifest\"\nnames = [\"crate.toml\"]\nmessage = \"apply it with Crate Tool\"\nrefuse_import = true\n\n[[content.risk]]\nid = \"assembly\"\nnames = [\"assembly.xml\"]\nmessage = \"has an assembly\"\n",
+        )],
+    };
+    crate_game.write(&fixture.join("packages"));
+    crate_game.install(&fixture.join("crate-game"));
+    fs::create_dir_all(fixture.join("gta-v")).fixture("create the game folder");
+    fs::write(fixture.join("gta-v").join("GTA5.exe"), b"exe").fixture("write the executable");
+    let _loaded = crate::test_support::AddedPackages::load(&fixture.join("packages"));
+    let refusal = |game: &str, file: &str| {
+        let context = crate::game::GameContext::resolve(&fixture.join(game));
+        return refused_package_file(&[fixture_entry("content/vehicle.wdr"), fixture_entry(file)], &context)
+            .map(|(named, _)| return named);
+    };
+
+    assert_eq!(refusal("gta-v", "Assembly.xml").as_deref(), Some("Assembly.xml"));
+    assert_eq!(refusal("gta-v", "plugins/Mod.asi"), None);
+    assert_eq!(refusal("gta-v", "crate.toml"), None);
+    assert_eq!(refusal("crate-game", "crate.toml").as_deref(), Some("crate.toml"));
+    assert_eq!(refusal("crate-game", "docs/crate.toml"), None, "only the top of the package counts");
+    assert_eq!(refusal("crate-game", "assembly.xml"), None, "that rule only warns in this game");
+    crate::test_support::remove_fixture_tree(&fixture);
 }
 
 pub(super) fn fixture_entry(path: &str) -> PackageEntry

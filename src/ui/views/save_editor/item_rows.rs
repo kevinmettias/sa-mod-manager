@@ -1,7 +1,7 @@
 //! What the Save Editor's rows are called: the checklist items a field holds,
 //! and what the package's layout says about the fields of a built-in reader.
 
-use super::super::super::san_andreas_mod_ui::{SanAndreasModUi, SaveEditorLoaded, SaveEditorRow, SaveEditorTab};
+use super::super::super::san_andreas_mod_ui::{SanAndreasModUi, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace};
 use super::{AppError, BTreeMap, package_details, resolve};
 use crate::capabilities::progress::{FieldItem, ItemFields, items_label, record_of};
 use crate::capabilities::save_layout::annotated::AnnotatedField;
@@ -86,9 +86,9 @@ pub(super) fn item_fields_or_note(
 impl SanAndreasModUi
 {
     /// Open the Save Editor on the record that holds one checklist item.
-    pub(in crate::ui::views) fn open_save_editor_at(&mut self, path: &Path, wanted: &WantedItem<'_>)
+    pub(in crate::ui::views) fn open_save_editor_at(&mut self, place: &SavePlace, shown: &Path, wanted: &WantedItem<'_>)
     {
-        self.open_save_editor_for(&path.display().to_string());
+        self.open_save_editor_for(place, shown);
         self.show_item_in_editor(wanted.category, wanted.id);
     }
 

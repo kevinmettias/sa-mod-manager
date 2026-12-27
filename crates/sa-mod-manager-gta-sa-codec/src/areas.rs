@@ -1,0 +1,52 @@
+//! The districts of San Andreas, named as the game shows them: its navigation
+//! zones (`data/info.zon`) with the names of its text file. Facts and checks:
+//! `docs/formats/gta-sa-progress.md`, "Areas".
+
+use crate::CodecError;
+use crate::positions::{ReadFile, Zone, ZONE_FILE, required, zones};
+use crate::text_file::{TEXT_FILE, TextFile};
+
+/// One district, or one part of a district in several boxes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapArea
+{
+    pub name: String,
+    pub outline: Vec<[f64; 2]>,
+}
+
+/// The install files the districts come from.
+pub fn area_sources() -> Vec<String>
+{
+    return vec![ZONE_FILE.to_string(), TEXT_FILE.to_string()];
+}
+
+/// Every district. A city and the neighbourhoods in it overlap; the smaller
+/// box is the one the game names.
+pub fn map_areas(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
+{
+    let text = required(read, TEXT_FILE)?;
+    let text = TextFile::read(&text)?;
+    let areas: Vec<MapArea> = zones(read)?
+        .iter()
+        .filter_map(|zone| {
+            let name = text.text(&zone.text_key)?;
+            return Some(MapArea { name, outline: outline(zone) });
+        })
+        .filter(|area| return !area.name.trim().is_empty())
+        .collect();
+    if areas.is_empty()
+    {
+        return Err(CodecError::new(format!("`{TEXT_FILE}` names no zone of `{ZONE_FILE}`")));
+    }
+    return Ok(areas);
+}
+
+fn outline(zone: &Zone) -> Vec<[f64; 2]>
+{
+    let [west, south] = zone.lowest;
+    let [east, north] = zone.highest;
+    return vec![[west, south], [east, south], [east, north], [west, north]];
+}
+
+#[cfg(test)]
+mod tests;

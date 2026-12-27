@@ -27,11 +27,7 @@ pub(super) fn add_candidate_operations(
     let mut kinds_by_source: BTreeMap<String, BTreeSet<TargetKind>> = BTreeMap::new();
     for candidate in &report.install_candidates
     {
-        let source = wrapper_stripped_source(
-            normalize_path(&candidate.source_root),
-            report.shape.clone(),
-            &report.entries,
-        );
+        let source = installed_source(candidate, report, placement);
         kinds_by_source
             .entry(source)
             .or_default()
@@ -39,11 +35,7 @@ pub(super) fn add_candidate_operations(
     }
     for candidate in &report.install_candidates
     {
-        let source = wrapper_stripped_source(
-            normalize_path(&candidate.source_root),
-            report.shape.clone(),
-            &report.entries,
-        );
+        let source = installed_source(candidate, report, placement);
         let split = kinds_by_source
             .get(&source)
             .map(|kinds| kinds.len() > 1)
@@ -57,6 +49,27 @@ pub(super) fn add_candidate_operations(
             push_plan_operation(candidate, &index, &mut context);
         }
     }
+}
+
+/// The folder of the package a candidate installs, without a wrapper around it.
+///
+/// The one folder of a mod may be a folder of the game and no wrapper. It then stays part of the
+/// source, or its files would land one level too high. An overlay folder is mapped by its name.
+fn installed_source(
+    candidate: &InstallCandidate,
+    report: &PackageReport,
+    placement: &PlanPlacement,
+) -> String
+{
+    let source = normalize_path(&candidate.source_root);
+    let stripped = wrapper_stripped_source(source.clone(), report.shape.clone(), &report.entries);
+    if stripped != source
+        && placement.is_top_game_directory(&stripped)
+        && adapter_overlay_target(placement, &stripped).is_none()
+    {
+        return source;
+    }
+    return stripped;
 }
 
 /// A wrapper-shaped package (everything under one top-level folder) should
@@ -154,11 +167,7 @@ pub(super) fn push_plan_operation(
     context: &mut PlanBuildContext,
 )
 {
-    let source = wrapper_stripped_source(
-        normalize_path(&candidate.source_root),
-        context.report.shape.clone(),
-        &context.report.entries,
-    );
+    let source = installed_source(candidate, context.report, context.placement);
     let source = collapse_modloader_source(context.report, context.placement, &source);
     if is_excluded_path(&source, &context.options.excludes)
     {

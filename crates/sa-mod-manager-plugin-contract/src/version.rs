@@ -1,0 +1,101 @@
+//! Contract versions, and which of them the host still understands.
+
+use std::fmt;
+
+/// What a plugin module is written against.
+pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 0);
+
+/// What a package's data files are written against.
+pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 0);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Stage
+{
+    Draft,
+    Release,
+}
+
+/// `MAJOR.MINOR`, or `MAJOR.MINOR-draft` for what came before that release.
+///
+/// A new minor version only adds: operations, optional fields, file calls. A
+/// new major version changes the meaning of something that was there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ContractVersion
+{
+    major: u32,
+    minor: u32,
+    stage: Stage,
+}
+
+impl ContractVersion
+{
+    const fn release(major: u32, minor: u32) -> Self
+    {
+        return Self { major, minor, stage: Stage::Release };
+    }
+
+    /// Read `MAJOR.MINOR` or `MAJOR.MINOR-draft`.
+    ///
+    /// # Errors
+    ///
+    /// When the text is neither.
+    pub fn parse(text: &str) -> Result<Self, String>
+    {
+        let Some((major, rest)) = text.split_once('.') else
+        {
+            return Err(format!("`{text}` is not MAJOR.MINOR"));
+        };
+        let (minor, stage) = match rest.strip_suffix("-draft")
+        {
+            Some(minor) => (minor, Stage::Draft),
+            None => (rest, Stage::Release),
+        };
+        return Ok(Self { major: number("major", major)?, minor: number("minor", minor)?, stage });
+    }
+
+    /// Whether a host that implements this version understands what was written
+    /// against `other`: the same major version, and nothing newer.
+    #[must_use]
+    pub fn accepts(self, other: Self) -> bool
+    {
+        return self.major == other.major && other <= self;
+    }
+
+    /// As [`Self::accepts`] for the version a package states, with the reason
+    /// it is refused.
+    ///
+    /// # Errors
+    ///
+    /// When the text is no version, or one this version does not accept.
+    pub fn check(self, stated: &str) -> Result<(), String>
+    {
+        let other = Self::parse(stated).map_err(|reason| return format!("contract {reason}"))?;
+        if self.accepts(other)
+        {
+            return Ok(());
+        }
+        return Err(format!("contract `{stated}` is not supported (host contract is `{self}`)"));
+    }
+}
+
+fn number(label: &str, text: &str) -> Result<u32, String>
+{
+    if text.is_empty() || !text.chars().all(|character| return character.is_ascii_digit())
+    {
+        return Err(format!("{label} `{text}` is not a number"));
+    }
+    return text.parse().map_err(|reason| return format!("{label} `{text}`: {reason}"));
+}
+
+impl fmt::Display for ContractVersion
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        write!(formatter, "{}.{}", self.major, self.minor)?;
+        return match self.stage
+        {
+            Stage::Draft => formatter.write_str("-draft"),
+            Stage::Release => Ok(()),
+        };
+    }
+}

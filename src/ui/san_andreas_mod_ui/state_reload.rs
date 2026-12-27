@@ -3,6 +3,7 @@
 use super::{PathBuf, AppError, read_active_profile, read_executables, state_directory, list_save_sets, read_mod_meta, read_display_meta, read_separators, read_modloader_overrides};
 use super::super::state::load_ui_state;
 use super::{SanAndreasModUi, load_telemetry_summary};
+use super::startup::suggested_openiv_archive;
 
 impl SanAndreasModUi
 {
@@ -56,7 +57,8 @@ impl SanAndreasModUi
     pub(in crate::ui) fn reload_state(&mut self) -> Result<(), AppError>
     {
         let game_root = self.game_root();
-        let profile = if self.profile_game == game_root
+        let is_same_game = self.profile_game == game_root;
+        let profile = if is_same_game
         {
             self.selected_profile.clone()
         }
@@ -67,6 +69,10 @@ impl SanAndreasModUi
         // A folder that cannot be opened leaves the selection as it is.
         let state = load_ui_state(&game_root, &profile)?;
         self.selected_profile = profile;
+        if !is_same_game
+        {
+            self.inputs.oiv.archive = suggested_openiv_archive(&game_root);
+        }
         self.profile_game = game_root;
         if !state
             .profiles
@@ -106,7 +112,7 @@ impl SanAndreasModUi
         self.modloader_priorities = None;
         self.overwrite_files = Vec::new();
         self.modloader_log = None;
-        self.cleo_diagnostics = None;
+        self.script_diagnostics = None;
         // The environment's staleness depends on the profile; re-read it on the
         // next Play-tab visit rather than trusting a pre-edit status.
         self.environment = None;

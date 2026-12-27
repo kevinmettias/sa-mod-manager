@@ -97,7 +97,7 @@ impl StartPlaces
                 .into_iter()
                 .filter_map(|(name, start)| {
                     let point = points.iter().find(|point| return point.name.eq_ignore_ascii_case(&start))?;
-                    return Some(Navpoint { name, position: point.position });
+                    return Some(Navpoint { name, position: point.position, height: point.height });
                 })
                 .collect(),
             None => points,
@@ -114,7 +114,7 @@ impl StartPlaces
         {
             let second: Vec<Navpoint> = places
                 .iter()
-                .map(|place| return Navpoint { name: format!("{prefix}{}", place.name), position: place.position })
+                .map(|place| return Navpoint { name: format!("{prefix}{}", place.name), ..*place })
                 .collect();
             places.extend(second);
         }
@@ -134,7 +134,7 @@ fn start_names(table: &[u8], columns: &StartTable) -> Vec<(String, String)>
 }
 
 /// The text of the first element called `tag`.
-fn element(text: &str, tag: &str) -> Option<String>
+pub(super) fn element(text: &str, tag: &str) -> Option<String>
 {
     let (_, rest) = text.split_once(&format!("<{tag}>"))?;
     let (value, _) = rest.split_once('<')?;

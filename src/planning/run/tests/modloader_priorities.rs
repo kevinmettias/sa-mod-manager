@@ -172,12 +172,13 @@ fn more_modloader_folders_than_the_priority_limit_keep_their_order()
             ignore_files: &[],
             modloader_root: &modloader,
             loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
+            rules: &crate::planning::LoaderRules::of_game(&game_root),
         },
     )
     .fixture("render profile")
     .fixture("the profile is rendered");
-    let limit = crate::planning::run::modloader_priority_limit(&rendered);
-    let priorities = crate::planning::parse_modloader_priorities_for(&rendered, "SAMM_default");
+    let limit = crate::planning::LoaderRules::of_game(&game_root).priority_limit(&rendered);
+    let priorities = crate::planning::LoaderRules::of_game(&game_root).parse_priorities_for(&rendered, "SAMM_default");
     let in_load_order: Vec<i32> = entries
         .iter()
         .map(|entry| priorities.by_folder.get(&entry.id).copied().unwrap_or_default())
@@ -232,12 +233,13 @@ fn a_folder_priority_pinned_above_the_limit_outranks_the_others()
             ignore_files: &[],
             modloader_root: &modloader,
             loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
+            rules: &crate::planning::LoaderRules::of_game(&game_root),
         },
     )
     .fixture("render profile")
     .fixture("the profile is rendered");
-    let limit = crate::planning::run::modloader_priority_limit(&rendered);
-    let priorities = crate::planning::parse_modloader_priorities_for(&rendered, "SAMM_default");
+    let limit = crate::planning::LoaderRules::of_game(&game_root).priority_limit(&rendered);
+    let priorities = crate::planning::LoaderRules::of_game(&game_root).parse_priorities_for(&rendered, "SAMM_default");
     let pinned_folder = priorities.by_folder.get("cara").copied().unwrap_or_default();
     let later_folder = priorities.by_folder.get("carb").copied().unwrap_or_default();
     assert!(

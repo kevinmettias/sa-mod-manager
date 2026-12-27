@@ -10,7 +10,7 @@ pub(crate) struct PlanPlacement
     game_root: PathBuf,
     external: Option<DestinationMap>,
     compatibility: Option<crate::capabilities::package_store::CompatibilitySpec>,
-    modloader_runtime: bool,
+    folder_loader: bool,
     runtime_providers: Vec<String>,
     runtime_requirements: BTreeMap<DestinationId, String>,
     loader_destination: Option<DestinationId>,
@@ -45,7 +45,7 @@ impl PlanPlacement
             game_root: game_root.to_path_buf(),
             external,
             compatibility,
-            modloader_runtime: context.has_modloader_runtime(),
+            folder_loader: context.has_folder_loader(),
             runtime_providers,
             runtime_requirements,
             loader_destination,
@@ -70,11 +70,25 @@ impl PlanPlacement
             .any(|folder| folder == first);
     }
 
-    /// Whether the resolved game uses ModLoader runtime mechanics, from its
-    /// loaded package metadata.
-    pub(crate) fn has_modloader_runtime(&self) -> bool
+    /// Whether a folder at the top of a mod is one of the game's own by its name.
+    pub(crate) fn is_top_game_directory(&self, folder: &str) -> bool
     {
-        return self.modloader_runtime;
+        let below_root_only = self
+            .compatibility
+            .as_ref()
+            .is_some_and(|spec| return spec.content.game_directories_below_root_only);
+        return !below_root_only
+            && self
+                .game_directories()
+                .iter()
+                .any(|known| return known.eq_ignore_ascii_case(folder));
+    }
+
+    /// Whether the resolved game's package declares a loader that reads each
+    /// mod from a folder of its own.
+    pub(crate) fn has_folder_loader(&self) -> bool
+    {
+        return self.folder_loader;
     }
 
     pub(crate) fn game_root(&self) -> &Path

@@ -11,7 +11,7 @@ mod modloader_containers;
 mod option_payloads;
 mod readme;
 mod option_overlays;
-mod cleo_plugin_placement;
+mod script_plugin_placement;
 mod plan_assembly;
 mod proposed_operations;
 
@@ -44,7 +44,7 @@ pub(crate) use self::readme::PACKAGE_GTA3_IMG_TARGET;
 pub(crate) use self::readme::{ReadmeCopyInstallRoot, readme_copy_install_root};
 use self::readme::{PlanReadmeContext, add_readme_operations};
 use self::option_overlays::{order_overlay_operations, retarget_option_overlays};
-use self::cleo_plugin_placement::{CleoPluginPlacement, place_cleo_plugins_for_runtime};
+use self::script_plugin_placement::{ScriptPluginPlacement, place_script_plugins_for_runtime};
 use self::plan_assembly::{build_plan_warnings, is_documentation_file_name, make_install_plan};
 
 use crate::settings::ReadmeThresholds;
@@ -147,11 +147,11 @@ fn build_install_plan_with_thresholds(
     };
     let mut plan = make_install_plan(report, options, parts);
     // After the plan splits whole folders: each plugin file then has its own root.
-    let placement = CleoPluginPlacement {
+    let placement = ScriptPluginPlacement {
         game_root: &options.game_root,
         entries: &report.entries,
     };
-    place_cleo_plugins_for_runtime(&placement, &mut plan.operations, &mut plan.warnings);
+    place_script_plugins_for_runtime(&placement, &mut plan.operations, &mut plan.warnings);
     warn_unapplied_excludes(&mut plan, &options.excludes);
     warn_unmatched_includes(&mut plan, report, &options.includes);
     return plan;

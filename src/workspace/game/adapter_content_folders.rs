@@ -8,10 +8,7 @@ pub(super) fn print_adapter_content_folders(
     context: &crate::game::GameContext,
 )
 {
-    let spec = context
-        .adopt_spec()
-        .or_else(|| context.compiled_adopt_spec());
-    let Some(spec) = spec else
+    let Some(spec) = context.adopt_spec() else
     {
         return;
     };

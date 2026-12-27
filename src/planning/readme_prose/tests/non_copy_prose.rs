@@ -105,7 +105,7 @@ fn installer_ui_and_desktop_edits_are_not_copy_steps()
     ));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("create fixture");
-    fs::write(root.join("GTAV.exe"), b"exe").expect("write fixture");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
     let package = root.join("installer-prose.zip");
     write_zip_package(
         &package,

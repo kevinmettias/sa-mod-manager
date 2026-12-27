@@ -1,4 +1,4 @@
-//! Each enabled install root checked as a run will copy it: roots that leave their folder, forbidden or missing sources, CLEO 5 plugin targets.
+//! Each enabled install root checked as a run will copy it: roots that leave their folder, forbidden or missing sources, plugins sent where the game's script runtime never loads them.
 
 use super::{ModConfigJson, ProfileModEntry, Path, PreflightOutcome, AppError, effective_install_roots, path_from_package_root, command_word, normalize_path};
 
@@ -9,12 +9,31 @@ pub(super) struct InstallRootCheck<'a>
     pub(super) entry: &'a ProfileModEntry,
     pub(super) game_root: &'a Path,
     pub(super) profile_name: &'a str,
-    /// The game runs a CLEO that loads plugins from `CLEO/` only.
-    pub(super) legacy_cleo: bool,
-    /// Package-declared CLEO root relative to the game root.
-    pub(super) cleo_folder_target: Option<String>,
-    /// Package-declared CLEO plugin folder relative to the game root.
-    pub(super) cleo_plugins_target: Option<String>,
+    pub(super) unread_plugin_folder: Option<&'a UnreadPluginFolder>,
+}
+
+/// The plugin folder the package places plugins in, on a game whose script
+/// runtime loads them from another one. Both relative to the game folder.
+pub(super) struct UnreadPluginFolder
+{
+    placed: String,
+    loaded: String,
+}
+
+impl UnreadPluginFolder
+{
+    pub(super) fn of_game(game_root: &Path) -> Option<Self>
+    {
+        let layout = crate::workspace::script_runtime_layout(game_root)?;
+        let loaded = crate::workspace::installed_plugin_folder(&layout)?;
+        let in_game = |folder: &Path| {
+            return folder
+                .strip_prefix(game_root)
+                .ok()
+                .map(|relative| return relative.to_string_lossy().replace('\\', "/"));
+        };
+        return Some(Self { placed: in_game(&layout.plugins)?, loaded: in_game(&loaded)? });
+    }
 }
 
 /// How many of a mod's install roots are enabled, and how many of those are
@@ -86,15 +105,13 @@ pub(super) fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut Pr
                 source.display()
             )));
         }
-        if check.legacy_cleo
-            && let (Some(plugin_target), Some(cleo_target)) =
-                (&check.cleo_plugins_target, &check.cleo_folder_target)
+        if let Some(UnreadPluginFolder { placed, loaded }) = check.unread_plugin_folder
             && normalize_path(&root.target)
                 .trim_end_matches('/')
-                .eq_ignore_ascii_case(plugin_target)
+                .eq_ignore_ascii_case(placed)
         {
             outcome.warnings.push(format!(
-                "{}: install root `{}` installs into {plugin_target}, but this game's script runtime loads plugins from {cleo_target}/ only; `profile-root-target {} {} {} {cleo_target}` moves it there",
+                "{}: install root `{}` installs into {placed}, but this game's script runtime loads plugins from {loaded}/ only; `profile-root-target {} {} {} {loaded}` moves it there",
                 config.id,
                 root.source,
                 check.profile_name,

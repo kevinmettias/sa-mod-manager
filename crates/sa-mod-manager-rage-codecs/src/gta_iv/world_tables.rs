@@ -111,6 +111,17 @@ impl WorldTables
         return self.map_places.get(&number).map(|(_, point)| return *point);
     }
 
+    /// Every place with the icon, in the order of the rows.
+    pub(super) fn all_with(&self, icon: MapIcon) -> Vec<Point>
+    {
+        return self
+            .map_places
+            .values()
+            .filter(|(picture, _)| return icon.picture() == *picture)
+            .map(|(_, point)| return *point)
+            .collect();
+    }
+
     /// The first place with one of the icons, which is one that is open early
     /// in the game: the rows follow the story.
     pub(super) fn first_with(&self, icons: &[MapIcon]) -> Option<Point>

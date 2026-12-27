@@ -102,7 +102,7 @@ impl SanAndreasModUi
                         .on_hover_text("The loader reported errors last run — see its viewer");
                 }
             }
-            if let Some(diag) = &self.cleo_diagnostics
+            if let Some(diag) = &self.script_diagnostics
             {
                 let issues = diag
                     .blacklisted_plugins

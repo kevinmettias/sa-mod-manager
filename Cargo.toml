@@ -9,6 +9,7 @@ members = [
     "crates/sa-mod-manager-gta-sa-codec",
     "crates/sa-mod-manager-volition-codecs",
     "crates/sa-mod-manager-rage-codecs",
+    "crates/sa-mod-manager-plugin-contract",
     "crates/sa-mod-manager-plugin-host",
     "crates/sa-mod-manager-cleo-deps",
     "crates/sa-mod-manager-cleo-diagnostics",
@@ -82,10 +83,12 @@ serde_json = "1"
 sha2 = "0.10"
 toml = "0.8"
 ureq = "2"
+# `packages validate` compiles a package's modules the way the plugin host does.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
+sa-mod-manager-plugin-contract = { path = "crates/sa-mod-manager-plugin-contract" }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 
 [dev-dependencies]

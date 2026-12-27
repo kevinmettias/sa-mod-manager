@@ -10,17 +10,31 @@
 //! - the integer stats, which hold the game's own counters and the values of
 //!   each character that can be changed.
 //!
+//! [`writes_for`] goes the other way, for the items a caller marked.
+//!
 //! A record the save does not hold is `None`, never "not done".
 
+mod activity_edits;
+mod body_edit;
 mod characters;
+mod collection_edits;
+mod decoded;
+mod edits;
 mod items;
+mod list_edit;
+mod player_place;
+mod result_edits;
 mod results;
 mod table;
 
 pub use self::table::TABLE_MARKER;
+pub(crate) use self::body_edit::Write;
 pub(crate) use self::characters::Characters;
-pub(crate) use self::table::{DecodedSave, append_progress_table};
+pub(crate) use self::decoded::DecodedSave;
+pub(crate) use self::edits::writes_for;
+pub(crate) use self::table::append_progress_table;
 
+use self::player_place::Whereabouts;
 use self::results::Results;
 use crate::jooat::{member_hash, stat_hash};
 use crate::pso::{
@@ -82,6 +96,7 @@ pub(crate) struct Progress
     pub(crate) results: Results,
     /// The values of [`Characters::values`].
     pub(crate) characters: Vec<Option<i32>>,
+    pub(crate) whereabouts: Whereabouts,
 }
 
 impl Progress
@@ -125,6 +140,7 @@ impl Progress
                 || return vec![None; characters::VALUE_COUNT],
                 |characters| return characters.values(),
             ),
+            whereabouts: Whereabouts::read(container, script.as_ref()),
         };
     }
 
@@ -324,9 +340,14 @@ fn int_stat(container: &Container<'_>, name: &str) -> Option<i32>
     return read_u32_be(container.body(), offset).map(u32::cast_signed);
 }
 
+fn float_stat_offset(container: &Container<'_>, name: &str) -> Option<usize>
+{
+    return stat_offset(container, FLOAT_STAT, FLOAT_STAT_SIZE, name);
+}
+
 fn float_stat(container: &Container<'_>, name: &str) -> Option<f32>
 {
-    let offset = stat_offset(container, FLOAT_STAT, FLOAT_STAT_SIZE, name)?;
+    let offset = float_stat_offset(container, name)?;
     return read_u32_be(container.body(), offset).map(f32::from_bits);
 }
 

@@ -10,6 +10,8 @@ const FIRST_STRUCTURE: u32 = 0xb100_0000;
 /// The game leaves a word free after each number.
 const NUMBER_SIZE: usize = 8;
 
+const SCRAP_WORDS: [&str; 2] = ["GLOBAL_SCRAP_DATA_iScrap0to31", "GLOBAL_SCRAP_DATA_iScrap32to63"];
+
 /// One saved value: a number, or a group of named values.
 enum Saved
 {
@@ -45,6 +47,11 @@ pub(super) struct SavedResults
     pub(super) armour: [i32; 3],
     /// Skill number in `STAT_UPDATES`, character, points.
     pub(super) points: Vec<(usize, usize, i32)>,
+    /// Numbers of the collections, activities and story flags that are not 0,
+    /// by the name of the member.
+    pub(super) kept: Vec<(&'static str, i32)>,
+    /// Where each character was last seen.
+    pub(super) places: [[f32; 3]; 3],
     /// A top-level member this save does not hold.
     pub(super) without: Option<&'static str>,
 }
@@ -97,12 +104,31 @@ impl SavedResults
             ("SHOOTING_RANGE_SAVED_ARRAY", self.shooting_range()),
             (
                 "TRIATHLON_SAVED_STRUCT",
-                group([("TRI_RANKS", numbered("TRI_RANKS_BestRank_", 0, &self.triathlons))]),
+                group([
+                    ("TRI_RANKS", numbered("TRI_RANKS_BestRank_", 0, &self.triathlons)),
+                    ("TRIATHLON_eCurrentUnlock", self.number("TRIATHLON_eCurrentUnlock")),
+                ]),
             ),
             (
                 "OFFROAD_SAVED_STRUCT",
-                group([("OFFROAD_RANKS", numbered("OFFROAD_RANKS_BestRank_", 0, &self.races))]),
+                group([
+                    ("OFFROAD_RANKS", numbered("OFFROAD_RANKS_BestRank_", 0, &self.races)),
+                    ("OFFROAD_eCurrentRace", self.number("OFFROAD_eCurrentRace")),
+                ]),
             ),
+            (
+                "STREET_RACE_SAVED_STRUCT",
+                self.numbers(&["eStreetRaceToUnlock", "iStreetRaceUnlocked", "iStreetRaceWon"]),
+            ),
+            ("SEA_RACE_SAVED_STRUCT", self.numbers(&["iSeaRaceWon"])),
+            ("TENNIS_SAVE_DATA", self.numbers(&["TENNIS_iSavedFlags"])),
+            ("BASEJUMP_SAVED_STRUCT", self.numbers(&["BJ_iCompletedFlags"])),
+            ("RANDOM_EVENTS_SAVED", group([("RE_VAR_COMPLETE", numbered("RAND_EVENT_Var", 0, &[0; 34]))])),
+            ("LETTER_SCRAPS_SAVED_STRUCT", self.numbers(&SCRAP_WORDS)),
+            ("SPACESHIP_PARTS_SAVED_STRUCT", self.numbers(&SCRAP_WORDS)),
+            ("STUNT_JUMPS_SAVED_STRUCT", self.numbers(&["STUNT_JUMPS_iStuntJumpsCompleted"])),
+            ("PEYOTE_ANIMAL_SEEN", self.number("PEYOTE_ANIMAL_SEEN")),
+            ("PEYOTE_PROGRESSION_COMPLETE", self.number("PEYOTE_PROGRESSION_COMPLETE")),
             ("PROPERTIES_SAVED_DATA", group([("OwnershipData", self.properties())])),
             (
                 "PEYOTE_PICKUP_OF_TYPE_FOUND",
@@ -112,6 +138,17 @@ impl SavedResults
             ("FOR_SALE_SIGN_DESTROYED_FLAGS", Saved::Int(self.sale_signs)),
             ("PP_INFO_STRUCT", self.players()),
         ];
+    }
+
+    fn number(&self, name: &str) -> Saved
+    {
+        let kept = self.kept.iter().find(|(member, _)| return *member == name);
+        return Saved::Int(kept.map_or(0, |(_, value)| return *value));
+    }
+
+    fn numbers(&self, names: &[&'static str]) -> Saved
+    {
+        return group(names.iter().map(|name| return (*name, self.number(name))));
     }
 
     /// Armour, skill points and the parts of the stats that do not count.
@@ -131,6 +168,15 @@ impl SavedResults
             ("STAT_UPDATES".to_owned(), group((0..8).map(|skill| {
                 return (format!("STATS{skill}"), own("_STATS", &|character| return points(skill, character)));
             }))),
+            ("PP_CURRENT_PED".to_owned(), self.number("PP_CURRENT_PED")),
+            ("LAST_KNOWN_XCOORD".to_owned(), group(self.places.iter().enumerate().flat_map(
+                |(character, place)| {
+                    return ["X", "Y", "Z"].into_iter().zip(place).map(move |(axis, coordinate)| {
+                        let name = format!("SP{character}_LAST_KNOWN_{axis}COORD");
+                        return (name, Saved::Float(*coordinate));
+                    });
+                },
+            ))),
         ];
         for number in 1..=7
         {
@@ -168,7 +214,20 @@ impl SavedResults
         });
         return group([
             ("MF_MISSION_ARRAY", group(missions)),
-            ("MF_CONTROLS_STRUCT", group([("MF_CONTROL_INTIDS", group(choices))])),
+            (
+                "MF_CONTROLS_STRUCT",
+                group([
+                    ("MF_CONTROL_INTIDS", group(choices)),
+                    (
+                        "MF_CONTROL_FLAGIDS",
+                        self.numbers(&[
+                            "FLAG_EPSILON_UNLOCKED_TRACT",
+                            "FLAG_FOR_SALE_SIGNS_DESTROYED",
+                            "FLAG_EXTREME4_BJUMPS_FINISHED",
+                        ]),
+                    ),
+                ]),
+            ),
         ]);
     }
 

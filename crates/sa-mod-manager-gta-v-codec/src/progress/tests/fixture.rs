@@ -5,7 +5,9 @@ use super::super::{FLOAT_STAT, INT_STAT, WIDE_STAT, items};
 use super::saved_results::SavedResults;
 use crate::{HEADER_SIZE, TITLE_END, title_checksum};
 use crate::jooat::{jooat_digest, jooat_update, member_hash, stat_hash};
-use crate::pso::{CHECKSUM_SEED, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE};
+use crate::pso::{
+    CHECKSUM_SEED, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE, KIND_UNSIGNED,
+};
 
 const SCRIPT_BLOCK: u32 = 0xb000_0001;
 const LIST: u32 = 0xb000_0002;
@@ -29,6 +31,8 @@ pub(super) struct Fixture
     pub(super) skipped_label: Option<&'static str>,
     /// `None` for a save without any result record.
     pub(super) results: Option<SavedResults>,
+    /// Hour and minute, for a save that keeps the game's own variables.
+    pub(super) clock: Option<[u32; 2]>,
 }
 
 impl Default for Fixture
@@ -49,6 +53,7 @@ impl Default for Fixture
             float_stats: Vec::new(),
             skipped_label: None,
             results: None,
+            clock: None,
         };
     }
 }
@@ -85,12 +90,26 @@ impl Fixture
                 return Structure { name, size, members };
             }));
         }
-        let blocks = [
+        let mut blocks = vec![
             Block { name: SCRIPT_BLOCK, bytes: script },
             Block { name: INT_STAT, bytes: self.int_stat_block() },
             Block { name: WIDE_STAT, bytes: self.wide_stat_block() },
             Block { name: FLOAT_STAT, bytes: self.float_stat_block() },
         ];
+        if let Some([hour, minute]) = self.clock
+        {
+            let name = member_hash("CSimpleVariablesSaveStructure");
+            let bytes = [hour.to_be_bytes(), minute.to_be_bytes()].concat();
+            blocks.push(Block { name, bytes });
+            structures.push(Structure {
+                name,
+                size: 8,
+                members: vec![
+                    (member_hash("GameClockHour"), KIND_UNSIGNED, 0, 0),
+                    (member_hash("GameClockMinute"), KIND_UNSIGNED, 4, 0),
+                ],
+            });
+        }
         let mut body = b"PSIN\0\0\0\0\x70\x70\x70\x70\x70\x70\x70\x70".to_vec();
         let mut entries = Vec::new();
         for block in &blocks
@@ -105,7 +124,8 @@ impl Fixture
         overwrite(&mut body, 4, &be(data_length));
         push_chunk(&mut body, *b"PMAP", &{
             let mut map = be(1).to_vec();
-            map.extend_from_slice(&[0, 4, 0x70, 0x70]);
+            map.extend_from_slice(&be(blocks.len())[2..]);
+            map.extend_from_slice(&[0x70, 0x70]);
             map.extend_from_slice(&entries);
             map
         });
@@ -131,6 +151,7 @@ impl Fixture
             .chain(&items::FRIENDS)
             .chain(&items::OPTIONAL_STRANGERS)
             .chain(&items::OPTIONAL_ACTIVITIES)
+            .chain(&items::OTHER_ACTIVITIES)
             .copied()
             .filter(|label| return Some(*label) != self.skipped_label)
             .collect();
@@ -152,7 +173,7 @@ impl Fixture
             overwrite(&mut bytes, start, label.as_bytes());
             overwrite(&mut bytes, start + 32, &0.5f32.to_be_bytes());
             overwrite(&mut bytes, start + 40, &i32::from(self.done.contains(label)).to_be_bytes());
-            overwrite(&mut bytes, start + 48, &1i32.to_be_bytes());
+            overwrite(&mut bytes, start + 48, &group(label).to_be_bytes());
         }
         bytes.extend_from_slice(&12.5f32.to_be_bytes());
         bytes.extend_from_slice(&[0; 4]);
@@ -193,6 +214,22 @@ impl Fixture
         }
         return bytes;
     }
+}
+
+/// The group the game puts an entry in; even ones are not counted.
+fn group(label: &str) -> i32
+{
+    let groups: [(&[&str], i32); 7] = [
+        (&items::MISSIONS, 1),
+        (&items::HOBBIES, 3),
+        (&items::STRANGERS, 7),
+        (&items::RANDOM_EVENTS, 9),
+        (&items::MISCELLANEOUS, 11),
+        (&items::FRIENDS, 13),
+        (&items::OPTIONAL_ACTIVITIES, 12),
+    ];
+    let found = groups.iter().find(|(labels, _)| return labels.contains(&label));
+    return found.map_or(8, |(_, group)| return *group);
 }
 
 fn structures(labels: &[&str]) -> Vec<Structure>

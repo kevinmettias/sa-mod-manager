@@ -1,4 +1,4 @@
 # Content rules for a Saints Row: The Third Remastered profile (binary patch payload rules come from a dependency package).
 [content]
-mods_folder_mod_root = true
+mod_root_folders = ["Mods"]
 is_64_bit = true

@@ -8,5 +8,5 @@ reason = "game archive content must be inserted with OpenIV; the manager does no
 loose_overlay_folder = "update"
 loose_game_folders = ["pc/textures"]
 game_directories_below_root_only = true
-scripts_folder_root = true
+script_folders = ["scripts"]
 variant_folders = ["iv", "eflc", "tbogt", "tlad"]

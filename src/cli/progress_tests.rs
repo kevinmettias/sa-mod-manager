@@ -1,4 +1,3 @@
-use crate::adapter_codecs::CodecSet;
 use crate::capabilities::parse_save_layout;
 use crate::capabilities::progress::{
     CategoryProgress, ManualMarks, ProgressReport, SaveToCheck, evaluate_progress, load_checklist,
@@ -214,13 +213,12 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
     .expect("read the fixture save");
     fs::write(&save, &bytes).expect("write the save");
     let report = || {
-        let codecs = CodecSet::new();
         let to_check = SaveToCheck {
             path: &save,
             bytes: &bytes,
             beside: &|name| return read_beside_file(&save, name),
         };
-        return load_checklist(&to_check, &codecs, &root)
+        return load_checklist(&to_check, &root)
             .expect("load the checklist")
             .expect("a package knows the save")
             .report(&ManualMarks::default());
@@ -284,13 +282,12 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
     assert_eq!(figures(category(&with_profile, "cds")), (3, 47, 0, 50));
 
     let profile = root.join("profile.dat");
-    let codecs = CodecSet::new();
     let companion = SaveToCheck {
         path: &profile,
         bytes: &synthetic_profile(),
         beside: &|name| return read_beside_file(&profile, name),
     };
-    let refused = load_checklist(&companion, &codecs, &root).expect_err("the profile is no save");
+    let refused = load_checklist(&companion, &root).expect_err("the profile is no save");
     assert!(refused.to_string().contains("choose one of the saves"), "{refused}");
     fs::remove_dir_all(&root).expect("remove the save folder");
 }

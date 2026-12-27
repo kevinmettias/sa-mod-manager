@@ -1,15 +1,19 @@
-//! GTA San Andreas codecs: the radar map in `models/gta3.img` and the places of
-//! the checklist's items, both read from the install's own files.
+//! GTA San Andreas codecs: the radar map in `models/gta3.img`, the places of the
+//! checklist's items and the names of the districts, all read from the install's
+//! own files.
 //!
 //! The readers take their file access as a function, so the sandboxed guest and
 //! the tests share them. The format facts are in `docs/formats/`:
 //! `gta-sa-radar-map.md` and `gta-sa-progress.md`.
 
+mod areas;
 mod positions;
 mod radar;
+mod text_file;
 
 use std::fmt;
 
+pub use areas::{MapArea, area_sources, map_areas};
 pub use positions::{MarkerPositions, marker_positions, position_sources};
 pub use radar::{RADAR_ARCHIVE, RadarMap};
 

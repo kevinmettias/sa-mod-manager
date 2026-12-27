@@ -1,0 +1,318 @@
+//! Asking a codec about the game's own files, and refusing an answer that is
+//! not what the operation promises.
+
+use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_image, module_error};
+use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// A codec a package declares, opened for one game folder.
+#[derive(Clone, Copy, Debug)]
+pub struct Codec<'a>
+{
+    /// The id asked for. A module that answers for a family sees it in the
+    /// request.
+    pub id: &'a str,
+    pub module: &'a Path,
+    /// The contract version the package states for the module.
+    pub contract: &'a str,
+    /// The folder the codec reads the game's files from.
+    pub install_root: &'a Path,
+}
+
+/// Where one checklist item is in the game world.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarkerPosition
+{
+    /// The checklist item's id, when the game files name the item. Without it
+    /// the position's place in the list says which item it is.
+    pub id: Option<String>,
+    pub world: [f64; 2],
+}
+
+/// A district of the game world: one polygon. A district in several parts has
+/// as many entries of the same name.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct NamedArea
+{
+    pub name: String,
+    pub outline: Vec<[f64; 2]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MapImage
+{
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// The fields of the operations beside the ones every request has.
+#[derive(Default, Serialize)]
+struct Fields<'a>
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes_hex: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prefix: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    grid: Option<[usize; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct Request<'a>
+{
+    contract: String,
+    codec_id: &'a str,
+    operation: &'static str,
+    #[serde(flatten)]
+    fields: Fields<'a>,
+}
+
+#[derive(Deserialize)]
+struct SourceIdentityResponse
+{
+    #[serde(default)]
+    identity: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SaveBytesResponse
+{
+    #[serde(default)]
+    bytes_hex: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ItemNamesResponse
+{
+    #[serde(default)]
+    items: Option<Vec<[String; 2]>>,
+}
+
+#[derive(Deserialize)]
+struct MarkerPositionsResponse
+{
+    #[serde(default)]
+    positions: Option<Vec<[f64; 2]>>,
+    #[serde(default)]
+    ids: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct AreasResponse
+{
+    #[serde(default)]
+    areas: Option<Vec<NamedArea>>,
+}
+
+/// The corners a polygon has at least.
+const LEAST_CORNERS: usize = 3;
+
+impl Codec<'_>
+{
+    /// The names a file of the game gives its items, as pairs of key and name.
+    ///
+    /// # Errors
+    ///
+    /// As every operation here: when the module cannot run, refuses, or
+    /// answers with something the operation does not allow.
+    pub fn item_names(&self, file: &str, prefix: &str) -> Result<Option<Vec<(String, String)>>, PluginError>
+    {
+        let fields = Fields { file: Some(file), prefix: Some(prefix), ..Fields::default() };
+        let run = self.ask(CodecOperation::ItemNames, fields)?;
+        return self.item_names_in(&run.text);
+    }
+
+    /// A value that changes when the files the codec reads change.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn source_identity(&self, grid: Option<[usize; 2]>, name: Option<&str>)
+    -> Result<Option<String>, PluginError>
+    {
+        let run = self.ask(CodecOperation::SourceIdentity, Fields { grid, name, ..Fields::default() })?;
+        let response: SourceIdentityResponse = self.read(CodecOperation::SourceIdentity, &run.text)?;
+        return Ok(response.identity);
+    }
+
+    /// The game's map.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn map_image(&self, grid: Option<[usize; 2]>, name: Option<&str>)
+    -> Result<Option<MapImage>, PluginError>
+    {
+        let run = self.ask(CodecOperation::MapImage, Fields { grid, name, ..Fields::default() })?;
+        return map_image::decode_response(&run.text, Some(run.memory()))
+            .map_err(|reason| return self.invalid(CodecOperation::MapImage, reason));
+    }
+
+    /// The plain bytes of a save the game encrypts or packs.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn decrypt_save(&self, bytes: &[u8]) -> Result<Option<Vec<u8>>, PluginError>
+    {
+        return self.convert_save(CodecOperation::DecryptSave, bytes);
+    }
+
+    /// What [`Self::decrypt_save`] returned, with values changed in place, as a
+    /// save file again.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn encrypt_save(&self, bytes: &[u8]) -> Result<Option<Vec<u8>>, PluginError>
+    {
+        return self.convert_save(CodecOperation::EncryptSave, bytes);
+    }
+
+    /// Where the items of a checklist are.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn marker_positions(&self) -> Result<Option<Vec<MarkerPosition>>, PluginError>
+    {
+        let run = self.ask(CodecOperation::MarkerPositions, Fields::default())?;
+        return self.marker_positions_in(&run.text);
+    }
+
+    /// The named districts of the game's world.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn areas(&self) -> Result<Option<Vec<NamedArea>>, PluginError>
+    {
+        let run = self.ask(CodecOperation::Areas, Fields::default())?;
+        return self.areas_in(&run.text);
+    }
+
+    fn convert_save(&self, operation: CodecOperation, bytes: &[u8]) -> Result<Option<Vec<u8>>, PluginError>
+    {
+        let run = self.ask(operation, Fields { bytes_hex: Some(encode_hex(bytes)), ..Fields::default() })?;
+        let response: SaveBytesResponse = self.read(operation, &run.text)?;
+        return response
+            .bytes_hex
+            .map(|text| {
+                return decode_hex(&text)
+                    .map_err(|reason| return self.invalid(operation, format!("invalid bytes_hex: {reason}")));
+            })
+            .transpose();
+    }
+
+    fn ask(&self, operation: CodecOperation, fields: Fields<'_>) -> Result<ModuleRun, PluginError>
+    {
+        let request = Request {
+            contract: MODULE_CONTRACT.to_string(),
+            codec_id: self.id,
+            operation: operation.id(),
+            fields,
+        };
+        let label = self.label();
+        let input = serde_json::to_string(&request)
+            .map_err(|reason| return module_error(&label, format!("cannot encode request: {reason}")))?;
+        return execute_module(self.module, self.contract, ModuleCall {
+            label: &label,
+            operation: operation.id(),
+            install_root: self.install_root,
+            input: &input,
+        });
+    }
+
+    fn label(&self) -> String
+    {
+        return format!("codec `{}`", self.id);
+    }
+
+    fn invalid(&self, operation: CodecOperation, reason: impl std::fmt::Display) -> PluginError
+    {
+        return module_error(&self.label(), format!("`{operation}` returned an invalid response: {reason}"));
+    }
+
+    fn read<'text, T: Deserialize<'text>>(&self, operation: CodecOperation, text: &'text str)
+    -> Result<T, PluginError>
+    {
+        return serde_json::from_str(text).map_err(|reason| return self.invalid(operation, reason));
+    }
+
+    fn item_names_in(&self, text: &str) -> Result<Option<Vec<(String, String)>>, PluginError>
+    {
+        let response: ItemNamesResponse = self.read(CodecOperation::ItemNames, text)?;
+        return Ok(response
+            .items
+            .map(|items| return items.into_iter().map(|[key, name]| return (key, name)).collect()));
+    }
+
+    fn marker_positions_in(&self, text: &str) -> Result<Option<Vec<MarkerPosition>>, PluginError>
+    {
+        let refuse = |reason: &str| return self.invalid(CodecOperation::MarkerPositions, reason);
+        let response: MarkerPositionsResponse = self.read(CodecOperation::MarkerPositions, text)?;
+        let Some(positions) = response.positions else
+        {
+            return Ok(None);
+        };
+        if positions.is_empty()
+        {
+            return Err(refuse("the codec found no positions and gave no reason"));
+        }
+        if positions.iter().flatten().any(|value| return !value.is_finite())
+        {
+            return Err(refuse("positions must be finite numbers"));
+        }
+        let ids: Vec<Option<String>> = match response.ids
+        {
+            None => vec![None; positions.len()],
+            Some(ids) if ids.len() == positions.len() => ids.into_iter().map(Some).collect(),
+            Some(ids) =>
+            {
+                return Err(refuse(&format!("{} ids do not fit {} positions", ids.len(), positions.len())));
+            }
+        };
+        return Ok(Some(
+            ids.into_iter()
+                .zip(positions)
+                .map(|(id, world)| return MarkerPosition { id, world })
+                .collect(),
+        ));
+    }
+
+    fn areas_in(&self, text: &str) -> Result<Option<Vec<NamedArea>>, PluginError>
+    {
+        let refuse = |reason: &str| return self.invalid(CodecOperation::Areas, reason);
+        let response: AreasResponse = self.read(CodecOperation::Areas, text)?;
+        let Some(areas) = response.areas else
+        {
+            return Ok(None);
+        };
+        if areas.is_empty()
+        {
+            return Err(refuse("the codec found no areas and gave no reason"));
+        }
+        for area in &areas
+        {
+            if area.name.trim().is_empty()
+            {
+                return Err(refuse("an area has no name"));
+            }
+            if area.outline.len() < LEAST_CORNERS
+                || area.outline.iter().flatten().any(|value| return !value.is_finite())
+            {
+                return Err(refuse(&format!("the outline of `{}` is no polygon", area.name)));
+            }
+        }
+        return Ok(Some(areas));
+    }
+}
+
+#[cfg(test)]
+mod tests;

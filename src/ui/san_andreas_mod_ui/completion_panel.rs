@@ -3,14 +3,16 @@
 //! apart from save-derived state.
 
 use eframe::egui;
-use super::{BTreeSet, PathBuf};
+use super::{BTreeMap, BTreeSet, PathBuf};
 use super::panel_load::PanelLoad;
+use super::save_marks::SaveMarks;
+use super::save_since::SincePanelState;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
-use crate::adapter_codecs::CodecSet;
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{
-    ManualMarks, ProgressReport, SaveChecklist, SaveToCheck, load_checklist,
+    ManualMarks, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
 };
+use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
 use std::path::Path;
 
@@ -22,6 +24,20 @@ pub(in crate::ui) struct Checklist
     /// The categories whose items the package also puts on its map.
     pub(in crate::ui) mapped: BTreeSet<String>,
     pub(in crate::ui) data: SaveChecklist,
+    /// Why an item cannot be marked in the save; one that is missing here can.
+    pub(in crate::ui) unmarkable: BTreeMap<(String, String), String>,
+    /// Where each item is, category by category, once the game's files were read.
+    pub(in crate::ui) places: Vec<Vec<Option<KnownPlace>>>,
+    pub(in crate::ui) players: Vec<PlayerPlace>,
+}
+
+/// Where an item is in the game's world.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct KnownPlace
+{
+    pub(in crate::ui) area: Option<String>,
+    /// How far it is from where the player saved.
+    pub(in crate::ui) distance: Option<f64>,
 }
 
 impl Checklist
@@ -30,12 +46,10 @@ impl Checklist
     pub(in crate::ui) fn read(request: &SaveRequest, marks: &ManualMarks) -> Result<Self, String>
     {
         let opened = request.read()?;
-        let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-        let codecs = CodecSet::from_catalogs(&catalogs);
         let codec_root = crate::workspace::active_environment_root(&request.install_root);
-        let beside = |name: &str| return opened.read_beside(&request.install_root, name);
+        let beside = |name: &str| return opened.read_beside(name);
         let save = SaveToCheck { path: &opened.label.path, bytes: &opened.bytes, beside: &beside };
-        let loaded = load_checklist(&save, &codecs, &codec_root).map_err(|err| return err.to_string())?;
+        let loaded = load_checklist(&save, &codec_root).map_err(|err| return err.to_string())?;
         let Some(data) = loaded else
         {
             return Err(no_package_reads(&opened.label));
@@ -47,18 +61,79 @@ impl Checklist
             .as_ref()
             .map(|package| return mapped_categories(&package.id, &request.install_root))
             .unwrap_or_default();
+        let unmarkable = unmarkable_items(&data.progress, &data.annotated);
         return Ok(Self {
             save: opened.label,
             report,
             mapped,
             data,
+            unmarkable,
+            places: Vec::new(),
+            players: Vec::new(),
         });
+    }
+
+    /// Put the items where the game's files say they are.
+    fn take_places(&mut self, places: &ChecklistPlaces)
+    {
+        self.players = places.players(&self.data.progress, &self.data.annotated);
+        let by_item = places.by_item();
+        self.places = self
+            .data
+            .progress
+            .categories
+            .iter()
+            .map(|category| {
+                return category
+                    .items
+                    .iter()
+                    .map(|item| {
+                        let marker = by_item.get(&(category.id.as_str(), item.id.as_str()))?;
+                        let distance = marker.world.and_then(|world| return self.nearest_player(world));
+                        return Some(KnownPlace { area: marker.area.clone(), distance });
+                    })
+                    .collect();
+            })
+            .collect();
+    }
+
+    fn nearest_player(&self, [x, y]: [f64; 2]) -> Option<f64>
+    {
+        return self
+            .players
+            .iter()
+            .map(|player| {
+                let [across, along] = player.world;
+                return (x - across).hypot(y - along);
+            })
+            .min_by(f64::total_cmp);
+    }
+
+    pub(in crate::ui) fn place(&self, category: usize, item: usize) -> Option<&KnownPlace>
+    {
+        return self.places.get(category)?.get(item)?.as_ref();
+    }
+
+    /// Which items' places these are: another package or game lists others.
+    fn places_key(&self) -> PlacesKey
+    {
+        return PlacesKey {
+            package: self.report.package.as_ref().map(|package| return package.content_identity.clone()),
+            categories: self.data.progress.categories.iter().map(|category| return category.id.clone()).collect(),
+        };
     }
 
     fn evaluate_again(&mut self, marks: &ManualMarks)
     {
         self.report = self.data.report(marks);
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PlacesKey
+{
+    package: Option<String>,
+    categories: Vec<String>,
 }
 
 /// The refusal for a save no loaded package knows.
@@ -96,6 +171,18 @@ pub(in crate::ui) enum ChecklistFilter
     Done,
 }
 
+/// How the checklist's items are put together.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::ui) enum ChecklistGrouping
+{
+    #[default]
+    Category,
+    /// By the district they are in.
+    Area,
+    /// One list, starting from where the player saved.
+    Nearest,
+}
+
 #[derive(Default)]
 pub(in crate::ui) struct CompletionPanelState
 {
@@ -108,6 +195,13 @@ pub(in crate::ui) struct CompletionPanelState
     marks_problem: Option<String>,
     pub(in crate::ui) search: String,
     pub(in crate::ui) filter: ChecklistFilter,
+    pub(in crate::ui) grouping: ChecklistGrouping,
+    pub(in crate::ui) save_marks: SaveMarks,
+    pub(in crate::ui) since: SincePanelState,
+    places: Option<(PlacesKey, ChecklistPlaces)>,
+    places_load: PanelLoad<(PlacesKey, ChecklistPlaces)>,
+    /// What the running read of places is for, or the last one was.
+    places_asked: Option<PlacesKey>,
     /// The categories whose items are listed.
     pub(in crate::ui) expanded: BTreeSet<String>,
     load: PanelLoad<Checklist>,
@@ -133,6 +227,58 @@ impl CompletionPanelState
         {
             self.is_read_behind_marks = false;
         }
+        self.follow_places(context, install_root);
+        self.since.follow(context, self.checklist.as_ref(), &source.request(install_root));
+    }
+
+    /// Read where the items are once per game: it takes the game's own files,
+    /// and the checklist does not wait for them.
+    fn follow_places(&mut self, context: &egui::Context, install_root: &Path)
+    {
+        if let Some(result) = self.places_load.take_finished()
+        {
+            // A game without a map has no places; the checklist is whole without.
+            self.places = result.ok();
+            self.place_items();
+        }
+        let Some(checklist) = &self.checklist else
+        {
+            return;
+        };
+        let key = checklist.places_key();
+        if self.places_asked.as_ref() == Some(&key) || checklist.mapped.is_empty()
+        {
+            return;
+        }
+        self.places_asked = Some(key.clone());
+        self.places_load.abandon();
+        let package_id = checklist.report.package.as_ref().map(|package| return package.id.clone()).unwrap_or_default();
+        let (progress, report) = (checklist.data.progress.clone(), checklist.report.clone());
+        let install_root = install_root.to_path_buf();
+        self.places_load.start_if_behind(context, 0, move || {
+            let places = ChecklistPlaces::load(&ChecklistPlacesRequest {
+                package_id: &package_id,
+                progress: &progress,
+                report: &report,
+                game_root: &install_root,
+                install_root: &crate::workspace::active_environment_root(&install_root),
+            });
+            return places.map(|places| return (key, places)).map_err(|err| return err.to_string());
+        });
+    }
+
+    fn place_items(&mut self)
+    {
+        if let (Some(checklist), Some((key, places))) = (&mut self.checklist, &self.places)
+            && checklist.places_key() == *key
+        {
+            checklist.take_places(places);
+        }
+    }
+
+    pub(in crate::ui) fn is_placing(&self) -> bool
+    {
+        return self.places_load.is_running();
     }
 
     pub(in crate::ui) fn is_loading(&self) -> bool
@@ -152,8 +298,10 @@ impl CompletionPanelState
                 {
                     checklist.evaluate_again(&self.marks);
                 }
+                self.save_marks.follow(&checklist.save, &checklist.data.progress, &checklist.report);
                 self.checklist = Some(checklist);
                 self.error = None;
+                self.place_items();
             }
             Err(message) =>
             {
@@ -171,6 +319,11 @@ impl CompletionPanelState
         self.error = None;
         self.expanded.clear();
         self.search.clear();
+        self.save_marks.clear();
+        self.since = SincePanelState::default();
+        self.places = None;
+        self.places_asked = None;
+        self.places_load.abandon();
         self.marks_home = game_root.is_dir().then(|| return game_root.to_path_buf());
         (self.marks, self.marks_problem) = match ManualMarks::load(game_root)
         {
@@ -252,7 +405,7 @@ mod tests
         source.pick(save);
         let request = source.request(Path::new("X:/no-such-game"));
         let opened = request.read().expect("the save opens");
-        let beside = |name: &str| return opened.read_beside(&request.install_root, name).expect("read");
+        let beside = |name: &str| return opened.read_beside(name).expect("read");
         assert_eq!(beside("profile.dat"), None);
         fs::write(folder.join("profile.dat"), b"levels").expect("write the companion");
         assert_eq!(beside("profile.dat").as_deref(), Some(b"levels".as_slice()));

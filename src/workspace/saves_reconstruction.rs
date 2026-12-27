@@ -3,6 +3,7 @@ mod archive_ranking;
 mod snapshot_listing;
 mod snapshot_origin;
 mod snapshot_into_set;
+pub(crate) mod restore_request;
 mod snapshot_restore;
 mod provenance_log;
 mod snapshot_candidates;

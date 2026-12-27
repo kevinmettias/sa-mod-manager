@@ -3,11 +3,10 @@
 
 use crate::install::{Install, put, shipped_codec};
 use sa_mod_manager_gta_v_codec::{HEADER_SIZE, PSIN_MAGIC, TITLE_END, title_checksum};
-use sa_mod_manager_plugin_host::{decrypt_save, encrypt_save};
 
 /// Starts the table the codec adds after the save. `packages/gta-v/save-layout.toml`
 /// names it as well.
-const TABLE_MARKER: &[u8] = b"GTA-V-PROGRESS-3";
+const TABLE_MARKER: &[u8] = b"GTA-V-PROGRESS-4";
 /// The checksum the codec worked out, counted from the end of the marker.
 const COMPUTED_CHECKSUM: usize = 0x0c;
 /// 1 for a save whose file is encrypted.
@@ -47,7 +46,7 @@ fn a_plain_save_is_passed_on_and_an_encrypted_one_needs_the_executable()
     let codec = shipped_codec("gta-v.save");
     let plain = empty_save();
 
-    let answer = decrypt_save(&codec, install.root(), &plain)
+    let answer = codec.of(&install).decrypt_save(&plain)
         .expect("the module runs")
         .expect("a save");
 
@@ -55,7 +54,7 @@ fn a_plain_save_is_passed_on_and_an_encrypted_one_needs_the_executable()
     assert!(answer.starts_with(&[plain.as_slice(), TABLE_MARKER].concat()));
     let mut encrypted = plain;
     put(&mut encrypted, HEADER_SIZE, &[0u8; 4]);
-    let error = decrypt_save(&codec, install.root(), &encrypted)
+    let error = codec.of(&install).decrypt_save(&encrypted)
         .expect_err("a missing executable is refused")
         .to_string();
     assert!(error.contains("sandbox") && error.contains("GTA5.exe"), "{error}");
@@ -68,12 +67,12 @@ fn a_plain_save_is_written_back_and_a_damaged_or_changed_one_is_refused()
     let codec = shipped_codec("gta-v.save");
     let mut save = empty_save();
     let decode = |save: &[u8]| {
-        return decrypt_save(&codec, install.root(), save)
+        return codec.of(&install).decrypt_save(save)
             .expect("the module runs")
             .expect("a save");
     };
     let refusal = |decoded: &[u8]| {
-        return encrypt_save(&codec, install.root(), decoded)
+        return codec.of(&install).encrypt_save(decoded)
             .expect_err("the module refuses to write it")
             .to_string();
     };
@@ -91,7 +90,7 @@ fn a_plain_save_is_written_back_and_a_damaged_or_changed_one_is_refused()
     let checksum_at = save.len().saturating_sub(8);
     put(&mut save, checksum_at, computed);
     let decoded = decode(&save);
-    let written = encrypt_save(&codec, install.root(), &decoded).expect("the module runs");
+    let written = codec.of(&install).encrypt_save(&decoded).expect("the module runs");
     assert_eq!(written.as_deref(), Some(save.as_slice()), "unchanged, byte for byte");
 
     // A value this save has no place for, and one of the numbers only shown.

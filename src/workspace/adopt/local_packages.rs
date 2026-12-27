@@ -84,9 +84,8 @@ pub(super) fn create_local_package(
     let target = package_root.target;
     let kind = package_root.kind;
     let shape = context
-        .compiled_adopt_spec()
+        .adopt_spec()
         .and_then(|spec| return spec.shape)
-        .or_else(|| return context.adopt_spec().and_then(|spec| return spec.shape))
         .or_else(crate::model::PackageShape::fallback);
     let config = serde_json::json!({
         "version": 1,

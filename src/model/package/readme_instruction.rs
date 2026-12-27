@@ -1,5 +1,6 @@
 use crate::prelude::*;
 
+#[derive(Debug)]
 pub(crate) struct ReadmeInstruction
 {
     pub(crate) source_readme: String,

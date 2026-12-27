@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-plugin-contract"
+version = "0.1.0"
+edition = "2024"
+description = "What a game package's plugin module and the mod manager agree on: versions, operations, entry points and file access"
+
+[lints]
+workspace = true
+
+# Built into every plugin module, so it brings nothing along.
+[dependencies]

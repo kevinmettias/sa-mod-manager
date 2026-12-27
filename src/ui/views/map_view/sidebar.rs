@@ -4,6 +4,7 @@
 use eframe::egui::{self, UiBuilder, vec2};
 use std::path::Path;
 use super::MapAction;
+use super::canvas::player_text;
 use super::super::state_marks::{CategoryMark, mark_icon, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, ShownMap};
 use crate::capabilities::world_map::MarkerState;
@@ -91,11 +92,42 @@ pub(super) fn map_sidebar(
     if has_filters
     {
         marker_filters(ui, panel, map);
+        if let Some(clicked) = player_line(ui, panel, map)
+        {
+            action = Some(clicked);
+        }
     }
     if let Some(clicked) = marker_list(ui, panel, map)
     {
         action = Some(clicked);
     }
+    return action;
+}
+
+/// Where the player saved, and whether the list starts from there.
+fn player_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    if map.model.players.is_empty()
+    {
+        return None;
+    }
+    let mut action = None;
+    ui.horizontal_wrapped(|ui| {
+        for (index, player) in map.model.players.iter().enumerate()
+        {
+            let text = match &player.name
+            {
+                Some(name) => format!("Where {name} is"),
+                None if player.is_start => "Where the game goes on".to_string(),
+                None => "Where you saved".to_string(),
+            };
+            if ui.small_button(text).on_hover_text(player_text(player)).clicked()
+            {
+                action = Some(MapAction::GoToPlayer(index));
+            }
+        }
+        ui.checkbox(&mut panel.nearest_first, "Nearest first").on_hover_text("List the markers from there outwards");
+    });
     return action;
 }
 
@@ -194,7 +226,8 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, ca
         .markers
         .iter()
         .any(|marker| return marker.category == category && marker.world.is_some());
-    let mut hint = if is_shown { "Click to hide" } else { "Click to show" }.to_string();
+    // The name is cut off in a narrow sidebar.
+    let mut hint = format!("{}\n{}", report.name, if is_shown { "Click to hide" } else { "Click to show" });
     if !has_positions
     {
         hint.push_str(
@@ -216,7 +249,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, ca
 fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
     let mut action = None;
-    let listed: Vec<usize> = map
+    let mut listed: Vec<usize> = map
         .model
         .markers
         .iter()
@@ -224,6 +257,18 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
         .filter(|(_, marker)| return panel.shows(marker))
         .map(|(index, _)| return index)
         .collect();
+    let distance = |index: &usize| {
+        let marker = map.model.markers.get(*index)?;
+        return map.distance(marker);
+    };
+    if panel.nearest_first
+    {
+        listed.sort_by_cached_key(|index| {
+            // A marker without a place comes last.
+            let distance = distance(index).unwrap_or(f64::MAX);
+            return (OrderedDistance(distance), *index);
+        });
+    }
     ui.strong(format!("Markers ({})", listed.len()));
     if listed.is_empty()
     {
@@ -259,10 +304,24 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
                     );
                 });
                 mark_icon(&mut line, CategoryMark::of_category(layer), state_color(marker.state));
-                let text = egui::RichText::new(&marker.item_name);
+                let name = match &marker.area
+                {
+                    Some(area) => format!("{} \u{b7} {area}", marker.item_name),
+                    None => marker.item_name.clone(),
+                };
+                let text = egui::RichText::new(name);
                 let text = if marker.world.is_some() { text } else { text.weak() };
                 line.add(egui::Label::new(text).truncate());
-                let hint = format!("{} - {}", map.category_name(&marker.category), state_word(marker.state));
+                let mut hint =
+                    format!("{}\n{} - {}", marker.item_name, map.category_name(&marker.category), state_word(marker.state));
+                if let Some(area) = &marker.area
+                {
+                    hint.push_str(&format!("\n{area}"));
+                }
+                if let Some(distance) = distance(index)
+                {
+                    hint.push_str(&format!("\n{distance:.0} away from where you saved"));
+                }
                 if response.on_hover_text(hint).clicked()
                 {
                     action = Some(MapAction::GoTo(*index));
@@ -270,6 +329,28 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
             }
         });
     return action;
+}
+
+/// A distance that lists can be sorted by.
+#[derive(PartialEq)]
+struct OrderedDistance(f64);
+
+impl Eq for OrderedDistance {}
+
+impl PartialOrd for OrderedDistance
+{
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering>
+    {
+        return Some(self.cmp(other));
+    }
+}
+
+impl Ord for OrderedDistance
+{
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering
+    {
+        return self.0.total_cmp(&other.0);
+    }
 }
 
 /// What the map lacks and why, and how the user can supply it.

@@ -2,8 +2,10 @@
 //! recomputation, verified backups and file-name updates.
 
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds, Endian};
-use crate::prelude::{AppError, Path, PathBuf, Serialize, fs, sha256_file};
-use crate::workspace::save_write::{OpenedSave, damaged_save_error};
+use crate::capabilities::progress::{ItemMark, MarkOutcome, check_marks, count_changes, plan_marks};
+use crate::prelude::{AppError, BTreeMap, Path, PathBuf, Serialize};
+use crate::workspace::SetSave;
+use crate::workspace::save_write::{OpenedSave, WrittenSave, damaged_save_error, edit_reason};
 use super::layout::{SaveRoute, display_field};
 use super::layout_value::encode_field_value;
 
@@ -31,6 +33,9 @@ pub(crate) struct LayoutEditReport
     pub(crate) checksum_ok: bool,
     pub(crate) changes: Vec<LayoutEditChange>,
     pub(crate) notes: Vec<String>,
+    /// The save as its save set has it now, when it came from one.
+    #[serde(skip)]
+    pub(crate) in_set: Option<SetSave>,
 }
 
 /// Where a layout-driven patch writes and keeps its backup.
@@ -43,10 +48,12 @@ pub(crate) struct LayoutPatchOptions
 /// One layout-driven patch request.
 pub(crate) struct LayoutPatchRequest<'a>
 {
-    pub(crate) source: &'a Path,
+    pub(crate) opened: OpenedSave<'a>,
     pub(crate) route: &'a SaveRoute,
-    pub(crate) original: &'a [u8],
+    /// Fields to set, by address.
     pub(crate) edits: &'a [(String, String)],
+    /// Checklist items to mark done or not done.
+    pub(crate) marks: &'a [ItemMark],
     pub(crate) options: LayoutPatchOptions,
 }
 
@@ -62,59 +69,67 @@ struct AppliedLayout
     bytes: Vec<u8>,
     changes: Vec<LayoutEditChange>,
     renames: Vec<FieldRename>,
+    notes: Vec<String>,
+    /// What was done, in words, for the history of a save set.
+    reason: String,
 }
 
 /// Apply a layout-driven save patch, returning the same report shape as the
 /// GTA SA patch command.
 pub(crate) fn edit_layout_save(request: &LayoutPatchRequest<'_>) -> Result<LayoutEditReport, AppError>
 {
-    if request.edits.is_empty()
+    if request.edits.is_empty() && request.marks.is_empty()
     {
         return Err(AppError::Usage("no edits were given".to_string()));
     }
-    let opened = OpenedSave { path: request.source, bytes: request.original };
+    let opened = request.opened;
     let applied = apply_layout_edits(request)?;
     let base_destination = match &request.options.output
     {
         Some(output) => output.clone(),
-        None => request.source.to_path_buf(),
+        None => opened.path.to_path_buf(),
     };
     let destination = renamed_destination(&base_destination, &applied.renames)?;
-    let backup = if request.options.output.is_some()
+    let written = if request.options.output.is_some()
     {
-        opened.write_derived(&destination, &applied.bytes)?;
-        None
+        opened.write_derived(&destination, &applied.bytes)?
     }
     else
     {
-        Some(opened.replace(&destination, &applied.bytes, request.options.backup_dir.as_deref())?)
+        opened.replace(&destination, &applied.bytes, request.options.backup_dir.as_deref(), &applied.reason)?
     };
-    verify_written_layout(request.route, &destination)?;
+    verify_written_layout(request.route, &written)?;
     return Ok(LayoutEditReport {
-        source: request.source.display().to_string(),
+        source: opened.place(),
         source_sha256: opened.sha256(),
-        output: destination.display().to_string(),
-        output_sha256: sha256_file(&destination)?,
-        backup: backup.as_ref().map(|backup| backup.path.display().to_string()),
-        backup_sha256: backup.map(|backup| backup.sha256),
+        output_sha256: written.sha256(),
+        output: written.place,
+        backup: written.backup.as_ref().map(|backup| return backup.place.clone()),
+        backup_sha256: written.backup.map(|backup| return backup.sha256),
         checksum_ok: true,
         changes: applied.changes,
-        notes: Vec::new(),
+        notes: applied.notes,
+        in_set: written.in_set,
     });
 }
 
-fn verify_written_layout(route: &SaveRoute, destination: &Path) -> Result<(), AppError>
+/// Whether the edit can be made; nothing is written.
+pub(super) fn check_layout_edit(request: &LayoutPatchRequest<'_>) -> Result<(), AppError>
 {
-    let written = fs::read(destination)
-        .map_err(|err| AppError::Usage(format!("read written save {}: {err}", destination.display())))?;
-    let annotated = route.interpret(&written)?;
+    apply_layout_edits(request)?;
+    return Ok(());
+}
+
+fn verify_written_layout(route: &SaveRoute, written: &WrittenSave) -> Result<(), AppError>
+{
+    let annotated = route.interpret(&written.bytes)?;
     if let Some(checksum) = &annotated.checksum
     {
         if !checksum.verified
         {
             return Err(AppError::Tool(format!(
                 "{} did not verify after writing",
-                destination.display()
+                written.place
             )));
         }
     }
@@ -192,42 +207,69 @@ fn write_field(
 
 fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout, AppError>
 {
-    let LayoutPatchRequest { route, original, edits, .. } = *request;
+    let LayoutPatchRequest { route, opened, edits, marks, .. } = *request;
+    let original = opened.bytes;
     let annotated = route.interpret(original)?;
     if annotated.checksum.as_ref().is_some_and(|checksum| !checksum.verified)
     {
-        return Err(damaged_save_error(request.source));
+        return Err(damaged_save_error(opened.path));
     }
+    let mut by_path: BTreeMap<&str, &AnnotatedField> = BTreeMap::new();
+    for field in &annotated.fields
+    {
+        by_path.entry(field.path.as_str()).or_insert(field);
+    }
+    let any = EditBounds { min: None, max: None };
     // Fields lie at offsets in the decoded bytes.
     let mut bytes = route.decode_bytes(original)?;
     let mut previous = Vec::new();
     for (path, input) in edits
     {
-        let Some(field) = annotated.fields.iter().find(|field| field.path == *path) else
-        {
-            return Err(AppError::Usage(format!("unknown save field `{path}`")));
-        };
+        let field = by_path
+            .get(path.as_str())
+            .ok_or_else(|| return AppError::Usage(format!("unknown save field `{path}`")))?;
         let edit = check_editable(field)?;
         write_field(&mut bytes, field, &edit, annotated.endian, input)?;
         previous.push((path.clone(), display_field(field)));
     }
-    for (path, change) in route.count_changes(&annotated, &bytes)?
+    let progress = route.progress_of(&annotated)?;
+    if !marks.is_empty()
     {
-        // A total that the caller set too stays as they set it.
-        if edits.iter().any(|(edited, _)| return *edited == path)
-        {
-            continue;
-        }
-        let Some(field) = annotated.fields.iter().find(|field| return field.path == path) else
-        {
-            continue;
-        };
-        let total = field.value.as_i64().and_then(|total| return total.checked_add(change)).ok_or_else(|| {
-            return AppError::Usage(format!("the save's total `{path}` cannot follow the edit"));
+        let progress = progress.as_ref().ok_or_else(|| {
+            return AppError::Usage(format!("package `{}` has no checklist", route.package.id));
         })?;
-        let any = EditBounds { min: None, max: None };
-        write_field(&mut bytes, field, &any, annotated.endian, &total.to_string())?;
-        previous.push((path, display_field(field)));
+        for write in plan_marks(progress, &annotated, marks)?
+        {
+            let field = by_path
+                .get(write.path.as_str())
+                .ok_or_else(|| return AppError::Usage(format!("unknown save field `{}`", write.path)))?;
+            let edit = if write.is_declared { any.clone() } else { check_editable(field)? };
+            write_field(&mut bytes, field, &edit, annotated.endian, &write.value)?;
+            previous.push((write.path, display_field(field)));
+        }
+        if previous.is_empty()
+        {
+            return Err(AppError::Usage("the save already says so; nothing was written".to_string()));
+        }
+    }
+    if let Some(progress) = &progress
+    {
+        let edited = route.interpret_decoded(&bytes)?;
+        for (path, change) in count_changes(progress, &annotated, &edited)
+        {
+            // A total that was written already stays as it is.
+            if previous.iter().any(|(written, _)| return *written == path)
+            {
+                continue;
+            }
+            let Some(field) = by_path.get(path.as_str()) else
+            {
+                continue;
+            };
+            let total = moved_total(field, change)?;
+            write_field(&mut bytes, field, &any, annotated.endian, &total)?;
+            previous.push((path, display_field(field)));
+        }
     }
     if annotated.checksum.is_some()
     {
@@ -244,6 +286,11 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
             ));
         }
     }
+    let outcome = match &progress
+    {
+        Some(progress) if !marks.is_empty() => check_marks(progress, &annotated, &final_layout, marks)?,
+        _ => MarkOutcome::default(),
+    };
     let mut changes = Vec::new();
     let mut renames = Vec::new();
     for (path, old) in previous
@@ -269,9 +316,85 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
             new,
         });
     }
+    let mut notes = followed_notes(&outcome);
+    if marks.iter().any(|mark| return mark.done)
+    {
+        notes.extend(progress.and_then(|progress| return progress.mark_note));
+    }
     return Ok(AppliedLayout {
         bytes,
         changes,
         renames,
+        notes,
+        reason: match marks
+        {
+            [] => edit_reason(edits.iter().map(|(address, _)| return address.as_str())),
+            marks => marks_reason(marks),
+        },
     });
+}
+
+/// A total with `change` added, in the form its field takes.
+fn moved_total(field: &AnnotatedField, change: i64) -> Result<String, AppError>
+{
+    let unfit = || return AppError::Usage(format!("the save's total `{}` cannot follow the edit", field.path));
+    if let Some(total) = field.value.as_i64()
+    {
+        return Ok(total.checked_add(change).ok_or_else(unfit)?.to_string());
+    }
+    let total = field.value.as_f64().ok_or_else(unfit)?;
+    let change = change.to_string().parse::<f64>().map_err(|_| return unfit())?;
+    return Ok((total + change).to_string());
+}
+
+/// How many items a note or a reason names.
+const NAMED_ITEMS: usize = 4;
+
+/// The items that changed along with the marked ones.
+fn followed_notes(outcome: &MarkOutcome) -> Vec<String>
+{
+    let mut notes = Vec::new();
+    for (is_done, words) in [(true, "done"), (false, "not done")]
+    {
+        let names: Vec<&str> = outcome
+            .followed
+            .iter()
+            .filter(|(_, done)| return *done == is_done)
+            .map(|(name, _)| return name.as_str())
+            .collect();
+        if !names.is_empty()
+        {
+            notes.push(format!("also {words} now: {}", shortened(&names)));
+        }
+    }
+    return notes;
+}
+
+fn marks_reason(marks: &[ItemMark]) -> String
+{
+    let mut parts = Vec::new();
+    for (is_done, words) in [(true, "marked done"), (false, "marked not done")]
+    {
+        let ids: Vec<String> = marks
+            .iter()
+            .filter(|mark| return mark.done == is_done)
+            .map(|mark| return format!("{}:{}", mark.category, mark.item))
+            .collect();
+        if !ids.is_empty()
+        {
+            let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+            parts.push(format!("{words}: {}", shortened(&ids)));
+        }
+    }
+    return parts.join("; ");
+}
+
+pub(super) fn shortened(names: &[&str]) -> String
+{
+    let named = names.iter().take(NAMED_ITEMS).copied().collect::<Vec<_>>().join(", ");
+    return match names.len().saturating_sub(NAMED_ITEMS)
+    {
+        0 => named,
+        more => format!("{named} and {more} more"),
+    };
 }

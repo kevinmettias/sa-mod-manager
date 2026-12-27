@@ -37,6 +37,11 @@ plugin_config_names = ["streaming", "skygfx", "mixsets", "silentpatch", "crashin
 script_replacement_suffixes = [".scm", "script.img"]
 image_replacement_folder = "gta3.img"
 image_replacement_suffixes = [".dff", ".txd"]
+# Content for the SA-MP and Multi Theft Auto clients is delivered apart from
+# the game's own.
+install_mode_words = ["samp", "mta"]
+# SAMPFUNCS plugins.
+executable_extensions = ["sf"]
 
 [[content.risk]]
 id = "mission-script"

@@ -17,6 +17,7 @@ tool_step_extensions = ["oiv"]
 id = "openiv-assembly"
 names = ["assembly.xml"]
 message = "contains an OpenIV assembly (apply the .oiv in OpenIV, not as loose files)"
+refuse_import = true
 
 [[content.risk]]
 id = "img-archive"

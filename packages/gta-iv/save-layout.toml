@@ -728,15 +728,16 @@ path = "pickups.total"
 at = { anchor = "block", index = 7, plus = 0x4 }
 type = "i32"
 
-# The live pickups. A free record has index -1. A pigeon (flying rat) is a
-# pickup with object id 2268 and index 177 to 376, in creation order; the game
-# removes it when the pigeon dies.
+# The live pickups. A free record has index -1, and a record with type 0 frees its
+# place when the game loads the save. A pigeon (flying rat) is a pickup with object
+# id 2268 and index 177 to 376, in creation order; the game removes it when the
+# pigeon dies. The seagulls of the episodes are 431 from 217 and 1396 from 216.
 [[format.array]]
 path = "pickup"
 at = { anchor = "block", index = 7, plus = 0x8 }
 count = 650
 stride = 84
-element = { fields = [ { path = "index", at = 0x0, type = "i32" }, { path = "amount", at = 0xc, type = "u32" }, { path = "blip", at = 0x18, type = "i32" }, { path = "timer", at = 0x1c, type = "u32" }, { path = "x", at = 0x20, type = "f32" }, { path = "y", at = 0x24, type = "f32" }, { path = "z", at = 0x28, type = "f32" }, { path = "rot_x", at = 0x34, type = "f32" }, { path = "rot_y", at = 0x38, type = "f32" }, { path = "rot_z", at = 0x3c, type = "f32" }, { path = "object_id", at = 0x44, type = "i16" }, { path = "reference", at = 0x46, type = "i16" }, { path = "type", at = 0x48, type = "u8" }, { path = "flags", at = 0x49, type = "u8" }, { path = "flags_2", at = 0x4a, type = "u8" }, { path = "hidden_package_type", at = 0x4b, type = "u8" } ] }
+element = { fields = [ { path = "index", at = 0x0, type = "i32" }, { path = "object", at = 0x8, type = "u32" }, { path = "amount", at = 0xc, type = "u32" }, { path = "blip", at = 0x18, type = "i32" }, { path = "timer", at = 0x1c, type = "u32" }, { path = "x", at = 0x20, type = "f32" }, { path = "y", at = 0x24, type = "f32" }, { path = "z", at = 0x28, type = "f32" }, { path = "rot_x", at = 0x34, type = "f32" }, { path = "rot_y", at = 0x38, type = "f32" }, { path = "rot_z", at = 0x3c, type = "f32" }, { path = "object_id", at = 0x44, type = "i16" }, { path = "reference", at = 0x46, type = "i16" }, { path = "type", at = 0x48, type = "u8" }, { path = "flags", at = 0x49, type = "u8" }, { path = "flags_2", at = 0x4a, type = "u8" }, { path = "hidden_package_type", at = 0x4b, type = "u8" } ] }
 
 [[format.field]]
 path = "restart.wasted_count"
@@ -937,13 +938,23 @@ element = { fields = [ { path = "done", at = 0, type = "u32", category = "comple
 
 # The activities with each friend, one bit each. They are protected script
 # variables, whose values follow the globals in a table of their own.
+[[format.field]]
+path = "completion.friend_activities_handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279404 }
+type = "i32"
+category = "completion"
+description = "Where the protected table holds the activities with friends. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
 [[format.array]]
 path = "completion.friend_activities"
 when = { field = "header.globals_size", equals = 65055 }
-at = { anchor = "block", index = 3, plus = 280436 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "completion.friend_activities_handle", mul = 1 } ] }
 count = 3
 stride = 8
-element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count; 0 until the friendship starts. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 4 boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12 shows, 13 strip club. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count; 0 until the friendship starts. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 4 boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12 shows, 13 strip club. Base game only.", edit = { min = 0, max = 16383 }, confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
 
 # Every mission, passed or not, by the number the game gives it.
 [[format.array]]
@@ -1009,7 +1020,70 @@ when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 156272 }
 count = 14
 stride = 36
-element = { fields = [ { path = "available", at = 0x0, type = "i32", category = "completion", description = "0 while the character cannot be met. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "stage", at = 0x1c, type = "i32", category = "completion", description = "The next meeting; 99 when there is none left. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "unmet", at = 0x20, type = "i32", category = "completion", description = "0 once the character has been met. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+element = { fields = [ { path = "available", at = 0, type = "i32", category = "completion", description = "0 while the character cannot be met. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "waiting", at = 4, type = "i32", category = "completion", description = "1 while the next meeting waits for its day. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "due_day", at = 8, type = "i32", category = "completion", description = "Day of the next meeting; -1 without one. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "due_month", at = 12, type = "i32", category = "completion", description = "Month of the next meeting; -1 without one. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "due_hour", at = 16, type = "i32", category = "completion", description = "Hour of the next meeting; -1 without one. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "due_minute", at = 20, type = "i32", category = "completion", description = "Minute of the next meeting; -1 without one. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "due", at = 24, type = "i32", category = "completion", description = "1 once the next meeting can take place. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "stage", at = 28, type = "i32", category = "completion", description = "The next meeting; 99 when there is none left. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "unmet", at = 32, type = "i32", category = "completion", description = "0 once the character has been met. Base game only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+[[format.field]]
+path = "completion.random_characters_met_count"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156796 }
+type = "i32"
+category = "completion"
+description = "Random characters met, for the achievement. Base game only."
+confidence = "verified"
+source = "scripts of the random characters; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+# Two counters that the scripts keep beside the statistic of the same thing. They are
+# protected, and their place in the protected table differs from playthrough to
+# playthrough.
+[[format.field]]
+path = "completion.vigilante_levels_handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 52856 }
+type = "i32"
+category = "completion"
+description = "Where the protected table holds the vigilante missions done. Base game only."
+confidence = "verified"
+source = "vigilante.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.vigilante_levels"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "completion.vigilante_levels_handle", mul = 1 } ] }
+type = "i32"
+category = "completion"
+description = "Vigilante missions done, as the job counts them. Base game only."
+confidence = "verified"
+source = "vigilante.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.most_wanted_killed_handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 52920 }
+type = "i32"
+category = "completion"
+description = "Where the protected table holds the most wanted criminals killed. Base game only."
+confidence = "verified"
+source = "mostwanted.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.most_wanted_killed"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "completion.most_wanted_killed_handle", mul = 1 } ] }
+type = "i32"
+category = "completion"
+description = "Most wanted criminals killed, as the job counts them. Base game only."
+confidence = "verified"
+source = "mostwanted.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.stunt_jumps_counted"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 56840 }
+type = "i32"
+category = "completion"
+description = "1 once the game has counted the finished stunt jumps toward 100%. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 # The Lost and Damned keeps the order of two series the same way: Stubbs' five jobs
 # and the ten bikes for Angus. -1 at all places before the series starts.
@@ -1093,13 +1167,23 @@ stride = 12
 element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once every activity with the friends is done. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
 
 # The activities with them, one bit each, in the table of protected variables.
+[[format.field]]
+path = "completion.tlad.friend_activities_handle"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175300 }
+type = "i32"
+category = "completion"
+description = "Where the protected table holds the activities with friends. The Lost and Damned only."
+confidence = "verified"
+source = "friend activity scripts; SGTA401 save 2026-12-26"
+
 [[format.array]]
 path = "completion.tlad.friend_activities"
 when = { field = "header.globals_size", equals = 39279 }
-at = { anchor = "block", index = 3, plus = 177316 }
+at = { anchor = "block", index = 3, plus = 177200, add = [ { field = "completion.tlad.friend_activities_handle", mul = 1 } ] }
 count = 1
 stride = 8
-element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count. The Lost and Damned only.", confidence = "verified", source = "friend activity scripts; SGTA401 save 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 6 air hockey, 10 darts, 11 drinking, 12 eating, 18 pool, 20 shows, 21 strip club. The Lost and Damned only.", confidence = "verified", source = "friend activity scripts; SGTA401 save 2026-12-26" } ] }
+element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count. The Lost and Damned only.", confidence = "verified", source = "friend activity scripts; SGTA401 save 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 6 air hockey, 10 darts, 11 drinking, 12 eating, 18 pool, 20 shows, 21 strip club. The Lost and Damned only.", edit = { min = 0, max = 4194303 }, confidence = "verified", source = "friend activity scripts; SGTA401 save 2026-12-26" } ] }
 
 [[format.array]]
 path = "completion.tlad.friend_abilities"
@@ -1126,6 +1210,47 @@ at = { anchor = "block", index = 3, plus = 175420 }
 count = 3
 stride = 12
 element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the series is complete. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Brian, who does not count, Dave Grossman and Malc.
+[[format.array]]
+path = "completion.tlad.random_characters_met"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 131648 }
+count = 3
+stride = 80
+element = { fields = [ { path = "available", at = 0, type = "i32", category = "completion", description = "0 while the character cannot be met. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "waiting", at = 4, type = "i32", category = "completion", description = "1 while the next meeting waits for its day. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "due_day", at = 8, type = "i32", category = "completion", description = "Day of the next meeting; -1 without one. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "due_month", at = 12, type = "i32", category = "completion", description = "Month of the next meeting; -1 without one. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "due_hour", at = 16, type = "i32", category = "completion", description = "Hour of the next meeting; -1 without one. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "due_minute", at = 20, type = "i32", category = "completion", description = "Minute of the next meeting; -1 without one. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "due", at = 24, type = "i32", category = "completion", description = "1 once the next meeting can take place. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "stage", at = 28, type = "i32", category = "completion", description = "The next meeting; 99 when there is none left. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "unmet", at = 32, type = "i32", category = "completion", description = "0 once the character has been met. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" }, { path = "on_map", at = 36, type = "i32", category = "completion", description = "1 while the character has a place on the map. The Lost and Damned only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA401 save 2026-12-26" } ] }
+
+[[format.field]]
+path = "completion.tlad.gang_wars_won"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 176952 }
+type = "i32"
+category = "completion"
+description = "Gang wars won, as the scripts count them. The Lost and Damned only."
+edit = { min = 0, max = 25 }
+confidence = "verified"
+source = "gangwar1.sco and gangwar2.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "completion.tlad.bike_races_done"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 61904 }
+type = "u32"
+category = "completion"
+description = "One bit for each of the twelve bike races won. The Lost and Damned only."
+edit = { min = 0, max = 4095 }
+confidence = "verified"
+source = "roadrash.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "completion.tlad.bike_races_won"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 176548 }
+type = "i32"
+category = "completion"
+description = "Different bike races won. The Lost and Damned only."
+confidence = "verified"
+source = "roadrash.sco; SGTA401 save 2026-12-26"
 
 # How the episode counts toward 100%, the same way as the base game: story,
 # services, minigames, friends, special abilities, random characters, odd jobs
@@ -1181,7 +1306,7 @@ when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 3, plus = 192328 }
 count = 1
 stride = 8
-element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count. The Ballad of Gay Tony only.", confidence = "verified", source = "dominicanfriend.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 6 air hockey, 11 darts, 12 drinking, 13 eating, 15 golf, 20 pool, 23 strip club. The Ballad of Gay Tony only.", confidence = "verified", source = "dominicanfriend.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count. The Ballad of Gay Tony only.", confidence = "verified", source = "dominicanfriend.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 6 air hockey, 11 darts, 12 drinking, 13 eating, 15 golf, 20 pool, 23 strip club. The Ballad of Gay Tony only.", edit = { min = 0, max = 16777215 }, confidence = "verified", source = "dominicanfriend.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
 
 # Arnaud, Daisie and Margot.
 [[format.array]]
@@ -1200,6 +1325,469 @@ at = { anchor = "block", index = 3, plus = 192436 }
 count = 4
 stride = 12
 element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the series is complete. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Arnaud, Daisie and Margot.
+[[format.array]]
+path = "completion.tbogt.random_characters_met"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 141108 }
+count = 3
+stride = 80
+element = { fields = [ { path = "available", at = 0, type = "i32", category = "completion", description = "0 while the character cannot be met. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "waiting", at = 4, type = "i32", category = "completion", description = "1 while the next meeting waits for its day. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "due_day", at = 8, type = "i32", category = "completion", description = "Day of the next meeting; -1 without one. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "due_month", at = 12, type = "i32", category = "completion", description = "Month of the next meeting; -1 without one. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "due_hour", at = 16, type = "i32", category = "completion", description = "Hour of the next meeting; -1 without one. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "due_minute", at = 20, type = "i32", category = "completion", description = "Minute of the next meeting; -1 without one. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "due", at = 24, type = "i32", category = "completion", description = "1 once the next meeting can take place. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "stage", at = 28, type = "i32", category = "completion", description = "The next meeting; 99 when there is none left. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "unmet", at = 32, type = "i32", category = "completion", description = "0 once the character has been met. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "on_map", at = 36, type = "i32", category = "completion", description = "1 while the character has a place on the map. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco and the scripts of the characters; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+[[format.field]]
+path = "completion.tbogt.club_shifts"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 194772 }
+type = "i32"
+category = "completion"
+description = "Shifts of the club done, as the scripts count them. The Ballad of Gay Tony only."
+edit = { min = 0, max = 8 }
+confidence = "verified"
+source = "tonym1.sco to tonym8.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.club_opened"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 194776 }
+type = "i32"
+category = "completion"
+description = "1 once the first shift is done. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "tonym1.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.drug_wars_won"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 191752 }
+type = "i32"
+category = "completion"
+description = "Drug wars won, as the scripts count them. The Ballad of Gay Tony only."
+edit = { min = 0, max = 25 }
+confidence = "verified"
+source = "drugwarsdeal.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.triathlon.boabo"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192064 }
+type = "i32"
+category = "completion"
+description = "1 once the triathlon in BOABO is won. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "racesp.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.triathlon.alderney"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192068 }
+type = "i32"
+category = "completion"
+description = "1 once the triathlon in Alderney City is won. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "racesp.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.triathlon.charge_island"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192072 }
+type = "i32"
+category = "completion"
+description = "1 once the triathlon on Charge Island is won. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "racesp.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.triathlons_counted"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 194620 }
+type = "i32"
+category = "completion"
+description = "1 once the game has counted the three triathlons toward 100%. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "racesp.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+# The fifteen base jumps in the order of the list in basejumplauncher.sco.
+[[format.array]]
+path = "completion.tbogt.base_jumps_done"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 191980 }
+count = 15
+stride = 4
+element = { type = "u32", category = "completion", description = "1 once the base jump is done. The Ballad of Gay Tony only.", confidence = "verified", source = "basejumping.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }
+
+[[format.field]]
+path = "completion.tbogt.base_jumps_target"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 194592 }
+type = "i32"
+category = "completion"
+description = "Base jumps done that land on a target, of five. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "basejumping.sco and basejumpscreen.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.base_jumps_vehicle"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 194596 }
+type = "i32"
+category = "completion"
+description = "Base jumps done that land on a vehicle, of five. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "basejumping.sco and basejumpscreen.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.base_jumps_helicopter"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 194600 }
+type = "i32"
+category = "completion"
+description = "Base jumps done from a helicopter, of five. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "basejumping.sco and basejumpscreen.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "completion.tbogt.base_jumps_counted"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 191972 }
+type = "i32"
+category = "completion"
+description = "1 once the game has counted the base jumps toward 100%. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "basejumping.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+# The best score of each mission, from which main.sco fills the statistic of the
+# same mission after every mission.
+[[format.array]]
+path = "completion.tbogt.mission_scores"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 193932 }
+count = 26
+stride = 4
+element = { type = "i32", category = "completion", description = "Best score of the mission, 0 to 100; 0 before it is scored. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }
+
+# How much each friend likes and respects the player, from the friend's own record. The
+# statistics of the same names follow it: main.sco copies the numbers when they
+# change. A record is only in use once the contact is a friend.
+[[format.field]]
+path = "friends.roman.active"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 64012 }
+type = "i32"
+category = "friends"
+description = "1 while Roman is a friend who can be called. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.roman.respect"
+when = { field = "friends.roman.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 64048 }
+type = "i32"
+category = "friends"
+description = "How much Roman respects the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.roman.liking"
+when = { field = "friends.roman.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 64052 }
+type = "i32"
+category = "friends"
+description = "How much Roman likes the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.jacob.active"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 65020 }
+type = "i32"
+category = "friends"
+description = "1 while Little Jacob is a friend who can be called. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.jacob.respect"
+when = { field = "friends.jacob.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 65056 }
+type = "i32"
+category = "friends"
+description = "How much Little Jacob respects the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.jacob.liking"
+when = { field = "friends.jacob.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 65060 }
+type = "i32"
+category = "friends"
+description = "How much Little Jacob likes the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.dwayne.active"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 66364 }
+type = "i32"
+category = "friends"
+description = "1 while Dwayne is a friend who can be called. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.dwayne.respect"
+when = { field = "friends.dwayne.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 66400 }
+type = "i32"
+category = "friends"
+description = "How much Dwayne respects the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.dwayne.liking"
+when = { field = "friends.dwayne.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 66404 }
+type = "i32"
+category = "friends"
+description = "How much Dwayne likes the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.brucie.active"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 66700 }
+type = "i32"
+category = "friends"
+description = "1 while Brucie is a friend who can be called. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.brucie.respect"
+when = { field = "friends.brucie.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 66736 }
+type = "i32"
+category = "friends"
+description = "How much Brucie respects the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.brucie.liking"
+when = { field = "friends.brucie.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 66740 }
+type = "i32"
+category = "friends"
+description = "How much Brucie likes the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.packie.active"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 68380 }
+type = "i32"
+category = "friends"
+description = "1 while Packie is a friend who can be called. Base game only."
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.packie.respect"
+when = { field = "friends.packie.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 68416 }
+type = "i32"
+category = "friends"
+description = "How much Packie respects the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.packie.liking"
+when = { field = "friends.packie.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 68420 }
+type = "i32"
+category = "friends"
+description = "How much Packie likes the player, 0 to 100. Base game only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.jim.active"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 70224 }
+type = "i32"
+category = "friends"
+description = "1 while Jim is a friend who can be called. The Lost and Damned only."
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.jim.respect"
+when = { field = "friends.jim.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 70260 }
+type = "i32"
+category = "friends"
+description = "How much Jim respects the player, 0 to 100. The Lost and Damned only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.jim.liking"
+when = { field = "friends.jim.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 70264 }
+type = "i32"
+category = "friends"
+description = "How much Jim likes the player, 0 to 100. The Lost and Damned only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.terry.active"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 74784 }
+type = "i32"
+category = "friends"
+description = "1 while Terry is a friend who can be called. The Lost and Damned only."
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.terry.respect"
+when = { field = "friends.terry.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 74820 }
+type = "i32"
+category = "friends"
+description = "How much Terry respects the player, 0 to 100. The Lost and Damned only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.terry.liking"
+when = { field = "friends.terry.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 74824 }
+type = "i32"
+category = "friends"
+description = "How much Terry likes the player, 0 to 100. The Lost and Damned only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.clay.active"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 75696 }
+type = "i32"
+category = "friends"
+description = "1 while Clay is a friend who can be called. The Lost and Damned only."
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.clay.respect"
+when = { field = "friends.clay.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 75732 }
+type = "i32"
+category = "friends"
+description = "How much Clay respects the player, 0 to 100. The Lost and Damned only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.clay.liking"
+when = { field = "friends.clay.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 75736 }
+type = "i32"
+category = "friends"
+description = "How much Clay likes the player, 0 to 100. The Lost and Damned only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA401 save 2026-12-26"
+
+[[format.field]]
+path = "friends.armando.active"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 72364 }
+type = "i32"
+category = "friends"
+description = "1 while Armando is a friend who can be called. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.armando.respect"
+when = { field = "friends.armando.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 72404 }
+type = "i32"
+category = "friends"
+description = "How much Armando respects the player, 0 to 100. The Ballad of Gay Tony only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.armando.liking"
+when = { field = "friends.armando.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 72408 }
+type = "i32"
+category = "friends"
+description = "How much Armando likes the player, 0 to 100. The Ballad of Gay Tony only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.henrique.active"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 76028 }
+type = "i32"
+category = "friends"
+description = "1 while Henrique is a friend who can be called. The Ballad of Gay Tony only."
+confidence = "verified"
+source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.henrique.respect"
+when = { field = "friends.henrique.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 76068 }
+type = "i32"
+category = "friends"
+description = "How much Henrique respects the player, 0 to 100. The Ballad of Gay Tony only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "friends.henrique.liking"
+when = { field = "friends.henrique.active", equals = 1 }
+at = { anchor = "block", index = 3, plus = 76072 }
+type = "i32"
+category = "friends"
+description = "How much Henrique likes the player, 0 to 100. The Ballad of Gay Tony only."
+edit = { min = 0, max = 100 }
+confidence = "verified"
+source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
 [[format.field]]
 path = "stats.block_size"
@@ -1606,6 +2194,7 @@ at = { anchor = "block", index = 13, plus = -4409, add = [ { field = "stats.bloc
 type = "i32"
 category = "stats"
 description = "Vigilante levels done (ID 359). Base game only."
+edit = { min = 0, max = 20 }
 confidence = "verified"
 source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
 

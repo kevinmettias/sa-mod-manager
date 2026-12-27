@@ -1,6 +1,6 @@
 # Saints Row 2 world-map data (G9): the pause-map texture codec, the game's own
-# world-to-map transform and the marker positions from the effective placement
-# files.
+# world-to-map transform, its names for the parts of the city and the marker
+# positions from the effective placement files.
 
 [image]
 source = { codec = "saints-row-2.peg-pc", name = "ui_map_world_city" }
@@ -17,6 +17,17 @@ calibration = [
     { world = [3564.0, -3116.0], pixel = [0.0, 0.0] },
     { world = [-2244.0, 2526.0], pixel = [2048.0, 2048.0] },
 ]
+
+# The hoods as the pause map names them, with their borders from the city file
+# ("Hoods as areas" on the same page).
+[areas]
+source = { codec = "saints-row-2.areas" }
+
+# The save has no place of the player, only the crib nearest to where it was
+# written, and that is where the game goes on ("Where the player is" in
+# docs/formats/saints-row-2-save.md).
+[[player]]
+item = { category = "cribs", array = "cribs.records", index = "player.nearest_crib" }
 
 [[layer]]
 category = "cds"

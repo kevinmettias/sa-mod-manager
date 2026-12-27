@@ -80,7 +80,7 @@ fn uninstall_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.uninstall").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_bootstrap_uninstall".to_string()],
         module_path,
     };
@@ -167,7 +167,7 @@ fn install_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.install").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_bootstrap_install".to_string()],
         module_path,
     };

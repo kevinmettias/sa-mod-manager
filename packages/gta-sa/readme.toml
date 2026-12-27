@@ -40,6 +40,10 @@ free_phrases = [
     "без модлоадер",
 ]
 
+[instructions]
+# "For RoSA": files for players who also use the RoSA Project Evolved overhaul.
+optional_phrases = ["for rosa"]
+
 [[layout]]
 id = "modloader-mirror"
 all_components = ["modloader-content"]

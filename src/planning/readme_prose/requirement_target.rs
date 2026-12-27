@@ -132,10 +132,24 @@ pub(super) fn is_trailing_requirement_noise(word: &str) -> bool
 }
 
 /// Extensions a requirement sentence can name as the thing to obtain
-/// (`gameconfig.xml`, `handling.meta`, a loader `.dll`).
-pub(super) const REQUIREMENT_FILE_EXTENSIONS: [&str; 12] = [
-    "xml", "meta", "ini", "dat", "ide", "ipl", "dll", "asi", "rpf", "img", "cfg", "txt",
-];
+/// (`gameconfig.xml`, a loader `.dll`), in any game.
+const REQUIREMENT_FILE_EXTENSIONS: [&str; 6] = ["xml", "ini", "dat", "dll", "cfg", "txt"];
+
+/// Whether a word with this lowercased extension names a file one can obtain:
+/// a general format, or an archive, data file or plugin a package declares.
+fn is_requirement_file_extension(extension: &str) -> bool
+{
+    let is_declared = [
+        crate::settings::archive_extensions(),
+        crate::settings::text_data_extensions(),
+        crate::settings::data_extensions(),
+    ]
+    .iter()
+    .any(|extensions| return extensions.iter().any(|known| return known == extension));
+    return REQUIREMENT_FILE_EXTENSIONS.contains(&extension)
+        || is_declared
+        || crate::constants::has_plugin_extension(&format!(".{extension}"));
+}
 
 pub(super) fn file_name_in_requirement_line(raw: &str) -> Option<String>
 {
@@ -153,7 +167,7 @@ pub(super) fn file_name_in_requirement_line(raw: &str) -> Option<String>
             continue;
         }
         let extension_lower = extension.to_ascii_lowercase();
-        if REQUIREMENT_FILE_EXTENSIONS.contains(&extension_lower.as_str())
+        if is_requirement_file_extension(&extension_lower)
         {
             return Some(cleaned.to_string());
         }

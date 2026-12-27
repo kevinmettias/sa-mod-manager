@@ -12,18 +12,13 @@ pub(crate) use self::mod_flags::{ModContentFlags, per_mod_flags};
 pub(crate) use self::indexing::{build_content_index, effective_install_roots, locate_source_for_target};
 pub(crate) use self::entry_groups::group_entries;
 pub(crate) use self::modloader::{
-    invoke_modloader_ini,
-    LoaderFolders, ModLoaderConflict, ModLoaderLogSummary, ModLoaderManagedProfileRender, ModLoaderPriorities,
-    is_mergeable_game_resource_file, modloader_active_profile, modloader_conflicts,
-    modloader_managed_parent, modloader_managed_profile_name, modloader_priority_limit,
-    parse_modloader_priorities_for, read_modloader_ini, read_modloader_log, read_modloader_priorities,
-    read_modloader_priorities_for_profile, render_modloader_managed_profile, set_folder_config_profile,
+    LoaderFolders, LoaderRules, ModLoaderConflict, ModLoaderLogSummary,
+    ModLoaderManagedProfileRender, ModLoaderPriorities, is_mergeable_game_resource_file, modloader_conflicts,
+    read_modloader_ini, read_modloader_log, read_modloader_priorities, read_modloader_priorities_for_profile,
     spread_priority,
 };
 #[cfg(test)]
-use self::modloader::MODLOADER_BUILTIN_DEFAULT_PRIORITY;
-#[cfg(test)]
-pub(crate) use self::modloader::{parse_modloader_log, parse_modloader_priorities, render_modloader_priority_ini};
+pub(crate) use self::modloader::{LoaderProfiles, parse_modloader_log};
 pub(crate) use self::viewer_sections::{SectionRows, ViewerRow, viewer_sections};
 
 /// One enabled mod resolved to what it will actually copy: where its files live

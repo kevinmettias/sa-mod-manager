@@ -6,7 +6,7 @@ use crate::capabilities::package_store::AdoptSpec;
 pub(super) struct BootstrapInventory
 {
     pub(super) bootstrap: Vec<String>,
-    pub(super) root_asis: Vec<String>,
+    pub(super) root_plugins: Vec<String>,
 }
 
 pub(super) fn bootstrap_and_root_asis(
@@ -34,7 +34,7 @@ pub(super) fn bootstrap_and_root_asis(
     let runtime_files: &[String] = spec
         .map(|spec| spec.runtime_files.as_slice())
         .unwrap_or(&[]);
-    let mut root_asis = Vec::new();
+    let mut root_plugins = Vec::new();
     if let Ok(entries) = fs::read_dir(game_root)
     {
         for entry in entries.filter_map(|entry| entry.ok())
@@ -44,12 +44,12 @@ pub(super) fn bootstrap_and_root_asis(
             if crate::parsing::component_rule_matches_role(&lower, "plugin")
                 && !runtime_files.contains(&lower)
             {
-                root_asis.push(name);
+                root_plugins.push(name);
             }
         }
     }
-    root_asis.sort();
-    return BootstrapInventory { bootstrap, root_asis };
+    root_plugins.sort();
+    return BootstrapInventory { bootstrap, root_plugins };
 }
 
 pub(super) fn count_files(root: &Path) -> usize

@@ -56,7 +56,7 @@ fn every_strategy_concern_operation_matches_its_plugin_operation_and_is_invoked(
 #[test]
 fn plugin_contract_covers_proposal_decision_and_merge_extensions()
 {
-    let ids: Vec<&str> = PluginOperation::ALL.iter().map(PluginOperation::id).collect();
+    let ids: Vec<&str> = PluginOperation::ALL.into_iter().map(PluginOperation::id).collect();
     assert!(
         ids.iter().any(|id| return id.starts_with("propose_")),
         "the plugin contract exposes no operation proposal hook: {ids:?}"

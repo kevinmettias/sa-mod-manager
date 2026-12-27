@@ -22,6 +22,7 @@ total_field = "stats.float[1]"
 id = "missions_los_santos"
 name = "Missions: Los Santos"
 counts_toward_game_percent = true
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
 item = [
     { id = "big-smoke", name = "Big Smoke", state = { field = "script.global[448]", at_least = 1 } },
     { id = "ryder", name = "Ryder", state = { field = "script.global[448]", at_least = 2 } },
@@ -56,6 +57,7 @@ item = [
 id = "missions_badlands"
 name = "Missions: The Badlands"
 counts_toward_game_percent = true
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
 item = [
     { id = "badlands", name = "Badlands", state = { field = "script.global[493]", at_least = 1 } },
     { id = "tanker-commander", name = "Tanker Commander", state = { field = "script.global[716]" } },
@@ -71,6 +73,7 @@ item = [
 id = "missions_san_fierro"
 name = "Missions: San Fierro"
 counts_toward_game_percent = true
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
 item = [
     { id = "wear-flowers-in-your-hair", name = "Wear Flowers in Your Hair", state = { field = "script.global[541]", at_least = 1 } },
     { id = "deconstruction", name = "Deconstruction", state = { field = "script.global[541]", at_least = 2 } },
@@ -103,6 +106,7 @@ item = [
 id = "missions_desert"
 name = "Missions: The Desert"
 counts_toward_game_percent = true
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
 item = [
     { id = "monster", name = "Monster", state = { field = "script.global[593]", at_least = 1 } },
     { id = "highjack", name = "Highjack", state = { field = "script.global[593]", at_least = 2 } },
@@ -119,6 +123,7 @@ item = [
 id = "missions_las_venturas"
 name = "Missions: Las Venturas"
 counts_toward_game_percent = true
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
 item = [
     { id = "fender-ketchup", name = "Fender Ketchup", state = { field = "script.global[597]", at_least = 1 } },
     { id = "explosive-situation", name = "Explosive Situation", state = { field = "script.global[597]", at_least = 2 } },
@@ -145,6 +150,7 @@ item = [
 id = "missions_return"
 name = "Missions: Return to Los Santos"
 counts_toward_game_percent = true
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
 item = [
     { id = "a-home-in-the-hills", name = "A Home in the Hills", state = { field = "script.global[626]", at_least = 1 } },
     { id = "vertical-bird", name = "Vertical Bird", state = { field = "script.global[626]", at_least = 2 } },
@@ -163,16 +169,19 @@ id = "races"
 name = "Races"
 counts_toward_game_percent = true
 state = { array = "script.global", first = 2300 }
+# The script counts the 25 races on the streets apart, for the prize for winning
+# them all; the two stadium events put their vehicles on the map instead.
+mark = { done = 1, undone = 0, with = [ { field = "script.global[2330]", add = 1 } ] }
 item = [
-    { id = "high-stakes-low-rider", name = "High Stakes, Low-Rider" },
+    { id = "high-stakes-low-rider", name = "High Stakes, Low-Rider", mark = { never = "this race is a mission of the story, which the save keeps in many other places" } },
     { id = "little-loop", name = "Little Loop" },
     { id = "backroad-wanderer", name = "Backroad Wanderer" },
     { id = "city-circuit", name = "City Circuit" },
     { id = "vinewood", name = "Vinewood" },
     { id = "freeway", name = "Freeway" },
     { id = "into-the-country", name = "Into the Country" },
-    { id = "wu-zi-mu", name = "Wu Zi Mu (Badlands A)" },
-    { id = "farewell-my-love", name = "Farewell, My Love... (Badlands B)" },
+    { id = "wu-zi-mu", name = "Wu Zi Mu (Badlands A)", mark = { never = "this race is a mission of the story, which the save keeps in many other places" } },
+    { id = "farewell-my-love", name = "Farewell, My Love... (Badlands B)", mark = { never = "this race is a mission of the story, which the save keeps in many other places" } },
     { id = "dirtbike-danger", name = "Dirtbike Danger" },
     { id = "bandito-county", name = "Bandito County" },
     { id = "go-go-karting", name = "Go-Go Karting" },
@@ -189,8 +198,8 @@ item = [
     { id = "chopper-checkpoint", name = "Chopper Checkpoint" },
     { id = "whirly-bird-waypoint", name = "Whirly Bird Waypoint" },
     { id = "heli-hell", name = "Heli Hell" },
-    { id = "8-track", name = "8-Track" },
-    { id = "dirt-track", name = "Dirt Track" },
+    { id = "8-track", name = "8-Track", mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 42 }, field = "cars_to_generate", done = 65535, undone = 0 }, { array = "car_generator", where = { field = "index", equals = 43 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
+    { id = "dirt-track", name = "Dirt Track", mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 44 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
 ]
 
 # The pilot school's point belongs to the mission Learning to Fly.
@@ -198,8 +207,9 @@ item = [
 id = "schools"
 name = "Schools"
 counts_toward_game_percent = true
+mark = { done = 1, undone = 0 }
 item = [
-    { id = "driving-school", name = "Driving school (Back to School)", state = { field = "script.global[86]" } },
+    { id = "driving-school", name = "Driving school (Back to School)", state = { field = "script.global[86]" }, mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 150 }, field = "cars_to_generate", done = 65535, undone = 0 }, { array = "car_generator", where = { field = "index", equals = 151 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
     { id = "boat-school", name = "Boat school", state = { field = "script.global[1969]" } },
     { id = "bike-school", name = "Bike school", state = { field = "script.global[2201]" } },
 ]
@@ -208,19 +218,25 @@ item = [
 id = "vehicle_jobs"
 name = "Vehicle jobs"
 counts_toward_game_percent = true
+# With the point comes the reward: nitro for taxis, the most health, a fireproof
+# player, 50 more armor, money from prostitutes. The most health the player had
+# before is not in the save, so taking the point back leaves it. Two of the flags
+# are at 2 once the help text about the reward was shown.
+mark = { done = 1, undone = 0 }
 item = [
-    { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" } },
-    { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" } },
-    { id = "firefighter", name = "Firefighter (level 12)", state = { field = "script.global[1489]" } },
-    { id = "vigilante", name = "Vigilante (level 12)", state = { field = "script.global[1488]" } },
+    { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" }, mark = { done = 1, undone = 0, with = [ { field = "header.taxis_have_nitro", done = true, undone = false } ] } },
+    { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" }, mark = { done = 2, undone = 0, with = [ { field = "stats.float[24]", done = 1000.0 }, { field = "player_info.max_health", done = 176 } ] } },
+    { id = "firefighter", name = "Firefighter (level 12)", state = { field = "script.global[1489]" }, mark = { done = 2, undone = 0, with = [ { field = "player_info.fireproof", done = true, undone = false } ] } },
+    { id = "vigilante", name = "Vigilante (level 12)", state = { field = "script.global[1488]" }, mark = { done = 1, undone = 0, with = [ { field = "player_info.max_armor", done = 150, undone = 100 } ] } },
     { id = "freight-train", name = "Freight train (level 2)", state = { field = "script.global[8239]" } },
-    { id = "pimping", name = "Pimping (level 10)", state = { field = "script.global[1991]" } },
+    { id = "pimping", name = "Pimping (level 10)", state = { field = "script.global[1991]" }, mark = { done = 1, undone = 0, with = [ { field = "header.prostitutes_pay", done = true, undone = false } ] } },
 ]
 
 [[category]]
 id = "assets"
 name = "Assets"
 counts_toward_game_percent = true
+mark = { never = "the game also puts a daily income on the map then, which only its own script can create" }
 item = [
     { id = "trucking", name = "Trucking (8 deliveries)", state = { field = "script.global[1492]" } },
     { id = "quarry", name = "Quarry (7 missions)", state = { field = "script.global[1493]" } },
@@ -234,8 +250,9 @@ item = [
 id = "challenges"
 name = "Stadium events and challenges"
 counts_toward_game_percent = true
+mark = { done = 1, undone = 0 }
 item = [
-    { id = "bloodring", name = "Blood Ring", state = { field = "script.global[1941]" } },
+    { id = "bloodring", name = "Blood Ring", state = { field = "script.global[1941]" }, mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 152 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
     { id = "kickstart", name = "Kickstart", state = { field = "script.global[90]" } },
     { id = "chiliad-challenge", name = "Chiliad Challenge", state = { field = "script.global[1801]" } },
     { id = "bmx-challenge", name = "BMX challenge", state = { field = "script.global[2795]" } },
@@ -246,10 +263,12 @@ item = [
 id = "gyms"
 name = "Gym fighting styles"
 counts_toward_game_percent = true
+# The script teaches the style only with the point, so the style comes with it.
+mark = { done = 1, undone = 0 }
 item = [
-    { id = "gym-los-santos", name = "Los Santos gym move", state = { field = "script.global[8153]" } },
-    { id = "gym-san-fierro", name = "San Fierro gym move", state = { field = "script.global[8154]" } },
-    { id = "gym-las-venturas", name = "Las Venturas gym move", state = { field = "script.global[8158]" } },
+    { id = "gym-los-santos", name = "Los Santos gym move", state = { field = "script.global[8153]" }, mark = { done = 1, undone = 0, with = [ { field = "player[0].fighting_style", done = 5 } ] } },
+    { id = "gym-san-fierro", name = "San Fierro gym move", state = { field = "script.global[8154]" }, mark = { done = 1, undone = 0, with = [ { field = "player[0].fighting_style", done = 6 } ] } },
+    { id = "gym-las-venturas", name = "Las Venturas gym move", state = { field = "script.global[8158]" }, mark = { done = 1, undone = 0, with = [ { field = "player[0].fighting_style", done = 7 } ] } },
 ]
 
 # One global counts the rounds won: three for each weapon, in this order.
@@ -258,10 +277,10 @@ id = "shooting_range"
 name = "Shooting range"
 counts_toward_game_percent = true
 item = [
-    { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 } },
-    { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 } },
-    { id = "shotgun", name = "Shotgun", state = { field = "script.global[1861]", at_least = 9 } },
-    { id = "ak-47", name = "AK-47", state = { field = "script.global[1861]", at_least = 12 } },
+    { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 }, mark = { done = 3, undone = 2, with = [ { field = "stats.int[54]", done = 3, undone = 2 } ] } },
+    { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 }, mark = { done = 6, undone = 5, with = [ { field = "stats.int[54]", done = 6, undone = 5 } ] } },
+    { id = "shotgun", name = "Shotgun", state = { field = "script.global[1861]", at_least = 9 }, mark = { done = 9, undone = 8, with = [ { field = "stats.int[54]", done = 9, undone = 8 } ] } },
+    { id = "ak-47", name = "AK-47", state = { field = "script.global[1861]", at_least = 12 }, mark = { done = 12, undone = 11, with = [ { field = "stats.int[54]", done = 12, undone = 11 } ] } },
 ]
 
 # Finishing a list puts its reward vehicle's model into the import board.
@@ -269,6 +288,7 @@ item = [
 id = "export_lists"
 name = "Import/Export"
 counts_toward_game_percent = true
+mark = { never = "a list is finished by ten delivered cars, each of which has a place on the board, and no edit can say which cars those were" }
 item = [
     { id = "list-1", name = "First export list (10 vehicles)", state = { field = "script.global[1093]", equals = 555 } },
     { id = "list-2", name = "Second export list (10 vehicles)", state = { field = "script.global[1105]", equals = 451 } },
@@ -282,6 +302,7 @@ id = "properties"
 name = "Properties"
 counts_toward_game_percent = true
 state = { handles = "script.global", first = 1685, into = "pickup", generation = "index", removed = { field = "type", equals = 0 } }
+mark = { never = "buying a property opens its door and garage and changes the map, which only the game's own script does" }
 item = [
     { id = "wang-cars-showroom", name = "Wang Cars showroom" },
     { id = "zeros-rc-shop", name = "Zero's RC shop" },
@@ -321,6 +342,7 @@ item = [
 id = "collection_awards"
 name = "Collection awards"
 counts_toward_game_percent = true
+mark = { never = "the game gives this point itself as soon as the collection is complete" }
 item = [
     { id = "all-tags", name = "All 100 gang tags", state = { field = "script.global[1519]" } },
     { id = "all-snapshots", name = "All 50 snapshots", state = { field = "script.global[1518]" } },
@@ -339,6 +361,7 @@ id = "tags"
 name = "Gang tags"
 # The game counts a tag as sprayed when its paint is above 228 of 255.
 state = { array = "tags", at_least = 229 }
+mark = { done = 255, undone = 0 }
 item = [
     { id = "tag-000", name = "Pershing Square (tag 0)" },
     { id = "tag-001", name = "Commerce (tag 1)" },
@@ -449,6 +472,7 @@ item = [
 id = "snapshots"
 name = "Snapshots"
 state = { handles = "script.global", first = 2932, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[111]" }
+mark = { done = 0, undone = 20, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
 item = [
     { id = "snapshot-00", name = "Missionary Hill (snapshot 0)" },
     { id = "snapshot-01", name = "Avispa Country Club (snapshot 1)" },
@@ -506,6 +530,7 @@ item = [
 id = "horseshoes"
 name = "Horseshoes"
 state = { handles = "script.global", first = 2882, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[121]" }
+mark = { done = 0, undone = 3, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
 item = [
     { id = "horseshoe-00", name = "Prickle Pine (horseshoe 0)" },
     { id = "horseshoe-01", name = "The Camel's Toe (horseshoe 1)" },
@@ -563,6 +588,7 @@ item = [
 id = "oysters"
 name = "Oysters"
 state = { handles = "script.global", first = 2982, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[123]" }
+mark = { done = 0, undone = 3, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
 item = [
     { id = "oyster-00", name = "Verdant Bluffs (oyster 0)" },
     { id = "oyster-01", name = "Ocean Docks (oyster 1)" },
@@ -619,7 +645,8 @@ item = [
 [[category]]
 id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
-state = { array = "stunt_jump", field = "completed" }
+state = { array = "stunt_jump", field = "completed", verify_count = "stats.int[25]" }
+mark = { done = true, undone = false }
 item = [
     { id = "stunt_jump-00", name = "El Corona (stunt jump 0)" },
     { id = "stunt_jump-01", name = "Idlewood (stunt jump 1)" },
@@ -698,11 +725,25 @@ item = [
 [[category]]
 id = "territories"
 name = "Gang territories"
+# A won war gives the enemy's strength to Grove Street and repaints the district
+# on the map. The strongest districts have a strength of 40, and the colors are the
+# ones the game computes for it. A district that is not held goes to the gang that
+# has it in a new game; those that are Grove Street's from the start go to the Ballas.
+mark = { with = [
+    { sibling = "gang_1", done = 40, undone = 0 },
+    { sibling = "gang_0", done = 0, undone = 40 },
+    { sibling = "gang_2", done = 0, undone = 0 },
+    { sibling = "color_r", done = 70, undone = 200 },
+    { sibling = "color_g", done = 200, undone = 0 },
+    { sibling = "color_b", done = 0, undone = 200 },
+    { sibling = "color_a", done = 120, undone = 120 },
+    { field = "stats.int[116]", add = 1 },
+] }
 item = [
-    { id = "ebe1", name = "East Beach (EBE1)", state = { field = "zone.pop[166].gang_1", exceeds = ["zone.pop[166].gang_0", "zone.pop[166].gang_2"] } },
-    { id = "ebe2a", name = "East Beach (EBE2A)", state = { field = "zone.pop[154].gang_1", exceeds = ["zone.pop[154].gang_0", "zone.pop[154].gang_2"] } },
-    { id = "ebe2b", name = "East Beach (EBE2B)", state = { field = "zone.pop[155].gang_1", exceeds = ["zone.pop[155].gang_0", "zone.pop[155].gang_2"] } },
-    { id = "ebe3c", name = "East Beach (EBE3C)", state = { field = "zone.pop[153].gang_1", exceeds = ["zone.pop[153].gang_0", "zone.pop[153].gang_2"] } },
+    { id = "ebe1", name = "East Beach (EBE1)", state = { field = "zone.pop[166].gang_1", exceeds = ["zone.pop[166].gang_0", "zone.pop[166].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "ebe2a", name = "East Beach (EBE2A)", state = { field = "zone.pop[154].gang_1", exceeds = ["zone.pop[154].gang_0", "zone.pop[154].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "ebe2b", name = "East Beach (EBE2B)", state = { field = "zone.pop[155].gang_1", exceeds = ["zone.pop[155].gang_0", "zone.pop[155].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "ebe3c", name = "East Beach (EBE3C)", state = { field = "zone.pop[153].gang_1", exceeds = ["zone.pop[153].gang_0", "zone.pop[153].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
     { id = "els1a", name = "East Los Santos (ELS1A)", state = { field = "zone.pop[161].gang_1", exceeds = ["zone.pop[161].gang_0", "zone.pop[161].gang_2"] } },
     { id = "els1b", name = "East Los Santos (ELS1B)", state = { field = "zone.pop[162].gang_1", exceeds = ["zone.pop[162].gang_0", "zone.pop[162].gang_2"] } },
     { id = "els2", name = "East Los Santos (ELS2)", state = { field = "zone.pop[163].gang_1", exceeds = ["zone.pop[163].gang_0", "zone.pop[163].gang_2"] } },
@@ -724,15 +765,15 @@ item = [
     { id = "jef2", name = "Jefferson (JEF2)", state = { field = "zone.pop[142].gang_1", exceeds = ["zone.pop[142].gang_0", "zone.pop[142].gang_2"] } },
     { id = "jef3b", name = "Jefferson (JEF3B)", state = { field = "zone.pop[158].gang_1", exceeds = ["zone.pop[158].gang_0", "zone.pop[158].gang_2"] } },
     { id = "jef3c", name = "Jefferson (JEF3C)", state = { field = "zone.pop[141].gang_1", exceeds = ["zone.pop[141].gang_0", "zone.pop[141].gang_2"] } },
-    { id = "chc1a", name = "Las Colinas (CHC1A)", state = { field = "zone.pop[145].gang_1", exceeds = ["zone.pop[145].gang_0", "zone.pop[145].gang_2"] } },
-    { id = "chc1b", name = "Las Colinas (CHC1B)", state = { field = "zone.pop[146].gang_1", exceeds = ["zone.pop[146].gang_0", "zone.pop[146].gang_2"] } },
-    { id = "chc2a", name = "Las Colinas (CHC2A)", state = { field = "zone.pop[148].gang_1", exceeds = ["zone.pop[148].gang_0", "zone.pop[148].gang_2"] } },
-    { id = "chc2b", name = "Las Colinas (CHC2B)", state = { field = "zone.pop[147].gang_1", exceeds = ["zone.pop[147].gang_0", "zone.pop[147].gang_2"] } },
-    { id = "chc3", name = "Las Colinas (CHC3)", state = { field = "zone.pop[169].gang_1", exceeds = ["zone.pop[169].gang_0", "zone.pop[169].gang_2"] } },
-    { id = "chc4a", name = "Las Colinas (CHC4A)", state = { field = "zone.pop[167].gang_1", exceeds = ["zone.pop[167].gang_0", "zone.pop[167].gang_2"] } },
-    { id = "chc4b", name = "Las Colinas (CHC4B)", state = { field = "zone.pop[168].gang_1", exceeds = ["zone.pop[168].gang_0", "zone.pop[168].gang_2"] } },
-    { id = "lfl1a", name = "Los Flores (LFL1A)", state = { field = "zone.pop[164].gang_1", exceeds = ["zone.pop[164].gang_0", "zone.pop[164].gang_2"] } },
-    { id = "lfl1b", name = "Los Flores (LFL1B)", state = { field = "zone.pop[165].gang_1", exceeds = ["zone.pop[165].gang_0", "zone.pop[165].gang_2"] } },
+    { id = "chc1a", name = "Las Colinas (CHC1A)", state = { field = "zone.pop[145].gang_1", exceeds = ["zone.pop[145].gang_0", "zone.pop[145].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "chc1b", name = "Las Colinas (CHC1B)", state = { field = "zone.pop[146].gang_1", exceeds = ["zone.pop[146].gang_0", "zone.pop[146].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "chc2a", name = "Las Colinas (CHC2A)", state = { field = "zone.pop[148].gang_1", exceeds = ["zone.pop[148].gang_0", "zone.pop[148].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "chc2b", name = "Las Colinas (CHC2B)", state = { field = "zone.pop[147].gang_1", exceeds = ["zone.pop[147].gang_0", "zone.pop[147].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "chc3", name = "Las Colinas (CHC3)", state = { field = "zone.pop[169].gang_1", exceeds = ["zone.pop[169].gang_0", "zone.pop[169].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "chc4a", name = "Las Colinas (CHC4A)", state = { field = "zone.pop[167].gang_1", exceeds = ["zone.pop[167].gang_0", "zone.pop[167].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "chc4b", name = "Las Colinas (CHC4B)", state = { field = "zone.pop[168].gang_1", exceeds = ["zone.pop[168].gang_0", "zone.pop[168].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "lfl1a", name = "Los Flores (LFL1A)", state = { field = "zone.pop[164].gang_1", exceeds = ["zone.pop[164].gang_0", "zone.pop[164].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
+    { id = "lfl1b", name = "Los Flores (LFL1B)", state = { field = "zone.pop[165].gang_1", exceeds = ["zone.pop[165].gang_0", "zone.pop[165].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
     { id = "pls", name = "Playa del Seville (PLS)", state = { field = "zone.pop[369].gang_1", exceeds = ["zone.pop[369].gang_0", "zone.pop[369].gang_2"] } },
     { id = "smb1", name = "Santa Maria Beach (SMB1)", state = { field = "zone.pop[202].gang_1", exceeds = ["zone.pop[202].gang_0", "zone.pop[202].gang_2"] } },
     { id = "smb2", name = "Santa Maria Beach (SMB2)", state = { field = "zone.pop[203].gang_1", exceeds = ["zone.pop[203].gang_0", "zone.pop[203].gang_2"] } },
@@ -755,15 +796,67 @@ item = [
 ]
 
 # The girlfriends give no point. The game keeps the progress with each as a
-# statistic from 0 to 100.
+# statistic from 0 to 100, which its script writes from a number of its own.
 [[category]]
 id = "girlfriends"
 name = "Not counted by the game: girlfriends at 100%"
 item = [
-    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", at_least = 100 } },
-    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", at_least = 100 } },
-    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", at_least = 100 } },
-    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", at_least = 100 } },
-    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", at_least = 100 } },
-    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", at_least = 100 } },
+    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 0, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[359]", done = 100, undone = 99 } ] } },
+    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 1, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[360]", done = 100, undone = 99 } ] } },
+    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 2, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[361]", done = 100, undone = 99 } ] } },
+    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 3, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[362]", done = 100, undone = 99 } ] } },
+    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 4, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[363]", done = 100, undone = 99 } ] } },
+    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 5, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[364]", done = 100, undone = 99 } ] } },
+]
+
+# The medals of the four schools give no point either. The script keeps the best
+# score of each test, and 100 is gold. The boat school keeps a flag for each medal
+# of a test, bronze, silver and gold.
+[[category]]
+id = "school_gold_medals"
+name = "Not counted by the game: gold medals of the schools"
+mark = { done = 100, undone = 99 }
+item = [
+    { id = "driving-school-01", name = "Driving school: The 360", state = { field = "script.global[107]", at_least = 100 } },
+    { id = "driving-school-02", name = "Driving school: The 180", state = { field = "script.global[105]", at_least = 100 } },
+    { id = "driving-school-03", name = "Driving school: Whip and Terminate", state = { field = "script.global[98]", at_least = 100 } },
+    { id = "driving-school-04", name = "Driving school: Pop and Control", state = { field = "script.global[96]", at_least = 100 } },
+    { id = "driving-school-05", name = "Driving school: Burn and Lap", state = { field = "script.global[94]", at_least = 100 } },
+    { id = "driving-school-06", name = "Driving school: Cone Coil", state = { field = "script.global[103]", at_least = 100 } },
+    { id = "driving-school-07", name = "Driving school: The '90'", state = { field = "script.global[91]", at_least = 100 } },
+    { id = "driving-school-08", name = "Driving school: Wheelie Weave", state = { field = "script.global[101]", at_least = 100 } },
+    { id = "driving-school-09", name = "Driving school: Spin and Go", state = { field = "script.global[92]", at_least = 100 } },
+    { id = "driving-school-10", name = "Driving school: P. I. T. Maneuver", state = { field = "script.global[102]", at_least = 100 } },
+    { id = "driving-school-11", name = "Driving school: Alley Oop", state = { field = "script.global[100]", at_least = 100 } },
+    { id = "driving-school-12", name = "Driving school: City Slicking", state = { field = "script.global[97]", at_least = 100 } },
+    { id = "pilot-school-01", name = "Pilot school: Takeoff", state = { field = "script.global[1942]", at_least = 100 } },
+    { id = "pilot-school-02", name = "Pilot school: Land Plane", state = { field = "script.global[1943]", at_least = 100 } },
+    { id = "pilot-school-03", name = "Pilot school: Circle Airstrip", state = { field = "script.global[1944]", at_least = 100 } },
+    { id = "pilot-school-04", name = "Pilot school: Circle Airstrip and Land", state = { field = "script.global[1945]", at_least = 100 } },
+    { id = "pilot-school-05", name = "Pilot school: Helicopter Takeoff", state = { field = "script.global[1946]", at_least = 100 } },
+    { id = "pilot-school-06", name = "Pilot school: Land Helicopter", state = { field = "script.global[1947]", at_least = 100 } },
+    { id = "pilot-school-07", name = "Pilot school: Destroy Targets", state = { field = "script.global[1948]", at_least = 100 } },
+    { id = "pilot-school-08", name = "Pilot school: Loop-the-Loop", state = { field = "script.global[1949]", at_least = 100 } },
+    { id = "pilot-school-09", name = "Pilot school: Barrel Roll", state = { field = "script.global[1950]", at_least = 100 } },
+    { id = "pilot-school-10", name = "Pilot school: Parachute onto Target", state = { field = "script.global[1951]", at_least = 100 } },
+    { id = "bike-school-01", name = "Bike school: The 360", state = { field = "script.global[2166]", at_least = 100 } },
+    { id = "bike-school-02", name = "Bike school: The 180", state = { field = "script.global[2167]", at_least = 100 } },
+    { id = "bike-school-03", name = "Bike school: The Wheelie", state = { field = "script.global[2164]", at_least = 100 } },
+    { id = "bike-school-04", name = "Bike school: Jump & Stop", state = { field = "script.global[2168]", at_least = 100 } },
+    { id = "bike-school-05", name = "Bike school: The Stoppie", state = { field = "script.global[2165]", at_least = 100 } },
+    { id = "bike-school-06", name = "Bike school: Jump & Stoppie", state = { field = "script.global[2169]", at_least = 100 } },
+    { id = "boat-school-01", name = "Boat school: Basic Seamanship", state = { field = "script.global[1972]" }, mark = { done = 1, undone = 0, with = [ { field = "script.global[1970]", done = 1 }, { field = "script.global[1971]", done = 1 } ] } },
+    { id = "boat-school-02", name = "Boat school: Plot a Course", state = { field = "script.global[1975]" }, mark = { done = 1, undone = 0, with = [ { field = "script.global[1973]", done = 1 }, { field = "script.global[1974]", done = 1 } ] } },
+    { id = "boat-school-03", name = "Boat school: Fresh Slalom", state = { field = "script.global[1978]" }, mark = { done = 1, undone = 0, with = [ { field = "script.global[1976]", done = 1 }, { field = "script.global[1977]", done = 1 } ] } },
+    { id = "boat-school-04", name = "Boat school: Flying Fish", state = { field = "script.global[1981]" }, mark = { done = 1, undone = 0, with = [ { field = "script.global[1979]", done = 1 }, { field = "script.global[1980]", done = 1 } ] } },
+    { id = "boat-school-05", name = "Boat school: Land, Sea and Air", state = { field = "script.global[1984]" }, mark = { done = 1, undone = 0, with = [ { field = "script.global[1982]", done = 1 }, { field = "script.global[1983]", done = 1 } ] } },
+]
+
+# Two triathlons are run, and the script notes only that one of them was won.
+[[category]]
+id = "triathlon"
+name = "Not counted by the game: triathlon"
+mark = { done = 1, undone = 0 }
+item = [
+    { id = "beat-the-cock", name = "Beat the Cock! (either triathlon)", state = { field = "script.global[1806]" } },
 ]

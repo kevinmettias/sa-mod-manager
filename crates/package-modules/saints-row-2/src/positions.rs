@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 /// What one position codec reads.
 #[derive(Clone, Copy)]
-enum Places
+pub(crate) enum Places
 {
     /// Collectibles: the entries of one placement file.
     Placed(&'static PlacementFile),
@@ -25,6 +25,12 @@ enum Places
 
 impl Places
 {
+    /// Where everything of the checklist stands that has a place of its own.
+    pub(crate) fn of_all_items() -> impl Iterator<Item = Self>
+    {
+        return PLACEMENT_FILES.iter().map(Self::Placed).chain(START_PLACES.iter().map(Self::Started));
+    }
+
     fn of(codec_id: &str) -> Self
     {
         if let Some(source) = PLACEMENT_FILES.iter().find(|source| return source.codec_id == codec_id)
@@ -48,7 +54,7 @@ impl Places
         refuse(format!("codec `{codec_id}` knows no places; the known ones are {}", known.join(", ")));
     }
 
-    fn files(self) -> Vec<&'static str>
+    pub(crate) fn files(self) -> Vec<&'static str>
     {
         return match self
         {
@@ -61,7 +67,7 @@ impl Places
         };
     }
 
-    fn read(self) -> Vec<Navpoint>
+    pub(crate) fn read(self) -> Vec<Navpoint>
     {
         return match self
         {

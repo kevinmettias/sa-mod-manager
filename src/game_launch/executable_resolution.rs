@@ -136,50 +136,6 @@ fn game_executable_path_for_variant_impl(
             )));
         }
     }
-    if let Some(external) = context.external_install()
-        && context.launch_strategy() == Some(crate::game::LaunchStrategy::Exe)
-    {
-        let selected: Vec<&crate::game::ExternalVariant> = match variant
-        {
-            Some(id) =>
-            {
-                let matched: Vec<&crate::game::ExternalVariant> = external
-                    .variants
-                    .iter()
-                    .filter(|candidate| candidate.id == id)
-                    .collect();
-                if matched.is_empty()
-                {
-                    let available: Vec<&str> = external
-                        .variants
-                        .iter()
-                        .map(|candidate| candidate.id.as_str())
-                        .collect();
-                    return Err(AppError::Usage(format!(
-                        "variant `{id}` is not available for {} (known: {})",
-                        external.game,
-                        available.join(", ")
-                    )));
-                }
-                matched
-            }
-            None => external.variants.iter().collect(),
-        };
-        for candidate in &selected
-        {
-            if let Some(path) = first_executable_named(&external.root, &candidate.executables)
-            {
-                return Ok(Some(path));
-            }
-        }
-        if let Some(id) = variant
-        {
-            return Err(AppError::Usage(format!(
-                "variant `{id}` has no executable under {}",
-                external.root.display()
-            )));
-        }
-    }
     return Ok(None);
 }
 

@@ -123,10 +123,11 @@ fn project_local_crates_do_not_depend_on_the_application()
 
 /// Workspace crates the core may depend on unconditionally: generic engines and
 /// primitives that name no game, tool or official codec.
-const GENERIC_WORKSPACE_DEPENDENCIES: [&str; 4] = [
+const GENERIC_WORKSPACE_DEPENDENCIES: [&str; 5] = [
     "sa-mod-manager-content-identity",
     "sa-mod-manager-file-system",
     "sa-mod-manager-record-log",
+    "sa-mod-manager-plugin-contract",
     "sa-mod-manager-plugin-host",
 ];
 
@@ -465,6 +466,13 @@ const CAPABILITY_FORBIDDEN_TOKENS: [&str; 11] = [
     "volition",
 ];
 
+/// Names of one game's loaders, which only package data and plugins hold.
+const CAPABILITY_LOADER_TOKENS: [&str; 3] = ["cleo", "modloader", "mod loader"];
+
+/// Files that still spell one: a field or value of a published package file,
+/// or an example of what a package may write there.
+const FILES_WITH_LOADER_TOKENS: [&str; 3] = ["adopt.rs", "compatibility.rs", "placement.rs"];
+
 /// Lowercase text with every run of punctuation or whitespace folded to one
 /// space and padded at both ends, so whole-word tokens can be matched.
 fn package_adapter_id(directory: &Path) -> Option<String>
@@ -529,6 +537,30 @@ fn capability_engines_name_no_game_and_reach_codecs_only_through_the_registry()
                     index.saturating_add(1)
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn capability_engines_leave_loader_names_to_packages()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("capabilities");
+    for file in rust_files(&root)
+    {
+        let path = file.to_string_lossy().replace('\\', "/");
+        let is_listed = FILES_WITH_LOADER_TOKENS.iter().any(|name| path.ends_with(&format!("/package_store/{name}")));
+        if is_listed || path.contains("/tests/") || path.ends_with("/tests.rs")
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&file).expect("read capability source");
+        let normalized = normalized_words(&text);
+        for token in CAPABILITY_LOADER_TOKENS
+        {
+            assert!(
+                !normalized.contains(&format!(" {token} ")),
+                "{path} names `{token}`; a loader's name belongs in its game's package"
+            );
         }
     }
 }
@@ -777,7 +809,7 @@ fn bundled_package_plugins_use_checked_in_wasm_modules()
     package_dirs.sort();
     for directory in &package_dirs
     {
-        for (manifest_name, section_name) in [("plugins.toml", "plugin"), ("codecs.toml", "builtin")]
+        for (manifest_name, section_name) in [("plugins.toml", "plugin"), ("codecs.toml", "builtin"), ("codecs.toml", "codec")]
         {
             let manifest_path = directory.join(manifest_name);
             if !manifest_path.is_file()
@@ -831,10 +863,11 @@ fn bundled_package_plugins_use_checked_in_wasm_modules()
                 else
                 {
                     let capabilities = table
-                        .get("capabilities")
+                        .get("operations")
+                        .or_else(|| return table.get("capabilities"))
                         .and_then(toml::Value::as_array)
-                        .expect("builtin codec entry has capabilities");
-                    assert!(!capabilities.is_empty(), "codec entry in {} has no capabilities", manifest_path.display());
+                        .expect("codec entry has operations");
+                    assert!(!capabilities.is_empty(), "codec entry in {} has no operations", manifest_path.display());
                 }
             }
         }
@@ -889,14 +922,14 @@ fn strategy_selection_types_stay_package_extensible()
 fn every_plugin_operation_is_dispatched_by_production_source()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let contract = fs::read_to_string(root.join("src/capabilities/plugin_operations.rs"))
+    let contract = fs::read_to_string(root.join("crates/sa-mod-manager-plugin-contract/src/operations.rs"))
         .expect("read plugin operation vocabulary");
     let mut variants = Vec::new();
     let mut in_enum = false;
     for line in contract.lines()
     {
         let trimmed = line.trim();
-        if trimmed.starts_with("pub(crate) enum PluginOperation")
+        if trimmed.starts_with("pub enum PluginOperation")
         {
             in_enum = true;
             continue;
@@ -1087,7 +1120,7 @@ fn an_operation_that_changes_files_works_from_one_package_set()
 /// Files that load the packages for themselves: the shared snapshot, commands
 /// that report on the packages, and the settings, which the snapshot needs.
 const PACKAGE_LOADERS: [&str; 7] = [
-    "src/capabilities/package_store.rs",
+    "src/capabilities/package_store/package_set.rs",
     "src/capabilities/package_store/snapshot.rs",
     "src/capabilities/raw_view.rs",
     "src/cli/games.rs",
@@ -1285,4 +1318,44 @@ fn critical_resolution_entry_points_keep_ambiguity_guards()
             );
         }
     }
+}
+
+/// The guide is what somebody without this source code writes a package from,
+/// so what it leaves out does not exist for them.
+#[test]
+fn the_package_guide_names_everything_a_package_can_use()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |file: &str| return fs::read_to_string(root.join(file)).unwrap_or_else(|err| panic!("read {file}: {err}"));
+    let guide = read("docs/package-authors.md");
+    let operations = read("crates/sa-mod-manager-plugin-contract/src/operations.rs");
+    let host_calls = read("crates/sa-mod-manager-plugin-contract/src/lib.rs");
+    let capability_files = read("src/capabilities/package_store/capability_files.rs");
+    let mut missing: Vec<String> = Vec::new();
+    let mut names = 0usize;
+    let quoted = |line: &str| -> Vec<String> {
+        return line.split('"').skip(1).step_by(2).map(str::to_string).collect();
+    };
+    let operation_ids = operations.lines().filter(|line| return line.contains("=> \"")).flat_map(quoted);
+    let call_names = host_calls
+        .split_once("pub mod host_files")
+        .map_or("", |(_, rest)| return rest)
+        .lines()
+        .filter(|line| return line.trim_start().starts_with("pub const") && line.contains(": &str"))
+        .filter(|line| return !line.contains("const MODULE:"))
+        .flat_map(quoted);
+    let files = capability_files
+        .lines()
+        .filter(|line| return line.trim_start().starts_with("(\""))
+        .filter_map(|line| return quoted(line).into_iter().nth(1));
+    for name in operation_ids.chain(call_names).chain(files)
+    {
+        names = names.saturating_add(1);
+        if !guide.contains(&format!("`{name}`"))
+        {
+            missing.push(name);
+        }
+    }
+    assert!(names > 80, "the lists were not found: {names} names");
+    assert!(missing.is_empty(), "docs/package-authors.md does not name: {missing:?}");
 }

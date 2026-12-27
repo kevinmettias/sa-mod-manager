@@ -26,7 +26,7 @@ use self::command_line_overrides::{CLI_CONFIG_PATH, CLI_SEVEN_ZIP};
 pub(crate) use self::command_line_overrides::{
     set_cli_game_root, set_cli_variant, selected_variant, set_cli_launcher, selected_launcher,
     set_cli_config_path, set_cli_seven_zip, set_cli_mod_roots, default_game_root, default_mod_roots,
-    default_game_root_source, configured_seven_zip, configured_package_roots,
+    default_game_root_source, configured_seven_zip,
 };
 use self::game_root_detection::resolved_default_game_root;
 pub(crate) use self::import_options::{
@@ -45,10 +45,11 @@ pub(crate) use self::save_and_backup_policy::{
 };
 pub(crate) use self::detection_rules::{
     archive_extensions, content_category_rule, content_category_rules, context_rules, copy_only_extensions,
-    component_rules, configured_compat_rules, configured_dependency_catalog,
+    component_rules, configured_compat_rules, configured_dependency_catalog, data_extensions,
+    declared_acronym, executable_extensions,
     extra_infrastructure_checks, linkable_extensions, package_shape_content_extensions,
     package_shape_rule, package_shape_rules, loader_state_folders, streamed_asset_extensions,
-    vortex_game_aliases,
+    text_data_extensions, vortex_game_aliases,
 };
 use self::detection_rules::{component_rule_from_file, context_rule_from_file};
 pub(crate) use self::config_file::{manager_config_directory, config_file_path, update_user_config};
@@ -59,7 +60,6 @@ use self::config_schema::{
 };
 pub(crate) use self::example_config::write_example_config;
 use self::environment_overrides::{EnvironmentOverrides, environment_overrides, environment_variable_nonempty};
-pub(crate) use self::environment_overrides::environment_package_roots;
 use self::startup_warnings::{
     warn_if_configured_game_root_invalid, warn_if_configured_mod_roots_missing,
     warn_if_configured_seven_zip_missing,
@@ -67,6 +67,7 @@ use self::startup_warnings::{
 use self::resolution::resolve_settings;
 pub(crate) use self::config_summary::config_summary;
 
+use crate::capabilities::package_store::use_configured_package_roots;
 use std::sync::OnceLock;
 
 /// User-overridable settings, resolved once per process from (in precedence
@@ -162,14 +163,6 @@ struct UpdateCheckDefaults
 // scope: allow: settings load once at startup and are immutable afterwards; the OnceLock holds the process's one copy
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 
-/// Whether settings have been initialized. Callers reachable from settings
-/// initialization (startup warnings) use this to avoid re-entering the
-/// `OnceLock` through `settings()`.
-pub(crate) fn settings_initialized() -> bool
-{
-    return SETTINGS.get().is_some();
-}
-
 /// Resolve settings now, so later package lookups (such as `--install` selector
 /// resolution) see configured package roots. Must not be called from settings
 /// initialization itself.
@@ -217,7 +210,9 @@ fn settings() -> &'static Settings
             .or_else(|| env.seven_zip.clone())
             .or_else(|| file.seven_zip.as_deref().map(PathBuf::from));
         warn_if_configured_seven_zip_missing(explicit_seven_zip.as_deref());
-        resolve_settings(file, env)
+        let resolved = resolve_settings(file, env);
+        use_configured_package_roots(&resolved.package_roots);
+        return resolved;
     });
 }
 

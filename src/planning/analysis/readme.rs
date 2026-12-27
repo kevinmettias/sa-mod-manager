@@ -62,7 +62,7 @@ pub(super) use self::line_context::{
     ReadmeContextParts, ReadmeLineContext, ReadmeLineInputs, combined_readme_context, readme_line_contexts,
     readme_local_context,
 };
-pub(super) use self::line_instruction::{CLEO_TEXT_CONFIDENCE, MATCH_CONFIDENCE_STEP, readme_instruction_from_line};
+pub(super) use self::line_instruction::{SCRIPT_TEXT_CONFIDENCE, MATCH_CONFIDENCE_STEP, readme_instruction_from_line};
 pub(super) use self::instruction_draft::{
     ConfidenceScore, CopyInstructionScoreInput, ReadmeInstructionContext, ReadmeInstructionDraft,
     copy_instruction_score, readme_instruction, review_only_instruction,
@@ -91,11 +91,11 @@ pub(super) use self::source_inference::{
 };
 pub(super) use self::target_inference::{asset_folders_named_in_line, infer_target_from_line};
 pub(super) use self::loader_folder_mentions::{
-    cleo_subfolder_mention, folder_word_mentioned, has_cleo_mention, has_modloader_mention,
+    script_subfolder_mention, folder_word_mentioned, has_script_folder_mention, has_loader_mention,
 };
-pub(super) use self::game_root_mentions::{has_game_root_mention, has_install_folder_name, install_root_aliases};
+pub(super) use self::game_root_mentions::{InstallRootWords, has_install_folder_name, install_root_words};
 #[cfg(test)]
-pub(super) use self::game_root_mentions::game_name_aliases;
+pub(super) use self::game_root_mentions::{game_name_aliases, has_game_root_mention};
 pub(super) use self::install_cues::{
     has_alternative_list_instruction, has_generic_install_guidance, has_install_verb, has_optional_marker,
     has_runnable_installer_name, has_skip_install_marker, is_install_section_heading, is_readme_section_heading,

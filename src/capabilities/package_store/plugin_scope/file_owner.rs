@@ -90,7 +90,7 @@ pub(super) fn enclosing_game_plugin(
                 // `path` itself may be a folder around the game folder.
                 return is_install_root(&candidate.package, folder)
                     || (folder == path
-                        && crate::game::package_matched_install(&candidate.package, folder)
+                        && crate::capabilities::installs::package_matched_install(&candidate.package, folder)
                             .is_some());
             })
             .map(|candidate| return candidate.offer.clone())
@@ -208,7 +208,7 @@ fn is_install_root(package: &LoadedPackage, folder: &Path) -> bool
     // A wrapper folder matches through the game folder inside it. The file is
     // then owned only when it lies in that inner folder, which is itself one of
     // the folders around it.
-    return crate::game::package_matched_install(package, folder)
+    return crate::capabilities::installs::package_matched_install(package, folder)
         .is_some_and(|(root, _)| return root == folder);
 }
 

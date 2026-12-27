@@ -48,7 +48,7 @@ impl SanAndreasModUi
                 ui.add_sized(
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.inputs.ignore_pattern)
-                        .hint_text("weapon.dat or *.dff"),
+                        .hint_text("file name or *.extension"),
                 );
                 if ui.button("Ignore file").clicked()
                 {

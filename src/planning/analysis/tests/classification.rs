@@ -3,6 +3,7 @@
 use crate::prelude::*;
 use super::*;
 
+mod declared_rules;
 mod game_specific_roots;
 mod install_roots;
 mod plugin_configs;

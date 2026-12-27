@@ -7,127 +7,60 @@
 //! marker. A section the save does not record has the count 0, and a number it
 //! does not record is -1 (or NaN), so nothing unrecorded reads as "not done".
 //!
-//! The last section holds the values that can be changed. [`DecodedSave`] reads
-//! them back when a changed save is encoded.
+//! A caller changes the table, and `DecodedSave` reads it back when the save is
+//! encoded again.
 
 use super::characters::VALUE_COUNT;
 use super::items;
+use super::player_place::Whereabouts;
 use super::results::{ResultRecord, Results};
 use super::{Completion, CompletionList, LABEL_SIZE, Progress, wide_bit};
+use crate::HEADER_SIZE;
 use crate::pso::Container;
-use crate::{HEADER_SIZE, read_u32_be};
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-3";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-4";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
 /// The container was read.
-const STATUS_READ: u32 = 1;
+pub(super) const STATUS_READ: u32 = 1;
 const NOT_RECORDED: i32 = -1;
 /// A label and two words.
-const RECORD_SIZE: usize = 24;
+pub(super) const RECORD_SIZE: usize = 24;
 
-const SIZE_AT: usize = 0x04;
+pub(super) const SIZE_AT: usize = 0x04;
 /// The stored and the recomputed container checksum, one word each.
-const CHECKSUMS_AT: usize = 0x08;
-const ENCRYPTED_AT: usize = 0x2c;
+pub(super) const CHECKSUMS_AT: usize = 0x08;
+/// The first of the single numbers, the completion percentage.
+pub(super) const NUMBERS_AT: usize = 0x10;
+pub(super) const ENCRYPTED_AT: usize = 0x2c;
 const COUNTERS_AT: usize = 0x30;
+/// Where the game's own counters end.
+pub(super) const COUNTERS_END: usize = 0x7c;
 const SECTION_COUNTS_AT: usize = 0x90;
 /// Where the section contents begin, after the numbers and the section counts.
 const SECTIONS_AT: usize = 0x100;
-/// Where the values of the three characters begin, the last section.
-const CHARACTERS_AT: usize = 0x2c80;
-const WORD: usize = 4;
+/// Where the values of the three characters begin.
+pub(super) const CHARACTERS_AT: usize = 0x2c80;
+/// The hour and the minute of the game's clock.
+pub(super) const CLOCK_AT: usize = 0x2d04;
+/// The last list section; its count is not with the others, whose room is full.
+pub(super) const OTHER_ACTIVITIES_AT: usize = 0x2d0c;
+pub(super) const WORD: usize = 4;
 
-const LETTER_SCRAPS: PackedRange = PackedRange { first: 705, count: 50 };
-const SPACESHIP_PARTS: PackedRange = PackedRange { first: 755, count: 50 };
-const EPSILON_TRACTS: PackedRange = PackedRange { first: 805, count: 10 };
-const NUCLEAR_WASTE: PackedRange = PackedRange { first: 815, count: 30 };
-const SUBMARINE_PIECES: PackedRange = PackedRange { first: 845, count: 30 };
-const STUNT_JUMPS: u32 = 50;
-const MOSAICS: u32 = 50;
+pub(super) const STUNT_JUMPS: u32 = 50;
+pub(super) const MOSAICS: u32 = 50;
 /// Rampages, flight school lessons and shooting range rounds.
-const MEDALS: usize = 39;
+pub(super) const MEDALS: usize = 39;
 /// Triathlons and off-road races.
-const PLACES: usize = 9;
-const PEYOTE_PLANTS: u32 = 27;
+pub(super) const PLACES: usize = 9;
+pub(super) const PEYOTE_PLANTS: u32 = 27;
 /// The game shows the murder mystery as solved when these bits are all set.
-const MURDER_MYSTERY_STEPS: u32 = 7;
-const SALE_SIGNS: u32 = 15;
+pub(super) const MURDER_MYSTERY_STEPS: u32 = 7;
+pub(super) const SALE_SIGNS: u32 = 15;
 /// The game counts any used bridge bit up to this one.
-const BRIDGE_WORD_BITS: u32 = 96;
-
-/// A run of flags the game's scripts address by consecutive indices.
-#[derive(Clone, Copy)]
-struct PackedRange
-{
-    first: u32,
-    count: u32,
-}
-
-/// A decrypted save with its table, as [`append_progress_table`] made it and a
-/// caller may have changed it since.
-pub(crate) struct DecodedSave<'a>
-{
-    /// The header and the body, without the table.
-    pub(crate) save: &'a [u8],
-    /// The table, from the end of its marker.
-    table: &'a [u8],
-}
-
-impl<'a> DecodedSave<'a>
-{
-    /// Split the bytes at the table: the last marker whose table ends where
-    /// the bytes end.
-    pub(crate) fn split(decoded: &'a [u8]) -> Option<Self>
-    {
-        let marker_at = decoded
-            .windows(TABLE_MARKER.len())
-            .rposition(|window| return window == TABLE_MARKER.as_slice())?;
-        let (save, marked) = decoded.split_at_checked(marker_at)?;
-        let table = marked.get(TABLE_MARKER.len()..)?;
-        let size = usize::try_from(read_u32_be(table, SIZE_AT)?).ok()?;
-        return (size == marked.len()).then_some(Self { save, table });
-    }
-
-    pub(crate) fn is_readable(&self) -> bool
-    {
-        return read_u32_be(self.table, 0) == Some(STATUS_READ);
-    }
-
-    /// Whether the checksum was right when the save was decoded.
-    pub(crate) fn was_undamaged(&self) -> bool
-    {
-        let computed_at = CHECKSUMS_AT.saturating_add(WORD);
-        return read_u32_be(self.table, CHECKSUMS_AT) == read_u32_be(self.table, computed_at);
-    }
-
-    pub(crate) fn was_encrypted(&self) -> bool
-    {
-        return read_u32_be(self.table, ENCRYPTED_AT) == Some(1);
-    }
-
-    /// The values of the three characters, as the table holds them now.
-    pub(crate) fn characters(&self) -> Vec<i32>
-    {
-        return self
-            .table
-            .get(CHARACTERS_AT..)
-            .unwrap_or(&[])
-            .chunks_exact(WORD)
-            .filter_map(|word| return read_u32_be(word, 0).map(u32::cast_signed))
-            .collect();
-    }
-
-    /// Whether a save decodes to the same table, apart from its checksums.
-    pub(crate) fn has_table_of(&self, other: &Self) -> bool
-    {
-        let checksums_end = CHECKSUMS_AT.saturating_add(WORD).saturating_add(WORD);
-        return self.table.get(..CHECKSUMS_AT) == other.table.get(..CHECKSUMS_AT)
-            && self.table.get(checksums_end..) == other.table.get(checksums_end..);
-    }
-}
+pub(super) const BRIDGE_WORD_BITS: u32 = 96;
 
 /// Append the progress table to a decrypted save. A body whose container
 /// cannot be read gets a table that says so, and the save stays viewable.
@@ -151,10 +84,12 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
 {
     let mut numbers = Vec::new();
     let mut sections = Sections::default();
+    let mut whereabouts = Vec::new();
     if let Some(container) = Container::parse(body)
     {
         let progress = Progress::read(&container);
         write_sections(&mut sections, &progress);
+        write_whereabouts(&mut whereabouts, &progress);
         put_u32(&mut numbers, STATUS_READ);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, container.checksum.stored);
@@ -164,6 +99,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
     else
     {
         write_sections(&mut sections, &Progress::unrecorded());
+        write_whereabouts(&mut whereabouts, &Progress::unrecorded());
         put_u32(&mut numbers, STATUS_UNREADABLE);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, 0);
@@ -180,6 +116,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
     let mut table = TABLE_MARKER.to_vec();
     table.extend_from_slice(&numbers);
     table.extend_from_slice(&sections.bytes);
+    table.extend_from_slice(&whereabouts);
     let size = u32::try_from(table.len()).unwrap_or(u32::MAX);
     overwrite(&mut table, TABLE_MARKER.len().saturating_add(SIZE_AT), size);
     return table;
@@ -227,11 +164,11 @@ fn write_sections(sections: &mut Sections, progress: &Progress)
     sections.completions(list, &items::OPTIONAL_STRANGERS);
     sections.completions(list, &items::OPTIONAL_ACTIVITIES);
     for range in [
-        LETTER_SCRAPS,
-        SPACESHIP_PARTS,
-        EPSILON_TRACTS,
-        NUCLEAR_WASTE,
-        SUBMARINE_PIECES,
+        items::LETTER_SCRAPS,
+        items::SPACESHIP_PARTS,
+        items::EPSILON_TRACTS,
+        items::NUCLEAR_WASTE,
+        items::SUBMARINE_PIECES,
     ]
     {
         sections.flags(range.count, |index| {
@@ -251,6 +188,30 @@ fn write_sections(sections: &mut Sections, progress: &Progress)
     write_results(sections, &progress.results);
     sections.bytes.resize(CHARACTERS_AT.saturating_sub(SECTIONS_AT), 0);
     sections.numbers(&progress.characters);
+}
+
+/// What follows the characters: two counts, who is played, the clock, the
+/// activities nothing else is kept about, and where each character was last.
+fn write_whereabouts(table: &mut Vec<u8>, progress: &Progress)
+{
+    let mut activities = Sections::default();
+    activities.completions(progress.completion.as_ref(), &items::OTHER_ACTIVITIES);
+    let Whereabouts { places, character, clock } = &progress.whereabouts;
+    put_u32(table, activities.counts.first().copied().unwrap_or(0));
+    put_u32(table, places.as_ref().map_or(0, |places| return count_u32(places.len())));
+    put_i32(table, character.unwrap_or(NOT_RECORDED));
+    for number in clock
+    {
+        put_i32(table, number.unwrap_or(NOT_RECORDED));
+    }
+    table.extend_from_slice(&activities.bytes);
+    for place in places.unwrap_or_default()
+    {
+        for coordinate in place.unwrap_or([f32::NAN; 3])
+        {
+            put_u32(table, coordinate.to_bits());
+        }
+    }
 }
 
 fn write_results(sections: &mut Sections, results: &Results)
@@ -379,6 +340,7 @@ impl Progress
             counters: vec![None; items::COUNTERS.len()],
             results: Results::default(),
             characters: vec![None; VALUE_COUNT],
+            whereabouts: Whereabouts::default(),
         };
     }
 

@@ -1,15 +1,15 @@
 // check-test-coverage: allow-untested The resolution cases are exercised together by the resolution tests through `resolve_game_at`.
-//! Resolving an install root to a game: a compiled adapter, an external package's game, an ambiguity, or nothing.
+//! Resolving an install root to a game: the one a loaded package claims it for, an ambiguity, or nothing.
 
+use crate::capabilities::installs::{ambiguous_root_error, claiming_games, matching_installs};
 use super::GameId;
 use crate::capabilities::package_store::{PackageOutcome, PackageSet, RuntimeStepSpec, SourceHintSpec, platform_packages};
 use crate::model::{RuntimeCapability, StrategyConcern, StrategyId};
-use crate::prelude::{AppError, CodecId, Path, PathBuf, Serialize, fs, log_warn, normalize_path};
+use crate::prelude::{AppError, Path, PathBuf, log_warn, normalize_path};
 
-/// The four ways a game root resolves. `Resolved` carries the open game id
-/// whether a compiled adapter or an external package supplies the behavior;
-/// `MissingAdapter` is a known game id whose package/adapter the host does not
-/// have; `Unknown` is a root nothing recognizes.
+/// The four ways a game root resolves. `Resolved` carries the open game id the
+/// claiming package declares; `MissingAdapter` is a known game id whose package
+/// the host does not have; `Unknown` is a root nothing recognizes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 // resolution-outcome: GameResolution
 pub(crate) enum GameResolution
@@ -21,45 +21,14 @@ pub(crate) enum GameResolution
 }
 
 /// Resolve the game at `root` using the loaded package registry: every loaded
-/// package, compiled adapter or external, matches through its declared
+/// package, bundled or added by the user, matches through its declared
 /// discovery spec. A root no loaded package claims is `Unknown`; removing a
-/// package removes its compiled game's recognition rather than leaving
-/// compiled marker behavior behind. More than one match is reported as
+/// package removes its game's recognition. More than one match is reported as
 /// ambiguous.
 // multi-match-resolution: game root resolution
 pub(crate) fn resolve_game_at(root: &Path, packages: &PackageSet) -> GameResolution
 {
-    let mut matched: Vec<GameId> = Vec::new();
-    let mut matched_packages = 0usize;
-    for record in packages.records()
-    {
-        let PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        let Some(resolved) = packages.resolved(&record.id) else
-        {
-            continue;
-        };
-        if super::discovery::package_matched_install(&resolved, root).is_none()
-        {
-            continue;
-        }
-        matched_packages = matched_packages.saturating_add(1);
-        if !matched.contains(&package.game)
-        {
-            matched.push(package.game.clone());
-        }
-    }
-    let Some(first) = matched.first() else
-    {
-        return GameResolution::Unknown;
-    };
-    if matched_packages == 1
-    {
-        return GameResolution::Resolved(first.clone());
-    }
-    return GameResolution::Ambiguous(matched);
+    return GameContext::resolve_with_packages(root, packages).resolution();
 }
 
 /// Refuse a root that matches more than one game. Commands address one game's
@@ -79,19 +48,8 @@ pub(crate) fn ensure_unambiguous_root(root: &Path) -> Result<(), crate::prelude:
     return Ok(());
 }
 
-fn ambiguous_root_error(root: &Path, games: &[GameId]) -> crate::prelude::AppError
-{
-    let names: Vec<&str> = games.iter().map(GameId::as_str).collect();
-    return crate::prelude::AppError::Usage(format!(
-        "game folder {} matches more than one game ({}); it is ambiguous, so select a folder belonging to one game",
-        root.display(),
-        names.join(", ")
-    ));
-}
-
-/// Resolve a known game id against the compiled adapters and loaded packages:
-/// a compiled adapter or a package declaring the game resolves it; otherwise
-/// the game has no adapter loaded.
+/// Resolve a known game id against the loaded packages: a package declaring the
+/// game resolves it; otherwise the game has no adapter loaded.
 pub(crate) fn resolve_game_id(game: &GameId, packages: &PackageSet) -> GameResolution
 {
     let loaded = packages.records().iter().any(|record| {
@@ -104,21 +62,22 @@ pub(crate) fn resolve_game_id(game: &GameId, packages: &PackageSet) -> GameResol
     return GameResolution::MissingAdapter(game.clone());
 }
 
-/// A root resolved once for one operation: the compiled install (if any) and
-/// the loaded external packages whose discovery spec claims the root. Callers
-/// that need several pieces of game data ask this context instead of
-/// rediscovering the root and reloading packages per helper.
+/// A root resolved once for one operation: the install found there and the
+/// loaded package that claims it. Callers that need several pieces of game data
+/// ask this context instead of rediscovering the root and reloading packages
+/// per helper. Where a package came from (bundled, configured or installed by
+/// the user) makes no difference here.
 // resolution-context: GameContext
 pub(crate) struct GameContext
 {
     pub(crate) root: PathBuf,
     pub(crate) install: Option<super::GameInstall>,
-    pub(crate) external_packages: Vec<crate::capabilities::package_store::LoadedPackage>,
+    /// The package that claims the root, with its dependencies resolved.
+    package: Option<crate::capabilities::package_store::LoadedPackage>,
     ambiguous: Vec<GameId>,
     /// The package set the root was resolved with; everything this context
     /// answers comes from it, whatever happens to the package files meanwhile.
     packages: PackageSet,
-    compiled_package: std::cell::OnceCell<Option<crate::capabilities::package_store::LoadedPackage>>,
     placement_spec: std::cell::OnceCell<Result<Option<crate::capabilities::package_store::PlacementSpec>, String>>,
 }
 
@@ -137,59 +96,23 @@ impl GameContext
     // multi-match-resolution: context resolution
     pub(super) fn resolve_with_packages(root: &Path, packages: &PackageSet) -> Self
     {
-        let mut compiled_installs = Vec::new();
-        let mut external_packages = Vec::new();
-        let mut matched_games: Vec<GameId> = Vec::new();
-        let mut matched_packages = 0usize;
-        for record in packages.records()
-        {
-            let PackageOutcome::Loaded(package) = &record.outcome else
-            {
-                continue;
-            };
-            let Some(resolved) = packages.resolved(&record.id) else
-            {
-                continue;
-            };
-            let Some((game_root, executable)) =
-                super::discovery::package_matched_install(&resolved, root)
-            else
-            {
-                continue;
-            };
-            matched_packages = matched_packages.saturating_add(1);
-            if !matched_games.contains(&resolved.game)
-            {
-                matched_games.push(resolved.game.clone());
-            }
-            if resolved.is_compiled_adapter()
-            {
-                if let Some(install) = super::discovery::install_from_package(
-                    &resolved,
-                    &game_root,
-                    &executable,
-                    root,
-                )
-                {
-                    compiled_installs.push(install);
-                }
-            }
-            else
-            {
-                external_packages.push(resolved);
-            }
-        }
-        if matched_packages > 1
+        let unresolved = Self::unresolved(root, packages);
+        let mut matched = matching_installs(root, packages);
+        if matched.len() > 1
         {
             return Self {
-                ambiguous: matched_games,
-                ..Self::unresolved(root, packages)
+                ambiguous: claiming_games(&matched),
+                ..unresolved
             };
         }
+        let Some((package, install)) = matched.pop() else
+        {
+            return unresolved;
+        };
         return Self {
-            install: compiled_installs.into_iter().next(),
-            external_packages,
-            ..Self::unresolved(root, packages)
+            install: Some(install),
+            package: Some(package),
+            ..unresolved
         };
     }
 
@@ -198,10 +121,9 @@ impl GameContext
         return Self {
             root: root.to_path_buf(),
             install: None,
-            external_packages: Vec::new(),
+            package: None,
             ambiguous: Vec::new(),
             packages: packages.clone(),
-            compiled_package: std::cell::OnceCell::new(),
             placement_spec: std::cell::OnceCell::new(),
         };
     }
@@ -225,15 +147,11 @@ impl GameContext
         {
             return GameResolution::Ambiguous(self.ambiguous.clone());
         }
-        if let Some(install) = &self.install
+        return match &self.package
         {
-            return GameResolution::Resolved(install.adapter.clone());
-        }
-        if let Some(external) = self.external_packages.first()
-        {
-            return GameResolution::Resolved(external.game.clone());
-        }
-        return GameResolution::Unknown;
+            Some(package) => GameResolution::Resolved(package.game.clone()),
+            None => GameResolution::Unknown,
+        };
     }
 
     /// The ambiguity refusal for a caller that cannot safely pick one game.
@@ -256,39 +174,12 @@ impl GameContext
         };
     }
 
-    /// The loaded package that accompanies this context's compiled adapter,
-    /// resolved at most once per operation.
-    pub(crate) fn compiled_package(&self) -> Option<&crate::capabilities::package_store::LoadedPackage>
-    {
-        return self
-            .compiled_package
-            .get_or_init(|| {
-                self.install
-                    .as_ref()
-                    .and_then(|install| compiled_package_for_game(&install.adapter, &self.packages))
-            })
-            .as_ref();
-    }
-
-    pub(crate) fn compiled_adopt_spec(&self) -> Option<crate::capabilities::package_store::AdoptSpec>
-    {
-        return self.compiled_package().and_then(|package| package.adopt.clone());
-    }
-
-    /// Game metadata and integration ids the loaded package declares, for the
-    /// compiled adapter's package or a matching external package.
+    /// Game metadata and integration ids the loaded package declares.
     pub(crate) fn metadata(
         &self,
     ) -> Option<&crate::capabilities::package_store::GameMetadataSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.metadata.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.metadata.as_ref());
+        return self.game_package()?.metadata.as_ref();
     }
 
     pub(crate) fn nexus_domain(&self) -> Option<&str>
@@ -345,6 +236,24 @@ impl GameContext
             .unwrap_or(&[]);
     }
 
+    /// The archive the loaded package suggests as an OpenIV export's target.
+    pub(crate) fn openiv_archive(&self) -> Option<&str>
+    {
+        return self
+            .metadata()
+            .and_then(|metadata| metadata.openiv_archive.as_deref());
+    }
+
+    /// Extensions of the archives an OpenIV export may target, as the loaded
+    /// package declares them.
+    pub(crate) fn openiv_archive_extensions(&self) -> &[String]
+    {
+        return self
+            .metadata()
+            .map(|metadata| metadata.openiv_archive_extensions.as_slice())
+            .unwrap_or(&[]);
+    }
+
 
     /// Whether the game has official online services, from package metadata.
     pub(crate) fn has_online_services(&self) -> bool
@@ -365,14 +274,20 @@ impl GameContext
             .unwrap_or_default();
     }
 
-    /// Whether the game uses the San Andreas-style ModLoader runtime mechanics
-    /// (ModLoader profiles/priorities, CLEO layout, compatibility catalog).
-    pub(crate) fn has_modloader_runtime(&self) -> bool
+    /// Whether the game's package declares a loader that reads each mod from a
+    /// folder of its own and orders the folders by priority.
+    pub(crate) fn has_folder_loader(&self) -> bool
     {
         return self
-            .metadata()
-            .and_then(|metadata| metadata.modloader_runtime)
-            .unwrap_or(false);
+            .infrastructure_spec()
+            .and_then(|spec| return spec.runtime_with(RuntimeCapability::FolderPriorities))
+            .is_some();
+    }
+
+    /// Whether the game's package declares any loader or script runtime.
+    pub(crate) fn has_declared_runtimes(&self) -> bool
+    {
+        return self.infrastructure_spec().is_some_and(|spec| return !spec.runtimes.is_empty());
     }
 
     pub(crate) fn game_display_name(&self) -> String
@@ -382,56 +297,32 @@ impl GameContext
             return name;
         }
         return self
-            .external_packages
-            .first()
-            .map(|package| package.game.as_str().to_string())
+            .game_identity()
             .unwrap_or_else(|| "game".to_string());
     }
 
-    /// Whether any game (compiled install or loaded external package) is
-    /// resolved for this context.
+    /// Whether one game is resolved for this context.
     pub(crate) fn has_resolved_game(&self) -> bool
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package().is_some();
-        }
-        return !self.external_packages.is_empty();
+        return self.package.is_some();
     }
 
-    /// The game identity reported for this context: the loaded package's open
-    /// game id when one matched, else the external package's open game id.
+    /// The open game id the claiming package declares.
     pub(crate) fn game_identity(&self) -> Option<String>
     {
-        if self.install.is_some()
-        {
-            return self
-                .compiled_package()
-                .map(|package| package.game.as_str().to_string());
-        }
         return self
-            .external_install()
-            .map(|external| external.game.as_str().to_string());
+            .game_package()
+            .map(|package| package.game.as_str().to_string());
     }
 
-    /// Game executable names the resolved packages declare in `discovery.toml`.
+    /// Game executable names the resolved package declares in `discovery.toml`.
     pub(crate) fn package_executables(&self) -> Vec<String>
     {
-        let mut names: Vec<String> = Vec::new();
-        if self.install.is_some()
-            && let Some(discovery) = self
-                .compiled_package()
-                .and_then(|package| package.discovery.as_ref())
-        {
-            names.extend(discovery.executables.iter().cloned());
-        }
-        for package in &self.external_packages
-        {
-            if let Some(discovery) = package.discovery.as_ref()
-            {
-                names.extend(discovery.executables.iter().cloned());
-            }
-        }
+        let mut names: Vec<String> = self
+            .game_package()
+            .and_then(|package| package.discovery.as_ref())
+            .map(|discovery| discovery.executables.clone())
+            .unwrap_or_default();
         names.sort();
         names.dedup();
         return names;
@@ -444,24 +335,14 @@ impl GameContext
         return self.launch_spec()?.strategy.clone();
     }
 
-    /// Loader file names the resolved packages declare in `discovery.toml`.
+    /// Loader file names the resolved package declares in `discovery.toml`.
     pub(crate) fn package_loaders(&self) -> Vec<String>
     {
-        let mut names: Vec<String> = Vec::new();
-        if self.install.is_some()
-            && let Some(discovery) = self
-                .compiled_package()
-                .and_then(|package| package.discovery.as_ref())
-        {
-            names.extend(discovery.loaders.iter().cloned());
-        }
-        for package in &self.external_packages
-        {
-            if let Some(discovery) = package.discovery.as_ref()
-            {
-                names.extend(discovery.loaders.iter().cloned());
-            }
-        }
+        let mut names: Vec<String> = self
+            .game_package()
+            .and_then(|package| package.discovery.as_ref())
+            .map(|discovery| discovery.loaders.clone())
+            .unwrap_or_default();
         names.sort();
         names.dedup();
         return names;
@@ -472,14 +353,7 @@ impl GameContext
         &self,
     ) -> Option<&crate::capabilities::package_store::PluginsSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.plugins.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.plugins.as_ref());
+        return self.game_package()?.plugins.as_ref();
     }
 
     /// The package-declared plugin that implements `operation`, when one is
@@ -517,11 +391,7 @@ impl GameContext
     /// resolved. `None` when no loaded package claims the root, or several do.
     pub(crate) fn game_package(&self) -> Option<&crate::capabilities::package_store::LoadedPackage>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package();
-        }
-        return self.external_packages.first();
+        return self.package.as_ref();
     }
 
     /// The content category rules for this game's files, in the order a file is
@@ -531,33 +401,26 @@ impl GameContext
         return self.packages.content_category_rules(self.game_package());
     }
 
+    /// The shapes a mod for this game may have, in the order they are tried. A folder no package
+    /// claims has the shared ones.
+    pub(crate) fn shape_rules(&self) -> Vec<crate::model::PackageShapeRule>
+    {
+        return self.packages.shape_rules(self.game_package());
+    }
+
     /// Runtime-layer infrastructure checklist declared by the loaded package.
     pub(crate) fn infrastructure_spec(
         &self,
     ) -> Option<&crate::capabilities::package_store::InfrastructureSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.infrastructure.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.infrastructure.as_ref());
+        return self.game_package()?.infrastructure.as_ref();
     }
 
     fn declared_placement_spec(
         &self,
     ) -> Option<&crate::capabilities::package_store::PlacementSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.placement.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.placement.as_ref());
+        return self.game_package()?.placement.as_ref();
     }
 
     fn resolved_placement_spec(
@@ -694,8 +557,7 @@ impl GameContext
     }
 
     /// The game-relative destination a readme line spells out as a path, using
-    /// the loaded package's readme vocabulary when present, else the compiled
-    /// adapter vocabulary.
+    /// the loaded package's readme vocabulary.
     pub(crate) fn readme_path_target(&self, line: &str) -> Option<PathBuf>
     {
         return self
@@ -707,17 +569,7 @@ impl GameContext
     /// policy.
     pub(crate) fn deployment_strategy(&self) -> Option<crate::game::DeploymentStrategy>
     {
-        let package = if self.install.is_some()
-        {
-            self.compiled_package()
-        }
-        else
-        {
-            self.external_packages
-                .iter()
-                .find(|package| package.deployment.is_some())
-        };
-        let spec = package.and_then(|package| package.deployment.as_ref())?;
+        let spec = self.game_package()?.deployment.as_ref()?;
         return Some(spec.strategy.clone());
     }
 
@@ -725,17 +577,7 @@ impl GameContext
     /// none is declared).
     pub(crate) fn conflict_strategy(&self) -> crate::game::ConflictStrategy
     {
-        let package = if self.install.is_some()
-        {
-            self.compiled_package()
-        }
-        else
-        {
-            self.external_packages
-                .iter()
-                .find(|package| package.conflicts.is_some())
-        };
-        if let Some(spec) = package.and_then(|package| package.conflicts.as_ref())
+        if let Some(spec) = self.game_package().and_then(|package| package.conflicts.as_ref())
         {
             return spec.strategy.clone();
         }
@@ -760,36 +602,20 @@ impl GameContext
         );
     }
 
-    /// Content compatibility rules the loaded package declares, for the
-    /// compiled adapter's package or a matching external package.
+    /// Content compatibility rules the loaded package declares.
     pub(crate) fn compatibility(
         &self,
     ) -> Option<&crate::capabilities::package_store::CompatibilitySpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.compatibility.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.compatibility.as_ref());
+        return self.game_package()?.compatibility.as_ref();
     }
 
-    /// Content hazard rules the loaded package declares, for the compiled
-    /// adapter's package or a matching external package.
+    /// Content hazard rules the loaded package declares.
     pub(crate) fn hazards_spec(
         &self,
     ) -> Option<&crate::capabilities::package_store::HazardsSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.hazards.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.hazards.as_ref());
+        return self.game_package()?.hazards.as_ref();
     }
 
     /// The manual-payload rule for one extension from the loaded package's
@@ -805,20 +631,12 @@ impl GameContext
             .map(|rule| (rule.tool.as_str(), rule.reason.as_str()));
     }
 
-    /// Readme loader vocabulary the loaded package declares, for the compiled
-    /// adapter's package or a matching external package.
+    /// Readme loader vocabulary the loaded package declares.
     pub(crate) fn readme_spec(
         &self,
     ) -> Option<&crate::capabilities::package_store::ReadmeSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.readme.as_ref();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.readme.as_ref());
+        return self.game_package()?.readme.as_ref();
     }
 
     /// Runtime steps to look for in readme text: the resolved game's, or the
@@ -889,17 +707,7 @@ impl GameContext
         &self,
     ) -> Result<Option<crate::capabilities::SaveMatcher<'_>>, AppError>
     {
-        let package = if self.install.is_some()
-        {
-            self.compiled_package()
-        }
-        else
-        {
-            self.external_packages
-                .iter()
-                .find(|package| package.saves.is_some())
-        };
-        let Some(spec) = package.and_then(|package| package.saves.as_ref()) else
+        let Some(spec) = self.game_package().and_then(|package| package.saves.as_ref()) else
         {
             return Ok(None);
         };
@@ -979,17 +787,31 @@ impl GameContext
             .any(|known| known == &lower);
     }
 
+    /// Extensions of the installer packages the game's tools apply.
+    pub(crate) fn installer_package_extensions(&self) -> &[String]
+    {
+        return self
+            .compatibility()
+            .map(|spec| return spec.installer_package_extensions.as_slice())
+            .unwrap_or(&[]);
+    }
+
+    /// Whether a path ends in the extension of an installer package.
+    pub(crate) fn is_installer_package_path(&self, path: &str) -> bool
+    {
+        return path
+            .rsplit_once('.')
+            .is_some_and(|(_, extension)| return self.is_installer_package_extension(extension));
+    }
+
     /// Guidance for an add-on pack that must be listed in the game's pack list
     /// before the game loads it, from loaded package compatibility rules.
     pub(crate) fn add_on_pack_registration_reason(&self, path: &str) -> Option<String>
     {
         let spec = self.compatibility()?;
         let addon = spec.addon_packs.as_ref()?;
-        let folder = super::content_guidance::addon_package_folder(path)?;
-        return Some(format!(
-            "add-on DLC folder `{folder}`: copy it under mods/{}/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV",
-            addon.official_folder
-        ));
+        let pack = super::content_guidance::addon_package_folder(path, addon)?;
+        return Some(addon.message_for(&pack));
     }
 
     /// Whether a copied add-on pack still needs a pack-list entry, from loaded
@@ -1004,79 +826,25 @@ impl GameContext
         {
             return false;
         };
-        let Some(folder) = super::content_guidance::addon_package_folder(path) else
+        let Some(folder) = super::content_guidance::addon_package_folder(path, addon) else
         {
             return false;
         };
         return !game_root.join(&addon.official_folder).join(folder).is_dir();
     }
 
-    pub(crate) fn has_compiled_adapter(&self) -> bool
-    {
-        return self.install.is_some();
-    }
-
-    /// The external-package install at this context's root, when no compiled
-    /// adapter claims it.
-    pub(crate) fn external_install(&self) -> Option<ExternalInstall>
-    {
-        if self.is_ambiguous()
-        {
-            return None;
-        }
-        for package in &self.external_packages
-        {
-            let Some((game_root, executable)) =
-                super::discovery::package_matched_install(package, &self.root)
-            else
-            {
-                continue;
-            };
-            if !super::discovery::matching_installs_with_packages(&game_root, &self.packages)
-                .is_empty()
-            {
-                continue;
-            }
-            let variants = external_variants(package, &executable);
-            return Some(ExternalInstall {
-                game: package.game.clone(),
-                display_name: external_display_name(package),
-                root: game_root,
-                executable,
-                variants,
-            });
-        }
-        return None;
-    }
-
     pub(crate) fn component_rules(&self) -> Vec<crate::capabilities::package_store::PackageComponentRule>
     {
-        if self.install.is_some()
-        {
-            return self
-                .compiled_package()
-                .and_then(|package| package.components.as_ref())
-                .map(|components| components.rules.clone())
-                .unwrap_or_default();
-        }
         return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.components.as_ref())
+            .game_package()
+            .and_then(|package| package.components.as_ref())
             .map(|components| components.rules.clone())
             .unwrap_or_default();
     }
 
     pub(crate) fn bootstrap_spec(&self) -> Option<crate::capabilities::package_store::BootstrapSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.bootstrap.clone();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.bootstrap.clone());
+        return self.game_package()?.bootstrap.clone();
     }
 
     /// Executable names the loaded package declares in `bootstrap.toml`.
@@ -1106,38 +874,17 @@ impl GameContext
 
     pub(crate) fn diagnostics_spec(&self) -> Option<crate::capabilities::package_store::DiagnosticsSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.diagnostics.clone();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.diagnostics.clone());
+        return self.game_package()?.diagnostics.clone();
     }
 
     pub(crate) fn load_order_spec(&self) -> Option<crate::capabilities::package_store::LoadOrderSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.load_order.clone();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.load_order.clone());
+        return self.game_package()?.load_order.clone();
     }
 
     pub(crate) fn save_spec(&self) -> Option<crate::prelude::SaveSpec>
     {
-        if self.install.is_some()
-        {
-            return self.compiled_package()?.saves.clone();
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.saves.clone());
+        return self.game_package()?.saves.clone();
     }
 
     /// Game-tree-relative folders where the loaded package says the game or
@@ -1166,18 +913,9 @@ impl GameContext
         &self,
     ) -> &[crate::capabilities::package_store::DependencySpec]
     {
-        if self.install.is_some()
-        {
-            return self
-                .compiled_package()
-                .and_then(|package| package.dependencies.as_ref())
-                .map(|spec| spec.dependencies.as_slice())
-                .unwrap_or(&[]);
-        }
         return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.dependencies.as_ref())
+            .game_package()
+            .and_then(|package| package.dependencies.as_ref())
             .map(|spec| spec.dependencies.as_slice())
             .unwrap_or(&[]);
     }
@@ -1188,108 +926,28 @@ impl GameContext
         &self,
     ) -> Option<Vec<crate::capabilities::package_store::RuntimeLogSpec>>
     {
-        if self.install.is_some()
-        {
-            let diagnostics = self.compiled_package()?.diagnostics.as_ref()?;
-            return (!diagnostics.runtime_logs.is_empty()).then(|| diagnostics.runtime_logs.clone());
-        }
-        for package in &self.external_packages
-        {
-            let Some(diagnostics) = &package.diagnostics else
-            {
-                continue;
-            };
-            if !diagnostics.runtime_logs.is_empty()
-            {
-                return Some(diagnostics.runtime_logs.clone());
-            }
-        }
-        return None;
+        let diagnostics = self.game_package()?.diagnostics.as_ref()?;
+        return (!diagnostics.runtime_logs.is_empty()).then(|| diagnostics.runtime_logs.clone());
     }
 
     pub(crate) fn launch_spec(&self) -> Option<crate::capabilities::package_store::LaunchSpec>
     {
-        if self.install.is_some()
-        {
-            return self
-                .compiled_package()
-                .and_then(|package| package.launch.clone());
-        }
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.launch.clone());
+        return self.game_package()?.launch.clone();
+    }
+
+    /// How Special K is installed beside this game, when its package says so.
+    pub(crate) fn special_k(&self) -> Option<crate::capabilities::package_store::SpecialKSpec>
+    {
+        return self.game_package()?.special_k.clone();
     }
 
     pub(crate) fn adopt_spec(&self) -> Option<crate::capabilities::package_store::AdoptSpec>
     {
-        return self
-            .external_packages
-            .iter()
-            .find_map(|package| package.adopt.clone());
-    }
-
-    pub(crate) fn external_codec_ids(&self) -> Vec<CodecId>
-    {
-        let mut ids = Vec::new();
-        for package in &self.external_packages
-        {
-            let Some(spec) = &package.codecs else
-            {
-                continue;
-            };
-            for external in &spec.codecs
-            {
-                ids.push(external.id.clone());
-            }
-        }
-        return ids;
+        return self.game_package()?.adopt.clone();
     }
 }
 
-/// Whether a loaded external package's discovery spec claims `root`.
-fn is_external_package_root(root: &Path, packages: &PackageSet) -> bool
-{
-    return packages.records().iter().any(|record| {
-        let PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            return false;
-        };
-        return !package.is_compiled_adapter()
-            && packages.resolved(&record.id).is_some_and(|resolved| {
-                super::discovery::package_matched_install(&resolved, root).is_some()
-            });
-    });
-}
-
-// multi-match-resolution: compiled package lookup
-fn compiled_package_for_game(
-    game: &GameId,
-    packages: &PackageSet,
-) -> Option<crate::capabilities::package_store::LoadedPackage>
-{
-    let matching: Vec<&str> = packages
-        .records()
-        .iter()
-        .filter_map(|record| {
-            let PackageOutcome::Loaded(package) = &record.outcome else
-            {
-                return None;
-            };
-            return (package.is_compiled_adapter() && package.game == *game)
-                .then_some(record.id.as_str());
-        })
-        .collect();
-    let [only] = matching.as_slice() else
-    {
-        return None;
-    };
-    return packages.resolved(only);
-}
-
-/// Whether `root` is a game install this manager can recognize: a compiled
-/// adapter match whose adapter package is loaded, or a game a loaded external
-/// package declares.
+/// Whether `root` is a game install a loaded package recognizes.
 pub(crate) fn game_root_is_recognized(root: &Path) -> bool
 {
     let Some(packages) = platform_packages() else
@@ -1303,192 +961,21 @@ pub(crate) fn game_root_is_recognized(root: &Path) -> bool
 /// caller.
 pub(crate) fn game_root_is_recognized_with_packages(root: &Path, packages: &PackageSet) -> bool
 {
-    let compiled = super::discovery::matching_installs_with_packages(root, packages);
-    if !compiled.is_empty()
-    {
-        return compiled.iter().any(|install| {
-            return packages.records().iter().any(|record| {
-                return matches!(
-                    &record.outcome,
-                    PackageOutcome::Loaded(package)
-                        if package.is_compiled_adapter() && package.game == install.adapter
-                );
-            });
-        });
-    }
-    return is_external_package_root(root, packages);
+    return !matching_installs(root, packages).is_empty();
 }
 
-/// The external-package install at `root`, when no compiled adapter claims it.
-pub(crate) fn external_install_for_root(root: &Path) -> Option<ExternalInstall>
-{
-    return GameContext::resolve(root).external_install();
-}
-
-/// Package-defined content component rules for the game at `root`, when no
-/// compiled adapter claims the root.
-pub(crate) fn external_component_rules_for_root(
+/// Package-defined content component rules for the game at `root`.
+pub(crate) fn component_rules_for_root(
     root: &Path,
 ) -> Vec<crate::capabilities::package_store::PackageComponentRule>
 {
     return GameContext::resolve(root).component_rules();
 }
 
-/// The bootstrap checks a loaded external package declares for the game at
-/// `root`, when no compiled adapter claims the root.
-pub(crate) fn external_bootstrap_spec_for_root(
-    root: &Path,
-) -> Option<crate::capabilities::package_store::BootstrapSpec>
-{
-    return GameContext::resolve(root).bootstrap_spec();
-}
-
-/// The doctor checks a loaded external package declares for the game at
-/// `root`, when no compiled adapter claims the root.
-pub(crate) fn external_diagnostics_spec_for_root(
-    root: &Path,
-) -> Option<crate::capabilities::package_store::DiagnosticsSpec>
-{
-    return GameContext::resolve(root).diagnostics_spec();
-}
-
-/// The saves specification a loaded external package declares for the game at
-/// `root`, when no compiled adapter claims the root.
-pub(crate) fn external_save_spec_for_root(root: &Path) -> Option<crate::prelude::SaveSpec>
+/// The saves specification the package of the game at `root` declares.
+pub(crate) fn save_spec_for_root(root: &Path) -> Option<crate::prelude::SaveSpec>
 {
     return GameContext::resolve(root).save_spec();
-}
-
-/// One launchable variant of an external-package game.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct ExternalVariant
-{
-    pub(crate) id: String,
-    pub(crate) display_name: String,
-    pub(crate) executables: Vec<String>,
-    pub(crate) episodes: Vec<String>,
-    pub(crate) strategies: super::StrategySelection,
-}
-
-/// An install recognized from a loaded external package's discovery spec.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ExternalInstall
-{
-    pub(crate) game: GameId,
-    /// The package's `game.toml` display name, or the game id when it declares none.
-    pub(crate) display_name: String,
-    pub(crate) root: PathBuf,
-    pub(crate) executable: String,
-    pub(crate) variants: Vec<ExternalVariant>,
-}
-
-fn external_display_name(package: &crate::capabilities::package_store::LoadedPackage) -> String
-{
-    return package
-        .metadata
-        .as_ref()
-        .and_then(|metadata| metadata.name.clone())
-        .unwrap_or_else(|| package.game.as_str().to_string());
-}
-
-fn external_variants(package: &crate::capabilities::package_store::LoadedPackage, executable: &str) -> Vec<ExternalVariant>
-{
-    let strategies = super::StrategySelection::for_package(package);
-    if let Some(spec) = &package.variants
-    {
-        return spec
-            .variants
-            .iter()
-            .map(|variant| ExternalVariant {
-                id: variant.id.clone(),
-                display_name: variant.display_name.clone(),
-                executables: variant.executables.clone(),
-                episodes: variant.episodes.clone(),
-                strategies: strategies.clone(),
-            })
-            .collect();
-    }
-    return vec![ExternalVariant {
-        id: package.game.as_str().to_string(),
-        display_name: package.game.as_str().to_string(),
-        executables: vec![executable.to_string()],
-        episodes: Vec::new(),
-        strategies,
-    }];
-}
-
-/// Discover external-package games under each root and one level below it,
-/// mirroring the bounded search `discover_installs` uses. Compiled adapters
-/// take precedence: a root a compiled adapter claims is not reported here.
-// multi-match-resolution: external install discovery
-pub(crate) fn discover_external_installs(
-    roots: &[PathBuf],
-    packages: &PackageSet,
-) -> Vec<ExternalInstall>
-{
-    let mut found: Vec<ExternalInstall> = Vec::new();
-    for root in roots
-    {
-        let mut candidates = vec![root.clone()];
-        if let Ok(entries) = fs::read_dir(root)
-        {
-            for entry in entries.filter_map(|entry| entry.ok())
-            {
-                if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
-                {
-                    candidates.push(entry.path());
-                }
-            }
-        }
-        for candidate in candidates
-        {
-            if !super::discovery::matching_installs_with_packages(&candidate, packages).is_empty()
-                || matches!(resolve_game_at(&candidate, packages), GameResolution::Ambiguous(_))
-            {
-                continue;
-            }
-            for record in packages.records()
-            {
-                let PackageOutcome::Loaded(package) = &record.outcome else
-                {
-                    continue;
-                };
-                if package.is_compiled_adapter()
-                {
-                    continue;
-                }
-                let Some(resolved) = packages.resolved(&record.id) else
-                {
-                    continue;
-                };
-                let Some((game_root, executable)) =
-                    super::discovery::package_matched_install(&resolved, &candidate)
-                else
-                {
-                    continue;
-                };
-                if !super::discovery::matching_installs_with_packages(&game_root, packages)
-                    .is_empty()
-                {
-                    continue;
-                }
-                let variants = external_variants(&resolved, &executable);
-                let install = ExternalInstall {
-                    game: resolved.game.clone(),
-                    display_name: external_display_name(&resolved),
-                    root: game_root,
-                    executable,
-                    variants,
-                };
-                if !found.contains(&install)
-                {
-                    found.push(install);
-                }
-            }
-        }
-    }
-    found.sort_by(|left, right| left.game.cmp(&right.game).then(left.root.cmp(&right.root)));
-    return found;
 }
 
 fn first_destination_folder(template: &str) -> Option<String>

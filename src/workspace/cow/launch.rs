@@ -1,6 +1,7 @@
 //! Preparing and launching an environment's own game executable.
 
 use super::{Serialize, log_error, log_info, acquire_run_lock, write_manifest_file, Path, CowBuildReport, CowBuildOptions, CowBuildProgress, AppError, environment_status, build_environment_with_options_and_progress, rebuild_environment_with_options_and_progress, read_manifest, verify_environment_fast, environment_root, state_directory, safe_name, read_profile_json, profile_online_policy, online_launch_gate, launch_game_executable_with_launcher, GameLaunch, ErrorContext, CowVerifyReport};
+use crate::prelude::ensure_supported_install;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct CowLaunchReport
@@ -128,6 +129,10 @@ pub(crate) fn launch_environment_with_pid_hook(
 ) -> Result<CowLaunchReport, AppError>
 {
     let wait = wait.is_waiting();
+    // Without the game's package the executable, the save folder and every
+    // launch rule are unknown. The missing package is what to report then, not
+    // the executable that cannot be found because of it.
+    ensure_supported_install(game_root)?;
     let status = environment_status(game_root, profile_name)?;
     // Verified, a tree that was never built reads as one that "does not
     // verify: no file details".

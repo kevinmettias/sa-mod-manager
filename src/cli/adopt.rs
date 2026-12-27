@@ -125,12 +125,12 @@ pub(super) fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppErro
     {
         println!("  {item}");
     }
-    println!("root ASIs (unmanaged): {}", report.root_asis.len());
-    for item in &report.root_asis
+    println!("root plugins (unmanaged): {}", report.root_plugins.len());
+    for item in &report.root_plugins
     {
         println!("  {item}");
     }
-    println!("Script files: {}", report.cleo_files);
+    println!("Script files: {}", report.script_files);
     println!("direct candidates: {}", report.direct_changes.len());
     for change in &report.direct_changes
     {

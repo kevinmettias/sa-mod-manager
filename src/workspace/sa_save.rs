@@ -7,7 +7,7 @@ use crate::capabilities::{
     PluginOperation, PluginScope, require_operation_plugin, sole_operation_plugin,
 };
 use crate::prelude::*;
-use super::save_write::{OpenedSave, damaged_save_error, refuse_existing};
+use super::save_write::{OpenedSave, edit_reason, damaged_save_error, refuse_existing};
 use std::cell::RefCell;
 
 #[cfg(test)]
@@ -151,6 +151,9 @@ pub(crate) struct EditReport
     pub(crate) checksum_ok: bool,
     pub(crate) changes: Vec<EditChange>,
     pub(crate) notes: Vec<String>,
+    /// The edited save in its save set, when that is where it went.
+    #[serde(skip)]
+    pub(crate) in_set: Option<super::SetSave>,
 }
 
 #[derive(Clone, Debug, Serialize, serde::Deserialize)]
@@ -433,7 +436,7 @@ impl SaSaveFile
     /// These bytes as the state an edit of `path` starts from.
     pub(crate) fn opened<'a>(&'a self, path: &'a Path) -> OpenedSave<'a>
     {
-        return OpenedSave { path, bytes: &self.bytes };
+        return OpenedSave::file(path, &self.bytes);
     }
 
     pub(crate) fn parse(codec: SaveCodec, bytes: Vec<u8>) -> Result<Self, AppError>
@@ -623,25 +626,26 @@ pub(crate) fn edit_save(
     let changes: Vec<EditChange> = answer_field(&response, "changes")?;
     let notes = codec.verify(&edited)?;
     let destination = output.unwrap_or(source);
-    let backup = if output.is_some()
+    let written = if output.is_some()
     {
-        opened.write_derived(destination, &edited)?;
-        None
+        opened.write_derived(destination, &edited)?
     }
     else
     {
-        Some(opened.replace(destination, &edited, backup_dir)?)
+        let addresses = edits.iter().map(|(address, _)| return address.as_str());
+        opened.replace(destination, &edited, backup_dir, &edit_reason(addresses))?
     };
     return Ok(EditReport {
-        source: source.display().to_string(),
+        source: opened.place(),
         source_sha256,
-        output: destination.display().to_string(),
-        output_sha256: sha256_file(destination)?,
-        backup: backup.as_ref().map(|backup| backup.path.display().to_string()),
-        backup_sha256: backup.map(|backup| backup.sha256),
+        output_sha256: written.sha256(),
+        output: written.place,
+        backup: written.backup.as_ref().map(|backup| return backup.place.clone()),
+        backup_sha256: written.backup.map(|backup| return backup.sha256),
         checksum_ok: true,
         changes,
         notes,
+        in_set: written.in_set,
     });
 }
 

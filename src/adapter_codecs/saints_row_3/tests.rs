@@ -120,7 +120,7 @@ fn sr3_codecs_decode_real_vpp_v6_gekv_dxt1_map_texture()
             ("ui_map_world_city.gvbm_pc", &pixels),
         ]),
     );
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-3");
     let image = codecs
         .map_image(
             "saints-row-3.vbm-pc",
@@ -151,7 +151,7 @@ fn sr3_codecs_decode_real_vpp_v6_gekv_dxt1_map_texture()
 fn sr3_codecs_refuse_compressed_or_missing_textures_with_reasons()
 {
     let root = temp_root("errors");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-3");
     let missing = codecs
         .map_image(
             "saints-row-3.vbm-pc",
@@ -214,7 +214,7 @@ fn sr3_codecs_check_real_game_roots_when_requested()
         .filter(|root| !root.as_os_str().is_empty())
         .collect();
     assert!(!roots.is_empty(), "SA_MOD_MANAGER_REAL_SR3_ROOTS has no roots");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-3");
     for root in roots
     {
         let image = codecs

@@ -1,4 +1,4 @@
-//! Expressing a run's load order and ignore lists as a manager-owned `ModLoader` profile, and selecting it at launch.
+//! Expressing a run's load order and ignore lists as a profile of the game's priority loader, and selecting it at launch.
 
 use super::{log_warn, ProfileModEntry, Path, fs, AppError, read_text_any_encoding_capped, MAX_CONTROL_FILE_BYTES, TextEncoding, read_modloader_overrides, state_directory, encode_text_strict, CopyJournalContext, BTreeMap, BTreeSet, read_profile_json, read_mod_config_json, is_mod_config_deployable, ModConfigJson, ProfileRootOverride};
 
@@ -18,4 +18,4 @@ pub(super) use self::folder_order::solve_folder_order;
 pub(super) use self::folder_order::{PriorityConstraint, solve_folder_order_with};
 pub(crate) use self::launch_argument::add_modloader_profile_argument;
 #[cfg(test)]
-pub(super) use self::launch_argument::{modloader_run_profile, should_launch_args_select_modloader_mode};
+pub(super) use self::launch_argument::modloader_run_profile;

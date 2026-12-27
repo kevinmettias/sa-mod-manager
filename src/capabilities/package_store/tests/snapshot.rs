@@ -17,7 +17,7 @@ fn write_runtime_package(root: &Path, executable: &str, loader: &str)
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"sample-runtime\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"sample-runtime\"\ncapabilities = [\"discovery\"]\n"
+            "id = \"sample-runtime\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"sample-runtime\"\ncapabilities = [\"discovery\"]\n"
         ),
     )
     .expect("write package manifest");

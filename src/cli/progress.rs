@@ -1,13 +1,30 @@
 //! `progress`: evaluate a package's checklist data against a save file.
 
-use crate::adapter_codecs::CodecSet;
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{
-    ManualMarks, ProgressReport, SaveToCheck, load_checklist,
+    ManualMarks, ProgressReport, SaveToCheck, load_checklist, unmarkable_items,
 };
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::saves::beside::{read_beside_default_save, read_beside_file};
 use super::{default_game_root_path, print_json_report, usage_error};
+
+/// What `progress --json` prints.
+#[derive(serde::Serialize)]
+struct PrintedChecklist<'r>
+{
+    #[serde(flatten)]
+    report: &'r ProgressReport,
+    /// The items `saves mark` cannot change in this save.
+    cannot_mark: Vec<FixedItem>,
+}
+
+#[derive(serde::Serialize)]
+struct FixedItem
+{
+    category: String,
+    item: String,
+    reason: String,
+}
 
 pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -54,12 +71,11 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
             (save.path.clone(), save.bytes.clone(), Some(save))
         }
     };
-    let codecs = CodecSet::from_catalogs(packages.catalogs());
     let codec_root = codec_game_root(&install_root);
     let beside = |name: &str| {
         return match &origin
         {
-            Some(save) => read_beside_default_save(&install_root, save, name),
+            Some(save) => read_beside_default_save(save, name),
             None => read_beside_file(&path, name),
         };
     };
@@ -68,7 +84,7 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
         bytes: &bytes,
         beside: &beside,
     };
-    let Some(checklist) = load_checklist(&save, &codecs, &codec_root)? else
+    let Some(checklist) = load_checklist(&save, &codec_root)? else
     {
         return Err(AppError::Usage(format!(
             "no loaded package save layout matches {}",
@@ -78,7 +94,11 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
     let report = checklist.report(&ManualMarks::default());
     if json
     {
-        print_json_report(&report)?;
+        let cannot_mark = unmarkable_items(&checklist.progress, &checklist.annotated)
+            .into_iter()
+            .map(|((category, item), reason)| return FixedItem { category, item, reason })
+            .collect();
+        print_json_report(&PrintedChecklist { report: &report, cannot_mark })?;
         return Ok(());
     }
     print_progress_report(&report, &path);

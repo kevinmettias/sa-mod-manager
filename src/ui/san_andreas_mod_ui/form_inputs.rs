@@ -47,7 +47,7 @@ pub(in crate::ui) struct PresetInputs
     pub(in crate::ui) plan: String,
 }
 
-/// OpenIV package builder form (GTA IV): chosen mod, target .rpf, destination
+/// OpenIV package builder form: chosen mod, target archive, destination
 /// folder inside it, and whether non-content files are included.
 pub(in crate::ui) struct OivInputs
 {

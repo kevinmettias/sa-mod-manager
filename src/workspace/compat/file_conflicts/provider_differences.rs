@@ -6,10 +6,18 @@ use super::{Serialize, LineAt, IndexedMod, locate_source_for_target, config_line
 /// or asset that happens to share a text extension.
 pub(in crate::workspace::compat) const MAX_CONFLICT_TEXT_BYTES: u64 = 2 * 1024 * 1024;
 
-pub(in crate::workspace::compat) const CONFLICT_TEXT_EXTENSIONS: [&str; 15] = [
-    "ini", "cfg", "txt", "xml", "json", "yml", "yaml", "dat", "ide", "ipl", "csv", "lua", "js",
-    "set", "md",
+/// Text formats any game may use; a game's own come from its package.
+const CONFLICT_TEXT_EXTENSIONS: [&str; 13] = [
+    "ini", "cfg", "txt", "xml", "json", "yml", "yaml", "dat", "csv", "lua", "js", "set", "md",
 ];
+
+/// Whether a package declares the extension as text with one record to a line.
+fn is_text_data_extension(extension: &str) -> bool
+{
+    return crate::settings::text_data_extensions()
+        .iter()
+        .any(|known| return known == extension);
+}
 
 /// One provider's file behind a conflicting target, and — for text files —
 /// the settings lines the winner has that this provider lacks and the lines
@@ -183,11 +191,12 @@ pub(crate) fn is_config_conflict_target(target: &str) -> bool
     let extension = target
         .rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_lowercase());
+    let Some(extension) = extension else
+    {
+        return false;
+    };
     // extension-vocabulary: allow: generic configuration and data formats the host diffs
-    return matches!(
-        extension.as_deref(),
-        Some("ini" | "cfg" | "dat" | "ide" | "ipl" | "set")
-    );
+    return matches!(extension.as_str(), "ini" | "cfg" | "dat" | "set") || is_text_data_extension(&extension);
 }
 
 pub(in crate::workspace::compat) fn is_text_conflict_target(target: &str) -> bool
@@ -197,7 +206,5 @@ pub(in crate::workspace::compat) fn is_text_conflict_target(target: &str) -> boo
         return false;
     };
     let extension = extension.to_ascii_lowercase();
-    return CONFLICT_TEXT_EXTENSIONS
-        .iter()
-        .any(|known| *known == extension);
+    return CONFLICT_TEXT_EXTENSIONS.contains(&extension.as_str()) || is_text_data_extension(&extension);
 }

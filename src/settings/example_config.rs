@@ -31,20 +31,20 @@ pub(crate) fn write_example_config(force: bool) -> Result<PathBuf, AppError>
         modloader_order_prefix: Some(DEFAULT_MODLOADER_ORDER_PREFIX),
         component_rules: vec![ComponentRuleFile {
             component: "example-script".to_string(),
-            contains: vec!["cleoplus".to_string()],
+            contains: vec!["example".to_string()],
             prefixes: Vec::new(),
-            suffixes: vec![".cs4".to_string()],
+            suffixes: vec![".example".to_string()],
         }],
         context_rules: vec![ContextRuleFile {
-            aliases: vec!["myenb".to_string()],
-            hint: "Custom ENB preset; back up your existing enbseries".to_string(),
+            aliases: vec!["my preset".to_string()],
+            hint: "A graphics preset; keep a copy of the files it replaces".to_string(),
         }],
         infrastructure_checks: vec![InfrastructureCheckFile {
-            label: "ASI loader (dinput8)".to_string(),
-            path: "dinput8.dll".to_string(),
+            label: "Example loader".to_string(),
+            path: "example-loader.dll".to_string(),
         }],
         default_launch_args: vec!["-nointro".to_string()],
-        default_launch_environment: BTreeMap::from([("SA_EXAMPLE".to_string(), "1".to_string())]),
+        default_launch_environment: BTreeMap::from([("EXAMPLE_VARIABLE".to_string(), "1".to_string())]),
         log_level: Some("info".to_string()),
         default_profile: Some("default".to_string()),
         save: SaveDefaultsFile {

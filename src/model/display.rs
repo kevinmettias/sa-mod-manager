@@ -191,8 +191,10 @@ fn push_token(tokens: &mut Vec<String>, current: &mut String)
 
 fn title_case_token(token: &str) -> String
 {
-    let lower = token.to_ascii_lowercase();
-    if let Some(acronym) = known_acronym(&lower)
+    let lower = token.to_lowercase();
+    // A name often says which game a mod came from, so the words of every
+    // loaded game count, whichever game the mod is installed for.
+    if let Some(acronym) = crate::settings::declared_acronym(&lower).or_else(|| return known_acronym(&lower))
     {
         return acronym.to_string();
     }
@@ -211,27 +213,16 @@ fn title_case_token(token: &str) -> String
     return format!("{}{}", first.to_uppercase(), rest);
 }
 
+/// Acronyms of PC games and their mods in general; a game's own come from its
+/// package.
 fn known_acronym(lower: &str) -> Option<&'static str>
 {
     // dispatch-table: allow: presentation acronym expansion table
     return match lower
     {
-        "gta" => Some("GTA"), // domain-vocabulary: allow: presentation acronym expansion
-        "gtaiv" => Some("GTA IV"), // domain-vocabulary: allow: presentation acronym expansion
-        "gtasa" => Some("GTA SA"), // domain-vocabulary: allow: presentation acronym expansion
-        "gtav" => Some("GTA V"), // domain-vocabulary: allow: presentation acronym expansion
-        "eflc" => Some("EFLC"), // domain-vocabulary: allow: presentation acronym expansion
-        "tlad" => Some("TLAD"), // domain-vocabulary: allow: presentation acronym expansion
-        "tbogt" => Some("TBoGT"), // domain-vocabulary: allow: presentation acronym expansion
-        "sr2" => Some("SR2"), // domain-vocabulary: allow: presentation acronym expansion
         "hd" => Some("HD"),
-        "cj" => Some("CJ"),
-        "sa" => Some("SA"),
-        "iv" => Some("IV"),
-        "vc" => Some("VC"),
         "dlc" => Some("DLC"),
         "asi" => Some("ASI"),
-        "cleo" => Some("CLEO"), // domain-vocabulary: allow: presentation acronym expansion
         "hud" => Some("HUD"),
         "ui" => Some("UI"),
         "ai" => Some("AI"),
@@ -470,6 +461,25 @@ mod tests
     {
         let text = "[b]Bold[/b] and [url=https://example.com]a link[/url].\n\n[img]x.png[/img] End &amp; done.";
         assert_eq!(strip_display_markup(text), "Bold and a link.\n\nEnd & done.");
+    }
+
+    #[test]
+    fn a_loaded_game_spells_its_own_acronyms()
+    {
+        let root = crate::test_support::test_fixture_root("declared-acronyms");
+        let game = crate::test_support::StubGame {
+            id: "crate-game",
+            operations: &["propose_operations"],
+            needle: "",
+            accepted: "{}",
+            refused: "{}",
+            capabilities: &[("game", "[game]\nacronyms = [\"CrG\", \"Crate II\"]\n")],
+        };
+        game.write(&root);
+        assert_eq!(humanize_mod_name("crg_doors-crateii"), "Crg Doors Crateii");
+        let _loaded = crate::test_support::AddedPackages::load(&root);
+        assert_eq!(humanize_mod_name("crg_doors-crateii"), "CrG Doors Crate II");
+        crate::test_support::remove_fixture_tree(&root);
     }
 
     #[test]

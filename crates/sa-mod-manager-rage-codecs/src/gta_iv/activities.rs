@@ -16,6 +16,9 @@ const SHOWS: &[MapIcon] = &[MapIcon::Cabaret, MapIcon::Comedy];
 /// `GET_INTERIOR_AT_COORDS`: a position, then where to keep the interior.
 const INTERIOR_AT: u32 = 0x2921_6610;
 const CLUB_SHIFTS: usize = 8;
+/// In the order of their rows in the game's table of places.
+const TRIATHLONS: [&str; 3] =
+    ["tbogt-triathlon-boabo", "tbogt-triathlon-charge_island", "tbogt-triathlon-alderney"];
 
 type Activities = &'static [(&'static str, &'static [MapIcon])];
 
@@ -156,9 +159,13 @@ pub fn club_shifts<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces
     return all_at("tbogt_club_management", CLUB_SHIFTS, scripts.first_blip("clubsecurity.sco"));
 }
 
-/// One item stands for all three triathlons; it gets the start of the first.
+/// The starts of the triathlons, in the order the game puts them on the map.
 pub fn triathlons<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
 {
-    let start = WorldTables::read(scripts)?.first_with(&[MapIcon::Triathlon]);
-    return named("triathlons", [("tbogt-triathlons", start)]);
+    let starts = WorldTables::read(scripts)?.all_with(MapIcon::Triathlon);
+    if starts.len() != TRIATHLONS.len()
+    {
+        return Err(CodecError::new(format!("the map has {} triathlons, not three", starts.len())));
+    }
+    return named("triathlons", TRIATHLONS.into_iter().zip(starts.into_iter().map(Some)));
 }

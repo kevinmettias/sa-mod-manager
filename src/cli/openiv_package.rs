@@ -1,4 +1,4 @@
-//! `oiv inspect|export`: `OpenIV` packages for GTA IV/V.
+//! `oiv inspect|export`: `OpenIV` packages, for the games whose package declares them.
 
 use crate::prelude::{AppError, export_oiv, inspect_oiv_package, OivExportRequest, PathBuf};
 use super::{usage_error, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH};
@@ -88,7 +88,7 @@ pub(super) fn handle_oiv_export_command(arguments: Vec<String>) -> Result<(), Ap
             "--archive" => {
                 archive = Some(
                     iter.next()
-                        .ok_or_else(|| usage_error("--archive requires an .rpf path"))?,
+                        .ok_or_else(|| usage_error("--archive requires the path of a game archive"))?,
                 );
             }
             "--dest" => {
@@ -134,7 +134,14 @@ pub(super) fn handle_oiv_export_command(arguments: Vec<String>) -> Result<(), Ap
         }
     }
     let mod_id = mod_id.ok_or_else(|| usage_error("oiv export needs a mod id"))?;
-    let archive = archive.ok_or_else(|| usage_error("oiv export needs --archive <path.rpf>"))?;
+    let archive = archive.ok_or_else(|| {
+        let context = crate::game::GameContext::resolve(&game_root);
+        let example = context
+            .openiv_archive()
+            .map(|archive| return format!(", for example --archive {archive}"))
+            .unwrap_or_default();
+        return usage_error(&format!("oiv export needs --archive <game archive>{example}"));
+    })?;
     let path = export_oiv(OivExportRequest {
         game_root: &game_root,
         mod_id: &mod_id,

@@ -386,7 +386,7 @@ fn state_restore_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.state-restore").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_state_restore".to_string()],
         module_path,
     };

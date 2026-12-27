@@ -5,7 +5,7 @@
 //! its own thread. Production entry points then resolve them like any package.
 
 use crate::capabilities::package_store::{
-    EXTERNAL_PLUGIN_CONTRACT, HOST_CONTRACT, PackageSet, load_packages, platform_package_roots,
+    MODULE_CONTRACT, PACKAGE_CONTRACT, PackageSet, load_packages, platform_package_roots,
 };
 use crate::prelude::*;
 use std::cell::RefCell;
@@ -127,7 +127,7 @@ impl StubGame<'_>
             .chain(self.capabilities.iter().map(|(name, _)| return *name))
             .collect();
         let manifest = format!(
-            "id = \"{id}\"\nversion = \"1.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [{}]\ndepends = [{}]\n",
+            "id = \"{id}\"\nversion = \"1.0.0\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [{}]\ndepends = [{}]\n",
             list(&capabilities),
             list(depends),
             id = self.id
@@ -144,16 +144,21 @@ impl StubGame<'_>
         let operations: Vec<String> =
             self.operations.iter().map(|operation| return format!("\"{operation}\"")).collect();
         let plugins = format!(
-            "[[plugin]]\nid = \"{}\"\nmodule = \"plugin.wasm\"\ncontract = \"{EXTERNAL_PLUGIN_CONTRACT}\"\noperations = [{}]\n",
+            "[[plugin]]\nid = \"{}\"\nmodule = \"plugin.wasm\"\ncontract = \"{MODULE_CONTRACT}\"\noperations = [{}]\n",
             self.plugin_id(),
             operations.join(", ")
         );
         fs::write(directory.join("plugins.toml"), plugins).fixture("write the stub plugins");
         for (name, text) in self.capabilities
         {
-            // The one capability whose file has another name.
-            let file = if *name == "content-categories" { "categories" } else { *name };
-            fs::write(directory.join(format!("{file}.toml")), text)
+            // The capabilities whose file is not named after them.
+            let file = match *name
+            {
+                "content-categories" => "categories.toml".to_string(),
+                "compatibility-rules" => "compatibility-rules.json".to_string(),
+                other => format!("{other}.toml"),
+            };
+            fs::write(directory.join(file), text)
                 .fixture("write the stub capability");
         }
         let module = matching_module(self.needle, self.accepted, self.refused);

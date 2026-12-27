@@ -217,14 +217,6 @@ impl SanAndreasModUi
                     .map(|variant| (variant.display_name.clone(), variant.id.clone()))
                     .collect()
             }
-            else if let Some(external) = context.external_install()
-            {
-                external
-                    .variants
-                    .iter()
-                    .map(|variant| (variant.display_name.clone(), variant.id.clone()))
-                    .collect()
-            }
             else
             {
                 Vec::new()

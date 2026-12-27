@@ -20,7 +20,20 @@ fn two_openiv_packages_with_one_file_name_do_not_collide()
     let second = vec![installer("install.OIV")];
     let mods = vec![("a".to_string(), first.as_slice()), ("b".to_string(), second.as_slice())];
 
-    assert!(manual_step_collisions_from(&mods).is_empty());
+    let root = crate::test_support::test_fixture_root("installer-package-names");
+    fs::create_dir_all(&root).fixture("create the game folder");
+    fs::write(root.join("GTA5.exe"), b"exe").fixture("write the executable");
+    let installs_oiv = crate::game::GameContext::resolve(&root);
+    assert!(manual_step_collisions_from(&mods, &installs_oiv).is_empty());
+    // To a game without that installer the two steps name one file.
+    assert_eq!(manual_step_collisions_from(&mods, &no_game()).len(), 1);
+    crate::test_support::remove_fixture_tree(&root);
+}
+
+/// A folder no loaded package claims.
+fn no_game() -> crate::game::GameContext
+{
+    return crate::game::GameContext::resolve(Path::new("sa-mod-manager-no-game"));
 }
 
 #[test]
@@ -52,7 +65,7 @@ fn shared_external_tool_paths_are_reported_as_collisions()
         ("b".to_string(), second.as_slice()),
         ("c".to_string(), uninstall.as_slice()),
     ];
-    let collisions = manual_step_collisions_from(&mods);
+    let collisions = manual_step_collisions_from(&mods, &no_game());
     assert_eq!(collisions.len(), 1, "only the shared install path collides");
     assert_eq!(
         collisions.first().fixture("one collision").providers,
@@ -211,7 +224,7 @@ fn shared_external_tool_paths_collide_after_normalization()
         ("beta".to_string(), second.as_slice()),
         ("alpha".to_string(), first.as_slice()),
     ];
-    let collisions = manual_step_collisions_from(&mods);
+    let collisions = manual_step_collisions_from(&mods, &no_game());
     assert_eq!(collisions.len(), 1);
     let collision = collisions.first().fixture("one collision");
     assert_eq!(
@@ -241,7 +254,7 @@ fn uninstall_and_save_steps_never_collide()
         ("beta".to_string(), second.as_slice()),
     ];
     assert!(
-        manual_step_collisions_from(&mods).is_empty(),
+        manual_step_collisions_from(&mods, &no_game()).is_empty(),
         "removal and save steps are alternatives, not shared targets"
     );
 }
@@ -291,6 +304,7 @@ fn step_suggestions_pick_the_load_order_latest_provider()
         unix_now()
     ));
     ensure_state(&root).fixture("create fixture");
+    fs::write(root.join("GTA5.exe"), b"exe").fixture("write the executable");
     let mut configs = Vec::new();
     for (id, model) in step_suggestions_pick_the_load_order_latest_provider_cases()
     {

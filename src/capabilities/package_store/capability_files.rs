@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 28] = [
+const CAPABILITY_FILES: [(&str, &str); 29] = [
     ("game", "game.toml"),
     ("readme", "readme.toml"),
     ("compatibility", "compatibility.toml"),
@@ -32,11 +32,13 @@ const CAPABILITY_FILES: [(&str, &str); 28] = [
     ("load-order", "load-order.toml"),
     ("adopt", "adopt.toml"),
     ("launch", "launch.toml"),
+    ("special-k", "special-k.toml"),
 ];
 
 /// Validate declared capabilities against files and return the files of any
 /// package-defined (extension) capabilities: files the host does not interpret
-/// but still validates and exposes to package plugins and tooling.
+/// but still validates and exposes to package plugins and tooling. The error
+/// names every file and capability that is wrong.
 pub(super) fn validate_capability_files(
     directory: &Path,
     capabilities: &[CapabilityId],
@@ -44,29 +46,37 @@ pub(super) fn validate_capability_files(
 {
     let mut declared = BTreeSet::new();
     let mut extension_files = BTreeMap::new();
+    let mut problems = Vec::new();
     for capability in capabilities
     {
         if !declared.insert(capability.as_str())
         {
-            return Err(format!("capability `{capability}` is listed twice"));
+            problems.push(format!("capability `{capability}` is listed twice"));
+            continue;
         }
         if let Some(file) = capability_file(capability.as_str())
         {
             if !directory.join(file).is_file()
             {
-                return Err(format!("capability `{capability}` has no `{file}` file"));
+                problems.push(format!("capability `{capability}` has no `{file}` file"));
             }
             continue;
         }
-        let file = resolve_extension_capability_file(directory, capability)?;
-        validate_extension_capability_file(directory, capability, &file)?;
-        extension_files.insert(capability.clone(), file);
+        let checked = resolve_extension_capability_file(directory, capability).and_then(|file| {
+            validate_extension_capability_file(directory, capability, &file)?;
+            return Ok(file);
+        });
+        match checked
+        {
+            Ok(file) => drop(extension_files.insert(capability.clone(), file)),
+            Err(problem) => problems.push(problem),
+        }
     }
     for (capability, file) in CAPABILITY_FILES
     {
         if directory.join(file).is_file() && !declared.contains(capability)
         {
-            return Err(format!(
+            problems.push(format!(
                 "`{file}` is present but capability `{capability}` is not listed"
             ));
         }
@@ -83,13 +93,20 @@ pub(super) fn validate_capability_files(
             continue;
         }
         let known = CAPABILITY_FILES.iter().any(|(_, file)| *file == name);
-        let extension = extension_files.values().any(|file| file == &name);
-        if !known && !extension
+        let is_declared = Path::new(&name)
+            .file_stem()
+            .and_then(OsStr::to_str)
+            .is_some_and(|capability| return declared.contains(capability));
+        if !known && !is_declared
         {
-            return Err(format!(
+            problems.push(format!(
                 "`{name}` is present but no declared capability owns it"
             ));
         }
+    }
+    if !problems.is_empty()
+    {
+        return Err(problems.join("; "));
     }
     return Ok(extension_files);
 }
@@ -157,7 +174,7 @@ fn is_capability_data_file(name: &str) -> bool
     return name.ends_with(".toml") || name.ends_with(".json");
 }
 
-fn capability_file(capability: &str) -> Option<&'static str>
+pub(super) fn capability_file(capability: &str) -> Option<&'static str>
 {
     return CAPABILITY_FILES
         .iter()

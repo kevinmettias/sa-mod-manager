@@ -1,7 +1,8 @@
 //! Tests for the cross-folder asset conflicts `ModLoader` sandbox folders reveal.
 
-use super::super::{MODLOADER_BUILTIN_DEFAULT_PRIORITY, is_mergeable_game_resource_file, modloader_conflicts};
+use super::super::{is_mergeable_game_resource_file, modloader_conflicts};
 use super::{MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LOW_PRIORITY, loader_folders};
+use crate::capabilities::package_store::RuntimePriorityScale;
 use crate::prelude::*;
 
 #[test]
@@ -14,7 +15,7 @@ fn modloader_conflicts_detected_across_sandbox_folders_with_priority_winner()
     let refs = vec![&a, &b];
 
     let mut priorities = ModLoaderPriorities {
-        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+        default: RuntimePriorityScale::default().default,
         by_folder: BTreeMap::new(),
     };
     priorities
@@ -51,7 +52,7 @@ fn equal_priority_conflict_is_flagged_ambiguous()
     let refs = vec![&a, &b];
     // Both fall back to the default priority.
     let priorities = ModLoaderPriorities {
-        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+        default: RuntimePriorityScale::default().default,
         by_folder: BTreeMap::new(),
     };
 
@@ -96,7 +97,7 @@ pub(super) fn mergeable_game_resource_files_are_recognized_cases_2() -> Vec<&'st
 fn conflict_marks_merge_against_override()
 {
     let priorities = ModLoaderPriorities {
-        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+        default: RuntimePriorityScale::default().default,
         by_folder: BTreeMap::new(),
     };
     // Two mods both ship handling.cfg -> mergeable (soft).
@@ -148,7 +149,7 @@ fn documentation_in_two_modloader_folders_is_not_an_asset_conflict()
     ];
     let refs: Vec<&ContentEntry> = entries.iter().collect();
     let priorities = ModLoaderPriorities {
-        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+        default: RuntimePriorityScale::default().default,
         by_folder: BTreeMap::new(),
     };
 

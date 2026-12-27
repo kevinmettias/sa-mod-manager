@@ -9,7 +9,7 @@ use super::items::{self, Approach};
 use super::{Instance, word_bit};
 
 /// The bit of `RC_FLAGS` the game sets when a stranger's mission is passed.
-const STRANGER_PASSED_BIT: u32 = 2;
+pub(super) const STRANGER_PASSED_BIT: u32 = 2;
 /// Every character keeps his own flight school and shooting range results.
 pub(super) const FLIGHT_SCHOOL_OWNERS: [&str; 3] =
     ["structPilotSchool_p0", "structPilotSchool_p1", "structPilotSchool_p2"];
@@ -19,8 +19,8 @@ const RAMPAGES: u32 = 5;
 /// Range rounds every game has; the rail gun rounds follow them.
 pub(super) const RANGE_ROUNDS: u32 = 18;
 pub(super) const RAIL_GUN_ROUNDS: u32 = 4;
-const TRIATHLONS: u32 = 3;
-const OFF_ROAD_RACES: u32 = 6;
+pub(super) const TRIATHLONS: u32 = 3;
+pub(super) const OFF_ROAD_RACES: u32 = 6;
 
 /// One mission, stranger or event with the best result the save keeps.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,7 +105,7 @@ fn read_missions(script: &Instance<'_, '_>) -> Option<Vec<ResultRecord>>
     let flow = script.structure("FLOW_STRUCT")?;
     let missions = flow.structure("MF_MISSION_ARRAY")?;
     let choices = flow.structure("MF_CONTROLS_STRUCT")?.structure("MF_CONTROL_INTIDS")?;
-    return items::MISSION_RESULTS
+    let records: Option<Vec<ResultRecord>> = items::MISSION_RESULTS
         .iter()
         .map(|mission| {
             let record = missions.structure(&format!("MF_MISSION_STRUCT_{}", mission.index))?;
@@ -122,6 +122,25 @@ fn read_missions(script: &Instance<'_, '_>) -> Option<Vec<ResultRecord>>
             });
         })
         .collect();
+    let mut records = records?;
+    for versions in items::ONE_OF_THESE
+    {
+        leave_out_the_versions_not_played(&mut records, versions);
+    }
+    return Some(records);
+}
+
+/// Once one version of a mission is passed, the others have no name.
+fn leave_out_the_versions_not_played(records: &mut [ResultRecord], versions: &[&str])
+{
+    let is_version = |record: &ResultRecord| return versions.contains(&record.label.as_str());
+    if records.iter().any(|record| return is_version(record) && record.done)
+    {
+        for record in records.iter_mut().filter(|record| return is_version(record) && !record.done)
+        {
+            record.label.clear();
+        }
+    }
 }
 
 fn read_strangers(script: &Instance<'_, '_>) -> Option<Vec<ResultRecord>>

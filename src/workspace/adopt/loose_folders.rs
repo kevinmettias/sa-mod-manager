@@ -2,20 +2,6 @@
 
 use super::{Path, AdoptReport, collect_files_recursive, fs, AdoptCandidate, read_active_profile};
 
-pub(super) fn collect_package_adopt(
-    game_root: &Path,
-    external: &crate::game::ExternalInstall,
-    spec: Option<&crate::capabilities::package_store::AdoptSpec>,
-) -> AdoptReport
-{
-    return collect_spec_adopt(
-        game_root,
-        external.game.as_str(),
-        external.variants.len(),
-        spec,
-    );
-}
-
 pub(super) fn collect_spec_adopt(
     game_root: &Path,
     label: &str,
@@ -87,7 +73,7 @@ fn collect_adopt_folders(
             bootstrap.push(format!("{label}: {relative}"));
         }
     }
-    let mut root_asis = Vec::new();
+    let mut root_plugins = Vec::new();
     if let Ok(entries) = fs::read_dir(game_root)
     {
         for entry in entries.filter_map(|entry| entry.ok())
@@ -96,11 +82,11 @@ fn collect_adopt_folders(
             let lower = name.to_ascii_lowercase();
             if crate::parsing::component_rule_matches_role(&lower, "plugin")
             {
-                root_asis.push(name);
+                root_plugins.push(name);
             }
         }
     }
-    root_asis.sort();
+    root_plugins.sort();
     let mut warnings = vec![
         format!("adapter: {label}"),
         format!("variants: {variant_count}"),
@@ -113,8 +99,8 @@ fn collect_adopt_folders(
         profile: read_active_profile(game_root),
         candidates,
         bootstrap,
-        root_asis,
-        cleo_files: 0,
+        root_plugins,
+        script_files: 0,
         direct_changes: Vec::new(),
         warnings,
     };

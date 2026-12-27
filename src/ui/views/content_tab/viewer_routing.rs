@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use super::{
-    CleoDiagnostics, ContentCategories, ContentCategory, ContentEntry, ModLoaderLogSummary,
+    ScriptDiagnostics, ContentCategories, ContentCategory, ContentEntry, ModLoaderLogSummary,
     ModLoaderPriorities, ViewerStyle, declared_viewer, loader_folder_panels, script_health_panel,
 };
 use crate::model::RuntimeCapability;
@@ -14,7 +14,7 @@ pub(in crate::ui::views) struct ContentViewContext<'a>
     pub(in crate::ui::views) conflict_color: egui::Color32,
     pub(in crate::ui::views) priorities: Option<&'a ModLoaderPriorities>,
     pub(in crate::ui::views) modloader_log: Option<&'a ModLoaderLogSummary>,
-    pub(in crate::ui::views) cleo_diagnostics: Option<&'a CleoDiagnostics>,
+    pub(in crate::ui::views) script_diagnostics: Option<&'a ScriptDiagnostics>,
     /// The categories of the game whose files are shown, and its loader.
     pub(in crate::ui::views) categories: &'a ContentCategories,
 }
@@ -33,7 +33,7 @@ pub(in crate::ui::views) fn content_group_view(
             RuntimeCapability::FolderPriorities => loader_folder_panels(ui, rows, context),
             RuntimeCapability::ScriptInventory =>
             {
-                if let Some(diagnostics) = context.cleo_diagnostics
+                if let Some(diagnostics) = context.script_diagnostics
                 {
                     script_health_panel(ui, diagnostics, &category.label(), context.conflict_color);
                 }

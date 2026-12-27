@@ -2,19 +2,22 @@ use crate::prelude::*;
 
 mod infrastructure_checklist;
 mod adapter_content_folders;
-mod cleo_runtime;
+mod script_runtime;
 mod modloader_runtime;
-mod cleo_health_findings;
-mod cleo_files;
+mod script_health;
+mod script_files;
 mod script_inventory;
 
 use self::infrastructure_checklist::{print_game_infrastructure, print_infrastructure_items};
 use self::adapter_content_folders::print_adapter_content_folders;
-pub(crate) use self::cleo_runtime::{CleoLayout, CleoRuntime, cleo_layout, detect_cleo_runtime, is_legacy_cleo_runtime};
+pub(crate) use self::script_runtime::{
+    ScriptRuntimeLayout, ScriptRuntimeState, detect_script_runtime, installed_plugin_folder, legacy_generation,
+    script_runtime_layout,
+};
 pub(crate) use self::modloader_runtime::{ModloaderLayout, loader_label, modloader_layout};
-pub(crate) use self::cleo_health_findings::{CleoDiagnostics, collect_cleo_diagnostics};
-use self::cleo_health_findings::{blacklisted_plugin_paths, collect_text_key_conflicts};
-use self::cleo_files::{collect_cleo_plugins, collect_cleo_scripts, plugin_stem_lower};
+pub(crate) use self::script_health::{ScriptDiagnostics, collect_script_diagnostics};
+use self::script_health::{blacklisted_plugin_paths, collect_text_key_conflicts};
+use self::script_files::{collect_script_plugins, collect_scripts, plugin_stem_lower};
 use self::script_inventory::print_game_script_inventory;
 
 pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
@@ -24,39 +27,43 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
     println!();
     print_interrupted_install_notice(game_root)?;
     let context = crate::game::GameContext::resolve(game_root);
-    if let Some(external) = context.external_install()
+    if let Some(install) = &context.install
     {
-        println!("external package game: {}", external.display_name);
-        if external.display_name != external.game.as_str()
-        {
-            println!("game id: {}", external.game);
-        }
-        println!("root: {}", external.root.display());
-        for variant in &external.variants
-        {
-            println!(
-                "  {} ({}): {}",
-                variant.display_name,
-                variant.id,
-                variant.executables.join(", ")
-            );
-            if !variant.episodes.is_empty()
-            {
-                println!("    episodes: {}", variant.episodes.join(", "));
-            }
-        }
-        print_infrastructure_items(&inspect_infrastructure(game_root));
-        return Ok(());
+        print_install(install);
     }
     print_game_infrastructure(game_root, &context);
-    // CLEO's script/module inventory describes the ModLoader runtime; another
-    // game's content lives in its package-declared content folders.
-    if context.has_modloader_runtime()
+    // A game without a script runtime keeps its content in the folders its
+    // package names.
+    let has_script_runtime = context
+        .infrastructure_spec()
+        .is_some_and(|spec| return spec.runtime_with(crate::model::RuntimeCapability::ScriptInventory).is_some());
+    if has_script_runtime
     {
         return print_game_script_inventory(game_root);
     }
     print_adapter_content_folders(game_root, &context);
     return Ok(());
+}
+
+/// Which game this is, and the ways it can be launched.
+fn print_install(install: &GameInstall)
+{
+    println!("{} [{}]", install.display_name, install.adapter);
+    println!("root: {}", install.root);
+    for variant in &install.variants
+    {
+        println!(
+            "  {} ({}): {}",
+            variant.display_name,
+            variant.id,
+            variant.executables.join(", ")
+        );
+        if !variant.episodes.is_empty()
+        {
+            println!("    episodes: {}", variant.episodes.join(", "));
+        }
+    }
+    println!();
 }
 
 fn print_interrupted_install_notice(game_root: &Path) -> Result<(), AppError>

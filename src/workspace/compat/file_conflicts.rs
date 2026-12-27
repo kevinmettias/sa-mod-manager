@@ -332,7 +332,7 @@ mod plugin_tests
         let plugin = crate::capabilities::package_store::ExternalPluginSpec {
             id: crate::prelude::CodecId::parse("seventh.conflicts").expect("plugin id"),
             module: "plugins/conflicts.wasm".to_string(),
-            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
             operations: vec!["analyze_conflict".to_string()],
             module_path,
         };

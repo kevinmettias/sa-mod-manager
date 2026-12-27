@@ -32,6 +32,7 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         item_name: name.to_string(),
         state,
         world,
+        area: None,
     };
 }
 
@@ -62,12 +63,15 @@ pub(in crate::ui) fn sample_map() -> ShownMap
             marker("jumps", "jump-1", "Bridge", MarkerState::Unknown, Some([-50.0, -50.0])),
             marker("jumps", "jump-2", "Quarry", MarkerState::Missing, None),
         ],
+        players: Vec::new(),
+        unmarkable: Default::default(),
+        landmarks: Default::default(),
         image: None,
         image_source_identity: Some("picture".to_string()),
     };
     let image = MapImage { width: 200, height: 200, rgba: vec![80; 200 * 200 * 4] };
     return ShownMap::new(
-        SaveLabel { path: PathBuf::from("X:/saves/slot"), origin: "sample".to_string(), is_picked: false },
+        SaveLabel { place: PathBuf::from("X:/saves/slot").into(), path: PathBuf::from("X:/saves/slot"), origin: "sample".to_string(), is_picked: false },
         model,
         MapPicture::build(&image).map(Arc::new),
         PathBuf::from("X:/game"),

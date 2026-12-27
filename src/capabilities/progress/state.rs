@@ -6,7 +6,7 @@ use super::element_state::ElementState;
 use super::save_fields::{ElementIndexKey, ElementMatch, SaveFields, element_path};
 
 /// A literal condition value declared in package data.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ConditionValue
 {
     Bool(bool),

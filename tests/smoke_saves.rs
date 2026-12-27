@@ -243,3 +243,133 @@ fn saves_restore_takes_a_snapshot_of_a_moved_folder_only_when_told_to()
     assert_eq!(fs::read(copied).expect("read the copy"), b"two");
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
+
+/// The save of a played set.
+const PLAYED_SAVE: &str = "played.bbsave";
+
+/// A game folder whose active profile plays the save set `main`, which holds
+/// the package's sample save.
+struct PlayedSet
+{
+    root: PathBuf,
+    game: PathBuf,
+    live: PathBuf,
+    packages: String,
+    config: String,
+}
+
+impl PlayedSet
+{
+    fn new(name: &str) -> Self
+    {
+        let root = temp_root(name);
+        let game = root.join("game");
+        let live = root.join("saves");
+        fs::create_dir_all(&live).expect("create the save folder");
+        let profiles = game.join(".sa-mod-manager").join("profiles");
+        fs::create_dir_all(&profiles).expect("create the profiles folder");
+        fs::write(game.join("SR2_pc.exe"), b"exe").expect("write the executable");
+        fs::copy(repo_fixture(&["packages", "saints-row-2", "fixtures", "progress_fixture.bbsave"]), live.join(PLAYED_SAVE))
+            .expect("copy the sample save");
+        let profile = serde_json::json!({
+            "version": 1,
+            "name": "played",
+            "game_root": game.display().to_string(),
+            "mods": [],
+        });
+        fs::write(profiles.join("played.json"), profile.to_string()).expect("write the profile");
+        fs::write(game.join(".sa-mod-manager").join("active-profile"), "played").expect("choose the profile");
+        let played = Self {
+            packages: repo_packages().display().to_string(),
+            config: root.join("manager-config.json").display().to_string(),
+            root,
+            game,
+            live,
+        };
+        let folder = played.live.display().to_string();
+        played.run(&["saves", "set", "create", "main", "--save-root", &folder, "--from-live"]);
+        played.run(&["saves", "set", "bind", "played", "main"]);
+        return played;
+    }
+
+    fn environment(&self) -> [(&str, &str); 2]
+    {
+        return [
+            ("SA_MOD_MANAGER_PACKAGE_ROOTS", self.packages.as_str()),
+            ("SA_MOD_MANAGER_CONFIG", self.config.as_str()),
+        ];
+    }
+
+    fn run(&self, arguments: &[&str]) -> String
+    {
+        let output = run_with_env(&self.game, arguments, &self.environment());
+        return String::from_utf8_lossy(&output.stdout).into_owned();
+    }
+
+    fn json(&self, arguments: &[&str]) -> serde_json::Value
+    {
+        return serde_json::from_str(&self.run(arguments)).expect("the command prints JSON");
+    }
+
+    /// The revisions of the set, the oldest first, and the one it goes on from.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn revisions(&self) -> (Vec<String>, String)
+    {
+        let index = self.game.join(".sa-mod-manager").join("save-sets").join("main").join("index.json");
+        let index: serde_json::Value =
+            serde_json::from_slice(&fs::read(index).expect("read the set")).expect("the set is JSON");
+        let revisions = index["revisions"].as_array().expect("revisions");
+        let ids = revisions.iter().map(|revision| return revision["id"].as_str().expect("an id").to_string()).collect();
+        return (ids, index["active"].as_str().expect("an active revision").to_string());
+    }
+
+    /// Whether the checklist of the save to play next has the item done.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn done(&self, category: &str) -> u64
+    {
+        let checklist = self.json(&["progress", "--json"]);
+        let categories = checklist["categories"].as_array().expect("categories");
+        let found = categories.iter().find(|entry| return entry["id"] == category).expect("the category");
+        return found["done"].as_u64().expect("a count");
+    }
+}
+
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn the_save_of_a_set_is_edited_and_marked_as_revisions_that_can_be_gone_back_to()
+{
+    let set = PlayedSet::new("edit-save-set");
+    let file = set.live.join(PLAYED_SAVE);
+    let before = fs::read(&file).expect("read the save");
+    let (first, _) = set.revisions();
+    assert_eq!(first.len(), 1);
+    let [done, undone] = ["tags:tagging_spots_spot00", "tags:tagging_spots_spot01"];
+    let tags = set.done("tags");
+
+    set.run(&["saves", "patch", "--set", "player.cash=4321.00"]);
+    let (edited, active) = set.revisions();
+    assert_eq!((edited.len(), edited.last()), (2, Some(&active)), "the edit is a revision the set goes on from");
+
+    set.run(&["saves", "mark", "--done", done, "--done", undone]);
+    let marked = set.done("tags");
+    assert!(marked > 0 && marked >= tags, "{marked} of the tags are done, {tags} were");
+    set.run(&["saves", "mark", "--not-done", undone]);
+    assert_eq!(set.done("tags"), marked - 1);
+    let (_, active) = set.revisions();
+    assert!(!edited.contains(&active));
+
+    let refused = run_failing_with_env(&set.game, &["saves", "mark", "--done", "tags:no-such-tag"], &set.environment());
+    let refused = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(refused.contains("no-such-tag"), "{refused}");
+    assert_eq!(set.revisions().1, active, "a refused mark changes nothing");
+
+    let checklist = set.json(&["progress", "--json"]);
+    let fixed = checklist["cannot_mark"].as_array().expect("the items that cannot be marked");
+    assert!(fixed.iter().all(|item| return item["category"] != "tags"), "{fixed:?}");
+
+    let start = first.first().expect("the first revision");
+    set.run(&["saves", "set", "activate", "main", start]);
+    assert_eq!(set.done("tags"), tags, "the first revision still has the save as it was");
+    assert_eq!(fs::read(&file).expect("read the save"), before, "the save folder is never written");
+    fs::remove_dir_all(&set.root).expect("remove the fixture");
+}

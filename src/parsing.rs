@@ -20,7 +20,7 @@ pub(crate) use archive::{
     extract_archive_to_directory, extract_archive_to_named_staging, is_nested_archive_entry,
     list_archive_entries_native, list_archive_failed_error_detail, missing_7zip_error_for_package,
     is_package_reads_in_process, read_package_bytes_file, read_package_text_file,
-    strip_os_metadata,
+    strip_os_metadata, unpack_archive_as_shipped,
 };
 pub(crate) use classify::{classify_component, classify_context, classify_risk, component_for_role, component_rule_matches, component_rule_matches_role, component_routing_strategy, component_routing_strategy_for_role, is_component_rule_match, target_routes_through_loader};
 pub(crate) use config::{read_mod_config_json, read_mod_config_value, read_profile_json};
@@ -28,7 +28,7 @@ pub(crate) use config::{read_mod_config_json, read_mod_config_value, read_profil
 pub(crate) use detect::{detect_install_candidate, detect_install_candidate_with_rules};
 pub(crate) use detect::{
     detect_install_candidate_with_context,
-    detect_option_group, is_conditional_folder_name,
+    detect_option_group, is_conditional_folder_name, routed_component_candidate,
 };
 pub(crate) use documents::document_text;
 pub(crate) use loot::{

@@ -31,7 +31,7 @@ impl SanAndreasModUi
     }
 
     /// Adapter/strategy information for the selected install, rendered from the
-    /// same descriptor the CLI uses (no SA-only assumptions on this page).
+    /// same descriptor the CLI uses.
     pub(super) fn game_descriptor_panel(&mut self, ui: &mut egui::Ui)
     {
         let context = crate::game::GameContext::resolve(&self.game_root());
@@ -39,22 +39,6 @@ impl SanAndreasModUi
             if let Some(err) = context.ambiguity_error()
             {
                 ui.colored_label(ui.visuals().warn_fg_color, err.to_string());
-                return;
-            }
-            if let Some(external) = context.external_install()
-            {
-                ui.strong("Game");
-                ui.label(format!("{} [{}]", external.display_name, external.game));
-                ui.weak(external.root.display().to_string());
-                for variant in &external.variants
-                {
-                    ui.label(format!("{} ({})", variant.display_name, variant.id));
-                    ui.weak(format!("executables: {}", variant.executables.join(", ")));
-                    if !variant.episodes.is_empty()
-                    {
-                        ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
-                    }
-                }
                 return;
             }
             ui.weak("No supported game install detected at the selected folder.");

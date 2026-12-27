@@ -5,6 +5,7 @@
 //! package root changes, so a running manager sees an edited package. A run
 //! that must not see such an edit halfway holds its set, see `hold_for_run`.
 
+use super::roots::are_configured_roots_known;
 use super::{
     PackageRoots, PackageRootsSignature, PackageSet, load_packages, package_roots_signature,
     platform_package_roots,
@@ -45,7 +46,7 @@ pub(crate) fn platform_packages() -> Option<PackageSet>
     }
     // The configured roots come from the settings once those exist, so a
     // snapshot taken while the settings were still loading is not reused.
-    return PLATFORM_SNAPSHOT.current(crate::settings::settings_initialized(), || {
+    return PLATFORM_SNAPSHOT.current(are_configured_roots_known(), || {
         return platform_package_roots().ok();
     });
 }

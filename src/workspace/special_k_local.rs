@@ -1,63 +1,22 @@
-//! Host adapter for the GTA San Andreas Special K local wrapper: installing the
-//! proxy and tuned config into a profile's environment, recording it and
-//! restoring it at launch.
+//! Special K as a local wrapper: installing the proxy and its settings into a
+//! profile's environment, recording it and restoring it at launch. Which proxy
+//! and which settings a game needs is in its package (`special-k.toml`).
 
+use crate::capabilities::package_store::SpecialKSpec;
 use crate::prelude::*;
 use sa_mod_manager_file_system::{write_bytes_atomic, write_text_atomic};
 
-/// The proxy name Special K's local install uses for a DirectX 9 game.
-pub(crate) const LOCAL_PROXY: &str = "d3d9.dll";
-/// The per-DLL configuration Special K reads for a local install.
-pub(crate) const LOCAL_CONFIG: &str = "d3d9.ini";
 /// The manifest owner marker for both files.
 pub(crate) const LOCAL_OWNER: &str = "special-k-local";
-/// The 32-bit Special K payload; GTA San Andreas is a 32-bit game.
-pub(crate) const SPECIAL_K_32: &str = "SpecialK32.dll";
 /// The byte-order mark every local Special K config starts with.
 pub(crate) const UTF16_LE_BOM: [u8; 2] = [0xFF, 0xFE];
 /// One UTF-16 code unit is two bytes.
 #[cfg(test)]
 pub(crate) const UTF16_CODE_UNIT_BYTES: usize = 2;
 
-/// A tuned local-install configuration for GTA San Andreas.
-pub(crate) const SPECIAL_K_SA_INI: &str = "\
-[Compatibility.General]\r
-AsyncInit=false\r
-RehookLoadLibrary=false\r
-\r
-[SpecialK.System]\r
-Silent=false\r
-UseCrashHandler=true\r
-EnableCrashSuppression=false\r
-\r
-[API.Hook]\r
-ddraw=false\r
-d3d8=false\r
-d3d9=true\r
-d3d9ex=false\r
-d3d11=false\r
-d3d12=false\r
-\r
-[Textures.D3D11]\r
-Cache=false\r
-\r
-[D3D11.Hooks]\r
-EnableGlobalCache=false\r
-EnableLocalCache=false\r
-\r
-[DXGI.Hooks]\r
-EnableGlobalCache=false\r
-EnableLocalCache=false\r
-\r
-[Steam.System]\r
-AutoInjectSteamAPI=false\r
-ForceLoadSteamAPI=false\r
-PreLoadSteamClient=false\r
-PreLoadSteamOverlay=false\r
-\r
-[Steam.Log]\r
-Silent=true\r
-";
+/// Special K's own settings file. A wrapper does not read it, so an environment
+/// that has one from an earlier version of the manager loses it.
+const GLOBAL_CONFIG: &str = "SpecialK.ini";
 
 #[derive(Clone, Copy)]
 enum ConfigPolicy
@@ -72,6 +31,12 @@ impl ConfigPolicy
     {
         return matches!(self, ConfigPolicy::Replace);
     }
+}
+
+/// Package files have either line end; Special K writes and expects this one.
+fn with_windows_line_ends(text: &str) -> String
+{
+    return text.lines().flat_map(|line| return [line, "\r\n"]).collect();
 }
 
 fn utf16le_with_bom(text: &str) -> Vec<u8>
@@ -186,10 +151,15 @@ impl CoreHost
     }
 }
 
-fn ensure_special_k_local(game_root: &Path) -> Result<(), AppError>
+/// What the package of the game says about its wrapper.
+fn declared_wrapper(game_root: &Path) -> Result<SpecialKSpec, AppError>
 {
-    super::special_k::special_k_plugin(Some(game_root))?;
-    return Ok(());
+    return crate::game::GameContext::resolve(game_root).special_k().ok_or_else(|| {
+        return usage(format!(
+            "no loaded package says how Special K is installed beside the game in {}",
+            game_root.display()
+        ));
+    });
 }
 
 pub(crate) fn install_special_k_local(
@@ -198,18 +168,18 @@ pub(crate) fn install_special_k_local(
     special_k_root: Option<&Path>,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    ensure_special_k_local(game_root)?;
+    let wrapper = declared_wrapper(game_root)?;
     let host = CoreHost;
     let chosen = special_k_root
         .map(|root| return crate::reporting::absolute_path(root.to_path_buf()))
         .or_else(|| return recorded_special_k_root(&host, game_root, profile_name));
     let mut status =
-        install_overlays(&host, game_root, profile_name, chosen.as_deref(), ConfigPolicy::Replace)?;
+        install_overlays(&host, &wrapper, game_root, profile_name, chosen.as_deref(), ConfigPolicy::Replace)?;
     set_local_marker(
         &host,
         game_root,
         profile_name,
-        LocalMarker::Present { special_k_root: chosen.as_deref() },
+        LocalMarker::Present { wrapper: &wrapper, special_k_root: chosen.as_deref() },
     )?;
     status.enabled = true;
     return Ok(status);
@@ -220,20 +190,20 @@ pub(crate) fn remove_special_k_local(
     profile_name: &str,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    ensure_special_k_local(game_root)?;
+    let wrapper = declared_wrapper(game_root)?;
     let host = CoreHost;
-    host.remove_overlay(game_root, profile_name, LOCAL_PROXY, LOCAL_OWNER)
+    host.remove_overlay(game_root, profile_name, &wrapper.proxy, LOCAL_OWNER)
         .map_err(usage)?;
-    host.remove_overlay(game_root, profile_name, "SpecialK.ini", LOCAL_OWNER)
+    host.remove_overlay(game_root, profile_name, GLOBAL_CONFIG, LOCAL_OWNER)
         .map_err(usage)?;
-    let config_path = host.environment_root(game_root, profile_name).join(LOCAL_CONFIG);
+    let config_path = host.environment_root(game_root, profile_name).join(&wrapper.config);
     if fs::metadata(&config_path).is_ok()
     {
         fs::remove_file(&config_path)
             .map_err(|error| usage(format!("remove {}: {error}", config_path.display())))?;
     }
     set_local_marker(&host, game_root, profile_name, LocalMarker::Absent)?;
-    return special_k_local_status_with(&host, game_root, profile_name, None);
+    return special_k_local_status_with(&host, &wrapper, game_root, profile_name, None);
 }
 
 pub(crate) fn special_k_local_status(
@@ -242,14 +212,15 @@ pub(crate) fn special_k_local_status(
     special_k_root: Option<&Path>,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    ensure_special_k_local(game_root)?;
+    let wrapper = declared_wrapper(game_root)?;
     let host = CoreHost;
     let recorded = recorded_special_k_root(&host, game_root, profile_name);
-    return special_k_local_status_with(&host, game_root, profile_name, special_k_root.or(recorded.as_deref()));
+    return special_k_local_status_with(&host, &wrapper, game_root, profile_name, special_k_root.or(recorded.as_deref()));
 }
 
 fn special_k_local_status_with(
     host: &CoreHost,
+    wrapper: &SpecialKSpec,
     game_root: &Path,
     profile_name: &str,
     special_k_root: Option<&Path>,
@@ -266,17 +237,17 @@ fn special_k_local_status_with(
     };
     let source = resolve_special_k_root(special_k_root)
         .ok()
-        .map(|root| root.join(SPECIAL_K_32))
+        .map(|root| root.join(&wrapper.payload))
         .filter(|path| path.is_file())
         .map(|path| path.display().to_string());
     let proxy = host
-        .overlay_entry(game_root, profile_name, LOCAL_PROXY)
+        .overlay_entry(game_root, profile_name, &wrapper.proxy)
         .map(|entry| entry.path);
     let config = host
         .environment_root(game_root, profile_name)
-        .join(LOCAL_CONFIG)
+        .join(&wrapper.config)
         .is_file()
-        .then(|| LOCAL_CONFIG.to_string());
+        .then(|| return wrapper.config.clone());
     let installed = proxy.is_some() && config.is_some();
     return Ok(SpecialKLocalStatus {
         profile: profile_name.to_string(),
@@ -289,21 +260,24 @@ fn special_k_local_status_with(
     });
 }
 
+/// Put the wrapper back when the profile has one. A profile without one asks
+/// nothing of any package.
 pub(crate) fn ensure_for_launch(game_root: &Path, profile_name: &str) -> Result<(), AppError>
 {
-    ensure_special_k_local(game_root)?;
     let host = CoreHost;
     if !is_local_enabled(&host, game_root, profile_name)
     {
         return Ok(());
     }
     let recorded = recorded_special_k_root(&host, game_root, profile_name);
-    install_overlays(&host, game_root, profile_name, recorded.as_deref(), ConfigPolicy::KeepExisting)?;
+    let wrapper = declared_wrapper(game_root)?;
+    install_overlays(&host, &wrapper, game_root, profile_name, recorded.as_deref(), ConfigPolicy::KeepExisting)?;
     return Ok(());
 }
 
 fn install_overlays(
     host: &CoreHost,
+    wrapper: &SpecialKSpec,
     game_root: &Path,
     profile_name: &str,
     special_k_root: Option<&Path>,
@@ -320,45 +294,45 @@ fn install_overlays(
         )));
     }
     let special_k_root = resolve_special_k_root(special_k_root)?;
-    let source = special_k_root.join(SPECIAL_K_32);
+    let source = special_k_root.join(&wrapper.payload);
     if !source.is_file()
     {
         return Err(usage(format!(
-            "Special K's 32-bit payload is missing: {}",
+            "the Special K file for this game is missing: {}",
             source.display()
         )));
     }
     let source_hash = sha256_file(&source)
         .map_err(|error| usage(format!("hash {}: {error}", source.display())))?;
-    let existing_proxy = host.overlay_entry(game_root, profile_name, LOCAL_PROXY);
-    refuse_foreign_overlay(&environment_root, LOCAL_PROXY, existing_proxy.as_ref())?;
+    let existing_proxy = host.overlay_entry(game_root, profile_name, &wrapper.proxy);
+    refuse_foreign_overlay(&environment_root, &wrapper.proxy, existing_proxy.as_ref())?;
     let proxy_ready = existing_proxy.as_ref().is_some_and(|entry| {
         entry.mod_id.as_deref() == Some(LOCAL_OWNER)
             && entry.sha256.as_deref() == Some(source_hash.as_str())
-            && environment_root.join(LOCAL_PROXY).is_file()
+            && environment_root.join(&wrapper.proxy).is_file()
     });
     if !proxy_ready
     {
         let bytes = fs::read(&source)
             .map_err(|error| usage(format!("read {}: {error}", source.display())))?;
-        host.write_overlay(game_root, profile_name, LOCAL_PROXY, &bytes, LOCAL_OWNER)
+        host.write_overlay(game_root, profile_name, &wrapper.proxy, &bytes, LOCAL_OWNER)
             .map_err(usage)?;
     }
-    host.remove_overlay(game_root, profile_name, "SpecialK.ini", LOCAL_OWNER)
+    host.remove_overlay(game_root, profile_name, GLOBAL_CONFIG, LOCAL_OWNER)
         .map_err(usage)?;
-    let legacy_config = environment_root.join("SpecialK.ini");
+    let legacy_config = environment_root.join(GLOBAL_CONFIG);
     if legacy_config.is_file()
     {
         fs::remove_file(&legacy_config)
             .map_err(|error| usage(format!("remove {}: {error}", legacy_config.display())))?;
     }
-    let config_path = environment_root.join(LOCAL_CONFIG);
+    let config_path = environment_root.join(&wrapper.config);
     if policy.is_replacing() || !config_path.is_file()
     {
-        write_bytes_atomic(&config_path, &utf16le_with_bom(SPECIAL_K_SA_INI))
+        write_bytes_atomic(&config_path, &utf16le_with_bom(&with_windows_line_ends(&wrapper.settings)))
             .map_err(|error| usage(format!("write {}: {error}", config_path.display())))?;
     }
-    return special_k_local_status_with(host, game_root, profile_name, Some(&special_k_root));
+    return special_k_local_status_with(host, wrapper, game_root, profile_name, Some(&special_k_root));
 }
 
 fn refuse_foreign_overlay(
@@ -430,7 +404,7 @@ fn recorded_special_k_root(host: &CoreHost, game_root: &Path, profile_name: &str
 enum LocalMarker<'install>
 {
     /// Installed, from the folder the person named if they named one.
-    Present { special_k_root: Option<&'install Path> },
+    Present { wrapper: &'install SpecialKSpec, special_k_root: Option<&'install Path> },
     Absent,
 }
 
@@ -442,7 +416,7 @@ fn set_local_marker(
 ) -> Result<(), AppError>
 {
     let path = local_marker_path(host, game_root, profile_name);
-    let LocalMarker::Present { special_k_root } = state else
+    let LocalMarker::Present { wrapper, special_k_root } = state else
     {
         if path.is_file()
         {
@@ -458,8 +432,8 @@ fn set_local_marker(
     }
     let document = serde_json::json!({
         "version": LOCAL_MARKER_VERSION,
-        "proxy": LOCAL_PROXY,
-        "config": LOCAL_CONFIG,
+        "proxy": &wrapper.proxy,
+        "config": &wrapper.config,
         MARKER_SPECIAL_K_ROOT: special_k_root.map(|root| return root.display().to_string()),
     });
     let text = serde_json::to_string_pretty(&document)

@@ -98,14 +98,14 @@ impl StrategyGame
         write(
             package,
             "game.toml",
-            &format!("[game]\nname = \"Strategy Seventh\"\nmodloader_runtime = {}\n", strategies.has_loader),
+            "[game]\nname = \"Strategy Seventh\"\n",
         );
         if strategies.has_loader
         {
             write(
                 package,
                 "infrastructure.toml",
-                "[[runtime]]\nname = \"ModLoader\"\nasi = \"modloader.asi\"\nfolder = \"modloader\"\nkind = \"modloader\"\ncapabilities = [\"folder-priorities\"]\nconfig_file = \"modloader.ini\"\n",
+                "[[runtime]]\nname = \"ModLoader\"\nasi = \"modloader.asi\"\nfolder = \"modloader\"\nkind = \"modloader\"\ncapabilities = [\"folder-priorities\"]\nconfig_file = \"modloader.ini\"\n\n[runtime.profiles]\ndefault = \"Default\"\nmanaged_prefix = \"SAMM_\"\nsection_prefix = \"Profiles.{profile}.\"\nrule_sections = [\"Priority\", \"IgnoreMods\", \"IgnoreFiles\"]\n",
             );
         }
         write(package, "placement.toml", "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n");

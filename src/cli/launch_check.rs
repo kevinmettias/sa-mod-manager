@@ -2,9 +2,11 @@
 //!
 //! The Steam launch shim's unmodded choice starts the game from its own small
 //! binary; it asks the manager for this check first so package launch policies
-//! are not bypassed by the shim.
+//! are not bypassed by the shim. A game whose package is missing has no policy
+//! left to keep: the unmodded game still starts, with a warning.
 
 use crate::prelude::{AppError, PathBuf};
+use crate::workspace::package_problems::collect_package_problems;
 use super::{default_game_root_path, usage_error};
 
 pub(super) fn handle_launch_check_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -71,6 +73,13 @@ pub(super) fn handle_launch_check_command(arguments: Vec<String>) -> Result<(), 
     {
         game_root.join(executable)
     };
+    if !crate::game::game_root_is_recognized(&game_root)
+    {
+        for problem in collect_package_problems(std::slice::from_ref(&game_root))
+        {
+            eprintln!("launch warning: {}", problem.line());
+        }
+    }
     crate::game_launch::validate_launch(
         &game_root,
         &executable,

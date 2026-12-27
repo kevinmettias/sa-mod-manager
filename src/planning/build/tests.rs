@@ -4,6 +4,8 @@ use super::option_overlays::is_option_overlay;
 use super::plan_assembly::dedupe_operations;
 use super::source_stats::SourceStats;
 
+mod declared_game_folders;
+mod declared_script_runtime;
 mod source_stats_fixture;
 
 use self::source_stats_fixture::{

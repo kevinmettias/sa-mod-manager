@@ -65,35 +65,6 @@ impl SanAndreasModUi
                 ui.colored_label(ui.visuals().warn_fg_color, err.to_string());
                 return;
             }
-            if let Some(external) = context.external_install()
-            {
-                ui.strong(&external.display_name);
-                ui.monospace(format!("game: {}", external.game));
-                ui.monospace(format!("root: {}", external.root.display()));
-                ui.monospace(format!("executable: {}", external.executable));
-                if ui
-                    .button("Register this install")
-                    .on_hover_text(
-                        "Record this folder in the instance registry so it can be switched to \
-                         by id later and used as the last-used default",
-                    )
-                    .clicked()
-                {
-                    self.register_current_install();
-                }
-                ui.separator();
-                ui.strong("Variants");
-                for variant in &external.variants
-                {
-                    ui.label(format!("{} ({})", variant.display_name, variant.id));
-                    ui.weak(format!("executables: {}", variant.executables.join(", ")));
-                    if !variant.episodes.is_empty()
-                    {
-                        ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
-                    }
-                }
-                return;
-            }
             ui.colored_label(
                 ui.visuals().warn_fg_color,
                 "No supported game install detected at the selected folder.",
@@ -236,7 +207,7 @@ impl SanAndreasModUi
             ui.separator();
             ui.strong("OpenIV package (.oiv)");
             ui.label(
-                "RPF/IMG edits stay manual: build a scaffold, apply it in OpenIV, then re-import \
+                "Edits inside the game's archives stay manual: build a scaffold, apply it in OpenIV, then re-import \
                  loose results if the manager should track them.",
             );
             let mod_ids: Vec<String> = self
@@ -294,10 +265,10 @@ impl SanAndreasModUi
             });
         }
 
-        if crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime()
+        if !crate::game::GameContext::resolve(&self.game_root()).dependency_specs().is_empty()
         {
             ui.separator();
-            ui.collapsing("Dependencies (SA catalog)", |ui| {
+            ui.collapsing("Dependencies", |ui| {
                 for status in collect_dependency_status(&self.game_root())
                 {
                     let state = if status.found { "present" } else { "missing" };

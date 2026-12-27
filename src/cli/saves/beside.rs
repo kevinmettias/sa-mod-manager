@@ -2,10 +2,7 @@
 //! was read from: its folder, or the save set revision that holds it.
 
 use crate::prelude::{AppError, Path, fs};
-use crate::workspace::{
-    ContentStore, DefaultSave, DefaultSaveOrigin, SaveSetRevision, read_save_set_index,
-    save_objects_root,
-};
+use crate::workspace::{DefaultSave, DefaultSaveOrigin};
 use std::io::Read;
 
 /// The largest companion file read. The files games keep beside their saves
@@ -21,72 +18,13 @@ pub(crate) fn read_beside_file(save: &Path, name: &str) -> Result<Option<Vec<u8>
 /// The file `name` beside the default save. A save that came from a save set
 /// takes the file captured in the same revision: the one in the live folder
 /// belongs to whatever was played last.
-pub(crate) fn read_beside_default_save(
-    game_root: &Path,
-    save: &DefaultSave,
-    name: &str,
-) -> Result<Option<Vec<u8>>, AppError>
+pub(crate) fn read_beside_default_save(save: &DefaultSave, name: &str) -> Result<Option<Vec<u8>>, AppError>
 {
-    let DefaultSaveOrigin::Vault { set, revision } = &save.origin else
+    return match &save.origin
     {
-        return read_beside_file(&save.path, name);
+        DefaultSaveOrigin::Vault(stored) => stored.read_beside(name),
+        DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot => read_beside_file(&save.path, name),
     };
-    let index = read_save_set_index(game_root, set)?;
-    let Some(revision) = index.revisions.iter().find(|entry| return entry.id == *revision) else
-    {
-        return Ok(None);
-    };
-    let Some(sha256) = captured_beside(revision, &save.path, name) else
-    {
-        return Ok(None);
-    };
-    let store = ContentStore::new(save_objects_root(game_root));
-    return read_if_present(&store.object_path(sha256));
-}
-
-/// The content hash of the file `name` captured in the folder of `save`.
-/// `save` ends with the captured path, or is only the file name when the live
-/// save folder is unknown.
-fn captured_beside<'a>(revision: &'a SaveSetRevision, save: &Path, name: &str) -> Option<&'a str>
-{
-    let has_folder = save.parent().is_some_and(|folder| return !folder.as_os_str().is_empty());
-    for root in &revision.roots
-    {
-        let captured = root.files.iter().find(|file| {
-            let path = Path::new(&file.path);
-            return if has_folder
-            {
-                save.ends_with(path)
-            }
-            else
-            {
-                path.file_name() == save.file_name()
-            };
-        });
-        let Some(captured) = captured else
-        {
-            continue;
-        };
-        let folder = folder_of(&captured.path);
-        let beside = root.files.iter().find(|file| {
-            return folder_of(&file.path) == folder
-                && file
-                    .path
-                    .get(folder.len()..)
-                    .is_some_and(|rest| return rest.trim_start_matches('/').eq_ignore_ascii_case(name));
-        });
-        if let Some(beside) = beside
-        {
-            return Some(&beside.sha256);
-        }
-    }
-    return None;
-}
-
-/// The folder part of a forward-slash relative path, empty at the root.
-fn folder_of(path: &str) -> &str
-{
-    return path.rsplit_once('/').map_or("", |(folder, _)| return folder);
 }
 
 fn read_if_present(path: &Path) -> Result<Option<Vec<u8>>, AppError>
@@ -113,11 +51,11 @@ mod tests
 {
     use super::*;
     use crate::prelude::{FixtureValue, PathBuf};
-    use crate::workspace::{NewSaveSetSource, SaveRootSource, create_save_set};
+    use crate::workspace::{NewSaveSetSource, SaveRootSource, SetSave, create_save_set, read_save_set_index};
 
-    fn beside(root: &Path, save: &DefaultSave, name: &str) -> Option<String>
+    fn beside(save: &DefaultSave, name: &str) -> Option<String>
     {
-        return read_beside_default_save(root, save, name)
+        return read_beside_default_save(save, name)
             .fixture("read the file beside the save")
             .map(|bytes| return String::from_utf8_lossy(&bytes).into_owned());
     }
@@ -155,25 +93,24 @@ mod tests
                 origin,
             };
         };
-        let vault = || {
-            return DefaultSaveOrigin::Vault {
+        let vault = |file: &str| {
+            return DefaultSaveOrigin::Vault(SetSave {
+                game_root: root.clone(),
                 set: "main".to_string(),
                 revision: index.active.clone().fixture("active revision"),
-            };
+                folder: "saves".to_string(),
+                file: file.to_string(),
+            });
         };
-        let captured = save(live.join("one.save"), vault());
-        assert_eq!(beside(&root, &captured, "profile.dat").as_deref(), Some("captured"));
-        assert_eq!(beside(&root, &captured, "other.dat"), None);
-        let in_slot = save(slot.join("two.save"), vault());
-        assert_eq!(beside(&root, &in_slot, "profile.dat").as_deref(), Some("captured in the slot"));
-        let without_live_folder = save(PathBuf::from("two.save"), vault());
-        assert_eq!(
-            beside(&root, &without_live_folder, "profile.dat").as_deref(),
-            Some("captured in the slot")
-        );
+        let captured = save(live.join("one.save"), vault("one.save"));
+        assert_eq!(beside(&captured, "profile.dat").as_deref(), Some("captured"));
+        assert_eq!(beside(&captured, "other.dat"), None);
+        // The path it is shown under says nothing: the live folder may be unknown.
+        let in_slot = save(PathBuf::from("two.save"), vault("slot/two.save"));
+        assert_eq!(beside(&in_slot, "profile.dat").as_deref(), Some("captured in the slot"));
         let live_save = save(live.join("one.save"), DefaultSaveOrigin::LiveRoot);
-        assert_eq!(beside(&root, &live_save, "Profile.dat").as_deref(), Some("played since"));
-        assert_eq!(beside(&root, &live_save, "other.dat"), None);
+        assert_eq!(beside(&live_save, "Profile.dat").as_deref(), Some("played since"));
+        assert_eq!(beside(&live_save, "other.dat"), None);
         crate::test_support::remove_fixture_tree(&root);
     }
 }

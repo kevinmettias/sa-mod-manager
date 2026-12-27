@@ -35,7 +35,11 @@ pub(in crate::planning::analysis) fn mark_named_option_folders(entries: &[Packag
 /// files onto themselves and the last one wins silently. Sibling folders whose
 /// names differ only by a variant marker are one choice, so each becomes an
 /// option group: skipped unless explicitly included.
-pub(in crate::planning::analysis) fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassificationState)
+pub(in crate::planning::analysis) fn mark_variant_option_groups(
+    entries: &[PackageEntry],
+    install_mode_words: &[String],
+    state: &mut EntryClassificationState,
+)
 {
     // Work from every folder, not only detected candidates: an alternative can
     // consist of files no detector recognises and still be the other half of a
@@ -65,7 +69,7 @@ pub(in crate::planning::analysis) fn mark_variant_option_groups(entries: &[Packa
             let Some((&folder, ancestors)) = parts.get(..=index).and_then(<[&str]>::split_last) else {
                 break;
             };
-            let key = variant_family_key(folder);
+            let key = variant_family_key(folder, install_mode_words);
             let parent = ancestors.join("/");
             let full = if parent.is_empty()
             {
@@ -107,22 +111,22 @@ pub(in crate::planning::analysis) fn mark_variant_option_groups(entries: &[Packa
     }
 }
 
-/// GTA V vehicle packages ship replacement content, add-on content, or both.
-/// When only replacement folders exist, say so: the manager installs them as
-/// replacements, and add-on delivery needs the author's add-on pack or an
-/// OpenIV-built `dlc.rpf` — conversion is not something a copy can do.
+/// Some games take new content either as a replacement or as an add-on, and a
+/// package ships one or both. When only replacement folders exist, the hint
+/// the game's package declares says so: the manager installs them as
+/// replacements, and turning one into an add-on is not something a copy can do.
 pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
     entries: &[PackageEntry],
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     state: &mut EntryClassificationState,
 )
 {
-    let addon_dlc = compatibility
-        .is_some_and(|compatibility| compatibility.content.add_on_delivery_support);
-    if !addon_dlc
+    let Some(hint) = compatibility
+        .and_then(|compatibility| return compatibility.content.replace_only_hint.as_ref())
+    else
     {
         return;
-    }
+    };
     let mut families: BTreeMap<String, (bool, bool)> = BTreeMap::new();
     for path in package_folder_paths(entries)
     {
@@ -150,9 +154,7 @@ pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
     }
     if families.values().any(|(replace, addon)| *replace && !*addon)
     {
-        state.context_hints.insert(
-            "replace-only vehicle content: installed as a replacement; add-on delivery needs the author's add-on pack or an OpenIV-built dlc.rpf (not converted automatically)".to_string(),
-        );
+        state.context_hints.insert(hint.clone());
     }
 }
 
@@ -233,6 +235,7 @@ pub(in crate::planning::analysis) fn is_option_like_segment(segment: &str) -> bo
 pub(in crate::planning::analysis) fn mark_shared_payload_options(
     roots: &BTreeMap<CandidateRootKey, InstallCandidate>,
     variant_tokens: &[&str],
+    install_mode_words: &[String],
     state: &mut EntryClassificationState,
 )
 {
@@ -240,7 +243,7 @@ pub(in crate::planning::analysis) fn mark_shared_payload_options(
     let mut names_by_source: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for candidate in roots.values()
     {
-        let source = option_family_root(candidate.source_root.trim_matches('/'));
+        let source = option_family_root(candidate.source_root.trim_matches('/'), install_mode_words);
         if source == "."
         {
             continue;
@@ -290,7 +293,7 @@ pub(in crate::planning::analysis) fn mark_shared_payload_options(
         // complete choice; dropping it keeps the main payload a root.
         let effective: Vec<&String> = tops
             .iter()
-            .filter(|source| !is_overlay_source(source, tops, &names_by_source))
+            .filter(|source| !is_overlay_source(source, tops, &names_by_source, install_mode_words))
             .collect();
         if effective.len() < MIN_EFFECTIVE
         {
@@ -318,12 +321,13 @@ pub(in crate::planning::analysis) fn is_overlay_source(
     source: &str,
     tops: &BTreeSet<String>,
     names_by_source: &BTreeMap<String, BTreeSet<String>>,
+    install_mode_words: &[String],
 ) -> bool
 {
     // A reduced edition ships fewer files on purpose: a complete alternative,
     // not an overlay. A subset named Bonus/Patch/Upscaled has no marker.
     let reduced_edition = matches!(
-        variant_family_key(&file_name(source).to_ascii_lowercase()).as_deref(),
+        variant_family_key(&file_name(source).to_ascii_lowercase(), install_mode_words).as_deref(),
         Some("kind:edition" | "kind:version" | "kind:variant" | "kind:alternative")
     );
     if reduced_edition

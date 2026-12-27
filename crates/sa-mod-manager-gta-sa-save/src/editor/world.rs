@@ -11,7 +11,7 @@ use super::schema::{
 
 const PICKUP_BLOCK: usize = 6;
 const PICKUP_BYTES: usize = 0x20;
-const PICKUP_CAPACITY: usize = 620;
+pub(super) const PICKUP_CAPACITY: usize = 620;
 const PICKUP_ACTIVE_COUNT: usize = 0x4D80;
 const PICKUP_MESSAGE_COUNTER: usize = 0x4D82;
 const PICKUP_PICKED_UP: usize = 0x4D83;
@@ -259,9 +259,15 @@ fn resolve_zone(
                 )));
             };
             let name = parts.get(3).copied().unwrap_or("");
-            if array == "pop" && name == "gang"
+            // The save layout has the ten strengths as `gang_0` to `gang_9`.
+            let written = match name.strip_prefix("gang_")
             {
-                let gang = address_index(parts, 4)?;
+                Some(gang) => gang.parse().ok(),
+                None if name == "gang" => Some(address_index(parts, 4)?),
+                None => None,
+            };
+            if array == "pop" && let Some(gang) = written
+            {
                 if gang >= ZONE_GANGS
                 {
                     return Err(AppError::Usage(format!(

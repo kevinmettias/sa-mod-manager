@@ -43,7 +43,7 @@ pub(super) fn is_payload_planned(
     {
         return false;
     }
-    // A copied GTA V add-on pack still has to be listed in dlclist.xml.
+    // A copied add-on pack still has to be listed in the game's pack list.
     if context.needs_pack_listing(&plan.game_root, &path)
     {
         return false;

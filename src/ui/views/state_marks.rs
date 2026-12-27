@@ -173,11 +173,21 @@ pub(super) fn mark_icon(ui: &mut egui::Ui, mark: CategoryMark, color: Color32) -
     return response;
 }
 
-/// The checklist's own icon: a filled dot with a tick when done, an empty ring
+/// The checklist's own icon, framed when the user asked for another state: a filled dot with a tick when done, an empty ring
 /// when missing, a dash when the save does not say.
-pub(super) fn checklist_icon(ui: &mut egui::Ui, state: MarkerState)
+pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bool, is_asked: bool) -> egui::Response
 {
-    let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), egui::Sense::hover());
+    let sense = if can_click { egui::Sense::click() } else { egui::Sense::hover() };
+    let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), sense);
+    if can_click && response.hovered()
+    {
+        ui.painter().rect_filled(cell, CornerRadius::same(3), ui.visuals().widgets.hovered.weak_bg_fill);
+    }
+    if is_asked
+    {
+        let ring = Stroke::new(1.5_f32, ui.visuals().selection.bg_fill);
+        ui.painter().rect_stroke(cell, CornerRadius::same(3), ring, egui::StrokeKind::Inside);
+    }
     let center = cell.center();
     let from_center = |x: f32, y: f32| return pos2(center.x + x, center.y + y);
     let color = state_color(state);
@@ -201,7 +211,7 @@ pub(super) fn checklist_icon(ui: &mut egui::Ui, state: MarkerState)
             painter.line_segment([from_center(-2.0, 0.0), from_center(2.0, 0.0)], Stroke::new(1.6_f32, color));
         }
     }
-    response.on_hover_text(state_word(state));
+    return response.on_hover_text(state_word(state));
 }
 
 /// A thin bar for a share between 0 and 1.

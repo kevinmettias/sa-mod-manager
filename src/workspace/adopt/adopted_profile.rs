@@ -165,14 +165,14 @@ pub(crate) fn apply_adopt(
     let priorities = read_modloader_priorities(game_root);
     // A folder the user switched off in ModLoader is adopted switched off:
     // the profile mirrors what the game loads.
-    let load_rules = crate::planning::read_modloader_ini(game_root).map(|ini| {
-        let active = crate::planning::modloader_active_profile(&ini);
-        return crate::planning::ModLoaderLoadRules::for_profile(&ini, &active);
+    let loader = crate::planning::LoaderRules::of_game(game_root);
+    let load_rules = crate::planning::read_modloader_ini(game_root).and_then(|ini| {
+        let active = loader.profiles()?.active(&ini);
+        return Some(crate::planning::ModLoaderLoadRules::for_profile(&ini, &active));
     });
     let state = state_directory(game_root);
     let local_configs = local_package_configs(game_root);
     let roots = adopt_roots_for(game_root);
-    let identity = roots.is_identity();
     let mut entries = existing_profile
         .as_ref()
         .map(|profile| profile.mods.clone())
@@ -303,7 +303,7 @@ pub(crate) fn apply_adopt(
         profile: profile_name,
         matched,
         local,
-        skipped_bootstrap: report.bootstrap.len().saturating_add(report.root_asis.len()),
+        skipped_bootstrap: report.bootstrap.len().saturating_add(report.root_plugins.len()),
         skipped_direct: report.direct_changes.len(),
         skipped_existing,
         identity_roots,

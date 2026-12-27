@@ -151,7 +151,7 @@ fn folders_shipping_the_same_file_names_are_alternatives()
     ]);
 
     let mut state = EntryClassificationState::default();
-    super::super::super::mark_shared_payload_options(&roots, &["iv"], &mut state);
+    super::super::super::mark_shared_payload_options(&roots, &["iv"], &[], &mut state);
 
     assert!(state.option_roots.contains("Main Files/common"));
     // A candidate inside a marked family folder is represented by the
@@ -191,7 +191,7 @@ fn a_file_name_subset_is_an_overlay_unless_it_names_an_edition()
         ),
     ]);
     let mut state = EntryClassificationState::default();
-    super::super::super::mark_shared_payload_options(&overlay, &[], &mut state);
+    super::super::super::mark_shared_payload_options(&overlay, &[], &[], &mut state);
     assert!(!state.option_roots.contains(".Bonus"));
     let editions = BTreeMap::from([
         (
@@ -212,7 +212,7 @@ fn a_file_name_subset_is_an_overlay_unless_it_names_an_edition()
         ),
     ]);
     let mut edition = EntryClassificationState::default();
-    super::super::super::mark_shared_payload_options(&editions, &[], &mut edition);
+    super::super::super::mark_shared_payload_options(&editions, &[], &[], &mut edition);
     assert!(
         edition.option_roots.contains("Minimal Edition"),
         "a reduced edition is an alternative, not an overlay"

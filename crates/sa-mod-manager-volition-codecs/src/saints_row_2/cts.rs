@@ -11,7 +11,9 @@ const NAVPOINT: &str = "$Navpoint";
 pub struct Navpoint
 {
     pub name: String,
+    /// The two axes of the map, x and z.
     pub position: [f64; 2],
+    pub height: f64,
 }
 
 /// A game file whose entries are the places of one checklist category. The
@@ -131,6 +133,7 @@ fn parse_entries(bytes: &[u8], entry: &str, prefix: &str) -> Vec<Navpoint>
             navpoints.push(Navpoint {
                 name: name.clone(),
                 position: [x, depth],
+                height,
             });
         }
     }

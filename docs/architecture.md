@@ -181,7 +181,18 @@ no game adds to every game.
   claim a pattern or a category id a shared package has too: it overrides it for
   that game, and neither package is refused. Another game never sees it. Two
   shared packages that claim the same category id, pattern, capability or the
-  fallback are both refused, each with a message that names the other.
+  fallback cannot both load.
+- **Package shapes** (`PackageSet::shape_rules`) follow the same order: the ones
+  of the mod's game, then the shared ones, a package before those it depends on,
+  and the fallback last.
+- **Whose claim stands.** `package_store/claims.rs` settles what two loaded
+  packages both claim: a game id, a plugin, a shared component, shape or
+  category, a dependency or a compatibility rule. The better-known source keeps
+  it, bundled before installed before configured, so an added package never
+  takes a bundled one away; the other is refused with what its author can do.
+  Two packages of one source are both refused, each with a message that names
+  the other. A package replaces another one by having its id, and extends one by
+  depending on it: it then speaks for the folder of that game.
 - **The loader's folder.** Load order, priorities, conflicts between mod folders,
   environments and the Content tab take the priority loader's folder and config
   from the runtime with `folder-priorities` (`planning::LoaderFolders`),
@@ -304,91 +315,65 @@ ASI/plugin content to `plugins/`, script content to `scripts/`, proxy DLLs to
 the root, and preserves package trees that start with `update/`, `common`,
 `pc`, `platform`, `TLAD`, `TBoGT`, `EFLC`, `GTAIV`, `plugins` or `scripts`;
 Saints Row content is loose under the game root. Placement is resolved once per
-plan as a `PlanPlacement` (compiled adapter, external package map, or the
-historical SA fallback) and passed through the plan build and readme contexts.
+plan as a `PlanPlacement` (the destination map of the game's package) and
+passed through the plan build and readme contexts.
 
-External packages extend the same engine without host changes. `package.toml`
-declares capabilities whose files are validated on load: `game` (display name, ModLoader-runtime flag,
-Nexus/Vortex integration ids and online-service/offline-launch policy), `readme` (loader vocabulary, veto and
-loader-free phrases), `save-layout`,
-`progress`, `world-map`, plus `discovery` (executables, nested roots, loaders),
-`placement` (destination map, overlay folders/aliases, unknown-folder
-retention, `loader_destination`, `apply_order`, `runtime_providers` and
-`[runtime_requirements]`), `components` (package-defined content rules with
-optional `strategy`, `label`, `role`, `note`, `source_root`, `route` and
-`root_only` routing fields), `deployment` (materialization strategy), `conflicts` (resource
-merge/path conflict strategy), `compatibility` (manual-payload extension rules, installer and tool-step
-extensions, loose-override/game-directory content rules, asset families, user-data file patterns and add-on pack layout), `hazards` (profile content-hazard
-detectors: replaced files/suffixes, single-provider files, missing/duplicate
-loaders, layered overlays and patcher-required folders), `saves` (locations, suffixes, digit prefixes, snapshot extras and exclusions),
-`variants` (launchable variants; the shared `component-recognition` package supplies the built-in component recognition rules and `runtime-loaders` supplies shared proxy/loader names), `bootstrap` and `diagnostics` (file/folder
-checks, log rules and the runtime files whose imported provider the doctor names), `infrastructure` (the runtime
-checklist: files, the loader, and runtimes of any `kind`; a runtime's `capabilities` select the host mechanisms
-it takes part in, `folder-priorities` and `script-inventory`; without the field it takes the ones of the shared
-content category named like its `kind`, and an empty list asks for none), `content-categories` (what the Content tab
-groups files into, each shown by the `[[viewer]]` description it names or by the host's `grouped` one), `load-order`, `codecs` (versioned external module
-declarations executed in a WebAssembly sandbox with a JSON `alloc`/`run`
-contract, fuel/memory limits and read-only install-root file access), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
-(direct game programs, store-launcher handoff games and store launcher
-programs). Any capability not in the host's built-in list is accepted as a package-defined
-extension when the package supplies `<id>.toml` or `<id>.json`; the host
-validates the file and exposes it through `extension_capabilities` without
-interpreting it. Packages may also declare executable plugins (`plugins.toml`,
-JSON `alloc`/`run` contract in the same read-only sandbox) for codec,
-classification, validation verdict, operation proposal (`propose_operations`),
-installation discovery (`discover_install`), strategy resolution (placement,
-deployment, launch, conflicts, load order, saves and bootstrap; a
-`strategies.toml` entry names the plugin), semantic merge
-(`semantic_merge`) and archive rewriting (`archive_format`, for the
-`archive_extensions` the plugin entry lists) and `diagnose` (the game's own
-doctor) operations; the host validates every returned path,
-package reference, operation target and merged payload before use. A deployment
-strategy decides each mod file in a run, a permanent install, a manual edit and
-an environment build alike; when it puts a file into an archive, the plugin
-plans the new archive and the host writes it, has it verified and compares every
-other entry before it replaces anything. `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
-(a known game id with no loaded package or compiled adapter) or `Unknown`;
-external package games are listed by `games` (with their `game.toml` display
-name); an ambiguous root (more than one loaded package claiming it) carries
-ambiguity state in `GameContext` and is refused by CLI, workspace, instance and
-UI entry points rather than resolved to the first package, and is accepted by `init`,
-resolved for save scanning/snapshots/restore, launch executables, bootstrap
-and doctor checks (every game takes one path: its package's `diagnose` plugin,
-which gets neutral facts and answers with findings, then the checks and
-runtimes the package declares as data, then the library, launch, run and save
-checks the host shares; a package that declares none of them gets the shared
-ones alone), version records (`game version`), completion-gate and
-state/provenance reports, active-profile doctor launch/save checks, support
-bundle environment snapshots, runtime-bridge adapter validation, VFS save
-sessions, explicit-root Steam-intercept app discovery (package save
-`steam_app_id`), and import standalone-tool detection (its package executables are
-known game executables), engine inspection (package-declared loaders are recognized),
-experiment records, and profile-bundle/wrap exports record the external game
-id and refuse import into another detected game. `depends` entries resolve package ids with optional version
-requirements, rejecting missing, mismatched or cyclic dependencies; loaded
-dependency packages (which carry capabilities without claiming a discovery
-root, such as `rockstar-update-overlay`, `rockstar-launcher`, `volition-vpp`,
-`patch-payloads` and `openiv-payloads`) contribute additive capability data
-to their dependents: `hazards.toml` rules merge with the dependent package's
-own rules winning on id collisions, bundled game packages depend only on
-version-ranged shared packages (guarded by a repository-boundary test),
-`launch.toml` programs and store launchers
-are unioned (own entries first), and `compatibility.toml` manual-payload rules
-for unclaimed extensions, tool-step extension lists and asset families are
-merged while the dependent package keeps its own content flags and add-on
-layout (`rage-asset-families` supplies the shared RAGE asset families); and
-`placement.toml` destinations not mapped by the dependent package are filled
-from dependencies, with overlay folders and root aliases unioned
-(`volition-loose-placement` supplies the loose game-root map shared by the
-Saints Row packages); and `saves.toml` suffix/prefix/snapshot lists are
-unioned while dependency locations fill only fields the dependent package
-leaves empty (`rockstar-profile-saves` and `sr3-save-names`). The same
-dependency composition covers `game` metadata, `readme` vocabulary, `discovery`
-executables/loaders/directories, `bootstrap`/`diagnostics` checks and logs,
-`adopt` folders/items, `components`, `variants`, `codecs`, and fills `deployment`/`conflicts`/
-`load-order` policies only when the dependent package declares none. Game
-context resolution, external install discovery, destination maps, external
-codec declarations and save-layout routing all read these resolved packages.
+### What a game package is
+
+The engine knows what a game is and never which games exist. Everything about
+one game is in its package: a folder with `package.toml` and one file for each
+capability it names. The packages in `packages/` have no other rights than one
+somebody else writes: the same loader reads them, the same checks refuse them,
+and their modules run in the same sandbox. [package-authors.md](package-authors.md)
+is the reference for every file, field and operation.
+
+A package can say things at three levels:
+
+1. **Data**: programs, folders, placement, checks, save layouts, checklists, maps.
+2. **A strategy the host has**, chosen by id: how files are deployed, ordered,
+   launched and saved.
+3. **A module**: WebAssembly that answers named operations. A *codec* reads or
+   writes a file format of the game (`codecs.toml`); a *plugin* answers a
+   question of the host (`plugins.toml`) or implements a strategy of its own
+   (`strategies.toml`).
+
+A module gets a request and gives an answer. It reads files below the game
+folder through host calls and has no others: no writing, no network, no
+processes. The host checks each answer before it uses it. An operation a plugin
+proposes names files of the mod and a destination the package declared, never a
+path; a deployment strategy that puts a file into an archive plans the new
+archive, and the host writes it, has it verified and compares every other entry
+before it replaces anything.
+
+**Versions.** `sa-mod-manager-plugin-contract` holds both contracts: what a
+package's files are written against and what a module is written against. It
+names every operation, host call, request field and limit once; the host, the
+sandbox and the module SDK read them there. The host accepts its own major
+version and nothing newer than itself. A newer minor version only adds.
+
+**Codecs have one owner.** A package uses its own codecs and those of the
+packages it depends on. Two of them for one id are refused when the packages are
+loaded. What an unrelated package declares makes no difference, so two authors
+may choose the same id.
+
+**When something is missing, the host says which.** `GameResolution` is
+`Resolved`, `Ambiguous` (several packages claim the folder; commands refuse it
+instead of taking the first), `MissingAdapter` (the game is known, its package is
+not loaded) or `Unknown`. A package that does not load is reported with the
+reason by `games`, `doctor` and `preflight`. A codec or plugin that is not there
+is named together with the operation. There is no built-in game to fall back to:
+without any package the manager starts and answers about profiles, order and
+snapshots.
+
+**Dependencies** (`depends`, with an optional version) add to a package. Lists
+are joined with the package's own entries first; a single value is taken from a
+dependency only where the package has none. Shared packages such as
+`runtime-loaders`, `patch-payloads` or `volition-vpp` claim no game folder. A
+missing, mismatched or circular dependency refuses the package.
+
+A capability the host does not know is accepted as an extension when the
+package has `<id>.toml` or `<id>.json`. The host checks that the file can be
+read and passes it to the package's plugins.
 
 Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
 package scaffold from a mod's source and never edits the game; dependency
@@ -396,7 +381,8 @@ fetching is catalog/URL-explicit and hash-verified.
 
 The UI mirrors the descriptors: the Game tab renders the discovered adapter,
 variants, strategy ids, placement rules and dependency status; the ModLoader tab
-only appears for GTA SA installs.
+appears for a game whose package has a runtime with the capability
+`folder-priorities`.
 
 ## Dependencies, load order, patches
 

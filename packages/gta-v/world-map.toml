@@ -11,3 +11,17 @@ source = { codec = "gta-v.map-tiles" }
 world_min = [-4140.0, -5100.0]
 world_max = [4860.0, 8400.0]
 image_y_down = true
+
+# The place the game last noted for each of the three. The one who is played
+# goes on there after loading.
+[[player]]
+name = "Michael"
+position = ["michael.position.x", "michael.position.y"]
+
+[[player]]
+name = "Franklin"
+position = ["franklin.position.x", "franklin.position.y"]
+
+[[player]]
+name = "Trevor"
+position = ["trevor.position.x", "trevor.position.y"]

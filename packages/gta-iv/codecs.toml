@@ -8,6 +8,12 @@ contract = "1.0"
 capabilities = ["source_identity", "map_image"]
 
 [[builtin]]
+id = "gta-iv.areas"
+module = "domain.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "areas"]
+
+[[builtin]]
 namespace = "gta-iv"
 suffix = "-positions"
 module = "domain.wasm"

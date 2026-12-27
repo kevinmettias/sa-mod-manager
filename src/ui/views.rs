@@ -32,6 +32,7 @@ mod telemetry_tab;
 mod health_tab;
 mod saves_tab;
 mod completion_tab;
+mod save_marks_bar;
 mod save_picker;
 mod package_notice;
 mod state_marks;
@@ -51,7 +52,6 @@ use self::palette::{
 use self::overview_tab::readiness_label;
 use self::summary_tile::{SummaryTile, summary_tile};
 use self::compact_text::{stat_inline, clip_text};
-use self::modloader_tab::{MODLOADER_DEFAULT_PRIORITY, MODLOADER_GRID_COLUMNS};
 
 impl SanAndreasModUi
 {

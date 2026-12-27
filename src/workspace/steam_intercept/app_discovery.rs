@@ -37,7 +37,10 @@ pub(crate) fn discover_steam_intercept_apps(game_roots: &[PathBuf]) -> Vec<Steam
         if let Some(install) = context.install.as_ref()
         {
             let install_root = PathBuf::from(&install.root);
-            let Some(app_id) = steam_app_id_for_root(&install_root) else
+            // What Steam records for the folder, else what the package declares.
+            let app_id = steam_app_id_for_root(&install_root)
+                .or_else(|| return context.save_spec().and_then(|spec| return spec.steam_app_id));
+            let Some(app_id) = app_id else
             {
                 continue;
             };
@@ -47,25 +50,6 @@ pub(crate) fn discover_steam_intercept_apps(game_roots: &[PathBuf]) -> Vec<Steam
                     app_id,
                     game_root: install.root.clone(),
                     display_name: install.display_name.clone(),
-                },
-            );
-        }
-        else if let Some(external) = context.external_install()
-        {
-            let app_id = context
-                .save_spec()
-                .and_then(|spec| spec.steam_app_id.clone())
-                .or_else(|| steam_app_id_for_root(Path::new(&external.root)));
-            let Some(app_id) = app_id else
-            {
-                continue;
-            };
-            push_intercept_app(
-                &mut apps,
-                SteamInterceptApp {
-                    app_id,
-                    game_root: external.root.display().to_string(),
-                    display_name: external.display_name,
                 },
             );
         }

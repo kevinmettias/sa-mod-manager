@@ -7,6 +7,8 @@ mod element_state;
 mod item_counts;
 mod item_fields;
 mod items;
+mod mark_schema;
+mod marking;
 mod marks;
 mod report;
 mod save_fields;
@@ -26,6 +28,7 @@ use crate::prelude::{AppError, Path, fs};
 pub(crate) use self::companions::ReadBeside;
 pub(crate) use self::item_counts::count_changes;
 pub(crate) use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
+pub(crate) use self::marking::{CategoryMarks, FieldWrite, ItemMark, MarkOutcome, check_marks, marks_of_category, plan_marks, unmarkable_items};
 pub(crate) use self::marks::ManualMarks;
 pub(crate) use self::report::{ProgressReport, evaluate_progress};
 #[cfg(test)]
@@ -71,7 +74,6 @@ impl SaveChecklist
 pub(crate) fn load_progress_for_save(
     path: &Path,
     bytes: &[u8],
-    codecs: &CodecSet,
     install_root: &Path,
 ) -> Result<Option<(AnnotatedLayout, ProgressLayout)>, AppError>
 {
@@ -80,7 +82,7 @@ pub(crate) fn load_progress_for_save(
         bytes,
         beside: &|_| return Ok(None),
     };
-    let checklist = load_checklist(&save, codecs, install_root)?;
+    let checklist = load_checklist(&save, install_root)?;
     return Ok(checklist.map(|checklist| return (checklist.annotated, checklist.progress)));
 }
 
@@ -89,7 +91,6 @@ pub(crate) fn load_progress_for_save(
 // multi-match-resolution: package save layout routing
 pub(crate) fn load_checklist(
     save: &SaveToCheck<'_>,
-    codecs: &CodecSet,
     install_root: &Path,
 ) -> Result<Option<SaveChecklist>, AppError>
 {
@@ -110,14 +111,7 @@ pub(crate) fn load_checklist(
     {
         return Ok(None);
     };
-    if let Some(resolved) = packages.resolved(&record.id)
-        && let Some(spec) = &resolved.codecs
-    {
-        for external in &spec.codecs
-        {
-            codecs.declare_external(external);
-        }
-    }
+    let codecs = &packages.codecs_of(&record.id);
     let Some(save_format) = layout.match_file(&file_name, size) else
     {
         return Ok(None);
@@ -187,7 +181,6 @@ fn read_progress(
 /// applies to that save; nothing when the package has none.
 pub(crate) fn load_progress_of(
     annotated: &AnnotatedLayout,
-    codecs: &CodecSet,
     install_root: &Path,
 ) -> Result<Option<ProgressLayout>, AppError>
 {
@@ -201,6 +194,6 @@ pub(crate) fn load_progress_of(
     {
         return Ok(None);
     };
-    let progress = read_progress(record, codecs, install_root)?;
+    let progress = read_progress(record, &packages.codecs_of(&record.id), install_root)?;
     return Ok(progress.map(|progress| return progress.for_save(annotated)));
 }

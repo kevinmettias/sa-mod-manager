@@ -8,6 +8,7 @@ use crate::prelude::{
     sha256_file, unix_now,
 };
 use super::{SnapshotOrigin, provenance_path, append_jsonl};
+use super::restore_request::{RestoredRoot, RestoredSave, SaveRestoreRequest};
 use super::snapshot_into_set::{restore_into_set, set_away_from_folder};
 
 const NANOS_PER_SECOND: u64 = 1_000_000_000;
@@ -35,6 +36,29 @@ fn validate_save_restore(
     );
 }
 
+fn snapshot_request<'a>(
+    snapshot: &'a SaveSnapshot,
+    save_root: &Path,
+    force: bool,
+) -> SaveRestoreRequest<'a>
+{
+    return SaveRestoreRequest {
+        snapshot: &snapshot.id,
+        profile: Some(&snapshot.profile),
+        set: None,
+        reason: &snapshot.reason,
+        force,
+        roots: vec![RestoredRoot { path: save_root.display().to_string(), label: "" }],
+        files: snapshot
+            .files
+            .iter()
+            .map(|file| {
+                return RestoredSave { name: &file.name, bytes: file.bytes, sha256: &file.sha256 };
+            })
+            .collect(),
+    };
+}
+
 fn validate_save_restore_with_plugins(
     plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
     game_root: &Path,
@@ -43,24 +67,7 @@ fn validate_save_restore_with_plugins(
     force: bool,
 ) -> Result<(), AppError>
 {
-    let files: Vec<serde_json::Value> = snapshot
-        .files
-        .iter()
-        .map(|file| {
-            serde_json::json!({
-                "name": file.name,
-                "bytes": file.bytes,
-                "sha256": file.sha256,
-            })
-        })
-        .collect();
-    let payload = serde_json::json!({
-        "snapshot": snapshot.id,
-        "profile": snapshot.profile,
-        "force": force,
-        "save_root": save_root.display().to_string(),
-        "files": files,
-    });
+    let payload = snapshot_request(snapshot, save_root, force).payload()?;
     return validate_save_write_with_plugins(plugins, game_root, "save restore", &payload);
 }
 
@@ -420,7 +427,7 @@ mod plugin_tests
         let plugin = crate::capabilities::package_store::ExternalPluginSpec {
             id: crate::prelude::CodecId::parse("seventh.restore").expect("valid plugin id"),
             module: "restore.wasm".to_string(),
-            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
             operations: vec!["validate_save_restore".to_string()],
             module_path,
         };
@@ -441,6 +448,27 @@ mod plugin_tests
             total_bytes: 0,
             save_root: None,
         };
+    }
+
+    #[test]
+    fn a_plugin_reads_the_same_request_for_a_snapshot_as_for_a_save_set()
+    {
+        let snapshot = sample_snapshot();
+        let request = snapshot_request(&snapshot, Path::new("saves"), true)
+            .payload()
+            .expect("describe the restore");
+        assert_eq!(
+            request,
+            serde_json::json!({
+                "snapshot": "snap-1",
+                "profile": "default",
+                "set": null,
+                "reason": "test",
+                "force": true,
+                "roots": [{ "path": "saves", "label": "" }],
+                "files": [],
+            })
+        );
     }
 
     #[test]

@@ -25,51 +25,6 @@ pub(crate) fn detect_game_version_info(
 ) -> Result<GameVersionInfo, AppError>
 {
     let context = crate::game::GameContext::resolve(game_root);
-    if context.install.is_none()
-        && let Some(external) = context.external_install()
-    {
-        let variant = external.variants.first();
-        let exe_name = variant
-            .and_then(|variant| variant.executables.first())
-            .cloned()
-            .or_else(|| Some(external.executable.clone()));
-        let exe_path = exe_name
-            .as_ref()
-            .map(|name| game_root.join(name))
-            .filter(|path| path.is_file())
-            .or_else(|| {
-                game_executable_path_for_launch(game_root, None, None)
-                    .ok()
-                    .flatten()
-            });
-        return Ok(GameVersionInfo {
-            version: 1,
-            adapter: external.game.as_str().to_string(),
-            variant: variant
-                .map(|variant| variant.id.clone())
-                .unwrap_or_else(|| external.game.as_str().to_string()),
-            display: variant
-                .map(|variant| variant.display_name.clone())
-                .unwrap_or_else(|| external.display_name.clone()),
-            numeric_version: None,
-            build_id: None,
-            steam_last_updated: None,
-            steam_app_id: None,
-            exe_name,
-            exe_fingerprint: exe_path.as_deref().and_then(exe_fingerprint),
-            detected_unix: unix_now(),
-            changed_unix: None,
-            generation: 1,
-            evidence: vec![format!(
-                "external package discovery executable: {}",
-                external.executable
-            )],
-        });
-    }
-    let modloader_runtime = context
-        .metadata()
-        .and_then(|metadata| metadata.modloader_runtime)
-        .unwrap_or(false);
     let version_detector = context
         .plugin_for_operation(crate::capabilities::PluginOperation::DetectGameVersion)
         .is_some();
@@ -116,7 +71,7 @@ pub(crate) fn detect_game_version_info(
         generation: 1,
         evidence: install.evidence.clone(),
     };
-    if modloader_runtime && version_detector
+    if version_detector
         && let Some(exe_path) = exe_path.as_deref()
         && let Some(detected) =
             super::super::game_version::detect_game_version_with_variant(game_root, exe_path)

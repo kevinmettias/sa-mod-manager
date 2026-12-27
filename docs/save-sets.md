@@ -456,7 +456,7 @@ an array can grow and its new entries be filled in one write:
   block changes length) or named-field prefixes onto another save.
 - `saves preset <file> <name>` — built-in state presets (`tags-complete`,
   `tags-clear`, `money-rich`, `wanted-clear`, `health-armor`, `weapons-loadout`,
-  `stunt-jumps-complete`), each expanded to explicit field writes.
+  `stunt-jumps-complete`, `snapshots-complete`, `horseshoes-complete`, `oysters-complete`), each expanded to explicit field writes.
   `weapons-loadout` fills the slots 1 to 8 and leaves the camera, gift,
   parachute and detonator slots as they are.
 
@@ -470,6 +470,14 @@ into a searchable, block-filtered field tree with typed widgets, stages edits
 with a diff preview, stages presets, and writes either in place (backup) or via
 Save As. Writes always re-parse and verify the checksum and every edited value
 before reporting success.
+
+A save inside a save set can be edited too, from the Saves tab, the checklist, the
+map, or with `saves patch` and `saves mark` without a file. It is stored as a new revision (source `edited`) whose
+parent is the revision it was opened from, and the set goes on from it. No file of the
+save folder is touched. The edit is refused while a session plays the set, and when
+another revision became the active one in the meantime. `saves set activate <set>
+<revision>`, or **Go back to it** in the Saves tab, makes an earlier revision the one to
+play again.
 
 ## Cloud-synced saves
 

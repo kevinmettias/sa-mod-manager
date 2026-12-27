@@ -23,32 +23,10 @@ impl SanAndreasModUi
         }
         else
         {
-            let install = context.install.as_ref();
-            let has_sa_runtime = if install.is_some()
+            match context.install.as_ref()
             {
-                context.has_modloader_runtime()
-            }
-            else
-            {
-                false
-            };
-            match install
-            {
-                Some(install) if !has_sa_runtime => {
-                    game_descriptor_summary(ui, install);
-                }
-                Some(_) => game_setup_summary(ui, &self.state.infrastructure),
-                None =>
-                {
-                    if let Some(external) = context.external_install()
-                    {
-                        game_external_summary(ui, &external);
-                    }
-                    else
-                    {
-                        game_setup_summary(ui, &self.state.infrastructure);
-                    }
-                }
+                Some(install) if !context.has_declared_runtimes() => game_descriptor_summary(ui, install),
+                _ => game_setup_summary(ui, &self.state.infrastructure),
             }
         }
         ui.separator();
@@ -216,7 +194,8 @@ impl SanAndreasModUi
 impl SanAndreasModUi
 {
 
-    /// ModLoader last-run log health and CLEO health, from the last content scan.
+    /// What the loader's last run logged and how the script content is, from the
+    /// last content scan.
     /// Each issue line is clickable and jumps to its viewer in the Content tab.
     pub(super) fn diagnostics_summary(&mut self, ui: &mut egui::Ui)
     {
@@ -226,7 +205,7 @@ impl SanAndreasModUi
             .modloader_log
             .as_ref()
             .map(|log| (log.is_clean(), log.errors.len(), log.warnings.len()));
-        let cleo = self.cleo_diagnostics.as_ref().map(|diag| {
+        let scripts = self.script_diagnostics.as_ref().map(|diag| {
             (
                 diag.is_empty(),
                 diag.blacklisted_plugins
@@ -269,7 +248,7 @@ impl SanAndreasModUi
             self.tab = UiTab::Content;
         }
 
-        let cleo_jump = match cleo {
+        let scripts_jump = match scripts {
             None => {
                 ui.weak(format!("{script_label}: run Analyze"));
                 false
@@ -290,7 +269,7 @@ impl SanAndreasModUi
                 .on_hover_text(format!("Open the {script_label} viewer"))
                 .clicked(),
         };
-        if cleo_jump && let Some(category) = script_category
+        if scripts_jump && let Some(category) = script_category
         {
             self.content.category = Some(category);
             self.tab = UiTab::Content;
@@ -317,8 +296,8 @@ impl SanAndreasModUi
     }
 }
 
-/// A compact descriptor for non-SA installs, whose layout is not the
-/// ModLoader/CLEO/ASI set the SA infrastructure list checks.
+/// A compact descriptor for a game whose package declares no loader or script
+/// runtime to check for.
 pub(super) fn game_descriptor_summary(ui: &mut egui::Ui, install: &GameInstall)
 {
     ui.label(&install.display_name);
@@ -332,31 +311,8 @@ pub(super) fn game_descriptor_summary(ui: &mut egui::Ui, install: &GameInstall)
     }
 }
 
-pub(super) fn game_external_summary(ui: &mut egui::Ui, install: &crate::game::ExternalInstall)
-{
-    ui.label(&install.display_name);
-    ui.weak(format!("game: {}", install.game));
-    for variant in &install.variants
-    {
-        ui.weak(format!("{} ({})", variant.display_name, variant.id));
-        ui.weak(format!(
-            "placement {} · deployment {} · load order {} · conflict {}",
-            variant.strategies.placement,
-            variant.strategies.deployment,
-            variant.strategies.load_order,
-            variant.strategies.conflict
-        ));
-        ui.weak(format!(
-            "launch {} · saves {} · bootstrap {}",
-            variant.strategies.launch,
-            variant.strategies.saves,
-            variant.strategies.bootstrap
-        ));
-    }
-}
-
 /// A compact install-status list for the left panel: one ✓/✗ line per detected
-/// component (executable, ModLoader, CLEO, ASI), hovering shows the full path.
+/// component (executable, loaders, script runtime), hovering shows the full path.
 /// Fits the narrow column, unlike the wide `infrastructure_grid`.
 pub(super) fn game_setup_summary(ui: &mut egui::Ui, infrastructure: &[super::super::state::InfrastructureItem])
 {

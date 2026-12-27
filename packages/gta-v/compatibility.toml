@@ -1,5 +1,5 @@
 # RAGE archive extensions not covered by the shared archive payload rules, and
-# the add-on pack folder whose packs also need a dlclist.xml entry.
+# the add-on packs, which the game loads only when its pack list names them.
 [[manual_payload]]
 extensions = ["wtd", "wad", "dff", "txd", "dat", "wdr", "wft", "wbn", "ydr", "yft", "ydd", "ymap"]
 tool = "OpenIV"
@@ -7,11 +7,18 @@ reason = "game archive content must be inserted with OpenIV; the manager does no
 
 [addon_packs]
 official_folder = "update/x64/dlcpacks"
+archive = "dlc.rpf"
+placeholder_folders = ["files", "mods", "update", "x64"]
+list_file = "dlclist.xml"
+message = "add-on DLC folder `{pack}`: copy it under mods/{official_folder}/ (or insert `{pack}/{archive}` with OpenIV), then add `<item>dlcpacks:/{pack}/</item>` to {list_file} with OpenIV"
 
 [content]
 loose_overlay_folder = "lml"
 game_directories_below_root_only = true
-scripts_folder_root = true
-add_on_delivery_support = true
+script_folders = ["scripts"]
+replace_only_hint = "replace-only vehicle content: installed as a replacement; add-on delivery needs the author's add-on pack or an OpenIV-built dlc.rpf (not converted automatically)"
 is_64_bit = true
 variant_folders = ["legacy", "enhanced"]
+# Content for the FiveM multiplayer client is delivered apart from the game's own.
+install_mode_words = ["fivem", "five m"]
+data_extensions = ["meta"]

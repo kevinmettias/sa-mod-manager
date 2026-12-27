@@ -1,6 +1,5 @@
 //! `map`: the world map model, category counts and the `--marker` deep link.
 
-use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::ManualMarks;
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
@@ -46,8 +45,6 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         None => default_save_bytes()?,
     };
-    let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-    let codecs = CodecSet::from_catalogs(&catalogs);
     let install_root = default_game_root_path();
     let codec_root = codec_game_root(&install_root);
     let marks = ManualMarks::default();
@@ -55,7 +52,6 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         path: &save,
         game_root: &install_root,
         bytes: &bytes,
-        codecs: &codecs,
         install_root: &codec_root,
         marks: &marks,
         held_picture: None,
@@ -112,6 +108,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             "notes": model.notes(),
             "categories": counts,
             "markers": markers_json,
+            "players": model.players,
         }))?;
         return Ok(());
     }
@@ -131,6 +128,16 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         println!("note: {note}");
     }
+    for player in &model.players
+    {
+        let [x, y] = player.world;
+        println!(
+            "{} {} [{x:.1}, {y:.1}]{}",
+            player.name.as_deref().unwrap_or("player:"),
+            if player.is_start { "goes on from" } else { "saved at" },
+            in_area(player.area.as_deref())
+        );
+    }
     for (category, total, done, missing) in model.category_counts()
     {
         let placed = placed_markers(&model, category);
@@ -142,7 +149,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         let position = match marker.world
         {
-            Some([x, y]) => format!(" [{x:.1}, {y:.1}]"),
+            Some([x, y]) => format!(" [{x:.1}, {y:.1}]{}", in_area(marker.area.as_deref())),
             None => String::new(),
         };
         println!(
@@ -239,6 +246,11 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     });
 }
 
+fn in_area(area: Option<&str>) -> String
+{
+    return area.map_or_else(String::new, |area| return format!(" in {area}"));
+}
+
 fn filtered_markers<'a>(
     model: &'a WorldMapModel,
     search: Option<&str>,
@@ -260,7 +272,8 @@ fn filtered_markers<'a>(
             }
             return marker.item_id.to_ascii_lowercase().contains(&needle)
                 || marker.item_name.to_ascii_lowercase().contains(&needle)
-                || marker.category.to_ascii_lowercase().contains(&needle);
+                || marker.category.to_ascii_lowercase().contains(&needle)
+                || marker.area.as_ref().is_some_and(|area| return area.to_ascii_lowercase().contains(&needle));
         })
         .collect();
 }
@@ -308,7 +321,7 @@ fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<()
     println!("state: {}", marker_state_name(marker.state));
     match marker.world
     {
-        Some([x, y]) => println!("world: {x:.3}, {y:.3}"),
+        Some([x, y]) => println!("world: {x:.3}, {y:.3}{}", in_area(marker.area.as_deref())),
         None => println!("world: (position unavailable)"),
     }
     return Ok(());
@@ -418,7 +431,11 @@ position = { codec = "demo.positions" }
                 item_name: "Tag 1".to_string(),
                 state: MarkerState::Missing,
                 world: Some([10.0, 20.0]),
+                area: Some("Harbour".to_string()),
             }],
+            players: Vec::new(),
+            unmarkable: Default::default(),
+            landmarks: Default::default(),
             image: None,
             image_source_identity: None,
         };

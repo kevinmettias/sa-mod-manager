@@ -1,13 +1,14 @@
-//! Mentions of loader folders in a readme line: CLEO and its subfolders, scripts, plugins and `ModLoader`.
+//! Mentions of loader folders in a readme line: the script folder and its subfolders, and the folder loader's.
 
 use super::{has_line_token, LineNeedle};
 
-/// The CLEO subfolder a line names as a folder ("your `cleo_plugins` folder",
-/// read as "cleo plugins folder" once normalized), using the destination keys
-/// the loaded package declares under `cleo_*`. CLEO 5 loads plugins, text,
-/// modules and saves each from its own folder, so a readme naming one means
-/// it, not CLEO/ itself. "The CLEO plugins" alone names files.
-pub(in crate::planning::analysis) fn cleo_subfolder_mention(
+/// The subfolder of the script folder a line names as a folder ("your
+/// `cleo_plugins` folder", read as "cleo plugins folder" once normalized), using
+/// the destination keys the package declares under the key of its script folder.
+/// A script loader may take plugins, text, modules and saves each from its own
+/// folder, so a readme naming one means it, not the script folder itself. "The
+/// CLEO plugins" alone names files.
+pub(in crate::planning::analysis) fn script_subfolder_mention(
     context: &crate::game::GameContext,
     line: &str,
 ) -> Option<String>
@@ -66,7 +67,7 @@ pub(in crate::planning::analysis) fn cleo_subfolder_mention(
     return best.map(|(_, folder)| return folder.to_string());
 }
 
-pub(in crate::planning::analysis) fn has_cleo_mention(line: &str) -> bool
+pub(in crate::planning::analysis) fn has_script_folder_mention(line: &str) -> bool
 {
     let words = crate::constants::script_component_words();
     return words.iter().any(|word| {
@@ -104,7 +105,7 @@ pub(in crate::planning::analysis) fn folder_word_mentioned(line: &str, target: &
     .any(|phrase| line.contains(phrase));
 }
 
-pub(in crate::planning::analysis) fn has_modloader_mention(line: &str) -> bool
+pub(in crate::planning::analysis) fn has_loader_mention(line: &str) -> bool
 {
     let words = crate::constants::loader_component_words();
     return words.iter().any(|word| line.contains(word));

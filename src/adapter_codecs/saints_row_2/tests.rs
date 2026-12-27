@@ -144,7 +144,7 @@ fn sr2_codecs_read_effective_cts_from_patch_archive_and_loose_file()
         pack(&[("cds_sr2_city.cts", patch.as_bytes())]),
     )
     .expect("write patch archive");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-2");
 
     let items = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
@@ -185,7 +185,7 @@ fn sr2_codecs_read_effective_cts_from_patch_archive_and_loose_file()
 fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
 {
     let root = temp_root("errors");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-2");
     let missing = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("missing effective file is reported");
@@ -264,7 +264,7 @@ fn sr2_codecs_progress_uses_effective_navpoints_and_keeps_cds_state_unknown()
             .join("sample.bbsave"),
     )
     .expect("read SR2 fixture");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-2");
     let progress = parse_progress_with_codecs(CDS_FROM_THE_INSTALL, Some(&codecs), Some(&install))
         .expect("parse SR2 progress");
     assert_eq!(progress.game_percent_field.as_deref(), Some("progress.percent_complete"));
@@ -313,7 +313,7 @@ fn sr2_codecs_decode_real_gekv_dxt1_map_texture()
         pack(&[("ui_map_world_city.g_peg_pc", &pixels)]),
     )
     .expect("write pixel archive");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-2");
     let image = codecs
         .map_image(
             "saints-row-2.peg-pc",
@@ -381,7 +381,7 @@ fn sr2_codecs_check_real_game_roots_when_requested()
         .filter(|root| !root.as_os_str().is_empty())
         .collect();
     assert!(!roots.is_empty(), "SA_MOD_MANAGER_REAL_SR2_ROOTS has no roots");
-    let codecs = CodecSet::new();
+    let codecs = CodecSet::of_bundled("saints-row-2");
     for root in roots
     {
         let source = super::vpp::effective_file_source(&root, "cds_sr2_city.cts")

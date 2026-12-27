@@ -86,18 +86,23 @@ pub(super) fn stage_import_source(
     let staged_source = unique_import_staging_path(library_root, package_id);
     fs::create_dir_all(&staged_source)?;
 
-    let import_result = if package.is_dir() {
+    let copied = if package.is_dir()
+    {
         copy_tree_contents(package, &staged_source)
-    } else {
-        extract_archive_to_directory(package, &staged_source).and_then(|()| {
-            let context = crate::game::GameContext::resolve(game_root);
-            let plugins = context
-                .plugins_spec()
-                .map(|spec| spec.plugins.as_slice())
-                .unwrap_or(&[]);
-            transform_source_with_plugins(plugins, game_root, &staged_source)
-        })
+    }
+    else
+    {
+        extract_archive_to_directory(package, &staged_source)
     };
+    // The same mod may arrive packed or unpacked; its files need the same work either way.
+    let import_result = copied.and_then(|()| {
+        let context = crate::game::GameContext::resolve(game_root);
+        let plugins = context
+            .plugins_spec()
+            .map(|spec| spec.plugins.as_slice())
+            .unwrap_or(&[]);
+        return transform_source_with_plugins(plugins, game_root, &staged_source);
+    });
 
     if let Err(err) = import_result.and_then(|()| crate::parsing::strip_os_metadata(&staged_source))
     {
@@ -330,7 +335,7 @@ mod tests
         let plugin = crate::capabilities::package_store::ExternalPluginSpec {
             id: crate::model::CodecId::parse("seventh.archive").expect("valid id"),
             module: "transform.wasm".to_string(),
-            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
             operations: vec!["transform_archive_entry".to_string()],
             module_path,
         };
@@ -351,6 +356,37 @@ mod tests
         let rewritten = std::fs::read(source.join("nested").join("entry.bin")).expect("read entry");
         assert_eq!(rewritten, b"HELLO");
         std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
+    fn a_mod_imported_from_a_folder_goes_through_the_transform_plugin_too()
+    {
+        let fixture = crate::test_support::test_fixture_root("folder-transform");
+        let game = crate::test_support::StubGame {
+            id: "transform-game",
+            operations: &["transform_archive_entry"],
+            needle: "",
+            accepted: r#"{"bytes_hex":"48454c4c4f"}"#,
+            refused: "{}",
+            capabilities: &[],
+        };
+        game.write(&fixture.join("packages"));
+        let game_root = fixture.join("game");
+        game.install(&game_root);
+        let package = fixture.join("sample");
+        std::fs::create_dir_all(&package).expect("create the mod");
+        std::fs::write(package.join("entry.bin"), b"hello").expect("write the mod");
+        let loaded = crate::test_support::AddedPackages::load(&fixture.join("packages"));
+
+        let staged = stage_import_source(&package, &fixture.join("library"), "sample", &game_root)
+            .expect("stage the folder");
+
+        let stored = std::fs::read(staged.join("entry.bin")).expect("read the stored file");
+        assert_eq!(stored, b"HELLO");
+        let original = std::fs::read(package.join("entry.bin")).expect("read the original");
+        assert_eq!(original, b"hello", "the folder it came from is left alone");
+        drop(loaded);
+        crate::test_support::remove_fixture_tree(&fixture);
     }
 
     #[test]

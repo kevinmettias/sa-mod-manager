@@ -72,6 +72,8 @@ mod vfs_engine;
 mod vfs_plan;
 mod vfs_provider;
 mod package_browse;
+pub(crate) mod package_library;
+pub(crate) mod package_problems;
 mod preflight;
 mod profile_bundle;
 mod profile_patch;
@@ -162,7 +164,7 @@ pub(crate) use completion_gate::{
     CompletionGateReport, collect_completion_gate, render_completion_gate_markdown,
 };
 pub(crate) use compat::{
-    apply_compat_fixes, check_profile_compat, collect_conflict_differences,
+    apply_compat_fixes, check_profile_compat, collect_conflict_differences, has_compat_rules,
     group_conflicts_by_asset_family,
     collect_cross_kind_collisions, collect_manual_step_collisions, collect_manual_step_inventory,
     collect_bootstrap_collisions,
@@ -203,8 +205,8 @@ pub(crate) use experiment::{
 };
 pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{
-    CleoDiagnostics, CleoLayout, CleoRuntime, ModloaderLayout, cleo_layout,
-    collect_cleo_diagnostics, detect_cleo_runtime, inspect_game, is_legacy_cleo_runtime,
+    ScriptDiagnostics, ScriptRuntimeLayout, ScriptRuntimeState, ModloaderLayout, script_runtime_layout,
+    collect_script_diagnostics, detect_script_runtime, inspect_game, installed_plugin_folder, legacy_generation,
     loader_label, modloader_layout,
 };
 pub(crate) use game_compat::{
@@ -226,7 +228,7 @@ pub(crate) use import::{
 };
 pub(crate) use instances::{
     discovery_roots, last_used_instance_root, load_instances, mark_instance_used,
-    register_external_installs, register_installs,
+    register_installs,
     resolve_instance_root, unregister_instance,
 };
 pub(crate) use integrity::{
@@ -260,7 +262,7 @@ pub(crate) use vortex::{
     vortex_status,
 };
 pub(crate) use mod_remove::{LibraryRetention, ModRemoval, plan_mod_removal, remove_mod};
-pub(crate) use modloader_cleanup::{apply_safe_doctor_fixes, prune_stale_managed_profiles};
+pub(crate) use modloader_cleanup::{apply_safe_doctor_fixes, offers_safe_fixes, prune_stale_managed_profiles};
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };
@@ -387,7 +389,7 @@ pub(crate) use save_session::{
     SaveSessionRecovery,
 };
 pub(crate) use save_sets::{
-    FolderHolder,
+    FolderHolder, ListedSetSave, SetSave,
     NewSaveSetSource, SaveRootSource, SaveSetDiff, SaveSetIndex,
     SaveSetRevision, SaveSetSummary, branch_save_set,
     CaptureOptions, CaptureRequest, capture_save_set,
@@ -405,7 +407,7 @@ pub(crate) use saves::DocumentsAt;
 pub(crate) use saves::{
     RunSnapshot, SaveFile, SavePolicyOverrides, discover_save_root_for_rules,
     observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, resolve_default_save, resolve_profile_default_save,
-    scan_saves_for_rules, set_profile_save_policy, snapshot_saves,
+    scan_saves_for_rules, set_profile_save_policy, snapshot_saves, SetHistory, SetRevisionSaves, profile_set_history,
 };
 pub(crate) use saves_reconstruction::{
     SaveProfileRecord, SaveReconstruction, SaveSnapshotSummary, SnapshotOrigin, list_save_snapshots, profile_for_save, record_current_saves, save_history,

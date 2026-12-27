@@ -16,6 +16,7 @@ mod restore;
 mod revision_diff;
 mod object_gc;
 mod profile_binding;
+mod set_save;
 mod folder_holder;
 mod save_times;
 
@@ -34,6 +35,7 @@ pub(crate) use self::save_times::{DatedSave, SaveRecency, effective_mtimes};
 pub(crate) use self::save_times::sample_gta_iv_save_bytes;
 use self::manifests::is_manifest_path_safe;
 pub(crate) use self::folder_holder::{is_reachable, FolderHolder, HoldingSet};
+pub(crate) use self::set_save::{ListedSetSave, SetSave, saves_of_revision};
 pub(crate) use self::revision_store::is_revision_present;
 use self::revision_store::{revision_id, RevisionStore, save_metadata_from_roots, store_revision, revision_from_roots};
 pub(crate) use self::creation::{NewSaveSetSource, create_save_set, BranchSaveSet, branch_save_set};
@@ -116,7 +118,7 @@ pub(crate) struct SaveSetRevision
     pub(crate) id: String,
     pub(crate) captured_unix: u64,
     pub(crate) reason: String,
-    /// `live`, `empty`, `branch`, `external`, `session` or `recovered`.
+    /// `live`, `empty`, `branch`, `external`, `session`, `recovered` or `edited`.
     pub(crate) source: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) parent: Option<String>,

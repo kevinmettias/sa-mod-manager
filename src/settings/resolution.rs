@@ -1,7 +1,7 @@
 //! Resolving the effective settings from environment, config file and compiled-in defaults.
 
 use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
-use crate::prelude::{Component, ComponentRule, ContextRule};
+use crate::prelude::{ComponentRule, ContextRule};
 
 /// Component recognition rules declared by loaded packages' `components.toml`,
 /// converted to the host's built-in component families. Empty when no package
@@ -17,36 +17,20 @@ pub(super) fn component_rules_from_packages(
         {
             continue;
         };
-        if package.discovery.is_some()
-        {
-            continue;
-        }
-        let Some(components) = &package.components else
+        let Some(components) = package.shared_components() else
         {
             continue;
         };
         for rule in &components.rules
         {
-            let Some(component) = Component::from_key(rule.id.as_str()) else
+            let Some(rule) = rule.recognition_rule() else
             {
                 continue;
             };
-            if rules.iter().any(|existing: &ComponentRule| return existing.component == component)
+            if !rules.iter().any(|known: &ComponentRule| return known.component == rule.component)
             {
-                continue;
+                rules.push(rule);
             }
-            rules.push(ComponentRule {
-                component,
-                contains: rule.contains.clone(),
-                prefixes: rule.prefixes.clone(),
-                suffixes: rule.suffixes.clone(),
-                strategy: rule.strategy.clone(),
-                route: rule.route,
-                top_root: rule.top_root,
-                root_only: rule.root_only,
-                role: rule.role.clone(),
-                note: rule.note.clone(),
-            });
         }
     }
     return rules;

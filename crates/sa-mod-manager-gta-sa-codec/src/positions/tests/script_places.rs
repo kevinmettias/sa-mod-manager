@@ -106,6 +106,27 @@ fn a_mission_whose_marker_is_not_certain_has_no_place()
 }
 
 #[test]
+fn medals_are_at_their_school_and_the_triathlon_at_its_first_start()
+{
+    let read = main_script(&[
+        script_name("PSCH"),
+        marker_at(1.0, 2.0),
+        title("DESERT5"),
+        script_name("BSCHOO"),
+        marker_at(3.0, 4.0),
+        script_name("TRI"),
+        marker_at(5.0, 6.0),
+        marker_at(7.0, 8.0),
+        title("BOTTY"),
+    ]);
+    assert_eq!(
+        named("gta-sa.school-medal-positions", &read),
+        vec![at("pilot-school", 1.0, 2.0), at("boat-school", 3.0, 4.0)]
+    );
+    assert_eq!(named("gta-sa.triathlon-positions", &read), vec![at("beat-the-cock", 5.0, 6.0)]);
+}
+
+#[test]
 fn assets_start_at_markers_for_a_vehicle_or_a_player_on_foot()
 {
     let in_vehicle = |model| return call(0x00DD, &[global(PLAYER), short(model)]);

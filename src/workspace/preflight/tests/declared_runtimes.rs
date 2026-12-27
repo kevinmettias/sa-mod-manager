@@ -2,7 +2,7 @@
 //! lists it like the runtimes of the shipped games.
 
 use super::*;
-use crate::test_support::{AddedPackages, StubGame, remove_fixture_tree, test_fixture_root};
+use crate::test_support::{AddedPackages, MadeUpGame, StubGame, remove_fixture_tree, test_fixture_root};
 
 const RUNTIME: &str = r#"
 [[runtime]]
@@ -82,4 +82,35 @@ fn a_mod_for_a_declared_runtime_the_game_lacks_is_warned()
     assert!(!after.iter().any(|line| line.contains("Script Hook")), "an installed one is enough: {after:?}");
     assert_eq!(listed(), ("Script Hook".to_string(), true));
     remove_fixture_tree(&folder);
+}
+
+#[test]
+fn a_plugin_where_the_installed_generation_never_looks_is_named()
+{
+    let game = MadeUpGame::with_script_host("preflight-script-host", "lua-one");
+    game.add_mod("tool", "tool.luax", "lua/plugins");
+
+    let warnings = preflight_profile(game.root(), "default", ForceMode::Unforced).fixture("preflight").warnings;
+
+    assert!(
+        warnings.iter().any(|line| return line.contains("profile-root-target default tool tool.luax lua`")),
+        "{warnings:?}"
+    );
+}
+
+#[test]
+fn a_game_that_declares_no_loader_hears_of_none()
+{
+    let game = MadeUpGame::without_loaders("no-loader");
+    game.add_mod("textures", "wall.dds", "textures");
+
+    let outcome = preflight_profile(game.root(), "default", ForceMode::Unforced).fixture("preflight");
+    let report = collect_doctor_report(game.root()).fixture("the doctor's report");
+
+    let said = format!("{:?} {:?} {:?}", outcome.blockers, outcome.warnings, report.findings).to_lowercase();
+    for word in ["cleo", "modloader", "mod loader"]
+    {
+        assert!(!said.contains(word), "`{word}` is not a word of this game: {said}");
+    }
+    assert!(!crate::workspace::offers_safe_fixes(game.root()));
 }

@@ -4,7 +4,7 @@ use eframe::egui;
 use super::super::san_andreas_mod_ui::{
     ROW_HEIGHT, SanAndreasModUi,
 };
-use super::{ContentEntry, CONTENT_GRID_COLUMNS, ModLoaderPriorities, ModLoaderLogSummary, CleoDiagnostics, ContentCategory, UI_SMALL_GAP, modloader_conflicts, group_entries, MODLOADER_DEFAULT_PRIORITY, CARD_VERTICAL_GAP, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
+use super::{ContentEntry, CONTENT_GRID_COLUMNS, ModLoaderPriorities, ModLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, modloader_conflicts, group_entries, CARD_VERTICAL_GAP, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
 
 use crate::planning::ContentCategories;
 
@@ -167,7 +167,7 @@ impl SanAndreasModUi
         // Cloned out so the tailored viewers can borrow them inside the closure.
         let priorities = self.modloader_priorities.to_owned();
         let modloader_log = self.modloader_log.to_owned();
-        let cleo_diagnostics = self.cleo_diagnostics.to_owned();
+        let script_diagnostics = self.script_diagnostics.to_owned();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| match selected_category
@@ -181,7 +181,7 @@ impl SanAndreasModUi
                         conflict_color,
                         priorities: priorities.as_ref(),
                         modloader_log: modloader_log.as_ref(),
-                        cleo_diagnostics: cleo_diagnostics.as_ref(),
+                        script_diagnostics: script_diagnostics.as_ref(),
                         categories: &index.categories,
                     },
                 ),

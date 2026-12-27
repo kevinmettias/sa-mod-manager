@@ -1,6 +1,6 @@
-//! `doctor`: health checks and the SA safe fixes.
+//! `doctor`: health checks and the safe fixes a game has.
 
-use crate::prelude::{acquire_run_lock, AppError, apply_safe_doctor_fixes, collect_doctor_report, Path, PathBuf, read_active_profile, RunLock};
+use crate::prelude::{acquire_run_lock, AppError, apply_safe_doctor_fixes, collect_doctor_report, offers_safe_fixes, Path, PathBuf, read_active_profile, RunLock};
 use super::{GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, default_game_root_path};
 
 pub(super) fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -33,18 +33,14 @@ pub(super) fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppErr
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     if fix
     {
-        // The safe fixes are SA-specific (ModLoader profiles, IgnoreFiles,
-        // per-folder priorities); other adapters use different mechanics.
-        let context = crate::game::GameContext::resolve(&game_root);
-        let sa_install = context.has_modloader_runtime();
-        if !sa_install
+        if !offers_safe_fixes(&game_root)
         {
-            println!("no SA-specific safe fixes apply to this install");
+            println!("no safe fixes are declared for the game in this folder");
         }
         else
         {
             let run_lock = acquire_run_lock(&game_root)?;
-            apply_sa_safe_fixes(&game_root, &run_lock)?;
+            apply_safe_fixes(&game_root, &run_lock)?;
         }
     }
     let report = collect_doctor_report(&game_root)?;
@@ -61,8 +57,8 @@ pub(super) fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppErr
     std::process::exit(report.exit_code(strict));
 }
 
-/// Apply the SA-specific safe fixes while the run lock is held.
-pub(super) fn apply_sa_safe_fixes(game_root: &Path, run_lock: &RunLock) -> Result<(), AppError>
+/// Apply the safe fixes while the run lock is held.
+pub(super) fn apply_safe_fixes(game_root: &Path, run_lock: &RunLock) -> Result<(), AppError>
 {
     let profile = read_active_profile(game_root);
     let fixes = apply_safe_doctor_fixes(game_root, &profile, run_lock)?;

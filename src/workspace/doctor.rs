@@ -50,7 +50,9 @@ use self::active_profile::{
     collect_step_choice_findings,
     collect_launch_target_findings,
 };
-use self::package_checks::{collect_declared_findings, collect_missing_runtime_findings};
+use self::package_checks::{
+    collect_declared_findings, collect_missing_runtime_findings, collect_package_problem_findings,
+};
 use self::wire_findings::tool_findings;
 pub(crate) use self::last_run::print_last_run;
 use self::last_run::{collect_run_findings, MAX_LOG_TAIL_BYTES};
@@ -70,6 +72,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     // Adapter-independent: a broken in-place package is a health problem for
     // any game, and the development loop depends on the source folder existing.
     let mut findings = Vec::new();
+    collect_package_problem_findings(game_root, &mut findings);
     collect_local_package_findings(game_root, &mut findings);
     collect_environment_deployment_findings(
         game_root,

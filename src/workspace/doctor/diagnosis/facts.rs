@@ -69,13 +69,10 @@ fn common_folder(paths: &[&Path]) -> Option<PathBuf>
 
 fn install_root(context: &GameContext, game_root: &Path) -> PathBuf
 {
-    if let Some(install) = &context.install
-    {
-        return PathBuf::from(&install.root);
-    }
     return context
-        .external_install()
-        .map_or_else(|| return game_root.to_path_buf(), |install| return install.root);
+        .install
+        .as_ref()
+        .map_or_else(|| return game_root.to_path_buf(), |install| return PathBuf::from(&install.root));
 }
 
 fn variant_fact(executables: &[String], episodes: &[String]) -> Value
@@ -86,18 +83,10 @@ fn variant_fact(executables: &[String], episodes: &[String]) -> Value
 /// The executables and episodes of every launchable variant.
 fn variants(context: &GameContext) -> Vec<Value>
 {
-    if let Some(install) = &context.install
-    {
-        return install
-            .variants
-            .iter()
-            .map(|variant| return variant_fact(&variant.executables, &variant.episodes))
-            .collect();
-    }
     return context
-        .external_install()
-        .into_iter()
-        .flat_map(|install| return install.variants)
+        .install
+        .iter()
+        .flat_map(|install| return &install.variants)
         .map(|variant| return variant_fact(&variant.executables, &variant.episodes))
         .collect();
 }
@@ -115,8 +104,8 @@ fn runtime_logs(context: &GameContext) -> Vec<String>
 /// Which folder names under a mods folder belong to a runtime patch.
 fn adopt(context: &GameContext) -> Value
 {
-    let spec = context.compiled_adopt_spec().or_else(|| return context.adopt_spec());
-    let (names, prefixes) = spec
+    let (names, prefixes) = context
+        .adopt_spec()
         .map(|spec| return (spec.runtime_patch_names, spec.runtime_patch_prefixes))
         .unwrap_or_default();
     return json!({ "runtime_patch_names": names, "runtime_patch_prefixes": prefixes });

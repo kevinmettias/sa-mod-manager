@@ -1,9 +1,9 @@
-//! Rendering the profile as the environment's native `ModLoader` profile in its modloader.ini.
+//! Rendering the profile into the config of an environment's loader.
 
 use crate::model::CowEntryKind;
 use super::{EnvironmentBuild, CowEntry, AppError, read_text_any_encoding_capped, MAX_CONTROL_FILE_BYTES, TextEncoding, state_directory, safe_name, read_profile_json, render_profile_modloader_ini, fs, write_bytes_atomic, ErrorContext, modified_unix, sha256_file};
 
-/// Render the profile as a native ModLoader profile inside the environment and
+/// Render the profile as a native loader profile inside the environment and
 /// activate it, so per-folder priorities and load order apply exactly as in a
 /// base-install run. Falls back to `Default` if the profile is unreadable.
 /// `ignore_folders` are mod folders the environment holds that the profile no
@@ -32,13 +32,18 @@ pub(super) fn activate_environment_modloader(
     {
         return Ok(None);
     };
+    let rules = crate::planning::LoaderRules::of_game(game_root);
+    let Some(profiles) = rules.profiles() else
+    {
+        return Ok(None);
+    };
     let modloader_folder = root.join(folder_rel);
     let ini = root.join(config_rel);
-    // A clean base has no ModLoader directory at all. The profile overlay can
+    // A clean base has no loader directory at all. The profile overlay can
     // bring the loader and its folders, so render the profile into a fresh ini
-    // instead of silently leaving ModLoader on its Default profile (which would
+    // instead of silently leaving the loader on its Default profile (which would
     // ignore the manager's per-folder disable/priority decisions).
-    // ModLoader writes the ini in the system code page; it is read in its
+    // The loader writes the ini in the system code page; it is read in its
     // own encoding and written back in it, so folder names keep their bytes.
     let (text, encoding) = if ini.is_file()
     {
@@ -55,7 +60,7 @@ pub(super) fn activate_environment_modloader(
         &state_directory(game_root),
         profile_name,
     );
-    // An override of zero or less is ModLoader's IgnoreMods.
+    // An override of zero or less makes the loader ignore the folder.
     for folder in ignore_folders
     {
         folder_overrides.insert(folder.clone(), 0);
@@ -84,6 +89,7 @@ pub(super) fn activate_environment_modloader(
             ignore_files: &ignore_files,
             modloader_root: &modloader_folder,
             loader_folders: &crate::planning::LoaderFolders::of_game(game_root),
+            rules: &rules,
         },
     )?
         }
@@ -92,7 +98,7 @@ pub(super) fn activate_environment_modloader(
     let result = match rendered
     {
         Some(rendered) => rendered,
-        None => force_default_profile(&text),
+        None => profiles.activate(&text, profiles.default_name()),
     };
     if let Some(parent) = ini.parent()
     {
@@ -111,34 +117,4 @@ pub(super) fn activate_environment_modloader(
         sha256: Some(sha256_file(&ini)?),
         mod_id: None,
     }));
-}
-
-pub(super) fn force_default_profile(text: &str) -> String
-{
-    let mut lines: Vec<String> = Vec::new();
-    let mut replaced = false;
-    for line in text.lines()
-    {
-        let trimmed = line.trim();
-        if !replaced
-            // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-            && trimmed
-                .split('=')
-                .next()
-                .map(|key| key.trim().eq_ignore_ascii_case("profile"))
-                .unwrap_or(false)
-        {
-            lines.push("Profile = Default".to_string());
-            replaced = true;
-            continue;
-        }
-        lines.push(line.to_string());
-    }
-    let mut result = lines.join("\n");
-    if !replaced
-    {
-        result.push_str("\n\n[Folder.Config]\nProfile = Default");
-    }
-    result.push('\n');
-    return result;
 }

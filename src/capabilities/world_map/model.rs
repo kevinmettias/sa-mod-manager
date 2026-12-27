@@ -3,14 +3,18 @@
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{
-    ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save,
+    ItemFields, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
 };
-use crate::capabilities::save_layout::UsedPackage;
+use crate::capabilities::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
+use super::areas::Districts;
 use super::places::{ItemPlaces, first_names, place_items};
-use super::schema::{ImageSource, PositionSource, TransformSpec, WorldMapLayout, parse_world_map};
+use super::schema::{
+    AreaSource, ImageSource, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
+};
 use super::transform::MapTransform;
 use super::{MapImage, MarkerPosition};
+use std::sync::Arc;
 
 /// The marker's state from the progress engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -33,6 +37,23 @@ pub(crate) struct MapMarker
     pub state: MarkerState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub world: Option<[f64; 2]>,
+    /// The district it is in, by the name the game shows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+}
+
+/// Where a character of the player was when the game was saved.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(crate) struct PlayerPlace
+{
+    /// The character, in a game with more than one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub world: [f64; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+    /// The save names a place the game goes on from, not where the player was.
+    pub is_start: bool,
 }
 
 /// The whole map model for one save and package.
@@ -43,6 +64,11 @@ pub(crate) struct WorldMapModel
     pub layout: WorldMapLayout,
     pub progress: ProgressReport,
     pub markers: Vec<MapMarker>,
+    pub players: Vec<PlayerPlace>,
+    /// Why an item cannot be marked in this save, by category and item; an item
+    /// that is not here can be.
+    pub unmarkable: BTreeMap<(String, String), String>,
+    pub landmarks: Arc<Landmarks>,
     pub image: Option<MapImage>,
     pub image_source_identity: Option<String>,
 }
@@ -104,7 +130,6 @@ pub(crate) struct WorldMapLoadRequest<'a>
     pub path: &'a Path,
     pub game_root: &'a Path,
     pub bytes: &'a [u8],
-    pub codecs: &'a CodecSet,
     pub install_root: &'a Path,
     pub marks: &'a ManualMarks,
     /// The size of the picture the caller already holds from an earlier load of
@@ -112,14 +137,20 @@ pub(crate) struct WorldMapLoadRequest<'a>
     pub held_picture: Option<[u32; 2]>,
 }
 
+fn codecs_of_package(id: &str) -> Result<CodecSet, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    return Ok(packages.codecs_of(id));
+}
+
 /// Load the package world-map and progress data matching one save file.
 pub(crate) fn load_world_map_model(
     request: &WorldMapLoadRequest<'_>,
 ) -> Result<Option<WorldMapModel>, AppError>
 {
-    let codecs = request.codecs;
     let install_root = request.install_root;
-    let loaded = load_progress_for_save(request.path, request.bytes, codecs, install_root)?;
+    let loaded = load_progress_for_save(request.path, request.bytes, install_root)?;
     let Some((annotated, progress)) = loaded else
     {
         return Ok(None);
@@ -135,11 +166,13 @@ pub(crate) fn load_world_map_model(
         layout: &world_map,
         progress: &progress,
         report: &report,
-        codecs,
+        codecs: &codecs_of_package(&used.id)?,
         install_root,
     };
-    let mut notes = Vec::new();
-    let markers = build_markers(&context, &mut notes);
+    let Ground { markers, landmarks, mut notes } = read_ground(&context);
+    let ground = Grounded { markers: &markers, landmarks: &landmarks };
+    let players = player_places(&world_map.players, &annotated, &progress, &ground);
+    let unmarkable = unmarkable_items(&progress, &annotated);
     let (image, image_source_identity) = if request.held_picture.is_some()
     {
         (None, None)
@@ -164,6 +197,9 @@ pub(crate) fn load_world_map_model(
         layout: world_map,
         progress: report,
         markers,
+        players,
+        unmarkable,
+        landmarks: Arc::new(landmarks),
         image,
         image_source_identity,
     }));
@@ -301,6 +337,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 item_name: item.name.clone(),
                 state,
                 world: places.worlds.get(index).copied().flatten(),
+                area: None,
             });
         }
     }
@@ -313,6 +350,178 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         ));
     }
     return markers;
+}
+
+fn read_districts(context: &MarkerContext<'_>) -> Result<Districts, AppError>
+{
+    let areas = match &context.layout.areas
+    {
+        None => return Ok(Districts::default()),
+        Some(AreaSource::Own(areas)) => areas.clone(),
+        Some(AreaSource::Codec(codec)) => context
+            .codecs
+            .areas(codec, context.install_root)?
+            .ok_or_else(|| return AppError::Usage(format!("codec `{codec}` gives none")))?,
+    };
+    return Ok(Districts::new(areas));
+}
+
+/// What the game's own files say: where the items are, and in which district.
+struct Ground
+{
+    markers: Vec<MapMarker>,
+    landmarks: Landmarks,
+    notes: Vec<String>,
+}
+
+/// What a place of a save is looked up in.
+#[derive(Debug, Default)]
+pub(crate) struct Landmarks
+{
+    pub(super) districts: Districts,
+    /// The doors by the codec that gives them, in the order of their numbers.
+    pub(super) doors: BTreeMap<String, Vec<MarkerPosition>>,
+}
+
+fn read_ground(context: &MarkerContext<'_>) -> Ground
+{
+    let mut notes = Vec::new();
+    let mut markers = build_markers(context, &mut notes);
+    let districts = read_districts(context).unwrap_or_else(|reason| {
+        notes.push(format!("No names of districts: {reason}"));
+        return Districts::default();
+    });
+    for marker in &mut markers
+    {
+        marker.area = marker.world.and_then(|world| return districts.name_at(world)).map(str::to_string);
+    }
+    let mut doors = BTreeMap::new();
+    for door in context.layout.players.iter().filter_map(|player| return player.inside.as_ref())
+    {
+        match read_positions(context, &PositionSource::Codec(door.codec.clone()))
+        {
+            Ok(positions) =>
+            {
+                doors.insert(door.codec.clone(), positions);
+            }
+            Err(reason) => notes.push(format!("A save made indoors shows no door: {reason}")),
+        }
+    }
+    return Ground { markers, landmarks: Landmarks { districts, doors }, notes };
+}
+
+/// The places of a map that a save's own places are looked up in.
+#[derive(Clone, Copy)]
+pub(crate) struct Grounded<'a>
+{
+    pub markers: &'a [MapMarker],
+    pub landmarks: &'a Landmarks,
+}
+
+/// Where the save says the player is. A character the save has no place for,
+/// or has at the very origin, was not in the world yet and is left out.
+pub(crate) fn player_places(
+    players: &[PlayerSpec],
+    annotated: &AnnotatedLayout,
+    progress: &ProgressLayout,
+    ground: &Grounded<'_>,
+) -> Vec<PlayerPlace>
+{
+    let number = |path: &str| {
+        return annotated
+            .fields
+            .iter()
+            .find(|field| return field.path == path)
+            .and_then(|field| return field.value.as_f64())
+            .filter(|number| return number.is_finite());
+    };
+    let door = |player: &PlayerSpec| {
+        let inside = player.inside.as_ref()?;
+        let number = annotated.fields.iter().find(|field| return field.path == inside.field)?.value.as_u64()?;
+        let doors = ground.landmarks.doors.get(&inside.codec)?;
+        return doors.get(usize::try_from(number).ok()?).map(|door| return door.world);
+    };
+    let place = |player: &PlayerSpec| {
+        return Some(match &player.at
+        {
+            PlayerAt::Position([across, along]) => [number(across)?, number(along)?],
+            PlayerAt::Item { category, array, index } =>
+            {
+                let record = format!("{array}[{}]", number(index)?);
+                let items = ItemFields::read(progress, annotated);
+                let item = items.at(&record).iter().find(|item| return item.category_id == *category)?;
+                let marker = ground
+                    .markers
+                    .iter()
+                    .find(|marker| return marker.category == *category && marker.item_id == item.id);
+                marker?.world?
+            }
+        });
+    };
+    return players
+        .iter()
+        .filter_map(|player| {
+            let world = door(player).or_else(|| return place(player))?;
+            let area = ground.landmarks.districts.name_at(world).map(str::to_string);
+            let is_start = matches!(player.at, PlayerAt::Item { .. });
+            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start });
+        })
+        .filter(|place| return place.world.iter().any(|number| return number.abs() > f64::EPSILON))
+        .collect();
+}
+
+/// Where the items of a checklist are, for a list of them without the map.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ChecklistPlaces
+{
+    markers: Vec<MapMarker>,
+    landmarks: Arc<Landmarks>,
+    players: Vec<PlayerSpec>,
+}
+
+/// What the places of one checklist are read from.
+pub(crate) struct ChecklistPlacesRequest<'a>
+{
+    pub package_id: &'a str,
+    pub progress: &'a ProgressLayout,
+    pub report: &'a ProgressReport,
+    pub game_root: &'a Path,
+    pub install_root: &'a Path,
+}
+
+impl ChecklistPlaces
+{
+    pub(crate) fn load(request: &ChecklistPlacesRequest<'_>) -> Result<Self, AppError>
+    {
+        let layout = load_map_layout(request.package_id, request.game_root)?;
+        let ground = read_ground(&MarkerContext {
+            package_id: request.package_id,
+            layout: &layout,
+            progress: request.progress,
+            report: request.report,
+            codecs: &codecs_of_package(request.package_id)?,
+            install_root: request.install_root,
+        });
+        return Ok(Self { markers: ground.markers, landmarks: Arc::new(ground.landmarks), players: layout.players });
+    }
+
+    /// The place of every item that has one, by category and item.
+    pub(crate) fn by_item(&self) -> BTreeMap<(&str, &str), &MapMarker>
+    {
+        return self
+            .markers
+            .iter()
+            .filter(|marker| return marker.world.is_some())
+            .map(|marker| return ((marker.category.as_str(), marker.item_id.as_str()), marker))
+            .collect();
+    }
+
+    /// Where the player goes on in one save.
+    pub(crate) fn players(&self, progress: &ProgressLayout, annotated: &AnnotatedLayout) -> Vec<PlayerPlace>
+    {
+        let ground = Grounded { markers: &self.markers, landmarks: &self.landmarks };
+        return player_places(&self.players, annotated, progress, &ground);
+    }
 }
 
 fn read_positions(

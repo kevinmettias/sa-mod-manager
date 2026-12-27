@@ -59,7 +59,7 @@ impl SanAndreasModUi
                         ));
                     }
                     ui.label(format!("Bootstrap entries: {}", report.bootstrap.len()));
-                    ui.label(format!("Root ASIs: {}", report.root_asis.len()));
+                    ui.label(format!("Root ASIs: {}", report.root_plugins.len()));
                     ui.label(format!("Direct candidates: {}", report.direct_changes.len()));
                 },
             );

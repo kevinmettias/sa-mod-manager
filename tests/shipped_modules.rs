@@ -4,8 +4,12 @@
 
 #[path = "shipped_modules/install.rs"]
 mod install;
+#[path = "shipped_modules/district_areas.rs"]
+mod district_areas;
 #[path = "shipped_modules/encrypted_saves.rs"]
 mod encrypted_saves;
+#[path = "shipped_modules/hood_areas.rs"]
+mod hood_areas;
 #[path = "shipped_modules/map_images.rs"]
 mod map_images;
 #[path = "shipped_modules/marker_positions.rs"]
@@ -14,3 +18,5 @@ mod marker_positions;
 mod radar_tiles;
 #[path = "shipped_modules/remastered_map.rs"]
 mod remastered_map;
+#[path = "shipped_modules/zone_areas.rs"]
+mod zone_areas;

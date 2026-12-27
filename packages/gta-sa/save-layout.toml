@@ -303,7 +303,7 @@ path = "player"
 at = { anchor = "block", index = 2, plus = 0x4 }
 count = { field = "player.count" }
 stride = 548
-element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "y", at = 0x14, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "z", at = 0x18, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "health", at = 0x1c, type = "f32", edit = { min = 0, max = 10000 } }, { path = "armor", at = 0x20, type = "f32", edit = { min = 0, max = 10000 } }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8", edit = { min = 0, max = 6 } } ] }
+element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "y", at = 0x14, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "z", at = 0x18, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "health", at = 0x1c, type = "f32", edit = { min = 0, max = 10000 } }, { path = "armor", at = 0x20, type = "f32", edit = { min = 0, max = 10000 } }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "fighting_style", at = 0x198, type = "u8" }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8", edit = { min = 0, max = 6 } } ] }
 
 [[format.array]]
 path = "player.weapon.0"
@@ -1001,14 +1001,22 @@ path = "shopping.count"
 at = { anchor = "block", index = 22, plus = 0x0 }
 type = "u32"
 
+# The prices the script changed stand between the two counts.
+[[format.array]]
+path = "shopping.price"
+at = { anchor = "block", index = 22, plus = 0x4 }
+count = { field = "shopping.count" }
+stride = 8
+element = { fields = [ { path = "item", at = 0x0, type = "u32" }, { path = "price", at = 0x4, type = "u32" } ] }
+
 [[format.field]]
 path = "shopping.size"
-at = { anchor = "block", index = 22, plus = 0x4 }
+at = { anchor = "block", index = 22, plus = 0x4, add = [ { field = "shopping.count", mul = 8 } ] }
 type = "u32"
 
 [[format.array]]
 path = "shopping.flag"
-at = { anchor = "block", index = 22, plus = 0x8 }
+at = { anchor = "block", index = 22, plus = 0x8, add = [ { field = "shopping.count", mul = 8 } ] }
 count = { field = "shopping.size" }
 stride = 1
 element = { type = "u8" }

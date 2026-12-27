@@ -1,6 +1,6 @@
 use super::decode_response;
 use crate::limits::OperationLimits;
-use crate::{EXTERNAL_CODEC_CONTRACT, ExternalCodec, MapImage, PluginError, map_image, source_identity};
+use crate::{Codec, MapImage, PluginError};
 use std::path::PathBuf;
 
 /// A module that answers every request with `response`, after `body` ran, and
@@ -24,7 +24,7 @@ fn answering_module(response: &str, body: &str) -> String
 struct Fixture
 {
     root: PathBuf,
-    codec: ExternalCodec,
+    module: PathBuf,
 }
 
 impl Fixture
@@ -44,17 +44,18 @@ impl Fixture
             .expect("write fixture module");
         return Self {
             root,
-            codec: ExternalCodec {
-                codec_id: "seventh.map".to_string(),
-                module_path,
-                contract: EXTERNAL_CODEC_CONTRACT.to_string(),
-            },
+            module: module_path,
         };
+    }
+
+    fn codec(&self) -> Codec<'_>
+    {
+        return Codec { id: "seventh.map", module: &self.module, contract: "1.0", install_root: &self.root };
     }
 
     fn map_image(&self) -> Result<Option<MapImage>, PluginError>
     {
-        return map_image(&self.codec, &self.root, None, None);
+        return self.codec().map_image(None, None);
     }
 }
 
@@ -175,7 +176,7 @@ fn a_refused_memory_request_is_reported_with_its_size_and_limit()
 {
     // 1024 pages more than the first one is one page over 64 MB.
     let fixture = Fixture::new("grow", &growing_module(1024));
-    let error = source_identity(&fixture.codec, &fixture.root, None, None)
+    let error = fixture.codec().source_identity(None, None)
         .expect_err("65 MB is over the standard limit")
         .to_string();
     assert!(

@@ -7,14 +7,21 @@ use super::*;
 fn main_qualified_folder_names_the_game_root()
 {
     assert!(has_game_root_mention(
-        "put addonspawner asi and the addonspawner folder in the main gta v folder"
+        "put addonspawner asi and the addonspawner folder in the main gta v folder",
+        &[],
     ));
     assert!(has_game_root_mention(
-        "copy the files into the main game directory"
+        "copy the files into the main game directory",
+        &[],
     ));
     assert!(!has_game_root_mention(
-        "put the replacement files in the main mods folder"
+        "put the replacement files in the main mods folder",
+        &[],
     ));
+    // Only the game's package knows which other folders are inside the game.
+    let into_the_crates = "put the replacement files in the main crates folder";
+    assert!(has_game_root_mention(into_the_crates, &["data".to_string()]));
+    assert!(!has_game_root_mention(into_the_crates, &["crates".to_string()]));
 }
 
 #[test]
@@ -107,15 +114,16 @@ fn the_game_name_names_the_install_folder_but_a_subfolder_does_not()
 {
     let aliases = super::super::super::game_name_aliases("GTA IV / EFLC");
     assert_eq!(aliases, vec!["gta iv".to_string(), "eflc".to_string()]);
+    let words = super::super::super::readme::InstallRootWords { aliases, folders: Vec::new() };
     assert!(super::super::super::has_install_folder_name(
         "copy the contents of data in your gta iv",
-        &aliases
+        &words
     ));
     assert!(
-        !super::super::super::has_install_folder_name(r"copy the contents of data to gta iv\modloader", &aliases),
+        !super::super::super::has_install_folder_name(r"copy the contents of data to gta iv\modloader", &words),
         "a path after the game name names a subfolder, not the root"
     );
-    assert!(!super::super::super::has_install_folder_name("copy the contents to the mods folder", &aliases));
+    assert!(!super::super::super::has_install_folder_name("copy the contents to the mods folder", &words));
 }
 
 #[test]

@@ -7,13 +7,13 @@ use super::{Path, mod_targets};
 use crate::capabilities::package_store::{InfrastructureRuntimeSpec, InfrastructureSpec};
 use crate::game::GameContext;
 use crate::model::RuntimeCapability;
+use crate::planning::LoaderRules;
 use crate::prelude::{
-    MAX_CONTROL_FILE_BYTES, modloader_managed_profile_name, read_active_profile,
-    read_modloader_log, read_text_any_encoding_capped,
+    MAX_CONTROL_FILE_BYTES, read_active_profile, read_modloader_log, read_text_any_encoding_capped,
 };
 use crate::workspace::infrastructure::runtime_library_folders;
 use crate::workspace::{
-    CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, modloader_layout,
+    ScriptRuntimeState, collect_script_diagnostics, detect_script_runtime, modloader_layout,
 };
 use serde_json::{Map, Value, json};
 
@@ -91,13 +91,16 @@ fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
             "truncated": summary.truncated,
         });
     });
+    let managed_profile = LoaderRules::of_game(game_root)
+        .profiles()
+        .map(|profiles| return profiles.managed_name(&read_active_profile(game_root)));
     // The game folder's own config is the one `doctor --fix` cleans up.
     let stale = crate::workspace::modloader_cleanup::prune_stale_managed_profiles(game_root)
         .unwrap_or_default();
     return json!({
         "config_text": config_text,
         "log": log,
-        "managed_profile": modloader_managed_profile_name(&read_active_profile(game_root)),
+        "managed_profile": managed_profile,
         "stale_profiles": stale.removed_profiles,
         "reset_active_profile": stale.reset_active_profile,
         "installed_folders": mod_targets::installed_folders(game_root, &layout.folder),
@@ -107,15 +110,8 @@ fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
 /// Which script runtime is installed, and what is wrong with its content.
 fn script_inventory(inspected_root: &Path) -> Value
 {
-    let runtime = detect_cleo_runtime(inspected_root);
-    let id = match runtime
-    {
-        CleoRuntime::Absent => "absent",
-        CleoRuntime::Present => "present",
-        CleoRuntime::Cleo4 => "cleo4", // domain-vocabulary: allow: script runtime generation in the diagnose facts
-        CleoRuntime::Cleo5 => "cleo5", // domain-vocabulary: allow: script runtime generation in the diagnose facts
-    };
+    let runtime = detect_script_runtime(inspected_root);
     let diagnostics =
-        (runtime != CleoRuntime::Absent).then(|| return collect_cleo_diagnostics(inspected_root));
-    return json!({ "runtime": id, "diagnostics": diagnostics });
+        (runtime != ScriptRuntimeState::Absent).then(|| return collect_script_diagnostics(inspected_root));
+    return json!({ "runtime": runtime.id(), "diagnostics": diagnostics });
 }

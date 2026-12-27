@@ -7,7 +7,7 @@ use super::place::Place;
 use super::super::state_marks::{CategoryMark, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, MapPicture, ShownMap, TILE_SIDE};
 use std::sync::Arc;
-use crate::capabilities::world_map::{MapMarker, MarkerState};
+use crate::capabilities::world_map::{MapMarker, MarkerState, PlayerPlace};
 
 /// The sea around the picture, the same in both themes.
 const BACKDROP: Color32 = Color32::from_rgb(24, 28, 36);
@@ -29,6 +29,10 @@ const COUNT_ZOOM: f32 = 1.6;
 const NAMED_MISSING: usize = 8;
 /// How far beside a marker the pointer still finds it.
 const MARKER_REACH: f32 = 4.0;
+
+/// Half the size of the mark where the player saved.
+const PLAYER_MARK: f32 = 8.0;
+const PLAYER_COLOR: Color32 = Color32::from_rgb(40, 120, 235);
 
 const BUTTON_SIDE: f32 = 28.0;
 const OVERLAY_MARGIN: f32 = 12.0;
@@ -56,6 +60,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         return map.place(marker).map(|point| return placed.lerp_inside(point.to_vec2()));
     };
     draw_markers(&painter, panel, map, radius, &on_screen);
+    let player = draw_players(&painter, map, placed, response.hover_pos());
     let hovered = response
         .hover_pos()
         .and_then(|pointer| return nearest_marker(panel, map, pointer, radius + MARKER_REACH, &on_screen));
@@ -83,6 +88,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.bottom() - OVERLAY_MARGIN);
         note(&painter, corner, Align2::LEFT_BOTTOM, &format!("{x:.0}, {y:.0}"));
     }
+    if let Some((point, text)) = player
+    {
+        note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
+    }
     top_note(&painter, panel, map, canvas);
     if panel.calibrating
     {
@@ -105,6 +114,10 @@ fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
     {
         ui.strong(&marker.item_name);
         ui.label(format!("{} - {}", map.category_name(&marker.category), state_word(marker.state)));
+        if let Some(area) = &marker.area
+        {
+            ui.weak(area);
+        }
         return;
     }
     let name = place.name(marker);
@@ -198,6 +211,40 @@ fn draw_tiles(
         }
     }
     panel.textures.finish();
+}
+
+/// Mark where the player was when the game was saved. Returns what to say about
+/// the one under the pointer, and where.
+fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: Option<Pos2>) -> Option<(Pos2, String)>
+{
+    let mut hinted = None;
+    for player in &map.model.players
+    {
+        let Some(point) = map.place_of(player.world).map(|point| return placed.lerp_inside(point.to_vec2())) else
+        {
+            continue;
+        };
+        painter.circle_filled(point, PLAYER_MARK + 3.0, Color32::from_black_alpha(130));
+        painter.circle_filled(point, PLAYER_MARK, Color32::WHITE);
+        painter.circle_filled(point, PLAYER_MARK - 2.5, PLAYER_COLOR);
+        if pointer.is_some_and(|pointer| return pointer.distance(point) <= PLAYER_MARK + MARKER_REACH)
+        {
+            hinted = Some((point, player_text(player)));
+        }
+    }
+    return hinted;
+}
+
+/// Where the player is, in words: `Niko saved here, in Hove Beach`.
+pub(super) fn player_text(player: &PlayerPlace) -> String
+{
+    let area = player.area.as_ref().map(|area| return format!(", in {area}")).unwrap_or_default();
+    if player.is_start
+    {
+        return format!("The game goes on from here{area}");
+    }
+    let who = player.name.as_deref().unwrap_or("You");
+    return format!("{who} saved here{area}");
 }
 
 /// Done markers lie below unknown and missing ones; the selected one is on top.

@@ -2,7 +2,7 @@
 //! tables, as the category's package describes them.
 
 use super::{
-    CARD_VERTICAL_GAP, ContentEntry, MODLOADER_DEFAULT_PRIORITY, ModLoaderPriorities, group_entries,
+    CARD_VERTICAL_GAP, ContentEntry, ModLoaderPriorities, group_entries,
     viewer_table,
 };
 use crate::model::{ContentViewer, ViewerBadge, ViewerColumn, ViewerGrouping};
@@ -83,8 +83,7 @@ fn ordered_groups<'a>(
     groups.sort_by(|left, right| {
         return left
             .priority
-            .unwrap_or(MODLOADER_DEFAULT_PRIORITY)
-            .cmp(&right.priority.unwrap_or(MODLOADER_DEFAULT_PRIORITY))
+            .cmp(&right.priority)
             .then_with(|| return left.label.cmp(&right.label));
     });
     return groups;

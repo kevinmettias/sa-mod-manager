@@ -1,6 +1,7 @@
-//! The runtime checklist `inspect-game` prints: the executable and loader artefacts each game needs, and the GTA SA executable version.
+//! The runtime checklist `inspect-game` prints: the executable and loader artefacts each game needs, and the version of the executable.
 
-use super::{Path, game_executable_path, detect_cleo_runtime, inspect_infrastructure};
+use super::{Path, game_executable_path, detect_script_runtime, inspect_infrastructure, script_runtime_layout};
+use crate::capabilities::package_store::InfrastructureRuntimeSpec;
 use crate::workspace::infrastructure::InfrastructureItem;
 
 /// One line per runtime-layer item, for a game whose package declares them.
@@ -39,15 +40,15 @@ pub(super) fn print_game_infrastructure(
         .filter(|item| item.runtime_kind.is_some())
         .collect();
     print_infrastructure_items(&runtimes);
-    if context.has_modloader_runtime()
+    if let Some(layout) = script_runtime_layout(game_root)
     {
-        println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
-        print_game_version(game_root, context);
+        println!("{:28} {}", format!("{} runtime", layout.kind), detect_script_runtime(game_root));
     }
+    print_game_version(game_root, context);
 }
 
-/// Report the executable version CLEO would detect, and warn if it is one CLEO
-/// cannot load. CLEO5 supports US 1.0, EU 1.0/1.01 and Steam.
+/// Report the executable's version, and warn for each runtime whose package
+/// says which builds it loads in when this is not one of them.
 pub(super) fn print_game_version(
     game_root: &Path,
     context: &crate::game::GameContext,
@@ -71,16 +72,29 @@ pub(super) fn print_game_version(
     };
     let version = detect_game_version(game_root, &exe);
     println!("{:28} {version}", "game version");
-    if !version.is_cleo_supported()
+    if version.is_supported()
     {
-        // The check reads the exe on disk. A modern Steam/retail build genuinely
-        // needs a downgrade for CLEO; but a Steam-DRM-packed exe can also read as
-        // unrecognized here while still unwrapping to a supported build at
-        // runtime — so this is a strong hint, not a verdict.
-        println!(
-            "  NOTE: CLEO's signature check does not match this exe on disk — likely the wrong \
-             version (CLEO needs 1.0, EU, or the older Steam build), or a packed/Steam exe whose \
-             on-disk bytes differ from runtime. CLEO may refuse to load."
-        );
+        return;
     }
+    let runtimes = context.infrastructure_spec().into_iter().flat_map(|spec| return &spec.runtimes);
+    for note in runtimes.filter_map(unsupported_version_note)
+    {
+        println!("  NOTE: {note}");
+    }
+}
+
+/// What to tell about a runtime on an executable its game's package does not
+/// call supported. The check reads the file on disk: a build may genuinely be
+/// the wrong one, but a packed executable can also read as unrecognized here
+/// and still unwrap to a supported build when it runs, so this is a strong
+/// hint and not a verdict.
+pub(super) fn unsupported_version_note(runtime: &InfrastructureRuntimeSpec) -> Option<String>
+{
+    let builds = runtime.supported_game_versions.as_deref()?;
+    let name = &runtime.name;
+    return Some(format!(
+        "{name}'s signature check does not match this exe on disk — likely the wrong \
+         version ({name} needs {builds}), or a packed/Steam exe whose \
+         on-disk bytes differ from runtime. {name} may refuse to load."
+    ));
 }

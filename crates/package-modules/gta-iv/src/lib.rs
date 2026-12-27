@@ -1,6 +1,7 @@
 //! The plugin module of the `gta-iv` package.
 
 mod archives;
+mod areas;
 mod pause_map;
 mod positions;
 mod saves;
@@ -11,6 +12,7 @@ use sa_mod_manager_wasm_codec_guest::request::{operation, refuse_operation, text
 use serde_json::Value;
 
 const MAP_CODEC: &str = "gta-iv.pause-map";
+const AREAS_CODEC: &str = "gta-iv.areas";
 
 export_plugin!(answer);
 
@@ -24,8 +26,10 @@ fn answer(request: &Value) -> Value
         "diagnose" => games::grand_theft_auto_iv(request),
         "map_image" if codec_id == MAP_CODEC => pause_map::map_image(),
         "source_identity" if codec_id == MAP_CODEC => pause_map::source_identity(),
+        "source_identity" if codec_id == AREAS_CODEC => areas::source_identity(),
         "source_identity" => positions::source_identity(codec_id),
         "marker_positions" => positions::marker_positions(codec_id),
+        "areas" if codec_id == AREAS_CODEC => areas::areas(),
         _ => refuse_operation(request),
     };
 }

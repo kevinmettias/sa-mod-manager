@@ -12,3 +12,9 @@ suffix = "-positions"
 module = "codecs.wasm"
 contract = "1.0"
 capabilities = ["source_identity", "marker_positions"]
+
+[[builtin]]
+id = "gta-sa.areas"
+module = "codecs.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "areas"]

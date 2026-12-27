@@ -400,7 +400,7 @@ fn trash_restore_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.trash-restore").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_trash_restore".to_string()],
         module_path,
     };
@@ -492,7 +492,7 @@ fn trash_delete_plugin_fixture(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.trash-delete").expect("valid plugin id"),
         module: format!("{name}.wasm"),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_trash_delete".to_string()],
         module_path,
     };

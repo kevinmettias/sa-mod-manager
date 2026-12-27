@@ -33,17 +33,7 @@ pub(crate) struct BootstrapReport
 pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 {
     let context = crate::game::GameContext::resolve(game_root);
-    let spec = if context.install.is_some()
-    {
-        context
-            .compiled_package()
-            .and_then(|package| package.bootstrap.clone())
-    }
-    else
-    {
-        context.bootstrap_spec()
-    };
-    let Some(spec) = spec else
+    let Some(spec) = context.bootstrap_spec() else
     {
         return finish_bootstrap_report(game_root, Vec::new());
     };
@@ -199,7 +189,7 @@ fn collect_spec_bootstrap(
         };
         let version = detect_game_version(game_root, &exe);
         let laa = pe_large_address_aware(&exe);
-        let version_ok = !executable.require_cleo_supported_version || version.is_cleo_supported();
+        let version_ok = !executable.require_supported_version || version.is_supported();
         let laa_ok = !executable.require_laa || laa.unwrap_or(false);
         checks.push(BootstrapCheck {
             id: executable.id.clone(),

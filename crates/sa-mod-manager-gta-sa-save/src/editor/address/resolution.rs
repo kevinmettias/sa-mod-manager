@@ -24,10 +24,30 @@ pub(super) fn index(parts: &[&str], position: usize) -> Result<usize, AppError>
         .map_err(|_| AppError::Usage(format!("`{value}` is not an index in a save address")));
 }
 
+/// An address as this module reads it. The package's save layout and checklist
+/// write an index in brackets (`pickup[45].type`), and either spelling names the
+/// same field.
+fn dotted(address: &str) -> String
+{
+    return address.replace('[', ".").replace(']', "");
+}
+
+/// The offset of a raw address, `block.16.u32.148` or `block.16.u32.0x94`.
+fn raw_offset(parts: &[&str]) -> Option<usize>
+{
+    let written = *parts.get(3)?;
+    return match written.strip_prefix("0x")
+    {
+        Some(hex) => usize::from_str_radix(hex, 16).ok(),
+        None => written.parse().ok(),
+    };
+}
+
 /// Resolve a named or raw address against the save's block table.
 pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppError>
 {
-    let parts: Vec<&str> = address.split('.').collect();
+    let dotted = dotted(address);
+    let parts: Vec<&str> = dotted.split('.').collect();
     let head = *parts.first().ok_or_else(|| unknown(address))?;
     let payload = |block: usize| -> Result<usize, AppError> {
         return block_payload_start(save, block)
@@ -186,6 +206,7 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
                 "z" => named(2, player.saturating_add(0x18), FieldKind::F32, 0),
                 "ped_ref" => named(2, player.saturating_add(0x190), FieldKind::U8, 0),
                 "current_weapon_slot" => named(2, player.saturating_add(0x191), FieldKind::U8, 0),
+                "fighting_style" => named(2, player.saturating_add(0x198), FieldKind::U8, 0),
                 "health" => named(2, player.saturating_add(0x1C), FieldKind::F32, 0),
                 "armor" => named(2, player.saturating_add(0x20), FieldKind::F32, 0),
                 "wanted_level" => named(2, player.saturating_add(0x1A4), FieldKind::U8, 0),
@@ -339,14 +360,7 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
                 return Err(AppError::Usage(format!("the save has no block {which}")));
             };
             let kind = FieldKind::parse(third).ok_or_else(|| unknown(address))?;
-            let raw_offset = parts
-                .get(3)
-                .copied()
-                .unwrap_or("")
-                .strip_prefix("0x")
-                .and_then(|hex| usize::from_str_radix(hex, 16).ok())
-                .or_else(|| third.parse::<usize>().ok())
-                .ok_or_else(|| unknown(address))?;
+            let raw_offset = raw_offset(&parts).ok_or_else(|| unknown(address))?;
             let text_len = if kind == FieldKind::Text
             {
                 index(&parts, 4)?

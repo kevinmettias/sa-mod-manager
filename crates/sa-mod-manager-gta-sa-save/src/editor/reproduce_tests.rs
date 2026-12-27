@@ -96,7 +96,18 @@ fn presets_expand_to_explicit_writes_and_apply()
     let loadout = preset_edits(&save, "weapons-loadout").fixture("loadout preset");
     assert_eq!(loadout.len(), 16, "two writes for each of the slots 1 to 8");
     let jumps = preset_edits(&save, "stunt-jumps-complete").fixture("jumps preset");
-    assert_eq!(jumps.len(), 4, "completed and found for both jumps");
+    assert_eq!(jumps.len(), 6, "completed and found for both jumps, and the two counts");
+    let expected = |address: &str, value: &str| return (address.to_string(), value.to_string());
+    assert!(jumps.contains(&expected("stats.int.25", "2")), "two jumps are done");
+    let horseshoes = preset_edits(&save, "horseshoes-complete").fixture("horseshoes preset");
+    assert_eq!(
+        horseshoes,
+        vec![expected("pickup.1.type", "0"), expected("pickup.1.flags", "9"), expected("stats.int.121", "1")]
+    );
+    let oysters = preset_edits(&save, "oysters-complete").fixture("oysters preset");
+    assert_eq!(oysters.first(), Some(&expected("pickup.2.type", "0")));
+    let snapshots = preset_edits(&save, "snapshots-complete").fixture("snapshots preset");
+    assert_eq!(snapshots.last(), Some(&expected("stats.int.111", "1")));
     assert!(preset_edits(&save, "no-such-preset").is_err());
     let mut edited = SaSaveFile::parse(sample_for_presets()).fixture("parse editable");
     let clear = preset_edits(&edited, "tags-clear").fixture("clear");
@@ -105,6 +116,10 @@ fn presets_expand_to_explicit_writes_and_apply()
     apply_edits(&mut edited, &rich).fixture("apply rich");
     let wanted = preset_edits(&edited, "wanted-clear").fixture("wanted");
     apply_edits(&mut edited, &wanted).fixture("apply wanted");
+    let taken = preset_edits(&edited, "horseshoes-complete").fixture("horseshoes");
+    apply_edits(&mut edited, &taken).fixture("apply horseshoes");
+    let error = preset_edits(&edited, "horseshoes-complete").expect_err("none is left");
+    assert!(error.to_string().contains("no fields to write"), "{error}");
     assert!(edited.checksum_ok());
     assert_eq!(resolve(&edited, "tags.0").ok().and_then(|f| f.read(&edited.bytes)), Some("0".to_string()));
     assert_eq!(resolve(&edited, "player_info.money").ok().and_then(|f| f.read(&edited.bytes)), Some("999999999".to_string()));

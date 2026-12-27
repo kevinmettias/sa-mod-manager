@@ -3,6 +3,7 @@
 //! marker models, a user's own map files and the debounced save watcher.
 
 pub(crate) mod calibration;
+mod areas;
 pub(crate) mod model;
 pub(crate) mod own_files;
 mod places;
@@ -31,4 +32,15 @@ pub(crate) struct MarkerPosition
     pub world: [f64; 2],
 }
 
-pub(crate) use self::model::{MapMarker, MarkerState, WorldMapModel, load_world_map_model};
+/// A district of the game world: one polygon. A district in several parts has
+/// as many entries of the same name.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct NamedArea
+{
+    pub name: String,
+    pub outline: Vec<[f64; 2]>,
+}
+
+pub(crate) use self::model::{
+    ChecklistPlaces, ChecklistPlacesRequest, Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, WorldMapModel, load_world_map_model, player_places,
+};

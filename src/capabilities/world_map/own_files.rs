@@ -6,11 +6,14 @@
 use std::path::Component;
 
 use crate::prelude::*;
-use super::{MapImage, MarkerPosition};
-use super::schema::{ImageSource, LayerSpec, PositionSource, WorldMapLayout};
+use super::{MapImage, MarkerPosition, NamedArea};
+use super::schema::{AreaSource, ImageSource, LayerSpec, PositionSource, WorldMapLayout};
 
 /// The longest side of a picture that is loaded: 256 MiB of pixels when square.
 const LONGEST_SIDE: u32 = 8192;
+
+/// The corners an area needs at least.
+const LEAST_CORNERS: usize = 3;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +22,30 @@ struct OwnMapFile
     picture: Option<OwnPicture>,
     #[serde(default, rename = "layer")]
     layers: Vec<OwnLayer>,
+    #[serde(default, rename = "area")]
+    areas: Vec<OwnArea>,
+}
+
+/// A named district, for a game whose files do not give them.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnArea
+{
+    name: String,
+    outline: Vec<[f64; 2]>,
+}
+
+impl OwnArea
+{
+    fn checked(self) -> Result<NamedArea, String>
+    {
+        let is_polygon = self.outline.len() >= LEAST_CORNERS;
+        if self.name.trim().is_empty() || !is_polygon || self.outline.iter().flatten().any(|number| return !number.is_finite())
+        {
+            return Err(format!("area `{}` needs a name and an outline of {LEAST_CORNERS} corners or more", self.name));
+        }
+        return Ok(NamedArea { name: self.name, outline: self.outline });
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,7 +135,13 @@ fn apply_text(text: &str, path: &Path, layout: &mut WorldMapLayout) -> Result<()
         }
         layers.push(layer);
     }
+    let areas: Vec<NamedArea> = own.areas.into_iter().map(OwnArea::checked).collect::<Result<_, _>>()?;
     let picture = own.picture.map(|picture| return checked_picture(picture, path)).transpose()?;
+
+    if !areas.is_empty()
+    {
+        layout.areas = Some(AreaSource::Own(areas));
+    }
 
     if !layers.is_empty()
     {

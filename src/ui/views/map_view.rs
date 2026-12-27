@@ -2,7 +2,8 @@
 //! markers, the selected marker's card, and the user's own calibration.
 
 use eframe::egui;
-use super::super::san_andreas_mod_ui::{MapReading, SanAndreasModUi, ShownMap};
+use super::super::san_andreas_mod_ui::{MapReading, SanAndreasModUi, ShownMap, Wish};
+use crate::capabilities::world_map::MarkerState;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
@@ -12,7 +13,7 @@ mod place;
 mod sidebar;
 
 use self::canvas::map_canvas;
-use self::marker_card::marker_card;
+use self::marker_card::{CardFacts, marker_card};
 use self::sidebar::map_sidebar;
 
 const SIDEBAR_WIDTH: f32 = 290.0;
@@ -31,6 +32,10 @@ enum MapAction
     ClearCalibration,
     /// Mark the selected item by hand; the save does not record it.
     MarkSelected(bool),
+    /// Ask for the selected item to be done, or not, in the save.
+    WantSelected(bool),
+    /// Go to where one of the player's characters was when the game was saved.
+    GoToPlayer(usize),
     /// Open the save editor on the selected item's record.
     EditSelected,
 }
@@ -54,6 +59,11 @@ impl SanAndreasModUi
             is_loading: self.map_panel.is_loading(),
             reading: if map.is_some() { "Reading the save..." } else { "Reading the save and the game's map..." },
         });
+        if let Some(map) = map.as_ref().filter(|_| return !self.map_panel.is_loading())
+        {
+            self.completion.save_marks.follow_save(&map.save);
+        }
+        self.save_marks_bar(ui);
         ui.separator();
         if let Some(error) = &self.map_panel.error
         {
@@ -78,9 +88,10 @@ impl SanAndreasModUi
                 action = Some(clicked);
             }
             if let Some(marker) = self.map_panel.selected_marker(&map)
-                && let Some(clicked) = marker_card(ui, canvas, &map, marker, &install_root)
             {
-                action = Some(clicked);
+                let wanted = self.completion.save_marks.wanted(&marker.category, &marker.item_id);
+                let facts = CardFacts { game_root: &install_root, wanted };
+                action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
             }
         });
         if let Some(action) = action
@@ -108,6 +119,15 @@ impl SanAndreasModUi
                 }
             }
             MapAction::Deselect => self.map_panel.selected = None,
+            MapAction::GoToPlayer(player) => self.map_panel.look_at_player(map, player),
+            MapAction::WantSelected(done) =>
+            {
+                if let Some(marker) = self.map_panel.selected_marker(map)
+                {
+                    let wish = Wish { done, is_done: marker.state == MarkerState::Done };
+                    self.completion.save_marks.want(&map.save, &marker.category, &marker.item_id, wish);
+                }
+            }
             MapAction::PlaceSelected(point) =>
             {
                 let game_root = self.game_root();
@@ -123,7 +143,7 @@ impl SanAndreasModUi
                 if let Some(key) = self.map_panel.selected.clone()
                 {
                     let wanted = WantedItem { category: &key.category, id: &key.item };
-                    self.open_save_editor_at(&map.save.path, &wanted);
+                    self.open_save_editor_at(&map.save.place, &map.save.path, &wanted);
                 }
             }
             MapAction::MarkSelected(done) =>

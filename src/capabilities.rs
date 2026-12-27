@@ -2,6 +2,7 @@
 //! raw-view, progress and world-map engines. They read package data and name no
 //! game or adapter.
 
+pub(crate) mod installs;
 pub(crate) mod package_store;
 pub(crate) mod plugin_operations;
 pub(crate) mod progress;
@@ -12,7 +13,7 @@ pub(crate) mod world_map;
 
 pub(crate) use self::plugin_operations::{PluginOperation, invoke_package_plugin};
 pub(crate) use self::package_store::{
-    PackageCatalogs, PackageOutcome, PackageRecord, PackageRoots, PackageShadow,
+    PackageOutcome, PackageRecord, PackageRoots, PackageShadow,
     PackageSourceKind, PluginScope, load_packages,
     platform_package_roots, require_operation_plugin, resolve_operation_plugin,
     resolve_tool_plugin, sole_operation_plugin,

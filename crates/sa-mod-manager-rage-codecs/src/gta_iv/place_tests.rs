@@ -1,6 +1,6 @@
 //! Places of missions, activities and side jobs, from made-up scripts.
 
-use super::activities::{friend_activities, minigames};
+use super::activities::{friend_activities, minigames, triathlons};
 use super::characters::gay_tony_characters;
 use super::odd_jobs::{assassinations, base_jumps, bike_thefts, exotic_exports, gang_wars, races};
 use super::story_missions::{gay_tony_missions, story_missions};
@@ -217,6 +217,28 @@ fn an_activity_is_at_the_first_place_with_its_icon()
     };
     assert!(friends.contains(&("friend-jacob-eating".to_string(), [40.0, 4.0])), "{friends:?}");
     assert!(friends.iter().all(|(id, _)| !id.ends_with("bowling")), "{friends:?}");
+}
+
+#[test]
+fn each_triathlon_has_its_own_start()
+{
+    let starts = |places: &[(i8, [f32; 2], i16)]| {
+        let scripts = vec![("main.sco", main_script(&[], &[], places))];
+        return read(Edition::BalladOfGayTony, scripts, triathlons);
+    };
+
+    let all = starts(&[(62, [60.0, 6.0], 65), (11, [10.0, 1.0], 65), (12, [0.0, 0.0], 46), (20, [20.0, 2.0], 65)]);
+    let missing = starts(&[(11, [10.0, 1.0], 65), (20, [20.0, 2.0], 65)]).expect_err("one is missing");
+
+    assert_eq!(
+        all,
+        named(&[
+            ("tbogt-triathlon-boabo", [10.0, 1.0]),
+            ("tbogt-triathlon-charge_island", [20.0, 2.0]),
+            ("tbogt-triathlon-alderney", [60.0, 6.0]),
+        ])
+    );
+    assert_eq!(missing.to_string(), "the map has 2 triathlons, not three");
 }
 
 /// A script that puts one of ten targets on the map.

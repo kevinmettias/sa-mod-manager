@@ -26,15 +26,8 @@ impl AdoptRoots
 pub(super) fn adopt_roots_for(game_root: &Path) -> AdoptRoots
 {
     let context = crate::game::GameContext::resolve(game_root);
-    let package_adopt = if context.install.is_some()
-    {
-        context.compiled_adopt_spec()
-    }
-    else
-    {
-        context.adopt_spec()
-    };
-    let uses_loader_layout = package_adopt
+    let uses_loader_layout = context
+        .adopt_spec()
         .as_ref()
         .is_some_and(|spec| return spec.style == Some(crate::model::AdoptStyle::Modloader));
     if !uses_loader_layout
@@ -43,7 +36,7 @@ pub(super) fn adopt_roots_for(game_root: &Path) -> AdoptRoots
     }
     let folder = context
         .loader_destination_folder()
-        .or_else(|| return crate::planning::LoaderFolders::of_context(&context).folder().map(str::to_string))
+        .or_else(|| return crate::planning::LoaderFolders::of_context(game_root, &context).folder().map(str::to_string))
         .unwrap_or_default();
     let kind = context
         .placement_spec()

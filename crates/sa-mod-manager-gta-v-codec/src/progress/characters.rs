@@ -8,6 +8,7 @@
 //! arrive at the same number. The members and the scripts that prove it are
 //! listed in `docs/formats/gta-v-save.md`.
 
+use super::body_edit::Write;
 use super::results::{FLIGHT_SCHOOL_OWNERS, RANGE_OWNERS, RANGE_ROUNDS, RAIL_GUN_ROUNDS};
 use super::{Instance, ScriptBlock, float_stat, int_stat, int_stat_offset, items, wide_stat};
 use crate::pso::{Container, KIND_INT};
@@ -99,22 +100,6 @@ impl Skill
     }
 }
 
-/// One 32-bit word to write into the decrypted body.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Write
-{
-    pub(crate) at: usize,
-    pub(crate) word: u32,
-}
-
-impl Write
-{
-    fn int(at: usize, value: i32) -> Self
-    {
-        return Self { at, word: value.cast_unsigned() };
-    }
-}
-
 /// The three characters of one save.
 pub(crate) struct Characters<'c, 'a>
 {
@@ -156,13 +141,13 @@ impl<'c, 'a> Characters<'c, 'a>
             return Err(format!("{wanted} is not between 0 and {highest}"));
         }
         let at = self.place(character, value).ok_or_else(missing)?;
-        let mut writes = vec![Write::int(at, wanted)];
+        let mut writes = vec![write_int(at, wanted)];
         if let Value::Skill(skill) = value
         {
             let (points_at, points) = self
                 .points_for(character, skill, wanted)
                 .ok_or_else(|| return "this save does not record how the skill was earned".to_owned())?;
-            writes.push(Write::int(points_at, points));
+            writes.push(write_int(points_at, points));
             writes.extend(self.maxed_time(character, skill, wanted));
         }
         return Ok(writes);
@@ -321,13 +306,18 @@ impl<'c, 'a> Characters<'c, 'a>
             return None;
         }
         let played = wide_stat(self.container, &own_name(character, "TOTAL_PLAYING_TIME"))?;
-        return Some(Write::int(at, i32::try_from(played).ok()?));
+        return Some(write_int(at, i32::try_from(played).ok()?));
     }
 
     fn read_int(&self, at: usize) -> Option<i32>
     {
         return read_u32_be(self.container.body(), at).map(u32::cast_signed);
     }
+}
+
+fn write_int(at: usize, value: i32) -> Write
+{
+    return Write { at, word: value.cast_unsigned() };
 }
 
 fn value_at(index: usize) -> Option<(usize, Value)>

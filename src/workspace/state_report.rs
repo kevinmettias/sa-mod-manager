@@ -127,20 +127,8 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
-    // ModLoader priorities and the dependency catalog describe the SA runtime
-    // layout; reporting them for another adapter would be misleading.
-    let sa_layout = context.has_modloader_runtime()
-        || (context.install.is_none() && context.external_packages.is_empty());
-    let priorities = if sa_layout
-    {
-        read_modloader_priorities(game_root)
-            .map(|priorities| priorities.by_folder)
-            .unwrap_or_default()
-    }
-    else
-    {
-        BTreeMap::new()
-    };
+    let priorities =
+        read_modloader_priorities(game_root).map(|priorities| priorities.by_folder).unwrap_or_default();
     let bootstrap = collect_bootstrap_report(game_root);
     let doctor = collect_doctor_report(game_root)?;
     let preflight = preflight_profile(game_root, &profile, ForceMode::Unforced).unwrap_or_default();
@@ -154,17 +142,10 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         .iter()
         .filter(|conflict| conflict.documentation)
         .count();
-    let dependencies = if sa_layout
-    {
-        super::dependencies::collect_dependency_status(game_root)
-            .into_iter()
-            .filter_map(|status| serde_json::to_value(status).ok())
-            .collect()
-    }
-    else
-    {
-        Vec::new()
-    };
+    let dependencies = super::dependencies::collect_dependency_status(game_root)
+        .into_iter()
+        .filter_map(|status| serde_json::to_value(status).ok())
+        .collect();
     let baseline = super::baseline::diff_baseline(game_root)
         .ok()
         .flatten()

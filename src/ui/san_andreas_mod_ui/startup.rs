@@ -10,6 +10,16 @@ pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
 
 pub(super) const SECS_PER_MINUTE: u64 = 60;
 
+/// The archive the game's package suggests for an OpenIV package, or nothing
+/// for a game without one.
+pub(super) fn suggested_openiv_archive(game_root: &std::path::Path) -> String
+{
+    return crate::game::GameContext::resolve(game_root)
+        .openiv_archive()
+        .unwrap_or_default()
+        .to_string();
+}
+
 impl SanAndreasModUi
 {
 
@@ -73,7 +83,7 @@ impl SanAndreasModUi
                 },
                 oiv: OivInputs {
                     mod_id: String::new(),
-                    archive: "update/update.rpf".to_string(),
+                    archive: suggested_openiv_archive(&game_root),
                     destination: String::new(),
                     all_files: false,
                 },
@@ -151,6 +161,7 @@ impl SanAndreasModUi
                 policy: None,
                 files: Vec::new(),
                 files_error: None,
+                set: None,
                 snapshots: Vec::new(),
                 force_restore: false,
                 provenance: Vec::new(),
@@ -190,7 +201,7 @@ impl SanAndreasModUi
             modloader_priorities: None,
             overwrite_files: Vec::new(),
             modloader_log: None,
-            cleo_diagnostics: None,
+            script_diagnostics: None,
             doctor: None,
             doctor_show_suppressed: false,
             pending_fetch: None,

@@ -102,6 +102,7 @@ pub(in crate::workspace::compat) fn collect_step_targets(
         .join(format!("{profile_name}.json"));
     let mut profile = read_profile_json(&path)?;
     profile.mods.retain(|entry| entry.enabled);
+    let context = crate::game::GameContext::resolve(game_root);
     let mut per_mod: Vec<(String, Vec<String>)> = Vec::new();
     let mut unreadable = Vec::new();
     for entry in &profile.mods
@@ -116,8 +117,7 @@ pub(in crate::workspace::compat) fn collect_step_targets(
             let excluded_step = payload.tool == "uninstall"
                 || payload.tool == "game saves"
                 || is_uninstall_path(&payload.path);
-            let is_openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
-            if excluded_step || !is_openiv_package
+            if excluded_step || !context.is_installer_package_path(&payload.path)
             {
                 continue;
             }

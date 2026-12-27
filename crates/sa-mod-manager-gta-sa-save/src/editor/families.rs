@@ -45,8 +45,9 @@ use self::ped_relationship::PED_REL_FIELDS;
 use self::ped_relationship::resolve_ped_relationship;
 use self::ipl::IPL_FLAGS;
 use self::ipl::resolve_ipl;
-use self::shopping::SHOPPING_BLOCK;
+use self::shopping::PRICE_FIELDS;
 use self::shopping::resolve_shopping;
+use self::shopping::shopping_counts;
 use self::enex::ENEX_BLOCK;
 use self::enex::ENEX_RECORD_FIELDS;
 use self::enex::enex_record_limit;
@@ -159,13 +160,17 @@ pub fn enumerate(save: &SaSaveFile, out: &mut Vec<String>)
     }
     out.push("shopping.count".to_string());
     out.push("shopping.size".to_string());
-    if payload_u32(save, SHOPPING_BLOCK, 0) == 0
+    let (prices, flags) = shopping_counts(save);
+    for index in 0..prices
     {
-        let size = payload_u32(save, SHOPPING_BLOCK, 4);
-        for which in 0..size
+        for (name, _, _) in PRICE_FIELDS
         {
-            out.push(format!("shopping.flag.{which}"));
+            out.push(format!("shopping.price.{index}.{name}"));
         }
+    }
+    for which in 0..flags
+    {
+        out.push(format!("shopping.flag.{which}"));
     }
     let enex_paths = payload_u32(save, ENEX_BLOCK, 0);
     for which in 0..enex_paths

@@ -1,0 +1,71 @@
+use super::*;
+
+fn codec(contract: &str) -> Codec<'_>
+{
+    return Codec { id: "seventh.items", module: Path::new("absent.wasm"), contract, install_root: Path::new(".") };
+}
+
+#[test]
+fn a_module_for_another_contract_is_refused_before_it_is_opened()
+{
+    let refused = codec("2.0").item_names("items.dat", "prefix").expect_err("a newer major version").to_string();
+    assert!(refused.contains("contract `2.0` is not supported"), "{refused}");
+    let missing = codec("1.0").item_names("items.dat", "prefix").expect_err("no such module").to_string();
+    assert!(missing.contains("absent.wasm"), "{missing}");
+}
+
+#[test]
+fn item_names_are_pairs()
+{
+    let names = codec("1.0").item_names_in(r#"{"items":[["key","Name"]]}"#);
+    assert_eq!(names, Ok(Some(vec![("key".to_string(), "Name".to_string())])));
+    assert_eq!(codec("1.0").item_names_in(r#"{"items":null}"#), Ok(None));
+    let error = codec("1.0").item_names_in(r#"{"items":"not pairs"}"#).expect_err("refused").to_string();
+    assert!(error.contains("codec `seventh.items`") && error.contains("invalid response"), "{error}");
+}
+
+#[test]
+fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
+{
+    let parse = |text: &str| return codec("1.0").marker_positions_in(text);
+    let at = |id: Option<&str>, world| {
+        return MarkerPosition { id: id.map(str::to_string), world };
+    };
+    assert_eq!(
+        parse(r#"{"positions":[[1.5,2.5],[3,4]]}"#),
+        Ok(Some(vec![at(None, [1.5, 2.5]), at(None, [3.0, 4.0])]))
+    );
+    assert_eq!(
+        parse(r#"{"positions":[[1.5,2.5]],"ids":["spot"]}"#),
+        Ok(Some(vec![at(Some("spot"), [1.5, 2.5])]))
+    );
+    assert_eq!(parse(r#"{"positions":null}"#), Ok(None));
+    for (text, reason) in [
+        (r#"{"positions":[]}"#, "found no positions"),
+        (r#"{"positions":[[1,2]],"ids":[]}"#, "0 ids do not fit 1 positions"),
+    ]
+    {
+        let error = parse(text).expect_err("refused").to_string();
+        assert!(error.contains(reason), "{text}: {error}");
+    }
+}
+
+#[test]
+fn areas_are_named_polygons_and_an_empty_answer_is_refused()
+{
+    let parse = |text: &str| return codec("1.0").areas_in(text);
+    assert_eq!(
+        parse(r#"{"areas":[{"name":"Harbour","outline":[[0,0],[4,0],[0,4.5]]}]}"#),
+        Ok(Some(vec![NamedArea { name: "Harbour".to_string(), outline: vec![[0.0, 0.0], [4.0, 0.0], [0.0, 4.5]] }]))
+    );
+    assert_eq!(parse(r#"{"areas":null}"#), Ok(None));
+    for (text, reason) in [
+        (r#"{"areas":[]}"#, "found no areas"),
+        (r#"{"areas":[{"name":" ","outline":[[0,0],[4,0],[0,4]]}]}"#, "no name"),
+        (r#"{"areas":[{"name":"Line","outline":[[0,0],[4,0]]}]}"#, "`Line` is no polygon"),
+    ]
+    {
+        let error = parse(text).expect_err("refused").to_string();
+        assert!(error.contains(reason), "{text}: {error}");
+    }
+}

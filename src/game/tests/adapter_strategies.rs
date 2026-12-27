@@ -430,7 +430,7 @@ fn bundled_adopt_data_matches_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_game_package() && package.game == game_id(adapter)) =>
                 {
                     package.adopt.as_ref()
                 }
@@ -468,7 +468,7 @@ fn bundled_readme_loader_vocabulary_comes_from_package_data()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game == game_id(adapter) =>
+                    if package.is_game_package() && package.game == game_id(adapter) =>
                 {
                     Some(package)
                 }
@@ -528,7 +528,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_game_package() && package.game == game_id(adapter)) =>
                 {
                     Some(package)
                 }
@@ -645,9 +645,9 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
     assert_eq!(sa.content.loose_overlay_folder, None);
     assert!(sa.content.loose_game_folders.is_empty());
     assert!(!sa.content.game_directories_below_root_only);
-    assert!(!sa.content.scripts_folder_root);
-    assert!(!sa.content.mods_folder_mod_root);
-    assert!(!sa.content.add_on_delivery_support);
+    assert!(sa.content.script_folders.is_empty());
+    assert!(sa.content.mod_root_folders.is_empty());
+    assert!(sa.content.replace_only_hint.is_none());
     assert!(!sa.content.is_64_bit);
     assert!(sa.content.variant_folders.is_empty());
     assert!(sa.content.loose_extensions.is_empty());
@@ -656,7 +656,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
     assert_eq!(iv.content.loose_overlay_folder.as_deref(), Some("update"));
     assert_eq!(iv.content.loose_game_folders, vec!["pc/textures".to_string()]);
     assert!(iv.content.game_directories_below_root_only);
-    assert!(iv.content.scripts_folder_root);
+    assert_eq!(iv.content.script_folders, ["scripts"]);
     assert_eq!(
         iv.content.variant_folders,
         vec!["iv", "eflc", "tbogt", "tlad"]
@@ -669,8 +669,8 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
     assert_eq!(v.content.loose_overlay_folder.as_deref(), Some("lml"));
     assert!(v.content.loose_game_folders.is_empty());
     assert!(v.content.game_directories_below_root_only);
-    assert!(v.content.scripts_folder_root);
-    assert!(v.content.add_on_delivery_support);
+    assert_eq!(v.content.script_folders, ["scripts"]);
+    assert!(v.content.replace_only_hint.is_some());
     assert!(v.content.is_64_bit);
     assert_eq!(
         v.content.variant_folders,
@@ -681,11 +681,11 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
     );
 
     let sr2 = compatibility(ADAPTER_ROW_2);
-    assert!(sr2.content.mods_folder_mod_root);
+    assert_eq!(sr2.content.mod_root_folders, ["Mods"]);
     assert!(sr2.content.loose_extensions.is_empty());
     assert!(sr2.addon_packs.is_none());
     let sr3 = compatibility(ADAPTER_ROW_3);
-    assert!(sr3.content.mods_folder_mod_root);
+    assert_eq!(sr3.content.mod_root_folders, ["Mods"]);
     assert_eq!(
         sr3.content.loose_extensions,
         vec!["xtbl", "str2_pc", "asm_pc", "crc"]
@@ -694,11 +694,15 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             .collect::<Vec<_>>()
     );
     let remastered = compatibility(ADAPTER_ROW_3_REMASTERED);
-    assert!(remastered.content.mods_folder_mod_root);
+    assert_eq!(remastered.content.mod_root_folders, ["Mods"]);
     assert!(remastered.content.is_64_bit);
 
     let addon = v.addon_packs.as_ref().expect("GTA V add-on pack data");
     assert_eq!(addon.official_folder, "update/x64/dlcpacks");
+    assert_eq!(
+        addon.message_for("addoncar"),
+        "add-on DLC folder `addoncar`: copy it under mods/update/x64/dlcpacks/ (or insert `addoncar/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/addoncar/</item>` to dlclist.xml with OpenIV"
+    );
 }
 
 #[test]
@@ -718,7 +722,7 @@ fn bundled_discovery_data_covers_the_compiled_executables()
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        if !package.is_compiled_adapter()
+        if !package.is_game_package()
         {
             continue;
         }
@@ -785,7 +789,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter))
+                    PackageOutcome::Loaded(package) if (package.is_game_package() && package.game == game_id(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -875,7 +879,7 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter)) =>
+                PackageOutcome::Loaded(package) if (package.is_game_package() && package.game == game_id(adapter)) =>
                 {
                     package.metadata.as_ref()
                 }
@@ -885,12 +889,6 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
         assert_eq!(metadata.name.as_deref(), Some(name), "{} name", adapter);
         assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter);
         assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter);
-        assert_eq!(
-            metadata.modloader_runtime.unwrap_or(false),
-            adapter == ADAPTER_SA,
-            "{} modloader runtime mechanics",
-            adapter
-        );
         assert_eq!(
             metadata.online_services,
             Some(adapter != ADAPTER_SA),
@@ -948,7 +946,7 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game == game_id(adapter) =>
+                    if package.is_game_package() && package.game == game_id(adapter) =>
                 {
                     package.bootstrap.clone()
                 }

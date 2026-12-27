@@ -1,0 +1,135 @@
+//! Naming what a package writes that the program does not know: a misspelled field or operation
+//! that is read past leaves the package without what its author asked for, and nobody told.
+
+use super::parse_toml_table;
+use crate::prelude::*;
+
+/// The fields a capability file may have, table by table. The path of a table is written with dots
+/// and without its place in a list: `saves.variant` for the `[[saves.variant]]` entries, and an
+/// empty path for the top of the file. A table that is not listed holds names the package chooses,
+/// or is checked where it is read.
+///
+/// A field that is no longer supported stays in the list when the parser refuses it with what to
+/// write instead.
+pub(super) type KnownFields = [(&'static str, &'static [&'static str])];
+
+/// The table of the capability file at `path`, or why it holds a field nothing reads.
+pub(super) fn parse_known_fields(path: &Path, known: &KnownFields) -> Result<toml::Table, String>
+{
+    let root = parse_toml_table(path)?;
+    let mut problems = Vec::new();
+    collect_unknown(&root, "", known, &mut problems);
+    if problems.is_empty()
+    {
+        return Ok(root);
+    }
+    return Err(format!("{} {}", path.display(), problems.join("; ")));
+}
+
+/// Name a field nothing reads, instead of ignoring a misspelled one.
+pub(super) fn refuse_unknown_fields(table: &toml::Table, known: &[&str]) -> Result<(), String>
+{
+    return table
+        .keys()
+        .find(|key| return !known.contains(&key.as_str()))
+        .map_or(Ok(()), |key| return Err(unknown_field(key, "", known)));
+}
+
+fn collect_unknown(
+    table: &toml::Table,
+    table_path: &str,
+    known: &KnownFields,
+    problems: &mut Vec<String>,
+)
+{
+    let Some((_, fields)) = known.iter().find(|(path, _)| return *path == table_path) else
+    {
+        return;
+    };
+    for (key, value) in table
+    {
+        if !fields.contains(&key.as_str())
+        {
+            let place = if table_path.is_empty()
+            {
+                String::new()
+            }
+            else
+            {
+                format!(" in `{table_path}`")
+            };
+            let problem = unknown_field(key, &place, fields);
+            if !problems.contains(&problem)
+            {
+                problems.push(problem);
+            }
+            continue;
+        }
+        let inner_path = if table_path.is_empty()
+        {
+            key.clone()
+        }
+        else
+        {
+            format!("{table_path}.{key}")
+        };
+        let entries = match value
+        {
+            toml::Value::Array(entries) => entries.as_slice(),
+            single => std::slice::from_ref(single),
+        };
+        for inner in entries.iter().filter_map(toml::Value::as_table)
+        {
+            collect_unknown(inner, &inner_path, known, problems);
+        }
+    }
+}
+
+fn unknown_field(key: &str, place: &str, known: &[&str]) -> String
+{
+    let misspelled = nearest_name(key, known.iter().copied())
+        .filter(|name| return edit_distance(key, name) <= allowed_slips(key));
+    return match misspelled
+    {
+        Some(name) => format!("field `{key}`{place} is not known; did you mean `{name}`?"),
+        None => format!("field `{key}`{place} is not known; use {}", known.join(", ")),
+    };
+}
+
+/// How many letters a misspelled name of this length may have wrong and still be recognised.
+fn allowed_slips(name: &str) -> usize
+{
+    const LETTERS_PER_SLIP: usize = 3;
+    return name.chars().count().div_ceil(LETTERS_PER_SLIP);
+}
+
+/// The known name that takes the fewest changed letters to reach from `name`.
+pub(super) fn nearest_name<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> Option<&'a str>
+{
+    return known.min_by_key(|candidate| return edit_distance(name, candidate));
+}
+
+/// How many letters have to be added, left out or changed to turn one text into the other.
+fn edit_distance(from: &str, to: &str) -> usize
+{
+    let to: Vec<char> = to.chars().collect();
+    // The distances from the letters read so far to every beginning of the other text.
+    let mut distances: Vec<usize> = (0..=to.len()).collect();
+    for (row, letter) in from.chars().enumerate()
+    {
+        let mut next = vec![row.saturating_add(1)];
+        let changes = to.iter().zip(&distances);
+        let removals = distances.iter().skip(1);
+        for ((other, &change), &removal) in changes.zip(removals)
+        {
+            let added = next.last().copied().unwrap_or(row).saturating_add(1);
+            let changed = change.saturating_add(usize::from(*other != letter));
+            next.push(added.min(changed).min(removal.saturating_add(1)));
+        }
+        distances = next;
+    }
+    return distances.last().copied().unwrap_or(0);
+}
+
+#[cfg(test)]
+mod tests;

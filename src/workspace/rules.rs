@@ -26,10 +26,9 @@ pub(crate) struct CompatRule
     pub(crate) above: Option<String>,
     #[serde(default)]
     pub(crate) below: Option<String>,
-    /// Adapter id this rule is scoped to (`gta-sa`, `gta-iv`, ...). Absent, a
-    /// compatibility check treats the rule as part of the SA catalog (see
-    /// `is_compat_rule_applicable`), while a `priority_above` constraint still orders
-    /// folders on any game.
+    /// The id of the game this rule is about. A rule a package brings without
+    /// naming one is about that package's game; one of the person's own file
+    /// without it is about every game.
     #[serde(default)]
     pub(crate) adapter: Option<String>,
     // typed-selection: severity
@@ -66,8 +65,10 @@ pub(crate) fn compat_rules() -> Vec<CompatRule>
     return compat_rules_with(crate::settings::configured_compat_rules().as_deref());
 }
 
+/// A rule of the package of `game`, which it is about unless it names another.
 fn compat_rule_from_spec(
     spec: &crate::capabilities::package_store::CompatRuleSpec,
+    game: &str,
 ) -> CompatRule
 {
     return CompatRule {
@@ -80,7 +81,7 @@ fn compat_rule_from_spec(
         requires: spec.requires.clone(),
         above: spec.above.clone(),
         below: spec.below.clone(),
-        adapter: spec.adapter.clone(),
+        adapter: Some(spec.adapter.clone().unwrap_or_else(|| return game.to_string())),
         severity: spec.severity,
         message: spec.message.clone(),
         evidence: spec.evidence.clone(),
@@ -102,10 +103,15 @@ fn package_compat_rules() -> Vec<CompatRule>
     let mut rules: Vec<CompatRule> = Vec::new();
     for record in packages.records()
     {
-        let crate::capabilities::PackageOutcome::Loaded(_) = &record.outcome else
+        // The rules of a shared package count for each game that depends on it.
+        let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
         {
             continue;
         };
+        if !package.is_game_package()
+        {
+            continue;
+        }
         let Some(resolved) = packages.resolved(&record.id) else
         {
             continue;
@@ -116,11 +122,11 @@ fn package_compat_rules() -> Vec<CompatRule>
         };
         for rule in &spec.compatibility_rules
         {
-            if rules.iter().any(|existing| existing.id == rule.id)
+            let rule = compat_rule_from_spec(rule, package.game.as_str());
+            if !rules.iter().any(|existing| return existing.id == rule.id && existing.adapter == rule.adapter)
             {
-                continue;
+                rules.push(rule);
             }
-            rules.push(compat_rule_from_spec(rule));
         }
     }
     return rules;
@@ -155,16 +161,24 @@ fn compat_rules_with(path: Option<&Path>) -> Vec<CompatRule>
     }
     for rule in file.rules
     {
-        if let Some(existing) = rules.iter_mut().find(|existing| existing.id == rule.id)
-        {
-            *existing = rule;
-        }
-        else
-        {
-            rules.push(rule);
-        }
+        replace_rule(&mut rules, rule);
     }
     return rules;
+}
+
+/// Put a rule of the person's own in place of the packaged ones with its id.
+/// Without a game of its own it stays about the games those were about.
+fn replace_rule(rules: &mut Vec<CompatRule>, rule: CompatRule)
+{
+    let replaced_scopes: Vec<Option<String>> =
+        rules.iter().filter(|existing| return existing.id == rule.id).map(|existing| return existing.adapter.clone()).collect();
+    rules.retain(|existing| return existing.id != rule.id);
+    if rule.adapter.is_some() || replaced_scopes.is_empty()
+    {
+        rules.push(rule);
+        return;
+    }
+    rules.extend(replaced_scopes.into_iter().map(|adapter| return CompatRule { adapter, ..rule.clone() }));
 }
 
 pub(crate) struct PriorityConstraint
@@ -177,9 +191,8 @@ pub(crate) struct PriorityConstraint
 
 impl PriorityConstraint
 {
-    /// A rule with no adapter scope applies to any detected game; a scoped
-    /// rule applies only to that adapter. This lets the bundled SA catalog
-    /// stay SA-only while a user catalog can order GTA IV/V or Saints Row.
+    /// A rule scoped to a game applies to that game only; one without a scope
+    /// applies to any detected game.
     pub(crate) fn is_applicable_to(&self, adapter_key: &str) -> bool
     {
         return self
@@ -230,7 +243,7 @@ mod tests
         assert_eq!(
             priority.adapter.as_deref(),
             Some("gta-sa"),
-            "the bundled catalog is scoped to San Andreas"
+            "a packaged rule is about its package's game"
         );
         let mut ids: Vec<&str> = rules.iter().map(|rule| rule.id.as_str()).collect();
         ids.sort();
@@ -260,6 +273,7 @@ mod tests
             .fixture("rule present");
         assert_eq!(rule.severity, Severity::Info);
         assert_eq!(rule.message, "downgraded");
+        assert_eq!(rule.adapter.as_deref(), Some("gta-sa"), "the replaced rule's game stays");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

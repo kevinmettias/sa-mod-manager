@@ -6,7 +6,7 @@ use super::{Marker, ReadFile, required};
 use crate::CodecError;
 
 pub(super) const LEVEL_FILE: &str = "data/gta.dat";
-pub(super) const ZONE_FILE: &str = "data/info.zon";
+pub(crate) const ZONE_FILE: &str = "data/info.zon";
 /// The object-definition flag of a sprayable gang tag.
 const TAG_FLAG: u32 = 0x0010_0000;
 
@@ -170,6 +170,21 @@ fn doors(read: ReadFile<'_>) -> Result<Vec<Door>, CodecError>
     return Ok(doors);
 }
 
+/// The place of every door, in the order the game loads them. A save names a
+/// door by its number in this order: the doors the player went through to be
+/// where he is (`enex.path`), the first of them outside.
+pub(super) fn door_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
+{
+    let doors = doors(read)?;
+    if doors.is_empty()
+    {
+        return Err(CodecError::new(format!(
+            "no placement file listed in `{LEVEL_FILE}` has a door"
+        )));
+    }
+    return Ok(doors.iter().map(Door::place).collect());
+}
+
 /// The interiors of the three gyms, which have one door outside each.
 const GYMS: [(&str, &str); 3] = [
     ("gym-los-santos", "GYM1"),
@@ -236,25 +251,53 @@ fn distance(left: [f64; 3], right: [f64; 3]) -> f64
     return squares.sum::<f64>().sqrt();
 }
 
-/// The centre of every map zone, under its name in small letters. The checklist
-/// calls a gang territory by the name of its zone; the other zones are nobody's
-/// item.
-pub(super) fn zones(read: ReadFile<'_>) -> Result<Vec<Marker>, CodecError>
+/// A box of the game's zone table. Zones overlap: a city holds neighbourhoods.
+pub(crate) struct Zone
 {
-    let text = required(read, ZONE_FILE)?;
-    return Ok(section_rows(&text, "zone")
-        .iter()
-        .filter_map(|row| {
-            let name = row.first()?.to_ascii_lowercase();
-            return Some(Marker::new(name, zone_centre(row)?));
-        })
-        .collect());
+    name: String,
+    pub(crate) lowest: [f64; 2],
+    pub(crate) highest: [f64; 2],
+    /// The text key of the name the game shows.
+    pub(crate) text_key: String,
 }
 
-/// A `zone` row: name, kind, the lowest `x`, `y` and `z`, the highest, level,
-/// text key.
-fn zone_centre(row: &[String]) -> Option<[f64; 2]>
+impl Zone
 {
-    let number = |column: usize| return row.get(column)?.parse::<f64>().ok();
-    return Some([f64::midpoint(number(2)?, number(5)?), f64::midpoint(number(3)?, number(6)?)]);
+    /// A `zone` row: name, kind, the lowest `x`, `y` and `z`, the highest,
+    /// level, text key.
+    fn read(row: &[String]) -> Option<Self>
+    {
+        let number = |column: usize| return row.get(column)?.parse::<f64>().ok();
+        return Some(Self {
+            name: row.first()?.clone(),
+            lowest: [number(2)?, number(3)?],
+            highest: [number(5)?, number(6)?],
+            text_key: row.get(9)?.clone(),
+        });
+    }
+
+    fn centre(&self) -> [f64; 2]
+    {
+        let [west, south] = self.lowest;
+        let [east, north] = self.highest;
+        return [f64::midpoint(west, east), f64::midpoint(south, north)];
+    }
+}
+
+/// Every zone the game shows a name for.
+pub(crate) fn zones(read: ReadFile<'_>) -> Result<Vec<Zone>, CodecError>
+{
+    let text = required(read, ZONE_FILE)?;
+    return Ok(section_rows(&text, "zone").iter().filter_map(|row| return Zone::read(row)).collect());
+}
+
+/// The centre of every zone, under its name in small letters. The checklist
+/// calls a gang territory by the name of its zone; the other zones are nobody's
+/// item.
+pub(super) fn zone_markers(read: ReadFile<'_>) -> Result<Vec<Marker>, CodecError>
+{
+    return Ok(zones(read)?
+        .iter()
+        .map(|zone| return Marker::new(zone.name.to_ascii_lowercase(), zone.centre()))
+        .collect());
 }

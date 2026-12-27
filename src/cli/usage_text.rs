@@ -33,10 +33,10 @@ pub(super) fn print_global_option_usage()
         "  --install <id|path>              Operate on a registered game instance, or a direct install path"
     );
     println!(
-        "  --variant <id>                   Launch variant inside the install (e.g. iv-ce, eflc)"
+        "  --variant <id>                   Launch variant inside the install (one of those `games` lists)"
     );
     println!(
-        "  --launcher <exe|path>            Preferred launcher under the install root (e.g. PlayGTAIV.exe)"
+        "  --launcher <exe|path>            Preferred launcher under the install root (for a game that has several)"
     );
     println!(
         "  --password-file <path>           Read an archive password from a file (preferred)"
@@ -61,10 +61,10 @@ pub(super) fn print_version()
 /// no second table to keep in sync.
 pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  ui [game-root]                   Open the desktop manager UI",
-    "  ui [game-root] --screenshot <file.png> [--tab name] [--size WIDTHxHEIGHT] [--view key=value]...   For developers: draw one tab off the screen, write it to a PNG and exit. View keys: save, marker, search, zoom, only-missing, hide, calibrating, expand, show, editor, editor-search, editor-raw, light, wait (seconds)",
+    "  ui [game-root] --screenshot <file.png> [--tab name] [--size WIDTHxHEIGHT] [--view key=value]...   For developers: draw one tab off the screen, write it to a PNG and exit. View keys: save, marker, group (category, district or nearest), tick and untick (category:item), search, zoom, only-missing, hide, calibrating, expand, show, editor, editor-search, editor-raw, light, wait (seconds)",
     "  config-init [--force]           Write an example user config; refuses to replace an existing one without --force",
     "  config show|set <key> <value> [--json]   Show the effective config or persist one top-level key (for example `config set allow_cloud_saves true`)",
-    "  game [game-root]                 Inspect installed GTA SA mod infrastructure",
+    "  game [game-root]                 Inspect the loaders and runtimes installed in the game",
     "  doctor [--json] [--strict] [--show-suppressed] [--fix] [--game]  Diagnose the installed game and manager state; --fix applies safe journaled fixes",
     "  gc [--keep N] [--max-bytes 20gb] [--max-age-days N] [--permanent] [--dry-run] [--json]   Prune old runs; trashed state is restorable",
     "  modloader prune [--dry-run]      Journaled cleanup of stale [Profiles.SAMM_*] sections",
@@ -126,16 +126,17 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",
     "  saves restore <snapshot-id> --yes [--force] [--from-other-folder] [--game]   Put a snapshot back after copying the current saves; --force overwrites saves newer than it, --from-other-folder accepts a snapshot of another save folder (this game's folder moved)",
-    "  saves inspect <save-file> [--game FOLDER] [--json]   Read-only GTA SA save metadata (size/checksum, version, name, money, missions)",
+    "  saves inspect <save-file> [--game FOLDER] [--json]   Read-only save metadata (size, checksum, and what the package of the game reads)",
     "  saves layout <save-file> [--game FOLDER] [--json]   Interpret a save with the loaded package save-layout data and print the annotated layout",
     "  saves raw <save-file> [--diff <other>] [--html <out.html>] [--game FOLDER] [--json]   Hex and text raw view with coloured field ranges, search and diff; optional self-contained HTML",
-    "  saves edit <save-file> --output <new-file> [--name TEXT] [--money N] [--game FOLDER] [--json]   Write a checksum-recalculated derived GTA SA save; the original is never modified",
-    "  saves dump <save-file> [--block N] [--hex] [--game FOLDER] [--json]   Read every documented GTA SA block (framing, checksum, typed views)",
+    "  saves edit <save-file> --output <new-file> [--name TEXT] [--money N] [--game FOLDER] [--json]   Write a checksum-recalculated derived save; the original is never modified",
+    "  saves dump <save-file> [--block N] [--hex] [--game FOLDER] [--json]   Read every documented block of the save (framing, checksum, typed views)",
     "  saves get <save-file> <address> [--game FOLDER] [--json]   Read one named or raw save field by address (e.g. player_info.money, tags.0, block.16.u32.0x148)",
-    "  saves patch <save-file> --set address=value ... [--output new] [--backup-dir dir] [--game FOLDER] [--json]   Edit fields; default writes in place after a verified backup under save-editor-backups, --output writes a derived file",
+    "  saves patch [save-file] --set address=value ... [--output new] [--backup-dir dir] [--game FOLDER] [--json]   Edit fields; default writes in place after a verified backup under save-editor-backups, --output writes a derived file. Without a file: the save the active profile goes on from; one in a save set is stored there as a new revision",
+    "  saves mark [save-file] --done category:item ... --not-done category:item ... [--output new] [--backup-dir dir] [--game FOLDER] [--json]   Mark checklist items in the save itself; a category alone means all of its items that can be marked",
     "  saves diff <left> <right> [--game FOLDER] [--json]   List every named field whose value differs between two saves",
     "  saves copy <source> <target> --output <new> (--block N | --address PREFIX) ... [--game FOLDER] [--json]   Reproduce state by copying whole blocks or named-field prefixes between saves",
-    "  saves preset --list [--game FOLDER] | saves preset <save-file> <name> [--output new] [--backup-dir dir] [--game FOLDER] [--json]   Apply built-in presets (tags-complete, tags-clear, money-rich, wanted-clear, health-armor, weapons-loadout, stunt-jumps-complete) as explicit field writes",
+    "  saves preset --list [--game FOLDER] | saves preset <save-file> <name> [--output new] [--backup-dir dir] [--game FOLDER] [--json]   Apply built-in presets (tags-complete, tags-clear, money-rich, wanted-clear, health-armor, weapons-loadout, stunt-jumps-complete, snapshots-complete, horseshoes-complete, oysters-complete) as explicit field writes",
     "  saves artifact inspect <path> [--provider KIND] [--format NAME] [--json]   Validate an InputTrace (TOML/JSON) or emulator state before linking it as experiment evidence",
     "  saves replay <trace> [--output <jsonl>] [--simulate] [--check <sha256>] [--json]   Consume a validated InputTrace as an ordered replay stream, optionally apply it to the input-state model, and verify its digest",
     "  saves runtime status [--profile name] [--json]   Inspect the game runtime bridge heartbeat, process identity and capabilities",
@@ -163,8 +164,8 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
     "  review-queue [profile] [--json]  List enabled packages awaiting review with their install roots and the approval command",
     "  oiv inspect <package.oiv> [--json]   List what an OpenIV package would write: archives, destinations, sources and its metadata",
-    "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
-    "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
+    "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold (applied by hand in OpenIV)",
+    "  compat [--profile] [--fix] [--json]      Check the compatibility rules of the game (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json] [--diff [--lines N]] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --lines caps a provider comparison in the text report (JSON stays complete); --patch-template prints a portable patch that keeps the losing mod's values",
     "  conflicts [profile] [--json] [--diff [--limit N] [--lines N]] [--by-mod] [--assets]   List files two or more mods share and their winner, external-tool steps two mods share, files a copy and a step both claim, and runtime/bootstrap files more than one mod ships; --diff adds line-level config differences (--limit caps targets, --lines caps differences per target), --by-mod summarizes wins/losses per mod for ordering decisions, --assets groups contested targets by the adapter's asset family",
     "  conflict-prefer <profile> <winner> <loser>   Make a conflict pair's current loser win: move <loser> after <winner> (give the pair as `conflicts --by-mod` lists it)",
@@ -172,7 +173,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  foreign apply <installed.ini> [--profile name] [--apply] [--json]   Enable the profile's mods the foreign manager records as installed (preview unless --apply)",
     "  foreign state <installed.ini> [--json]   List the mods a Fluffy Manager installation records (names, install types, file counts); read-only",
     "  foreign scan <dir> [--json]   Describe mod archives in a folder (Fluffy Games/<GAME>/Mods, downloads) with shape and declared metadata; read-only",
-    "  asset inspect <img> [--limit N] [--filter TEXT] [--game FOLDER] [--json]   Read-only GTA SA VER2 IMG directory listing (entries, sector sizes, bounds)",
+    "  asset inspect <img> [--limit N] [--filter TEXT] [--game FOLDER] [--json]   Read-only VER2 IMG directory listing (entries, sector sizes, bounds)",
     "  asset extract <img> <entry> --output <file> [--game FOLDER] [--json]   Extract one VER2 entry (sector padding preserved) to a new file",
     "  asset replace <img> <entry> --payload <file> --output <img> [--game FOLDER] [--json]   Add or replace one VER2 entry in a derived archive; the source is never modified",
     "  asset verify <img> [--game FOLDER] [--json]   Structural VER2 verification (bounds, empty/duplicate names, overlapping ranges); exits nonzero when invalid",
@@ -180,6 +181,9 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  --game FOLDER in the asset commands and the save-file commands above names the game the file belongs to. Without it the owner is found from the folder the file lies in, the file name rules of the loaded packages and the file itself; a file several games recognise is refused until you name one",
     "  package browse [--query TEXT] [--json]   Browse imported packages with release, source, profile membership, compatibility and last update-check state",
     "  packages [--json]                 List adapter packages (installed overrides and bundled) with source root, version, contract and capabilities",
+    "  packages validate <folder|zip> [--json]   Check a game package with the packages already loaded: everything it would be refused for, and each module it declares; exits nonzero when it would not work",
+    "  packages install <folder|zip> [--replace] [--dry-run] [--json]   Check a game package and install it for this user; --replace puts it in the place of an installed one, which is kept in the package-trash folder",
+    "  packages remove <id> [--dry-run] [--json]   Move an installed game package to the package-trash folder and name what takes over or loses its game support; profiles, mods and saves stay",
     "  progress [<save-file>] [--json]   Evaluate the package checklist on a save: per-category done/total, missing items and true completion percentages",
     "  map [<save-file>] [--marker <package>:<category>:<item>] [--search TEXT] [--only-missing] [--save FILE] [--open] [--json]   World-map markers with progress state, counts and deep links",
     "  storefront browse <dir> [--query TEXT] [--json]   Discover packages in a local source directory using import analysis; shows installable, needs-review and refused entries without installing",

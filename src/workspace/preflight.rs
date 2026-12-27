@@ -9,13 +9,13 @@ mod external_tool_steps;
 mod online_policy;
 mod readme_conflicts;
 mod deployable_content;
-mod sa_runtimes;
+mod runtime_requirements;
 mod duplicate_plugins;
 mod game_folder_mods;
 
 pub(crate) use self::profile_pass::preflight_profile_verified;
 use self::mod_eligibility::{has_review_requirement, is_another_enabled_mod_match, push_version_finding};
-use self::install_roots::{InstallRootCheck, check_install_roots};
+use self::install_roots::{InstallRootCheck, UnreadPluginFolder, check_install_roots};
 use self::load_order_rules::push_broken_order_rules;
 use self::content_hazards::push_content_hazards;
 use self::external_tool_steps::{push_shared_step_warning, push_stale_step_choice_warning};
@@ -24,7 +24,7 @@ use self::readme_conflicts::push_readme_conflict_warnings;
 use self::deployable_content::{
     is_payload_inside_unselected_option, manual_step_alternative_note, push_manual_only_warning, push_no_content_warning,
 };
-use self::sa_runtimes::push_missing_runtime_warnings;
+use self::runtime_requirements::push_missing_runtime_warnings;
 use self::duplicate_plugins::push_duplicate_plugin_warnings;
 use self::game_folder_mods::{push_applied_run_warning, push_disabled_in_place_warning};
 

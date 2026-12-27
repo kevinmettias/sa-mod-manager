@@ -83,7 +83,8 @@ pub(crate) fn analyze_package_with_options(
         &report.install_candidates,
     );
     report.package_metadata = collect_package_metadata(&report.package, &report.entries);
-    report.shape = Some(classify_package_shape(&report.entries));
+    let shape_rules = context.shape_rules();
+    report.shape = Some(classify_package_shape(&report.entries, &shape_rules));
     collect_readme_documents(&mut report)?;
     apply_readme_placement_vetoes(&mut report, &context);
     // Install options are discovered before instructions are parsed so a readme
@@ -93,7 +94,7 @@ pub(crate) fn analyze_package_with_options(
     apply_readme_placement_instructions(&mut report);
     apply_readme_author_sources(&mut report);
     order_overlay_candidates(&mut report.install_candidates);
-    attach_readme_archive_destinations(&mut report);
+    attach_readme_archive_destinations(&mut report, &context);
     let synthesize_unrecognized_payloads_value = synthesize_unrecognized_payloads(
         &report.entries,
         &report.install_candidates,
@@ -106,7 +107,7 @@ pub(crate) fn analyze_package_with_options(
     collect_readme_insights(&mut report, &context);
     if options.deep
     {
-        collect_nested_archive_inspections(&mut report)?;
+        collect_nested_archive_inspections(&mut report, &shape_rules)?;
     }
     return Ok(report);
 }

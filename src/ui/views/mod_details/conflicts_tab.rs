@@ -2,10 +2,13 @@
 
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{ContentEntry, protected_target_kind_for_context, is_documentation_target, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MODLOADER_GRID_COLUMNS, LOG_PREVIEW_GRID_MIN_COL_WIDTH, ProviderDifference, pair_lines_by_key, key_value_of_line};
+use super::{ContentEntry, protected_target_kind_for_context, is_documentation_target, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, LOG_PREVIEW_GRID_MIN_COL_WIDTH, ProviderDifference, pair_lines_by_key, key_value_of_line};
 
 /// How many keyed override lines the Conflicts tab previews for one file.
 pub(in crate::ui::views) const MOD_CONFLICT_PREVIEW_PAIRS: usize = 40;
+
+/// The file, this mod, the winner, and what can be done about it.
+const PROVIDER_GRID_COLUMNS: usize = 4;
 
 impl SanAndreasModUi
 {
@@ -89,7 +92,7 @@ impl SanAndreasModUi
             .show(ui, |ui| {
                 egui::Grid::new("mod_info_conflicts")
                     .striped(true)
-                    .num_columns(MODLOADER_GRID_COLUMNS + 1)
+                    .num_columns(PROVIDER_GRID_COLUMNS)
                     .min_col_width(LOG_PREVIEW_GRID_MIN_COL_WIDTH)
                     .show(ui, |ui| {
                         ui.strong("File");

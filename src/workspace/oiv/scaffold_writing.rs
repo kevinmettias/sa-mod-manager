@@ -47,13 +47,13 @@ pub(super) fn write_oiv_readme(
     text.push_str(&format!("Destination:    /{destination}\n"));
     text.push_str(&format!("Files:          {}\n\n", additions.len()));
     text.push_str("Steps:\n");
-    text.push_str("1. Back up your game's update.rpf (or use OpenIV's own backup).\n");
+    text.push_str(&format!("1. Back up your game's {archive} (or use OpenIV's own backup).\n"));
     text.push_str(&format!(
         "2. Open OpenIV in edit mode for {game_name}, then File > Open Package and pick this folder's assembly.xml.\n"
     ));
     text.push_str("3. Review the file list OpenIV shows and confirm it matches your intent.\n");
     text.push_str("4. Apply, then run `sa-mod-manager doctor` (or launch) to verify the game starts.\n\n");
-    text.push_str("The manager never edits RPF archives itself; this scaffold is the manual hand-off.\n");
+    text.push_str("The manager never edits this archive itself; this scaffold is the manual hand-off.\n");
     fs::write(output.join("README.txt"), text)?;
     return Ok(());
 }

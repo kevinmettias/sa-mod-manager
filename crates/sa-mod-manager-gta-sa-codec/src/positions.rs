@@ -9,7 +9,8 @@ mod script;
 mod starts;
 
 use crate::CodecError;
-use level::{LEVEL_FILE, LevelFile, ZONE_FILE};
+use level::{LEVEL_FILE, LevelFile};
+pub(crate) use level::{ZONE_FILE, Zone, zones};
 use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };
@@ -22,7 +23,7 @@ const STREAMED_SCRIPTS: &str = "data/script/script.img";
 
 /// Reads a whole install file by its path from the game folder; `None` when it
 /// is missing or unreadable.
-type ReadFile<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+pub(crate) type ReadFile<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 
 /// The world positions behind one position codec.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,9 +71,12 @@ enum Source
     Properties,
     Zones,
     Girlfriends,
+    /// The doors of all buildings and interiors, in the order in which a save
+    /// numbers them.
+    Doors,
 }
 
-const CODECS: [(&str, Source); 21] = [
+const CODECS: [(&str, Source); 24] = [
     ("gta-sa.tag-positions", Source::GangTags),
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
@@ -94,6 +98,9 @@ const CODECS: [(&str, Source); 21] = [
     ("gta-sa.property-positions", Source::Properties),
     ("gta-sa.territory-positions", Source::Zones),
     ("gta-sa.girlfriend-positions", Source::Girlfriends),
+    ("gta-sa.school-medal-positions", Source::Starts(starts::SCHOOL_MEDALS)),
+    ("gta-sa.triathlon-positions", Source::Starts(starts::TRIATHLONS)),
+    ("gta-sa.door-positions", Source::Doors),
 ];
 
 fn source(codec_id: &str) -> Result<&'static Source, CodecError>
@@ -125,6 +132,7 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
             return Ok(in_checklist_order(positions));
         }
         Source::GangTags => return level::tag_positions(read).map(in_checklist_order),
+        Source::Doors => return level::door_positions(read).map(in_checklist_order),
         Source::Starts(strands) => starts::markers(&[script()?], strands),
         Source::StreamedStarts(strands) =>
         {
@@ -136,7 +144,7 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
         Source::ShootingRange => level::shooting_range(&script()?, read)?,
         Source::ExportBoard => landmarks::export_board(&script()?),
         Source::Properties => landmarks::properties(&script()?),
-        Source::Zones => level::zones(read)?,
+        Source::Zones => level::zone_markers(read)?,
         Source::Girlfriends => landmarks::girlfriends(&script()?),
     };
     if markers.is_empty()
@@ -177,12 +185,12 @@ pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String
     let source = source(codec_id)?;
     let mut sources: Vec<String> = match source
     {
-        Source::GangTags | Source::Gyms => Vec::new(),
+        Source::GangTags | Source::Gyms | Source::Doors => Vec::new(),
         Source::Zones => vec![ZONE_FILE.to_string()],
         Source::StreamedStarts(_) => vec![SCRIPT_FILE.to_string(), STREAMED_SCRIPTS.to_string()],
         _ => vec![SCRIPT_FILE.to_string()],
     };
-    if matches!(source, Source::GangTags | Source::Gyms | Source::ShootingRange)
+    if matches!(source, Source::GangTags | Source::Gyms | Source::ShootingRange | Source::Doors)
     {
         let level = LevelFile::read(read)?;
         sources.push(LEVEL_FILE.to_string());
@@ -195,7 +203,7 @@ pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String
     return Ok(sources);
 }
 
-fn required(read: ReadFile<'_>, path: &str) -> Result<Vec<u8>, CodecError>
+pub(crate) fn required(read: ReadFile<'_>, path: &str) -> Result<Vec<u8>, CodecError>
 {
     return read(path)
         .ok_or_else(|| return CodecError::new(format!("the game folder has no readable `{path}`")));

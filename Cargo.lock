@@ -2678,6 +2678,7 @@ dependencies = [
  "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-module-builder",
+ "sa-mod-manager-plugin-contract",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
  "sa-mod-manager-volition-codecs",
@@ -2895,10 +2896,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sa-mod-manager-plugin-contract"
+version = "0.1.0"
+
+[[package]]
 name = "sa-mod-manager-plugin-host"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-plugin-contract",
  "serde",
  "serde_json",
  "sha2",

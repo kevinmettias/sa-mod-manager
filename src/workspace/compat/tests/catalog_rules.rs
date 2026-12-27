@@ -153,9 +153,9 @@ fn a_catalog_rule_fires_only_for_the_game_it_is_scoped_to()
     assert_eq!(
         fired(Some("gta_sa.exe")),
         vec!["any"],
-        "San Andreas runs its own catalog"
+        "a rule that names no game is about every game"
     );
-    assert_eq!(fired(Some("GTAIV.exe")), vec!["iv"]);
+    assert_eq!(fired(Some("GTAIV.exe")), vec!["any", "iv"]);
 }
 
 #[test]
@@ -354,6 +354,7 @@ fn a_rule_requiring_an_exact_dependency_id_finds_it_installed()
         unix_now()
     ));
     fs::create_dir_all(&root).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
     fs::write(root.join("PedFuncs.asi"), b"asi").fixture("install PedFuncs");
     let rule: super::super::super::rules::CompatRule = serde_json::from_value(serde_json::json!({
         "id": "needs-pedfuncs",
@@ -435,4 +436,42 @@ fn a_priority_fix_moves_the_folders_the_rule_found()
 fn a_priority_fix_moves_the_folders_the_rule_found_cases() -> Vec<(&'static str, &'static str)>
 {
     return vec![("proper_fixes_for_rosa_evolved", "1 Proper Fixes"), ("rosa_evolved", "RoSA Project Evolved v2")];
+}
+
+#[test]
+fn a_rule_without_a_game_is_about_the_game_of_the_package_that_brings_it()
+{
+    let game = crate::test_support::MadeUpGame::with_crate_loader("package-rule");
+    game.add_mod("alpha", "a.txt", "crates/alpha");
+    game.add_mod("zulu", "z.txt", "crates/zulu");
+    assert!(crate::workspace::has_compat_rules(game.root()));
+    let findings = check_profile_compat(game.root(), "default").fixture("check the profile");
+    assert!(findings.iter().any(|finding| return finding.rule == "alpha-above-zulu"), "{findings:?}");
+
+    let fixed = apply_compat_fixes(game.root(), "default").fixture("apply the fixes");
+
+    assert_eq!(fixed.len(), 1, "{fixed:?}");
+    let state = state_directory(game.root());
+    let pinned = super::super::super::modloader_priority::read_modloader_overrides(&state, "default");
+    let expected = BTreeMap::from([("alpha".to_string(), 40), ("zulu".to_string(), 1)]);
+    assert_eq!(pinned, expected, "the highest priority is the one the game's loader allows");
+
+    let shipped = crate::test_support::LoaderGame::installed("package-rule-other-game");
+    let scopes: Vec<Option<String>> = super::super::super::rules::compat_rules()
+        .into_iter()
+        .filter(|rule| return rule.id == "alpha-above-zulu")
+        .map(|rule| return rule.adapter)
+        .collect();
+    assert_eq!(scopes, vec![Some("crate-game".to_string())]);
+    let context = crate::game::GameContext::resolve(shipped.root());
+    assert!(!crate::game::is_compat_rule_applicable(&context, Some("crate-game")));
+}
+
+#[test]
+fn a_folder_of_no_known_game_has_no_rules_and_no_fixes()
+{
+    let folder = crate::test_support::test_fixture_root("no-game-no-rules");
+    assert!(!crate::workspace::has_compat_rules(&folder));
+    assert!(!crate::workspace::offers_safe_fixes(&folder));
+    crate::test_support::remove_fixture_tree(&folder);
 }

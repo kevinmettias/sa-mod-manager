@@ -5,9 +5,13 @@ use super::{PackageReport, BTreeSet, normalize_path, readme_line_contexts, is_do
 /// A readme that states where a shipped file goes inside a game archive
 /// ("Gameconfig Installation path : Mods/Update/update.rpf/common/data/") tells
 /// the user what to do, but the manager cannot edit archives. Turn the
-/// statement into an actionable OpenIV manual step for each named file instead
-/// of leaving its folder as one opaque manual placement.
-pub(in crate::planning::analysis) fn attach_readme_archive_destinations(report: &mut PackageReport)
+/// statement into a manual step for each named file, with the tool the game's
+/// package names for such an archive, instead of leaving its folder as one
+/// opaque manual placement.
+pub(in crate::planning::analysis) fn attach_readme_archive_destinations(
+    report: &mut PackageReport,
+    context: &crate::game::GameContext,
+)
 {
     // A path an install candidate already owns is a real install operation;
     // an archive note for it would describe a second, conflicting placement.
@@ -20,17 +24,18 @@ pub(in crate::planning::analysis) fn attach_readme_archive_destinations(report: 
     let mut claims: Vec<(bool, ArchiveDestinationClaim)> = Vec::new();
     for document in &report.readme_documents
     {
-        for context in readme_line_contexts(&document.text)
+        for line_context in readme_line_contexts(&document.text)
         {
-            let line = context.original.as_str();
+            let line = line_context.original.as_str();
             let lower = line.to_ascii_lowercase();
             if !has_archive_content_claim(&lower)
             {
                 continue;
             }
-            let Some(destination) = archive_claim_destination(&context, &lower) else {
+            let Some(destination) = archive_claim_destination(&line_context, &lower) else {
                 continue;
             };
+            let tool = archive_tool(&destination, context);
             for entry in report.entries.iter().filter(|entry| !entry.is_dir)
             {
                 let path = normalize_path(&entry.path).to_ascii_lowercase();
@@ -41,8 +46,9 @@ pub(in crate::planning::analysis) fn attach_readme_archive_destinations(report: 
                     entry_path: normalize_path(&entry.path),
                     line: line.to_string(),
                     destination: destination.clone(),
+                    tool: tool.map(str::to_string),
                     document: document.path.clone(),
-                    line_number: context.line_number,
+                    line_number: line_context.line_number,
                 };
                 // A line naming the file itself is stronger evidence than one
                 // naming the folder that contains it; apply those first.
@@ -62,8 +68,25 @@ pub(in crate::planning::analysis) struct ArchiveDestinationClaim
     pub(in crate::planning::analysis) entry_path: String,
     pub(in crate::planning::analysis) line: String,
     pub(in crate::planning::analysis) destination: String,
+    /// The tool the game's package names for this kind of archive.
+    pub(in crate::planning::analysis) tool: Option<String>,
     pub(in crate::planning::analysis) document: String,
     pub(in crate::planning::analysis) line_number: usize,
+}
+
+/// What a step calls its tool when no package names one for the archive.
+const UNNAMED_ARCHIVE_TOOL: &str = "archive editor";
+
+/// The tool the game's package names for putting files into the archive a
+/// destination names.
+fn archive_tool<'a>(destination: &str, context: &'a crate::game::GameContext) -> Option<&'a str>
+{
+    let lower = destination.to_ascii_lowercase();
+    return crate::settings::archive_extensions()
+        .iter()
+        .filter(|extension| return lower.contains(&format!(".{extension}")))
+        .find_map(|extension| return context.manual_payload_rule(extension))
+        .map(|(tool, _)| return tool);
 }
 
 /// Record one file's archive insertion. A generic payload from the adapter's
@@ -84,8 +107,14 @@ pub(in crate::planning::analysis) fn attach_archive_claim(
     {
         return;
     }
+    let how = match &claim.tool
+    {
+        Some(tool) => tool.clone(),
+        None => "a tool that edits this kind of archive".to_string(),
+    };
+    let tool = claim.tool.unwrap_or_else(|| return UNNAMED_ARCHIVE_TOOL.to_string());
     let reason = format!(
-        "readme states this file goes inside `{}`; apply it with OpenIV - the manager does not edit archives",
+        "readme states this file goes inside `{}`; apply it with {how} - the manager does not edit archives",
         claim.destination
     );
     let evidence = format!(
@@ -98,7 +127,7 @@ pub(in crate::planning::analysis) fn attach_archive_claim(
         .find(|payload| normalize_path(&payload.path).eq_ignore_ascii_case(&path));
     if let Some(payload) = existing
     {
-        let generic = payload.readme_evidence.is_none() && payload.tool == "OpenIV";
+        let generic = payload.readme_evidence.is_none() && payload.tool == tool;
         if generic
         {
             payload.reason = reason;
@@ -108,7 +137,7 @@ pub(in crate::planning::analysis) fn attach_archive_claim(
     }
     report.manual_payloads.push(ManualPayload {
         path,
-        tool: "OpenIV".to_string(),
+        tool,
         reason,
         readme_evidence: Some(evidence),
         choice_group: None,

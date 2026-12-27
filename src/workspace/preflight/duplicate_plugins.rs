@@ -26,7 +26,7 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
         .map(|loader| loader.search_folders.clone())
         .unwrap_or_default();
     let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
-    let loader_folders = LoaderFolders::of_context(&context);
+    let loader_folders = LoaderFolders::of_context(game_root, &context);
     let mut locations: BTreeMap<String, PluginCopies> = BTreeMap::new();
     for target in &targets
     {

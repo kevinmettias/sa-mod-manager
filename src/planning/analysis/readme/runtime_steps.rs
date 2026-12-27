@@ -34,7 +34,7 @@ pub(in crate::planning::analysis) fn runtime_step_requirement(
                 {
                     matched = Some((runtime, length));
                 }
-                Some((existing, existing_length)) if length > existing_length =>
+                Some((_, existing_length)) if length > existing_length =>
                 {
                     matched = Some((runtime, length));
                 }

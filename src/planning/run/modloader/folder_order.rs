@@ -1,6 +1,7 @@
-//! ModLoader folder ordering with core catalog constraints.
+//! The order of a loader's mod folders, with the constraints of the compatibility catalog.
 
 use super::{BTreeSet, AppError};
+use std::path::Path;
 
 #[derive(Clone, Debug)]
 pub(crate) struct PriorityConstraint
@@ -41,12 +42,17 @@ fn constraint_edges(constraint: &PriorityConstraint, original: &[String]) -> Vec
 }
 
 /// Resolve the profile's load order into a folder order that satisfies the
-/// priority constraints from the compatibility catalog, using a stable
-/// topological sort so unrelated folders keep their relative order.
-pub(in crate::planning::run) fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, AppError>
+/// priority constraints the compatibility catalog has for the game, using a
+/// stable topological sort so unrelated folders keep their relative order.
+pub(in crate::planning::run) fn solve_folder_order(
+    game_root: &Path,
+    mods_folders: &[BTreeSet<String>],
+) -> Result<Vec<String>, AppError>
 {
+    let game = crate::game::GameContext::resolve(game_root).game_identity();
     let constraints: Vec<PriorityConstraint> = crate::workspace::priority_constraints()
         .into_iter()
+        .filter(|constraint| return game.as_deref().is_some_and(|game| return constraint.is_applicable_to(game)))
         .map(|constraint| PriorityConstraint {
             id: constraint.id,
             above_contains: constraint.above,

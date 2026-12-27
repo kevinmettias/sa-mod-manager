@@ -1,18 +1,14 @@
-//! The ModLoader tab: per-profile ModLoader priorities and enable flags.
+//! The tab of a game's priority loader: per-profile folder priorities and enable flags.
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
 
+/// The priority that turns a folder off while its files stay installed.
+const PRIORITY_OFF: i32 = 0;
 
-pub(super) const MODLOADER_DEFAULT_PRIORITY: i32 = 50;
+const PRIORITY_DRAG_STEP: f64 = 0.25;
 
-pub(super) const MODLOADER_MIN_PRIORITY: i32 = 0;
-
-pub(super) const MODLOADER_MAX_PRIORITY: i32 = 100;
-
-pub(super) const MODLOADER_PRIORITY_STEP: f64 = 0.25;
-
-pub(super) const MODLOADER_GRID_COLUMNS: usize = 3;
+const PRIORITY_GRID_COLUMNS: usize = 3;
 
 pub(super) const GRID_MIN_COL_WIDTH: f32 = 64.0;
 
@@ -20,10 +16,10 @@ pub(super) const GRID_MIN_COL_WIDTH: f32 = 64.0;
 impl SanAndreasModUi
 {
 
-    /// View, compare and edit every ModLoader mod's priority for this profile,
-    /// and enable/disable them within ModLoader (priority 0). Edits persist per
-    /// profile and are written to modloader.ini via Apply. Requires a content
-    /// scan to know which mods are ModLoader mods.
+    /// View, compare and edit the priority of every mod folder the loader reads
+    /// for this profile, and turn folders on and off (priority 0). Edits persist
+    /// per profile and Apply writes them to the loader's config. Requires a
+    /// content scan to know which mods have such a folder.
     pub(in crate::ui) fn modloader_panel(&mut self, ui: &mut egui::Ui)
     {
         let categories = self.content_categories();
@@ -31,7 +27,7 @@ impl SanAndreasModUi
         let loader_label = loader_folders.label();
         ui.heading(format!("{loader_label} priority"));
         ui.label(format!(
-            "Order and compare {loader_label} mods for this profile. Higher priority wins file conflicts; priority 0 disables the mod in {loader_label} — its files stay installed and it still shows in the in-game Mod Configuration menu. These override the load-order defaults and are applied automatically when you Play through the manager. Use Apply to also write them into your active {loader_label} profile for playing outside the manager."
+            "Order and compare {loader_label} mods for this profile. Higher priority wins file conflicts; priority 0 disables the mod in {loader_label} — its files stay installed. These override the load-order defaults and are applied automatically when you Play through the manager. Use Apply to also write them into your active {loader_label} profile for playing outside the manager."
         ));
         ui.separator();
 
@@ -46,6 +42,7 @@ impl SanAndreasModUi
             return;
         }
 
+        let scale = crate::planning::LoaderRules::of_game(&self.game_root()).scale();
         let priorities = self.modloader_priorities.as_ref();
         let mut rows: Vec<(String, i32)> = folders
             .iter()
@@ -56,7 +53,7 @@ impl SanAndreasModUi
                     .find(|(existing, _)| existing.eq_ignore_ascii_case(folder))
                     .map(|(_, priority)| *priority)
                     .or_else(|| priorities.map(|table| table.for_folder(folder)))
-                    .unwrap_or(MODLOADER_DEFAULT_PRIORITY);
+                    .unwrap_or(scale.default);
                 (folder.clone(), priority)
             })
             .collect();
@@ -83,7 +80,7 @@ impl SanAndreasModUi
 
         egui::Grid::new("loader_priority_grid")
             .striped(true)
-            .num_columns(MODLOADER_GRID_COLUMNS)
+            .num_columns(PRIORITY_GRID_COLUMNS)
             .min_col_width(GRID_MIN_COL_WIDTH)
             .show(ui, |ui| {
                 ui.strong("On");
@@ -97,7 +94,7 @@ impl SanAndreasModUi
                         .checkbox(&mut enabled, "")
                         .on_hover_text(format!(
                             "Enabled in {loader_label} — uncheck to set priority 0 (disabled, but still \
-                             installed and shown in the in-game menu)"
+                             installed)"
                         ))
                         .changed()
                     {
@@ -105,11 +102,11 @@ impl SanAndreasModUi
                             folder.clone(),
                             if enabled
                             {
-                                MODLOADER_DEFAULT_PRIORITY
+                                scale.default
                             }
                             else
                             {
-                                MODLOADER_MIN_PRIORITY
+                                PRIORITY_OFF
                             },
                         ));
                     }
@@ -117,14 +114,14 @@ impl SanAndreasModUi
                     let response = ui.add_enabled(
                         *priority > 0,
                         egui::DragValue::new(&mut value)
-                            .range(MODLOADER_MIN_PRIORITY..=MODLOADER_MAX_PRIORITY)
-                            .speed(MODLOADER_PRIORITY_STEP),
+                            .range(PRIORITY_OFF..=scale.limit)
+                            .speed(PRIORITY_DRAG_STEP),
                     );
                     if response.changed()
                     {
                         set_priority = Some((
                             folder.clone(),
-                            value.clamp(MODLOADER_MIN_PRIORITY, MODLOADER_MAX_PRIORITY),
+                            value.clamp(PRIORITY_OFF, scale.limit),
                         ));
                     }
                     ui.label(folder);

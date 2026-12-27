@@ -80,6 +80,31 @@ fn verify_ignores_logs_and_crash_dumps_the_game_writes()
 }
 
 #[test]
+fn a_file_the_games_own_loader_runs_is_executable_content()
+{
+    use super::super::verification::is_unsafe_runtime_file;
+    let root = crate::test_support::test_fixture_root("declared-executable-extensions");
+    let game = crate::test_support::StubGame {
+        id: "crate-game",
+        operations: &["propose_operations"],
+        needle: "",
+        accepted: "{}",
+        refused: "{}",
+        capabilities: &[("compatibility", "[content]\nexecutable_extensions = [\"crx\"]\n")],
+    };
+    game.write(&root);
+    assert!(!is_unsafe_runtime_file("hooks/doors.crx"));
+    let loaded = crate::test_support::AddedPackages::load(&root);
+    assert!(is_unsafe_runtime_file("hooks/Doors.CRX"));
+    drop(loaded);
+    for shipped in ["CLEO/speedo.cs", "CLEO/cleo_plugins/files.cleo", "client.sf"]
+    {
+        assert!(is_unsafe_runtime_file(shipped), "{shipped}");
+    }
+    crate::test_support::remove_fixture_tree(&root);
+}
+
+#[test]
 fn unexpected_executable_content_blocks_verification()
 {
     let root = fixture();

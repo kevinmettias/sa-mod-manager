@@ -1,3 +1,4 @@
 # Content rules for a Saints Row 2 profile (binary patch payload rules come from a dependency package).
 [content]
-mods_folder_mod_root = true
+# The Juiced patch loads every folder in Mods/ as one mod.
+mod_root_folders = ["Mods"]

@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn resolution_and_quality_spellings_share_one_choice_family()
 {
-    let hd = variant_family_key("HD Version");
-    assert_eq!(hd, variant_family_key("Low res version(For weak PC's)"));
+    let hd = variant_family_key("HD Version", &[]);
+    assert_eq!(hd, variant_family_key("Low res version(For weak PC's)", &[]));
     assert_ne!(
-        variant_family_key("HD Map"),
-        variant_family_key("HD Weapons"),
+        variant_family_key("HD Map", &[]),
+        variant_family_key("HD Weapons", &[]),
         "distinct payload families stay apart"
     );
 }

@@ -18,6 +18,26 @@ folder has none there: with no root configured it uses the repository's
 roots searched, each package's source, and any lower-precedence package it
 shadows.
 
+## Game packages from someone else
+
+A game package is a folder with a `package.toml`, or a zip of one. It can add a
+game the manager does not know, or replace a package that came with it.
+
+```powershell
+cargo run -- packages validate <folder or zip>            # everything that is wrong with it, and each module it declares
+cargo run -- packages install <folder or zip> --dry-run   # what installing it would change
+cargo run -- packages install <folder or zip>             # into %APPDATA%\sa-mod-manager\packages\<id>
+cargo run -- packages install <folder or zip> --replace   # the same for a newer version
+cargo run -- packages remove <id>                         # the package that came with the manager takes over again, if there is one
+```
+
+A package that would not load is refused and changes nothing. A replaced or
+removed package goes to `%APPDATA%\sa-mod-manager\package-trash\`; `packages
+install` with that folder puts it back. Profiles, mods and saves stay when a
+package is removed, and work again once it is back; until then its profiles are
+not launched, and the message says why. `doctor`, `preflight`, `games` and the
+window name every package that did not load, with the reason.
+
 ## Goals
 
 - Keep Mod Loader, CLEO, ASI loaders, limit adjusters, and other essentials as the runtime layer.
@@ -52,9 +72,13 @@ you play. They work for GTA San Andreas, GTA IV, GTA V and Saints Row 2; Saints 
 Third has a small checklist and a picture of its map.
 
 - **Saves:** every known field of a save by name, with the ones that can be changed. An
-  edit keeps a verified backup of the file first. The raw view shows the bytes coloured by field.
-- **Completion:** what is left for a true 100%, beside the game's own percentage.
-- **Map:** the same items where they are in the world, read from your own game files.
+  edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
+  new revision, and the one before can be played again. The raw view shows the bytes coloured by field.
+- **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
+  district, or from where you saved outwards, and what changed since the save before. Tick an item
+  to have it done, or not done, in the save itself.
+- **Map:** the same items where they are in the world, with the place where you saved, read from
+  your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
 
 ```powershell
@@ -62,6 +86,7 @@ cargo run -- progress --install <game>                    # the checklist of the
 cargo run -- map --install <game> --open                  # the map in the app
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
+cargo run -- saves mark --done tags:tag-004 --game <game> # an item done in the save you play next
 cargo run -- saves raw <save> --html <page.html>          # the bytes, coloured by field
 ```
 

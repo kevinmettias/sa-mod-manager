@@ -2,9 +2,61 @@
 
 use crate::game::GameContext;
 
-pub(in crate::planning::analysis) fn has_install_folder_name(line: &str, aliases: &[String]) -> bool
+/// What a readme calls the game's install folder, and the folders inside it.
+#[derive(Debug, Default)]
+pub(in crate::planning::analysis) struct InstallRootWords
 {
-    return has_game_root_mention(line) || has_game_name_root_mention(line, aliases);
+    /// Readme-usable names for the install folder ("gta san andreas").
+    pub(in crate::planning::analysis) aliases: Vec<String>,
+    /// Lowercased names of the folders the game's package knows in it.
+    pub(in crate::planning::analysis) folders: Vec<String>,
+}
+
+pub(in crate::planning::analysis) fn install_root_words(context: &GameContext) -> InstallRootWords
+{
+    return InstallRootWords {
+        aliases: install_root_aliases(context),
+        folders: game_folder_names(context),
+    };
+}
+
+/// The top folder of every place in the game the package's placement and
+/// content rules name.
+fn game_folder_names(context: &GameContext) -> Vec<String>
+{
+    let mut named: Vec<&str> = Vec::new();
+    if let Some(placement) = context.placement_spec()
+    {
+        for folders in [&placement.game_directories, &placement.readme_asset_folders, &placement.overlay_folders]
+        {
+            named.extend(folders.iter().map(String::as_str));
+        }
+        named.extend(placement.readme_targets.values().map(String::as_str));
+    }
+    if let Some(compatibility) = context.compatibility()
+    {
+        let content = &compatibility.content;
+        named.extend(content.loose_overlay_folder.as_deref());
+        for folders in [&content.script_folders, &content.mod_root_folders]
+        {
+            named.extend(folders.iter().map(String::as_str));
+        }
+    }
+    let mut folders: Vec<String> = Vec::new();
+    for name in named
+    {
+        let top = name.split('/').next().unwrap_or(name).to_ascii_lowercase();
+        if !matches!(top.as_str(), "" | ".") && !folders.contains(&top)
+        {
+            folders.push(top);
+        }
+    }
+    return folders;
+}
+
+pub(in crate::planning::analysis) fn has_install_folder_name(line: &str, words: &InstallRootWords) -> bool
+{
+    return has_game_root_mention(line, &words.folders) || has_game_name_root_mention(line, &words.aliases);
 }
 
 pub(in crate::planning::analysis) const MIN_GAME_NAME_ALIAS_LENGTH: usize = 4;
@@ -33,7 +85,7 @@ pub(in crate::planning::analysis) fn has_game_name_root_mention(line: &str, alia
 /// The game's root vocabulary: a loaded package's placement root aliases (or
 /// the compiled adapter's), plus the display name, so both "GTA 5 directory"
 /// and "Grand Theft Auto V folder" name the install root.
-pub(in crate::planning::analysis) fn install_root_aliases(context: &GameContext) -> Vec<String>
+fn install_root_aliases(context: &GameContext) -> Vec<String>
 {
     let mut aliases: Vec<String> = context
         .placement_spec()
@@ -52,14 +104,7 @@ pub(in crate::planning::analysis) fn install_root_aliases(context: &GameContext)
     let display_name: Option<String> = context
         .install
         .as_ref()
-        .map(|install| install.display_name.clone())
-        .or_else(|| context.metadata().and_then(|metadata| metadata.name.clone()))
-        .or_else(|| {
-            context
-                .external_packages
-                .first()
-                .map(|package| package.game.as_str().to_string())
-        });
+        .map(|install| install.display_name.clone());
     if let Some(display_name) = display_name
     {
         for alias in game_name_aliases(&display_name)
@@ -94,7 +139,7 @@ pub(in crate::planning::analysis) fn game_name_aliases(display_name: &str) -> Ve
     return aliases;
 }
 
-pub(in crate::planning::analysis) fn has_game_root_mention(line: &str) -> bool
+pub(in crate::planning::analysis) fn has_game_root_mention(line: &str, game_folders: &[String]) -> bool
 {
     return line.contains("game root")
         || line.contains("root folder")
@@ -116,20 +161,17 @@ pub(in crate::planning::analysis) fn has_game_root_mention(line: &str) -> bool
         || line.contains("katalogu gry")
         || line.contains("papku s igroy")
         || line.contains("papka igry")
-        || has_main_qualifier_folder_mention(line);
+        || has_main_qualifier_folder_mention(line, game_folders);
 }
 
 pub(in crate::planning::analysis) const MAX_QUALIFIER_WORDS: usize = 3;
 
 /// "main <qualifier> folder/directory" names the game root when the qualifier
 /// is a short game-title phrase ("main GTA V folder", "main game directory").
-/// A qualifier naming a game subfolder ("main mods folder") keeps its own
-/// meaning, so it is not treated as the root.
-pub(in crate::planning::analysis) fn has_main_qualifier_folder_mention(line: &str) -> bool
+/// A qualifier naming one of the game's folders, or a folder of mods ("main
+/// mods folder"), keeps its own meaning, so it is not treated as the root.
+fn has_main_qualifier_folder_mention(line: &str, game_folders: &[String]) -> bool
 {
-    let subfolder_words = [
-        "data", "models", "text", "anim", "audio", "mods", "scripts", "plugins", "update",
-    ];
     let words: Vec<&str> = line.split_whitespace().collect();
     for (index, word) in words.iter().enumerate()
     {
@@ -147,7 +189,8 @@ pub(in crate::planning::analysis) fn has_main_qualifier_folder_mention(line: &st
                 break;
             }
             names_subfolder = names_subfolder
-                || subfolder_words.contains(qualifier)
+                || *qualifier == "mods"
+                || game_folders.iter().any(|folder| return folder == qualifier)
                 || crate::constants::is_script_folder_word(qualifier)
                 || crate::constants::is_loader_folder_word(qualifier);
         }

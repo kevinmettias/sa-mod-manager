@@ -136,7 +136,7 @@ fn bundled_gta_iv_v_bootstrap_data_declares_expected_checks()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game.as_str() == game_id =>
+                    if package.is_game_package() && package.game.as_str() == game_id =>
                 {
                     package.bootstrap.clone()
                 }
@@ -178,7 +178,7 @@ fn bundled_gta_sa_bootstrap_data_declares_expected_checks()
         .find_map(|record| match &record.outcome
         {
             PackageOutcome::Loaded(package)
-                if package.is_compiled_adapter() && package.game.as_str() == "gta-sa" =>
+                if package.is_game_package() && package.game.as_str() == "gta-sa" =>
             {
                 package.bootstrap.clone()
             }
@@ -190,7 +190,7 @@ fn bundled_gta_sa_bootstrap_data_declares_expected_checks()
         .iter()
         .find(|executable| executable.id == "exe")
         .expect("GTA SA executable check");
-    assert!(executable.require_laa && executable.require_cleo_supported_version);
+    assert!(executable.require_laa && executable.require_supported_version);
     for id in ["silent-asi", "modloader-asi", "modloader", "cleo-asi", "cleo"]
     {
         assert!(

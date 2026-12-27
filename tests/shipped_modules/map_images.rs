@@ -9,12 +9,7 @@ pub(super) const TEXTURE: &str = "ui_map_world_city";
 
 fn saints_row_2_map(install: &Install) -> Result<Option<MapImage>, PluginError>
 {
-    return sa_mod_manager_plugin_host::map_image(
-        &shipped_codec("saints-row-2.peg-pc"),
-        install.root(),
-        None,
-        Some(TEXTURE),
-    );
+    return shipped_codec("saints-row-2.peg-pc").of(install).map_image(None, Some(TEXTURE));
 }
 
 /// A GEKV version 10 texture header.
@@ -120,11 +115,11 @@ fn a_map_texture_is_read_from_loose_files_and_from_archives()
         let image = saints_row_2_map(install).expect("the module runs").expect("a picture");
         assert_eq!((image.width, image.height), (2, 2));
         assert_eq!(image.rgba, [0xff, 0, 0, 0xff].repeat(4));
-        let identity = sa_mod_manager_plugin_host::source_identity(&codec, install.root(), None, Some(TEXTURE));
+        let identity = codec.of(install).source_identity(None, Some(TEXTURE));
         assert!(identity.expect("the module runs").is_some());
     }
 
-    let missing = sa_mod_manager_plugin_host::map_image(&codec, loose.root(), None, None)
+    let missing = codec.of(&loose).map_image(None, None)
         .expect_err("a picture without a name is refused");
     assert!(missing.to_string().contains("no `name`"), "{missing}");
 }

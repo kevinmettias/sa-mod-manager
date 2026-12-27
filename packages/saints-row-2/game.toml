@@ -1,5 +1,6 @@
 [game]
 name = "Saints Row 2"
+acronyms = ["SR2"]
 
 [integrations]
 nexus = "saintsrow2"

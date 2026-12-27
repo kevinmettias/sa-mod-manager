@@ -14,6 +14,16 @@ world_max = [3000.0, 3000.0]
 image_y_down = true
 calibration = []
 
+# The districts of the game's own zone file, by the names its text file gives them.
+[areas]
+source = { codec = "gta-sa.areas" }
+
+# Where CJ is. An interior stands somewhere else than its building, so in one he
+# is at the door he came in by, which the save names by its number.
+[[player]]
+position = ["player[0].x", "player[0].y"]
+inside = { field = "enex.path[0]", position = { codec = "gta-sa.door-positions" } }
+
 [[layer]]
 category = "missions_los_santos"
 position = { codec = "gta-sa.los-santos-mission-positions" }
@@ -97,3 +107,12 @@ position = { codec = "gta-sa.territory-positions" }
 [[layer]]
 category = "girlfriends"
 position = { codec = "gta-sa.girlfriend-positions" }
+
+[[layer]]
+category = "school_gold_medals"
+position = { codec = "gta-sa.school-medal-positions" }
+shared = true
+
+[[layer]]
+category = "triathlon"
+position = { codec = "gta-sa.triathlon-positions" }

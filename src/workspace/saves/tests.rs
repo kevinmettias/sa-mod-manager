@@ -12,6 +12,7 @@ mod game_layout_restore;
 mod restore_safety;
 mod snapshot_retention;
 mod snapshot_reuse;
+mod set_history;
 
 /// Fixture values: the save history under judgment is what these name.
 const SAMPLE_SLOT: u32 = 2;

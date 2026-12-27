@@ -11,4 +11,6 @@ copy_only_extensions = [
     "ini", "cfg", "dat", "log", "txt", "json", "xml", "set", "exe", "dll", "asi",
     "cs", "lua", "b", "md",
 ]
+# Item definitions and placements: text files with one record to a line.
+text_data_extensions = ["ide", "ipl"]
 loader_state_folders = [".data", ".profiles"]

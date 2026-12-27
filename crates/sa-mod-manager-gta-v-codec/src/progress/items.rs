@@ -67,6 +67,195 @@ pub(super) const OPTIONAL_ACTIVITIES: [&str; 13] = [
     "SC_MSC_STK",
 ];
 
+/// Entries of groups the percentage leaves out that the game keeps nothing else
+/// about, so the entry alone says whether they are done.
+pub(super) const OTHER_ACTIVITIES: [&str; 3] = ["OJHU", "SC_FR_GOL", "SC_FR_TEN"];
+
+/// A random event, and where the scripts note which of its variations are done
+/// (`RAND_EVENT_Var<kind>` of `RE_VAR_COMPLETE`).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Event
+{
+    pub(super) label: &'static str,
+    pub(super) kind: u32,
+    /// The bit of the variation, or `None` when every variation of the kind
+    /// belongs to one entry of the list.
+    pub(super) variation: Option<u32>,
+}
+
+const fn event(label: &'static str, kind: u32, variation: Option<u32>) -> Event
+{
+    return Event { label, kind, variation };
+}
+
+/// The random events, in the order of [`RANDOM_EVENTS`].
+pub(super) const EVENTS: [Event; 60] = [
+    event("RE8A", 23, Some(1)),
+    event("RE8B", 23, Some(2)),
+    event("RE66", 19, None),
+    event("RE28", 20, None),
+    event("RE32A", 28, None),
+    event("RE35", 7, None),
+    event("RE25", 10, None),
+    event("RE44A", 22, Some(1)),
+    event("RE44B", 22, Some(2)),
+    event("RE1A", 15, Some(1)),
+    event("RE1B", 15, Some(2)),
+    event("RE2A", 1, None),
+    event("RE3A", 26, Some(1)),
+    event("RE3B", 26, Some(2)),
+    event("RE15A", 29, Some(1)),
+    event("RE15B", 29, Some(2)),
+    event("RE15C", 29, Some(3)),
+    event("RE6", 24, None),
+    event("RE7", 2, None),
+    event("RE11A", 17, Some(1)),
+    event("RE11B", 17, Some(2)),
+    event("RE12A", 11, Some(1)),
+    event("RE12B", 11, Some(2)),
+    event("RE13A", 11, Some(3)),
+    event("RE13B", 11, Some(4)),
+    event("RE14A", 0, None),
+    event("RE16", 21, None),
+    event("RE18", 16, None),
+    event("RE20", 18, None),
+    event("RE21", 12, None),
+    event("RE4A", 8, None),
+    event("RE22", 3, None),
+    event("RE24A", 27, Some(1)),
+    event("RE24B", 27, Some(2)),
+    event("RE29", 4, None),
+    event("RE31A", 13, Some(1)),
+    event("RE31B", 13, Some(2)),
+    event("RE31C", 13, Some(3)),
+    event("RE31E", 13, Some(4)),
+    event("RE62", 6, None),
+    event("RE37A", 25, Some(1)),
+    event("RE37B", 25, Some(2)),
+    event("RE37C", 25, Some(3)),
+    event("RE49A", 9, Some(1)),
+    event("RE49B", 9, Some(2)),
+    event("RE49D", 9, Some(3)),
+    event("RE49E", 9, Some(4)),
+    event("RE49F", 9, Some(5)),
+    event("RE49G", 9, Some(6)),
+    event("RE49H", 9, Some(7)),
+    event("RE49I", 9, Some(8)),
+    event("RE49J", 9, Some(9)),
+    event("RE49K", 9, Some(10)),
+    event("RE51A", 5, Some(1)),
+    event("RE51B", 5, Some(2)),
+    event("RE52", 14, None),
+    event("RE9", 30, None),
+    event("RE67", 31, None),
+    event("RE68", 32, None),
+    event("RE69", 33, None),
+];
+
+/// The races of the hobbies, numbered from 0 the way the game opens them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Race
+{
+    OffRoad(u32),
+    Triathlon(u32),
+    Street(u32),
+    Sea(u32),
+}
+
+pub(super) const RACES: [(&str, Race); 18] = [
+    ("SC_MG_OFF1", Race::OffRoad(0)),
+    ("SC_MG_OFF2", Race::OffRoad(1)),
+    ("SC_MG_OFF3", Race::OffRoad(2)),
+    ("SC_MG_OFF4", Race::OffRoad(3)),
+    ("SC_MG_OFF5", Race::OffRoad(4)),
+    ("SC_MG_OFF6", Race::OffRoad(5)),
+    ("SC_MG_TRI1", Race::Triathlon(0)),
+    ("SC_MG_TRI2", Race::Triathlon(1)),
+    ("SC_MG_TRI3", Race::Triathlon(2)),
+    ("SC_MG_SRLS", Race::Street(0)),
+    ("SC_MG_SRCC", Race::Street(1)),
+    ("SC_MG_SRAP", Race::Street(2)),
+    ("SC_MG_SRFW", Race::Street(3)),
+    ("SC_MG_SRVC", Race::Street(4)),
+    ("SC_MG_SNCA", Race::Sea(0)),
+    ("SC_MG_SSC", Race::Sea(1)),
+    ("SC_MG_SCAA", Race::Sea(2)),
+    ("SC_MG_SCAB", Race::Sea(3)),
+];
+
+/// A collection the scripts keep as consecutive packed flags.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct HiddenPackages
+{
+    /// The script flag index of the first one.
+    pub(super) first: u32,
+    pub(super) count: u32,
+    /// The game's own counter of them.
+    pub(super) counter: &'static str,
+    /// The script block's second copy of the flags, where it keeps one.
+    pub(super) copy: Option<&'static str>,
+    pub(super) end: End,
+    /// Whether the game hides the next one only once the one before is found.
+    pub(super) in_order: bool,
+    pub(super) called: &'static str,
+}
+
+/// What the game sets once a collection is complete and its reward given.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum End
+{
+    /// An entry of the completion list.
+    Entry(&'static str),
+    /// A flag of the story.
+    Flag(&'static str),
+}
+
+pub(super) const LETTER_SCRAPS: HiddenPackages = HiddenPackages {
+    first: 705,
+    count: 50,
+    counter: "NUM_HIDDEN_PACKAGES_0",
+    copy: Some("LETTER_SCRAPS_SAVED_STRUCT"),
+    end: End::Entry("SC_CO_DLS1"),
+    in_order: false,
+    called: "letter scraps",
+};
+pub(super) const SPACESHIP_PARTS: HiddenPackages = HiddenPackages {
+    first: 755,
+    count: 50,
+    counter: "NUM_HIDDEN_PACKAGES_1",
+    copy: Some("SPACESHIP_PARTS_SAVED_STRUCT"),
+    end: End::Entry("SC_CO_UFOP1"),
+    in_order: false,
+    called: "spaceship parts",
+};
+pub(super) const EPSILON_TRACTS: HiddenPackages = HiddenPackages {
+    first: 805,
+    count: 10,
+    counter: "NUM_HIDDEN_PACKAGES_2",
+    copy: None,
+    end: End::Flag("FLAG_EPSILON_UNLOCKED_TRACT"),
+    in_order: true,
+    called: "Epsilon tracts",
+};
+pub(super) const NUCLEAR_WASTE: HiddenPackages = HiddenPackages {
+    first: 815,
+    count: 30,
+    counter: "NUM_HIDDEN_PACKAGES_3",
+    copy: None,
+    end: End::Entry("SC_MSC_SON"),
+    in_order: false,
+    called: "barrels of nuclear waste",
+};
+pub(super) const SUBMARINE_PIECES: HiddenPackages = HiddenPackages {
+    first: 845,
+    count: 30,
+    counter: "NUM_HIDDEN_PACKAGES_4",
+    copy: None,
+    end: End::Entry("SC_MSC_DIV"),
+    in_order: false,
+    called: "submarine pieces",
+};
+
 /// Bits of the three bridge words that stand for knife flights; every other
 /// used bit is a flight under a bridge.
 pub(super) const KNIFE_FLIGHT_BITS: [u32; 15] =
@@ -227,6 +416,11 @@ pub(super) const MISSION_RESULTS: [MissionResult; 80] = [
     mission(92, "RHP1"),
     mission(93, "RH2"),
 ];
+
+/// Missions of which a playthrough only ever has one: the ending, and the way
+/// a heist was carried out.
+pub(super) const ONE_OF_THESE: [&[&str]; 4] =
+    [&["FINA", "FINB", "FINC1"], &["AH3a", "AH3b"], &["DH2A", "DH2B"], &["FH2A", "FH2B"]];
 
 /// The strangers' missions, by the name of the save member.
 pub(super) const STRANGER_RESULTS: [&str; 63] = [

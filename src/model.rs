@@ -17,7 +17,9 @@ pub(crate) use display::{
     DisplayThumbnail, EffectiveDisplay, ModDisplayRecord, humanize_mod_name, repair_mojibake,
     summarize_text,
 };
-pub(crate) use identifiers::{CapabilityId, CodecId, ComponentId, DestinationId, GameId, PackageId, StrategyId, VariantId};
+pub(crate) use identifiers::{
+    CapabilityId, CodecId, ComponentId, DestinationId, GameId, PackageId, StrategyId, VariantId, validate_identifier,
+};
 pub(crate) use content_category::{
     CompanionFiles, ContentCategory, ContentCategoryRule, ContentViewer, DEFAULT_VIEWER_ID, ViewerBadge,
     ViewerColumn, ViewerColumnKind, ViewerGrouping, ViewerSection, validate_viewer_id,

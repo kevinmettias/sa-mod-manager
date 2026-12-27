@@ -20,7 +20,7 @@ fn write_packages(root: &Path, word: &str)
     fs::create_dir_all(&game).expect("create game package");
     fs::write(
         game.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncompiled_adapter = true\ncapabilities = [\"discovery\", \"variants\", \"compatibility\"]\ndepends = []\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"discovery\", \"variants\", \"compatibility\"]\ndepends = []\n",
     )
     .expect("write game manifest");
     fs::write(

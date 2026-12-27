@@ -91,6 +91,30 @@ fn requirement_targets_name_tools_files_and_drop_state_words()
         Some("gameconfig file"),
         "an artifact named without an extension is still the target"
     );
+    for file in ["handling.meta", "gta3.img", "vehicles.ide", "dinput.asi"]
+    {
+        assert_eq!(requirement_target_from_raw(&format!("Get the new {file} first")).as_deref(), Some(file));
+    }
+}
+
+#[test]
+fn a_requirement_can_name_a_file_only_one_game_has()
+{
+    let root = crate::test_support::test_fixture_root("declared-data-files");
+    let game = crate::test_support::StubGame {
+        id: "crate-game",
+        operations: &["propose_operations"],
+        needle: "",
+        accepted: "{}",
+        refused: "{}",
+        capabilities: &[("compatibility", "[content]\ndata_extensions = [\"crd\"]\n")],
+    };
+    game.write(&root);
+    let line = "Get the new depots.crd first";
+    assert_eq!(requirement_target_from_raw(line), None);
+    let _loaded = crate::test_support::AddedPackages::load(&root);
+    assert_eq!(requirement_target_from_raw(line).as_deref(), Some("depots.crd"));
+    crate::test_support::remove_fixture_tree(&root);
 }
 
 #[test]

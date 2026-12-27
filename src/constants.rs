@@ -7,13 +7,7 @@
 // domain-terms-exempt: crates/sa-mod-manager-volition-codecs/
 // domain-terms-exempt: crates/package-modules/
 // domain-terms-exempt: src/cli/usage_text.rs
-// domain-terms-exempt: src/workspace/game/cleo_runtime.rs
-// domain-terms-exempt: src/workspace/game/infrastructure_checklist.rs
-// domain-terms-exempt: src/workspace/game/script_inventory.rs
 // domain-terms-exempt: src/workspace/sa_save/layout_parity.rs
-// domain-terms-exempt: src/workspace/modloader_priority.rs
-// domain-terms-exempt: src/planning/content/modloader/
-// domain-terms-exempt: src/planning/run/modloader/
 // dispatch-table-exempt: crates/sa-mod-manager-cleo-
 // dispatch-table-exempt: crates/sa-mod-manager-game-
 // dispatch-table-exempt: crates/sa-mod-manager-gta-
@@ -61,6 +55,13 @@ pub(crate) fn has_script_extension(lower: &str) -> bool
 pub(crate) fn has_script_plugin_extension(lower: &str) -> bool
 {
     return has_component_role_extension("script-plugin", lower);
+}
+
+/// Whether a lowercased path ends in the extension of a plugin module the game
+/// loads (for example `.asi`), as a package's component rule declares it.
+pub(crate) fn has_plugin_extension(lower: &str) -> bool
+{
+    return has_component_role_extension("plugin", lower);
 }
 
 fn has_component_role_extension(role: &str, lower: &str) -> bool

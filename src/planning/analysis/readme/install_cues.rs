@@ -84,11 +84,13 @@ pub(in crate::planning::analysis) fn is_install_section_heading(line: &str) -> b
             || has_line_token(LineNeedle { line, needle: "manual" }))
 }
 
-pub(in crate::planning::analysis) fn has_optional_marker(line: &str) -> bool
+/// `declared_phrases` are the game's own, such as the name of an overhaul only
+/// some players use.
+pub(in crate::planning::analysis) fn has_optional_marker(line: &str, declared_phrases: &[String]) -> bool
 {
     return has_line_token(LineNeedle { line, needle: "optional" })
         || has_line_token(LineNeedle { line, needle: "bonus" })
-        || line.contains("for rosa")
+        || declared_phrases.iter().any(|phrase| return line.contains(phrase.as_str()))
         || line.contains("compatibility patch")
         || line.contains("if you want")
         || has_localized_conditional_offer(line)
@@ -111,18 +113,31 @@ pub(in crate::planning::analysis) fn has_skip_install_marker(line: &str) -> bool
         || line.contains("não pode ser instalado")
 }
 
+/// Whether a line speaks of a file of one of the extensions, as in "select the
+/// oiv file".
+fn has_installer_file_mention(line: &str, installer_extensions: &[String]) -> bool
+{
+    return installer_extensions.iter().any(|extension| {
+        let phrase = format!("{extension} file");
+        return line.match_indices(&phrase).any(|(start, _)| {
+            return !line[..start].ends_with(|character: char| return character.is_alphanumeric());
+        });
+    });
+}
+
 /// Generic modding guidance ("how to install a CLEO mod", "CLEO mods can be
 /// installed in either place") describes possibilities, not this package's
 /// layout. Treating it as an instruction rewrites real plans, so it is not an
-/// instruction at all.
-pub(in crate::planning::analysis) fn has_generic_install_guidance(line: &str) -> bool
+/// instruction at all. `installer_extensions` are those of the packages the
+/// game's own tool applies.
+pub(in crate::planning::analysis) fn has_generic_install_guidance(line: &str, installer_extensions: &[String]) -> bool
 {
     return line.contains("how to install")
         || line.contains("install instructions")
         || line.contains("install option")
         || line.contains("installation option")
         // An archive editor's file-picker workflow is not a package copy.
-        || line.contains("oiv file")
+        || has_installer_file_mention(line, installer_extensions)
         || line.contains("package installer")
         || line.contains("reverse manual install")
         // "Extract X to your desktop" edits a game file outside the manager.

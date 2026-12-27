@@ -1,9 +1,10 @@
 //! Tests for the manager-owned `ModLoader` profile's name, parent and rendered sections.
 
 use crate::prelude::FixtureValue;
-use super::super::{ModLoaderManagedProfileRender, modloader_managed_profile_name, render_modloader_managed_profile};
+use super::super::ModLoaderManagedProfileRender;
 use super::MODLOADER_TEST_LIMIT;
 use crate::prelude::*;
+use crate::test_support::LoaderGame;
 
 /// ModLoader reads a section header as exactly `Profiles`, a profile name and a section.
 pub(super) const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
@@ -11,13 +12,14 @@ pub(super) const MODLOADER_PROFILE_HEADER_PARTS: usize = 3;
 #[test]
 fn managed_profile_name_is_prefixed_and_sanitized()
 {
+    let game = LoaderGame::installed("managed_profile_name_is_prefixed_and_san");
     assert_eq!(
-        modloader_managed_profile_name("vanilla-plus"),
+        game.profiles().managed_name("vanilla-plus"),
         "SAMM_vanilla-plus"
     );
     // Spaces and unsafe characters are normalized so the name is safe in an
     // INI header and a -modprof argument.
-    let name = modloader_managed_profile_name("My Profile!");
+    let name = game.profiles().managed_name("My Profile!");
     assert!(name.starts_with("SAMM_"));
     assert!(!name.contains(' '));
     assert!(!name.contains('!'));
@@ -26,20 +28,21 @@ fn managed_profile_name_is_prefixed_and_sanitized()
 #[test]
 fn a_dotted_profile_name_stays_one_modloader_profile()
 {
+    let game = LoaderGame::installed("a_dotted_profile_name_stays_one_modloade");
     // ModLoader splits `[Profiles.<name>.<section>]` on every dot and
     // ignores a header that is not exactly three parts, and `-modprof`
     // names a profile whole. A profile called `v1.2` was written as
     // `[Profiles.SAMM_v1.2.Priority]`, which ModLoader never read: the
     // run's priorities, ignored mods and ignored files did not apply.
-    let managed = modloader_managed_profile_name("v1.2");
+    let managed = game.profiles().managed_name("v1.2");
     assert_ne!(
         managed,
-        modloader_managed_profile_name("v1_2"),
+        game.profiles().managed_name("v1_2"),
         "two manager profiles never share one ModLoader profile"
     );
     let mut priorities = BTreeMap::new();
     priorities.insert("early_mod".to_string(), 1);
-    let ini = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: None,
         profile: &managed,
         parent: "Default",
@@ -66,10 +69,11 @@ fn a_dotted_profile_name_stays_one_modloader_profile()
 #[test]
 fn managed_profile_from_scratch_writes_config_and_priority_without_folder_config()
 {
+    let game = LoaderGame::installed("managed_profile_from_scratch_writes_conf");
     let mut priorities = BTreeMap::new();
     priorities.insert("early_mod".to_string(), 1);
     priorities.insert("late_mod".to_string(), MODLOADER_TEST_LIMIT);
-    let ini = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: None,
         profile: "SAMM_default",
         parent: "Default",
@@ -94,10 +98,11 @@ fn managed_profile_from_scratch_writes_config_and_priority_without_folder_config
 #[test]
 fn managed_profile_writes_ignoremods_for_disabled_folders()
 {
+    let game = LoaderGame::installed("managed_profile_writes_ignoremods_for_di");
     let mut priorities = BTreeMap::new();
     priorities.insert("enabled_mod".to_string(), MODLOADER_TEST_LIMIT);
     let ignore = vec!["off_mod".to_string(), "also_off".to_string()];
-    let ini = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: None,
         profile: "SAMM_default",
         parent: "Default",
@@ -115,7 +120,7 @@ fn managed_profile_writes_ignoremods_for_disabled_folders()
     assert!(ini.contains("off_mod"));
     assert!(ini.contains("also_off"));
     // Clearing the disabled set removes the IgnoreMods block again.
-    let cleared = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let cleared = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: Some(&ini),
         profile: "SAMM_default",
         parent: "Default",
@@ -135,10 +140,11 @@ fn managed_profile_writes_ignoremods_for_disabled_folders()
 #[test]
 fn managed_profile_writes_ignorefiles_globs()
 {
+    let game = LoaderGame::installed("managed_profile_writes_ignorefiles_globs");
     let mut priorities = BTreeMap::new();
     priorities.insert("mod".to_string(), MODLOADER_TEST_LIMIT);
     let ignore_files = vec!["*.dff".to_string(), "to_ignore/bad.txd".to_string()];
-    let ini = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: None,
         profile: "SAMM_default",
         parent: "Default",
@@ -156,7 +162,7 @@ fn managed_profile_writes_ignorefiles_globs()
     assert!(ini.contains("*.dff"));
     assert!(ini.contains("to_ignore/bad.txd"));
     // Clearing the globs drops the IgnoreFiles block.
-    let cleared = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let cleared = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: Some(&ini),
         profile: "SAMM_default",
         parent: "Default",
@@ -175,6 +181,7 @@ fn managed_profile_writes_ignorefiles_globs()
 #[test]
 fn managed_profile_preserves_user_config_and_leaves_default_active()
 {
+    let game = LoaderGame::installed("managed_profile_preserves_user_config_an");
     let existing = "\
 [Folder.Config]
 Profile = Default
@@ -185,7 +192,7 @@ UserMod = 70
 ";
     let mut priorities = BTreeMap::new();
     priorities.insert("my_mod".to_string(), MODLOADER_TEST_LIMIT);
-    let ini = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: Some(existing),
         profile: "SAMM_default",
         parent: "Default",
@@ -209,6 +216,7 @@ UserMod = 70
 #[test]
 fn managed_profile_returns_none_when_already_current()
 {
+    let game = LoaderGame::installed("managed_profile_returns_none_when_alread");
     let existing = "\
 [Profiles.SAMM_default.Config]
 Parents = Default
@@ -219,7 +227,7 @@ my_mod = 100
     let mut priorities = BTreeMap::new();
     priorities.insert("my_mod".to_string(), MODLOADER_TEST_LIMIT);
     assert!(
-        render_modloader_managed_profile(ModLoaderManagedProfileRender {
+        game.profiles().render_managed(ModLoaderManagedProfileRender {
             existing: Some(existing),
             profile: "SAMM_default",
             parent: "Default",
@@ -235,16 +243,17 @@ my_mod = 100
 #[test]
 fn a_managed_profile_never_inherits_another_managed_profile()
 {
+    let game = LoaderGame::installed("a_managed_profile_never_inherits_another");
     // ModLoader unions a parent's IgnoreMods into its child. Rendered
     // with `SAMM_pa` left active (an `--activate` run cleaned up with
     // `--keep-ini`), `SAMM_pb` inherited pa's ignore list, so every mod
     // pa disabled was ignored under pb, even one pb enables.
-    assert_eq!(super::super::modloader_managed_parent("SAMM_pa"), "Default");
-    assert_eq!(super::super::modloader_managed_parent("samm_pb"), "Default");
-    assert_eq!(super::super::modloader_managed_parent("MyProfile"), "MyProfile");
+    assert_eq!(game.profiles().managed_parent("SAMM_pa"), "Default");
+    assert_eq!(game.profiles().managed_parent("samm_pb"), "Default");
+    assert_eq!(game.profiles().managed_parent("MyProfile"), "MyProfile");
     // A Parents line an earlier render wrote is corrected, not kept.
     let existing = "[Profiles.SAMM_pb.Config]\nParents = SAMM_pa\n\n[Folder.Config]\nProfile = SAMM_pa\n";
-    let rendered = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    let rendered = game.profiles().render_managed(ModLoaderManagedProfileRender {
         existing: Some(existing),
         profile: "SAMM_pb",
         parent: "Default",

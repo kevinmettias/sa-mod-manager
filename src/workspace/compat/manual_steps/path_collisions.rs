@@ -38,10 +38,14 @@ pub(crate) fn collect_manual_step_collisions(
         .iter()
         .map(|(id, payloads)| (id.clone(), payloads.as_slice()))
         .collect();
-    return Ok(manual_step_collisions_from(&mods));
+    let context = crate::game::GameContext::resolve(game_root);
+    return Ok(manual_step_collisions_from(&mods, &context));
 }
 
-pub(in crate::workspace::compat) fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<ManualStepCollision>
+pub(in crate::workspace::compat) fn manual_step_collisions_from(
+    mods: &[(String, &[ManualPayload])],
+    context: &crate::game::GameContext,
+) -> Vec<ManualStepCollision>
 {
     let mut owners: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
     for (id, payloads) in mods
@@ -50,18 +54,18 @@ pub(in crate::workspace::compat) fn manual_step_collisions_from(mods: &[(String,
         {
             // Save data goes to the user's save folder; two mods shipping a
             // save are alternatives, but they are not applied anywhere. An
-            // uninstaller is a removal step, and unrelated mods often name
-            // theirs `Uninstaller.oiv`; a shared name is not a shared target.
+            // uninstaller is a removal step, and unrelated mods often give
+            // theirs the same name; a shared name is not a shared target.
             // The path test also covers payloads imported before the tool was
             // classified as `uninstall`.
             let removal_step =
                 payload.tool == "uninstall" || is_uninstall_path(&payload.path);
-            // An OpenIV package is named by its author (often `Install.oiv`);
-            // where it writes is in its assembly, and those targets are
+            // An installer package is named by its author (often `Install`);
+            // where it writes is in its own manifest, and those targets are
             // compared on their own, so a shared package name is no collision.
-            let is_openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
+            let is_installer_package = context.is_installer_package_path(&payload.path);
             // condition-shape: allow: the three operands enumerate the payload kinds this check has no target for; the enumeration is the definition
-            if payload.tool == "game saves" || removal_step || is_openiv_package
+            if payload.tool == "game saves" || removal_step || is_installer_package
             {
                 continue;
             }

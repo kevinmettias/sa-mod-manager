@@ -4,7 +4,9 @@
 mod best_results;
 mod characters;
 mod fixture;
+mod marked_items;
 mod saved_results;
+mod whereabouts;
 
 use self::fixture::Fixture;
 use super::*;
@@ -39,7 +41,7 @@ const BRIDGES: Section = Section { index: 15, at: 0x19c6, count: 53 };
 const KNIFE_FLIGHTS: Section = Section { index: 16, at: 0x19fb, count: 15 };
 const WILDLIFE: Section = Section { index: 17, at: 0x1a0a, count: 20 };
 const MOSAICS: Section = Section { index: 18, at: 0x1a1e, count: 50 };
-const TABLE_END: usize = 0x2cf8;
+const TABLE_END: usize = 0x2d78;
 
 struct Section
 {
@@ -217,7 +219,7 @@ fn the_list_offset_points_at_the_first_entry()
     let first = i64::try_from(table.origin).expect("origin") + i64::from(table.i32(LIST_AT));
     let first = usize::try_from(first).expect("list offset");
     assert_eq!(read_label(&table.save, first).as_deref(), Some("M_ARM1"));
-    assert_eq!(table.u32(LIST_COUNT), 253);
+    assert_eq!(table.u32(LIST_COUNT), 256);
 }
 
 #[test]

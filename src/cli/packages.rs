@@ -1,14 +1,27 @@
-//! `packages`: load and list the adapter packages from the installed and bundled roots.
+//! `packages`: load and list the adapter packages from the installed and bundled
+//! roots, and hand its subcommands to `package_library`.
 
 use crate::capabilities::{
     PackageOutcome, PackageRecord, PackageSourceKind, PackageRoots, load_packages,
     platform_package_roots,
 };
 use crate::prelude::AppError;
-use super::{print_json_report, usage_error};
+use super::{package_library, print_json_report, usage_error};
 
-pub(super) fn handle_packages_command(arguments: Vec<String>) -> Result<(), AppError>
+pub(super) fn handle_packages_command(mut arguments: Vec<String>) -> Result<(), AppError>
 {
+    let subcommand = match arguments.first().map(String::as_str)
+    {
+        Some("validate") => Some(package_library::handle_validate_command as fn(Vec<String>) -> Result<(), AppError>),
+        Some("install") => Some(package_library::handle_install_command as fn(Vec<String>) -> Result<(), AppError>),
+        Some("remove") => Some(package_library::handle_remove_command as fn(Vec<String>) -> Result<(), AppError>),
+        _ => None,
+    };
+    if let Some(handle) = subcommand
+    {
+        arguments.remove(0);
+        return handle(arguments);
+    }
     let mut json = false;
     for argument in arguments
     {
@@ -57,8 +70,8 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "version": package.version,
             "contract": package.contract,
             "game": package.game,
-            "adapter": package.is_compiled_adapter().then(|| package.game.as_str()),
-            "shared": !package.is_compiled_adapter() && package.discovery.is_none(),
+            "adapter": package.is_game_package().then(|| package.game.as_str()),
+            "shared": !package.is_game_package(),
             "depends": package.depends,
             "capabilities": package.capabilities,
             "content_identity": package.content_identity,
@@ -217,5 +230,5 @@ fn print_no_packages(roots: &PackageRoots)
     }
     println!("installed root: {}", roots.installed.display());
     println!("bundled root: {}", roots.bundled.display());
-    println!("add a package folder containing package.toml under a configured root, or set `package_roots` to a folder of packages");
+    println!("add one with `packages install <folder or zip>`, or set `package_roots` to a folder of packages");
 }

@@ -1,7 +1,7 @@
 //! The `world-map.toml` schema (G9), strictly parsed with no game knowledge.
 
 use crate::prelude::*;
-use super::MarkerPosition;
+use super::{MarkerPosition, NamedArea};
 
 /// Where the map image comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +72,48 @@ pub(crate) enum PositionSource
     Own(Vec<MarkerPosition>),
 }
 
+/// Where the names of the game world's districts come from.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum AreaSource
+{
+    /// The installed game's files, read by this codec.
+    Codec(String),
+    /// The user's own map file.
+    Own(Vec<NamedArea>),
+}
+
+/// Where a save says a character of the player is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlayerSpec
+{
+    /// The character, in a game with more than one.
+    pub name: Option<String>,
+    pub at: PlayerAt,
+    pub inside: Option<DoorSpec>,
+}
+
+/// The door a player who saved indoors came in by. The inside of a house can
+/// lie anywhere in the game's world, so the map shows the door.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DoorSpec
+{
+    /// The save field with the door's number; a save made outdoors has none.
+    pub field: String,
+    /// The codec whose positions are the doors, in the order of their numbers.
+    pub codec: String,
+}
+
+/// What a save says about where the player goes on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PlayerAt
+{
+    /// The save fields with the place on the map's two axes.
+    Position([String; 2]),
+    /// The checklist item, such as a safe house, that a record stands for: the
+    /// element of `array` whose number is in the field `index`.
+    Item { category: String, array: String, index: String },
+}
+
 /// Validated world-map data for one package.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WorldMapLayout
@@ -79,6 +121,8 @@ pub(crate) struct WorldMapLayout
     pub image: ImageSource,
     pub transform: TransformSpec,
     pub layers: Vec<LayerSpec>,
+    pub areas: Option<AreaSource>,
+    pub players: Vec<PlayerSpec>,
     /// What this map lacks and why, in sentences for the user: the package's
     /// own `no_markers`, and what loading the map on this install found.
     pub notes: Vec<String>,
@@ -94,6 +138,50 @@ struct WorldMapFile
     transform: TransformSchema,
     #[serde(default, rename = "layer")]
     layers: Vec<LayerSchema>,
+    areas: Option<AreasSchema>,
+    #[serde(default, rename = "player")]
+    players: Vec<PlayerSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AreasSchema
+{
+    source: CodecSchema,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CodecSchema
+{
+    codec: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayerSchema
+{
+    name: Option<String>,
+    position: Option<[String; 2]>,
+    item: Option<PlayerItemSchema>,
+    inside: Option<PlayerDoorSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayerDoorSchema
+{
+    field: String,
+    position: CodecSchema,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayerItemSchema
+{
+    category: String,
+    array: String,
+    index: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -197,8 +285,59 @@ pub(crate) fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         image,
         transform,
         layers,
+        areas: parsed.areas.map(parse_areas).transpose()?,
+        players: parse_players(parsed.players)?,
         notes,
     });
+}
+
+fn parse_areas(schema: AreasSchema) -> Result<AreaSource, AppError>
+{
+    if schema.source.codec.is_empty()
+    {
+        return Err(AppError::Usage("world-map.toml areas codec is empty".to_string()));
+    }
+    return Ok(AreaSource::Codec(schema.source.codec));
+}
+
+/// Several characters must be told apart by name; a lone one needs none.
+fn parse_players(schemas: Vec<PlayerSchema>) -> Result<Vec<PlayerSpec>, AppError>
+{
+    let is_alone = schemas.len() == 1;
+    let mut names = BTreeSet::new();
+    let mut players = Vec::with_capacity(schemas.len());
+    for schema in schemas
+    {
+        let at = match (schema.position, schema.item)
+        {
+            (Some(position), None) if !position.iter().any(String::is_empty) => PlayerAt::Position(position),
+            (None, Some(PlayerItemSchema { category, array, index }))
+                if ![&category, &array, &index].iter().any(|name| return name.is_empty()) =>
+            {
+                PlayerAt::Item { category, array, index }
+            }
+            _ =>
+            {
+                return Err(AppError::Usage(
+                    "world-map.toml player needs either `position`, two save fields, or `item` with `category`, \
+                     `array` and `index`"
+                        .to_string(),
+                ));
+            }
+        };
+        let name = schema.name.filter(|name| return !name.trim().is_empty());
+        if !is_alone && !name.clone().is_some_and(|name| return names.insert(name))
+        {
+            return Err(AppError::Usage("world-map.toml players need a `name` each, all different".to_string()));
+        }
+        let inside = schema.inside.map(|door| return DoorSpec { field: door.field, codec: door.position.codec });
+        if inside.as_ref().is_some_and(|door| return door.field.is_empty() || door.codec.is_empty())
+        {
+            return Err(AppError::Usage("world-map.toml player `inside` needs a `field` and a `position` codec".to_string()));
+        }
+        players.push(PlayerSpec { name, at, inside });
+    }
+    return Ok(players);
 }
 
 /// A map without marker layers must say why, so the reader is never left with

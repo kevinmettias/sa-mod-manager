@@ -161,6 +161,7 @@ fn ignoremods_omits_folders_that_are_not_deployed()
         ignore_files: &[],
         modloader_root: &modloader,
             loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
+            rules: &crate::planning::LoaderRules::of_game(&game_root),
     },
 )
     .fixture("render profile")
@@ -219,7 +220,7 @@ fn a_held_modloader_folder_already_in_place_is_ignored_not_ranked()
 
     let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
         .fixture("the run writes the managed section");
-    let priorities = crate::planning::parse_modloader_priorities_for(&ini, "SAMM_default");
+    let priorities = crate::planning::LoaderRules::of_game(&game_root).parse_priorities_for(&ini, "SAMM_default");
     assert!(!priorities.by_folder.contains_key("held_mod"), "a held mod is not ranked:\n{ini}");
     assert!(ini.contains("[Profiles.SAMM_default.IgnoreMods]"), "ini was:\n{ini}");
     assert!(ini.contains("held_mod"), "ModLoader skips the held folder:\n{ini}");

@@ -376,13 +376,10 @@ fn payload_length(
         21 => Ok(0x103),
         22 =>
         {
-            let count = count_u32(bytes, payload)?;
-            let size = count_u32(bytes, add(payload, 4)?)?;
-            if count == 0
-            {
-                return add(8, size);
-            }
-            return add(4, mul(count, 8)?);
+            // Changed prices, then what the player bought. Each has its count.
+            let prices = mul(count_u32(bytes, payload)?, 8)?;
+            let flags = count_u32(bytes, add(add(payload, 4)?, prices)?)?;
+            return add(add(8, prices)?, flags);
         }
         23 => Ok(0x5C),
         24 =>

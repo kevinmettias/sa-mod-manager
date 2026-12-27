@@ -12,7 +12,7 @@ pub(crate) struct GameVersion
 {
     pub(crate) id: String,
     pub(crate) display: String,
-    cleo_supported: bool,
+    supported: bool,
 }
 
 impl GameVersion
@@ -22,13 +22,14 @@ impl GameVersion
         return Self {
             id: "unreadable".to_string(),
             display: "unreadable".to_string(),
-            cleo_supported: false,
+            supported: false,
         };
     }
 
-    pub(crate) fn is_cleo_supported(&self) -> bool
+    /// Whether the package's plugin calls this version one the game's mods support.
+    pub(crate) fn is_supported(&self) -> bool
     {
-        return self.cleo_supported;
+        return self.supported;
     }
 }
 
@@ -41,7 +42,7 @@ impl fmt::Display for GameVersion
 }
 
 /// The install variant selected by a detected version.
-pub(crate) struct SaVariant
+pub(crate) struct DetectedVariant
 {
     pub(crate) id: String,
     pub(crate) numeric: Option<String>,
@@ -52,7 +53,7 @@ pub(crate) struct SaVariant
 pub(crate) struct DetectedGameVersion
 {
     pub(crate) version: GameVersion,
-    pub(crate) variant: SaVariant,
+    pub(crate) variant: DetectedVariant,
 }
 
 fn invoke_version_plugin(
@@ -95,11 +96,11 @@ fn invoke_version_plugin(
         .get("display")
         .and_then(serde_json::Value::as_str)?
         .to_string();
-    let cleo_supported = version
+    let supported = version
         .get("supported")
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false);
-    let variant = SaVariant {
+    let variant = DetectedVariant {
         id: variant
             .get("id")
             .and_then(serde_json::Value::as_str)?
@@ -117,7 +118,7 @@ fn invoke_version_plugin(
         version: GameVersion {
             id: version_id,
             display,
-            cleo_supported,
+            supported,
         },
         variant,
     });

@@ -1,23 +1,22 @@
 use crate::prelude::*;
 
-mod install;
-mod discovery;
+mod install_root;
 mod catalog_policy;
 mod content_guidance;
 mod unknown_folder_placement;
 mod foreign_content;
 mod resolution;
 
-pub(crate) use self::install::{GameInstall, GameVariant, StrategySelection};
-pub(crate) use self::discovery::{
-    discover_install_at, discover_installs, install_root_for, package_matched_install,
+pub(crate) use self::install_root::install_root_for;
+pub(crate) use crate::capabilities::installs::{
+    GameInstall, GameVariant, discover_install_at, discover_installs,
 };
+#[cfg(test)]
+pub(crate) use crate::capabilities::installs::{StrategySelection, discover_installs_with_packages};
 pub(crate) use self::resolution::{
-    ExternalInstall, ExternalVariant, GameContext, GameResolution, discover_external_installs,
-    external_bootstrap_spec_for_root, external_component_rules_for_root,
-    external_diagnostics_spec_for_root, external_install_for_root,
-    external_save_spec_for_root, game_root_is_recognized, game_root_is_recognized_with_packages, ensure_unambiguous_root,
-    resolve_game_at, resolve_game_id,
+    GameContext, GameResolution, component_rules_for_root, ensure_unambiguous_root,
+    game_root_is_recognized, game_root_is_recognized_with_packages, resolve_game_at, resolve_game_id,
+    save_spec_for_root,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 pub(crate) use self::unknown_folder_placement::SourceShape;

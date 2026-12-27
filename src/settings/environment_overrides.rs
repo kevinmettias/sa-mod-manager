@@ -1,6 +1,7 @@
 //! Settings overrides read from `SA_MOD_MANAGER_*` environment variables.
 
 use super::{PathBuf, SaveBackupMode, env};
+use crate::capabilities::package_store::environment_package_roots;
 
 pub(super) struct EnvironmentOverrides
 {
@@ -60,19 +61,6 @@ pub(super) fn environment_variable_nonempty(key: &str) -> Option<String>
 pub(super) fn environment_mod_roots() -> Option<Vec<PathBuf>>
 {
     let value = env::var_os("SA_MOD_MANAGER_MOD_ROOTS")?;
-    let roots: Vec<PathBuf> = env::split_paths(&value)
-        .filter(|path| !path.as_os_str().is_empty())
-        .collect();
-    if roots.is_empty()
-    {
-        return None;
-    }
-    return Some(roots);
-}
-
-pub(crate) fn environment_package_roots() -> Option<Vec<PathBuf>>
-{
-    let value = env::var_os("SA_MOD_MANAGER_PACKAGE_ROOTS")?;
     let roots: Vec<PathBuf> = env::split_paths(&value)
         .filter(|path| !path.as_os_str().is_empty())
         .collect();

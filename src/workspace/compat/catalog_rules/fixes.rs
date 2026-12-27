@@ -3,12 +3,9 @@
 use super::{Path, AppError, check_profile_compat, state_directory, read_profile_json, read_modloader_overrides, folders_named_by, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write};
 use crate::model::CompatRuleFixKind;
 
-/// ModLoader's highest priority number.
-pub(in crate::workspace::compat) const MAX_MODLOADER_PRIORITY: i32 = 100;
-
 /// Apply every rule fix that can be expressed safely in the profile: currently
 /// `ignore_file` entries land in the profile's `ignore_files` list, which is
-/// rendered into ModLoader's `IgnoreFiles` on the next run.
+/// written into the config of the game's priority loader on the next run.
 pub(crate) fn apply_compat_fixes(
     game_root: &Path,
     profile_name: &str,
@@ -38,11 +35,12 @@ pub(crate) fn apply_compat_fixes(
             {
                 continue;
             };
+            let highest = crate::planning::LoaderRules::of_game(game_root).scale().limit;
             let state = state_directory(game_root);
             let mut overrides = read_modloader_overrides(&state, profile_name);
             for (folder, _) in folders_named_by(&priorities, above)
             {
-                super::super::super::modloader_priority::set_folder_priority(&mut overrides, &folder, Some(MAX_MODLOADER_PRIORITY));
+                super::super::super::modloader_priority::set_folder_priority(&mut overrides, &folder, Some(highest));
             }
             for (folder, _) in folders_named_by(&priorities, below)
             {

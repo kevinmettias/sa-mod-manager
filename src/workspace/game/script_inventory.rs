@@ -1,6 +1,6 @@
-//! Package-plugin facade for the CLEO script inventory.
+//! The inventory of a game's scripts, as the plugin of its script runtime reads it.
 
-use super::cleo_runtime::{CleoLayout, cleo_layout, invoke_cleo_plugin, slash_path};
+use super::script_runtime::{ScriptRuntimeLayout, script_runtime_layout, invoke_script_runtime_plugin, slash_path};
 use super::{AppError, Path};
 use std::collections::BTreeSet;
 
@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 pub(crate) const SAMPLE_SRTTR_FILE: [u8; 7] = [0xFF, 0x7F, 0xFE, 0x00, 0x00, 0x01, 0x02];
 
 /// For each packaged bundled plugin, whether a matching module is installed.
-/// Keyed on the lowercased file stem (`SA.Audio.cleo` → `sa.audio`).
+/// Keyed on the lowercased file stem.
 pub(crate) fn bundled_plugin_status<'a>(
     installed_stems: &BTreeSet<String>,
     bundled: &'a [String],
@@ -26,9 +26,9 @@ pub(crate) fn bundled_plugin_status<'a>(
 }
 
 /// The runtime label the package declares for a script's extension.
-pub(crate) fn cleo_script_version<'a>(
+pub(crate) fn script_version_label<'a>(
     path: &Path,
-    layout: Option<&'a CleoLayout>,
+    layout: Option<&'a ScriptRuntimeLayout>,
 ) -> Option<&'a str>
 {
     let layout = layout?;
@@ -50,14 +50,15 @@ fn file_check(path: &Path, action: &str) -> bool
         "root": slash_path(root),
         "path": slash_path(path),
     });
-    return invoke_cleo_plugin(root, action, None, payload)
+    return invoke_script_runtime_plugin(root, action, None, payload)
         .ok()
         .and_then(|response| response.get("result").and_then(serde_json::Value::as_bool))
         .unwrap_or(false);
 }
 
-pub(crate) fn is_cleo_module(path: &Path) -> bool
+pub(crate) fn is_script_module(path: &Path) -> bool
 {
+    // domain-vocabulary: allow: the plugin operation's action name
     return file_check(path, "is_cleo_module");
 }
 
@@ -68,8 +69,8 @@ pub(crate) fn is_pe_image(path: &Path) -> bool
 
 pub(super) fn print_game_script_inventory(game_root: &Path) -> Result<(), AppError>
 {
-    let layout = cleo_layout(game_root);
-    let response = invoke_cleo_plugin(
+    let layout = script_runtime_layout(game_root);
+    let response = invoke_script_runtime_plugin(
         game_root,
         "script_inventory",
         layout.as_ref(),

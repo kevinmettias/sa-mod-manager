@@ -8,6 +8,7 @@ mod encode;
 mod jooat;
 mod progress;
 mod pso;
+mod title;
 mod world_map;
 
 use std::fmt;

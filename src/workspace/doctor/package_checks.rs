@@ -1,10 +1,41 @@
 //! What a package declares as data: the checks and log phrases of its
-//! `diagnostics.toml`, and the runtimes of its `infrastructure.toml`.
+//! `diagnostics.toml`, and the runtimes of its `infrastructure.toml`. Before
+//! that, the packages that did not load and a folder none of them recognizes.
 
 use super::{Finding, FindingDraft, Path, Severity, fs, imported_provider_hint};
 use crate::capabilities::package_store::DiagnosticsSpec;
 use crate::workspace::infrastructure::InfrastructureItem;
+use crate::workspace::package_problems::collect_package_problems;
 use crate::workspace::{infrastructure_provider_files, inspect_infrastructure};
+
+/// Report every package that did not load, and the game folder when no loaded
+/// package recognizes it. A package that did not load is a problem of this game
+/// only when the game has no other: one it depends on would have taken it along.
+pub(super) fn collect_package_problem_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let severity = if crate::game::game_root_is_recognized(game_root)
+    {
+        Severity::Info
+    }
+    else
+    {
+        Severity::Warning
+    };
+    for problem in collect_package_problems(&[game_root.to_path_buf()])
+    {
+        let kind = problem.kind.as_str();
+        let id = match &problem.package
+        {
+            Some(package) => format!("packages.{kind}.{package}"),
+            None => format!("packages.{kind}"),
+        };
+        FindingDraft::new("package", &id, severity, &problem.title)
+            .detail(problem.detail)
+            .evidence(problem.folder.iter().map(|folder| return format!("path: {}", folder.display())).collect())
+            .fix(problem.remedy)
+            .push(findings);
+    }
+}
 
 /// Report every declared check and every declared log phrase that matches.
 pub(super) fn collect_declared_findings(

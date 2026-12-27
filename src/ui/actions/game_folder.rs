@@ -1,7 +1,7 @@
 //! Choosing, initializing and registering the game install folder.
 
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{load_instances, mark_instance_used, init_state, discover_install_at, register_external_installs, register_installs, unregister_instance};
+use super::{load_instances, mark_instance_used, init_state, discover_install_at, register_installs, unregister_instance};
 
 impl SanAndreasModUi
 {
@@ -54,31 +54,22 @@ impl SanAndreasModUi
             self.record_error(err);
             return;
         }
-        let registered = if let Some(install) = context.install.as_ref()
-        {
-            register_installs(std::slice::from_ref(install))
-                .map(|path| (install.display_name.clone(), path))
-        }
-        else if let Some(external) = context.external_install()
-        {
-            register_external_installs(std::slice::from_ref(&external))
-                .map(|path| (external.display_name, path))
-        }
-        else
+        let Some(install) = context.install.as_ref() else
         {
             self.status = "no supported game install at the selected folder".to_string();
             return;
         };
-        match registered
+        match register_installs(std::slice::from_ref(install))
         {
-            Ok((display_name, Some(path))) => {
+            Ok(Some(path)) => {
                 self.last_error = None;
                 self.status = format!(
-                    "registered {display_name} in {}",
+                    "registered {} in {}",
+                    install.display_name,
                     path.display()
                 );
             }
-            Ok((_, None)) => {
+            Ok(None) => {
                 self.status =
                     "install registry unavailable (no manager config directory)".to_string();
             }

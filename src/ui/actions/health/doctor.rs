@@ -113,25 +113,21 @@ impl SanAndreasModUi
 impl SanAndreasModUi
 {
 
-    /// Apply the same safe fixes as `doctor --fix`: prune stale managed
-    /// ModLoader profiles (journaled) and apply catalog fixes (IgnoreFiles and
-    /// priority constraints) to the active profile. Never deletes mod files.
+    /// Apply the same safe fixes as `doctor --fix`: prune the program's stale
+    /// profiles from the loader's config (journaled) and apply the catalog's
+    /// fixes to the active profile. Never deletes mod files.
     pub(in crate::ui) fn apply_doctor_fixes(&mut self)
     {
         let game_root = self.game_root();
-        // These fixes are SA-specific (ModLoader profiles, IgnoreFiles,
-        // per-folder priorities); other adapters use different mechanics.
-        let context = crate::game::GameContext::resolve(&game_root);
-        let sa_install = context.has_modloader_runtime();
-        if !sa_install
+        if !crate::workspace::offers_safe_fixes(&game_root)
         {
-            self.status = "no game-specific safe fixes apply to this install".to_string();
+            self.status = "no safe fixes are declared for this game".to_string();
             return;
         }
         let loader_label = crate::workspace::loader_label(&game_root);
         let profile = read_active_profile(&game_root);
         // The same locked steps as `doctor --fix`: the lock is held from before
-        // modloader.ini is read through the profile edits.
+        // the loader's config is read through the profile edits.
         let result = acquire_run_lock(&game_root).and_then(|run_lock| {
             let fixes = apply_safe_doctor_fixes(&game_root, &profile, &run_lock)?;
             let mut notes = Vec::new();

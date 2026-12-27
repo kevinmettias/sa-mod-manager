@@ -5,7 +5,7 @@ use super::super::{LoadedPackage, platform_packages};
 use super::*;
 use crate::prelude::FixtureValue;
 use crate::test_support::{AddedPackages, StubGame, remove_fixture_tree, test_fixture_root};
-use crate::workspace::{cleo_layout, modloader_layout};
+use crate::workspace::{script_runtime_layout, modloader_layout};
 
 /// The two runtimes as packages declared them before the field existed.
 const BY_KIND: &str = r#"
@@ -71,7 +71,7 @@ fn a_runtime_without_the_field_keeps_what_its_kind_gave()
     let layout = modloader_layout(&root).fixture("the loader's folder order is managed");
     assert_eq!(layout.name, "Folder loader");
     assert_eq!(layout.config_file, Some(root.join("loader").join("loader.ini")));
-    assert!(cleo_layout(&root).is_some(), "the scripts are inventoried");
+    assert!(script_runtime_layout(&root).is_some(), "the scripts are inventoried");
     drop(loaded);
     remove_fixture_tree(&fixture);
 }

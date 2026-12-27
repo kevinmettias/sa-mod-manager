@@ -145,7 +145,7 @@ path = "collectibles.cds_found"
 at = 0x1D8
 type = "u32"
 category = "collectible"
-description = "CDs found; the length of collectibles.cds."
+description = "CDs found; how many places of collectibles.cds are used."
 confidence = "verified"
 source = "docs/formats/saints-row-2-save.md, Progress"
 
@@ -315,9 +315,10 @@ path = "player.nearest_crib"
 at = 0x94
 type = "i32"
 category = "player"
-description = "Index of the nearest crib, also file-name field 6."
+description = "The crib a loaded game starts at; saving writes the nearest one. 0 Penthouse Loft, 1 Downtown Loft, 2 Prison Lighthouse, 3 Saints Row Mega Condo, 4 Red Light Loft, 5 University Loft, 6 Hotel Penthouse, 7 Saints Hideout, 8 University Dock, 9 Suburbs Dock, 10 Airport Hangar; from Gentlemen of the Row 11 Aisha's House, 12 Ultor Yacht, 13 Phillips Building. Pick one that is not locked."
 confidence = "verified"
-source = "docs/formats/saints-row-2-save.md, Clock and play time"
+source = "docs/formats/saints-row-2-save.md, Where the player is"
+edit = { min = 0, max = 13 }
 
 [[format.field]]
 path = "player.respect_earned"
@@ -582,9 +583,9 @@ source = "docs/formats/saints-row-2-save.md, Garage"
 [[format.array]]
 path = "collectibles.cds"
 at = 0x1DC
-count = { field = "collectibles.cds_found" }
+count = 50
 stride = 4
-element = { type = "u32", category = "collectible", description = "Name hash of a collected CD, in the order they were picked up.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" }
+element = { type = "u32", category = "collectible", description = "Name hash of a collected CD, in the order they were picked up; 0 after the last one.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" }
 
 [[format.array]]
 path = "territories.hoods"

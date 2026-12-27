@@ -5,8 +5,9 @@ use super::{variant_family_key, file_name, TargetKind, Path, PlanBuildContext, i
 pub(super) fn is_options_payload_variants(option_groups: &[String], source: &str) -> bool
 {
     return option_paths_under(option_groups, source).iter().any(|option| {
+        // A game's own words only name ways to install, which are not asked for here.
         matches!(
-            variant_family_key(file_name(option)).as_deref(),
+            variant_family_key(file_name(option), &[]).as_deref(),
             Some("version" | "resolution" | "quality")
         )
     });

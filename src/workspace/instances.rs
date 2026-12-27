@@ -82,27 +82,6 @@ pub(crate) fn register_installs(installs: &[GameInstall]) -> Result<Option<PathB
     return register_instances(records);
 }
 
-/// Merge discovered external-package installs into the registry by open game
-/// id (matched by stable id), stamping the discovery time.
-pub(crate) fn register_external_installs(
-    installs: &[crate::game::ExternalInstall],
-) -> Result<Option<PathBuf>, AppError>
-{
-    let now = unix_now();
-    let records: Vec<GameInstance> = installs
-        .iter()
-        .map(|install| GameInstance {
-            id: safe_name(&format!("{}-{}", install.game, install.root.display())),
-            adapter: install.game.as_str().to_string(),
-            root: install.root.display().to_string(),
-            display_name: install.display_name.clone(),
-            variants: install.variants.iter().map(|variant| variant.id.clone()).collect(),
-            last_seen_unix: now,
-        })
-        .collect();
-    return register_instances(records);
-}
-
 fn register_instances(records: Vec<GameInstance>) -> Result<Option<PathBuf>, AppError>
 {
     let Some(path) = instance_registry_path() else

@@ -1,0 +1,46 @@
+# Special K as a wrapper this game loads by itself, instead of the injector that
+# reaches every program (`sk local install`).
+[local]
+payload = "SpecialK32.dll"
+proxy = "d3d9.dll"
+config = "d3d9.ini"
+# Tuned for this game: hooks for Direct3D 9 alone, no texture caches, and Steam
+# left as it is.
+settings = '''
+[Compatibility.General]
+AsyncInit=false
+RehookLoadLibrary=false
+
+[SpecialK.System]
+Silent=false
+UseCrashHandler=true
+EnableCrashSuppression=false
+
+[API.Hook]
+ddraw=false
+d3d8=false
+d3d9=true
+d3d9ex=false
+d3d11=false
+d3d12=false
+
+[Textures.D3D11]
+Cache=false
+
+[D3D11.Hooks]
+EnableGlobalCache=false
+EnableLocalCache=false
+
+[DXGI.Hooks]
+EnableGlobalCache=false
+EnableLocalCache=false
+
+[Steam.System]
+AutoInjectSteamAPI=false
+ForceLoadSteamAPI=false
+PreLoadSteamClient=false
+PreLoadSteamOverlay=false
+
+[Steam.Log]
+Silent=true
+'''

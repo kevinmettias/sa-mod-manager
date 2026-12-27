@@ -77,6 +77,14 @@ pub(crate) fn extract_archive_to_directory(package: &Path, target: &Path) -> Res
     return strip_os_metadata(target);
 }
 
+/// Unpack an archive whose files are used as they are: an archive inside it
+/// stays one. The path checks and size limits are those of every extraction.
+pub(crate) fn unpack_archive_as_shipped(package: &Path, target: &Path) -> Result<(), AppError>
+{
+    extract_archive_raw(package, target, &mut ExtractBudget::new())?;
+    return strip_os_metadata(target);
+}
+
 fn extract_archive_raw(
     package: &Path,
     target: &Path,

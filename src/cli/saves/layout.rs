@@ -1,7 +1,7 @@
 //! `saves layout` and the package save-layout routing shared by the saves commands.
 
 use crate::adapter_codecs::CodecSet;
-use crate::capabilities::progress::{ItemFields, count_changes, items_label, load_progress_of};
+use crate::capabilities::progress::{ItemFields, ProgressLayout, items_label, load_progress_of};
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Endian};
 use crate::capabilities::save_layout::{SaveFormat, SaveLayout, parse_save_layout, unique_package_layout};
 use crate::capabilities::package_store::PackageSet;
@@ -71,28 +71,24 @@ impl SaveRoute
     /// Which fields of an interpreted save hold which checklist items.
     pub(crate) fn item_fields(&self, annotated: &AnnotatedLayout) -> Result<ItemFields, AppError>
     {
-        let progress = load_progress_of(annotated, &self.codecs, &self.codec_root)?;
+        let progress = load_progress_of(annotated, &self.codec_root)?;
         return Ok(progress.map_or_else(ItemFields::default, |progress| return ItemFields::read(&progress, annotated)));
     }
 
-    /// How far the save's own totals of done items have to move with an edit,
-    /// by the field of each. `edited` is what [`Self::decode_bytes`] returned,
-    /// with the edits in it.
-    pub(crate) fn count_changes(
-        &self,
-        before: &AnnotatedLayout,
-        edited: &[u8],
-    ) -> Result<BTreeMap<String, i64>, AppError>
+    /// The checklist of the route's package as it applies to a save that was
+    /// read with it.
+    pub(crate) fn progress_of(&self, annotated: &AnnotatedLayout) -> Result<Option<ProgressLayout>, AppError>
     {
-        let Some(progress) = load_progress_of(before, &self.codecs, &self.codec_root)? else
-        {
-            return Ok(BTreeMap::new());
-        };
-        let after = self
+        return load_progress_of(annotated, &self.codec_root);
+    }
+
+    /// Interpret bytes that [`Self::decode_bytes`] returned.
+    pub(crate) fn interpret_decoded(&self, bytes: &[u8]) -> Result<AnnotatedLayout, AppError>
+    {
+        return self
             .save_format()?
-            .interpret(edited)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)))?;
-        return Ok(count_changes(&progress, before, &after));
+            .interpret(bytes)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)));
     }
 
     /// Decode a save body for viewing through the route's codec, if any.
@@ -152,7 +148,7 @@ fn route_from_layout_matching(
         layout,
         format_id,
         package,
-        codecs: CodecSet::new(),
+        codecs: CodecSet::default(),
         codec_root: PathBuf::new(),
     });
 }
@@ -222,16 +218,7 @@ fn route_from_loaded_packages(
         return Ok(None);
     };
     route.codec_root = codec_root_for_saves(game);
-    let catalogs = crate::capabilities::PackageCatalogs::from_packages(packages);
-    route.codecs = CodecSet::from_catalogs(&catalogs);
-    if let Some(resolved) = packages.resolved(&record.id)
-        && let Some(spec) = &resolved.codecs
-    {
-        for external in &spec.codecs
-        {
-            route.codecs.declare_external(external);
-        }
-    }
+    route.codecs = packages.codecs_of(&record.id);
     return Ok(Some(route));
 }
 

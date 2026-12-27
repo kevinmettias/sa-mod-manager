@@ -11,6 +11,8 @@ mod content_view;
 mod managed_launch;
 mod save_panel;
 mod save_editor;
+mod save_marks;
+mod save_since;
 mod save_source;
 mod panel_load;
 mod completion_panel;
@@ -41,12 +43,14 @@ pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
 pub(super) use self::save_editor::{RawTreeLine, SaveEditorState, SaveEditorLoaded, SaveEditorPackage, SaveEditorRow, SaveEditorTab};
-pub(super) use self::completion_panel::{Checklist, ChecklistFilter, CompletionPanelState};
+pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
+pub(super) use self::save_marks::Wish;
+pub(super) use self::save_since::{ChangedItem, SincePanelState};
 pub(super) use self::map_panel::{MapPanelState, MapReading, ShownMap};
 #[cfg(test)]
 pub(super) use self::map_panel::tests::sample_map;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
-pub(super) use self::save_source::{SaveLabel, SaveSource};
+pub(super) use self::save_source::{SaveLabel, SavePlace, SaveSource};
 pub(crate) use self::window_capture::{CaptureRequest, run_ui_capture};
 pub(super) use self::save_watch::SaveWatchState;
 pub(super) use self::profile_panel::ProfilePanelState;
@@ -284,7 +288,7 @@ pub(super) struct SanAndreasModUi
     /// CLEO health for the installed game folder (blacklisted plugins, FXT key
     /// conflicts, per-script missing-plugin/capability issues), read alongside a
     /// content scan. `None` until scanned.
-    pub(super) cleo_diagnostics: Option<CleoDiagnostics>,
+    pub(super) script_diagnostics: Option<ScriptDiagnostics>,
     /// The latest on-demand doctor report. `None` until the Health tab asks for
     /// one; refreshed explicitly so no disk work happens per frame.
     pub(super) doctor: Option<DoctorReport>,

@@ -4,7 +4,10 @@
 //! checks for no updates.
 
 use eframe::egui;
-use super::{AppError, ChecklistFilter, Duration, Instant, Path, PathBuf, SanAndreasModUi, SaveEditorTab, UiPreferences, UiTab};
+use super::{
+    AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, Path, PathBuf, SanAndreasModUi, SaveEditorTab,
+    UiPreferences, UiTab, Wish,
+};
 use super::resolve_initial_game_root;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -141,13 +144,34 @@ fn apply_view(
                 _ => ChecklistFilter::ToDo,
             };
         }
-        "editor" => ui.open_save_editor_for(value),
+        "group" =>
+        {
+            (ui.completion.grouping, ui.map_panel.nearest_first) = match value
+            {
+                "district" => (ChecklistGrouping::Area, false),
+                "nearest" => (ChecklistGrouping::Nearest, true),
+                _ => (ChecklistGrouping::Category, false),
+            };
+        }
+        // Ticked and not written: a picture changes no save.
+        "tick" | "untick" =>
+        {
+            let (category, item) = category_and_item(key, value)?;
+            let save = ui.save_source.newest(&ui.game_root()).read().map_err(AppError::Usage)?;
+            let wish = Wish { done: key == "tick", is_done: key != "tick" };
+            ui.completion.save_marks.want(&save.label, category, item, wish);
+        }
+        "editor" => match (value, ui.save_source.newest(&ui.game_root()).read())
+        {
+            // The save the profile goes on from, wherever it lies.
+            ("newest", Ok(save)) => ui.open_save_editor_for(&save.label.place, &save.label.path),
+            ("newest", Err(message)) => return Err(AppError::Usage(message)),
+            _ => ui.open_save_editor_for(&PathBuf::from(value).into(), Path::new(value)),
+        },
         "editor-search" => ui.save_editor.search = value.to_string(),
         "editor-item" =>
         {
-            let (category, item) = value
-                .split_once(':')
-                .ok_or_else(|| return AppError::Usage("view setting `editor-item` needs category:item".to_string()))?;
+            let (category, item) = category_and_item(key, value)?;
             ui.show_item_in_editor(category, item);
         }
         "editor-raw" => ui.save_editor.tab = SaveEditorTab::Raw,
@@ -156,6 +180,13 @@ fn apply_view(
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
     }
     return Ok(());
+}
+
+fn category_and_item<'v>(key: &str, value: &'v str) -> Result<(&'v str, &'v str), AppError>
+{
+    return value
+        .split_once(':')
+        .ok_or_else(|| return AppError::Usage(format!("view setting `{key}` needs category:item, not `{value}`")));
 }
 
 fn view_number(key: &str, value: &str) -> Result<f32, AppError>

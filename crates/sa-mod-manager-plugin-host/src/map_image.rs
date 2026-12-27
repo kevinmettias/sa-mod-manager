@@ -7,7 +7,8 @@
 //! small images.
 
 use crate::limits::{MAX_IMAGE_BYTES, megabytes};
-use crate::{MapImage, decode_hex};
+use crate::codec::MapImage;
+use sa_mod_manager_plugin_contract::decode_hex;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

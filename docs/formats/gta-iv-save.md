@@ -105,6 +105,31 @@ Sources:
   pigeons at index 177 is inferred from one of them.* *Source: `initial.sco`;
   SGTA400, 404 and 412 saves 2026-12-23.*
 
+- **How the game loads the pickups.** It reads the total at anchor + 4, then all 650
+  records, and copies each of the first *total* records into the place its pool index
+  names. It does not check the index, so a record inside the total must keep a valid
+  one: -1 there would be written outside the table. A place is free when the type byte
+  (record + 0x48) is 0; the game writes only the others when it saves. The `u32` at
+  record + 8 is the address of an object that stood there when the game was saved, and
+  0 for most. *Confidence: verified.* *Source: the pickup code in `GTAIV.exe`; the
+  type is 3 for all 399 pigeons in SGTA404 and SGTA412, and 2 of them have an address.*
+- **Seagulls** are told apart the same way. A pickup's index is the order the scripts
+  create it in, in all three games: this holds for all 417 pickups that the scripts
+  create in SGTA404 and for the 217 and 216 others in the episodes. The fifty gulls of
+  The Lost and Damned come at index 217 to 266 and are object 431, those of The Ballad of
+  Gay Tony at 216 to 265 and are object 1396. *Confidence: inferred.* The order is
+  verified, but every save at hand has all gulls shot, so no living one was seen. The
+  object numbers follow from the order of the games' object lists, which gives the known
+  numbers of the weapons and the parachute. The count of shot gulls (statistics 143 and
+  211) rejects a wrong reading. *Source: `initial.sco` of the episodes; `*.ide`;
+  SGTA401, 402, 403 and 414 saves.*
+- A shot bird raises statistic 361 in the base game, 143 in The Lost and Damned and 211 in
+  The Ballad of Gay Tony. A stunt jump that lands sets the record's `completed` byte and
+  raises both statistic 270 and the count at anchor + 5; the first try sets `found` and
+  raises statistic 269. *Confidence: verified.* *Source: `GTAIV.exe`.* In the episodes the
+  statistics do not follow: SGTA401 and 402 have 50 jumps in block 15 and 0 in
+  statistic 270.
+
 ## Completion statistics (block 13, base game)
 
 - Statistic 0 is the game's own completion percentage, a float from 0 to 100:
@@ -162,14 +187,33 @@ saves 2026-12-26.*
 - The second word of a service, friend or character is its number in the game's
   contact list. The scripts for Exotic Exports pass 22 and those for the
   assassinations 19, which is how the two were told apart.
-- A single win does not always finish a minigame: SGTA404 has one bowling win and
-  its bowling entry is 0. What the game asks for there is not known.
+- A bowling win counts only after a full game. `tenpinbowl.sco` raises the statistic
+  for a half game too, so SGTA404 has one win and its bowling entry is 0.
 - The third word is a handle to a protected variable. Protected values are in a
-  table after the globals, at anchor + 280304 + handle. Handles 132 to 152 are the
-  activity masks of the three friends, required and done in turn. The bits are 4
+  table after the globals, at anchor + 280304 + handle. A handle can differ between
+  playthroughs, so it has to be read from its global: the counter of the vigilante
+  missions has handle 248 in SGTA400 and 236 in SGTA404 and 412. Globals 64832 to
+  64837 hold the handles of the activity masks of the three friends, required and done
+  in turn (132 to 152 in all three saves). The bits are 4
   boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12
   shows and 13 strip club. The required mask is 0 until the friendship starts, then
   14784 for Little Jacob, 13232 for Brucie and 14560 for Packie.
+- **When an entry is counted.** The script that finishes something sets its flag and
+  adds the entry's weight to "done" of its category, and only if the flag was 0. Then it
+  works out statistic 0 from the categories again, and `main.sco` does that once more
+  when a save is loaded (*inferred* from the call it waits for). What is counted where:
+
+  | Entry | When it is counted | Kept besides |
+  |---|---|---|
+  | Minigame | with the first win | |
+  | Friend | with the last activity; the friend scripts do nothing for one whose bit is set | |
+  | Random character | with the last meeting | the record below |
+  | Vigilante | when the counter becomes exactly 20 | protected counter, handle in global 8195, equal to statistic 359 |
+  | Most wanted | at a kill, once the counter is 30 | protected counter, handle in global 8211, equal to statistic 360 |
+  | Stunt jumps | by `main.sco` within five seconds, once statistic 270 is 50 | global 9191, 1 once counted |
+  | Pigeons | by `main.sco` within five seconds, once statistic 361 is 200, with the reward | global 64894, 1 once counted |
+
+  *Source: the scripts named; the values in SGTA400, 404 and 412 agree.*
 - **Series in a drawn order.** Four series are drawn anew for each playthrough. Each
   keeps two arrays by place in that order: whether the place is done, and which job
   has that place. So job *k* is done when the place that holds *k* is done. In each
@@ -224,8 +268,8 @@ records of 28 words. *Confidence: verified. Source: SGTA400 to 404, 412 and 414 
 
 The two episodes keep the same tables at other places. *Confidence: verified for the
 totals, the weights and the sum, on SGTA401, 402, 403 and 414, all at 100%. As every
-entry is done in them, the order inside a table is **inferred** from the scripts, and
-that a 0 means missing from the base game.*
+entry is done in them, that a 0 means missing is **inferred** from the base game. The
+order inside a table is the one the scripts name.*
 
 | Category | The Lost and Damned | The Ballad of Gay Tony |
 |---|---|---|
@@ -256,6 +300,24 @@ that a 0 means missing from the base game.*
   The Lost and Damned holds the required and the done mask in protected variables, at
   anchor + 177200 + handle, with handles 116 and 120. The Ballad of Gay Tony holds them
   in the plain globals 43063 and 43064.
+- What the episodes keep about their own series. *Confidence: verified.* *Source: the
+  scripts named; SGTA401, 402, 403 and 414.* The numbers are globals of the episode:
+
+  | Series | Script | Kept | Counted |
+  |---|---|---|---|
+  | Gang wars | `gangwar1.sco`, `gangwar2.sco` | number won 39219 | when it is exactly 25 |
+  | Bike races | `roadrash.sco` | one bit for each race 10457, races won 39118 | when all twelve bits are set |
+  | Club management | `tonym1.sco` to `tonym8.sco` | shifts done 43674, 1 after the first 43675 | from the eighth on |
+  | Drug wars | `drugwars*.sco` | number won 42919 | from the 25th on |
+  | Triathlons | `racesp.sco` | one word for each: BOABO 42997, Alderney City 42998, Charge Island 42999; counted 43636 | when all three are 1 |
+  | Base jumps | `basejumping.sco` | one word for each of fifteen, from 42976; target jumps 43629, vehicle jumps 43630, helicopter jumps 43631; counted 42974 | when each kind has five |
+
+  The bit of a bike race and the word of a base jump are the race's and the jump's number
+  in the list the launcher script holds, which also gives the place on the map. Statistic
+  207 counts repeated base jumps too.
+- The score of a mission of The Ballad of Gay Tony is kept a second time, in 26 words from
+  global 43464, 0 before there is one. `main.sco` fills the statistics from them after a
+  mission. *Verified:* the 26 pairs agree in SGTA402, 403 and 414.
 - The 50 unique stunt jumps of block 15 exist in the episodes too, with their own
   flags: all 50 are done in SGTA401 and SGTA402 and none in SGTA403 and SGTA414. The
   episodes do not count them.
@@ -277,16 +339,42 @@ the word at 0x1c is the next meeting (99 when none is left), and the word at 0x2
 once the character was met. The met ones equal statistic 286 in all three saves.
 *Confidence: verified.* *Source: `main.sco`; SGTA400, 404 and 412 saves 2026-12-26.*
 
+The other words are the next meeting: 1 while it waits (0x4), its day, month, hour and
+minute (0x8 to 0x14, -1 without one), and 1 once it is due (0x18). The script of a last
+meeting writes 0, four times -1, 0 and 99 there, and the thirteen finished characters of
+SGTA400 hold just that. Global 34180 counts the met ones again, for the achievement.
+The episodes keep a record of 80 bytes for each of three characters, with the same first
+nine words: from global 27893 in The Lost and Damned (Brian, Dave, Malc) and from global
+30258 in The Ballad of Gay Tony (Arnaud, Daisie, Margot). The word at 0x24 is 1 while
+the character is on the map; `main.sco` takes the blip away once none is due. *Confidence:
+verified.* *Source: `dave.sco`, `arnaud2.sco`, `main.sco`; SGTA401, 402, 403 and 414.*
+
+### Friends' respect and liking
+
+Every contact has a record in the scripts: 84 words from global 10982 in the base game,
+228 from global 12307 in The Lost and Damned and 229 from global 12383 in The Ballad of Gay
+Tony. Word 2 is 1 while the contact is a friend who can be called. Words 11 and 12 (12
+and 13 in The Ballad of Gay Tony) are respect and liking, whole numbers from 0 to 100, and
+the four words after hold what was shown last. When they differ, `main.sco` copies the
+value into the friend's statistic, which is what the game shows. The friends are contacts
+0 Roman, 3 Little Jacob, 7 Dwayne, 8 Brucie and 13 Packie; 6 Terry and 7 Clay (1 is Jim);
+3 Armando and 7 Henrique. *Confidence: verified:* record and statistic agree for every friend
+in SGTA400, 404, 412, 401, 403 and 414. In SGTA402 the statistics say 100 and the records 45
+to 68. *Source: `main.sco`.* Whether a changed
+number also brings the friend's special ability or a new activity was not tried.
+
 ## Values that can be edited
 
-An edit is offered only where the save holds the value once, the game reads it when it
-loads, and no other value has to change with it. These have `edit` in the layout:
+An edit is offered only where the save holds the value once, or where every other place
+that has to change with it is known, and the game reads it when it loads. These have
+`edit` in the layout:
 
 | Value | Place | Limits |
 |---|---|---|
 | Money, shown money, health, armor and their highest values | block 1 | as in the layout |
 | Rounds for each weapon the player holds | block 1 anchor + 0x98, ten `u16`, one per slot | 1 to the most the game lets the player carry |
 | Hour of the day | block 0 anchor + 0x34 | 0 to 23 |
+| Respect and liking of a friend | the friend's record, see above | 0 to 100, the script's own limits |
 
 - **Weapons:** the ten `u32` at block 1 anchor + 0x70 hold the weapon in each slot:
   unarmed, melee, handgun, shotgun, SMG, rifle, sniper, heavy, thrown and special. The
@@ -311,10 +399,46 @@ These stay read-only, with the reason:
 | Weather | three linked values; which pairs are allowed is not proven |
 | Highest wanted level | stored four times, each with a level of chaos that goes with it |
 | Which weapon a slot holds | a number from another slot, or of an episode's weapon in the base game, has no known effect |
-| Position | stored twice, and the game goes on at the safehouse |
+| Position | stored twice, and the game goes on at the safehouse; it is shown on the map |
 | Never tired, fast reload, fireproof, free health care | 0 in every save; the effect of another value is not seen |
-| Friends' liking and respect | their place in the scripts' data is not proven |
-| Clothes, statistics, progress | kept again in other blocks or in the scripts' data |
+| Clothes, statistics | kept again in other blocks or in the scripts' data |
+
+### Checklist items that can be marked
+
+The checklist marks an item in the save where every value the game writes with it is
+known. `mark` in `progress.toml` holds them; the values that go with an item are the ones
+in the sections above.
+
+| Category | What is written with an item | Not done again |
+|---|---|---|
+| Unique stunt jumps, all three games | the record, the count in block 15; in the base game also statistic 270 and, with the last one, the entry | yes |
+| Pigeons and seagulls | the record becomes a free place, the statistic follows; the game counts the entry and gives the reward | no, the game reuses the place |
+| Most wanted, vigilante | the record or the count, the protected counter; the entry with the last one | yes |
+| Minigames, all three games | the entry | yes |
+| Activities with friends, all three games | the bit; the friend's entry with the last one | yes |
+| Random characters, all three games | the character's record becomes that of a finished one, the entry | no, the meetings that were left are not known |
+| Random characters met | the word, statistic 286 and global 34180 | yes |
+| Gang wars, drug wars, club management | both counters; the entry with the last one | yes |
+| Bike races, triathlons, base jumps | the bit or the word, their counters; the entry with the last one | yes |
+| Mission scores of The Ballad of Gay Tony | score and statistic | yes, as never scored |
+
+- The game's own percentage (statistics 0, 133 and 187) moves by the share of the entry.
+- A random character who is marked before the story brings them up is still brought up
+  by the story. The game then lets the meetings happen and does not count them again.
+- Statistic 269 (stunt jumps found) and the races won (210) are left as they are, and so is
+  global 34180 when a random character is marked as finished: nothing is counted by them
+  but an achievement.
+
+These stay read-only, with the reason:
+
+| Category | Why |
+|---|---|
+| Story missions | what the story offers next is in the scripts' data of each contact |
+| Brucie's races | drawn in an order per borough; three protected counters (globals 64679 to 64681) say how far it is |
+| Exotic Exports | the save says how many, not which |
+| Assassinations, drug deliveries, bike thefts, dirty laundry | a job script that is saved while it runs holds the job it is at and finishes the series itself (`bell3p.sco`, `jacob3p.sco`, `jim3p.sco`, `stubbs3p.sco`) |
+| Car thefts | `car_theft_texts.sco`, saved while it runs, counts the cars in a variable of its own |
+| Special abilities | the friend's entry in the phone holds the ability too |
 
 ## Save selection at startup and in-game recency
 
@@ -333,6 +457,33 @@ These stay read-only, with the reason:
   as a player-facing "newest save" rule; they break a tie between save files
   that already share the newest modification time, or order a legacy
   manifest that recorded none.
+
+## Where the player saved
+
+`player.coords` (block 1 anchor + 4, three floats) is where the player stood when the game
+was saved. It equals the second copy at anchor + 84 in all seven saves, the saved camera
+stands a few metres away, SGTA404 is at the first safehouse, and SGTA412, an autosave, is
+somewhere else. After loading, the game goes on at the safehouse. *Confidence: verified.*
+
+## Areas
+
+`common/data/info.zon` lists the neighbourhoods as boxes: name, type, two opposite
+corners, level and the label of their text. The texts are in the table `MAIN` of
+`common/text/american.gxt`; a file under `update/` takes the place of either. *Confidence:
+verified on the Complete Edition install, 2026-12-26.*
+
+- There are 263 boxes with 74 names, and every label has a text. A neighbourhood is up to
+  a few dozen boxes, so an outline is one box and a name repeats.
+- A box that is wholly under sea level is a tunnel under a river. It would hide what is
+  over it on a map, so it is left out. With that rule the smallest box seen from above
+  names the same neighbourhood as the smallest box in space for all but 10 of 1171
+  pickups and stunt jumps; those 10 are at bridges and tunnels. 16 lie in no box.
+- The Lost and Damned has a zone file of its own that moves one border a little; The
+  Ballad of Gay Tony has none. The map uses the base game's file for all three.
+- `map.zon` has boxes for the boroughs, but its labels have no text, so the boroughs are
+  not named.
+- `american.gxt` is a GXT file of version 4: tables by name, each with the hash of a label
+  (one-at-a-time, in lower case) and the place of its text in UTF-16.
 
 ## Map image, world bounds and marker positions (M24)
 
@@ -495,7 +646,7 @@ its own `script.img`; the cipher and its key are the base game's.
 | Mission scores | The Ballad of Gay Tony | the mission's place, except the second part of "Blog This!", which starts by phone |
 | Club shifts | The Ballad of Gay Tony (`clubsecurity.sco`) | the door of the club |
 | Drug wars | The Ballad of Gay Tony (`drugwarscontrol.sco`) | the ten places where a war breaks out |
-| Triathlon | The Ballad of Gay Tony | the first of the three starts |
+| 3 triathlons | The Ballad of Gay Tony | the start of each |
 | 15 base jumps | The Ballad of Gay Tony (`basejumplauncher.sco`) | where each jump starts |
 
 The 25 gang wars and the 25 drug wars are only counted: the save does not say where one

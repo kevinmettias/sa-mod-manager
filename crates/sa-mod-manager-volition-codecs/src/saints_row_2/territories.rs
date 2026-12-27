@@ -1,92 +1,39 @@
-//! Where the territories are: the city file has the border of every hood.
+//! Where the territories are: in the middle of the borders of their hoods.
 
 use crate::prelude::*;
 use super::cts::Navpoint;
+use super::hood_parts::{HoodPart, crossings, hood_parts, is_inside};
 
 pub const TERRITORY_CODEC: &str = "saints-row-2.territory-positions";
-/// The file with the borders.
-pub const CITY_FILE: &str = "sr2_city.city_pc";
-/// The table that names the hoods.
-pub const HOOD_TABLE: &str = "neighborhoods.xtbl";
-
-/// More corners than any border of the game has, fewer than would be read from
-/// bytes that are no border.
-const MOST_CORNERS: usize = 2000;
-/// A place farther out than this, in metres, is not in the city.
-const CITY_REACH: f32 = 10_000.0;
-const CORNER_SIZE: usize = 12;
-
 /// The middle of every hood the table names and the city file has a border for.
 #[must_use]
 pub fn territory_places(city: &[u8], hoods: &[u8]) -> Vec<Navpoint>
 {
     let hoods = String::from_utf8_lossy(hoods);
-    let mut names: BTreeSet<&str> = hoods
+    let names: BTreeSet<&str> = hoods
         .split("<Name>")
         .skip(1)
         .filter_map(|rest| return Some(rest.split_once('<')?.0.trim()))
         .filter(|name| return !name.is_empty())
         .collect();
-    // The file is large: one pass over it, not one for each name.
-    let longest = names.iter().map(|name| return name.len()).max().unwrap_or(0);
-    let mut places = Vec::new();
-    for offset in 0..city.len()
+    return middles(&hood_parts(city, &names));
+}
+
+/// The middle of each hood's first part.
+pub(super) fn middles(parts: &[HoodPart]) -> Vec<Navpoint>
+{
+    let mut places: BTreeMap<String, Navpoint> = BTreeMap::new();
+    for part in parts
     {
-        let Some((name, corners_at)) = name_at(city, offset, longest) else
+        if let Some(position) = middle(&part.outline)
         {
-            continue;
-        };
-        if names.contains(name)
-            && let Some(position) = border(city, corners_at).and_then(|corners| return middle(&corners))
-        {
-            names.remove(name);
-            places.push(Navpoint { name: name.to_string(), position });
+            // A second part of the same hood lies under the first.
+            places
+                .entry(part.hood.clone())
+                .or_insert_with(|| return Navpoint { name: part.hood.clone(), position, height: part.floor });
         }
     }
-    places.sort_by(|left, right| return left.name.cmp(&right.name));
-    return places;
-}
-
-/// The name in a record that starts here, and where the number of corners
-/// stands. A record is the length of the name with the zero that ends it, the
-/// name, zeros up to a multiple of four bytes, the number of corners and three
-/// numbers for each: x, height and z.
-fn name_at(city: &[u8], offset: usize, longest: usize) -> Option<(&str, usize)>
-{
-    let name_start = offset.checked_add(4)?;
-    let [length, 0, 0, 0] = city.get(offset..name_start)? else
-    {
-        return None;
-    };
-    let length = usize::from(*length).checked_sub(1).filter(|length| return (1..=longest).contains(length))?;
-    let name_end = name_start.checked_add(length)?;
-    let name = city.get(name_start..name_end)?;
-    if city.get(name_end) != Some(&0) || !name.iter().all(u8::is_ascii_graphic)
-    {
-        return None;
-    }
-    return Some((str::from_utf8(name).ok()?, name_end.checked_add(1)?.checked_next_multiple_of(4)?));
-}
-
-/// The corners of the border whose number of corners stands at `count_at`.
-fn border(city: &[u8], count_at: usize) -> Option<Vec<[f64; 2]>>
-{
-    let corners_at = count_at.checked_add(4)?;
-    let count = u32::from_le_bytes(city.get(count_at..corners_at)?.try_into().ok()?);
-    let count = usize::try_from(count).ok().filter(|count| return (3..=MOST_CORNERS).contains(count))?;
-    let end = corners_at.checked_add(count.checked_mul(CORNER_SIZE)?)?;
-    return city.get(corners_at..end)?.as_chunks::<CORNER_SIZE>().0.iter().map(corner).collect();
-}
-
-fn corner(bytes: &[u8; CORNER_SIZE]) -> Option<[f64; 2]>
-{
-    let [x, _, z] = bytes.as_chunks::<4>().0 else
-    {
-        return None;
-    };
-    let corner = [f32::from_le_bytes(*x), f32::from_le_bytes(*z)];
-    let is_in_reach = corner.iter().all(|number| return number.is_finite() && number.abs() <= CITY_REACH);
-    return is_in_reach.then(|| return corner.map(f64::from));
+    return places.into_values().collect();
 }
 
 /// The centre of the area inside a border.
@@ -104,35 +51,39 @@ fn middle(corners: &[[f64; 2]]) -> Option<[f64; 2]>
         *sum_z += (z + next_z) * twice;
     }
     let middle = sum.map(|sum| return sum / (3.0 * area));
-    return middle.iter().all(|number| return number.is_finite()).then_some(middle);
+    if !middle.iter().all(|number| return number.is_finite())
+    {
+        return None;
+    }
+    return if is_inside(corners, middle) { Some(middle) } else { widest_stretch(corners, middle) };
+}
+
+/// The middle of the widest stretch of the hood on the line along x through
+/// `middle`, for a hood that bends around its own middle.
+fn widest_stretch(corners: &[[f64; 2]], [_, z]: [f64; 2]) -> Option<[f64; 2]>
+{
+    let mut crossed: Vec<f64> = crossings(corners, z).collect();
+    crossed.sort_by(f64::total_cmp);
+    return crossed
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .max_by(|[from, to], [other_from, other_to]| return (to - from).total_cmp(&(other_to - other_from)))
+        .map(|[from, to]| return [f64::midpoint(*from, *to), z]);
 }
 
 #[cfg(test)]
 mod tests
 {
+    use super::super::hood_parts::records::add_record;
     use super::*;
 
-    /// Add a hood's record to a city file.
-    fn add_record(city: &mut Vec<u8>, name: &str, corners: &[[f32; 2]])
-    {
-        city.extend(u32::try_from(name.len().saturating_add(1)).expect("a short name").to_le_bytes());
-        city.extend(name.as_bytes());
-        city.push(0);
-        city.resize(city.len().next_multiple_of(4), 0);
-        city.extend(u32::try_from(corners.len()).expect("few corners").to_le_bytes());
-        for [x, z] in corners
-        {
-            for number in [*x, -50.0, *z]
-            {
-                city.extend(number.to_le_bytes());
-            }
-        }
-    }
+    const FLOOR: f32 = -50.0;
 
     fn record(name: &str, corners: &[[f32; 2]]) -> Vec<u8>
     {
         let mut city = Vec::new();
-        add_record(&mut city, name, corners);
+        add_record(&mut city, name, FLOOR, corners);
         return city;
     }
 
@@ -144,10 +95,10 @@ mod tests
         for before in 0..4
         {
             let mut city = vec![0xEE; before];
-            add_record(&mut city, "hood_a", &[[0.0, 0.0], [10.0, 0.0], [10.0, 20.0], [0.0, 20.0]]);
+            add_record(&mut city, "hood_a", FLOOR, &[[0.0, 0.0], [10.0, 0.0], [10.0, 20.0], [0.0, 20.0]]);
             // A name without its border, as other parts of the file have them.
             city.extend(b"hood_b\0");
-            add_record(&mut city, "hood_b", &[[0.0, 0.0], [-6.0, 0.0], [0.0, -6.0]]);
+            add_record(&mut city, "hood_b", FLOOR, &[[0.0, 0.0], [-6.0, 0.0], [0.0, -6.0]]);
             let places = territory_places(&city, hoods);
             let places: Vec<(&str, [i64; 2])> = places
                 .iter()
@@ -156,6 +107,21 @@ mod tests
                 .collect();
             assert_eq!(places, [("hood_a", [5, 10]), ("hood_b", [-2, -2])], "{before} bytes before");
         }
+    }
+
+    #[test]
+    fn a_hood_that_bends_around_its_middle_is_marked_on_its_widest_side()
+    {
+        // The letter U on its side: open at the left, with a thick back.
+        let around: [[f32; 2]; 8] =
+            [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 9.0], [7.0, 9.0], [7.0, 1.0], [0.0, 1.0]];
+        let hood = record("hood_a", &around);
+        let places = territory_places(&hood, b"<Name>hood_a</Name>");
+        let [place] = places.as_slice() else
+        {
+            panic!("one hood gives one place");
+        };
+        assert!((place.position[0] - 8.5).abs() < 1e-6 && (place.position[1] - 5.0).abs() < 1e-6, "{:?}", place.position);
     }
 
     #[test]

@@ -1,5 +1,7 @@
 use super::*;
+use sa_mod_manager_content_identity::{TreeFile, tree_digest};
 
+mod codec_owners;
 mod snapshot;
 
 const TEST_VERSION: &str = "0.1.0";
@@ -26,7 +28,7 @@ fn roots_under(root: &Path) -> PackageRoots
     };
 }
 
-fn manifest_text(id: &str, adapter: &str, contract: &str) -> String
+fn manifest_text(id: &str, adapter: &str, contract: impl std::fmt::Display) -> String
 {
     return format!(
         "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{contract}\"\nadapter = \"{adapter}\"\ncapabilities = [\"save-layout\"]\n"
@@ -69,7 +71,7 @@ fn write_package(root: &Path, id: &str, text: &str)
     }
 }
 
-fn write_manifest_package(root: &Path, id: &str, adapter: &str, contract: &str)
+fn write_manifest_package(root: &Path, id: &str, adapter: &str, contract: impl std::fmt::Display)
 {
     let text = manifest_text(id, adapter, contract);
     write_package(root, id, &text);
@@ -96,16 +98,10 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
     let roots = roots_under(&root);
     let first_adapter = ADAPTER_SA;
     let second_adapter = ADAPTER_IV;
-    let compiled = |id: &str, adapter: &str| {
-        manifest_text(id, adapter, HOST_CONTRACT).replace(
-            "capabilities = [\"save-layout\"]",
-            "capabilities = [\"save-layout\"]\ncompiled_adapter = true",
-        )
-    };
-    write_package(&roots.bundled, "alpha", &compiled("alpha", first_adapter));
-    write_package(&roots.bundled, "zeta", &compiled("zeta", first_adapter));
+    write_package(&roots.bundled, "alpha", &manifest_text("alpha", first_adapter, PACKAGE_CONTRACT));
+    write_package(&roots.bundled, "zeta", &manifest_text("zeta", first_adapter, PACKAGE_CONTRACT));
     let replacement = format!(
-        "id = \"zeta\"\nversion = \"9.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{second_adapter}\"\ncompiled_adapter = true\ncapabilities = [\"progress\"]\n"
+        "id = \"zeta\"\nversion = \"9.0.0\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{second_adapter}\"\ncapabilities = [\"progress\"]\n"
     );
     write_package(&roots.installed, "zeta", &replacement);
 
@@ -125,14 +121,14 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
         vec![CapabilityId::parse("progress").expect("a valid capability id")]
     );
     assert_eq!(
-        set.find(&GameId::parse(ADAPTER_SA).expect("game id")).map(|record| record.id.as_str()),
+        set.find_by_game(&GameId::parse(ADAPTER_SA).expect("game id")).map(|record| record.id.as_str()),
         Some("alpha")
     );
     assert_eq!(
-        set.find(&GameId::parse(ADAPTER_IV).expect("game id")).map(|record| record.id.as_str()),
+        set.find_by_game(&GameId::parse(ADAPTER_IV).expect("game id")).map(|record| record.id.as_str()),
         Some("zeta")
     );
-    assert!(set.find(&GameId::parse(ADAPTER_V).expect("game id")).is_none());
+    assert!(set.find_by_game(&GameId::parse(ADAPTER_V).expect("game id")).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -142,7 +138,7 @@ fn package_store_content_identity_is_the_tree_digest_and_changes_with_content()
     let root = temp_root("identity");
     let roots = roots_under(&root);
     let adapter = ADAPTER_SA;
-    let manifest = manifest_text("alpha", adapter, HOST_CONTRACT);
+    let manifest = manifest_text("alpha", adapter, PACKAGE_CONTRACT);
     write_package(&roots.bundled, "alpha", &manifest);
     let directory = roots.bundled.join("alpha");
     let notes = directory.join("data").join("notes.txt");
@@ -185,7 +181,7 @@ fn package_store_refuses_newer_contract_as_skew_naming_both_versions()
     let roots = roots_under(&root);
     let adapter = ADAPTER_SA;
     write_manifest_package(&roots.bundled, "newer", adapter, "1.1");
-    write_manifest_package(&roots.bundled, "release", adapter, "1.0");
+    write_manifest_package(&roots.bundled, "next", adapter, "2.0");
 
     let set = load_packages(&roots).expect("load packages");
 
@@ -194,17 +190,11 @@ fn package_store_refuses_newer_contract_as_skew_naming_both_versions()
         newer.outcome,
         PackageOutcome::Skew {
             package_contract: "1.1".to_string(),
-            host_contract: HOST_CONTRACT.to_string(),
+            host_contract: PACKAGE_CONTRACT.to_string(),
         }
     );
-    let release = set.records().get(1).expect("release record");
-    assert_eq!(
-        release.outcome,
-        PackageOutcome::Skew {
-            package_contract: "1.0".to_string(),
-            host_contract: HOST_CONTRACT.to_string(),
-        }
-    );
+    let next = set.records().get(1).expect("next record");
+    assert!(matches!(next.outcome, PackageOutcome::Skew { .. }), "another major version: {:?}", next.outcome);
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -214,10 +204,10 @@ fn package_store_rejects_unknown_keys_only_under_host_contract()
     let root = temp_root("contracts");
     let roots = roots_under(&root);
     let adapter = ADAPTER_SA;
-    let mut strict_text = manifest_text("strict-package", adapter, HOST_CONTRACT);
+    let mut strict_text = manifest_text("strict-package", adapter, PACKAGE_CONTRACT);
     strict_text.push_str("mystery = true\n");
     write_package(&roots.bundled, "strict-package", &strict_text);
-    let mut older_text = manifest_text("older", adapter, "0.9");
+    let mut older_text = manifest_text("older", adapter, "1.0-draft");
     older_text.push_str("mystery = true\n");
     write_package(&roots.bundled, "older", &older_text);
 
@@ -251,11 +241,11 @@ fn package_store_rejects_invalid_manifests_with_reasons()
     fs::create_dir_all(roots.bundled.join("missing-manifest")).expect("create directory");
     write_package(&roots.bundled, "invalid-toml", "not = [valid");
     write_manifest_package(&roots.bundled, "bad-contract", adapter, "banana");
-    write_manifest_package(&roots.bundled, "bad-adapter", "Not An Adapter", HOST_CONTRACT);
-    let wrong_id = manifest_text("different-id", adapter, HOST_CONTRACT);
+    write_manifest_package(&roots.bundled, "bad-adapter", "Not An Adapter", PACKAGE_CONTRACT);
+    let wrong_id = manifest_text("different-id", adapter, PACKAGE_CONTRACT);
     write_package(&roots.bundled, "wrong-id", &wrong_id);
     let bad_capabilities = format!(
-        "id = \"bad-capabilities\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = \"save-layout\"\n"
+        "id = \"bad-capabilities\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = \"save-layout\"\n"
     );
     write_package(&roots.bundled, "bad-capabilities", &bad_capabilities);
 
@@ -283,19 +273,18 @@ fn package_store_rejects_invalid_manifests_with_reasons()
 }
 
 #[test]
-fn package_store_loads_an_external_game_package_without_a_compiled_adapter()
+fn a_package_for_a_game_nobody_listed_loads_like_any_other()
 {
     let root = temp_root("external-game");
     let roots = roots_under(&root);
-    write_manifest_package(&roots.bundled, "seventh-game", "the-seventh-game", HOST_CONTRACT);
+    write_manifest_package(&roots.bundled, "seventh-game", "the-seventh-game", PACKAGE_CONTRACT);
 
     let set = load_packages(&roots).expect("load packages");
 
     let external = loaded_record(&set, "seventh-game");
     assert_eq!(external.game.as_str(), "the-seventh-game");
-    assert_eq!(external.is_compiled_adapter(), false, "no compiled adapter is silently borrowed");
     assert!(set.find_by_game(&external.game).is_some());
-    assert!(set.find(&GameId::parse(ADAPTER_SA).expect("game id")).is_none());
+    assert!(set.find_by_game(&GameId::parse(ADAPTER_SA).expect("game id")).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -309,7 +298,7 @@ fn package_store_rejects_legacy_strategies_metadata_in_game_toml()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"legacy-strategies\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"legacy-game\"\ncapabilities = [\"game\"]\n"
+            "id = \"legacy-strategies\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"legacy-game\"\ncapabilities = [\"game\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -389,7 +378,7 @@ fn package_store_rejects_unknown_strategies_in_every_policy_file()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"bad-{capability}-game\"\ncapabilities = [\"{capability}\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"bad-{capability}-game\"\ncapabilities = [\"{capability}\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -674,7 +663,7 @@ fn package_store_validates_discovery_spec_names()
     let roots = roots_under(&root);
     let discovery_manifest = |id: &str, game: &str| {
         format!(
-            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{game}\"\ncapabilities = [\"discovery\"]\n"
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{game}\"\ncapabilities = [\"discovery\"]\n"
         )
     };
     write_package(&roots.bundled, "escape", &discovery_manifest("escape", "escape-game"));
@@ -718,7 +707,7 @@ fn package_store_validates_placement_destinations()
     let roots = roots_under(&root);
     let manifest = |id: &str, game: &str| {
         format!(
-            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{game}\"\ncapabilities = [\"placement\"]\n"
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{game}\"\ncapabilities = [\"placement\"]\n"
         )
     };
     write_package(&roots.bundled, "valid-map", &manifest("valid-map", "valid-game"));
@@ -768,7 +757,7 @@ fn package_dependencies_resolve_versions_and_order()
     let roots = roots_under(&root);
     let manifest = |id: &str, version: &str, depends: &str| {
         format!(
-            "id = \"{id}\"\nversion = \"{version}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = []\ndepends = [{depends}]\n"
+            "id = \"{id}\"\nversion = \"{version}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = []\ndepends = [{depends}]\n"
         )
     };
     write_package(
@@ -826,7 +815,7 @@ fn package_dependency_cycles_are_rejected()
     for (id, dependency) in [("cycle-a", "cycle-b"), ("cycle-b", "cycle-a")]
     {
         let text = format!(
-            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = []\ndepends = [\"{dependency}\"]\n"
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = []\ndepends = [\"{dependency}\"]\n"
         );
         write_package(&roots.bundled, id, &text);
     }
@@ -851,7 +840,7 @@ fn package_store_parses_saves_specs_and_matches_names()
     let roots = roots_under(&root);
     let manifest = |id: &str| {
         format!(
-            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"saves\"]\n"
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"saves\"]\n"
         )
     };
     write_package(&roots.bundled, "seventh-game", &manifest("seventh-game"));
@@ -909,7 +898,7 @@ fn package_store_validates_diagnostics_checks_and_logs()
     let roots = roots_under(&root);
     let manifest = |id: &str| {
         format!(
-            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"diagnostics\"]\n"
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"diagnostics\"]\n"
         )
     };
     write_package(&roots.bundled, "valid-diagnostics", &manifest("valid-diagnostics"));
@@ -957,7 +946,7 @@ fn package_store_validates_external_codec_declarations()
     let roots = roots_under(&root);
     let manifest = |id: &str| {
         format!(
-            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"codecs\"]\n"
+            "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}\"\ncapabilities = [\"codecs\"]\n"
         )
     };
     write_package(&roots.bundled, "valid-codec", &manifest("valid-codec"));
@@ -966,13 +955,13 @@ fn package_store_validates_external_codec_declarations()
     fs::write(codec_dir.join("seventh-save.wasm"), b"\0asm\x01\0\0\0").expect("write module");
     fs::write(
         roots.bundled.join("valid-codec").join("codecs.toml"),
-        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write codec manifest");
     write_package(&roots.bundled, "bad-codec", &manifest("bad-codec"));
     fs::write(
         roots.bundled.join("bad-codec").join("codecs.toml"),
-        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/missing.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/missing.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write codec manifest");
     write_package(&roots.bundled, "future-codec", &manifest("future-codec"));
@@ -987,7 +976,7 @@ fn package_store_validates_external_codec_declarations()
     fs::write(invalid_dir.join("binary.wasm"), b"not wasm").expect("write module");
     fs::write(
         invalid_roots.bundled.join("binary-codec").join("codecs.toml"),
-        "[[codec]]\nid = \"binary.save\"\nmodule = \"codecs/binary.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"binary.save\"\nmodule = \"codecs/binary.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write codec manifest");
     let invalid_set = load_packages(&invalid_roots).expect("load packages");
@@ -1004,7 +993,7 @@ fn package_store_validates_external_codec_declarations()
     fs::remove_dir_all(&invalid_root).expect("remove test root");
     fs::write(
         roots.bundled.join("future-codec").join("codecs.toml"),
-        "[[codec]]\nid = \"future.save\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\n",
+        "[[codec]]\nid = \"future.save\"\nmodule = \"codecs/future.wasm\"\ncontract = \"2.0\"\noperations = [\"decrypt_save\"]\n",
     )
     .expect("write codec manifest");
 
@@ -1012,9 +1001,9 @@ fn package_store_validates_external_codec_declarations()
 
     let codecs = loaded_record(&set, "valid-codec").codecs.as_ref().expect("a codecs spec");
     let codec = codecs.codecs.first().expect("a codec");
-    assert_eq!(codec.id.as_str(), "seventh.save");
+    assert_eq!(codec.ids.to_string(), "`seventh.save`");
     assert_eq!(codec.module, "codecs/seventh-save.wasm");
-    assert_eq!(codec.contract, EXTERNAL_CODEC_CONTRACT);
+    assert_eq!(codec.contract, "1.0");
     match &set
         .records()
         .iter()
@@ -1047,7 +1036,7 @@ fn package_store_parses_declared_plugin_modules()
         &roots.bundled,
         "validator",
         &format!(
-            "id = \"validator\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"validator\"\ncapabilities = [\"plugins\"]\n"
+            "id = \"validator\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"validator\"\ncapabilities = [\"plugins\"]\n"
         ),
     );
     let plugin_dir = roots.bundled.join("validator").join("plugins");
@@ -1062,7 +1051,7 @@ fn package_store_parses_declared_plugin_modules()
         &roots.bundled,
         "future-plugin",
         &format!(
-            "id = \"future-plugin\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"future-plugin\"\ncapabilities = [\"plugins\"]\n"
+            "id = \"future-plugin\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"future-plugin\"\ncapabilities = [\"plugins\"]\n"
         ),
     );
     let future_dir = roots.bundled.join("future-plugin").join("plugins");
@@ -1080,7 +1069,7 @@ fn package_store_parses_declared_plugin_modules()
         .expect("a plugins spec");
     let plugin = plugins.plugins.first().expect("a plugin");
     assert_eq!(plugin.id.as_str(), "seventh.validator");
-    assert_eq!(plugin.contract, EXTERNAL_PLUGIN_CONTRACT);
+    assert_eq!(plugin.contract, "1.0");
     assert_eq!(plugin.operations, vec!["validate_proposal".to_string()]);
     assert!(plugin.module_path.is_file());
     match &set
@@ -1115,7 +1104,7 @@ fn bundled_repository_packages_load_with_their_adopt_policy()
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        if package.is_compiled_adapter()
+        if package.is_game_package()
         {
             game_packages += 1;
             assert!(package.adopt.is_some(), "{} declares an adopt policy", record.id);
@@ -1182,7 +1171,7 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     write(
         "shared-rules",
         "codecs.toml",
-        "[[codec]]\nid = \"shared.codec\"\nmodule = \"shared.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"shared.codec\"\nmodule = \"shared.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     );
     write("shared-rules", "shared.wasm", "\0asm\x01\0\0\0");
     write("shared-rules", "deployment.toml", "[deployment]\nstrategy = \"copy\"\n");
@@ -1225,7 +1214,7 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     write(
         "composed-game",
         "codecs.toml",
-        "[[codec]]\nid = \"own.codec\"\nmodule = \"own.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"own.codec\"\nmodule = \"own.wasm\"\ncontract = \"1.0\"\noperations = [\"decrypt_save\"]\n",
     );
     write("composed-game", "own.wasm", "\0asm\x01\0\0\0");
     write("composed-game", "deployment.toml", "[deployment]\nstrategy = \"copy\"\n");
@@ -1284,7 +1273,7 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
         {
             panic!("bundled package {} did not load: {:?}", record.id, record.outcome);
         };
-        if !package.is_compiled_adapter()
+        if !package.is_game_package()
         {
             assert!(
                 package
@@ -1336,7 +1325,7 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
                 panic!("dependency `{target_id}` did not load");
             };
             assert!(
-                !target_package.is_compiled_adapter(),
+                !target_package.is_game_package(),
                 "package `{}` depends on game package `{target_id}`; game packages may depend only on shared engine/developer packages",
                 record.id
             );
@@ -1405,7 +1394,7 @@ fn package_store_returns_an_empty_set_when_roots_are_missing()
     let set = load_packages(&roots).expect("load packages");
 
     assert_eq!(set.records().len(), 0);
-    assert!(set.find(&GameId::parse(ADAPTER_SA).expect("game id")).is_none());
+    assert!(set.find_by_game(&GameId::parse(ADAPTER_SA).expect("game id")).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -1417,10 +1406,10 @@ fn package_store_configured_root_shadows_installed_and_bundled()
     let configured = root.join("configured");
     roots.configured = vec![configured.clone()];
     let adapter = ADAPTER_SA;
-    write_manifest_package(&roots.bundled, "alpha", adapter, HOST_CONTRACT);
-    write_manifest_package(&roots.installed, "alpha", adapter, HOST_CONTRACT);
+    write_manifest_package(&roots.bundled, "alpha", adapter, PACKAGE_CONTRACT);
+    write_manifest_package(&roots.installed, "alpha", adapter, PACKAGE_CONTRACT);
     let configured_manifest = format!(
-        "id = \"alpha\"\nversion = \"2.0.0\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"save-layout\"]\n"
+        "id = \"alpha\"\nversion = \"2.0.0\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"save-layout\"]\n"
     );
     write_package(&configured, "alpha", &configured_manifest);
 
@@ -1442,23 +1431,23 @@ fn package_store_requires_capabilities_to_match_files_exactly()
     let roots = roots_under(&root);
     let adapter = ADAPTER_SA;
     let missing_file = format!(
-        "id = \"missing-file\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"progress\"]\n"
+        "id = \"missing-file\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"progress\"]\n"
     );
     let missing_dir = roots.bundled.join("missing-file");
     fs::create_dir_all(&missing_dir).expect("create missing-file directory");
     fs::write(missing_dir.join(PACKAGE_MANIFEST_NAME), &missing_file)
         .expect("write missing-file manifest");
     let extra = format!(
-        "id = \"extra\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = []\n"
+        "id = \"extra\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = []\n"
     );
     write_package(&roots.bundled, "extra", &extra);
     fs::write(roots.bundled.join("extra").join("world-map.toml"), "").expect("write map file");
     let unknown = format!(
-        "id = \"unknown\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
+        "id = \"unknown\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
     );
     write_package(&roots.bundled, "unknown", &unknown);
     let extension = format!(
-        "id = \"extension\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\", \"telemetry\"]\n"
+        "id = \"extension\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\", \"telemetry\"]\n"
     );
     write_package(&roots.bundled, "extension", &extension);
     fs::write(
@@ -1472,13 +1461,13 @@ fn package_store_requires_capabilities_to_match_files_exactly()
     )
     .expect("write extension json capability");
     let broken = format!(
-        "id = \"broken\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
+        "id = \"broken\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
     );
     write_package(&roots.bundled, "broken", &broken);
     fs::write(roots.bundled.join("broken").join("radar.toml"), "not = [valid")
         .expect("write invalid extension capability");
     let unowned_manifest = format!(
-        "id = \"unowned\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = []\n"
+        "id = \"unowned\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = []\n"
     );
     write_package(&roots.bundled, "unowned", &unowned_manifest);
     fs::write(roots.bundled.join("unowned").join("stray.toml"), "value = 1\n")
@@ -1548,7 +1537,7 @@ fn bundled_packages_load_from_a_configured_root_without_the_bundled_root()
         {
             panic!("{} failed to load from a configured root: {:?}", record.id, record.outcome);
         };
-        if package.is_compiled_adapter()
+        if package.is_game_package()
         {
             adapter_packages = adapter_packages.saturating_add(1);
         }
@@ -1598,7 +1587,7 @@ fn package_contributed_strategies_load_for_every_concern_and_report_their_ids()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"seventh-custom\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-custom-game\"\ncapabilities = [\"placement\", \"deployment\", \"launch\", \"conflicts\", \"load-order\", \"saves\", \"bootstrap\", \"plugins\", \"strategies\"]\n"
+            "id = \"seventh-custom\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"seventh-custom-game\"\ncapabilities = [\"placement\", \"deployment\", \"launch\", \"conflicts\", \"load-order\", \"saves\", \"bootstrap\", \"plugins\", \"strategies\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -1694,7 +1683,7 @@ fn package_contributed_strategies_load_for_every_concern_and_report_their_ids()
     // Dependency packages contribute their plugins and strategy declarations to
     // the game package's resolved package.
     let game_manifest = format!(
-        "id = \"seventh-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-game\"\ndepends = [\"seventh-custom\"]\ncapabilities = [\"placement\", \"deployment\", \"launch\", \"conflicts\", \"load-order\", \"saves\", \"bootstrap\"]\n"
+        "id = \"seventh-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"seventh-game\"\ndepends = [\"seventh-custom\"]\ncapabilities = [\"placement\", \"deployment\", \"launch\", \"conflicts\", \"load-order\", \"saves\", \"bootstrap\"]\n"
     );
     let game_directory = roots.bundled.join("seventh-game");
     fs::create_dir_all(&game_directory).expect("create game package directory");
@@ -1807,14 +1796,14 @@ fn package_contributed_strategy_declarations_are_validated()
             "not supported",
         ),
     ];
-    for (id, plugins, strategies, deployment, expected) in cases
+    for (id, plugins, strategies, deployment, _) in cases
     {
         let directory = roots.bundled.join(id);
         fs::create_dir_all(&directory).expect("create package directory");
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"deployment\", \"plugins\", \"strategies\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"deployment\", \"plugins\", \"strategies\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -1855,7 +1844,7 @@ fn package_shape_and_content_category_catalogues_parse_from_package_data()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"seventh-catalogues\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-catalogues\"\ncapabilities = [\"package-shapes\", \"content-categories\"]\n"
+            "id = \"seventh-catalogues\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"seventh-catalogues\"\ncapabilities = [\"package-shapes\", \"content-categories\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -1931,7 +1920,7 @@ fn package_placement_aliases_and_roles_and_open_catalogue_ids_round_trip()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"seventh-placement\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-placement\"\ncapabilities = [\"placement\"]\n"
+            "id = \"seventh-placement\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"seventh-placement\"\ncapabilities = [\"placement\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2005,13 +1994,13 @@ fn package_game_lookup_refuses_two_packages_claiming_one_game()
         (
             "alpha-game",
             format!(
-                "id = \"alpha-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"the-same-game\"\ncapabilities = [\"save-layout\"]\n"
+                "id = \"alpha-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"the-same-game\"\ncapabilities = [\"save-layout\"]\n"
             ),
         ),
         (
             "beta-game",
             format!(
-                "id = \"beta-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"the-same-game\"\ncapabilities = [\"save-layout\"]\n"
+                "id = \"beta-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"the-same-game\"\ncapabilities = [\"save-layout\"]\n"
             ),
         ),
     ]
@@ -2049,7 +2038,7 @@ fn package_store_rejects_duplicate_plugin_operation_claims_within_one_package()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-ops\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-ops-game\"\ncapabilities = [\"plugins\"]\n"
+            "id = \"duplicate-ops\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-ops-game\"\ncapabilities = [\"plugins\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2087,7 +2076,7 @@ fn package_store_rejects_duplicate_plugin_operation_claims_merged_from_dependenc
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2106,7 +2095,7 @@ fn package_store_rejects_duplicate_plugin_operation_claims_merged_from_dependenc
     fs::write(
         game.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"merged-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"merged-game\"\ndepends = [\"shared-one\", \"shared-two\"]\ncapabilities = []\n"
+            "id = \"merged-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"merged-game\"\ndepends = [\"shared-one\", \"shared-two\"]\ncapabilities = []\n"
         ),
     )
     .expect("write game package manifest");
@@ -2142,7 +2131,7 @@ fn package_store_rejects_two_runtimes_of_one_kind()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-runtimes\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-runtimes-game\"\ncapabilities = [\"infrastructure\"]\n"
+            "id = \"duplicate-runtimes\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-runtimes-game\"\ncapabilities = [\"infrastructure\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2165,39 +2154,6 @@ fn package_store_rejects_two_runtimes_of_one_kind()
 }
 
 #[test]
-fn package_store_rejects_overlapping_builtin_codec_families()
-{
-    let root = temp_root("overlapping-codec-families");
-    let roots = roots_under(&root);
-    let directory = roots.bundled.join("overlapping-codecs");
-    fs::create_dir_all(&directory).expect("create package directory");
-    fs::write(
-        directory.join(PACKAGE_MANIFEST_NAME),
-        format!(
-            "id = \"overlapping-codecs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"overlapping-codecs-game\"\ncapabilities = [\"codecs\"]\n"
-        ),
-    )
-    .expect("write package manifest");
-    fs::write(directory.join("codec.wasm"), b"\0asm\x01\0\0\0")
-        .expect("write codec module");
-    fs::write(
-        directory.join("codecs.toml"),
-        "[[builtin]]\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\nnamespace = \"seventh\"\nsuffix = \"-positions\"\ncapabilities = [\"source_identity\"]\n\n[[builtin]]\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\nnamespace = \"seventh\"\nsuffix = \"positions\"\ncapabilities = [\"source_identity\"]\n",
-    )
-    .expect("write codecs spec");
-    let set = load_packages(&roots).expect("load packages");
-    match loaded_record_outcome(&set, "overlapping-codecs")
-    {
-        PackageOutcome::Rejected { reason } =>
-        {
-            assert!(reason.contains("overlaps"), "{reason}");
-        }
-        outcome => panic!("overlapping codec families must be rejected, got {outcome:?}"),
-    }
-    fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
 fn package_store_rejects_asset_extension_claimed_by_two_families()
 {
     let root = temp_root("duplicate-asset-family-extension");
@@ -2207,7 +2163,7 @@ fn package_store_rejects_asset_extension_claimed_by_two_families()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-asset-families\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-asset-families-game\"\ncapabilities = [\"compatibility\"]\n"
+            "id = \"duplicate-asset-families\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-asset-families-game\"\ncapabilities = [\"compatibility\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2235,7 +2191,7 @@ fn save_layout_routing_refuses_two_packages_matching_one_save_file()
     let roots = roots_under(&root);
     for id in ["alpha-layout", "beta-layout"]
     {
-        write_manifest_package(&roots.bundled, id, &format!("{id}-game"), HOST_CONTRACT);
+        write_manifest_package(&roots.bundled, id, &format!("{id}-game"), PACKAGE_CONTRACT);
         fs::write(
             roots.bundled.join(id).join("save-layout.toml"),
             "[[format]]\nid = \"shared\"\nmatch = { name_glob = \"*.bin\", size = 4 }\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n",
@@ -2257,7 +2213,7 @@ fn an_unreadable_save_layout_does_not_stop_another_games_save()
     let roots = roots_under(&root);
     for (id, extension, key) in [("alpha-layout", "one", "path"), ("beta-layout", "two", "not_a_key")]
     {
-        write_manifest_package(&roots.bundled, id, &format!("{id}-game"), HOST_CONTRACT);
+        write_manifest_package(&roots.bundled, id, &format!("{id}-game"), PACKAGE_CONTRACT);
         fs::write(
             roots.bundled.join(id).join("save-layout.toml"),
             format!(
@@ -2289,7 +2245,7 @@ fn package_store_rejects_asset_extension_conflict_merged_from_dependencies()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"compatibility\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"compatibility\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2306,7 +2262,7 @@ fn package_store_rejects_asset_extension_conflict_merged_from_dependencies()
     fs::write(
         game.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"merged-family-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"merged-family-game\"\ndepends = [\"shared-family-one\", \"shared-family-two\"]\ncapabilities = []\n"
+            "id = \"merged-family-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"merged-family-game\"\ndepends = [\"shared-family-one\", \"shared-family-two\"]\ncapabilities = []\n"
         ),
     )
     .expect("write game package manifest");
@@ -2335,7 +2291,7 @@ fn package_store_rejects_runtime_kind_conflict_merged_from_dependencies()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"infrastructure\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"infrastructure\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2352,7 +2308,7 @@ fn package_store_rejects_runtime_kind_conflict_merged_from_dependencies()
     fs::write(
         game.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"merged-runtime-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"merged-runtime-game\"\ndepends = [\"shared-runtime-one\", \"shared-runtime-two\"]\ncapabilities = []\n"
+            "id = \"merged-runtime-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"merged-runtime-game\"\ndepends = [\"shared-runtime-one\", \"shared-runtime-two\"]\ncapabilities = []\n"
         ),
     )
     .expect("write game package manifest");
@@ -2370,46 +2326,6 @@ fn package_store_rejects_runtime_kind_conflict_merged_from_dependencies()
 }
 
 #[test]
-fn package_store_rejects_two_packages_claiming_one_builtin_codec()
-{
-    let root = temp_root("cross-package-builtin-codec-conflict");
-    let roots = roots_under(&root);
-    for id in ["alpha-codec", "beta-codec"]
-    {
-        let directory = roots.bundled.join(id);
-        fs::create_dir_all(&directory).expect("create package directory");
-        fs::write(
-            directory.join(PACKAGE_MANIFEST_NAME),
-            format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"codecs\"]\n"
-            ),
-        )
-        .expect("write package manifest");
-        fs::write(directory.join("codec.wasm"), b"\0asm\x01\0\0\0")
-            .expect("write codec module");
-        fs::write(
-            directory.join("codecs.toml"),
-            "[[builtin]]\nid = \"seventh.save\"\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\ncapabilities = [\"decrypt_save\", \"encrypt_save\"]\n",
-        )
-        .expect("write codecs spec");
-    }
-    let set = load_packages(&roots).expect("load packages");
-    for (own, other) in [("alpha-codec", "beta-codec"), ("beta-codec", "alpha-codec")]
-    {
-        match loaded_record_outcome(&set, own)
-        {
-            PackageOutcome::Rejected { reason } =>
-            {
-                assert!(reason.contains("seventh.save"), "{reason}");
-                assert!(reason.contains(other), "{reason}");
-            }
-            outcome => panic!("conflicting builtin codecs must be rejected, got {outcome:?}"),
-        }
-    }
-    fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
 fn package_store_rejects_two_packages_claiming_one_shape_within_one_catalogue()
 {
     let root = temp_root("duplicate-shape-catalogue");
@@ -2421,7 +2337,7 @@ fn package_store_rejects_two_packages_claiming_one_shape_within_one_catalogue()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"package-shapes\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"package-shapes\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2457,7 +2373,7 @@ fn package_store_rejects_more_than_one_fallback_shape_in_one_package()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"two-fallbacks\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"two-fallbacks-game\"\ncapabilities = [\"package-shapes\"]\n"
+            "id = \"two-fallbacks\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"two-fallbacks-game\"\ncapabilities = [\"package-shapes\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2490,7 +2406,7 @@ fn package_store_rejects_two_packages_claiming_one_compatibility_rule()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"compatibility-rules\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"compatibility-rules\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2530,7 +2446,7 @@ fn package_store_rejects_two_packages_claiming_one_component()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"components\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"components\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2573,7 +2489,7 @@ fn package_store_rejects_two_packages_claiming_one_dependency_definition()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"dependencies\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"dependencies\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2616,7 +2532,7 @@ fn package_store_rejects_two_packages_claiming_one_component_role()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"components\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"components\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2656,7 +2572,7 @@ fn package_store_rejects_two_packages_claiming_one_category_match_kind()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"content-categories\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"content-categories\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2699,7 +2615,7 @@ fn package_store_rejects_two_packages_claiming_one_plugin_implementation()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -2739,7 +2655,7 @@ fn package_store_rejects_overlapping_shape_patterns()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"overlapping-shapes\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"overlapping-shapes-game\"\ncapabilities = [\"package-shapes\"]\n"
+            "id = \"overlapping-shapes\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"overlapping-shapes-game\"\ncapabilities = [\"package-shapes\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2771,7 +2687,7 @@ fn package_store_rejects_duplicate_normalized_placement_aliases()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-alias\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-alias-game\"\ncapabilities = [\"placement\"]\n"
+            "id = \"duplicate-alias\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-alias-game\"\ncapabilities = [\"placement\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2803,7 +2719,7 @@ fn package_store_rejects_duplicate_readme_runtime_step_names()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-runtime-steps\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-runtime-steps-game\"\ncapabilities = [\"readme\"]\n"
+            "id = \"duplicate-runtime-steps\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-runtime-steps-game\"\ncapabilities = [\"readme\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2835,7 +2751,7 @@ fn package_store_rejects_duplicate_readme_source_hint_targets()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-source-hints\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-source-hints-game\"\ncapabilities = [\"readme\"]\n"
+            "id = \"duplicate-source-hints\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-source-hints-game\"\ncapabilities = [\"readme\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2867,7 +2783,7 @@ fn package_store_rejects_duplicate_readme_layout_ids()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-layouts\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-layouts-game\"\ncapabilities = [\"readme\"]\n"
+            "id = \"duplicate-layouts\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-layouts-game\"\ncapabilities = [\"readme\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2899,7 +2815,7 @@ fn package_store_rejects_duplicate_normalized_script_version_labels()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-script-labels\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-script-labels-game\"\ncapabilities = [\"infrastructure\"]\n"
+            "id = \"duplicate-script-labels\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-script-labels-game\"\ncapabilities = [\"infrastructure\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2931,7 +2847,7 @@ fn package_store_rejects_duplicate_saves_variants()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-saves-variants\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-saves-variants-game\"\ncapabilities = [\"saves\"]\n"
+            "id = \"duplicate-saves-variants\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-saves-variants-game\"\ncapabilities = [\"saves\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2963,7 +2879,7 @@ fn package_store_rejects_duplicate_runtime_log_paths()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-runtime-logs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-runtime-logs-game\"\ncapabilities = [\"diagnostics\"]\n"
+            "id = \"duplicate-runtime-logs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-runtime-logs-game\"\ncapabilities = [\"diagnostics\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -2996,7 +2912,7 @@ fn package_store_rejects_malformed_category_match_folders()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"malformed-category-folder\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"malformed-category-folder-game\"\ncapabilities = [\"content-categories\"]\n"
+            "id = \"malformed-category-folder\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"malformed-category-folder-game\"\ncapabilities = [\"content-categories\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -3027,7 +2943,7 @@ fn package_store_rejects_empty_component_patterns()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"empty-component-pattern\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"empty-component-pattern-game\"\ncapabilities = [\"components\"]\n"
+            "id = \"empty-component-pattern\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"empty-component-pattern-game\"\ncapabilities = [\"components\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -3070,7 +2986,7 @@ fn package_store_rejects_empty_readme_step_and_hint_values()
         fs::write(
             directory.join(PACKAGE_MANIFEST_NAME),
             format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"readme\"]\n"
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"readme\"]\n"
             ),
         )
         .expect("write package manifest");
@@ -3101,7 +3017,7 @@ fn package_store_rejects_duplicate_launch_programs()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-launch-programs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-launch-programs-game\"\ncapabilities = [\"launch\"]\n"
+            "id = \"duplicate-launch-programs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-launch-programs-game\"\ncapabilities = [\"launch\"]\n"
         ),
     )
     .expect("write package manifest");
@@ -3133,7 +3049,7 @@ fn package_store_rejects_duplicate_normalized_baseline_folders()
     fs::write(
         directory.join(PACKAGE_MANIFEST_NAME),
         format!(
-            "id = \"duplicate-baseline\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-baseline-game\"\ncapabilities = [\"compatibility\"]\n"
+            "id = \"duplicate-baseline\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"duplicate-baseline-game\"\ncapabilities = [\"compatibility\"]\n"
         ),
     )
     .expect("write package manifest");

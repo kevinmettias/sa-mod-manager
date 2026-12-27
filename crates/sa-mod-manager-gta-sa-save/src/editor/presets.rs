@@ -7,7 +7,9 @@
 
 use crate::prelude::*;
 
+use super::address::resolve;
 use super::layout::{SaSaveFile, read_u32};
+use super::world::PICKUP_CAPACITY;
 
 /// One preset name and what it writes.
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -18,7 +20,7 @@ pub struct PresetInfo
 }
 
 /// Every preset offered to the CLI and UI.
-pub const PRESETS: [PresetInfo; 7] = [
+pub const PRESETS: [PresetInfo; 10] = [
     PresetInfo {
         name: "tags-complete",
         description: "paint every gang tag to full alpha (255)",
@@ -45,9 +47,42 @@ pub const PRESETS: [PresetInfo; 7] = [
     },
     PresetInfo {
         name: "stunt-jumps-complete",
-        description: "mark every stunt jump completed and found",
+        description: "mark every stunt jump completed and found, and count them",
+    },
+    PresetInfo {
+        name: "snapshots-complete",
+        description: "take every snapshot that is still to be photographed, and count them",
+    },
+    PresetInfo {
+        name: "horseshoes-complete",
+        description: "take every horseshoe that is still to be found, and count them",
+    },
+    PresetInfo {
+        name: "oysters-complete",
+        description: "take every oyster that is still to be found, and count them",
     },
 ];
+
+/// The pickups of one collection: the kind and the model they have while they
+/// are still there, and the integer statistic that counts the ones taken. The
+/// game gives the reward for a full collection itself when it next checks.
+struct Collection
+{
+    kind: u8,
+    model: u16,
+    count: usize,
+}
+
+const SNAPSHOTS: Collection = Collection { kind: 20, model: 1253, count: 111 };
+const HORSESHOES: Collection = Collection { kind: 3, model: 954, count: 121 };
+const OYSTERS: Collection = Collection { kind: 3, model: 953, count: 123 };
+
+/// The flags of a pickup that was taken, as the game leaves them.
+const TAKEN_FLAGS: &str = "9";
+
+/// The integer statistics that count the stunt jumps found and done.
+const JUMPS_FOUND: usize = 24;
+const JUMPS_DONE: usize = 25;
 
 /// The standard loadout: `(slot, weapon type, ammo)`. The game finds a weapon by
 /// the slot of its kind: 0 holds the fists, 1 melee, 2 pistols, 3 shotguns,
@@ -101,6 +136,9 @@ pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String
             }
         })?,
         "stunt-jumps-complete" => stunt_jump_edits(save)?,
+        "snapshots-complete" => collection_edits(save, &SNAPSHOTS)?,
+        "horseshoes-complete" => collection_edits(save, &HORSESHOES)?,
+        "oysters-complete" => collection_edits(save, &OYSTERS)?,
         other =>
         {
             let names: Vec<&str> = PRESETS.iter().map(|preset| preset.name).collect();
@@ -152,6 +190,42 @@ fn stunt_jump_edits(save: &SaSaveFile) -> Result<Vec<(String, String)>, AppError
     {
         edits.push((format!("stunt_jump.{which}.completed"), "true".to_string()));
         edits.push((format!("stunt_jump.{which}.found"), "true".to_string()));
+    }
+    if count > 0
+    {
+        edits.push((format!("stats.int.{JUMPS_FOUND}"), count.to_string()));
+        edits.push((format!("stats.int.{JUMPS_DONE}"), count.to_string()));
+    }
+    return Ok(edits);
+}
+
+fn read_field(save: &SaSaveFile, address: &str) -> Result<String, AppError>
+{
+    return resolve(save, address)?
+        .read(&save.bytes)
+        .ok_or_else(|| return AppError::Usage(format!("`{address}` cannot be read from this save")));
+}
+
+fn collection_edits(save: &SaSaveFile, collection: &Collection) -> Result<Vec<(String, String)>, AppError>
+{
+    let mut edits = Vec::new();
+    let mut taken = 0u32;
+    for which in 0..PICKUP_CAPACITY
+    {
+        let model = read_field(save, &format!("pickup.{which}.model"))?;
+        let kind = read_field(save, &format!("pickup.{which}.type"))?;
+        if model == collection.model.to_string() && kind == collection.kind.to_string()
+        {
+            edits.push((format!("pickup.{which}.type"), "0".to_string()));
+            edits.push((format!("pickup.{which}.flags"), TAKEN_FLAGS.to_string()));
+            taken = taken.saturating_add(1);
+        }
+    }
+    if taken > 0
+    {
+        let address = format!("stats.int.{}", collection.count);
+        let before = read_field(save, &address)?.parse::<u32>().unwrap_or_default();
+        edits.push((address, before.saturating_add(taken).to_string()));
     }
     return Ok(edits);
 }

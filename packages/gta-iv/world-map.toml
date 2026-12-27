@@ -13,6 +13,14 @@ world_max = [3000.0, 3000.0]
 image_y_down = true
 calibration = []
 
+# The neighbourhoods of the game's own zone file, by the names its text file gives them.
+[areas]
+source = { codec = "gta-iv.areas" }
+
+# Where the game was saved. After loading, the player stands at the safehouse.
+[[player]]
+position = ["player.coords.x", "player.coords.y"]
+
 # Every category with a place in the world has a layer. These have none:
 # `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
 # the player is, and `vigilante` starts in any police car.

@@ -10,7 +10,7 @@ mod winner_rules;
 mod deployable_content;
 mod online_policy;
 mod duplicate_plugins;
-mod sa_runtimes;
+mod runtime_requirements;
 mod declared_runtimes;
 mod game_folder_mods;
 mod load_order_rules;

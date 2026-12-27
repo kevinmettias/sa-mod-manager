@@ -78,6 +78,27 @@ pub(crate) fn copy_only_extensions() -> &'static [String]
     return &loaded_packages().vocabulary().copy_only_extensions;
 }
 
+pub(crate) fn text_data_extensions() -> &'static [String]
+{
+    return &loaded_packages().vocabulary().text_data_extensions;
+}
+
+pub(crate) fn data_extensions() -> &'static [String]
+{
+    return &loaded_packages().vocabulary().data_extensions;
+}
+
+pub(crate) fn executable_extensions() -> &'static [String]
+{
+    return &loaded_packages().vocabulary().executable_extensions;
+}
+
+/// How a loaded package spells the acronym `lower`, given in lower case.
+pub(crate) fn declared_acronym(lower: &str) -> Option<&'static str>
+{
+    return loaded_packages().vocabulary().acronyms.get(lower).map(String::as_str);
+}
+
 pub(crate) fn loader_state_folders() -> &'static [String]
 {
     return &loaded_packages().vocabulary().loader_state_folders;

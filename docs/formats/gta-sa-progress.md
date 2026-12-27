@@ -10,6 +10,8 @@ Measured on 2026-12-23 with:
   each). Below they are save 1 (16 points) and save 2 (2 points). Save 1 has been
   played on since: on 2026-12-26 it holds 21 points and 19 missions, and still
   adds up;
+- the **finished save** (2026-12-26): a save with 187 of 187 points that came with
+  a mod in the owner's library;
 - the owner's installed `data/script/main.scm` (Steam; 3,079,599 bytes, SHA-256
   `601def3baae766ce6a23e2f0b9b48f6b33c9a64e2fc32eb4f22ddea8b868b0fa`) and
   `data/script/script.img`, read only.
@@ -18,15 +20,16 @@ Other sources, by the short names used below:
 
 - **reversed**: [gta-reversed](https://github.com/gta-reversed/gta-reversed),
   `source/game_sa/`: `Stats.cpp`, `eStats.h`, `Pickups.cpp`, `TagManager.cpp`,
-  `GangWars.cpp`, `Entity/Entity.cpp`;
+  `GangWars.cpp`, `Entity/Entity.cpp`, `StuntJumpManager.cpp`, `TheZones.cpp`,
+  `EntryExitManager.cpp`, `Entity/Ped/PedSaveStructure.h`;
 - **opcodes**: the San Andreas command definitions of
   [Sanny Builder Library](https://github.com/sannybuilder/library), used to
   disassemble the script. The disassembly covers the whole file without one
   undecodable byte.
 
-Confidence: **measured** means checked on both saves; **script** means read from
-the game's own script and not contradicted by the saves, which are too early in
-the game to show it done; **reversed** means read from that source.
+Confidence: **measured** means checked on the saves; **script** means read from
+the game's own script and not contradicted by the saves; **reversed** means read
+from that source.
 
 ## The game's own percentage
 
@@ -88,6 +91,11 @@ Details that are easy to get wrong:
 items are done: 14 missions, the Los Santos gym move and all tags. Stat 0 is 16,
 and stat 147, missions passed, is 14. On save 2 exactly 2 are done, stat 0 is 2
 and stat 147 is 2.
+
+On the finished save every one of the 187 items reads as done, stat 0 is 187, all
+100 tags, 150 pickups and 70 stunt jumps are done, and 52 of 53 territories are
+held (stat 236 is 52). So the state of all but the first two missions, which
+every save has done, was seen both not done and done.
 
 **Check at run time.** These categories have `counts_toward_game_percent`. When
 their done items do not add up to stat 0, the save was written with another
@@ -192,6 +200,8 @@ title. The text keys were matched to the mission names in `text/american.gxt`.
 | Stadium events and challenges | the marker before the title | 5 of 5 |
 | Import/Export | the export board, an object (029B) that `IMPEXPM` creates | 3 of 3, one place |
 | Properties | the sale pickups (0517 and 0518), by the global that keeps the handle, `[1685]` to `[1716]` as in the checklist | 32 of 32 |
+| Gold medals | the school they are won at. The pilot school is where Learning to Fly starts | 33 of 33 |
+| Triathlon | the first of the two markers of `TRI` | 1 of 1 |
 | Girlfriends | the jump table (0871) with six cases in `GFAGNT`: where each is met, in front of her home. Its case number is the index of the statistic | 6 of 6 |
 | Gym fighting styles | the only door outside of the interiors `GYM1`, `GYM2` and `GYM3` (`enex` sections of the `.ipl` files). The script starts the gym missions in the same interiors | 3 of 3 |
 | Shooting range | a door of an Ammu-Nation with a range, see below | 4 of 4, one place |
@@ -226,17 +236,145 @@ file.
 They award no point, so their category is outside the game's percentage. Statistics
 252 to 257 (`stats.int[132]` to `[137]`) are the progress with Denise, Michelle,
 Helena, Barbara, Katie and Millie, 0 to 100. The names are the game's own
-(`STAT252` to `STAT257` in `text/american.gxt`). Both saves hold 0 in all six, so
-that 100 is the end is *documented* and not measured. A girlfriend who is dumped or
-killed can no longer reach it.
+(`STAT252` to `STAT257` in `text/american.gxt`). Saves 1 and 2 hold 0 in all six; in
+the finished save four stand at 100, Denise at 96 and Millie at 97 (measured). A
+girlfriend who is dumped or killed can no longer reach it.
+
+The script works with a number of its own, `script.global[359]` to `[364]`, and
+writes the statistic from it (script `GFAGNT`; equal to the statistics in the
+finished save). Bits 0 to 5 of `script.global[406]` say which of them CJ has met
+(script: the game's own debug commands name the girl of each bit; all six are set
+in the finished save and none in the others). At the first meeting the script
+writes her number anew.
+
+## Gold medals of the schools
+
+They give no point, so their category is outside the game's percentage. Each school
+keeps its results in globals (script: the texts and comparisons of the school's own
+mission block; measured: all 33 stand at gold in the finished save and at nothing in
+the others).
+
+| School | Block | Results | Gold |
+|---|---|---|---|
+| Driving, 12 tests | 71 | best score of each test, `[91]`, `[92]`, `[94]`, `[96]` to `[98]`, `[100]` to `[103]`, `[105]`, `[107]` | 100 |
+| Pilot, 10 tests | 83 | best score, `[1942]` to `[1951]` in test order | 100 |
+| Bike, 6 tests | 120 | best score, `[2164]` to `[2169]` | 100 |
+| Boat, 5 tests | 119 | three flags for each test, bronze, silver and gold, from `[1970]`; the best results themselves are in `[1963]` to `[1967]` | gold flag 1 |
+
+A score of 70 is bronze and one of 85 is silver. The scripts give the vehicles for
+all bronze, silver and gold medals when a visit to the school ends, from the scores,
+and note it in flags of their own (for the driving school `[7417]` to `[7419]`).
+
+## Triathlon
+
+"Beat the Cock!" (block 130) can be run in Los Santos and in Las Venturas. The script
+sets `[1806]` to 1 at the first win of either (script; 1 in the finished save).
+`[1812]` is only the course that was run last. So the save tells that a triathlon was
+won, and not which: the checklist has one item, at the start that the script `TRI`
+asks for first.
+
+## Districts
+
+`gta-sa.areas` reads `data/info.zon` and `text/american.gxt`. The zone file has 378
+boxes, all of one kind, and each names a text key; there are 169 different keys, and
+the installed text file has a name for all of them. A name is found by the CRC-32 of
+its key in capitals, without the last inversion, in the `TKEY` table of `MAIN`.
+Cities and counties are in the list too, so a place without a district of its own
+gets the name of its city or county.
+
+- The game takes the zone with the smallest width plus depth that holds the point
+  (reversed, `CTheZones::FindSmallestZoneForPosition`, 0x572360); this program takes
+  the one with the smallest surface. Over a grid of 90,000 points of the whole map
+  and at all 556 markers the two give the same name (measured).
+- The game also tests the height, which a map has not. Only one pair of zones lies on
+  top of each other, and both have the same name.
+- 555 of the 556 markers get a name. One oyster lies in the corner of the map where
+  the file has no box; the game calls that place San Andreas.
+- For the 100 tags, 150 pickups, 70 stunt jumps and 53 territories the names are those
+  the checklist already had.
+
+## Where the player saved
+
+`player[0].x` and `player[0].y` (block 2). Outside, that is where CJ stands: the
+finished save is in the open in Market, Los Santos (measured).
+
+**In a building** the save has the place inside the interior, and the interior is
+built somewhere else on the same axes. For Johnson House it is 2 units from the front
+door. The other safehouse interiors are 200 to 5,400 units away from their buildings
+(measured from the `enex` rows of the installed `.ipl` files). Block 25 tells which
+door it was: `enex.path` lists the doors CJ went through, the outermost first, and is
+empty when he is outside. A door is numbered by its place in the game's list, which
+is filled with the `enex` rows in the order in which `data/gta.dat` names the files.
+
+- The installed files have 376 doors, and saves 1 and 2 have 376 door records with the
+  numbers 0 to 375. In 310 of 310 linked pairs both doors have the same name in the
+  files (measured). The finished save has a few more doors, from a mod, after these.
+- Saves 1 and 2 were made in Johnson House and hold door 28, which is its front door
+  (measured).
+- `gta-sa.door-positions` gives the places of all doors by number.
+
+## What marking an item changes
+
+The save keeps more of an item than its state. This lists what the game writes with
+each, from its own script (script) or program (reversed), compared with the finished
+save (measured) where that shows it. `mark` in `progress.toml` does the same.
+
+Every point also adds 1 to stat 0; the engine moves it with the items of the
+categories that count.
+
+| Items | What is written | Not written |
+|---|---|---|
+| Gang tags | the paint, 255 or 0. The game counts them again itself | |
+| Snapshots, horseshoes, oysters | `type` 0 and `flags` 9, as the game leaves a pickup that was taken; the statistic. To put one back, `type` 20 or 3 and `flags` 0, only while the slot still has the handle's number | $100 for each, and the luck of a horseshoe |
+| Unique stunt jumps | `completed`; stat 145 | `found` and stat 144: the game sets both when the jump is next tried |
+| Races | the flag, and `[2330]`, the number of street races won. When it reaches 25, the next win gives the prize for all of them. 8-Track and Dirt Track have no part in that count and switch on car generators 42, 43 and 44 | the prize money |
+| Schools | the flag; the driving school switches on car generators 150 and 151 | driving and cycling skill |
+| Vehicle jobs | the flag and the reward: nitro for taxis, maximum health (stat 24 at 1000, 176 in `player_info`), fireproof, maximum armor 150, money from prostitutes | the $50,000 for freight |
+| Stadium events and challenges | the flag; Blood Ring switches on car generator 152 | prize money |
+| Gym fighting styles | the flag and the style of the player: 5 boxing, 6 kung fu, 7 kickboxing | |
+| Shooting range | `[1861]` and stat 174, the rounds won, 3 for each weapon in order | weapon skill |
+| Gang territories | the enemy's strength goes to Grove Street, 40 as in the strongest districts; the color on the map, which the game computes from the strengths; stat 236. A district that is given back goes to the gang that has it in a new game, and to the Ballas where that is Grove Street | the number of districts taken over |
+| Girlfriends | the statistic and the script's number, and only for one CJ has met | |
+| Gold medals | the score 100, or the boat school's three flags | |
+| Triathlon | the flag | stamina, which the script fills after a win in Las Venturas |
+
+A car generator is switched on when `cars_to_generate` is 65535 (-1) and off at 0.
+The numbers above are its `index`; they are the same in all saves, and all of these
+are on in the finished save and off in the others (measured).
+
+`player[0].fighting_style` is the byte at 0x198 of the player's record: the last but
+one member of the ped structure (reversed, `PedSaveStructure.h`). It is 5 in save 1,
+which has the Los Santos gym move, 15 (the style CJ starts with) in save 2 and 7 in
+the finished save (measured).
+
+**What stays read-only, and why:**
+
+- **Missions, and the races High Stakes, Wu Zi Mu and Farewell My Love.** Their
+  counters are what the story's scripts wait for. A script that already runs, its
+  phone calls, contact points, doors and unlocked cities are in other places of the
+  save, so a counter alone gives a story that is neither before nor after a mission.
+- **Assets.** With the award the script creates the pickup with the daily income
+  (04A6). A flag alone would lose the income for good.
+- **Properties.** Block 134 opens the door (09B4), the garage (0299) and changes the
+  icon on the map when it takes the money. Without the sale pickup nothing would run
+  it again.
+- **Import/Export.** The item is the reward vehicle on the board, after the places of
+  the ten cars that were delivered. An edit cannot say which cars those were.
+- **Collection awards.** `COLLS` compares the statistics every three seconds and gives
+  the award, the weapons and the point itself.
+
+The prices the script changed stand in block 22 before the clothes that were bought:
+a count, that many pairs of item key and price, then the number of flags and the
+flags. Saves 1 and 2 have no such price. The finished save has some, and could not be
+read before 2026-12-26 because the flags were expected directly after the count.
 
 ## Not in the checklist
 
-- **The triathlons, arcade records and gold medals of the four schools** award no
-  point of their own and have no proven state here.
-- **Burger Shot deliveries** were listed here by mistake: to our knowledge they are
-  the Las Venturas courier missions, which count and are in the checklist. The
-  script has not been read to confirm it.
+- **Arcade records** award no point of their own and have no proven state here.
+- **Burglary** (block 125, `BURGJB`) awards no point. Its reward for $10,000 of stolen
+  goods is `player_info.infinite_run`.
+- **Burger Shot deliveries** are the Las Venturas courier missions, which count and
+  are in the checklist.
 - **Rampages (stat 168) and hidden packages (stat 321)**: the stats exist, but
   the script has no command that creates either.
 - **Tags sprayed (stat 322)** reads 0 in save 1, where all 100 tags are done, so

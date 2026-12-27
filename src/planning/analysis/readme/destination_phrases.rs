@@ -1,6 +1,6 @@
 //! Where a line's payload words end and its stated destination begins.
 
-use super::{infer_source_from_line, has_line_token, LineNeedle, infer_target_from_line};
+use super::{InstallRootWords, infer_source_from_line, has_line_token, LineNeedle, infer_target_from_line};
 
 pub(in crate::planning::analysis) const MATCH_LAST_WORDS: usize = 2;
 
@@ -28,7 +28,7 @@ pub(in crate::planning::analysis) fn line_named_source(line: &str, candidates: &
 pub(in crate::planning::analysis) fn line_stated_target(
     line: &str,
     source: Option<&str>,
-    aliases: &[String],
+    root_words: &InstallRootWords,
     game_context: &crate::game::GameContext,
 ) -> Option<String>
 {
@@ -37,7 +37,7 @@ pub(in crate::planning::analysis) fn line_stated_target(
     {
         return None;
     }
-    return infer_target_from_line(line, source, aliases, game_context);
+    return infer_target_from_line(line, source, root_words, game_context);
 }
 
 /// The words of an instruction before it says where its content goes: the

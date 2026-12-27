@@ -661,6 +661,136 @@ fn world_map_user_pairs_that_fit_nothing_leave_the_package_pairs()
     assert!(layout.notes.iter().any(|note| note.contains("were not used")), "{:?}", layout.notes);
 }
 
+/// The bounds layout with a table added.
+fn with_table(table: &str) -> Result<super::schema::WorldMapLayout, AppError>
+{
+    return parse_world_map(&format!("{BOUNDS_LAYOUT}\n{table}"));
+}
+
+#[test]
+fn world_map_players_are_told_apart_by_name()
+{
+    let lone = with_table("[[player]]\nposition = [\"player.x\", \"player.y\"]").expect("one needs no name");
+    assert_eq!(lone.players.first().and_then(|player| return player.name.clone()), None);
+    let two = |first: &str, second: &str| {
+        return with_table(&format!(
+            "[[player]]\nname = \"{first}\"\nposition = [\"a.x\", \"a.y\"]\n\
+             [[player]]\nname = \"{second}\"\nposition = [\"b.x\", \"b.y\"]"
+        ));
+    };
+    assert_eq!(two("Ann", "Ben").expect("two names").players.len(), 2);
+    for (first, second) in [("Ann", "Ann"), ("Ann", "")]
+    {
+        let error = two(first, second).expect_err("refused").to_string();
+        assert!(error.contains("all different"), "{error}");
+    }
+}
+
+#[test]
+fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
+{
+    use crate::capabilities::world_map::areas::Districts;
+    use crate::capabilities::world_map::{Grounded, Landmarks, NamedArea, PlayerPlace, player_places};
+
+    let layout = with_table(
+        "[[player]]\nname = \"Ann\"\nposition = [\"ann.x\", \"ann.y\"]\n\
+         [[player]]\nname = \"Ben\"\nposition = [\"ben.x\", \"ben.y\"]\n\
+         [[player]]\nname = \"Cat\"\nposition = [\"cat.x\", \"cat.y\"]",
+    )
+    .expect("players parse");
+    let fields: String = ["ann.x", "ann.y", "ben.x", "ben.y"]
+        .iter()
+        .enumerate()
+        .map(|(index, path)| {
+            return format!("[[format.field]]\npath = \"{path}\"\nat = {}\ntype = \"f32\"\n", index.saturating_mul(4));
+        })
+        .collect();
+    let save = crate::capabilities::save_layout::parse_save_layout(&format!(
+        "[[format]]\nid = \"demo\"\nmatch = {{ size = 16 }}\nendian = \"little\"\n{fields}"
+    ))
+    .expect("the save layout parses");
+    let mut bytes = Vec::new();
+    for number in [12.5f32, -3.0, 0.0, 0.0]
+    {
+        bytes.extend_from_slice(&number.to_le_bytes());
+    }
+    let format = save.match_file("slot", 16).expect("the format matches");
+    let annotated = format.interpret(&bytes).expect("the save is read");
+    let harbour = NamedArea {
+        name: "Harbour".to_string(),
+        outline: vec![[0.0, -10.0], [20.0, -10.0], [20.0, 10.0], [0.0, 10.0]],
+    };
+    let landmarks = Landmarks { districts: Districts::new(vec![harbour]), ..Landmarks::default() };
+    let ground = Grounded { markers: &[], landmarks: &landmarks };
+    let progress = crate::capabilities::progress::parse_progress(
+        "[game_percent]\nfield = \"ann.x\"",
+    )
+    .expect("the checklist parses");
+    let places = player_places(&layout.players, &annotated, &progress, &ground);
+    // Ben is at the origin, where the game puts whoever is not there yet, and
+    // the save has nothing about Cat.
+    assert_eq!(
+        places,
+        vec![PlayerPlace {
+            name: Some("Ann".to_string()),
+            world: [12.5, -3.0],
+            area: Some("Harbour".to_string()),
+            is_start: false,
+        }]
+    );
+}
+
+#[test]
+fn world_map_shows_the_player_at_the_item_a_record_stands_for()
+{
+    use crate::capabilities::world_map::{Grounded, Landmarks, player_places};
+
+    let layout = with_table("[[player]]\nitem = { category = \"homes\", array = \"homes\", index = \"home\" }")
+        .expect("the player parses");
+    assert!(with_table("[[player]]\nname = \"Ann\"").is_err(), "neither a position nor an item");
+    let save = crate::capabilities::save_layout::parse_save_layout(
+        "[[format]]\nid = \"demo\"\nmatch = { size = 4 }\nendian = \"little\"\n\
+         [[format.field]]\npath = \"home\"\nat = 0\ntype = \"u8\"\n\
+         [[format.array]]\npath = \"homes\"\nat = 1\ncount = 3\nstride = 1\nelement = { type = \"u8\" }",
+    )
+    .expect("the save layout parses");
+    let format = save.match_file("slot", 4).expect("the format matches");
+    let annotated = format.interpret(&[2, 0, 0, 1]).expect("the save is read");
+    let progress = crate::capabilities::progress::parse_progress(
+        "[[category]]\nid = \"homes\"\nname = \"Homes\"\nitems = { count = 3, id_format = \"home-{}\" }\n\
+         state = { array = \"homes\" }",
+    )
+    .expect("the checklist parses");
+    let marker = |item: &str, world: [f64; 2]| {
+        return MapMarker {
+            package: "demo".to_string(),
+            category: "homes".to_string(),
+            item_id: item.to_string(),
+            item_name: item.to_string(),
+            state: MarkerState::Done,
+            world: Some(world),
+            area: None,
+        };
+    };
+    let markers = [marker("home-1", [1.0, 1.0]), marker("home-2", [3.0, 4.0])];
+    let mut landmarks = Landmarks::default();
+    let shown = |players: &[super::schema::PlayerSpec], landmarks: &Landmarks| {
+        let ground = Grounded { markers: &markers, landmarks };
+        let places = player_places(players, &annotated, &progress, &ground);
+        return places.iter().map(|place| return place.world).collect::<Vec<_>>();
+    };
+    assert_eq!(shown(&layout.players, &landmarks), [[3.0, 4.0]]);
+    // Indoors the map shows the door the player came in by.
+    let indoors = with_table(
+        "[[player]]\nitem = { category = \"homes\", array = \"homes\", index = \"home\" }\n\
+         inside = { field = \"homes[2]\", position = { codec = \"demo.doors\" } }",
+    )
+    .expect("the door parses");
+    let door = |world: [f64; 2]| return MarkerPosition { id: None, world };
+    landmarks.doors.insert("demo.doors".to_string(), vec![door([7.0, 7.0]), door([8.0, 9.0])]);
+    assert_eq!(shown(&indoors.players, &landmarks), [[8.0, 9.0]]);
+}
+
 #[test]
 fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
 {
@@ -673,6 +803,7 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             item_name: name.to_string(),
             state: MarkerState::Missing,
             world,
+            area: None,
         };
     };
     let mut markers = vec![

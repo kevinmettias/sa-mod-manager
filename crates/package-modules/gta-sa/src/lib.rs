@@ -1,6 +1,7 @@
 //! The plugin module of the `gta-sa` package.
 
 mod archives;
+mod areas;
 mod cleo;
 mod game_version;
 mod img_archive;
@@ -17,6 +18,7 @@ use sa_mod_manager_wasm_codec_guest::{export_plugin, failure::refuse};
 use serde_json::Value;
 
 const RADAR_CODEC: &str = "gta-sa.radar-tiles";
+const AREA_CODEC: &str = "gta-sa.areas";
 
 export_plugin!(answer);
 
@@ -34,11 +36,13 @@ fn answer(request: &Value) -> Value
         "archive_format" => archives::answer(request),
         "diagnose" => games::grand_theft_auto_san_andreas(request),
         "map_image" if text(request, "codec_id") == RADAR_CODEC => radar_tiles::map_image(radar_grid(request)),
+        "areas" if text(request, "codec_id") == AREA_CODEC => areas::areas(),
         "marker_positions" => positions::marker_positions(text(request, "codec_id")),
         "source_identity" if text(request, "codec_id") == RADAR_CODEC =>
         {
             radar_tiles::source_identity(radar_grid(request))
         }
+        "source_identity" if text(request, "codec_id") == AREA_CODEC => areas::source_identity(),
         "source_identity" => positions::source_identity(text(request, "codec_id")),
         _ => refuse_operation(request),
     };

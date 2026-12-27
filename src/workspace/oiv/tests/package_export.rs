@@ -2,6 +2,11 @@
 
 use super::*;
 
+fn rpf() -> Vec<String>
+{
+    return vec!["rpf".to_string()];
+}
+
 fn test_extensions() -> Vec<String>
 {
     return [
@@ -32,7 +37,7 @@ fn builds_assembly_and_copies_content_files_only()
         all_files: false,
         target: "GTAIV",
         game_name: "GTA IV",
-        extensions: &test_extensions(),
+        extensions: &test_extensions(), archive_extensions: &rpf(),
     })
     .expect("package builds");
 
@@ -46,6 +51,7 @@ fn builds_assembly_and_copies_content_files_only()
     assert!(output.join("plan.json").is_file());
     let scaffold_readme = fs::read_to_string(output.join("README.txt")).expect("read README");
     assert!(scaffold_readme.contains("edit mode for GTA IV"));
+    assert!(scaffold_readme.contains("Back up your game's update/update.rpf"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
@@ -72,7 +78,7 @@ fn an_export_never_deletes_a_folder_it_did_not_make()
             all_files: false,
         target: "GTAIV",
         game_name: "GTA IV",
-        extensions: &test_extensions(),
+        extensions: &test_extensions(), archive_extensions: &rpf(),
         });
     };
 
@@ -113,7 +119,7 @@ fn a_folder_that_only_shares_an_export_name_is_not_deleted()
         all_files: false,
         target: "GTAIV",
         game_name: "GTA IV",
-        extensions: &test_extensions(),
+        extensions: &test_extensions(), archive_extensions: &rpf(),
     });
 
     assert!(exported.is_err(), "a folder no export wrote is refused");
@@ -132,7 +138,7 @@ fn all_files_includes_non_content()
     fs::create_dir_all(&source).expect("create fixture");
     fs::write(source.join("notes.txt"), b"notes").expect("write fixture");
     let output = root.join("pkg");
-    build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.rpf", destination: "data", output: &output, includes: &[], all_files: true, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions() })
+    build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.rpf", destination: "data", output: &output, includes: &[], all_files: true, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions(), archive_extensions: &rpf() })
         .expect("package builds");
     assert!(output.join("files/notes.txt").is_file());
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -146,17 +152,20 @@ fn rejects_non_rpf_archive_and_traversal_paths()
     fs::create_dir_all(&source).expect("create fixture");
     fs::write(source.join("a.txt"), b"a").expect("write fixture");
 
-    let non_rpf = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.img", destination: "data", output: &root.join("p1"), includes: &[], all_files: false, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions() })
+    let non_rpf = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.img", destination: "data", output: &root.join("p1"), includes: &[], all_files: false, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions(), archive_extensions: &rpf() })
         .expect_err("non-rpf archive refused")
         .to_string();
     assert!(non_rpf.contains(".rpf"));
+    let img = ["img".to_string()];
+    build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.img", archive_extensions: &img, destination: "data", output: &root.join("p0"), includes: &[], all_files: true, target: "Crate", game_name: "Crate Game", extensions: &[] })
+        .expect("the game's own archive kind is accepted");
 
-    let escape = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "../outside.rpf", destination: "data", output: &root.join("p2"), includes: &[], all_files: false, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions() })
+    let escape = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "../outside.rpf", destination: "data", output: &root.join("p2"), includes: &[], all_files: false, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions(), archive_extensions: &rpf() })
         .expect_err("archive escape refused")
         .to_string();
     assert!(escape.contains("invalid archive path"));
 
-    let escape_dest = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.rpf", destination: "../data", output: &root.join("p3"), includes: &[], all_files: false, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions() })
+    let escape_dest = build_oiv_package(OivBuildRequest { source_dir: &source, archive: "update/update.rpf", destination: "../data", output: &root.join("p3"), includes: &[], all_files: false, target: "GTAIV", game_name: "GTA IV", extensions: &test_extensions(), archive_extensions: &rpf() })
         .expect_err("destination escape refused")
         .to_string();
     assert!(escape_dest.contains("invalid destination"));
@@ -193,7 +202,7 @@ fn exported_package_reads_back_with_unescaped_names()
         all_files: false,
         target: "GTAIV",
         game_name: "GTA IV",
-        extensions: &test_extensions(),
+        extensions: &test_extensions(), archive_extensions: &rpf(),
     })
     .expect("package builds");
     let summary = inspect_oiv_package(&output).expect("exported package reads back");

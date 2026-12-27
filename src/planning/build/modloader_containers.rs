@@ -12,7 +12,7 @@ pub(super) const LOADER_EXTRA_PARTS: usize = 2;
 /// one named folder.
 pub(super) fn collapse_modloader_source(report: &PackageReport, placement: &PlanPlacement, source: &str) -> String
 {
-    if !placement.has_modloader_runtime()
+    if !placement.has_folder_loader()
     {
         return source.to_string();
     }

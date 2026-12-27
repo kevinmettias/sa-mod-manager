@@ -139,6 +139,7 @@ impl eframe::App for SanAndreasModUi
         // and the checklist) take the whole window.
         egui::TopBottomPanel::top("toolbar").show(context, |ui| self.toolbar(ui));
         self.error_banner(context);
+        self.unloaded_packages_banner(context);
         egui::TopBottomPanel::bottom("status")
             .exact_height(TOOLBAR_HEIGHT)
             .show(context, |ui| self.status_bar(ui));

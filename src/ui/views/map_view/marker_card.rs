@@ -14,14 +14,23 @@ const CARD_MARGIN: f32 = 12.0;
 /// The part of the map's height the items of one place may take before they scroll.
 const ITEMS_SHARE: f32 = 0.5;
 
+/// What the card needs beside the map.
+pub(super) struct CardFacts<'a>
+{
+    pub(super) game_root: &'a Path,
+    /// What the user asked the item to be in the save, not written yet.
+    pub(super) wanted: Option<bool>,
+}
+
 pub(super) fn marker_card(
     ui: &egui::Ui,
     canvas: egui::Rect,
     map: &ShownMap,
     marker: &MapMarker,
-    game_root: &Path,
+    card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
+    let CardFacts { game_root, wanted } = *card;
     let mut action = None;
     let place = Place::of(map, marker);
     let from_right = CARD_WIDTH + CARD_MARGIN * 3.0;
@@ -48,6 +57,10 @@ pub(super) fn marker_card(
                 Some([x, y]) => ui.monospace(format!("{x:.1}, {y:.1}")).on_hover_text("Position in the game world"),
                 None => ui.weak("The game's files give no position for it."),
             };
+            if let Some(area) = &marker.area
+            {
+                ui.label(area);
+            }
             // A mark counts only where the save knows items one by one.
             if let Some(reason) = map.count_only_reason(&marker.category)
             {
@@ -67,6 +80,10 @@ pub(super) fn marker_card(
                     }
                 });
             }
+            else if let Some(clicked) = mark_in_save(ui, map, marker, wanted)
+            {
+                action = Some(clicked);
+            }
             ui.horizontal(|ui| {
                 if ui.button("Find in save").on_hover_text("Open the save editor on this item's record").clicked()
                 {
@@ -84,6 +101,25 @@ pub(super) fn marker_card(
         });
     });
     return action;
+}
+
+/// The button that marks the item in the save, or why there is none.
+fn mark_in_save(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, wanted: Option<bool>) -> Option<MapAction>
+{
+    if let Some(reason) = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()))
+    {
+        ui.weak(format!("It cannot be marked in the save: {reason}."));
+        return None;
+    }
+    if let Some(done) = wanted
+    {
+        let text = if done { "To be marked done in the save" } else { "To be marked not done in the save" };
+        ui.colored_label(ui.visuals().selection.bg_fill, text);
+        return ui.button("Take it back").clicked().then_some(MapAction::WantSelected(!done));
+    }
+    let done = marker.state != MarkerState::Done;
+    let text = if done { "Mark done in the save" } else { "Mark not done in the save" };
+    return ui.button(text).clicked().then_some(MapAction::WantSelected(done));
 }
 
 /// Everything at the place of the selected item; clicking one selects it.

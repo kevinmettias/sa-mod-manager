@@ -1,16 +1,16 @@
 //! Collects install instructions from every line of every readme document.
 
-use super::{PackageReport, package_source_candidates, discover_install_at, install_root_aliases, ReadmeLineInputs, is_change_log_document, ReadmeAction, BTreeSet, ReadmeDocument, ReadmeInstruction, readme_line_contexts, readme_multi_folder_instructions, readme_instruction_from_line, with_other_named_files, ReadmeLineContext, MATCH_CONFIDENCE_STEP};
+use super::{PackageReport, package_source_candidates, discover_install_at, install_root_words, ReadmeLineInputs, is_change_log_document, ReadmeAction, BTreeSet, ReadmeDocument, ReadmeInstruction, readme_line_contexts, readme_multi_folder_instructions, readme_instruction_from_line, with_other_named_files, ReadmeLineContext, MATCH_CONFIDENCE_STEP};
 
 pub(in crate::planning::analysis) const CONFIDENCE_PERCENT_SCALE: f32 = 100.0;
 
 pub(in crate::planning::analysis) fn collect_readme_instructions(report: &mut PackageReport, context: &crate::game::GameContext)
 {
     let source_candidates = package_source_candidates(report);
-    let game_root_aliases = install_root_aliases(context);
+    let root_words = install_root_words(context);
     let line_inputs = ReadmeLineInputs {
         source_candidates: &source_candidates,
-        game_root_aliases: &game_root_aliases,
+        root_words: &root_words,
         game_context: context,
     };
     let mut instructions = Vec::new();

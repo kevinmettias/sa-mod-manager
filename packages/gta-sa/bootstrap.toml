@@ -7,7 +7,7 @@ path = "gta_sa.exe"
 any_of = ["gta-sa.exe"]
 required = true
 require_laa = true
-require_cleo_supported_version = true
+require_supported_version = true
 
 [[check]]
 id = "silent-asi"

@@ -22,6 +22,8 @@ pub(crate) const CHECKSUM_SEED: u32 = 0x3fac_7125;
 
 /// Member type codes the progress reader uses.
 pub(crate) const KIND_INT: u8 = 0x05;
+/// The game's own blocks store some counts without a sign.
+pub(crate) const KIND_UNSIGNED: u8 = 0x06;
 pub(crate) const KIND_FLOAT: u8 = 0x07;
 pub(crate) const KIND_STRING: u8 = 0x0b;
 pub(crate) const KIND_STRUCTURE: u8 = 0x0c;

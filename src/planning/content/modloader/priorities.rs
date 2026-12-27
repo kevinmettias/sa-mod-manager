@@ -1,12 +1,7 @@
-//! ModLoader priority reads through the package-declared `modloader_ini` plugin.
+//! The priorities of the loader's mod folders, read through its config plugin.
 
-use super::{
-    Path, modloader_active_profile, modloader_managed_profile_name, read_modloader_ini,
-    ini_sections,
-};
+use super::{LoaderRules, Path, read_modloader_ini};
 use std::collections::BTreeMap;
-
-pub(crate) const MODLOADER_BUILTIN_DEFAULT_PRIORITY: i32 = 50;
 
 #[derive(Clone, Default, serde::Deserialize)]
 pub(crate) struct ModLoaderPriorities
@@ -27,61 +22,63 @@ impl ModLoaderPriorities
     }
 }
 
-fn decode_priorities(response: serde_json::Value) -> Option<ModLoaderPriorities>
+impl LoaderRules
 {
-    return serde_json::from_value(response.get("priorities")?.clone()).ok();
-}
-
-pub(crate) fn parse_modloader_priorities(text: &str) -> ModLoaderPriorities
-{
-    let mut payload = serde_json::json!({ "text": text });
-    if let Some(response) = super::invoke_modloader_ini("parse_priorities", &mut payload)
-        && let Some(priorities) = decode_priorities(response)
+    /// The priorities `text` gives in the profile it puts in use.
+    pub(crate) fn parse_priorities(&self, text: &str) -> ModLoaderPriorities
     {
-        return priorities;
+        return self.priorities_answered("parse_priorities", serde_json::json!({ "text": text }));
     }
-    return ModLoaderPriorities {
-        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
-        by_folder: BTreeMap::new(),
-    };
-}
 
-pub(crate) fn parse_modloader_priorities_for(
-    text: &str,
-    profile: &str,
-) -> ModLoaderPriorities
-{
-    let mut payload = serde_json::json!({ "text": text, "profile": profile });
-    if let Some(response) = super::invoke_modloader_ini("parse_priorities_for", &mut payload)
-        && let Some(priorities) = decode_priorities(response)
+    /// The priorities `text` gives in `profile`.
+    pub(crate) fn parse_priorities_for(&self, text: &str, profile: &str) -> ModLoaderPriorities
     {
-        return priorities;
+        return self.priorities_answered(
+            "parse_priorities_for",
+            serde_json::json!({ "text": text, "profile": profile }),
+        );
     }
-    return parse_modloader_priorities("");
+
+    fn priorities_answered(&self, action: &str, payload: serde_json::Value) -> ModLoaderPriorities
+    {
+        return self
+            .ask(action, payload)
+            .and_then(|response| return serde_json::from_value(response.get("priorities")?.clone()).ok())
+            .unwrap_or_else(|| {
+                return ModLoaderPriorities { default: self.scale().default, by_folder: BTreeMap::new() };
+            });
+    }
 }
 
-/// Read and parse `<game_root>/modloader/modloader.ini`, if present, as the
-/// game applies it when launched normally: for the active ModLoader profile.
+/// The priorities the game applies when it is started without the program: those
+/// of the profile its loader config puts in use. `None` without such a config.
 pub(crate) fn read_modloader_priorities(game_root: &Path) -> Option<ModLoaderPriorities>
 {
     let text = read_modloader_ini(game_root)?;
-    return Some(parse_modloader_priorities(&text));
+    return Some(LoaderRules::of_game(game_root).parse_priorities(&text));
 }
 
-/// The priorities a manager profile's runs see: those of its managed ModLoader
-/// profile (`SAMM_<profile>`, activated with `-modprof`) once a run wrote one,
-/// otherwise those of the active ModLoader profile.
+/// The priorities a manager profile's runs see: those of its own profile in the
+/// loader config, once a run wrote one, otherwise those of the profile in use.
 pub(crate) fn read_modloader_priorities_for_profile(
     game_root: &Path,
     profile_name: &str,
 ) -> Option<ModLoaderPriorities>
 {
     let text = read_modloader_ini(game_root)?;
-    let managed = modloader_managed_profile_name(profile_name);
-    let prefix = format!("profiles.{}.", managed.to_ascii_lowercase());
-    let written = ini_sections(&text)
-        .iter()
-        .any(|section| section.name.to_ascii_lowercase().starts_with(&prefix));
-    let profile = if written { managed } else { modloader_active_profile(&text) };
-    return Some(parse_modloader_priorities_for(&text, &profile));
+    let rules = LoaderRules::of_game(game_root);
+    let written = rules.profiles().and_then(|profiles| {
+        let managed = profiles.managed_name(profile_name);
+        let prefix = profiles.section_prefix_of(&managed).to_ascii_lowercase();
+        return rules
+            .ini_sections(&text)
+            .iter()
+            .any(|section| return section.name.to_ascii_lowercase().starts_with(&prefix))
+            .then_some(managed);
+    });
+    return Some(match written
+    {
+        Some(managed) => rules.parse_priorities_for(&text, &managed),
+        None => rules.parse_priorities(&text),
+    });
 }

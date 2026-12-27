@@ -22,6 +22,7 @@ id = "story_missions"
 name = "Story missions"
 weight = 60
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
 # The missions the game counts, each once even when it has two parts. The end of the
 # story has one of two missions, whichever was chosen.
 state = { verify_count = "completion.category[0].done" }
@@ -119,6 +120,7 @@ id = "races"
 name = "Brucie's races won"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the races come in an order drawn for each playthrough, and the save keeps in other places how far it is" }
 item = [
     { id = "race-south_broker", name = "South Broker", state = { field = "stats.race_wins.south_broker", at_least = 1 } },
     { id = "race-airport_run", name = "Airport Run", state = { field = "stats.race_wins.airport_run", at_least = 1 } },
@@ -136,9 +138,10 @@ id = "minigames"
 name = "Minigames"
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
-# The game's own flags. A win in the statistics is not always enough: SGTA404 has
-# one bowling win and the game does not count it.
-state = { array = "completion.minigames", field = "done", equals = 1 }
+# The game's own flags. A win in the statistics is not always enough: the game does
+# not count a half game of bowling.
+state = { array = "completion.minigames", field = "done", equals = 1, verify_count = "completion.category[2].done" }
+mark = { done = 1, undone = 0, with = [ { field = "stats.game_progress", add = 1.25 } ] }
 item = [
     { id = "pool", name = "Pool" },
     { id = "bowling", name = "Bowling" },
@@ -151,6 +154,7 @@ id = "exotic_exports"
 name = "Exotic Exports"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the save keeps how many cars are delivered, not which" }
 # The save says how many are delivered. Which ones it does not say: the order the
 # cars are wanted in is drawn anew each time and not saved.
 state = { count_field = "stats.exotic_exports_done" }
@@ -172,6 +176,7 @@ id = "assassinations"
 name = "The Fixer: assassinations"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the job itself keeps the target it is at, in a place the editor does not know" }
 # Every game draws its own order. Before the first job no target has a place, and
 # none is done.
 item = [
@@ -191,27 +196,104 @@ id = "friend_activities"
 name = "Activities with friends"
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
-# The three friends whose activities the game counts.
+# The three friends whose activities the game counts. A friend counts once every
+# activity is done, which the game notes with the last one.
 item = [
-    { id = "friend-jacob-darts", name = "Little Jacob: darts", state = { field = "completion.friend_activities[0].done", bit = 6 } },
-    { id = "friend-jacob-drinking", name = "Little Jacob: drinking", state = { field = "completion.friend_activities[0].done", bit = 7 } },
-    { id = "friend-jacob-eating", name = "Little Jacob: eating", state = { field = "completion.friend_activities[0].done", bit = 8 } },
-    { id = "friend-jacob-pool", name = "Little Jacob: pool", state = { field = "completion.friend_activities[0].done", bit = 11 } },
-    { id = "friend-jacob-show", name = "Little Jacob: watch a show", state = { field = "completion.friend_activities[0].done", bit = 12 } },
-    { id = "friend-jacob-strip_club", name = "Little Jacob: strip club", state = { field = "completion.friend_activities[0].done", bit = 13 } },
-    { id = "friend-brucie-boating", name = "Brucie: boating", state = { field = "completion.friend_activities[1].done", bit = 4 } },
-    { id = "friend-brucie-bowling", name = "Brucie: bowling", state = { field = "completion.friend_activities[1].done", bit = 5 } },
-    { id = "friend-brucie-drinking", name = "Brucie: drinking", state = { field = "completion.friend_activities[1].done", bit = 7 } },
-    { id = "friend-brucie-eating", name = "Brucie: eating", state = { field = "completion.friend_activities[1].done", bit = 8 } },
-    { id = "friend-brucie-helicopter", name = "Brucie: helicopter ride", state = { field = "completion.friend_activities[1].done", bit = 9 } },
-    { id = "friend-brucie-show", name = "Brucie: watch a show", state = { field = "completion.friend_activities[1].done", bit = 12 } },
-    { id = "friend-brucie-strip_club", name = "Brucie: strip club", state = { field = "completion.friend_activities[1].done", bit = 13 } },
-    { id = "friend-packie-bowling", name = "Packie: bowling", state = { field = "completion.friend_activities[2].done", bit = 5 } },
-    { id = "friend-packie-darts", name = "Packie: darts", state = { field = "completion.friend_activities[2].done", bit = 6 } },
-    { id = "friend-packie-drinking", name = "Packie: drinking", state = { field = "completion.friend_activities[2].done", bit = 7 } },
-    { id = "friend-packie-pool", name = "Packie: pool", state = { field = "completion.friend_activities[2].done", bit = 11 } },
-    { id = "friend-packie-show", name = "Packie: watch a show", state = { field = "completion.friend_activities[2].done", bit = 12 } },
-    { id = "friend-packie-strip_club", name = "Packie: strip club", state = { field = "completion.friend_activities[2].done", bit = 13 } },
+    { id = "friend-jacob-darts", name = "Little Jacob: darts", state = { field = "completion.friend_activities[0].done", bit = 6 }, mark = { with = [
+        { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-jacob-drinking", name = "Little Jacob: drinking", state = { field = "completion.friend_activities[0].done", bit = 7 }, mark = { with = [
+        { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-jacob-eating", name = "Little Jacob: eating", state = { field = "completion.friend_activities[0].done", bit = 8 }, mark = { with = [
+        { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-jacob-pool", name = "Little Jacob: pool", state = { field = "completion.friend_activities[0].done", bit = 11 }, mark = { with = [
+        { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-jacob-show", name = "Little Jacob: watch a show", state = { field = "completion.friend_activities[0].done", bit = 12 }, mark = { with = [
+        { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-jacob-strip_club", name = "Little Jacob: strip club", state = { field = "completion.friend_activities[0].done", bit = 13 }, mark = { with = [
+        { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-boating", name = "Brucie: boating", state = { field = "completion.friend_activities[1].done", bit = 4 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-bowling", name = "Brucie: bowling", state = { field = "completion.friend_activities[1].done", bit = 5 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-drinking", name = "Brucie: drinking", state = { field = "completion.friend_activities[1].done", bit = 7 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-eating", name = "Brucie: eating", state = { field = "completion.friend_activities[1].done", bit = 8 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-helicopter", name = "Brucie: helicopter ride", state = { field = "completion.friend_activities[1].done", bit = 9 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-show", name = "Brucie: watch a show", state = { field = "completion.friend_activities[1].done", bit = 12 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-brucie-strip_club", name = "Brucie: strip club", state = { field = "completion.friend_activities[1].done", bit = 13 }, mark = { with = [
+        { field = "completion.friends[1].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-packie-bowling", name = "Packie: bowling", state = { field = "completion.friend_activities[2].done", bit = 5 }, mark = { with = [
+        { field = "completion.friends[2].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-packie-darts", name = "Packie: darts", state = { field = "completion.friend_activities[2].done", bit = 6 }, mark = { with = [
+        { field = "completion.friends[2].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-packie-drinking", name = "Packie: drinking", state = { field = "completion.friend_activities[2].done", bit = 7 }, mark = { with = [
+        { field = "completion.friends[2].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-packie-pool", name = "Packie: pool", state = { field = "completion.friend_activities[2].done", bit = 11 }, mark = { with = [
+        { field = "completion.friends[2].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-packie-show", name = "Packie: watch a show", state = { field = "completion.friend_activities[2].done", bit = 12 }, mark = { with = [
+        { field = "completion.friends[2].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
+    { id = "friend-packie-strip_club", name = "Packie: strip club", state = { field = "completion.friend_activities[2].done", bit = 13 }, mark = { with = [
+        { field = "completion.friends[2].done", done = 1, undone = 0, all = true },
+        { field = "completion.category[3].done", add = 1, all = true },
+        { field = "stats.game_progress", add = 1.6666666666666667, all = true },
+    ] } },
 ]
 
 [[category]]
@@ -219,6 +301,7 @@ id = "friend_abilities"
 name = "Friends' special abilities"
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the friend's entry in the phone holds the ability too, and the editor does not know that place" }
 state = { array = "completion.friend_abilities", field = "done", equals = 1 }
 item = [
     { id = "ability-jacob", name = "Little Jacob: guns delivered" },
@@ -231,19 +314,120 @@ id = "random_characters"
 name = "Random characters"
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
-# The ten that count toward 100%, in the order of the game's table.
-state = { array = "completion.random_characters", field = "done", equals = 1 }
+# The ten that count toward 100%, in the order of the game's table. Beside it the
+# game keeps a record of each character's next meeting; a finished one has none.
+state = { array = "completion.random_characters", field = "done", equals = 1, verify_count = "completion.category[5].done" }
 item = [
-    { id = "character-badman", name = "Real Badman" },
-    { id = "character-brian", name = "Brian Meech" },
-    { id = "character-eddie", name = "Eddie Low" },
-    { id = "character-gracie", name = "Gracie Ancelotti" },
-    { id = "character-hossan", name = "Hossan Ramzy" },
-    { id = "character-ilyena", name = "Ilyena Faustin" },
-    { id = "character-marnie", name = "Marnie Allen" },
-    { id = "character-mel", name = "Mel Toblowsky" },
-    { id = "character-pathos", name = "Pathos" },
-    { id = "character-sara", name = "Sara" },
+    { id = "character-badman", name = "Real Badman", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[0].waiting", done = 0 },
+        { field = "completion.random_characters_met[0].due_day", done = -1 },
+        { field = "completion.random_characters_met[0].due_month", done = -1 },
+        { field = "completion.random_characters_met[0].due_hour", done = -1 },
+        { field = "completion.random_characters_met[0].due_minute", done = -1 },
+        { field = "completion.random_characters_met[0].due", done = 0 },
+        { field = "completion.random_characters_met[0].stage", done = 99 },
+        { field = "completion.random_characters_met[0].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-brian", name = "Brian Meech", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[1].waiting", done = 0 },
+        { field = "completion.random_characters_met[1].due_day", done = -1 },
+        { field = "completion.random_characters_met[1].due_month", done = -1 },
+        { field = "completion.random_characters_met[1].due_hour", done = -1 },
+        { field = "completion.random_characters_met[1].due_minute", done = -1 },
+        { field = "completion.random_characters_met[1].due", done = 0 },
+        { field = "completion.random_characters_met[1].stage", done = 99 },
+        { field = "completion.random_characters_met[1].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-eddie", name = "Eddie Low", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[3].waiting", done = 0 },
+        { field = "completion.random_characters_met[3].due_day", done = -1 },
+        { field = "completion.random_characters_met[3].due_month", done = -1 },
+        { field = "completion.random_characters_met[3].due_hour", done = -1 },
+        { field = "completion.random_characters_met[3].due_minute", done = -1 },
+        { field = "completion.random_characters_met[3].due", done = 0 },
+        { field = "completion.random_characters_met[3].stage", done = 99 },
+        { field = "completion.random_characters_met[3].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-gracie", name = "Gracie Ancelotti", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[4].waiting", done = 0 },
+        { field = "completion.random_characters_met[4].due_day", done = -1 },
+        { field = "completion.random_characters_met[4].due_month", done = -1 },
+        { field = "completion.random_characters_met[4].due_hour", done = -1 },
+        { field = "completion.random_characters_met[4].due_minute", done = -1 },
+        { field = "completion.random_characters_met[4].due", done = 0 },
+        { field = "completion.random_characters_met[4].stage", done = 99 },
+        { field = "completion.random_characters_met[4].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-hossan", name = "Hossan Ramzy", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[5].waiting", done = 0 },
+        { field = "completion.random_characters_met[5].due_day", done = -1 },
+        { field = "completion.random_characters_met[5].due_month", done = -1 },
+        { field = "completion.random_characters_met[5].due_hour", done = -1 },
+        { field = "completion.random_characters_met[5].due_minute", done = -1 },
+        { field = "completion.random_characters_met[5].due", done = 0 },
+        { field = "completion.random_characters_met[5].stage", done = 99 },
+        { field = "completion.random_characters_met[5].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-ilyena", name = "Ilyena Faustin", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[6].waiting", done = 0 },
+        { field = "completion.random_characters_met[6].due_day", done = -1 },
+        { field = "completion.random_characters_met[6].due_month", done = -1 },
+        { field = "completion.random_characters_met[6].due_hour", done = -1 },
+        { field = "completion.random_characters_met[6].due_minute", done = -1 },
+        { field = "completion.random_characters_met[6].due", done = 0 },
+        { field = "completion.random_characters_met[6].stage", done = 99 },
+        { field = "completion.random_characters_met[6].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-marnie", name = "Marnie Allen", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[9].waiting", done = 0 },
+        { field = "completion.random_characters_met[9].due_day", done = -1 },
+        { field = "completion.random_characters_met[9].due_month", done = -1 },
+        { field = "completion.random_characters_met[9].due_hour", done = -1 },
+        { field = "completion.random_characters_met[9].due_minute", done = -1 },
+        { field = "completion.random_characters_met[9].due", done = 0 },
+        { field = "completion.random_characters_met[9].stage", done = 99 },
+        { field = "completion.random_characters_met[9].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-mel", name = "Mel Toblowsky", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[11].waiting", done = 0 },
+        { field = "completion.random_characters_met[11].due_day", done = -1 },
+        { field = "completion.random_characters_met[11].due_month", done = -1 },
+        { field = "completion.random_characters_met[11].due_hour", done = -1 },
+        { field = "completion.random_characters_met[11].due_minute", done = -1 },
+        { field = "completion.random_characters_met[11].due", done = 0 },
+        { field = "completion.random_characters_met[11].stage", done = 99 },
+        { field = "completion.random_characters_met[11].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-pathos", name = "Pathos", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[12].waiting", done = 0 },
+        { field = "completion.random_characters_met[12].due_day", done = -1 },
+        { field = "completion.random_characters_met[12].due_month", done = -1 },
+        { field = "completion.random_characters_met[12].due_hour", done = -1 },
+        { field = "completion.random_characters_met[12].due_minute", done = -1 },
+        { field = "completion.random_characters_met[12].due", done = 0 },
+        { field = "completion.random_characters_met[12].stage", done = 99 },
+        { field = "completion.random_characters_met[12].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
+    { id = "character-sara", name = "Sara", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.random_characters_met[13].waiting", done = 0 },
+        { field = "completion.random_characters_met[13].due_day", done = -1 },
+        { field = "completion.random_characters_met[13].due_month", done = -1 },
+        { field = "completion.random_characters_met[13].due_hour", done = -1 },
+        { field = "completion.random_characters_met[13].due_minute", done = -1 },
+        { field = "completion.random_characters_met[13].due", done = 0 },
+        { field = "completion.random_characters_met[13].stage", done = 99 },
+        { field = "completion.random_characters_met[13].unmet", done = 0 },
+        { field = "stats.game_progress", add = 0.5 },
+    ] } },
 ]
 
 [[category]]
@@ -253,12 +437,19 @@ weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 20, id_format = "vigilante-{:02}", name_format = "Vigilante mission {n}" }
 state = { count_field = "stats.vigilante_levels_done", in_order = true }
+mark = { with = [
+    { field = "completion.vigilante_levels", add = 1 },
+    { field = "completion.odd_jobs[0].done", done = 1, undone = 0, all = true },
+    { field = "completion.category[6].done", add = 1, all = true },
+    { field = "stats.game_progress", add = 2.5, all = true },
+] }
 
 [[category]]
 id = "drug_deliveries"
 name = "Drug deliveries for Little Jacob"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the job itself keeps the delivery it is at, in a place the editor does not know" }
 # The jobs by the number the script gives them. Every game draws its own order.
 state = { verify_count = "stats.drug_packages_delivered" }
 item = [
@@ -279,6 +470,7 @@ id = "car_thefts"
 name = "Car thefts for Stevie"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the job itself keeps its own count of the cars, in a place the editor does not know" }
 items = { count = 30, id_format = "car_thefts-{:02}", name_format = "Car theft {n}" }
 state = { count_field = "stats.cars_sold_to_stevie", in_order = true }
 
@@ -289,6 +481,15 @@ weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 50, id_format = "stunt_jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "stunt_jump", field = "completed" }
+mark = { done = 1, undone = 0, with = [
+    { sibling = "found", done = 1 },
+    { field = "stunt_jump.completed_count", add = 1 },
+    { field = "stats.unique_stunt_jumps_completed", add = 1 },
+    { field = "completion.stunt_jumps_counted", done = 1, undone = 0, all = true },
+    { field = "completion.collectibles[0].done", done = 1, undone = 0, all = true },
+    { field = "completion.category[7].done", add = 1, all = true },
+    { field = "stats.game_progress", add = 2.5, all = true },
+] }
 
 [[category]]
 id = "pigeons"
@@ -300,6 +501,9 @@ items = { count = 200, id_format = "pigeon-{:03}", name_format = "Pigeon {n}" }
 # the index of a dead one for other pickups. The stat rejects the episodes, which
 # have no pigeons.
 state = { array = "pickup", where = { field = "index", first = 177 }, field = "object_id", equals = 2268, gone = true, verify_count = "stats.pigeons_exterminated" }
+# The game skips a place without a type when it loads the save. It counts the pigeons
+# toward 100% itself, by the statistic, and gives the reward.
+mark = { done = -1, never_undone = "the game gives the place of a shot bird in the save to other things", with = [ { sibling = "type", done = 0 }, { sibling = "object", done = 0 } ] }
 
 [[category]]
 id = "most_wanted"
@@ -308,6 +512,12 @@ weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 # The police computer's records 1 to 30, in its order.
 state = { array = "police_record", first = 1, field = "deceased", equals = 1, verify_count = "stats.most_wanted_completed" }
+mark = { done = 1, undone = 0, with = [
+    { field = "completion.most_wanted_killed", add = 1 },
+    { field = "completion.odd_jobs[1].done", done = 1, undone = 0, all = true },
+    { field = "completion.category[6].done", add = 1, all = true },
+    { field = "stats.game_progress", add = 2.5, all = true },
+] }
 item = [
     { id = "most_wanted-00", name = "Maxwell Caughlin" },
     { id = "most_wanted-01", name = "Preston Pecinovsky" },
@@ -349,6 +559,7 @@ when = { field = "header.globals_size", equals = 65055 }
 # The game has fourteen and counts ten of them. The other four are Cherise, Clarence,
 # Ivan and Jeff; the first three live only when the story spared them.
 state = { array = "completion.random_characters_met", field = "unmet", equals = 0, verify_count = "stats.random_characters_met" }
+mark = { done = 0, undone = 1, with = [ { field = "completion.random_characters_met_count", add = 1 } ] }
 item = [
     { id = "character_met-badman", name = "Real Badman" },
     { id = "character_met-brian", name = "Brian Meech" },
@@ -371,6 +582,7 @@ id = "tlad_story_missions"
 name = "Story missions"
 weight = 60
 when = { field = "header.globals_size", equals = 39279 }
+mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
 # The missions the episode counts, each once even when it has two parts.
 state = { verify_count = "completion.tlad.category[0].done" }
 item = [
@@ -403,6 +615,7 @@ id = "tlad_bike_thefts"
 name = "Bikes delivered for Angus"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
+mark = { never = "the job itself keeps the bike it is at, in a place the editor does not know" }
 # The bikes by the number the script gives them. Every game draws its own order.
 state = { verify_count = "stats.tlad.bikes_delivered" }
 item = [
@@ -423,6 +636,7 @@ id = "tlad_dirty_laundry"
 name = "Stubbs' dirty laundry"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
+mark = { never = "the job itself keeps the delivery it is at, in a place the editor does not know" }
 # The jobs by the number the script gives them. Every game draws its own order.
 state = { verify_count = "stats.tlad.dirty_laundry" }
 item = [
@@ -438,7 +652,8 @@ id = "tlad_minigames"
 name = "Minigames"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
-state = { array = "completion.tlad.minigames", field = "done", equals = 1 }
+state = { array = "completion.tlad.minigames", field = "done", equals = 1, verify_count = "completion.tlad.category[2].done" }
+mark = { done = 1, undone = 0, with = [ { field = "stats.tlad.game_progress", add = 1.25 } ] }
 item = [
     { id = "tlad-pool", name = "Pool" },
     { id = "tlad-darts", name = "Darts" },
@@ -451,6 +666,11 @@ id = "tlad_friend_activities"
 name = "Activities with friends"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
+mark = { with = [
+    { field = "completion.tlad.friends[0].done", done = 1, undone = 0, all = true },
+    { field = "completion.tlad.category[3].done", add = 1, all = true },
+    { field = "stats.tlad.game_progress", add = 5.0, all = true },
+] }
 item = [
     { id = "tlad-terry_and_clay-airhockey", name = "Terry and Clay: air hockey", state = { field = "completion.tlad.friend_activities[0].done", bit = 6 } },
     { id = "tlad-terry_and_clay-darts", name = "Terry and Clay: darts", state = { field = "completion.tlad.friend_activities[0].done", bit = 10 } },
@@ -466,6 +686,7 @@ id = "tlad_friend_abilities"
 name = "Friends' special abilities"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
+mark = { never = "the friend's entry in the phone holds the ability too, and the editor does not know that place" }
 state = { array = "completion.tlad.friend_abilities", field = "done", equals = 1 }
 item = [
     { id = "tlad-ability", name = "Terry and Clay: special ability" },
@@ -476,10 +697,30 @@ id = "tlad_random_characters"
 name = "Random characters"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
-state = { array = "completion.tlad.random_characters", field = "done", equals = 1 }
+state = { array = "completion.tlad.random_characters", field = "done", equals = 1, verify_count = "completion.tlad.category[5].done" }
 item = [
-    { id = "tlad-character-dave", name = "Dave Grossman" },
-    { id = "tlad-character-malc", name = "Malc" },
+    { id = "tlad-character-dave", name = "Dave Grossman", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.tlad.random_characters_met[1].waiting", done = 0 },
+        { field = "completion.tlad.random_characters_met[1].due_day", done = -1 },
+        { field = "completion.tlad.random_characters_met[1].due_month", done = -1 },
+        { field = "completion.tlad.random_characters_met[1].due_hour", done = -1 },
+        { field = "completion.tlad.random_characters_met[1].due_minute", done = -1 },
+        { field = "completion.tlad.random_characters_met[1].due", done = 0 },
+        { field = "completion.tlad.random_characters_met[1].stage", done = 99 },
+        { field = "completion.tlad.random_characters_met[1].on_map", done = 0 },
+        { field = "stats.tlad.game_progress", add = 2.5 },
+    ] } },
+    { id = "tlad-character-malc", name = "Malc", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.tlad.random_characters_met[2].waiting", done = 0 },
+        { field = "completion.tlad.random_characters_met[2].due_day", done = -1 },
+        { field = "completion.tlad.random_characters_met[2].due_month", done = -1 },
+        { field = "completion.tlad.random_characters_met[2].due_hour", done = -1 },
+        { field = "completion.tlad.random_characters_met[2].due_minute", done = -1 },
+        { field = "completion.tlad.random_characters_met[2].due", done = 0 },
+        { field = "completion.tlad.random_characters_met[2].stage", done = 99 },
+        { field = "completion.tlad.random_characters_met[2].on_map", done = 0 },
+        { field = "stats.tlad.game_progress", add = 2.5 },
+    ] } },
 ]
 
 [[category]]
@@ -488,7 +729,10 @@ name = "Seagulls"
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 50, id_format = "tlad_seagulls-{:02}", name_format = "Seagull {n}" }
-state = { count_field = "stats.tlad.seagulls" }
+# Seagull i is the pickup with index 217 + i while it is alive, as the pigeons of
+# the base game are.
+state = { array = "pickup", where = { field = "index", first = 217 }, field = "object_id", equals = 431, gone = true, verify_count = "stats.tlad.seagulls" }
+mark = { done = -1, never_undone = "the game gives the place of a shot bird in the save to other things", with = [ { sibling = "type", done = 0 }, { sibling = "object", done = 0 } ] }
 
 [[category]]
 id = "tlad_gang_wars"
@@ -496,15 +740,41 @@ name = "Gang wars"
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 25, id_format = "tlad_gang_wars-{:02}", name_format = "Gang war {n}" }
-state = { count_field = "stats.tlad.gang_wars", in_order = true }
+state = { count_field = "completion.tlad.gang_wars_won", in_order = true }
+mark = { with = [
+    { field = "stats.tlad.gang_wars", add = 1 },
+    { field = "completion.tlad.collectibles[1].done", done = 1, undone = 0, all = true },
+    { field = "completion.tlad.category[7].done", add = 1, all = true },
+    { field = "stats.tlad.game_progress", add = 3.3333333333333335, all = true },
+] }
 
 [[category]]
 id = "tlad_bike_races"
 name = "Bike races"
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
-items = { count = 12, id_format = "tlad_bike_races-{:02}", name_format = "Bike race {n}" }
-state = { count_field = "stats.tlad.bike_race_wins", in_order = true }
+# In the order of the list in racelauncher.sco.
+state = { verify_count = "completion.tlad.bike_races_won" }
+mark = { with = [
+    { field = "stats.tlad.bike_race_wins", add = 1 },
+    { field = "completion.tlad.collectibles[2].done", done = 1, undone = 0, all = true },
+    { field = "completion.tlad.category[7].done", add = 1, all = true },
+    { field = "stats.tlad.game_progress", add = 3.3333333333333335, all = true },
+] }
+item = [
+    { id = "tlad_bike_races-00", name = "Bike race 1", state = { field = "completion.tlad.bike_races_done", bit = 0 } },
+    { id = "tlad_bike_races-01", name = "Bike race 2", state = { field = "completion.tlad.bike_races_done", bit = 1 } },
+    { id = "tlad_bike_races-02", name = "Bike race 3", state = { field = "completion.tlad.bike_races_done", bit = 2 } },
+    { id = "tlad_bike_races-03", name = "Bike race 4", state = { field = "completion.tlad.bike_races_done", bit = 3 } },
+    { id = "tlad_bike_races-04", name = "Bike race 5", state = { field = "completion.tlad.bike_races_done", bit = 4 } },
+    { id = "tlad_bike_races-05", name = "Bike race 6", state = { field = "completion.tlad.bike_races_done", bit = 5 } },
+    { id = "tlad_bike_races-06", name = "Bike race 7", state = { field = "completion.tlad.bike_races_done", bit = 6 } },
+    { id = "tlad_bike_races-07", name = "Bike race 8", state = { field = "completion.tlad.bike_races_done", bit = 7 } },
+    { id = "tlad_bike_races-08", name = "Bike race 9", state = { field = "completion.tlad.bike_races_done", bit = 8 } },
+    { id = "tlad_bike_races-09", name = "Bike race 10", state = { field = "completion.tlad.bike_races_done", bit = 9 } },
+    { id = "tlad_bike_races-10", name = "Bike race 11", state = { field = "completion.tlad.bike_races_done", bit = 10 } },
+    { id = "tlad_bike_races-11", name = "Bike race 12", state = { field = "completion.tlad.bike_races_done", bit = 11 } },
+]
 
 [[category]]
 id = "tlad_unique_stunt_jumps"
@@ -513,12 +783,17 @@ weight = 0
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 50, id_format = "tlad_stunt_jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "stunt_jump", field = "completed" }
+mark = { done = 1, undone = 0, with = [
+    { sibling = "found", done = 1 },
+    { field = "stunt_jump.completed_count", add = 1 },
+] }
 
 [[category]]
 id = "tbogt_story_missions"
 name = "Story missions"
 weight = 60
 when = { field = "header.globals_size", equals = 43847 }
+mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
 # The missions the episode counts, each once even when it has two parts.
 state = { verify_count = "completion.tbogt.category[0].done" }
 item = [
@@ -555,14 +830,22 @@ name = "Club management"
 weight = 10
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 8, id_format = "tbogt_club_management-{:02}", name_format = "Club shift {n}" }
-state = { count_field = "stats.tbogt.club_management", in_order = true }
+state = { count_field = "completion.tbogt.club_shifts", in_order = true }
+mark = { with = [
+    { field = "completion.tbogt.club_opened", done = 1 },
+    { field = "stats.tbogt.club_management", add = 1 },
+    { field = "completion.tbogt.services[0].done", done = 1, undone = 0, all = true },
+    { field = "completion.tbogt.category[1].done", add = 1, all = true },
+    { field = "stats.tbogt.game_progress", add = 10.0, all = true },
+] }
 
 [[category]]
 id = "tbogt_minigames"
 name = "Minigames"
 weight = 10
 when = { field = "header.globals_size", equals = 43847 }
-state = { array = "completion.tbogt.minigames", field = "done", equals = 1 }
+state = { array = "completion.tbogt.minigames", field = "done", equals = 1, verify_count = "completion.tbogt.category[2].done" }
+mark = { done = 1, undone = 0, with = [ { field = "stats.tbogt.game_progress", add = 1.4285714285714286 } ] }
 item = [
     { id = "tbogt-pool", name = "Pool" },
     { id = "tbogt-darts", name = "Darts" },
@@ -578,6 +861,11 @@ id = "tbogt_friend_activities"
 name = "Activities with friends"
 weight = 5
 when = { field = "header.globals_size", equals = 43847 }
+mark = { with = [
+    { field = "completion.tbogt.friends[0].done", done = 1, undone = 0, all = true },
+    { field = "completion.tbogt.category[3].done", add = 1, all = true },
+    { field = "stats.tbogt.game_progress", add = 5.0, all = true },
+] }
 item = [
     { id = "tbogt-armando_and_henrique-airhockey", name = "Armando and Henrique: air hockey", state = { field = "completion.tbogt.friend_activities[0].done", bit = 6 } },
     { id = "tbogt-armando_and_henrique-darts", name = "Armando and Henrique: darts", state = { field = "completion.tbogt.friend_activities[0].done", bit = 11 } },
@@ -593,11 +881,41 @@ id = "tbogt_random_characters"
 name = "Random characters"
 weight = 5
 when = { field = "header.globals_size", equals = 43847 }
-state = { array = "completion.tbogt.random_characters", field = "done", equals = 1 }
+state = { array = "completion.tbogt.random_characters", field = "done", equals = 1, verify_count = "completion.tbogt.category[5].done" }
 item = [
-    { id = "tbogt-character-arnaud", name = "Arnaud" },
-    { id = "tbogt-character-daisie", name = "Daisie" },
-    { id = "tbogt-character-margot", name = "Margot" },
+    { id = "tbogt-character-arnaud", name = "Arnaud", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.tbogt.random_characters_met[0].waiting", done = 0 },
+        { field = "completion.tbogt.random_characters_met[0].due_day", done = -1 },
+        { field = "completion.tbogt.random_characters_met[0].due_month", done = -1 },
+        { field = "completion.tbogt.random_characters_met[0].due_hour", done = -1 },
+        { field = "completion.tbogt.random_characters_met[0].due_minute", done = -1 },
+        { field = "completion.tbogt.random_characters_met[0].due", done = 0 },
+        { field = "completion.tbogt.random_characters_met[0].stage", done = 99 },
+        { field = "completion.tbogt.random_characters_met[0].on_map", done = 0 },
+        { field = "stats.tbogt.game_progress", add = 1.6666666666666667 },
+    ] } },
+    { id = "tbogt-character-daisie", name = "Daisie", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.tbogt.random_characters_met[1].waiting", done = 0 },
+        { field = "completion.tbogt.random_characters_met[1].due_day", done = -1 },
+        { field = "completion.tbogt.random_characters_met[1].due_month", done = -1 },
+        { field = "completion.tbogt.random_characters_met[1].due_hour", done = -1 },
+        { field = "completion.tbogt.random_characters_met[1].due_minute", done = -1 },
+        { field = "completion.tbogt.random_characters_met[1].due", done = 0 },
+        { field = "completion.tbogt.random_characters_met[1].stage", done = 99 },
+        { field = "completion.tbogt.random_characters_met[1].on_map", done = 0 },
+        { field = "stats.tbogt.game_progress", add = 1.6666666666666667 },
+    ] } },
+    { id = "tbogt-character-margot", name = "Margot", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+        { field = "completion.tbogt.random_characters_met[2].waiting", done = 0 },
+        { field = "completion.tbogt.random_characters_met[2].due_day", done = -1 },
+        { field = "completion.tbogt.random_characters_met[2].due_month", done = -1 },
+        { field = "completion.tbogt.random_characters_met[2].due_hour", done = -1 },
+        { field = "completion.tbogt.random_characters_met[2].due_minute", done = -1 },
+        { field = "completion.tbogt.random_characters_met[2].due", done = 0 },
+        { field = "completion.tbogt.random_characters_met[2].stage", done = 99 },
+        { field = "completion.tbogt.random_characters_met[2].on_map", done = 0 },
+        { field = "stats.tbogt.game_progress", add = 1.6666666666666667 },
+    ] } },
 ]
 
 [[category]]
@@ -606,7 +924,10 @@ name = "Seagulls"
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 50, id_format = "tbogt_seagulls-{:02}", name_format = "Seagull {n}" }
-state = { count_field = "stats.tbogt.seagulls" }
+# Seagull i is the pickup with index 216 + i while it is alive, as the pigeons of
+# the base game are.
+state = { array = "pickup", where = { field = "index", first = 216 }, field = "object_id", equals = 1396, gone = true, verify_count = "stats.tbogt.seagulls" }
+mark = { done = -1, never_undone = "the game gives the place of a shot bird in the save to other things", with = [ { sibling = "type", done = 0 }, { sibling = "object", done = 0 } ] }
 
 [[category]]
 id = "tbogt_drug_wars"
@@ -614,15 +935,29 @@ name = "Drug wars"
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 25, id_format = "tbogt_drug_wars-{:02}", name_format = "Drug war {n}" }
-state = { count_field = "stats.tbogt.drug_wars", in_order = true }
+state = { count_field = "completion.tbogt.drug_wars_won", in_order = true }
+mark = { with = [
+    { field = "stats.tbogt.drug_wars", add = 1 },
+    { field = "completion.tbogt.collectibles[1].done", done = 1, undone = 0, all = true },
+    { field = "completion.tbogt.category[7].done", add = 1, all = true },
+    { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+] }
 
 [[category]]
 id = "tbogt_triathlons"
 name = "Triathlons"
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
+mark = { done = 1, undone = 0, with = [
+    { field = "completion.tbogt.triathlons_counted", done = 1, undone = 0, all = true },
+    { field = "completion.tbogt.collectibles[2].done", done = 1, undone = 0, all = true },
+    { field = "completion.tbogt.category[7].done", add = 1, all = true },
+    { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+] }
 item = [
-    { id = "tbogt-triathlons", name = "All three triathlons won", state = { field = "completion.tbogt.collectibles[2].done", equals = 1 } },
+    { id = "tbogt-triathlon-boabo", name = "Triathlon: BOABO", state = { field = "completion.tbogt.triathlon.boabo", equals = 1 } },
+    { id = "tbogt-triathlon-charge_island", name = "Triathlon: Charge Island", state = { field = "completion.tbogt.triathlon.charge_island", equals = 1 } },
+    { id = "tbogt-triathlon-alderney", name = "Triathlon: Alderney City", state = { field = "completion.tbogt.triathlon.alderney", equals = 1 } },
 ]
 
 [[category]]
@@ -630,8 +965,130 @@ id = "tbogt_base_jumps"
 name = "Base jumps"
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
-items = { count = 15, id_format = "tbogt_base_jumps-{:02}", name_format = "Base jump {n}" }
-state = { count_field = "stats.tbogt.base_jumps" }
+# In the order of the list in basejumplauncher.sco. The statistic counts repeats too.
+state = { array = "completion.tbogt.base_jumps_done", equals = 1 }
+item = [
+    { id = "tbogt_base_jumps-00", name = "Base jump 1: target jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_target", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-01", name = "Base jump 2: target jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_target", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-02", name = "Base jump 3: vehicle jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_vehicle", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-03", name = "Base jump 4: vehicle jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_vehicle", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-04", name = "Base jump 5: vehicle jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_vehicle", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-05", name = "Base jump 6: target jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_target", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-06", name = "Base jump 7: vehicle jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_vehicle", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-07", name = "Base jump 8: target jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_target", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-08", name = "Base jump 9: helicopter jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_helicopter", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-09", name = "Base jump 10: target jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_target", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-10", name = "Base jump 11: helicopter jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_helicopter", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-11", name = "Base jump 12: vehicle jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_vehicle", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-12", name = "Base jump 13: helicopter jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_helicopter", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-13", name = "Base jump 14: helicopter jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_helicopter", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+    { id = "tbogt_base_jumps-14", name = "Base jump 15: helicopter jump", mark = { done = 1, undone = 0, with = [
+        { field = "completion.tbogt.base_jumps_helicopter", add = 1 },
+        { field = "stats.tbogt.base_jumps", add = 1 },
+        { field = "completion.tbogt.base_jumps_counted", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.collectibles[3].done", done = 1, undone = 0, all = true },
+        { field = "completion.tbogt.category[7].done", add = 1, all = true },
+        { field = "stats.tbogt.game_progress", add = 2.5, all = true },
+    ] } },
+]
 
 [[category]]
 id = "tbogt_unique_stunt_jumps"
@@ -640,6 +1097,10 @@ weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 50, id_format = "tbogt_stunt_jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "stunt_jump", field = "completed" }
+mark = { done = 1, undone = 0, with = [
+    { sibling = "found", done = 1 },
+    { field = "stunt_jump.completed_count", add = 1 },
+] }
 
 [[category]]
 id = "tbogt_full_scores"
@@ -648,30 +1109,30 @@ weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 # The best score of each mission, which the game shows as a percentage after it.
 item = [
-    { id = "tbogt-score-121", name = "I Luv LC", state = { field = "stats.tbogt.best_score.i_luv_lc", at_least = 100.0 } },
-    { id = "tbogt-score-122", name = "Chinese Takeout", state = { field = "stats.tbogt.best_score.chinese_takeout", at_least = 100.0 } },
-    { id = "tbogt-score-123", name = "Practice Swing", state = { field = "stats.tbogt.best_score.practice_swing", at_least = 100.0 } },
-    { id = "tbogt-score-124", name = "Blog This!, first part", state = { field = "stats.tbogt.best_score.blog_this_first_part", at_least = 100.0 } },
-    { id = "tbogt-score-126", name = "Blog This!, second part", state = { field = "stats.tbogt.best_score.blog_this_second_part", at_least = 100.0 } },
-    { id = "tbogt-score-125", name = "Boulevard Baby", state = { field = "stats.tbogt.best_score.boulevard_baby", at_least = 100.0 } },
-    { id = "tbogt-score-127", name = "Bang Bang", state = { field = "stats.tbogt.best_score.bang_bang", at_least = 100.0 } },
-    { id = "tbogt-score-128", name = "Frosting on the Cake", state = { field = "stats.tbogt.best_score.frosting_on_the_cake", at_least = 100.0 } },
-    { id = "tbogt-score-129", name = "Not So Fast", state = { field = "stats.tbogt.best_score.not_so_fast", at_least = 100.0 } },
-    { id = "tbogt-score-130", name = "Ladies' Night", state = { field = "stats.tbogt.best_score.ladies_night", at_least = 100.0 } },
-    { id = "tbogt-score-131", name = "Ladies Half Price", state = { field = "stats.tbogt.best_score.ladies_half_price", at_least = 100.0 } },
-    { id = "tbogt-score-132", name = "Departure Time", state = { field = "stats.tbogt.best_score.departure_time", at_least = 100.0 } },
-    { id = "tbogt-score-133", name = "Kibbutz Number One", state = { field = "stats.tbogt.best_score.kibbutz_number_one", at_least = 100.0 } },
-    { id = "tbogt-score-134", name = "This Ain't Checkers", state = { field = "stats.tbogt.best_score.this_aint_checkers", at_least = 100.0 } },
-    { id = "tbogt-score-135", name = "No. 3", state = { field = "stats.tbogt.best_score.no_3", at_least = 100.0 } },
-    { id = "tbogt-score-137", name = "Sexy Time", state = { field = "stats.tbogt.best_score.sexy_time", at_least = 100.0 } },
-    { id = "tbogt-score-138", name = "High Dive", state = { field = "stats.tbogt.best_score.high_dive", at_least = 100.0 } },
-    { id = "tbogt-score-139", name = "Caught With Your Pants Down", state = { field = "stats.tbogt.best_score.caught_with_your_pants_down", at_least = 100.0 } },
-    { id = "tbogt-score-140", name = "For the Man Who Has Everything", state = { field = "stats.tbogt.best_score.for_the_man_who_has_everything", at_least = 100.0 } },
-    { id = "tbogt-score-141", name = "Corner Kids", state = { field = "stats.tbogt.best_score.corner_kids", at_least = 100.0 } },
-    { id = "tbogt-score-142", name = "Clocking Off", state = { field = "stats.tbogt.best_score.clocking_off", at_least = 100.0 } },
-    { id = "tbogt-score-143", name = "Momma's Boy", state = { field = "stats.tbogt.best_score.mommas_boy", at_least = 100.0 } },
-    { id = "tbogt-score-144", name = "Going Deep", state = { field = "stats.tbogt.best_score.going_deep", at_least = 100.0 } },
-    { id = "tbogt-score-145", name = "Dropping In", state = { field = "stats.tbogt.best_score.dropping_in", at_least = 100.0 } },
-    { id = "tbogt-score-146", name = "In the Crosshairs", state = { field = "stats.tbogt.best_score.in_the_crosshairs", at_least = 100.0 } },
-    { id = "tbogt-score-147", name = "Party's Over", state = { field = "stats.tbogt.best_score.partys_over", at_least = 100.0 } },
+    { id = "tbogt-score-121", name = "I Luv LC", state = { field = "stats.tbogt.best_score.i_luv_lc", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[0]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-122", name = "Chinese Takeout", state = { field = "stats.tbogt.best_score.chinese_takeout", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[1]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-123", name = "Practice Swing", state = { field = "stats.tbogt.best_score.practice_swing", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[2]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-124", name = "Blog This!, first part", state = { field = "stats.tbogt.best_score.blog_this_first_part", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[3]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-126", name = "Blog This!, second part", state = { field = "stats.tbogt.best_score.blog_this_second_part", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[4]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-125", name = "Boulevard Baby", state = { field = "stats.tbogt.best_score.boulevard_baby", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[5]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-127", name = "Bang Bang", state = { field = "stats.tbogt.best_score.bang_bang", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[6]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-128", name = "Frosting on the Cake", state = { field = "stats.tbogt.best_score.frosting_on_the_cake", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[7]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-129", name = "Not So Fast", state = { field = "stats.tbogt.best_score.not_so_fast", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[8]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-130", name = "Ladies' Night", state = { field = "stats.tbogt.best_score.ladies_night", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[9]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-131", name = "Ladies Half Price", state = { field = "stats.tbogt.best_score.ladies_half_price", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[10]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-132", name = "Departure Time", state = { field = "stats.tbogt.best_score.departure_time", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[11]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-133", name = "Kibbutz Number One", state = { field = "stats.tbogt.best_score.kibbutz_number_one", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[12]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-134", name = "This Ain't Checkers", state = { field = "stats.tbogt.best_score.this_aint_checkers", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[13]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-135", name = "No. 3", state = { field = "stats.tbogt.best_score.no_3", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[14]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-137", name = "Sexy Time", state = { field = "stats.tbogt.best_score.sexy_time", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[15]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-138", name = "High Dive", state = { field = "stats.tbogt.best_score.high_dive", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[16]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-139", name = "Caught With Your Pants Down", state = { field = "stats.tbogt.best_score.caught_with_your_pants_down", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[17]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-140", name = "For the Man Who Has Everything", state = { field = "stats.tbogt.best_score.for_the_man_who_has_everything", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[18]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-141", name = "Corner Kids", state = { field = "stats.tbogt.best_score.corner_kids", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[19]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-142", name = "Clocking Off", state = { field = "stats.tbogt.best_score.clocking_off", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[20]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-143", name = "Momma's Boy", state = { field = "stats.tbogt.best_score.mommas_boy", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[21]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-144", name = "Going Deep", state = { field = "stats.tbogt.best_score.going_deep", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[22]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-145", name = "Dropping In", state = { field = "stats.tbogt.best_score.dropping_in", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[23]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-146", name = "In the Crosshairs", state = { field = "stats.tbogt.best_score.in_the_crosshairs", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[24]", done = 100, undone = 0 } ] } },
+    { id = "tbogt-score-147", name = "Party's Over", state = { field = "stats.tbogt.best_score.partys_over", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[25]", done = 100, undone = 0 } ] } },
 ]

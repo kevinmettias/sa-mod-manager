@@ -38,6 +38,14 @@ impl Scratch
 
     fn command(&self, game_root: &Path, arguments: &[&str]) -> Value
     {
+        return self
+            .try_command(game_root, arguments)
+            .unwrap_or_else(|err| panic!("command {arguments:?} on {} failed:\n{err}", game_root.display()));
+    }
+
+    /// What the command prints, or the error it ends with.
+    fn try_command(&self, game_root: &Path, arguments: &[&str]) -> Result<Value, String>
+    {
         let output = Command::new(binary())
             .current_dir(&self.root)
             .env("SA_MOD_MANAGER_CONFIG", &self.config)
@@ -49,14 +57,11 @@ impl Scratch
             .arg("--json")
             .output()
             .expect("run the built manager binary");
-        assert!(
-            output.status.success(),
-            "command {arguments:?} on {} failed:\n{}",
-            game_root.display(),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        return serde_json::from_slice(&output.stdout)
-            .unwrap_or_else(|err| panic!("command {arguments:?} did not print JSON: {err}"));
+        if !output.status.success()
+        {
+            return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+        }
+        return serde_json::from_slice(&output.stdout).map_err(|err| return format!("it did not print JSON: {err}"));
     }
 }
 
@@ -125,6 +130,12 @@ impl Checked<'_>
     fn categories(&self) -> &Vec<Value>
     {
         return self.progress["categories"].as_array().expect("progress categories");
+    }
+
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn category_ids(&self) -> Vec<String>
+    {
+        return self.categories().iter().filter_map(|entry| return entry["id"].as_str().map(str::to_string)).collect();
     }
 
     fn has_category(&self, id: &str) -> bool
@@ -199,6 +210,70 @@ impl Checked<'_>
         );
     }
 
+    /// Mark every category done, and then not done, each in a copy of the save.
+    /// The copy must read as asked, with nothing unknown that was known before.
+    /// Returns the categories of which nothing can be marked.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_marks(&self) -> Vec<String>
+    {
+        let mut fixed = Vec::new();
+        for category in self.categories()
+        {
+            let id = category["id"].as_str().expect("a category id");
+            let [missing, done] = ["missing", "done"].map(|figure| return self.count(id, figure));
+            let ways = [("--done", missing, "missing"), ("--not-done", done, "done")];
+            let marked = ways.map(|(way, items, figure)| {
+                return items > 0 && self.marks_leave_fewer(id, way, figure);
+            });
+            if missing + done > 0 && !marked.contains(&true)
+            {
+                fixed.push(id.to_string());
+            }
+        }
+        return fixed;
+    }
+
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    /// Mark all of `category` one way. False when the program says that none of
+    /// its items can be; any other failure fails the check.
+    fn marks_leave_fewer(&self, category: &str, way: &str, figure: &str) -> bool
+    {
+        let source = self.save.display().to_string();
+        // The name tells what the file is, and the files beside it are read with it.
+        let folder = self.scratch.root.join(format!("marked-{category}{way}"));
+        fs::create_dir_all(&folder).expect("create a folder for the marked copy");
+        let beside = fs::read_dir(self.save.parent().expect("a save lies in a folder")).expect("list the saves");
+        for path in beside.flatten().map(|entry| return entry.path()).filter(|path| return path != self.save)
+        {
+            fs::copy(&path, folder.join(path.file_name().expect("a file name"))).expect("copy a file beside the save");
+        }
+        let copy = folder.join(self.save.file_name().expect("a file name"));
+        let output = copy.display().to_string();
+        let game = self.game_root.display().to_string();
+        let arguments = ["saves", "mark", &source, way, category, "--output", &output, "--game", &game];
+        if let Err(refusal) = self.scratch.try_command(self.game_root, &arguments)
+        {
+            assert!(refusal.contains("can be marked"), "{source}: {category} {way}: {refusal}");
+            fs::remove_dir_all(&folder).expect("remove the folder for the marked copy");
+            return false;
+        }
+        let marked = Checked {
+            scratch: self.scratch,
+            game_root: self.game_root,
+            save: &copy,
+            layout: Value::Null,
+            progress: self.scratch.command(self.game_root, &["progress", &output]),
+        };
+        assert!(marked.count(category, figure) < self.count(category, figure), "{source}: {category} {way}");
+        for other in self.categories()
+        {
+            let id = other["id"].as_str().expect("a category id");
+            assert_eq!(marked.count(id, "unknown"), self.count(id, "unknown"), "{source}: {category} {way}: {id}");
+        }
+        fs::remove_dir_all(&folder).expect("remove the marked copy");
+        return true;
+    }
+
     /// Read the map and check its picture, that at least `placed` items have a
     /// place, and that no more than `unplaced` of the mapped ones have none.
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -220,6 +295,12 @@ impl Checked<'_>
         {
             assert!(without <= unplaced, "{save}: {without} markers have no place: {}", map["notes"]);
         }
+        let players = map["players"].as_array().map_or(0, Vec::len);
+        assert!(shown.is_empty() || players > 0, "{save}: the map does not show where the player saved");
+        // The districts of GTA V are the user's own to add, like its places.
+        let named = shown.iter().filter(|marker| return marker["area"].is_string()).count();
+        assert!(placed == 0 || named * 20 >= with * 19, "{save}: only {named} of {with} places lie in a district");
+        eprintln!("{save}: {players} player(s), {named} of {with} places in a district");
         if shown.is_empty()
         {
             let explains = map["notes"].as_array().is_some_and(|notes| return !notes.is_empty());
@@ -270,6 +351,7 @@ fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Check
     saves.sort();
     assert!(!saves.is_empty(), "no save of {game} in {}", folder.display());
     let mut checked = 0usize;
+    let mut marked = std::collections::BTreeSet::new();
     for game_root in std::env::split_paths(&roots).filter(|root| return !root.as_os_str().is_empty())
     {
         for save in &saves
@@ -288,6 +370,11 @@ fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Check
             };
             read.assert_figures_add_up();
             check(&read);
+            // Up to a hundred runs of the program, so one save stands for all with its checklist.
+            if marked.insert(read.category_ids())
+            {
+                eprintln!("{argument}: nothing can be marked in {:?}", read.assert_marks());
+            }
             checked = checked.saturating_add(1);
         }
     }

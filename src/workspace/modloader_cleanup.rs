@@ -1,8 +1,9 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
+use crate::capabilities::{PluginOperation, PluginScope, resolve_operation_plugin};
 use crate::prelude::*;
 
-/// Stale manager-owned `[Profiles.SAMM_*]` sections and an active profile that
-/// no longer exists. Pruning is an ini edit, so the caller journals the write.
+/// The program's own profiles in the loader's config whose profile is gone, and
+/// whether one of them was in use. Pruning is an ini edit, so the caller journals the write.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ModloaderPrune
 {
@@ -12,11 +13,11 @@ pub(crate) struct ModloaderPrune
     pub(crate) reset_active_profile: bool,
 }
 
-/// What the SA-specific safe fixes (`doctor --fix`) changed.
+/// What the safe fixes of `doctor --fix` changed.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SafeDoctorFixes
 {
-    /// The journal of the `modloader.ini` rewrite, when the prune changed it.
+    /// The journal of the loader config's rewrite, when the prune changed it.
     pub(crate) prune_journal: Option<PathBuf>,
     /// The stale managed profiles the prune removed.
     pub(crate) removed_profiles: Vec<String>,
@@ -24,9 +25,10 @@ pub(crate) struct SafeDoctorFixes
     pub(crate) fixed: Vec<String>,
 }
 
-/// Apply the SA-specific safe fixes: prune stale managed ModLoader profiles
-/// (journaled) and apply the catalog fixes to `profile`. The run lock is a
-/// parameter so every caller holds it from before `modloader.ini` is read
+/// Apply the safe fixes a game has: prune the program's stale profiles from its
+/// loader's config (journaled), when it has such a loader, and apply the catalog
+/// fixes to `profile`. The run lock is a
+/// parameter so every caller holds it from before that config is read
 /// through the profile edits: the UI's own copy of these steps took it only
 /// around the ini write, so it read the ini, and with nothing to prune edited
 /// the profile, under a live run.
@@ -59,8 +61,27 @@ pub(crate) fn apply_safe_doctor_fixes(
             fixes.prune_journal = Some(journal);
         }
     }
-    fixes.fixed = super::apply_compat_fixes(game_root, profile)?;
+    // Without a rule there is nothing to look for in the profile, which a game
+    // that has never run through the program does not have yet.
+    if super::has_compat_rules(game_root)
+    {
+        fixes.fixed = super::apply_compat_fixes(game_root, profile)?;
+    }
     return Ok(fixes);
+}
+
+/// Whether the package of the game at `game_root` declares anything the safe
+/// fixes work from: rules of the catalog, a loader whose config keeps profiles,
+/// or checks of its own. A folder no package claims has none.
+pub(crate) fn offers_safe_fixes(game_root: &Path) -> bool
+{
+    let has_own_checks = || {
+        return resolve_operation_plugin(PluginScope::GameRoot(game_root), PluginOperation::Diagnose)
+            .is_ok_and(|plugin| return plugin.is_some());
+    };
+    return super::has_compat_rules(game_root)
+        || crate::planning::LoaderRules::of_game(game_root).profiles().is_some()
+        || has_own_checks();
 }
 
 pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<ModloaderPrune, AppError>
@@ -72,7 +93,12 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     {
         return Ok(result);
     };
-    // ModLoader writes the file in the system code page; read only as UTF-8,
+    let rules = crate::planning::LoaderRules::of_game(game_root);
+    let Some(profiles) = rules.profiles() else
+    {
+        return Ok(result);
+    };
+    // A loader may write the file in the system code page; read only as UTF-8,
     // a Cyrillic folder name hid every stale profile and the ini read clean.
     let Ok((text, encoding)) = read_text_any_encoding_capped(&ini_path, MAX_CONTROL_FILE_BYTES) else {
         return Ok(result);
@@ -85,7 +111,7 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
                 .filter_map(|entry| {
                     let name = entry.file_name().to_string_lossy().to_string();
                     name.strip_suffix(".json")
-                        .map(|profile| crate::planning::modloader_managed_profile_name(profile).to_ascii_lowercase())
+                        .map(|profile| profiles.managed_name(profile).to_ascii_lowercase())
                 })
                 .collect()
         })
@@ -94,14 +120,13 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
         .iter()
         .map(|name| return serde_json::Value::String(name.clone()))
         .collect();
-    let mut payload = serde_json::json!({
+    let payload = serde_json::json!({
         "text": text,
         "live_managed_profiles": live_values,
     });
-    let Some(response) = crate::planning::invoke_modloader_ini("prune_stale_profiles", &mut payload)
+    let Some(response) = rules.ask("prune_stale_profiles", payload)
     else
     {
-        let _ = encoding;
         return Ok(result);
     };
     if let Some(removed) = response.get("removed_profiles").and_then(serde_json::Value::as_array)

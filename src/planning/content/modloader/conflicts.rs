@@ -1,13 +1,13 @@
-//! Assets two or more `ModLoader` folders both provide, with the runtime winner decided by folder priority.
+//! Assets two or more loader folders both provide, with the runtime winner decided by folder priority.
 
 use super::{Serialize, ContentEntry, LoaderFolders, ModLoaderPriorities, BTreeMap, BTreeSet};
 
 pub(in crate::planning::content) const CONFLICT_MIN_CONTENDERS: usize = 2;
 
-/// A game asset that two or more ModLoader mod folders both provide. Because
-/// ModLoader sandboxes each mod in its own `modloader/<folder>/`, these files
+/// A game asset that two or more loader mod folders both provide. Because
+/// the loader keeps each mod in a folder of its own, these files
 /// never collide on disk — the manager's content index sees distinct targets —
-/// yet at runtime ModLoader makes them fight over the same underlying resource,
+/// yet at runtime the loader makes them fight over the same underlying resource,
 /// resolved by folder *priority*, not by profile load order or copy sequence.
 /// This is the conflict class the plain target-keyed index cannot see.
 #[derive(Clone, Debug, Serialize)]
@@ -15,14 +15,14 @@ pub(crate) struct ModLoaderConflict
 {
     /// The shared virtual asset (e.g. `infernus.dff`, `data/handling.cfg`).
     pub(crate) asset: String,
-    /// Every contending folder with its ModLoader priority, ordered so the
+    /// Every contending folder with its loader priority, ordered so the
     /// runtime winner (highest priority, ties by folder name) is first.
     pub(crate) contenders: Vec<ModLoaderContender>,
-    /// True when the top two contenders share a priority, so ModLoader's winner
+    /// True when the top two contenders share a priority, so the loader's winner
     /// is decided by an unspecified tie-break — the user should set distinct
     /// priorities to make the outcome deterministic.
     pub(crate) ambiguous: bool,
-    /// True when this is a data file ModLoader **merges** entry-by-entry
+    /// True when this is a data file the loader **merges** entry-by-entry
     /// (handling.cfg, *.ide, carcols…). Then two mods only truly collide on
     /// overlapping entries (same vehicle/model id); everything else combines — so
     /// this is a soft conflict, not winner-take-all. False for override-only files
@@ -33,7 +33,7 @@ pub(crate) struct ModLoaderConflict
 
 impl ModLoaderConflict
 {
-    /// The folder ModLoader will let win this asset at runtime.
+    /// The folder the loader will let win this asset at runtime.
     pub(crate) fn winner(&self) -> &str
     {
         return self.contenders
@@ -43,7 +43,7 @@ impl ModLoaderConflict
     }
 }
 
-/// Whether a file is one ModLoader's std.data merges line-by-line, so two mods
+/// Whether a file is one the loader merges line by line, so two mods
 /// providing it only collide on entries sharing a key rather than the whole file.
 /// The loaded package's `compatibility.toml` declares the merged file names and
 /// suffixes; anything not listed — including override-only data like
@@ -59,8 +59,8 @@ pub(crate) fn is_mergeable_game_resource_file(target: &str) -> bool
     return crate::constants::is_package_mergeable_resource_file(&name);
 }
 
-/// One folder contending for a shared ModLoader asset, with the priority
-/// ModLoader will apply it at.
+/// One folder contending for a shared loader asset, with the priority
+/// the loader will apply it at.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ModLoaderContender
 {
@@ -68,9 +68,9 @@ pub(crate) struct ModLoaderContender
     pub(crate) priority: i32,
 }
 
-/// Find the assets that two or more distinct ModLoader folders both provide,
-/// with the runtime winner decided by ModLoader priority. Entries outside
-/// `loader_folders` take no part; `priorities` is the parsed `modloader.ini`
+/// Find the assets that two or more distinct loader folders both provide,
+/// with the runtime winner decided by loader priority. Entries outside
+/// `loader_folders` take no part; `priorities` is the parsed loader config
 /// (default priorities are assumed when absent).
 pub(crate) fn modloader_conflicts(
     entries: &[&ContentEntry],
@@ -88,7 +88,7 @@ pub(crate) fn modloader_conflicts(
         ) else {
             continue;
         };
-        // ModLoader never loads a readme, licence or manual: two mods that
+        // The loader never loads a readme, licence or manual: two mods that
         // each ship one do not contend for it.
         if crate::workspace::is_documentation_target(&entry.target)
         {
@@ -112,7 +112,7 @@ pub(crate) fn modloader_conflicts(
             })
             .collect();
         // Highest priority wins; ties fall back to folder name so the display is
-        // stable even where ModLoader's own tie-break is unspecified.
+        // stable even where the loader's own tie-break is unspecified.
         contenders.sort_by(|left, right| {
             right.priority
                 .cmp(&left.priority)

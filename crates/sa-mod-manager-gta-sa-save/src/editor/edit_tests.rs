@@ -32,6 +32,49 @@ fn resolves_named_and_raw_addresses()
     assert!(resolve(&save, "tags.5").is_err(), "an out-of-range tag is refused");
     assert!(resolve(&save, "player.3.health").is_err(), "a missing player is refused");
     assert!(resolve(&save, "nonsense.field").is_err());
+    let decimal = resolve(&save, "block.16.u32.328").fixture("raw stat by a decimal offset");
+    assert_eq!(decimal.read(&save.bytes), Some("77".to_string()));
+    assert!(resolve(&save, "block.16.u32.stat").is_err());
+}
+
+#[test]
+fn an_index_in_brackets_names_the_same_field()
+{
+    let fixture = super::fixture::sample_save_for_editing();
+    let save = SaSaveFile::parse(fixture).fixture("parse");
+    for (bracketed, dotted, value) in [
+        ("tags[4]", "tags.4", "136"),
+        ("stats.int[0]", "stats.int.0", "77"),
+        ("stunt_jump[0].completed", "stunt_jump.0.completed", "true"),
+        ("pickup[0].type", "pickup.0.type", "20"),
+        ("zone.pop[0].gang_1", "zone.pop.0.gang.1", "30"),
+        ("shopping.price[1].price", "shopping.price.1.price", "750"),
+        ("player[0].model", "player.0.model", "299"),
+    ]
+    {
+        let field = resolve(&save, bracketed).fixture(bracketed);
+        assert_eq!(field.address, bracketed, "a report repeats the address as it was given");
+        assert_eq!(field.offset, resolve(&save, dotted).fixture(dotted).offset, "{bracketed}");
+        assert_eq!(field.read(&save.bytes).as_deref(), Some(value), "{bracketed}");
+    }
+    assert!(resolve(&save, "zone.pop[0].gang_10").is_err(), "there are ten gangs");
+    assert!(resolve(&save, "zone.pop[0].gang_one").is_err());
+}
+
+#[test]
+fn the_shopping_flags_stand_after_the_changed_prices()
+{
+    let fixture = super::fixture::sample_save_for_editing();
+    let save = SaSaveFile::parse(fixture).fixture("parse");
+    let read = |address: &str| {
+        return resolve(&save, address).ok().and_then(|field| return field.read(&save.bytes));
+    };
+    assert_eq!(read("shopping.count").as_deref(), Some("2"));
+    assert_eq!(read("shopping.price.1.item").as_deref(), Some("49374"));
+    assert_eq!(read("shopping.size").as_deref(), Some("4"));
+    assert_eq!(read("shopping.flag.1").as_deref(), Some("1"));
+    assert_eq!(read("shopping.flag.4"), None);
+    assert_eq!(read("shopping.price.2.item"), None);
 }
 
 #[test]

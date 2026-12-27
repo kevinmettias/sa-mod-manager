@@ -1,6 +1,6 @@
 id = "openiv-payloads"
 version = "0.1.0"
-contract = "1.0-draft"
+contract = "1.0"
 adapter = "openiv-payloads"
 capabilities = ["compatibility"]
 depends = []

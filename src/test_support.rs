@@ -3,10 +3,14 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
+mod loader_game;
+mod made_up_loaders;
 mod stub_archives;
 mod stub_games;
 mod stub_saves;
 
+pub(crate) use self::loader_game::LoaderGame;
+pub(crate) use self::made_up_loaders::MadeUpGame;
 pub(crate) use self::stub_archives::{
     LINKABLE_BYTES,
     ArchiveGame, COPIES_AND_LISTS, LEAVES_SLOT_OUT, PACK, PUTS_SLOT_IN_PACK, SLOT_FILE, StubStrategy, pack,
@@ -68,7 +72,7 @@ pub(crate) fn stub_plugin(
     return crate::capabilities::package_store::ExternalPluginSpec {
         id: CodecId::parse(plugin_id).expect("valid stub plugin id"),
         module: "plugin.wasm".to_string(),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: operations.iter().map(|operation| operation.to_string()).collect(),
         module_path,
     };

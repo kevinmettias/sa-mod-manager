@@ -2,17 +2,20 @@
 //! lets the user read another one without typing a path.
 
 use eframe::egui;
-use super::super::san_andreas_mod_ui::{SanAndreasModUi, SaveLabel};
+use super::super::san_andreas_mod_ui::{SanAndreasModUi, SaveLabel, SavePlace};
 use super::human_datetime;
 use std::path::PathBuf;
 
 const PICKER_WIDTH: f32 = 300.0;
 
+/// How many saves of a save set the list offers; the Saves tab has them all.
+const LISTED_SET_SAVES: usize = 12;
+
 /// What the user chose in the row, applied after it is drawn.
 enum SaveChoice
 {
     Newest,
-    Save(PathBuf),
+    Save(SavePlace),
     Browse,
     Reload,
 }
@@ -28,6 +31,27 @@ pub(super) struct PickerStatus<'a>
 
 impl SanAndreasModUi
 {
+    /// The saves of the profile's save set, to choose from beside the ones in
+    /// the game's folder.
+    fn set_saves(&self) -> Vec<(String, SavePlace)>
+    {
+        let Some(Ok(Some(history))) = &self.save_panel.set else
+        {
+            return Vec::new();
+        };
+        return history
+            .revisions
+            .iter()
+            .flat_map(|revision| return revision.saves.iter().map(move |save| return (revision, save)))
+            .take(LISTED_SET_SAVES)
+            .map(|(revision, save)| {
+                let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
+                let text = format!("{}   {}   in set `{}`", save.save.file_name(), human_datetime(when), history.set);
+                return (text, SavePlace::InSet(save.save.clone()));
+            })
+            .collect();
+    }
+
     pub(super) fn save_picker(&mut self, ui: &mut egui::Ui, status: &PickerStatus<'_>)
     {
         let mut choice = None;
@@ -44,12 +68,20 @@ impl SanAndreasModUi
                     }
                     for save in &self.save_panel.files
                     {
-                        let path = PathBuf::from(&save.path);
-                        let selected = self.save_source.picked() == Some(path.as_path());
+                        let path = SavePlace::File(PathBuf::from(&save.path));
+                        let selected = self.save_source.picked() == Some(&path);
                         let text = format!("{}   {}", save.name, human_datetime(save.mtime_unix));
                         if ui.selectable_label(selected, text).clicked()
                         {
                             choice = Some(SaveChoice::Save(path));
+                        }
+                    }
+                    for (text, place) in self.set_saves()
+                    {
+                        let selected = self.save_source.picked() == Some(&place);
+                        if ui.selectable_label(selected, text).clicked()
+                        {
+                            choice = Some(SaveChoice::Save(place));
                         }
                     }
                     ui.separator();
@@ -70,7 +102,7 @@ impl SanAndreasModUi
             else if let Some(save) = status.shown
             {
                 ui.add(egui::Label::new(egui::RichText::new(&save.origin).weak()).truncate())
-                    .on_hover_text(save.path.display().to_string());
+                    .on_hover_text(save.place.describe());
             }
         });
         match choice
@@ -94,9 +126,9 @@ impl SanAndreasModUi
     }
 }
 
-fn picked_text(picked: Option<&std::path::Path>, shown: Option<&SaveLabel>) -> String
+fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
 {
-    if let Some(name) = picked.and_then(std::path::Path::file_name)
+    if let Some(name) = picked.and_then(|place| return place.path().file_name().map(std::ffi::OsStr::to_os_string))
     {
         return name.to_string_lossy().into_owned();
     }

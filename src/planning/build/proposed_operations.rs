@@ -339,40 +339,53 @@ mod tests
         assert_eq!(operation.total_bytes, 10);
         assert_eq!(operation.target_root, root);
         assert_eq!(operation.notes, vec!["plugin proposed".to_string()]);
+        remove_fixture_tree(&root);
+    }
 
-        let bad_kind = stub_plugin(
-            &root.join("bad-kind"),
-            "seventh.bad-proposals",
-            &["propose_operations"],
-            r#"{"operations":[{"source_root":"folder","target_kind":"bootstrap"}]}"#,
-        );
-        let mut plan = empty_plan(&root);
-        let error = propose_operations_with_plugins(
-            std::slice::from_ref(&bad_kind),
-            &report.package,
-            &root,
-            &report,
-            &mut plan,
-        )
-        .expect_err("bootstrap operation proposal is refused");
-        assert!(error.to_string().contains("bootstrap runtime files"), "{error}");
-
-        let missing = stub_plugin(
-            &root.join("missing-source"),
-            "seventh.missing-proposals",
-            &["propose_operations"],
-            r#"{"operations":[{"source_root":"missing","target_kind":"direct-managed"}]}"#,
-        );
-        let mut plan = empty_plan(&root);
-        let error = propose_operations_with_plugins(
-            std::slice::from_ref(&missing),
-            &report.package,
-            &root,
-            &report,
-            &mut plan,
-        )
-        .expect_err("proposal for missing source is refused");
-        assert!(error.to_string().contains("names no files"), "{error}");
+    /// A plugin says which files of the mod go to which declared destination.
+    /// It has no way to name a path outside of either.
+    #[test]
+    fn a_proposal_outside_the_package_or_the_declared_destinations_is_refused()
+    {
+        let root = test_fixture_root("propose-operations-refused");
+        fs::create_dir_all(root.join("package")).expect("create package fixture");
+        let report = report(&root);
+        for (case, (operation, expected)) in [
+            (r#"{"source_root":"folder","target_kind":"bootstrap"}"#, "bootstrap runtime files"),
+            (r#"{"source_root":"folder","target_kind":"somewhere-new"}"#, "not declared by the game's placement policy"),
+            (r#"{"source_root":"folder","target_kind":"../outside"}"#, "target_kind `../outside`"),
+            (r#"{"source_root":"folder","target_kind":"C:/Windows"}"#, "target_kind `C:/Windows`"),
+            (r#"{"source_root":"folder"}"#, "needs a string `target_kind`"),
+            (r#"{"source_root":"missing","target_kind":"direct-managed"}"#, "names no files"),
+            (r#"{"source_root":"../outside","target_kind":"direct-managed"}"#, "source_root `../outside`"),
+            (r#"{"source_root":"folder/../../outside","target_kind":"direct-managed"}"#, "source_root `folder/../../outside`"),
+            (r#"{"source_root":"C:/Windows","target_kind":"direct-managed"}"#, "source_root `C:/Windows`"),
+            (r#"{"source_root":"//server/share","target_kind":"direct-managed"}"#, "names no files"),
+            (r#"{"target_kind":"direct-managed"}"#, "needs a string `source_root`"),
+            (r#"{"source_root":"folder","target_kind":"direct-managed","optional":"yes"}"#, "`optional` must be a boolean"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let plugin = stub_plugin(
+                &root.join(format!("plugin-{case}")),
+                "seventh.refused",
+                &["propose_operations"],
+                &format!(r#"{{"operations":[{operation}]}}"#),
+            );
+            let mut plan = empty_plan(&root);
+            let refusal = propose_operations_with_plugins(
+                std::slice::from_ref(&plugin),
+                &report.package,
+                &root,
+                &report,
+                &mut plan,
+            )
+            .expect_err(operation)
+            .to_string();
+            assert!(refusal.contains(expected), "{operation}: {refusal}");
+            assert!(plan.operations.is_empty(), "{operation}");
+        }
         remove_fixture_tree(&root);
     }
 }

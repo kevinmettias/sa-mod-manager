@@ -30,16 +30,20 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 
 | Game | Fields that can be edited | Checklist | Map |
 |---|---|---|---|
-| GTA San Andreas | money, and everything in the built-in editor | 23 categories, 566 items; the 187 points of the game's own percentage are all listed | 1536 × 1536, 556 of the 566 items; the rest have no place of their own |
-| Saints Row 2 | cash, respect, style, clock, weapons and ammunition, abilities, stores, homies, unlocks, and the records of tags, stunts, races, hitman lists, chop shops and cribs | 16 categories, 706 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 623 items; the 76 diversion levels have no place, and 7 items of Gentlemen of the Row have one only while its files are in the game folder |
-| GTA IV | money, displayed money, health, armor and their maximums, the rounds of each weapon the player has, the hour of the day | 15 categories, 504 items for the base game; 11 and 188 for The Lost and Damned; 11 and 217 for The Ballad of Gay Tony; each complete exactly when the game says 100% | 6144 × 6144; 481, 186 and 216 of those items |
-| GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour | 30 categories, 859 items in the owner's save, gold medals and extra content included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
+| GTA San Andreas | money, and everything in the built-in editor | 25 categories, 600 items; the 187 points of the game's own percentage are all listed, and the 33 gold medals of the schools and the triathlon besides | 1536 × 1536, 590 of the 600 items; the rest have no place of their own |
+| Saints Row 2 | cash, respect, style, clock, weapons and ammunition, abilities, stores, homies, unlocks, and the records of tags, stunts, races, hitman lists, chop shops and cribs | 16 categories, 706 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 630 items; the 76 diversion levels have no place, and 7 items of Gentlemen of the Row have one only while its files are in the game folder |
+| GTA IV | money, displayed money, health, armor and their maximums, the rounds of each weapon the player has, the hour of the day, how much each friend likes the player and thinks of him, vigilante levels | 15 categories, 504 items for the base game; 11 and 188 for The Lost and Damned; 11 and 219 for The Ballad of Gay Tony; the items that count for the game are complete exactly when it says 100% | 6144 × 6144; 481, 186 and 218 of those items |
+| GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour; and the records of missions, strangers, medals, collectibles, hobbies and random events | 30 categories, 859 items in the Enhanced save and 852 in the Legacy one, gold medals and extra content included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
 | Saints Row: The Third | cash | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
 
 Except for GTA V, the marker counts are items whose place the installed game's files give.
 Work to do is placed where it starts, a territory in its middle.
 
-In the app these are the Saves, Completion and Map tabs. A field that holds a checklist
+In the app these are the Saves, Completion and Map tabs. The checklist can be listed by
+category, by district, or from where the player saved outwards, and shows what changed
+since the save before. A tick on an item, or "Mark done in the save" on a marker's card,
+is collected in a bar at the top; "Write to the save" writes all of them at once. Without
+a file, `saves patch` and `saves mark` change the save the active profile goes on from. A field that holds a checklist
 item is listed by the item's name (`Races: Motorcycle race`), which the search finds, in
 the app and in `saves layout`. A right-click on an item in the checklist, or "Find in
 save" on a marker's card, opens the save editor on that item's record. On the command line:
@@ -47,10 +51,12 @@ save" on a marker's card, opens the save editor on that item's record. On the co
 | Command | Does |
 |---|---|
 | `packages` | lists the loaded packages, where each came from and what it holds |
+| `packages validate`, `install`, `remove` | checks a package, installs it for this user, takes it away again |
 | `saves layout <save>` | prints every field, region, checksum and unmapped range |
 | `saves raw <save> [--diff <other>] [--html <file>]` | raw view, comparison of two saves, self-contained HTML |
+| `saves mark [<save>] --done <category>[:<item>] --not-done …` | makes checklist items done or not done in the save |
 | `saves inspect`, `saves get`, `saves patch` | summary, one field, edit with a verified backup; see `route` below for the games they serve |
-| `progress [<save>]` | the checklist |
+| `progress [<save>]` | the checklist; `--json` also names the items that cannot be marked, and why |
 | `map [<save>] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
 | `ui [game-root] --screenshot <file.png> --tab <name>` | draws a tab off the screen, to check the interface |
 
@@ -276,6 +282,38 @@ In the app an item can be marked by hand only when the save leaves it unknown. A
 category that has only a count ignores such marks. The app keeps them for each game in
 `<game>/.sa-mod-manager/checklist-marks.json`; the command line does not read them.
 
+**Marking items in the save.** `mark` says which fields the game would have written, so
+that an item can be made done or not done. It stands on a category, or on an item, whose
+own table then replaces the category's:
+
+```toml
+[[category]]
+id = "races"
+state = { array = "races.records", field = "won" }
+mark = { with = [
+    { sibling = "best_place", done = 1, undone = 0 },   # a field of the same record
+    { field = "stats.races_won", add = 1 },             # goes up and down with the item, never below 0
+    { field = "rewards.all_races", done = 1, undone = 0, all = true },   # once every item of the group is done
+] }
+```
+
+| Key | Meaning |
+|---|---|
+| `done`, `undone` | the values of the item's own field, where they do not follow from its state |
+| `with` | fields to write besides. Each names its target as `field`, as `sibling`, or as `array` with `where = { field, equals }` and `field`; and its value as `done` and `undone`, or as `add` |
+| `all = true` | on a `with` entry: written when the last item of its group is done, taken back when one no longer is. A group is the items whose lists of such entries are the same |
+| `list = { slots, count }` | the item is a value in a list: it is put in the first free slot, or taken out, and `count` follows |
+| `needs = { field, equals, reason }` | the item can only be marked while the condition holds (`at_least` and `bit` work too); `reason` is shown |
+| `never`, `never_undone` | why it cannot be marked, or not be taken back |
+
+A field an item is read from needs `edit` in the layout, or a declared value here. A
+category without `mark` can be marked when its own field says enough. Counts named by
+`verify_count`, and the game's own points when the category counts toward them, move by
+themselves. Of a whole category, the items that cannot be marked are left as they are and
+named, with the reason. A top-level `mark_note = "…"` tells the user what marking does not bring, such
+as the reward the game gives. After the write the save is read again, and nothing is stored unless every
+marked item reads as asked and nothing known became unknown.
+
 ### Maps (`world-map.toml`)
 
 ```toml
@@ -300,6 +338,8 @@ shared = true                    # the place `crowd_ht` holds the items `crowd_h
 position = { codec = "saints-row-2.activity-positions" }
 ```
 
+- `[areas]` gives the names of the world's districts, and `[[player]]` where the player
+  was when the game was saved; see below.
 - The image source takes `grid = [columns, rows]` for a picture made of tiles, or
   `name` for a texture, not both. `source = { owner_file = true }` is for a game
   whose files hold no map: the user supplies the picture, as below.
@@ -320,6 +360,28 @@ position = { codec = "saints-row-2.activity-positions" }
   once there are two. A marker placed again moves; pairs that cannot place the map
   are refused, and pairs placed on a picture of another size are not used.
 
+**Districts and the player's place.**
+
+```toml
+[areas]
+source = { codec = "gta-sa.areas" }
+
+[[player]]
+position = ["player.position.x", "player.position.y"]   # fields of the save
+inside = { field = "enex.path[0]", position = { codec = "gta-sa.door-positions" } }
+
+[[player]]                       # or: at the place of a checklist item
+name = "The player"
+item = { category = "cribs", array = "cribs.records", index = "player.nearest_crib" }
+```
+
+The area codec returns each district's name with its outline, from the installed game.
+Every item with a place then shows its district (the smallest one around it), in the
+checklist, on the map and in what `map` prints. `inside` is for a save made in
+a building, whose coordinates lie outside the world: the field names the door the player
+came through, and the player is shown at that door. Several `[[player]]` tables are
+several characters, each with a `name`.
+
 **A user's own picture and places.** `<game>\.sa-mod-manager\map\map.toml` puts a
 sharper picture or places the installed game cannot give in place of the package's.
 It works for every game, stays on that PC and is never package data:
@@ -337,6 +399,10 @@ positions = [[100.0, -200.0]]  # one place for each item, in checklist order
 [[layer]]
 category = "missions"
 places = { "prologue" = [300.0, -400.0] }   # or places by the items' ids; `shared` works here too
+
+[[area]]                         # the districts, when the package gives none
+name = "Old Town"
+outline = [[0.0, 0.0], [500.0, 0.0], [500.0, 400.0], [0.0, 400.0]]
 ```
 
 A picture given without an area needs a package that states its bounds, or a
@@ -357,6 +423,13 @@ save it shows, names the profile when that is not the active one, and lets the u
 pick another save. It watches the save folders, the vault and a picked save, and
 reads a save again one second after the last change to it. A changed save folder,
 save set or active profile is read at once.
+
+**Edits go where the save is played from.** A save of the save folder is written in
+place, after a verified backup. A save inside a save set is never written over: the edit
+becomes a new revision that the set goes on from, and the one before stays in the Saves
+tab, where "Go back to it" makes it the one to play again. An edit is refused while the
+set is being played, and when the set went on from another revision since the save was
+opened.
 
 ### Raw view
 
@@ -394,15 +467,18 @@ the game, save, compare.
 ## What is left
 
 - **GTA IV:** the checklist covers everything the base game and both episodes count
-  toward 100%, mission by mission. Not told apart: which seagulls, base jumps and
-  exotic exports are left, and which of the four random characters that do not count.
+  toward 100%, mission by mission. Not told apart: which Exotic Exports are left. The
+  game draws their order each time and saves only how many are delivered.
 - **GTA V:** the save does not prove gold in the stunt plane time trials or the seven
   secret peyote plants, so the checklist leaves them out
   ([format page](../formats/gta-v-save.md#results-medals-and-extra-content)).
 - **Edited saves in the games:** every editable field was checked on copies of real saves
   against what the games' own code reads. No edited save has been loaded in a game yet.
-- **GTA San Andreas:** the gold medals of the four schools and the triathlons have no
-  proven place in the save.
+- **Marking what a story leads to:** missions of the four games, properties, assets and
+  export lists cannot be marked where the game's own scripts keep the rest of it in places
+  the editor does not know. The reason is shown on each item.
+- **Saints Row 2:** the 76 diversion levels are kept in `profile.dat`, which all saves
+  share and the game writes again at every save. They are read and not marked.
 - **Saints Row 2, in the game:** crack one safe between two saves, and save after
   the last story mission. The [format page](../formats/saints-row-2-save.md) says
   what each would settle.

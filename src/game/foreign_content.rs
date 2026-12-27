@@ -13,41 +13,23 @@ pub(crate) fn refuse_content_for_another_game(made_for: Option<&str>, game_root:
         return Ok(());
     };
     let context = GameContext::resolve(game_root);
-    let (target_identity, target_display, target_is_external) = if let Some(install) = context.install.as_ref()
-    {
-        (
-            install.adapter.as_str().to_string(),
-            install.display_name.clone(),
-            false,
-        )
-    }
-    else if let Some(external) = context.external_install()
-    {
-        (
-            external.game.as_str().to_string(),
-            external.display_name,
-            true,
-        )
-    }
-    else
+    let Some(install) = context.install.as_ref() else
     {
         return Ok(());
     };
-    if made_for.eq_ignore_ascii_case(&target_identity)
+    if made_for.eq_ignore_ascii_case(install.adapter.as_str())
     {
         return Ok(());
     }
-    let made_for_package = package_game_display_name(made_for);
-    if made_for_package.is_none() && !target_is_external
+    let Some(made_for_display) = package_game_display_name(made_for) else
     {
         return Ok(());
-    }
-    let made_for_display = made_for_package.as_deref().unwrap_or(made_for);
+    };
     return Err(AppError::Usage(format!(
         "this {what} is for {}, and {} is a {} folder; import it into a {} folder",
         made_for_display,
         game_root.display(),
-        target_display,
+        install.display_name,
         made_for_display
     )));
 }

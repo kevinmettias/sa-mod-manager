@@ -149,6 +149,25 @@ fn a_gym_is_at_its_only_door_outside()
 }
 
 #[test]
+fn doors_are_numbered_in_the_order_the_level_file_loads_them()
+{
+    const DOOR: &str = "gta-sa.door-positions";
+    let read = |path: &str| return level(path, 4);
+    let doors = in_order(DOOR, &read);
+    assert_eq!(doors.len(), 9);
+    assert_eq!(doors.first(), Some(&[10.0, 20.0]), "TWO.IPL is listed first");
+    assert_eq!(doors.get(6), Some(&[30.0, 40.0]));
+    assert_eq!(
+        position_sources(DOOR, &read).expect("sources"),
+        vec!["data/gta.dat", "DATA/TWO.IPL", "DATA/ONE.IPL"]
+    );
+    let without = |path: &str| {
+        return Some(if path == "data/gta.dat" { b"IPL DATA\\NO.IPL".to_vec() } else { Vec::new() });
+    };
+    assert!(refusal(DOOR, &without).contains("has a door"));
+}
+
+#[test]
 fn the_shooting_range_is_at_a_door_of_a_shop_that_has_one()
 {
     let array = |first: u16| {

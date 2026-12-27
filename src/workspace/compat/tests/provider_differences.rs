@@ -3,6 +3,27 @@
 use super::*;
 
 #[test]
+fn a_games_text_data_files_are_compared_by_line()
+{
+    let root = crate::test_support::test_fixture_root("declared-text-data");
+    let game = crate::test_support::StubGame {
+        id: "crate-game",
+        operations: &["propose_operations"],
+        needle: "",
+        accepted: "{}",
+        refused: "{}",
+        capabilities: &[("compatibility", "[content]\ntext_data_extensions = [\"crd\"]\n")],
+    };
+    game.write(&root);
+    assert!(!is_config_conflict_target("data/depots.crd"));
+    let loaded = crate::test_support::AddedPackages::load(&root);
+    assert!(is_config_conflict_target("data/Depots.CRD"));
+    drop(loaded);
+    assert!(is_config_conflict_target("data/maps/LA.ide"));
+    crate::test_support::remove_fixture_tree(&root);
+}
+
+#[test]
 fn provider_differences_report_the_lines_each_copy_sets()
 {
     let root = env::temp_dir().join(format!(

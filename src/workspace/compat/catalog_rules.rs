@@ -37,6 +37,15 @@ pub(crate) struct CompatFinding
     pub(crate) fix: Option<CompatFix>,
 }
 
+/// Whether the catalog holds a rule about the game at `game_root`.
+pub(crate) fn has_compat_rules(game_root: &Path) -> bool
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    return super::super::rules::compat_rules()
+        .iter()
+        .any(|rule| return crate::game::is_compat_rule_applicable(&context, rule.adapter.as_deref()));
+}
+
 /// Semantic checks driven by the bundled/user compatibility catalog.
 /// A rule's `when` tokens all have to match enabled ids; `unless` tokens must not.
 pub(crate) fn check_profile_compat(

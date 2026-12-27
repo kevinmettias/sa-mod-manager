@@ -57,6 +57,21 @@ config_file = "modloader.ini"
 log_file = "modloader.log"
 infrastructure_files = ["modloader.asi", "modloader.log", "modloader.ini"]
 
+[runtime.priorities]
+default = 50
+limit = 100
+
+# The profiles of modloader.ini: `[Profiles.<name>.<section>]`, chosen by
+# `[Folder.Config] Profile` or for one start by an argument. Mod Loader takes
+# only one of its three arguments, so a person's own choice stands.
+[runtime.profiles]
+default = "Default"
+managed_prefix = "SAMM_"
+section_prefix = "Profiles.{profile}."
+rule_sections = ["Priority", "IgnoreMods", "IgnoreFiles"]
+launch_argument = "-modprof"
+exclusive_arguments = ["-nomods", "-mod"]
+
 [[runtime]]
 name = "CLEO"
 asi = "CLEO.asi"
@@ -67,9 +82,9 @@ load_roles = ["script"]
 infrastructure_files = ["cleo.asi", "cleo.log", "cleo.ini"]
 plugins_folder = "cleo_plugins"
 modules_folder = "cleo_modules"
-cleo5_markers = [".cleo_config.ini", ".config/sa.json"]
-cleo5_plugin_prefix = "sa."
-cleo5_plugin_extension = "cleo"
+destinations = { plugins = "cleo_plugins", modules = "cleo_modules", text = "cleo_text", saves = "cleo_saves" }
+plugin_extension = "cleo"
+supported_game_versions = "1.0, EU, or the older Steam build"
 blacklisted_plugins = [
     "filesystemoperations.cleo",
     "gxthook.cleo",
@@ -95,3 +110,17 @@ bundled_plugins = [
     "SA.MemoryOperations",
     "SA.Text",
 ]
+
+# CLEO 4 reads plugins from CLEO/ only. CLEO 5 has a plugin folder of its own
+# and still reads CLEO/ too.
+[[runtime.generation]]
+id = "cleo4"
+label = "CLEO 4"
+legacy = true
+plugins_destination = "cleo"
+
+[[runtime.generation]]
+id = "cleo5"
+label = "CLEO 5"
+markers = [".cleo_config.ini", ".config/sa.json"]
+bundled_plugin_prefix = "sa."

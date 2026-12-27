@@ -1,6 +1,6 @@
 //! Requirement and incompatibility statements in a readme line, and the conflict instructions they imply.
 
-use super::{ReadmeInstructionContext, ReadmeInstruction, ReadmeAction, CLEO_TEXT_CONFIDENCE};
+use super::{ReadmeInstructionContext, ReadmeInstruction, ReadmeAction, SCRIPT_TEXT_CONFIDENCE};
 
 /// A list item under a paragraph that declares incompatibilities. The item
 /// names the thing, the paragraph states the rule, so the evidence carries
@@ -22,7 +22,7 @@ pub(in crate::planning::analysis) fn inherited_conflict_instruction(
         action: ReadmeAction::Conflict,
         source: None,
         target: None,
-        confidence: CLEO_TEXT_CONFIDENCE,
+        confidence: SCRIPT_TEXT_CONFIDENCE,
         normalized_text: text.to_ascii_lowercase(),
         text,
         confidence_reasons: vec!["incompatibility inherited from the paragraph".to_string()],

@@ -30,7 +30,7 @@ fn launch_plugin_fixture(name: &str, response: &str) -> (PathBuf, crate::capabil
     let plugin = crate::capabilities::package_store::ExternalPluginSpec {
         id: crate::prelude::CodecId::parse("seventh.launch").expect("valid plugin id"),
         module: "launch.wasm".to_string(),
-        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        contract: crate::capabilities::package_store::MODULE_CONTRACT.to_string(),
         operations: vec!["validate_launch".to_string()],
         module_path,
     };
