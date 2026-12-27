@@ -35,12 +35,22 @@ pub(crate) const TAB_KEYS: [(Key, UiTab); 11] = [
 
 impl ManagerWindow
 {
-    /// Keyboard access: Ctrl/Cmd+1..9, L and M open a page,
-    /// Ctrl/Cmd+R reloads, and Escape dismisses the error banner. The confirm
+    /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd+1..9, L and M open
+    /// a page, Ctrl/Cmd+R reloads, and Escape dismisses the error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context)
     {
         use egui::{Key, Modifiers};
+        // The search opens from a field as well: it is where the hands already are.
+        if self.can_find() && ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::K))
+        {
+            if self.finder.is_open { self.finder.is_open = false } else { self.open_finder() }
+        }
+        // While it is open the other keys belong to it.
+        if self.finder.is_open
+        {
+            return;
+        }
         let editing = ctx.memory(|memory| memory.focused().is_some());
         // When nothing is focused and no modal is up, Escape clears the banner.
         // Without one the key is left to the tab, where it closes a card.
@@ -164,6 +174,7 @@ impl eframe::App for ManagerWindow
         }
         self.mod_details_window(context);
         self.save_editor_window(context);
+        self.finder(context);
         self.confirm_modal(context);
         self.update_plan_modal(context);
         self.managed_launch_modal(context);
@@ -208,6 +219,34 @@ mod tests
             is_left = context.input(|input| return input.key_pressed(egui::Key::Escape));
         });
         return is_left;
+    }
+
+    /// Press a key with Ctrl for one frame.
+    fn press_with_ctrl(ui: &mut ManagerWindow, key: egui::Key)
+    {
+        let modifiers = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
+        let event = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+        let input = egui::RawInput { events: vec![event], modifiers, ..Default::default() };
+        let _ = egui::Context::default().run(input, |context| ui.handle_shortcuts(context));
+    }
+
+    #[test]
+    fn the_search_opens_with_its_key_and_keeps_the_others_to_itself()
+    {
+        let root = crate::test_support::test_fixture_root("finder-key");
+        let mut ui = ManagerWindow::new(root, UiPreferences::default());
+        ui.tab = UiTab::Home;
+        press_with_ctrl(&mut ui, egui::Key::K);
+        assert!(ui.finder.is_open);
+        press_with_ctrl(&mut ui, egui::Key::M);
+        assert!(ui.tab == UiTab::Home, "no page changes behind the search");
+        press_with_ctrl(&mut ui, egui::Key::K);
+        assert!(!ui.finder.is_open);
+        press_with_ctrl(&mut ui, egui::Key::M);
+        assert!(ui.tab == UiTab::Map);
+        ui.save_editor.open = true;
+        press_with_ctrl(&mut ui, egui::Key::K);
+        assert!(!ui.finder.is_open, "not over the edits of a save");
     }
 
     #[test]

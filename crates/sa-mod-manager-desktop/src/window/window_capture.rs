@@ -125,6 +125,7 @@ fn apply_view(
     {
         "save" => ui.save_source.pick(PathBuf::from(value)),
         "marker" => ui.open_map_marker(value.to_string()),
+        "place" => ui.map_panel.go_to_district(value.to_string()),
         "search" =>
         {
             ui.map_panel.search = value.to_string();
@@ -279,6 +280,11 @@ fn apply_view(
             }
         }
         "light" => ui.dark_mode = value != "true",
+        "find" =>
+        {
+            ui.open_finder();
+            ui.finder.search = value.to_string();
+        }
         "pointer" => capture.pointer = Some(view_point(key, value)?),
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),

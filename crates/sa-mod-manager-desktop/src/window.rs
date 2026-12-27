@@ -43,6 +43,7 @@ mod startup;
 mod state_reload;
 mod action_status;
 mod frame_update;
+mod finder_panel;
 mod save_watch;
 mod display_labels;
 
@@ -61,6 +62,7 @@ pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGro
 pub(super) use self::save_marks::Wish;
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::SincePanelState;
+pub(super) use self::finder_panel::FinderState;
 pub(super) use self::frame_update::TAB_KEYS;
 pub(super) use self::area_part::AreaPart;
 pub(super) use self::map_closed::ClosedShape;
@@ -275,6 +277,8 @@ pub(super) struct ManagerWindow
     pub(super) pending_vault_choice: Option<PendingVaultChoice>,
     /// Save sets, sessions, policy and the selected launch set.
     pub(super) save_panel: SavePanelState,
+    /// The search over everything, which Ctrl+K opens.
+    pub(super) finder: FinderState,
     /// The floating Save Editor window and its staged edits.
     pub(super) save_editor: SaveEditorState,
     /// The Completion panel's checklist report and separate manual marks.

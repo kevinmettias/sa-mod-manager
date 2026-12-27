@@ -294,13 +294,8 @@ impl ManagerWindow
             }
             Some(ChecklistAction::PlanRoute) =>
             {
-                // What the user hid on the map stays out of the way there.
-                self.map_panel.search.clear();
-                self.map_panel.person = None;
                 self.map_panel.region.clone_from(&self.completion.region);
-                (self.map_panel.only_missing, self.map_panel.only_now) = (true, checklist.report.story.is_some());
-                self.map_panel.route_wanted = true;
-                self.tab = UiTab::Map;
+                self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
             Some(ChecklistAction::ShowOnMap { category, item }) =>
             {

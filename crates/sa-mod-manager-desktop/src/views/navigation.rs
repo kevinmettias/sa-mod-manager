@@ -190,7 +190,7 @@ impl ManagerWindow
 }
 
 /// The keys that open a page, for its hint.
-fn shortcut_of(tab: UiTab) -> Option<String>
+pub(super) fn shortcut_of(tab: UiTab) -> Option<String>
 {
     let keys = super::super::window::TAB_KEYS;
     return keys.into_iter().find(|(_, page)| return *page == tab).map(|(key, _)| return format!("Ctrl+{}", key.symbol_or_name()));

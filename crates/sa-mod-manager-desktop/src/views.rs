@@ -20,6 +20,7 @@ mod status_bar;
 mod error_banner;
 mod modals;
 mod file_drops;
+mod finder;
 mod overview_tab;
 mod mod_tile;
 mod search_field;

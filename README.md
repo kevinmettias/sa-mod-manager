@@ -71,6 +71,11 @@ Three pages of the app read the game's newest save, or one you pick, and follow 
 you play. Every page is in the list at the left; `Ctrl+L` opens Completion and `Ctrl+M` the map. They work for GTA San Andreas, GTA IV, GTA V and Saints Row 2; Saints Row: The
 Third has a small checklist and a picture of its map.
 
+`Ctrl+K`, or the field in the middle of the top bar, searches everything at once: the pages and commands, the
+categories and items of the checklist, its cities and districts, the mods, the profiles and the games. `Enter` opens the chosen
+line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
+checklist instead. Without a word typed, the search offers what you opened with it last.
+
 - **Saves:** every known field of a save by name, with the ones that can be changed. An
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
   new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields

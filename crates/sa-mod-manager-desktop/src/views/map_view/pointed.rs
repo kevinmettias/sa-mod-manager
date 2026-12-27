@@ -1,5 +1,6 @@
 //! What the pointer is on in the list beside the map: a ring round its place, or
-//! a mark at the edge that points to it while the place is out of sight.
+//! a mark at the edge that points to it while the place is out of sight. And the
+//! district that the search went to, framed for a moment.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::mark_motion::beat;
@@ -16,6 +17,29 @@ const BAR_ROOM: f32 = 86.0;
 /// Half the size of the plate at the edge, and of the badge on it.
 const PLATE: f32 = 17.0;
 const BADGE: f32 = 11.0;
+
+/// How far the frame of a district stays from what is in it.
+const FRAME_ROOM: f32 = 10.0;
+
+/// Frame the district that was gone to. The frame goes when it has beaten.
+pub(super) fn draw_district(painter: &egui::Painter, panel: &MapPanelState, placed: Rect)
+{
+    let Some(part) = panel.district_shown else
+    {
+        return;
+    };
+    let Some(beat) = beat(painter.ctx(), egui::Id::new("map_district_beat"), panel.district_visits) else
+    {
+        return;
+    };
+    let area = Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2())).expand(FRAME_ROOM);
+    let strength = 1.0 - beat;
+    let corner = egui::CornerRadius::same(10);
+    let shade = Stroke::new(7.0_f32, Color32::from_black_alpha(150).gamma_multiply(strength));
+    painter.rect_stroke(area, corner, shade, egui::StrokeKind::Middle);
+    let line = Stroke::new(3.0_f32, Color32::WHITE.gamma_multiply(strength));
+    painter.rect(area, corner, Color32::WHITE.gamma_multiply(0.10 * strength), line, egui::StrokeKind::Middle);
+}
 
 pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, placed: Rect, radius: f32)
 {

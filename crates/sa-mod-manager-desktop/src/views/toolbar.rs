@@ -17,6 +17,9 @@ const PROFILE_MENU_WIDTH: f32 = 300.0;
 
 /// The most a name in the bar takes before it is cut off.
 const NAME_WIDTH: f32 = 240.0;
+/// The room left free at both sides of the search.
+const ROOM_BESIDE: f32 = 18.0;
+
 /// A window narrower than this has no room for the program's own name.
 const LEAST_FOR_TITLE: f32 = 1100.0;
 
@@ -31,11 +34,14 @@ impl ManagerWindow
                 program_mark(ui);
                 self.game_menu(ui);
                 self.profile_menu(ui);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let left = ui.min_rect().right();
+                let controls = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.run_controls(ui);
                     self.look_and_reload(ui);
                     self.cleanup_notice(ui);
+                    return ui.min_rect().left();
                 });
+                self.finder_opener(ui, left + ROOM_BESIDE..controls.inner - ROOM_BESIDE);
             });
         });
     }

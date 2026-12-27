@@ -26,6 +26,9 @@ use std::sync::Arc;
 /// How close a marker opened from a link or the list is shown.
 const MARKER_ZOOM: f32 = 3.0;
 
+/// How close a district is shown, however small it is.
+const DISTRICT_ZOOM: f32 = 6.0;
+
 /// The parts of a marker link: package, category and item.
 const LINK_PARTS: usize = 3;
 
@@ -162,6 +165,20 @@ impl ShownMap
         };
         map.fit_transform();
         return map;
+    }
+
+    /// The part of the picture a district or a region is on: where the game has its name,
+    /// and all that is in it. A game may cut a district into several.
+    fn part_of_district(&self, name: &str) -> Option<egui::Rect>
+    {
+        let named = self.districts.iter().find(|district| return district.name == name);
+        let named = named.map(|district| return egui::Rect::from_center_size(district.middle, district.size));
+        let is_inside = |marker: &&MapMarker| return marker.area.as_deref() == Some(name) || marker.region.as_deref() == Some(name);
+        let inside = self.model.markers.iter().filter(is_inside);
+        return inside.filter_map(|marker| return self.place(marker)).fold(named, |part, place| {
+            let place = egui::Rect::from_min_max(place, place);
+            return Some(part.map_or(place, |part| return part.union(place)));
+        });
     }
 
     fn fit_transform(&mut self)
@@ -416,6 +433,12 @@ pub(crate) struct MapPanelState
     pub(crate) unseen_covered: bool,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
+    /// Bring this district into view when the map is next drawn.
+    district_wanted: Option<String>,
+    /// The part of the picture that the district gone to last is on.
+    pub(crate) district_shown: Option<egui::Rect>,
+    /// How often a district was gone to: the same one is framed each time.
+    pub(crate) district_visits: usize,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
     /// Another window of the program lies over the map and gets the keys.
@@ -813,6 +836,34 @@ impl MapPanelState
         {
             Some(part) => self.camera.show_part(canvas, picture, part, MARKER_ZOOM),
             None => self.notice = Some("None of the shown markers has a place on the map.".to_string()),
+        }
+    }
+
+    /// Go to a district or a region as soon as the map is loaded.
+    pub(crate) fn go_to_district(&mut self, name: String)
+    {
+        self.district_wanted = Some(name);
+        self.district_shown = None;
+        self.selected = None;
+        self.pins.selected = None;
+    }
+
+    /// Bring the district into view that was asked for.
+    pub(crate) fn go_to_district_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
+    {
+        let Some(name) = self.district_wanted.take() else
+        {
+            return;
+        };
+        match map.part_of_district(&name)
+        {
+            Some(part) =>
+            {
+                self.camera.show_part(canvas, picture, part, DISTRICT_ZOOM);
+                self.district_shown = Some(part);
+                self.district_visits = self.district_visits.saturating_add(1);
+            }
+            None => self.notice = Some(format!("{name} has no place on the map.")),
         }
     }
 

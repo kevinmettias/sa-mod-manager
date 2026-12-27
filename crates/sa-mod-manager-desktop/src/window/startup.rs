@@ -3,7 +3,7 @@
 use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat, recover_save_sessions, active_session};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
-use super::{CompletionPanelState, MapPanelState, SaveSource, SaveEditorState, ManagerWindow, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
+use super::{CompletionPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
 
 /// UI defaults and panel dimensions for the main window.
 pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
@@ -170,6 +170,7 @@ impl ManagerWindow
                 newest: None,
                 last_pref_save: Instant::now(),
             },
+            finder: FinderState::default(),
             save_editor: SaveEditorState::default(),
             completion: CompletionPanelState::default(),
             map_panel: MapPanelState::default(),
