@@ -39,7 +39,7 @@ mod prelude
     pub(crate) use sa_mod_manager_engine::logging::log_warn;
     pub(crate) use sa_mod_manager_engine::model::{
         AppError, CommandOptions, Activation, DryRun, ForceMode, EffectiveDisplay, ErrorContext,
-        ModConfigJson, ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
+        GameVersionRange, ModConfigJson, ModGameCompatibility, ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
         ModInstallRootJson, PackageReport, ProfileJson, ProfileModActivation, ProfileModEntry,
         ProfileRootOverride, ReadmeAction, ReadmeOrderEntry, ReadmeInstruction, ResolvedSavePolicy, RuntimeCapability, SaveBackupMode, SaveRootLookup,
     };

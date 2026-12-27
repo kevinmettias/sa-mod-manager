@@ -1,24 +1,28 @@
 //! The Save Editor's Compare tab: the fields in which another save differs, and
 //! taking its values over as staged edits.
 
-use eframe::egui;
-use crate::views::page_parts::picker;
-use crate::views::switch::switch_line;
+use eframe::egui::{self, Align, Layout, Margin};
 use super::super::human_datetime;
-use super::super::super::window::ROW_HEIGHT;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{notice, picker, told};
+use super::super::search_field::search_field;
+use super::super::switch::switch_line;
 use super::super::super::window::{
     FieldDifference, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorState, StagedEdits,
 };
 use super::edit_controls::group_choice;
-use super::field_rows::save_editor_cell;
+use super::field_rows::{save_editor_address, save_editor_cell, save_editor_line, save_editor_list};
 use super::value_check::{field_names, value_problem};
 use super::{
-    SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_VALUE_WIDTH, SaveEditorAction,
+    SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_VALUE_WIDTH, SaveEditorAction,
 };
+use crate::theme::{self, colors};
 
 const PICKER_WIDTH: f32 = 380.0;
 
-const TAKE_WIDTH: f32 = 60.0;
+const SEARCH_WIDTH: f32 = 260.0;
+
+const TAKE_WIDTH: f32 = 82.0;
 
 /// The longest list that "Take all" takes over without a search or a group: two
 /// playthroughs differ in thousands of fields, and half of each is neither.
@@ -34,13 +38,14 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
     other_save(ui, comparison, action);
     if let Some(error) = &comparison.error
     {
-        ui.colored_label(ui.visuals().error_fg_color, error);
+        let color = colors(ui).danger;
+        notice(ui, Icon::Warning, color, error);
     }
     if comparison.other().is_none()
     {
-        ui.weak(if comparison.chosen().is_some() && comparison.is_loading()
+        told(ui, if comparison.chosen().is_some() && comparison.is_loading()
         {
-            "Reading the other save..."
+            "Reading the other save…"
         }
         else
         {
@@ -49,11 +54,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
         return;
     }
     ui.horizontal(|ui| {
-        ui.label("Search");
-        ui.add_sized(
-            [SAVE_EDITOR_ADDRESS_WIDTH, ROW_HEIGHT],
-            egui::TextEdit::singleline(&mut comparison.search).hint_text("name or meaning"),
-        );
+        search_field(ui, &mut comparison.search, SEARCH_WIDTH, ["Search fields", "Part of a name or of what it means. Escape empties it"]);
         group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);
         switch_line(ui, &mut comparison.only_editable, "Only what can be taken");
     });
@@ -63,33 +64,33 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
     ui.horizontal(|ui| {
         let total = comparison.differences().len();
         let fields = if total == 1 { "1 field differs".to_string() } else { format!("{total} fields differ") };
-        ui.strong(if listed == total { fields } else { format!("{fields}, {listed} shown") });
+        let title = if listed == total { fields } else { format!("{fields}, {listed} shown") };
+        ui.label(theme::strong(ui, title, theme::BODY_SIZE));
         let is_narrowed = !comparison.search.trim().is_empty() || comparison.block_filter.is_some();
         let can_take_all = open > 0 && (is_narrowed || open <= TAKEN_UNSEARCHED);
-        let take_all = ui.add_enabled(can_take_all, egui::Button::new(take_all_label(open)));
+        let take_all = ui.add_enabled_ui(can_take_all, |ui| return labeled_button(ui, Icon::Import, &take_all_label(open), Weight::Plain));
         if take_all
+            .inner
             .on_hover_text("Stage every value in the list that fits the opened save, as one step")
             .on_disabled_hover_text("Search for something or choose a group first, so that only values that belong together are taken")
             .clicked()
         {
             *action = Some(SaveEditorAction::Take(comparison.open().cloned().collect()));
         }
-        ui.weak("Only fields that the editor lists are compared.");
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add(egui::Label::new(theme::muted(ui, "Only fields that the editor lists are compared")).truncate());
+        });
     });
     if listed > 0
     {
         headings(ui);
     }
-    egui::ScrollArea::vertical()
-        .id_salt("save_editor_compare")
-        .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
-        .auto_shrink([false, false])
-        .show_rows(ui, SAVE_EDITOR_ROW_HEIGHT, listed, |ui, range| {
-            for difference in range.filter_map(|line| return comparison.listed(line))
-            {
-                compared_line(ui, difference, loaded, &editor.edits, action);
-            }
-        });
+    save_editor_list(ui, "save_editor_compare", listed, |ui, range| {
+        for difference in range.filter_map(|line| return comparison.listed(line))
+        {
+            compared_line(ui, difference, loaded, &editor.edits, action);
+        }
+    });
 }
 
 fn take_all_label(count: usize) -> String
@@ -101,7 +102,7 @@ fn take_all_label(count: usize) -> String
 fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Option<SaveEditorAction>)
 {
     ui.horizontal(|ui| {
-        ui.label("Compare with");
+        ui.label(theme::muted(ui, "Compare with"));
         let chosen = comparison.chosen();
         let listed = comparison.candidates().iter().find(|candidate| return Some(&candidate.place) == chosen);
         let selected = match (listed, chosen)
@@ -116,7 +117,7 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
             .show_ui(ui, |ui| {
                 if comparison.candidates().is_empty()
                 {
-                    ui.weak("No other save of this profile was found.");
+                    ui.label(theme::muted(ui, "No other save of this profile was found."));
                 }
                 for candidate in comparison.candidates()
                 {
@@ -127,7 +128,7 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
                     }
                 }
             });
-        if ui.button("Choose a file...").clicked()
+        if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).clicked()
             && let Some(path) = rfd::FileDialog::new().set_title("Select a save to compare with").pick_file()
         {
             *action = Some(SaveEditorAction::CompareWith(path.clone().into(), path));
@@ -148,11 +149,15 @@ fn candidate_label(candidate: &SaveCandidate) -> String
 
 fn headings(ui: &mut egui::Ui)
 {
-    ui.horizontal(|ui| {
-        save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, egui::RichText::new("Field").weak());
-        save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new("The opened save").weak());
-        save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new("The other save").weak());
-    });
+    // As far in as the lines below, that stand on a plate.
+    let margin = Margin { left: 15, right: 0, top: 0, bottom: 0 };
+    egui::Frame::new().inner_margin(margin).show(ui, |ui| ui.horizontal(|ui| {
+        for (width, name) in [(SAVE_EDITOR_ADDRESS_WIDTH, "Field"), (SAVE_EDITOR_VALUE_WIDTH, "The opened save"), (SAVE_EDITOR_VALUE_WIDTH, "The other save")]
+        {
+            let name = theme::muted(ui, name);
+            save_editor_cell(ui, width, name);
+        }
+    }));
 }
 
 fn compared_line(
@@ -168,13 +173,16 @@ fn compared_line(
     let value = |ui: &mut egui::Ui, value: Option<&str>| {
         match value
         {
-            Some(value) => save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new(value).monospace()).on_hover_text(value),
-            None => save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new("not in this save").weak()),
+            Some(value) => save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new(value).size(theme::SMALL_SIZE)).on_hover_text(value),
+            None =>
+            {
+                let nothing = theme::muted(ui, "not in this save");
+                save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, nothing)
+            }
         };
     };
-    ui.horizontal(|ui| {
-        let address = egui::RichText::new(&difference.address).monospace();
-        let address = save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, address);
+    save_editor_line(ui, |ui| {
+        let address = save_editor_address(ui, &difference.address, None);
         if !details.is_empty()
         {
             address.on_hover_text(details);
@@ -185,20 +193,20 @@ fn compared_line(
             ui.set_min_width(TAKE_WIDTH);
             if let Some(refusal) = difference.refusal
             {
-                ui.weak("n/a").on_hover_text(refusal);
+                ui.label(theme::muted(ui, "cannot")).on_hover_text(refusal);
             }
             else if difference.is_staged(edits)
             {
-                ui.weak("taken");
+                ui.label(theme::muted(ui, "taken"));
             }
-            else if ui.small_button("Take").on_hover_text("Stage the other save's value for this field").clicked()
+            else if labeled_button(ui, Icon::Import, "Take", Weight::Plain).on_hover_text("Stage the other save's value for this field").clicked()
             {
                 *action = Some(SaveEditorAction::Take(vec![difference.clone()]));
             }
         });
         if let Some(note) = row.map(|row| return row.note.as_str()).filter(|note| return !note.is_empty())
         {
-            ui.add(egui::Label::new(egui::RichText::new(note).weak()).truncate()).on_hover_text(details);
+            ui.add(egui::Label::new(theme::muted(ui, note)).truncate()).on_hover_text(details);
         }
     });
 }

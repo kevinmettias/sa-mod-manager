@@ -3,9 +3,12 @@
 
 use eframe::egui;
 use super::super::super::window::{EditReview, SaveEditorLoaded, SaveEditorState, SavePlace, StagedEdits};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::notice;
 use super::value_check::{field_names, unproven_notice};
 use super::window_frame::window_id;
 use super::SaveEditorAction;
+use crate::theme::colors;
 
 const UNDO: egui::KeyboardShortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::Z);
 const REDO: egui::KeyboardShortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::Y);
@@ -52,7 +55,7 @@ fn step(editor: &mut SaveEditorState, word: &str, take: fn(&mut StagedEdits) -> 
     }
 }
 
-/// The line itself; `None` for the action when nothing was asked for.
+/// The buttons themselves, the first one at the right end.
 pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
 {
     let Some(loaded) = &editor.loaded else
@@ -61,36 +64,34 @@ pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorSta
     };
     let count = editor.edits.len();
     let can_save = count > 0 && editor.review.problems.is_empty();
-    ui.horizontal_wrapped(|ui| {
-        let save = ui.add_enabled(can_save, egui::Button::new(save_label(count)));
-        if save.on_hover_text(save_meaning(&loaded.place)).on_disabled_hover_text(why_not(count)).clicked()
-        {
-            *action = Some(SaveEditorAction::Apply);
-        }
-        let copy = ui.add_enabled(can_save, egui::Button::new("Save a copy as..."));
-        if copy.on_hover_text("Write the changed save to another file; the opened one stays as it is").clicked()
-            && let Some(path) = ask_for_output(loaded)
-        {
-            *action = Some(SaveEditorAction::SaveAs(path));
-        }
-        ui.separator();
-        let undo = editor.edits.undo_label().map(|label| return format!("Undo {label} (Ctrl+Z)"));
-        if history_button(ui, "Undo", undo, "Nothing to undo")
-        {
-            *action = Some(SaveEditorAction::Undo);
-        }
-        let redo = editor.edits.redo_label().map(|label| return format!("Do {label} again (Ctrl+Y)"));
-        if history_button(ui, "Redo", redo, "Nothing was undone")
-        {
-            *action = Some(SaveEditorAction::Redo);
-        }
-        let discard = ui.add_enabled(count > 0, egui::Button::new("Discard all"));
-        if discard.on_hover_text("Go back to the values of the save; Undo brings the edits back").clicked()
-        {
-            *action = Some(SaveEditorAction::Discard);
-        }
-    });
-    warnings(ui, &editor.review);
+    let save = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Saves, &save_label(count), Weight::Main)).inner;
+    if save.on_hover_text(save_meaning(&loaded.place)).on_disabled_hover_text(why_not(count)).clicked()
+    {
+        *action = Some(SaveEditorAction::Apply);
+    }
+    let copy = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Copy, "Save a copy…", Weight::Plain)).inner;
+    let copy = copy.on_hover_text("Write the changed save to another file. The opened one stays as it is").on_disabled_hover_text(why_not(count));
+    if copy.clicked()
+        && let Some(path) = ask_for_output(loaded)
+    {
+        *action = Some(SaveEditorAction::SaveAs(path));
+    }
+    ui.add_space(6.0);
+    let discard = (count > 0).then(|| return "Discard all edits. Undo brings them back".to_string());
+    if history_button(ui, Icon::Remove, discard, "Nothing is changed")
+    {
+        *action = Some(SaveEditorAction::Discard);
+    }
+    let redo = editor.edits.redo_label().map(|label| return format!("Do {label} again (Ctrl+Y)"));
+    if history_button(ui, Icon::Redo, redo, "Nothing was undone")
+    {
+        *action = Some(SaveEditorAction::Redo);
+    }
+    let undo = editor.edits.undo_label().map(|label| return format!("Undo {label} (Ctrl+Z)"));
+    if history_button(ui, Icon::Undo, undo, "Nothing to undo")
+    {
+        *action = Some(SaveEditorAction::Undo);
+    }
 }
 
 /// Do what the undo, redo and discard buttons ask for.
@@ -109,25 +110,28 @@ pub(super) fn save_editor_history(editor: &mut SaveEditorState, action: &SaveEdi
     }
 }
 
-fn history_button(ui: &mut egui::Ui, text: &str, meaning: Option<String>, nothing: &str) -> bool
+/// A button that can be used while there is a `meaning`, which says what it does.
+fn history_button(ui: &mut egui::Ui, icon: Icon, meaning: Option<String>, nothing: &str) -> bool
 {
-    let button = ui.add_enabled(meaning.is_some(), egui::Button::new(text));
-    return button.on_hover_text(meaning.unwrap_or_default()).on_disabled_hover_text(nothing).clicked();
+    let name = meaning.as_deref().unwrap_or(nothing);
+    return ui.add_enabled_ui(meaning.is_some(), |ui| return icon_button(ui, icon, name).clicked()).inner;
 }
 
 /// What the user has to know before the edits are written.
-fn warnings(ui: &mut egui::Ui, review: &EditReview)
+pub(super) fn save_editor_warnings(ui: &mut egui::Ui, review: &EditReview)
 {
     if !review.problems.is_empty()
     {
         let fields: Vec<String> = review.problems.keys().cloned().collect();
         let reasons: Vec<&str> = review.problems.values().map(String::as_str).collect();
         let text = format!("Values that do not fit, so nothing can be saved yet: {}", field_names(&fields));
-        ui.colored_label(ui.visuals().error_fg_color, text).on_hover_text(reasons.join("\n"));
+        let color = colors(ui).danger;
+        notice(ui, Icon::Warning, color, &text).on_hover_text(reasons.join("\n"));
     }
-    if let Some(notice) = unproven_notice(&review.unproven)
+    if let Some(text) = unproven_notice(&review.unproven)
     {
-        ui.colored_label(ui.visuals().warn_fg_color, notice).on_hover_text(review.unproven.join("\n"));
+        let color = colors(ui).warning;
+        notice(ui, Icon::Warning, color, &text).on_hover_text(review.unproven.join("\n"));
     }
 }
 

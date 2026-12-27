@@ -1,8 +1,18 @@
 //! The Save Editor's field list: filtering, and one row per typed field (unsigned, signed or text).
 
-use eframe::egui;
+use eframe::egui::{self, Color32, CornerRadius, FontId, Margin, Sense, vec2};
 use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
+use super::super::cards::card_frame;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::switch::switch;
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, save_editor_stage_value, SAVE_EDITOR_VALUE_WIDTH};
+use crate::theme::{self, colors};
+
+/// A control is this much lower than its line.
+const CONTROL_HEIGHT: f32 = 26.0;
+
+/// The room between the lines.
+const LINE_GAP: f32 = 1.0;
 
 /// How much of the save's own value the button that brings it back shows.
 const SHOWN_VALUE_LENGTH: usize = 24;
@@ -21,35 +31,83 @@ pub(in crate::views) fn save_editor_rows(ui: &mut egui::Ui, editor: &mut SaveEdi
         save_editor_refilter(editor, &signature);
     }
     let total = editor.filtered.len();
-    ui.weak(match (editor.only_changed, total)
+    let all = editor.loaded.as_ref().map_or(0, |loaded| return loaded.rows.len());
+    let told = match (editor.only_changed, total)
     {
-        (true, 0) if editor.edits.is_empty() => "Nothing is changed yet.".to_string(),
-        (true, 0) => "The search and the group leave none of the changed fields.".to_string(),
-        (_, 1) => "1 field".to_string(),
-        _ => format!("{total} fields"),
-    });
-    egui::ScrollArea::vertical()
-        .id_salt("save_editor_rows")
-        .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
-        .auto_shrink([false, false])
-        .show_rows(ui, SAVE_EDITOR_ROW_HEIGHT, total, |ui, range| {
-            for row_index in range
+        (true, 0) if editor.edits.is_empty() => Some("Nothing is changed yet.".to_string()),
+        (true, 0) => Some("The search and the group leave none of the changed fields.".to_string()),
+        (false, 0) => Some("No field fits.".to_string()),
+        _ if total == all => None,
+        _ => Some(format!("{total} of {all} fields")),
+    };
+    if let Some(told) = told
+    {
+        ui.label(theme::muted(ui, told));
+    }
+    save_editor_list(ui, "save_editor_rows", total, |ui, range| {
+        for row_index in range
+        {
+            let Some(&index) = editor.filtered.get(row_index) else
             {
-                let Some(&index) = editor.filtered.get(row_index) else {
-                    continue;
-                };
-                let row = editor
-                    .loaded
-                    .as_ref()
-                    .and_then(|loaded| loaded.rows.get(index))
-                    .cloned();
-                if let Some(row) = row
-                {
-                    let problem = editor.review.problems.get(&row.address).map(String::as_str);
-                    save_editor_row(ui, &row, &mut editor.edits, problem);
-                }
+                continue;
+            };
+            let row = editor.loaded.as_ref().and_then(|loaded| return loaded.rows.get(index)).cloned();
+            if let Some(row) = row
+            {
+                let problem = editor.review.problems.get(&row.address).map(String::as_str);
+                save_editor_row(ui, &row, &mut editor.edits, problem);
             }
-        });
+        }
+    });
+}
+
+/// A list of lines on a plate, that fills what is left of the window. Only the
+/// lines in sight are drawn.
+pub(super) fn save_editor_list(ui: &mut egui::Ui, id: &str, count: usize, draw: impl FnOnce(&mut egui::Ui, std::ops::Range<usize>))
+{
+    card_frame(ui).inner_margin(Margin::same(6)).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = LINE_GAP;
+        egui::ScrollArea::vertical()
+            .id_salt(id)
+            .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
+            .auto_shrink([false, false])
+            .show_rows(ui, SAVE_EDITOR_ROW_HEIGHT, count, draw);
+    });
+}
+
+/// One line of such a list, with a ground while the pointer is on it.
+pub(super) fn save_editor_line(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui))
+{
+    let area = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), SAVE_EDITOR_ROW_HEIGHT));
+    ui.allocate_rect(area, Sense::hover());
+    if ui.rect_contains_pointer(area)
+    {
+        let colors = colors(ui);
+        ui.painter().rect_filled(area, CornerRadius::same(theme::CONTROL_CORNER), theme::mixed(colors.surface, colors.hovered, 0.55));
+    }
+    let builder = egui::UiBuilder::new().max_rect(area.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center));
+    let mut line = ui.new_child(builder);
+    draw(&mut line);
+}
+
+/// An address in the letters of code. The groups it lies in are quieter than its
+/// own name.
+pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<Color32>) -> egui::Response
+{
+    let colors = colors(ui);
+    let name_at = address.rfind('.').map_or(0, |dot| return dot.saturating_add(1));
+    let (groups, name) = address.split_at(name_at);
+    let format = |color: Color32| return egui::TextFormat::simple(FontId::monospace(theme::SMALL_SIZE), color);
+    let mut words = egui::text::LayoutJob::default();
+    words.append(groups, 0.0, format(colors.faint));
+    words.append(name, 0.0, format(ink.unwrap_or(colors.text)));
+    words.wrap = egui::text::TextWrapping::truncate_at_width(SAVE_EDITOR_ADDRESS_WIDTH);
+    let words = ui.fonts(|fonts| return fonts.layout_job(words));
+    let (area, response) = ui.allocate_exact_size(vec2(SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT), Sense::hover());
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, address));
+    let top = area.center().y - words.size().y / 2.0;
+    ui.painter().galley(egui::pos2(area.left(), top), words, colors.text);
+    return response.on_hover_text(address);
 }
 
 pub(in crate::views) fn save_editor_refilter(editor: &mut SaveEditorState, signature: &str)
@@ -96,13 +154,10 @@ pub(in crate::views) fn save_editor_row(
     problem: Option<&str>,
 )
 {
-    ui.horizontal(|ui| {
-        let mut name = egui::RichText::new(&row.address).monospace();
-        if edits.contains(&row.address)
-        {
-            name = name.strong();
-        }
-        let address = save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, name);
+    save_editor_line(ui, |ui| {
+        // What is changed stands out in a long list.
+        let ink = edits.contains(&row.address).then(|| return colors(ui).accent);
+        let address = save_editor_address(ui, &row.address, ink);
         if !row.details.is_empty()
         {
             address.on_hover_text(&row.details);
@@ -110,8 +165,8 @@ pub(in crate::views) fn save_editor_row(
         let effective = edits.get(&row.address).unwrap_or(&row.value).to_string();
         if !row.editable
         {
-            save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new(&effective).monospace())
-                .on_hover_text(&effective);
+            let words = theme::muted(ui, &effective);
+            save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, words).on_hover_text(&effective);
             save_editor_note(ui, row);
             return;
         }
@@ -123,7 +178,8 @@ pub(in crate::views) fn save_editor_row(
         if let Some(problem) = problem
         {
             response.on_hover_text(problem);
-            ui.colored_label(ui.visuals().error_fg_color, "does not fit").on_hover_text(problem);
+            let color = colors(ui).danger;
+            Icon::Warning.show(ui, 15.0, color).on_hover_text(problem);
         }
         save_editor_reset(ui, row, edits);
         save_editor_note(ui, row);
@@ -167,7 +223,8 @@ fn save_editor_value(
     };
     if let Some((range, mut number)) = numbers.zip(effective.parse::<i64>().ok())
     {
-        let response = ui.add(egui::DragValue::new(&mut number).range(range).speed(1.0));
+        let size = [ui.available_width(), CONTROL_HEIGHT];
+        let response = ui.add_sized(size, egui::DragValue::new(&mut number).range(range).speed(1.0));
         if response.changed()
         {
             save_editor_stage_value(edits, row, &number.to_string());
@@ -177,6 +234,8 @@ fn save_editor_value(
     let mut text = effective;
     let mut field = egui::TextEdit::singleline(&mut text)
         .id(egui::Id::new(("save_editor_value", &row.address)))
+        .vertical_align(egui::Align::Center)
+        .margin(Margin::symmetric(8, 3))
         .desired_width(f32::INFINITY);
     if is_refused
     {
@@ -190,13 +249,16 @@ fn save_editor_value(
     return response;
 }
 
-/// A box to tick. Every tick is a step of its own.
+/// A switch. Every turn of it is a step of its own.
 fn save_editor_flag(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut StagedEdits, effective: &str) -> egui::Response
 {
-    let mut flag = effective == "true" || effective == "1";
-    let response = ui.checkbox(&mut flag, "");
-    if response.changed()
+    let was_on = effective == "true" || effective == "1";
+    let (area, _) = ui.allocate_exact_size(vec2(36.0, SAVE_EDITOR_ROW_HEIGHT), Sense::hover());
+    let id = egui::Id::new(("save_editor_flag", &row.address));
+    let response = switch(ui, area, id, was_on, &row.address);
+    if response.clicked()
     {
+        let flag = !was_on;
         // In the words of the save, so that going back leaves no edit behind.
         let value = match (row.value.as_str(), flag)
         {
@@ -228,7 +290,7 @@ fn save_editor_note(ui: &mut egui::Ui, row: &SaveEditorRow)
 {
     if !row.note.is_empty()
     {
-        ui.add(egui::Label::new(egui::RichText::new(&row.note).weak()).truncate()).on_hover_text(&row.details);
+        ui.add(egui::Label::new(theme::muted(ui, &row.note)).truncate()).on_hover_text(&row.details);
     }
 }
 
@@ -239,8 +301,8 @@ fn save_editor_reset(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut StagedE
     {
         return;
     }
-    let label = format!("back to {}", shown_value(&row.value));
-    if ui.small_button(label).on_hover_text(format!("The save has: {}", row.value)).clicked()
+    let label = format!("Back to {}", shown_value(&row.value));
+    if labeled_button(ui, Icon::Undo, &label, Weight::Plain).on_hover_text(format!("The save has: {}", row.value)).clicked()
     {
         edits.close_step();
         edits.change(&row.address, None);

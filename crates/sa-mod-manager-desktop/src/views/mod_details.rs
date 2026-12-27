@@ -1,11 +1,18 @@
-//! The per-mod info window and its tabs.
+//! The sheet of one mod: what it is, which files it brings and shares, where
+//! they go, and what the user wrote about it.
 
-use eframe::egui;
+use eframe::egui::{self, Margin, vec2};
+use super::super::state::ModConfigItem;
+use super::super::window::{ManagerWindow, ModDetailsTab};
+use super::cards::CARD_GAP;
 use super::chips::choice;
-use super::super::window::{
-    ModDetailsTab, ManagerWindow,
+use super::icons::{Icon, Weight, labeled_button};
+use super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
+use super::{
+    ANALYSIS_NOTES_MAX_HEIGHT, BTreeSet, ContentEntry, EffectiveDisplay, MOD_COLORS, ManualStepTarget, ProviderDifference,
+    ReadmeOrderEntry, compose_command_line, human_bytes, human_datetime, is_documentation_target, key_value_of_line, log_warn,
+    option_tree_lines, pair_lines_by_key, protected_target_kind_for_context,
 };
-use super::{log_warn, human_bytes, ContentEntry, protected_target_kind_for_context, is_documentation_target, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, ProviderDifference, pair_lines_by_key, key_value_of_line, option_tree_lines, ReadmeOrderEntry, CONTENT_GRID_COLUMNS, BTreeSet, WIDE_FIELD_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, compose_command_line, ManualStepTarget, MOD_COLORS};
 
 mod overview_tab;
 mod files_tab;
@@ -18,220 +25,170 @@ mod steps_tab;
 mod readme_tab;
 mod notes_tab;
 
+const SHEET_SIZE: egui::Vec2 = vec2(820.0, 640.0);
 
-pub(super) const MOD_CONFIG_PANEL_WIDTH: f32 = 440.0;
+/// The mod a sheet is about, as every part of the sheet needs it.
+pub(super) struct ShownMod
+{
+    item: ModConfigItem,
+    display: EffectiveDisplay,
+    picture: Option<egui::TextureId>,
+    /// Where it can be read about.
+    page: Option<String>,
+}
 
-pub(super) const MOD_CONFIG_PANEL_HEIGHT: f32 = 560.0;
-
-pub(super) const LOG_PREVIEW_GRID_MIN_COL_WIDTH: f32 = 60.0;
+impl ShownMod
+{
+    fn id(&self) -> &str
+    {
+        return &self.item.config.id;
+    }
+}
 
 impl ManagerWindow
 {
-
-    /// The per-mod info window (MO2's Mod Info dialog): Files / Conflicts / Install
-    /// roots / Readme for one mod. Shown as a floating, closable window.
-    pub(crate) fn mod_details_window(&mut self, ctx: &egui::Context)
+    /// The sheet of the mod that was asked for, while it is open.
+    pub(crate) fn mod_details_window(&mut self, context: &egui::Context)
     {
-        let Some((id, mut tab, needs_versions)) = self.mod_info.as_ref().map(|details| {
-            (
-                details.id.clone(),
-                details.tab,
-                details.tab == ModDetailsTab::Versions && details.versions.is_none(),
-            )
-        }) else {
+        let Some((id, mut tab)) = self.mod_info.as_ref().map(|details| return (details.id.clone(), details.tab)) else
+        {
             return;
         };
-        if needs_versions
+        let Some(shown) = self.shown_mod(context, &id) else
+        {
+            // It was taken out of the library.
+            self.mod_info = None;
+            return;
+        };
+        if tab == ModDetailsTab::Versions && self.mod_info.as_ref().is_some_and(|details| return details.versions.is_none())
         {
             self.load_mod_versions(&id);
         }
-        let page_url = self
-            .state
-            .mods
-            .iter()
-            .find(|item| item.config.id == id)
-            .and_then(|item| item.config.update_source.as_ref())
-            .and_then(|source| source.page_url.clone())
-            .filter(|url| url.starts_with("https://") || url.starts_with("http://"));
-        let update = self
-            .content
-            .updates
-            .as_ref()
-            .and_then(|map| map.get(&id))
-            .cloned();
-        let update_source = self
-            .state
-            .mods
-            .iter()
-            .find(|item| item.config.id == id)
-            .and_then(|item| item.config.update_source.clone());
-        let source_kind = update_source.as_ref().map(|source| source.kind.id().to_string());
-        let source_confirmed = update_source
-            .as_ref()
-            .map(|source| source.confirmed)
-            .unwrap_or(false);
-        let compat = self
-            .state
-            .mods
-            .iter()
-            .find(|item| item.config.id == id)
-            .and_then(|item| item.config.game_compatibility.clone())
-            .map(|compatibility| (compatibility.origin, compatibility.confirmed));
-        let mut open = true;
-        let details_title = self.mod_display(&id).title;
-        egui::Window::new(details_title)
-            .id(egui::Id::new("mod_details_window"))
-            .open(&mut open)
-            .resizable(true)
-            .default_size([MOD_CONFIG_PANEL_HEIGHT, MOD_CONFIG_PANEL_WIDTH])
-            .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing.y = 8.0;
-                ui.horizontal_wrapped(|ui| {
-                    for (own, name) in [
-                        (ModDetailsTab::Overview, "Overview"),
-                        (ModDetailsTab::Files, "Files"),
-                        (ModDetailsTab::Conflicts, "Conflicts"),
-                        (ModDetailsTab::Roots, "Install roots"),
-                        (ModDetailsTab::Versions, "Versions"),
-                        (ModDetailsTab::Steps, "Manual steps"),
-                        (ModDetailsTab::Readme, "Readme"),
-                        (ModDetailsTab::Notes, "Notes"),
-                    ]
-                    {
-                        choice(ui, &mut tab, own, name, None);
-                    }
-                });
-                ui.horizontal_wrapped(|ui| {
-                    if let Some(url) = page_url.as_ref()
-                    {
-                        if ui.link("Open page").on_hover_text(url.as_str()).clicked()
-                        {
-                            ui.ctx()
-                                .open_url(egui::OpenUrl::new_tab(url.clone()));
-                        }
-                        if ui.small_button("Copy link").clicked()
-                        {
-                            ui.ctx().copy_text(url.clone());
-                        }
-                    }
-                    match &source_kind
-                    {
-                        None =>
-                        {
-                            if ui
-                                .small_button("Detect source")
-                                .on_hover_text(
-                                    "Scan this mod's readmes and notes for a Nexus/GitHub link",
-                                )
-                                .clicked()
-                            {
-                                self.detect_update_source_now(&id);
-                            }
-                        }
-                        Some(kind) =>
-                        {
-                            ui.weak(format!(
-                                "source: {kind}{}",
-                                if source_confirmed { "" } else { " (unconfirmed)" }
-                            ));
-                            if !source_confirmed
-                                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-                                && ui
-                                    .small_button("Confirm")
-                                    .on_hover_text(
-                                        "Allow update checks to query this source",
-                                    )
-                                    .clicked()
-                            {
-                                self.confirm_source_for_mod(&id);
-                            }
-                        }
-                    }
-                    match &compat
-                    {
-                        None =>
-                        {
-                            if ui
-                                .small_button("Detect compat")
-                                .on_hover_text(
-                                    "Read the mod's readmes for game-version statements \
-                                     (stored unconfirmed, warn-only)",
-                                )
-                                .clicked()
-                            {
-                                self.detect_mod_compat(&id);
-                            }
-                        }
-                        Some((origin, confirmed)) =>
-                        {
-                            ui.weak(format!(
-                                "compat: {origin}{}",
-                                if *confirmed { "" } else { " (unconfirmed)" }
-                            ));
-                            if ui
-                                .small_button("Clear compat")
-                                .on_hover_text("Remove the stored game-version ranges")
-                                .clicked()
-                            {
-                                self.clear_mod_compat(&id);
-                            }
-                        }
-                    }
-                    if let Some(badge) = &update
-                    {
-                        if badge.own
-                        {
-                            let color = ui.visuals().warn_fg_color;
-                            ui.colored_label(
-                                color,
-                                format!(
-                                    "Update available{}",
-                                    badge
-                                        .latest
-                                        .as_ref()
-                                        .map(|latest| format!(": {latest}"))
-                                        .unwrap_or_default()
-                                ),
-                            );
-                            if ui
-                                .button("Update…")
-                                .on_hover_text(
-                                    "Review this mod's update plan, then download and re-import it",
-                                )
-                                .clicked()
-                            {
-                                self.plan_update_mod(&id);
-                            }
-                        }
-                        if !badge.dependencies.is_empty()
-                        {
-                            ui.weak(format!(
-                                "Dependency updates: {}",
-                                badge.dependencies.join(", ")
-                            ));
-                        }
-                    }
-                });
-                ui.separator();
-                match tab
-                {
-                    ModDetailsTab::Overview => self.mod_details_overview_tab(ui, &id),
-                    ModDetailsTab::Files => self.mod_details_files_tab(ui),
-                    ModDetailsTab::Conflicts => self.mod_details_conflicts_tab(ui, &id),
-                    ModDetailsTab::Roots => self.mod_details_roots_tab(ui, &id),
-                    ModDetailsTab::Versions => self.mod_details_versions_tab(ui, &id),
-                    ModDetailsTab::Steps => self.mod_details_steps_tab(ui, &id),
-                    ModDetailsTab::Readme => self.mod_details_readme_tab(ui, &id),
-                    ModDetailsTab::Notes => self.mod_details_notes_tab(ui, &id),
-                }
-            });
-        if let Some(info) = self.mod_info.as_mut()
+        let told = self.standing_of(&shown);
+        let sheet = Sheet {
+            id: egui::Id::new("mod_details_window"),
+            mark: Mark::Mod { id: &id, picture: shown.picture },
+            title: &shown.display.title,
+            told: &told,
+            size: SHEET_SIZE,
+            is_left_by_click: true,
+        };
+        let page_button = |ui: &mut egui::Ui| {
+            let Some(page) = &shown.page else
+            {
+                return;
+            };
+            if labeled_button(ui, Icon::Link, "Its page", Weight::Plain).on_hover_text(page).clicked()
+            {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(page));
+            }
+        };
+        let is_open = sheet.show(context, page_button, |ui| {
+            self.details_tabs(ui, &shown, &mut tab);
+            self.details_page(ui, &shown, tab);
+        });
+        if let Some(details) = self.mod_info.as_mut()
         {
-            info.tab = tab;
+            details.tab = tab;
         }
-        if !open
+        if !is_open
         {
+            self.keep_typed_note(&id);
             self.mod_info = None;
         }
     }
+
+    fn shown_mod(&mut self, context: &egui::Context, id: &str) -> Option<ShownMod>
+    {
+        let item = self.state.mods.iter().find(|item| return item.config.id == id)?.clone();
+        let display = self.mod_display(id);
+        let picture = display.thumbnail_path.as_deref().and_then(|path| return self.thumbnails.get_or_load(context, path));
+        let picture = picture.map(|texture| return texture.id());
+        let source_page = item.config.update_source.as_ref().and_then(|source| return source.page_url.clone());
+        let is_page = |url: &String| return url.starts_with("https://") || url.starts_with("http://");
+        let page = source_page.filter(is_page).or_else(|| return display.page_url.clone().filter(is_page));
+        return Some(ShownMod { item, display, picture, page });
+    }
+
+    /// Whether the profile has it, who made it, and which version it is.
+    fn standing_of(&self, shown: &ShownMod) -> String
+    {
+        let profile = self.profile_label(&self.selected_profile);
+        let is_on = self.state.selected_profile.as_ref().and_then(|profile| {
+            return profile.mods.iter().find(|entry| return entry.id == shown.item.config.id).map(|entry| return entry.enabled);
+        });
+        let standing = match is_on
+        {
+            Some(true) => format!("On in {profile}"),
+            Some(false) => format!("Off in {profile}"),
+            None => format!("Not in {profile}"),
+        };
+        let author = shown.display.author.as_ref().map(|author| return format!("by {author}"));
+        let version = shown.display.version.as_ref().map(|version| return format!("version {version}"));
+        return [Some(standing), author, version].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
+    }
+
+    /// What can be looked at. What the mod has nothing of is left out.
+    fn details_tabs(&self, ui: &mut egui::Ui, shown: &ShownMod, tab: &mut ModDetailsTab)
+    {
+        let Some(details) = &self.mod_info else
+        {
+            return;
+        };
+        let config = &shown.item.config;
+        let shared = self.content.index.as_ref().map(|index| return conflicts_tab::shared_files(&index.entries, shown.id()).count());
+        let versions = details.versions.as_ref().map(Vec::len);
+        let texts = details.readmes.len();
+        let by_hand = config.manual_payloads.len();
+        let is_told = texts > 0 || !config.readme_conflicts.is_empty();
+        let tabs = [
+            (ModDetailsTab::Overview, "Overview", None, true),
+            (ModDetailsTab::Files, "Files", Some(details.files.len()), true),
+            (ModDetailsTab::Conflicts, "Conflicts", shared, true),
+            (ModDetailsTab::Roots, "Where it goes", Some(config.install_roots.len()), true),
+            (ModDetailsTab::Steps, "By hand", Some(by_hand), by_hand > 0),
+            (ModDetailsTab::Readme, "Readme", Some(texts), is_told),
+            (ModDetailsTab::Versions, "Versions", versions, true),
+            (ModDetailsTab::Notes, "Notes", None, true),
+        ];
+        sheet_strip(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                for (own, name, count, is_offered) in tabs
+                {
+                    if is_offered || *tab == own
+                    {
+                        choice(ui, tab, own, name, count);
+                    }
+                }
+            });
+        });
+    }
+
+    fn details_page(&mut self, ui: &mut egui::Ui, shown: &ShownMod, tab: ModDetailsTab)
+    {
+        match tab
+        {
+            ModDetailsTab::Overview => scrolled(ui, "overview", |ui| self.mod_details_overview_tab(ui, shown)),
+            ModDetailsTab::Files => self.mod_details_files_tab(ui),
+            ModDetailsTab::Conflicts => scrolled(ui, "conflicts", |ui| self.mod_details_conflicts_tab(ui, shown.id())),
+            ModDetailsTab::Roots => scrolled(ui, "roots", |ui| self.mod_details_roots_tab(ui, &shown.item)),
+            ModDetailsTab::Versions => scrolled(ui, "versions", |ui| self.mod_details_versions_tab(ui, shown.id())),
+            ModDetailsTab::Steps => scrolled(ui, "steps", |ui| self.mod_details_steps_tab(ui, &shown.item)),
+            ModDetailsTab::Readme => scrolled(ui, "readme", |ui| self.mod_details_readme_tab(ui, &shown.item)),
+            ModDetailsTab::Notes => scrolled(ui, "notes", |ui| self.mod_details_notes_tab(ui, &shown.item)),
+        }
+    }
+}
+
+/// A page of the sheet: cards below each other, that scroll together.
+fn scrolled(ui: &mut egui::Ui, name: &str, draw: impl FnOnce(&mut egui::Ui))
+{
+    egui::ScrollArea::vertical().id_salt(("mod_details", name)).auto_shrink(false).show(ui, |ui| {
+        egui::Frame::new().inner_margin(Margin::same(SHEET_MARGIN as i8)).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = CARD_GAP;
+            ui.set_min_width(ui.available_width());
+            draw(ui);
+        });
+    });
 }

@@ -240,6 +240,36 @@ impl ListLine<'_>
     }
 }
 
+/// Something to know now, on a ground of its colour.
+pub(super) fn notice(ui: &mut egui::Ui, icon: Icon, color: Color32, text: &str) -> Response
+{
+    return notice_with(ui, icon, color, |ui| {
+        ui.add(egui::Label::new(text).wrap());
+    });
+}
+
+/// The same around whatever `draw` draws.
+pub(super) fn notice_with(ui: &mut egui::Ui, icon: Icon, color: Color32, draw: impl FnOnce(&mut egui::Ui)) -> Response
+{
+    let colors = colors(ui);
+    let frame = egui::Frame::new()
+        .fill(theme::mixed(colors.surface, color, 0.12))
+        .stroke(Stroke::new(1.0_f32, theme::mixed(colors.line, color, 0.45)))
+        .corner_radius(CornerRadius::same(theme::CONTROL_CORNER))
+        .inner_margin(Margin::symmetric(11, 8));
+    let shown = frame.show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
+            icon.show(ui, ICON_SIDE, color);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 7.0;
+                draw(ui);
+            });
+        });
+    });
+    return shown.response;
+}
+
 /// Something the user wrote down that can be taken away again. Says whether that
 /// was asked for.
 pub(super) fn kept_line(ui: &mut egui::Ui, text: &str, warning: Option<[&str; 2]>) -> bool

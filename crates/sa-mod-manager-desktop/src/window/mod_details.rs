@@ -1,4 +1,4 @@
-//! The per-mod info window (MO2's Mod Info dialog): its active tab, edit buffers and gathered file view.
+//! What the sheet of a mod holds: the page it shows, what is typed into it, and what was gathered when it opened.
 
 use super::{PathBuf, BTreeMap, ProviderDifference, ManualStepTarget, ModVersionEntry};
 
@@ -46,6 +46,7 @@ pub(crate) struct ModDetailsView
     pub(crate) readmes: Vec<(String, String)>,
     pub(crate) source_root: Option<PathBuf>,
     pub(crate) new_category: String,
+    pub(crate) file_search: String,
     /// External-tool step paths this mod shares with another enabled mod, keyed
     /// by lowercase package path (computed when the window opens).
     pub(crate) manual_step_peers: BTreeMap<String, Vec<String>>,

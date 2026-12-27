@@ -1,276 +1,229 @@
-//! The Conflicts tab of the mod info window: conflicted files with inline keyed-override evidence.
+//! The files a mod shares with other mods that are on: which mod wins each, and
+//! how to keep this mod's values where another one wins.
 
-use eframe::egui;
-use super::super::page_parts::{Figure, figure_tiles, told};
-use crate::theme::colors;
+use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
-use super::{ContentEntry, protected_target_kind_for_context, is_documentation_target, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, LOG_PREVIEW_GRID_MIN_COL_WIDTH, ProviderDifference, pair_lines_by_key, key_value_of_line};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, titled_card, told};
+use super::{ContentEntry, ProviderDifference, is_documentation_target, key_value_of_line, pair_lines_by_key, protected_target_kind_for_context};
+use crate::theme::colors;
 
-/// How many keyed override lines the Conflicts tab previews for one file.
-pub(in crate::views) const MOD_CONFLICT_PREVIEW_PAIRS: usize = 40;
+/// How many lines of one file are compared before the rest is left out.
+const COMPARED_LINES: usize = 40;
 
-/// The file, this mod, the winner, and what can be done about it.
-const PROVIDER_GRID_COLUMNS: usize = 4;
+/// How many files the list shows before somebody asks for all of them.
+const FIRST_FILES: usize = 60;
+
+/// How a file that several mods bring stands for this one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Standing
+{
+    Won,
+    Lost,
+    Undecided,
+    /// The game's own, which no mod replaces.
+    Protected,
+    /// A text that nothing reads.
+    Text,
+}
+
+/// What a line of the list asks for.
+enum Ask
+{
+    KeepMine(String),
+    Compare(String),
+}
+
+/// A value of this mod to keep: the file, the line, and the section it is in.
+struct WantedLine
+{
+    target: String,
+    line: String,
+    section: Option<String>,
+}
+
+/// The files that `id` brings and another mod that is on brings too.
+pub(super) fn shared_files<'a>(entries: &'a [ContentEntry], id: &'a str) -> impl Iterator<Item = &'a ContentEntry>
+{
+    return entries.iter().filter(move |entry| return entry.is_conflict() && entry.providers.iter().any(|provider| return provider == id));
+}
 
 impl ManagerWindow
 {
-
-    pub(in crate::views) fn mod_details_conflicts_tab(&mut self, ui: &mut egui::Ui, id: &str)
+    pub(super) fn mod_details_conflicts_tab(&mut self, ui: &mut egui::Ui, id: &str)
     {
-        let Some(index) = &self.content.index else {
-            ui.label("The files of the mods were not compared yet.");
-            if ui.button("Compare them").on_hover_text("Read every enabled mod's files").clicked()
+        let Some(index) = &self.content.index else
+        {
+            let mut is_wanted = false;
+            titled_card(ui, Icon::Content, "Not compared yet", |ui| {
+                told(ui, "The files of every mod that is on are read once, to see which mods bring the same file.");
+                is_wanted = labeled_button(ui, Icon::Reload, "Compare them", Weight::Main).clicked();
+            });
+            if is_wanted
             {
                 self.rescan_content();
             }
             return;
         };
-        let conflicts: Vec<&ContentEntry> = index
-            .entries
-            .iter()
-            .filter(|entry| entry.is_conflict() && entry.providers.iter().any(|provider| provider == id))
+        // The winner of each is the one a run copies: a choice of the user or a
+        // rule of the game can beat the order of the mods.
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        let shared: Vec<(&ContentEntry, Standing)> = shared_files(&index.entries, id)
+            .map(|entry| {
+                let is_protected = protected_target_kind_for_context(Some(&context), &entry.target).is_some();
+                return (entry, standing(entry, id, is_protected));
+            })
             .collect();
-        if conflicts.is_empty()
+        if shared.is_empty()
         {
-            ui.label("None of this mod's files conflict with another enabled mod.");
+            titled_card(ui, Icon::Check, "Nothing in the way", |ui| told(ui, "No other mod that is on brings a file of this one."));
             return;
         }
-        // Each entry carries the winner a run materializes: `winners` overrides
-        // and the game's conflict strategy can beat load order (or overrides
-        // can suppress every copy).
-        let context = crate::game::GameContext::resolve(&self.game_root());
-        let mut wins = 0usize;
-        let mut overwritten = 0usize;
-        let mut undecided = 0usize;
-        let mut protected = 0usize;
-        let mut documentation = 0usize;
-        for entry in &conflicts
-        {
-            if protected_target_kind_for_context(Some(&context), &entry.target).is_some()
-            {
-                protected = protected.saturating_add(1);
-                continue;
-            }
-            if is_documentation_target(&entry.target)
-            {
-                documentation = documentation.saturating_add(1);
-                continue;
-            }
-            match entry.deployed_winner()
-            {
-                None => undecided = undecided.saturating_add(1),
-                Some(winner) if winner == id => wins = wins.saturating_add(1),
-                Some(_) => overwritten = overwritten.saturating_add(1),
-            }
-        }
+        let count = |wanted: Standing| return shared.iter().filter(|(_, standing)| return *standing == wanted).count();
+        let [won, lost, undecided] = [Standing::Won, Standing::Lost, Standing::Undecided].map(count);
         let [done, warning] = [colors(ui).done, colors(ui).warning];
         figure_tiles(ui, &[
-            Figure::new("Shared files", conflicts.len()),
-            Figure::new("Won by this mod", wins).colored_if(wins > 0, done),
-            Figure::new("Won by another", overwritten).colored_if(overwritten > 0, warning),
+            Figure::new("Shared files", shared.len()),
+            Figure::new("Won by this mod", won).colored_if(won > 0, done),
+            Figure::new("Won by another", lost).colored_if(lost > 0, warning),
             Figure::new("Not decided", undecided).colored_if(undecided > 0, warning),
         ]);
-        if protected > 0 || documentation > 0
+        if lost > 0
         {
-            told(ui, &format!("{protected} of them are protected and never copied, and {documentation} only document the mod."));
+            told(ui, "Where another mod wins, put this one further down in the list to win the whole file, or keep only its own values.");
         }
-        if overwritten > 0
+        let compared = self.mod_info.as_ref().and_then(|details| return details.conflict_preview.as_ref());
+        let mut is_left = false;
+        let mut kept = None;
+        if let Some((target, differences)) = compared
         {
-            ui.weak(
-                "Move this mod later in the load order to win the overwritten files, or use Keep mine to patch the values you want.",
-            );
+            (kept, is_left) = compared_values(ui, target, differences);
         }
-        let win_color = egui::Color32::from_rgb(
-            RUNNING_STATUS_RED,
-            RUNNING_STATUS_GREEN,
-            RUNNING_STATUS_BLUE,
-        );
-        let lose_color = ui.visuals().warn_fg_color;
-        let preview = self
-            .mod_info
-            .as_ref()
-            .and_then(|details| details.conflict_preview.as_ref());
-        let take = if let Some((target, differences)) = preview
-        {
-            Self::mod_details_conflict_preview(ui, target, differences)
-        }
-        else
-        {
-            None
-        };
-        let mut keep: Option<String> = None;
-        let mut values: Option<String> = None;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                egui::Grid::new("mod_info_conflicts")
-                    .striped(true)
-                    .num_columns(PROVIDER_GRID_COLUMNS)
-                    .min_col_width(LOG_PREVIEW_GRID_MIN_COL_WIDTH)
-                    .show(ui, |ui| {
-                        ui.strong("File");
-                        ui.strong("This mod");
-                        ui.strong("Winner");
-                        ui.strong("");
-                        ui.end_row();
-                        for entry in &conflicts
-                        {
-                            let winner = entry.deployed_winner();
-                            ui.monospace(&entry.target);
-                            let wins = winner == Some(id);
-                            let protected = protected_target_kind_for_context(Some(&context), &entry.target).is_some();
-                            let documentation = is_documentation_target(&entry.target);
-                            if wins
-                            {
-                                ui.colored_label(win_color, "wins");
-                            }
-                            else if protected
-                            {
-                                ui.colored_label(lose_color, "protected");
-                            }
-                            else if documentation
-                            {
-                                ui.colored_label(lose_color, "documentation");
-                            }
-                            else
-                            {
-                                ui.colored_label(lose_color, "overwritten");
-                            }
-                            ui.label(
-                                winner.unwrap_or("none (winner override)"),
-                            );
-                            // A win needs no patch; protected and documentation
-                            // targets have no functional value to patch.
-                            let patching_does_nothing = wins || protected || documentation;
-                            if patching_does_nothing
-                            {
-                                ui.label("");
-                            }
-                            else
-                            {
-                                ui.horizontal(|ui| {
-                                    let keep_clicked = ui
-                                        .small_button("Keep mine")
-                                        .on_hover_text(
-                                            "Write this mod's differing values as a profile patch that runs after all copies",
-                                        )
-                                        .clicked();
-                                    if keep_clicked
-                                    {
-                                        keep = Some(entry.target.clone());
-                                    }
-                                    let values_clicked = ui
-                                        .small_button("Values")
-                                        .on_hover_text(
-                                            "Show the keyed lines this mod sets that the winner overrides",
-                                        )
-                                        .clicked();
-                                    if values_clicked
-                                    {
-                                        values = Some(entry.target.clone());
-                                    }
-                                });
-                            }
-                            ui.end_row();
-                        }
-                    });
+        let mut asked = None;
+        titled_card(ui, Icon::Content, "The files", |ui| {
+            let list = LongList::new(ui, "shared_files", [shared.len(), FIRST_FILES]);
+            list_lines(ui, |ui| {
+                for (entry, standing) in shared.iter().take(list.shown(ui))
+                {
+                    let winner = entry.deployed_winner().map(|winner| return self.mod_display(winner).title);
+                    asked = shared_line(ui, entry, *standing, winner.as_deref()).or(asked.take());
+                }
             });
-        if let Some(target) = keep
+            list.more_button(ui);
+        });
+        if is_left && let Some(details) = self.mod_info.as_mut()
         {
-            self.keep_conflict_values(id, &target);
+            details.conflict_preview = None;
         }
-        if let Some(target) = values
+        match asked
         {
-            self.load_conflict_values(id, &target);
+            Some(Ask::KeepMine(target)) => self.keep_conflict_values(id, &target),
+            Some(Ask::Compare(target)) => self.load_conflict_values(id, &target),
+            None =>
+            {}
         }
-        if let Some((target, line_text, section)) = take
+        if let Some(kept) = kept
         {
-            self.keep_conflict_line(&target, &line_text, section.as_deref());
+            self.keep_conflict_line(&kept.target, &kept.line, kept.section.as_deref());
         }
     }
 }
 
-impl ManagerWindow
+fn standing(entry: &ContentEntry, id: &str, is_protected: bool) -> Standing
 {
-
-    /// Inline evidence for one conflicted file: the keyed lines this mod sets
-    /// that the winner overrides, capped so a large token table cannot flood
-    /// the tab while it stays readable at a glance. Returns the line whose
-    /// "Take mine" button was clicked as `(target, line text, section)`.
-    pub(in crate::views) fn mod_details_conflict_preview(
-        ui: &mut egui::Ui,
-        target: &str,
-        differences: &[ProviderDifference],
-    ) -> Option<(String, String, Option<String>)>
+    if is_protected
     {
-        ui.separator();
-        ui.strong(format!("This mod's values in {target}"));
-        let mut take: Option<(String, String, Option<String>)> = None;
-        let mut shown = 0usize;
-        for difference in differences
-        {
-            for pair in pair_lines_by_key(&difference.winner_lines, &difference.loser_lines)
-            {
-                let (Some(winner), Some(loser)) = (&pair.winner, &pair.loser) else {
-                    continue;
-                };
-                if shown == MOD_CONFLICT_PREVIEW_PAIRS
-                {
-                    ui.weak(format!(
-                        "capped at {MOD_CONFLICT_PREVIEW_PAIRS} lines; `conflicts --diff` shows the rest"
-                    ));
-                    return take;
-                }
-                let key = key_value_of_line(&loser.text)
-                    .map(|(key, _)| key)
-                    .unwrap_or_else(|| loser.text.trim().to_string());
-                let label = match &loser.section
-                {
-                    Some(section) => format!("[{section}] {key}"),
-                    None => key,
-                };
-                ui.horizontal(|ui| {
-                    let take_clicked = ui
-                        .small_button("Take mine")
-                        .on_hover_text(
-                            "Keep this line's value as a profile patch applied after all copies",
-                        )
-                        .clicked();
-                    if take_clicked
-                    {
-                        take = Some((
-                            target.to_string(),
-                            loser.text.clone(),
-                            loser.section.clone(),
-                        ));
-                    }
-                    ui.monospace(format!(
-                        "override `{label}`: winner L{} {} / mine L{} {}",
-                        winner.line, winner.text, loser.line, loser.text
-                    ));
-                });
-                shown = shown.saturating_add(1);
-            }
-        }
-        if shown == 0
-        {
-            let identical = !differences.is_empty()
-                && differences
-                    .iter()
-                    .all(|difference| difference.comparison == "identical");
-            if identical
-            {
-                ui.weak(
-                    "This mod's copy is byte-identical to the winner — nothing is overridden to keep.",
-                );
-            }
-            else
-            {
-                ui.weak(
-                    "No keyed line differs on both sides for this mod; `conflicts --diff` shows one-sided and comment/ordering differences.",
-                );
-            }
-        }
-        return take;
+        return Standing::Protected;
     }
+    if is_documentation_target(&entry.target)
+    {
+        return Standing::Text;
+    }
+    return match entry.deployed_winner()
+    {
+        None => Standing::Undecided,
+        Some(winner) if winner == id => Standing::Won,
+        Some(_) => Standing::Lost,
+    };
+}
+
+fn shared_line(ui: &mut egui::Ui, entry: &ContentEntry, standing: Standing, winner: Option<&str>) -> Option<Ask>
+{
+    let colors = colors(ui);
+    let winner = winner.unwrap_or("nobody");
+    let (icon, color, words): (Icon, Color32, String) = match standing
+    {
+        Standing::Won => (Icon::Check, colors.done, "This mod wins".to_string()),
+        Standing::Lost => (Icon::Warning, colors.warning, format!("{winner} wins")),
+        Standing::Undecided => (Icon::Warning, colors.warning, "Nobody wins, because the choice for it leaves all of them out".to_string()),
+        Standing::Protected => (Icon::EyeOff, colors.faint, "Belongs to the game, so no mod replaces it".to_string()),
+        Standing::Text => (Icon::EyeOff, colors.faint, "Only a text about a mod".to_string()),
+    };
+    let (folder, name) = entry.target.rsplit_once('/').unwrap_or(("", &entry.target));
+    let about = if folder.is_empty() { words } else { format!("{words}  ·  {folder}") };
+    let mut asked = None;
+    let line = ListLine { icon, color, title: name, told: &about, is_chosen: false };
+    let response = line.show(ui, |ui| {
+        // Only where another mod wins is there a value to keep.
+        if !matches!(standing, Standing::Lost | Standing::Undecided)
+        {
+            return;
+        }
+        let hint = "Write the values of this mod over the winner's, each time the profile is started";
+        if labeled_button(ui, Icon::Flag, "Keep mine", Weight::Plain).on_hover_text(hint).clicked()
+        {
+            asked = Some(Ask::KeepMine(entry.target.clone()));
+        }
+        if labeled_button(ui, Icon::Eye, "Compare", Weight::Plain).on_hover_text("Show which values differ").clicked()
+        {
+            asked = Some(Ask::Compare(entry.target.clone()));
+        }
+    });
+    response.on_hover_text(format!("{}\nBrought by {}", entry.target, entry.providers.join(", ")));
+    return asked;
+}
+
+/// The values this mod sets in one file and the winner sets otherwise. Gives the
+/// line to keep, and whether the card is to go.
+fn compared_values(ui: &mut egui::Ui, target: &str, differences: &[ProviderDifference]) -> (Option<WantedLine>, bool)
+{
+    let mut kept = None;
+    let mut is_left = false;
+    titled_card(ui, Icon::Eye, target, |ui| {
+        let pairs: Vec<_> = differences
+            .iter()
+            .flat_map(|difference| return pair_lines_by_key(&difference.winner_lines, &difference.loser_lines))
+            .filter_map(|pair| return pair.winner.zip(pair.loser))
+            .collect();
+        if pairs.is_empty()
+        {
+            let is_same = !differences.is_empty() && differences.iter().all(|difference| return difference.comparison == "identical");
+            told(ui, if is_same { "Both files are the same, so there is nothing to keep." } else { "No value is set by both, so there is nothing to keep line by line." });
+        }
+        list_lines(ui, |ui| {
+            for (winner, own) in pairs.iter().take(COMPARED_LINES)
+            {
+                let key = key_value_of_line(&own.text).map_or_else(|| return own.text.trim().to_string(), |(key, _)| return key);
+                let name = own.section.as_ref().map_or_else(|| return key.clone(), |section| return format!("[{section}] {key}"));
+                let about = format!("Now: {}  ·  Of this mod: {}", winner.text.trim(), own.text.trim());
+                let line = ListLine { icon: Icon::Edit, color: colors(ui).muted, title: &name, told: &about, is_chosen: false };
+                let response = line.show(ui, |ui| {
+                    if labeled_button(ui, Icon::Flag, "Keep mine", Weight::Plain).on_hover_text("Keep only this value of this mod").clicked()
+                    {
+                        kept = Some(WantedLine { target: target.to_string(), line: own.text.clone(), section: own.section.clone() });
+                    }
+                });
+                response.on_hover_text(format!("Line {} of the winner, line {} of this mod", winner.line, own.line));
+            }
+        });
+        ui.horizontal(|ui| {
+            is_left = icon_button(ui, Icon::ChevronUp, "Close the comparison").clicked();
+            let left_out = pairs.len().saturating_sub(COMPARED_LINES);
+            if left_out > 0
+            {
+                told(ui, &format!("{left_out} more values are not shown here; the command `conflicts --diff` has all of them."));
+            }
+        });
+    });
+    return (kept, is_left);
 }

@@ -32,20 +32,15 @@ pub(super) use self::edit_controls::save_editor_stage_value;
 pub(super) use self::field_rows::save_editor_rows;
 pub(super) use self::item_rows::WantedItem;
 
-/// The floating Save Editor window: browse typed save fields by block, search,
-/// stage edits with validation, preview the staged diff, and write either in
-/// place (with the verified backup) or to a derived file.
-pub(super) const SAVE_EDITOR_WIDTH: f32 = 900.0;
+/// The room for the name of a set of edits.
+pub(super) const SAVE_EDITOR_PRESET_WIDTH: f32 = 360.0;
 
-pub(super) const SAVE_EDITOR_HEIGHT: f32 = 640.0;
-
-pub(super) const SAVE_EDITOR_PATH_WIDTH: f32 = 420.0;
-
-pub(super) const SAVE_EDITOR_VALUE_WIDTH: f32 = 160.0;
+pub(super) const SAVE_EDITOR_VALUE_WIDTH: f32 = 170.0;
 
 pub(super) const SAVE_EDITOR_ADDRESS_WIDTH: f32 = 300.0;
 
-pub(super) const SAVE_EDITOR_ROW_HEIGHT: f32 = 22.0;
+/// A field that is typed into fits in it.
+pub(super) const SAVE_EDITOR_ROW_HEIGHT: f32 = 30.0;
 
 /// The lists fill the window, and never get shorter than this.
 pub(super) const SAVE_EDITOR_LIST_HEIGHT: f32 = 200.0;

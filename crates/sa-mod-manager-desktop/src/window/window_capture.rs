@@ -8,7 +8,7 @@ use super::{
     AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, MapListing, Path, PathBuf, ManagerWindow, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
-use super::resolve_initial_game_root;
+use super::{ModDetailsTab, resolve_initial_game_root};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -249,6 +249,26 @@ fn apply_view(
         {
             ui.save_editor.tab = SaveEditorTab::Compare;
             ui.save_editor.comparison.choose(PathBuf::from(value).into(), PathBuf::from(value));
+        }
+        "mod" => ui.open_mod_details(value),
+        "mod-tab" =>
+        {
+            let tab = match value
+            {
+                "overview" => ModDetailsTab::Overview,
+                "files" => ModDetailsTab::Files,
+                "conflicts" => ModDetailsTab::Conflicts,
+                "roots" => ModDetailsTab::Roots,
+                "versions" => ModDetailsTab::Versions,
+                "steps" => ModDetailsTab::Steps,
+                "readme" => ModDetailsTab::Readme,
+                "notes" => ModDetailsTab::Notes,
+                _ => return Err(AppError::Usage(format!("`{value}` is no tab of a mod's details"))),
+            };
+            if let Some(details) = &mut ui.mod_info
+            {
+                details.tab = tab;
+            }
         }
         "light" => ui.dark_mode = value != "true",
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),

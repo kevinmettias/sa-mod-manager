@@ -99,6 +99,7 @@ impl ManagerWindow
             readmes,
             source_root,
             new_category: String::new(),
+            file_search: String::new(),
             manual_step_peers,
             compose_targets,
             conflict_preview: None,

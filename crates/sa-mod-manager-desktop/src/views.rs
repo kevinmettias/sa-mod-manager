@@ -45,6 +45,8 @@ mod package_notice;
 mod state_marks;
 mod fact_table;
 mod page_parts;
+mod paths;
+mod sheet;
 pub(crate) mod moments;
 mod map_view;
 mod game_tab;
@@ -54,7 +56,7 @@ use self::layout_metrics::{
     COMPACT_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH,
     CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS,
 };
-use self::palette::{RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MOD_COLORS, meta_color};
+use self::palette::{MOD_COLORS, meta_color};
 use self::overview_tab::readiness_label;
 use self::compact_text::clip_text;
 

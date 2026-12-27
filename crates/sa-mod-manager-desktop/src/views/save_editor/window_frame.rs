@@ -1,14 +1,22 @@
-//! The Save Editor window itself: its frame, the top bar with the loaded save, and the status line.
+//! The sheet of the Save Editor: which save is open, what is looked at, and
+//! what the user has to know before going on.
 
-use eframe::egui;
-use super::super::cards::fold;
-use super::super::super::window::ROW_HEIGHT;
+use eframe::egui::{self, Align, Layout, Margin, Sense, Stroke, vec2};
 use super::super::super::window::{SaveEditorState, SaveEditorTab};
-use super::super::state_marks::state_color;
+use super::super::chips::choice;
+use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
+use super::super::page_parts::{notice, notice_with, text_field, titled_card, told};
+use super::super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
 use super::compare_tab::save_editor_compare_tab;
-use super::save_bar::{changes, save_editor_save_bar};
-use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_new_address, save_editor_preset, save_editor_rows, save_editor_raw_tab, SAVE_EDITOR_PATH_WIDTH};
-use crate::capabilities::world_map::MarkerState;
+use super::save_bar::{changes, save_editor_save_bar, save_editor_warnings};
+use super::{
+    SaveEditorAction, save_editor_controls, save_editor_new_address, save_editor_preset, save_editor_raw_tab, save_editor_rows,
+};
+use crate::theme::{self, colors};
+
+const SHEET_SIZE: egui::Vec2 = vec2(1060.0, 760.0);
+const FOOT_HEIGHT: f32 = 30.0;
+const PATH_WIDTH: f32 = 420.0;
 
 /// Names the window, and with it the layer it is drawn in.
 pub(super) fn window_id() -> egui::Id
@@ -23,94 +31,121 @@ pub(in crate::views) fn save_editor_draw_window(
     action: &mut Option<SaveEditorAction>,
 )
 {
-    egui::Window::new("Save Editor")
-        .id(window_id())
-        .open(open_window)
-        .resizable(true)
-        .default_size([SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT])
-        .show(ctx, |ui| {
-            save_editor_top_bar(ui, editor, action);
-            waiting_save(ui, editor, action);
-            save_editor_save_bar(ui, editor, action);
-            save_editor_status(ui, editor);
-            if editor.loaded.is_none()
+    let place = editor.loaded.as_ref().map_or_else(|| return "No save is open".to_string(), |loaded| return loaded.place.describe());
+    let sheet = Sheet {
+        id: window_id(),
+        mark: Mark::Icon(Icon::Edit),
+        title: "Save editor",
+        told: &place,
+        size: SHEET_SIZE,
+        // Too much is worked on here to lose sight of it by a click beside it.
+        is_left_by_click: false,
+    };
+    let mut picked = None;
+    let is_loaded = editor.loaded.is_some();
+    let pick = |ui: &mut egui::Ui| {
+        if is_loaded && labeled_button(ui, Icon::Folder, "Open another…", Weight::Plain).clicked()
+        {
+            picked = pick_save();
+        }
+    };
+    *open_window = sheet.show(ctx, pick, |ui| {
+        if !is_loaded
+        {
+            nothing_open(ui, editor, action);
+            return;
+        }
+        strip(ui, editor, action);
+        let room = ui.available_rect_before_wrap();
+        let (page, foot) = room.split_top_bottom_at_y(room.bottom() - FOOT_HEIGHT);
+        let mut page = ui.new_child(egui::UiBuilder::new().max_rect(page.shrink2(vec2(SHEET_MARGIN, 12.0))).layout(Layout::top_down(Align::Min)));
+        page.spacing_mut().item_spacing.y = 10.0;
+        notices(&mut page, editor, action);
+        match editor.tab
+        {
+            SaveEditorTab::Raw => save_editor_raw_tab(&mut page, editor),
+            SaveEditorTab::Compare => save_editor_compare_tab(&mut page, editor, action),
+            SaveEditorTab::Fields =>
             {
-                ui.label("Open a save file to inspect and edit its blocks and fields.");
-                return;
+                save_editor_preset(&mut page, editor, action);
+                save_editor_new_address(&mut page, editor, action);
+                save_editor_controls(&mut page, editor);
+                save_editor_rows(&mut page, editor);
             }
-            ui.separator();
-            ui.horizontal(|ui| {
-                for (tab, name) in
-                    [(SaveEditorTab::Fields, "Fields"), (SaveEditorTab::Compare, "Compare"), (SaveEditorTab::Raw, "Raw")]
-                {
-                    if ui.selectable_label(editor.tab == tab, name).clicked()
-                    {
-                        editor.tab = tab;
-                    }
-                }
-            });
-            match editor.tab
-            {
-                SaveEditorTab::Raw => save_editor_raw_tab(ui, editor),
-                SaveEditorTab::Compare => save_editor_compare_tab(ui, editor, action),
-                SaveEditorTab::Fields =>
-                {
-                    save_editor_preset(ui, editor, action);
-                    save_editor_new_address(ui, editor, action);
-                    save_editor_controls(ui, editor);
-                    save_editor_rows(ui, editor);
-                }
-            }
-        });
+        }
+        draw_foot(ui, foot, editor);
+    });
+    if let Some(path) = picked
+    {
+        *action = Some(SaveEditorAction::Open(path));
+    }
 }
 
-pub(in crate::views) fn save_editor_top_bar(
-    ui: &mut egui::Ui,
-    editor: &mut SaveEditorState,
-    action: &mut Option<SaveEditorAction>,
-)
+fn pick_save() -> Option<std::path::PathBuf>
 {
-    ui.horizontal(|ui| {
-        ui.label("Save file");
-        ui.add_sized(
-            [SAVE_EDITOR_PATH_WIDTH, ROW_HEIGHT],
-            egui::TextEdit::singleline(&mut editor.path_input).hint_text("path of a save file"),
-        );
-        let typed = editor.path_input.trim();
-        if ui.add_enabled(!typed.is_empty(), egui::Button::new("Open")).clicked()
+    return rfd::FileDialog::new().set_title("Select a save file").pick_file();
+}
+
+/// Where a save is asked for while none is open.
+fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
+{
+    egui::Frame::new().inner_margin(Margin::same(SHEET_MARGIN as i8)).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 10.0;
+        if let Some(error) = &editor.error
         {
-            *action = Some(SaveEditorAction::Open(typed.into()));
+            let color = colors(ui).danger;
+            notice(ui, Icon::Warning, color, error);
         }
-        if ui.button("Choose...").clicked()
-            && let Some(path) = rfd::FileDialog::new().set_title("Select a save file").pick_file()
-        {
-            *action = Some(SaveEditorAction::Open(path));
-        }
-    });
-    if let Some(loaded) = editor.loaded.as_ref()
-    {
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Editing");
-            ui.strong(loaded.place.describe());
+        titled_card(ui, Icon::Saves, "Open a save", |ui| {
+            told(ui, "Every value of it can be looked at, and those that are understood can be changed. Nothing is written until you save.");
+            ui.horizontal(|ui| {
+                let field = ui.add(text_field(&mut editor.path_input).hint_text("The path of a save").desired_width(PATH_WIDTH));
+                let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+                let typed = editor.path_input.trim();
+                let open = ui.add_enabled_ui(!typed.is_empty(), |ui| return labeled_button(ui, Icon::ChevronRight, "Open", Weight::Plain).clicked());
+                if (open.inner || is_entered) && !typed.is_empty()
+                {
+                    *action = Some(SaveEditorAction::Open(typed.into()));
+                }
+                if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Main).clicked()
+                    && let Some(path) = pick_save()
+                {
+                    *action = Some(SaveEditorAction::Open(path));
+                }
+            });
         });
-        ui.add(egui::Label::new(egui::RichText::new(&loaded.summary).weak()).wrap());
-        if let Some(warning) = &loaded.warning
-        {
-            ui.add(egui::Label::new(egui::RichText::new(warning).color(ui.visuals().warn_fg_color)).wrap());
-        }
-        if !loaded.regions.is_empty()
-        {
-            fold(format!("Regions ({})", loaded.regions.len())).show(ui, |ui| {
-                note_list(ui, "save_editor_regions", &loaded.regions);
-            });
-        }
-        if !loaded.notes.is_empty()
-        {
-            fold(format!("Parser notes ({})", loaded.notes.len())).show(ui, |ui| {
-                note_list(ui, "save_editor_notes", &loaded.notes);
-            });
-        }
+    });
+}
+
+/// What to look at on the left, and what to do with the edits on the right.
+fn strip(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
+{
+    let fields = editor.loaded.as_ref().map(|loaded| return loaded.rows.len());
+    sheet_strip(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            choice(ui, &mut editor.tab, SaveEditorTab::Fields, "Fields", fields);
+            choice(ui, &mut editor.tab, SaveEditorTab::Compare, "Compare", None);
+            choice(ui, &mut editor.tab, SaveEditorTab::Raw, "Bytes", None);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| save_editor_save_bar(ui, editor, action));
+        });
+    });
+}
+
+/// What went wrong, and what the user has to decide or to know.
+fn notices(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
+{
+    waiting_save(ui, editor, action);
+    let [danger, warning] = [colors(ui).danger, colors(ui).warning];
+    if let Some(error) = &editor.error
+    {
+        notice(ui, Icon::Warning, danger, error);
     }
+    if let Some(text) = editor.loaded.as_ref().and_then(|loaded| return loaded.warning.as_ref())
+    {
+        notice(ui, Icon::Warning, warning, text);
+    }
+    save_editor_warnings(ui, &editor.review);
 }
 
 /// Edits that are not written are never dropped without asking.
@@ -129,13 +164,16 @@ fn waiting_save(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
         _ => (format!("{} not saved yet. Drop them and open {place}? It also opens once they are saved.", changes(count)), "Drop them and open"),
     };
     let mut keeps_editing = false;
-    ui.horizontal_wrapped(|ui| {
-        ui.colored_label(ui.visuals().warn_fg_color, question);
-        if ui.button(answer).clicked()
-        {
-            *action = Some(SaveEditorAction::OpenWaiting);
-        }
-        keeps_editing = ui.button("Keep editing").clicked();
+    let color = colors(ui).warning;
+    notice_with(ui, Icon::Warning, color, |ui| {
+        ui.add(egui::Label::new(question).wrap());
+        ui.horizontal(|ui| {
+            if labeled_button(ui, Icon::Folder, answer, Weight::Plain).clicked()
+            {
+                *action = Some(SaveEditorAction::OpenWaiting);
+            }
+            keeps_editing = labeled_button(ui, Icon::Edit, "Keep editing", Weight::Main).clicked();
+        });
     });
     if keeps_editing
     {
@@ -143,26 +181,34 @@ fn waiting_save(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
     }
 }
 
-pub(in crate::views) fn save_editor_status(ui: &mut egui::Ui, editor: &SaveEditorState)
+/// The last line: what was done last, and what the save is.
+fn draw_foot(ui: &mut egui::Ui, area: egui::Rect, editor: &SaveEditorState)
 {
-    if let Some(error) = &editor.error
-    {
-        ui.colored_label(ui.visuals().error_fg_color, error);
-    }
-    if let Some(message) = &editor.message
-    {
-        ui.colored_label(state_color(MarkerState::Done), message);
-    }
-}
-
-/// Lines that wrap inside a list of their own height, so a save with many
-/// regions leaves room for its fields.
-fn note_list(ui: &mut egui::Ui, id: &str, lines: &[String])
-{
-    egui::ScrollArea::vertical().id_salt(id).max_height(160.0).show(ui, |ui| {
-        for line in lines
+    let colors = colors(ui);
+    ui.painter().hline(area.x_range(), area.top(), Stroke::new(1.0_f32, colors.line));
+    let inside = area.shrink2(vec2(SHEET_MARGIN, 0.0));
+    let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(inside).layout(Layout::right_to_left(Align::Center)));
+    // The corner at the right end resizes the window.
+    foot.add_space(8.0);
+    let summary = editor.loaded.as_ref().map(|loaded| return loaded.summary.as_str()).unwrap_or_default();
+    let width = inside.width() * 0.5;
+    foot.allocate_ui_with_layout(vec2(width, FOOT_HEIGHT), Layout::right_to_left(Align::Center), |ui| {
+        ui.add(egui::Label::new(theme::muted(ui, summary)).truncate()).on_hover_text(summary);
+    });
+    foot.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        if let Some(message) = &editor.message
         {
-            ui.add(egui::Label::new(egui::RichText::new(line).monospace()).wrap());
+            let (mark, _) = ui.allocate_exact_size(vec2(ICON_SIDE, ICON_SIDE), Sense::hover());
+            Icon::Check.paint(ui.painter(), mark.center(), ICON_SIDE * 0.85, colors.done);
+            let message = begun(message);
+            ui.add(egui::Label::new(egui::RichText::new(&message).size(theme::SMALL_SIZE)).truncate()).on_hover_text(&message);
         }
     });
+}
+
+/// The words with a capital at the start.
+fn begun(words: &str) -> String
+{
+    let mut letters = words.chars();
+    return letters.next().map(|first| return first.to_uppercase().chain(letters).collect()).unwrap_or_default();
 }

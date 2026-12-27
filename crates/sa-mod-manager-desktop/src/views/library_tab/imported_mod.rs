@@ -2,13 +2,12 @@
 //! it is opened, where its files go and where they are kept.
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Margin, Rect, Sense, Stroke, Vec2, collapsing_header::CollapsingState, pos2, vec2};
-use std::path::{Path, PathBuf};
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::{LibraryEntry, ManagerWindow};
 use super::super::cards::overline;
-use super::super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
+use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::mod_tile::{cut, paint_mod_tile};
-use super::super::page_parts::left_label;
+use super::super::paths::path_line;
 use crate::theme::{self, colors};
 
 const LINE_HEIGHT: f32 = 58.0;
@@ -20,9 +19,6 @@ const NAME_AT: f32 = 64.0;
 /// that the profile has it.
 const ADD_ROOM: f32 = 122.0;
 const ADDED_ROOM: f32 = 156.0;
-
-/// The room of the words before a path.
-const PATH_LABEL: f32 = 72.0;
 
 /// A summary longer than this is read in the details.
 const LONGEST_TEXT: usize = 420;
@@ -170,44 +166,12 @@ fn about(entry: &LibraryEntry, item: &ModConfigItem) -> String
     return told.into_iter().flatten().filter(|text| return !text.trim().is_empty()).collect::<Vec<_>>().join("  ·  ");
 }
 
-/// A path that can be copied, or opened in the file browser.
-fn path_line(ui: &mut egui::Ui, name: &str, path: &Path)
-{
-    let path: PathBuf = path.components().collect();
-    let text = path.display().to_string();
-    ui.horizontal(|ui| {
-        left_label(ui, name, PATH_LABEL);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if icon_button(ui, Icon::Folder, "Show it in its folder").clicked()
-            {
-                show_in_folder(&path);
-            }
-            if icon_button(ui, Icon::Copy, "Copy the path").clicked()
-            {
-                ui.ctx().copy_text(text.clone());
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.add(egui::Label::new(egui::RichText::new(&text).size(theme::SMALL_SIZE)).truncate()).on_hover_text(&text);
-            });
-        });
-    });
-}
-
-fn show_in_folder(path: &Path)
-{
-    let mut browser = std::process::Command::new("explorer");
-    let started = if path.is_dir() { browser.arg(path).spawn() } else { browser.arg("/select,").arg(path).spawn() };
-    if let Err(err) = started
-    {
-        crate::prelude::log_warn!("could not show {}: {err}", path.display());
-    }
-}
-
 #[cfg(test)]
 mod tests
 {
     use super::*;
     use crate::prelude::{EffectiveDisplay, ModConfigJson};
+    use std::path::PathBuf;
 
     #[test]
     fn a_line_tells_who_made_the_mod_and_what_it_is()

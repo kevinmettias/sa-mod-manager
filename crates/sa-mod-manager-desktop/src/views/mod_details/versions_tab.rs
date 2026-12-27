@@ -1,64 +1,65 @@
-//! The Versions tab of the mod info window: captured rollback versions, newest first.
+//! The Versions of a mod that were kept, newest first, and the way back to one.
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
-use super::human_bytes;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::moments::ago;
+use super::super::page_parts::{ListLine, list_lines, titled_card, told};
+use super::{human_bytes, human_datetime};
+use crate::theme::colors;
 
 impl ManagerWindow
 {
-
-    /// Captured rollback versions of this mod's library source, newest first.
-    /// Restoring captures the current version first, so each rollback is itself
-    /// reversible.
-    pub(in crate::views) fn mod_details_versions_tab(&mut self, ui: &mut egui::Ui, id: &str)
+    /// Going back keeps the version of now first, so that can be taken back too.
+    pub(super) fn mod_details_versions_tab(&mut self, ui: &mut egui::Ui, id: &str)
     {
-        let Some(details) = self.mod_info.as_ref() else {
-            return;
-        };
-        let Some(versions) = details.versions.as_ref() else {
-            ui.label("Loading captured versions...");
-            return;
-        };
-        if versions.is_empty()
-        {
-            ui.label(
-                "No captured versions yet. One is captured before an update replaces the \
-                 imported source, so old releases can be restored here.",
-            );
-            return;
-        }
-        ui.label(format!(
-            "{} captured version(s); restoring captures the current version first.",
-            versions.len()
-        ));
-        let mut restore: Option<String> = None;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                for entry in versions.iter().rev()
+        let versions = self.mod_info.as_ref().and_then(|details| return details.versions.as_ref());
+        let is_busy = self.is_busy();
+        let mut wanted: Option<String> = None;
+        titled_card(ui, Icon::Clock, "Earlier versions", |ui| {
+            let Some(versions) = versions else
+            {
+                ui.spinner();
+                return;
+            };
+            if versions.is_empty()
+            {
+                told(ui, "None yet. Before an update replaces the files of this mod, they are kept here, so that you can go back to them.");
+                return;
+            }
+            told(ui, "Going back to one keeps the files of now as a version too.");
+            list_lines(ui, |ui| {
+                for version in versions.iter().rev()
                 {
-                    ui.horizontal(|ui| {
-                        ui.monospace(entry.key.as_str());
-                        ui.label(entry.release_version.as_deref().unwrap_or("(version unknown)"));
-                        ui.weak(format!("{} files, {}", entry.files, human_bytes(entry.bytes)));
-                        ui.weak(entry.reason.as_str());
-                        if self.is_busy()
+                    let title = version.release_version.as_ref().map_or_else(|| return "A version without a number".to_string(), |number| return format!("Version {number}"));
+                    let about = format!("Kept {} {}  ·  {} files, {}", ago(version.captured_unix), occasion(&version.reason), version.files, human_bytes(version.bytes));
+                    let line = ListLine { icon: Icon::Clock, color: colors(ui).muted, title: &title, told: &about, is_chosen: false };
+                    let response = line.show(ui, |ui| {
+                        let is_clicked = ui.add_enabled_ui(!is_busy, |ui| return labeled_button(ui, Icon::Reload, "Go back to it", Weight::Plain).clicked()).inner;
+                        if is_clicked
                         {
-                            ui.add_enabled(false, egui::Button::new("Restore"));
-                        }
-                        else if ui
-                            .button("Restore")
-                            .on_hover_text("Capture the current version, then restore this one")
-                            .clicked()
-                        {
-                            restore = Some(entry.key.clone());
+                            wanted = Some(version.key.clone());
                         }
                     });
+                    response.on_hover_text(format!("{}\n{}", human_datetime(version.captured_unix), version.key));
                 }
             });
-        if let Some(key) = restore
+        });
+        if let Some(key) = wanted
         {
             self.request_rollback_mod(id, &key);
         }
     }
+}
+
+/// What the files were kept before.
+fn occasion(reason: &str) -> String
+{
+    return match reason.strip_prefix("pre-")
+    {
+        Some("import") => "before it was imported again".to_string(),
+        Some("rollback") => "before going back".to_string(),
+        Some(event) => format!("before the {event}"),
+        None => format!("({reason})"),
+    };
 }

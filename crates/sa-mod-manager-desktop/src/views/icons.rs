@@ -77,6 +77,12 @@ pub(super) enum Icon
     Copy,
     OpenAll,
     CloseAll,
+    /// Something to read.
+    Text,
+    /// Something that opens in the browser.
+    Link,
+    Undo,
+    Redo,
 }
 
 impl Icon
@@ -258,6 +264,28 @@ impl Icon
                 Path(&[[6.0, 3.5], [12.0, 9.0], [18.0, 3.5]]),
                 Path(&[[6.0, 20.5], [12.0, 15.0], [18.0, 20.5]]),
             ],
+            Icon::Text => &[
+                Loop(&[[5.0, 3.5], [14.5, 3.5], [19.0, 8.0], [19.0, 20.5], [5.0, 20.5]]),
+                Path(&[[8.5, 11.5], [15.5, 11.5]]),
+                Path(&[[8.5, 15.8], [15.5, 15.8]]),
+            ],
+            Icon::Link => &[
+                Path(&[[10.0, 5.0], [4.0, 5.0], [4.0, 20.0], [19.0, 20.0], [19.0, 14.0]]),
+                Path(&[[11.0, 13.0], [20.0, 4.0]]),
+                Path(&[[14.0, 3.8], [20.2, 3.8], [20.2, 10.0]]),
+            ],
+            Icon::Undo => &[
+                Path(&[[9.0, 4.0], [4.0, 9.0], [9.0, 14.0]]),
+                Path(&[[4.0, 9.0], [14.5, 9.0]]),
+                Arc { middle: [14.5, 14.2], radius: 5.2, from: -0.25, to: 0.25 },
+                Path(&[[14.5, 19.4], [9.0, 19.4]]),
+            ],
+            Icon::Redo => &[
+                Path(&[[15.0, 4.0], [20.0, 9.0], [15.0, 14.0]]),
+                Path(&[[20.0, 9.0], [9.5, 9.0]]),
+                Arc { middle: [9.5, 14.2], radius: 5.2, from: 0.25, to: 0.75 },
+                Path(&[[9.5, 19.4], [15.0, 19.4]]),
+            ],
         };
     }
 
@@ -385,13 +413,13 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 44] = [
+    const ALL: [Icon; 48] = [
         Icon::Overview, Icon::Content, Icon::Loader, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
-        Icon::CloseAll,
+        Icon::CloseAll, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo,
     ];
 
     #[test]

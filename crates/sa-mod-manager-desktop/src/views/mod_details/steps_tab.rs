@@ -1,218 +1,143 @@
-//! The Steps tab of the mod info window: external-tool steps and their provider choices.
+//! What the user does by hand for a mod: files that a tool of its own puts into
+//! the game, and which mod's to use where several write the same file.
 
 use eframe::egui;
+use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
-use super::{ANALYSIS_NOTES_MAX_HEIGHT, ManualStepTarget};
+use super::super::chips::{Chip, badge};
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{ListLine, list_lines, titled_card, told};
+use super::ManualStepTarget;
+use crate::theme::colors;
 
-pub(in crate::views) const MIN_PROVIDERS: usize = 2;
+/// Fewer mods than this leave nothing to choose.
+const LEAST_TO_CHOOSE: usize = 2;
 
-pub(in crate::views) struct StepChoice
+enum Ask
 {
-    pub(in crate::views) provider: Option<String>,
-    pub(in crate::views) cleared: bool,
+    Choose { target: String, provider: String },
+    Forget(String),
+    UseOrder,
 }
 
 impl ManagerWindow
 {
-
-    /// External-tool steps: files a run never copies, with the tool that
-    /// applies them, an alternative-installer choice group, and the readme
-    /// line that names them.
-    pub(in crate::views) fn mod_details_steps_tab(&mut self, ui: &mut egui::Ui, id: &str)
+    pub(super) fn mod_details_steps_tab(&mut self, ui: &mut egui::Ui, item: &ModConfigItem)
     {
-        let Some(item) = self.state.mods.iter().find(|item| item.config.id == id) else {
-            ui.label("Mod not found in the library.");
+        let id = item.config.id.as_str();
+        if item.config.manual_payloads.is_empty()
+        {
+            titled_card(ui, Icon::Check, "Nothing to do", |ui| told(ui, "The manager puts all of this mod into the game by itself."));
+            return;
+        }
+        self.steps_card(ui, item);
+        let Some(details) = &self.mod_info else
+        {
             return;
         };
-        let payloads = &item.config.manual_payloads;
-        if payloads.is_empty()
+        let mut is_read = false;
+        let mut asked = None;
+        titled_card(ui, Icon::Game, "What they write in the game", |ui| match &details.step_targets
         {
-            ui.label("No external-tool steps for this mod.");
-            return;
-        }
-        ui.weak("Files a run never copies; apply each with the tool it names.");
-        let mut load_shared = false;
-        if ui
-            .button("External-tool writes")
-            .on_hover_text(
-                "Read the packages for external tools in this profile and list every game file this mod's steps declare they write",
-            )
-            .clicked()
-        {
-            load_shared = true;
-        }
-        let choice_color = ui.visuals().warn_fg_color;
-        let peers = self
-            .mod_info
-            .as_ref()
-            .map(|details| &details.manual_step_peers);
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                for payload in payloads
-                {
-                    ui.monospace(&payload.path);
-                    ui.label(format!("{} — {}", payload.tool, payload.reason));
-                    let peer_key = payload.path.to_ascii_lowercase();
-                    if let Some(providers) = peers.and_then(|peers| peers.get(&peer_key))
-                    {
-                        let others: Vec<&str> = providers
-                            .iter()
-                            .map(String::as_str)
-                            .filter(|provider| *provider != id)
-                            .collect();
-                        if !others.is_empty()
-                        {
-                            ui.colored_label(
-                                choice_color,
-                                format!(
-                                    "shared with {} (apply one)",
-                                    others.join(", ")
-                                ),
-                            );
-                        }
-                    }
-                    if let Some(group) = &payload.choice_group
-                    {
-                        ui.colored_label(choice_color, format!("choice: {group} (apply one)"));
-                    }
-                    if let Some(evidence) = &payload.readme_evidence
-                    {
-                        ui.weak(evidence);
-                    }
-                    ui.separator();
-                }
-            });
-        if load_shared
+            None =>
+            {
+                told(ui, "The packages for the tools say which files of the game they write. Reading them shows where two mods write the same one.");
+                is_read = labeled_button(ui, Icon::Reload, "Read them", Weight::Plain).clicked();
+            }
+            Some(targets) if targets.is_empty() => told(ui, "None of them says which file it writes."),
+            Some(targets) => asked = written_files(ui, targets, id),
+        });
+        if is_read
         {
             self.load_step_targets(id);
         }
-        let mut apply_click: Option<(String, String)> = None;
-        let mut clear_click: Option<String> = None;
-        let mut suggest_click = false;
-        let shared = self
-            .mod_info
-            .as_ref()
-            .and_then(|details| details.step_targets.as_ref());
-        if let Some(targets) = shared
+        match asked
         {
-            ui.separator();
-            if targets.is_empty()
-            {
-                ui.weak("No external-tool step declares a game file to write.");
-                return;
-            }
-            ui.horizontal(|ui| {
-                ui.strong(format!(
-                    "{} game file(s) written by this mod's external steps",
-                    targets.len()
-                ));
-                suggest_click = ui
-                    .small_button("Use load-order defaults")
-                    .on_hover_text(
-                        "Record the enabled mod latest in load order (what a file copy would keep) for every undecided shared external-tool target in this profile",
-                    )
-                    .clicked();
+            Some(Ask::Choose { target, provider }) => self.choose_step_provider(&target, &provider, id),
+            Some(Ask::Forget(target)) => self.clear_step_provider(&target, id),
+            Some(Ask::UseOrder) => self.suggest_step_defaults(id),
+            None =>
+            {}
+        }
+    }
+
+    fn steps_card(&self, ui: &mut egui::Ui, item: &ModConfigItem)
+    {
+        let peers = self.mod_info.as_ref().map(|details| return &details.manual_step_peers);
+        let warning = colors(ui).warning;
+        titled_card(ui, Icon::Edit, "To do by hand", |ui| {
+            told(ui, "The manager does not copy these. Open each with the tool that it names.");
+            list_lines(ui, |ui| {
+                for step in &item.config.manual_payloads
+                {
+                    let name = step.path.rsplit('/').next().unwrap_or(&step.path);
+                    let about = format!("With {}  ·  {}", step.tool, step.reason);
+                    let line = ListLine { icon: Icon::Edit, color: colors(ui).accent, title: name, told: &about, is_chosen: false };
+                    let others: Vec<&str> = peers
+                        .and_then(|peers| return peers.get(&step.path.to_ascii_lowercase()))
+                        .into_iter()
+                        .flatten()
+                        .map(String::as_str)
+                        .filter(|other| return *other != item.config.id)
+                        .collect();
+                    let response = line.show(ui, |ui| {
+                        if let Some(group) = &step.choice_group
+                        {
+                            badge(ui, "Choose one", warning).on_hover_text(format!("Use only one of the files for {group}"));
+                        }
+                        if !others.is_empty()
+                        {
+                            badge(ui, "Shared", warning).on_hover_text(format!("{} has it too. Use it only once", others.join(", ")));
+                        }
+                    });
+                    let evidence = step.readme_evidence.as_ref().map(|evidence| return format!("\n{evidence}")).unwrap_or_default();
+                    response.on_hover_text(format!("{}{evidence}", step.path));
+                }
             });
-            egui::ScrollArea::vertical()
-                .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for target in targets
-                    {
-                        let others: Vec<&str> = target
-                            .providers
-                            .iter()
-                            .map(String::as_str)
-                            .filter(|provider| *provider != id)
-                            .collect();
-                        let decision = target
-                            .chosen
-                            .as_deref()
-                            .map(|chosen| format!(" [apply: {chosen}]"))
-                            .unwrap_or_default();
-                        let also = if others.is_empty()
-                        {
-                            String::new()
-                        }
-                        else
-                        {
-                            format!(" (also: {})", others.join(", "))
-                        };
-                        ui.monospace(format!("{}{also}{decision}", target.target));
-                        let choice = Self::mod_details_step_choice_row(ui, target);
-                        let provider = choice.provider;
-                        let cleared = choice.cleared;
-                        if provider.is_some()
-                        {
-                            apply_click =
-                                provider.map(|provider| (target.target.clone(), provider));
-                        }
-                        if cleared
-                        {
-                            clear_click = Some(target.target.clone());
-                        }
-                    }
-                });
-        }
-        if let Some((target, provider)) = apply_click
-        {
-            self.choose_step_provider(&target, &provider, id);
-        }
-        if let Some(target) = clear_click
-        {
-            self.clear_step_provider(&target, id);
-        }
-        if suggest_click
-        {
-            self.suggest_step_defaults(id);
-        }
+        });
     }
 }
 
-impl ManagerWindow
+/// The files that the tools write, and which mod's is used where several do.
+fn written_files(ui: &mut egui::Ui, targets: &[ManualStepTarget], id: &str) -> Option<Ask>
 {
-
-    /// Provider buttons for one shared target: "apply <mod>" per provider and a
-    /// clear button when a decision is recorded. Returns the provider clicked
-    /// and whether the decision was cleared.
-    pub(in crate::views) fn mod_details_step_choice_row(
-        ui: &mut egui::Ui,
-        target: &ManualStepTarget,
-    ) -> StepChoice
+    let mut asked = None;
+    let is_open = |target: &&ManualStepTarget| return target.providers.len() >= LEAST_TO_CHOOSE && target.chosen.is_none();
+    let open = targets.iter().filter(is_open).count();
+    if open > 0
     {
-        // Only a target several mods write can have a choice; a
-        // single-provider row is information, not a conflict.
-        if target.providers.len() < MIN_PROVIDERS
+        let hint = "Where several mods write a file and nothing is chosen, use the one that is furthest down in the list";
+        if labeled_button(ui, Icon::Check, "Choose by the order of the mods", Weight::Plain).on_hover_text(hint).clicked()
         {
-            return StepChoice { provider: None, cleared: false };
+            asked = Some(Ask::UseOrder);
         }
-        let mut provider_clicked: Option<String> = None;
-        let mut clear_clicked = false;
-        ui.horizontal(|ui| {
+    }
+    for target in targets
+    {
+        ui.add(egui::Label::new(egui::RichText::new(&target.target).monospace()).truncate()).on_hover_text(&target.target);
+        if target.providers.len() < LEAST_TO_CHOOSE
+        {
+            continue;
+        }
+        ui.horizontal_wrapped(|ui| {
             for provider in &target.providers
             {
-                let chosen = target
-                    .chosen
-                    .as_deref()
-                    .map(|current| current.eq_ignore_ascii_case(provider))
-                    .unwrap_or(false);
-                let label = if chosen { format!("✓ {provider}") } else { format!("apply {provider}") };
-                let clicked = ui.small_button(label).clicked();
-                if clicked
+                let is_used = target.chosen.as_ref().is_some_and(|chosen| return chosen.eq_ignore_ascii_case(provider));
+                let name = if provider == id { "This mod" } else { provider.as_str() };
+                if Chip::new(name, is_used).show(ui).on_hover_text("Use the file of this one").clicked()
                 {
-                    provider_clicked = Some(provider.clone());
-                }
-            }
-            if target.chosen.is_some()
-            {
-                let clicked = ui.small_button("clear").clicked();
-                if clicked
-                {
-                    clear_clicked = true;
+                    // A second click takes the choice back.
+                    asked = Some(if is_used
+                    {
+                        Ask::Forget(target.target.clone())
+                    }
+                    else
+                    {
+                        Ask::Choose { target: target.target.clone(), provider: provider.clone() }
+                    });
                 }
             }
         });
-        return StepChoice { provider: provider_clicked, cleared: clear_clicked };
     }
+    return asked;
 }

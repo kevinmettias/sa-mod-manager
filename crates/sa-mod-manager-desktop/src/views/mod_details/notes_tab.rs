@@ -1,166 +1,165 @@
-//! The Notes tab of the mod info window: color label, categories, note and import analysis notes.
+//! What the user keeps about a mod: a colour, categories and a note. Below it is
+//! what the import wrote down.
 
-use crate::actions::ModCategoryToggle;
-use eframe::egui;
-use super::super::cards::fold;
+use eframe::egui::{self, Color32, Margin, Sense, Stroke, Vec2};
+use std::collections::BTreeSet;
+use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
-use super::{ANALYSIS_NOTES_MAX_HEIGHT, MOD_COLORS};
+use super::super::chips::Chip;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{fold_card, text_field, titled_card, told};
+use super::MOD_COLORS;
+use crate::actions::ModCategoryToggle;
+use crate::theme::{self, colors};
 
-pub(in crate::views) const MOD_COLOR_SWATCH_WIDTH: f32 = 22.0;
-
-pub(in crate::views) const MOD_COLOR_SWATCH_HEIGHT: f32 = 18.0;
-
-pub(in crate::views) const CATEGORY_INPUT_WIDTH: f32 = 160.0;
-
-pub(in crate::views) const NOTE_EDITOR_ROWS: usize = 4;
-
-/// Notes recorded at import: risks, context hints and readme insights.
-pub(in crate::views) fn mod_details_analysis_notes(ui: &mut egui::Ui, notes: &[String])
-{
-    if notes.is_empty()
-    {
-        return;
-    }
-    ui.separator();
-    fold(format!("Analysis notes ({})", notes.len()))
-        .id_salt("mod_analysis_notes")
-        .default_open(false)
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for note in notes
-                    {
-                        ui.monospace(note);
-                    }
-                });
-        });
-}
+const MARK_SIDE: f32 = 28.0;
+const CATEGORY_WIDTH: f32 = 180.0;
+const NOTE_ROWS: usize = 5;
 
 impl ManagerWindow
 {
-
-    /// Editor for a mod's user annotations: color label, categories, and note.
-    /// All mutations are deferred until after the widgets render, so `self.mod_meta`
-    /// / `self.mod_info` are never borrowed while a setter (which takes `&mut self`)
-    /// runs.
-    pub(in crate::views) fn mod_details_notes_tab(&mut self, ui: &mut egui::Ui, id: &str)
+    pub(super) fn mod_details_notes_tab(&mut self, ui: &mut egui::Ui, item: &ModConfigItem)
     {
-        let meta = self.mod_meta.get(id).cloned().unwrap_or_default();
-        let mut set_color: Option<Option<String>> = None;
-        let mut toggle_category: Option<String> = None;
-        let mut add_category = false;
-        let mut save_note = false;
-
-        ui.horizontal(|ui| {
-            ui.label("Color");
-            let swatch_size = egui::vec2(MOD_COLOR_SWATCH_WIDTH, MOD_COLOR_SWATCH_HEIGHT);
-            for (name, color) in MOD_COLORS
-            {
-                let selected = meta.color.as_deref() == Some(name);
-                let label = if selected { "●" } else { "  " };
-                if ui
-                    .add(egui::Button::new(label).fill(color).min_size(swatch_size))
-                    .on_hover_text(name)
-                    .clicked()
-                {
-                    set_color = Some(Some(name.to_string()));
-                }
-            }
-            if ui.button("none").clicked()
-            {
-                set_color = Some(None);
-            }
-        });
-
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Categories");
-            for category in &meta.categories
-            {
-                if ui
-                    .button(format!("{category} ✕"))
-                    .on_hover_text("Remove this category")
-                    .clicked()
-                {
-                    toggle_category = Some(category.clone());
-                }
-            }
-            if meta.categories.is_empty()
-            {
-                ui.weak("none yet");
-            }
-        });
-        ui.horizontal(|ui| {
-            if let Some(info) = self.mod_info.as_mut()
-            {
-                ui.add(
-                    egui::TextEdit::singleline(&mut info.new_category)
-                        .hint_text("new category")
-                        .desired_width(CATEGORY_INPUT_WIDTH),
-                );
-            }
-            if ui.button("Add").clicked()
-            {
-                add_category = true;
-            }
-        });
-
-        ui.separator();
-        ui.label("Note");
-        if let Some(info) = self.mod_info.as_mut()
+        let id = item.config.id.as_str();
+        self.color_card(ui, id);
+        self.categories_card(ui, id);
+        self.note_card(ui, id);
+        let notes = &item.config.notes;
+        if !notes.is_empty()
         {
-            ui.add(
-                egui::TextEdit::multiline(&mut info.edits.note)
-                    .desired_rows(NOTE_EDITOR_ROWS)
-                    .desired_width(f32::INFINITY),
-            );
+            let count = if notes.len() == 1 { "1 line".to_string() } else { format!("{} lines", notes.len()) };
+            fold_card(Icon::Clock, "What the import wrote down", &count).keyed("import_notes").show(ui, |ui| {
+                for note in notes
+                {
+                    ui.add(egui::Label::new(egui::RichText::new(note).size(theme::SMALL_SIZE)).wrap());
+                }
+            });
         }
-        if ui.button("Save note").clicked()
-        {
-            save_note = true;
-        }
-        let analysis_notes: Vec<String> = self
-            .state
-            .mods
-            .iter()
-            .find(|item| item.config.id == id)
-            .map(|item| item.config.notes.clone())
-            .unwrap_or_default();
-        mod_details_analysis_notes(ui, &analysis_notes);
+    }
 
-        if let Some(color) = set_color
+    fn color_card(&mut self, ui: &mut egui::Ui, id: &str)
+    {
+        let chosen = self.mod_meta.get(id).and_then(|meta| return meta.color.clone());
+        let mut asked: Option<Option<String>> = None;
+        titled_card(ui, Icon::Flag, "Colour in the list", |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                for (name, color) in MOD_COLORS
+                {
+                    let is_chosen = chosen.as_deref() == Some(name);
+                    if color_mark(ui, name, color, is_chosen).clicked()
+                    {
+                        // A second click takes it away again.
+                        asked = Some((!is_chosen).then(|| return name.to_string()));
+                    }
+                }
+            });
+        });
+        if let Some(color) = asked
         {
             self.set_mod_color(id, color);
         }
-        if let Some(category) = toggle_category
+    }
+
+    /// Every category in use is offered: one is chosen more often than made.
+    fn categories_card(&mut self, ui: &mut egui::Ui, id: &str)
+    {
+        let own: BTreeSet<String> = self.mod_meta.get(id).map(|meta| return meta.categories.iter().cloned().collect()).unwrap_or_default();
+        let known: BTreeSet<String> = self.mod_meta.values().flat_map(|meta| return meta.categories.iter().cloned()).collect();
+        let Some(details) = self.mod_info.as_mut() else
+        {
+            return;
+        };
+        let mut asked = None;
+        titled_card(ui, Icon::Library, "Categories", |ui| {
+            if known.is_empty()
+            {
+                told(ui, "None yet. A category you make here can be given to other mods too.");
+            }
+            else
+            {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::splat(6.0);
+                    for category in &known
+                    {
+                        if Chip::new(category, own.contains(category)).show(ui).clicked()
+                        {
+                            asked = Some(category.clone());
+                        }
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                let field = ui.add(text_field(&mut details.new_category).hint_text("A new category").desired_width(CATEGORY_WIDTH));
+                let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+                let name = details.new_category.trim();
+                let add = ui.add_enabled_ui(!name.is_empty(), |ui| return labeled_button(ui, Icon::Plus, "Add", Weight::Plain).clicked());
+                if (is_entered || add.inner) && !name.is_empty()
+                {
+                    // One it has already would be taken away by adding it.
+                    asked = (!own.contains(name)).then(|| return name.to_string());
+                    details.new_category.clear();
+                }
+            });
+        });
+        if let Some(category) = asked
         {
             self.toggle_mod_category(ModCategoryToggle { mod_id: id, category: &category });
         }
-        if add_category
+    }
+
+    fn note_card(&mut self, ui: &mut egui::Ui, id: &str)
+    {
+        let is_changed = self.is_note_changed(id);
+        let Some(details) = self.mod_info.as_mut() else
         {
-            let category = self
-                .mod_info
-                .as_ref()
-                .map(|info| info.new_category.trim().to_string())
-                .unwrap_or_default();
-            if !category.is_empty()
-            {
-                self.toggle_mod_category(ModCategoryToggle { mod_id: id, category: &category });
-                if let Some(info) = self.mod_info.as_mut()
-                {
-                    info.new_category.clear();
-                }
-            }
+            return;
+        };
+        let mut is_saved = false;
+        titled_card(ui, Icon::Edit, "Note", |ui| {
+            let field = egui::TextEdit::multiline(&mut details.edits.note).margin(Margin::symmetric(9, 7));
+            ui.add(field.hint_text("What you want to remember about it").desired_rows(NOTE_ROWS).desired_width(f32::INFINITY));
+            ui.horizontal(|ui| {
+                let save = ui.add_enabled_ui(is_changed, |ui| return labeled_button(ui, Icon::Check, "Save", Weight::Plain).clicked());
+                is_saved = save.inner;
+                ui.label(theme::muted(ui, "It is also saved when you close this window"));
+            });
+        });
+        if is_saved
+        {
+            self.keep_typed_note(id);
         }
-        if save_note
+    }
+
+    fn is_note_changed(&self, id: &str) -> bool
+    {
+        let kept = self.mod_meta.get(id).map_or("", |meta| return meta.note.as_str());
+        return self.mod_info.as_ref().is_some_and(|details| return details.id == id && details.edits.note.trim() != kept.trim());
+    }
+
+    /// Save the note as it is typed, when it says something new.
+    pub(super) fn keep_typed_note(&mut self, id: &str)
+    {
+        if self.is_note_changed(id)
         {
-            let note = self
-                .mod_info
-                .as_ref()
-                .map(|info| info.edits.note.clone())
-                .unwrap_or_default();
+            let note = self.mod_info.as_ref().map(|details| return details.edits.note.clone()).unwrap_or_default();
             self.set_mod_note(id, note);
         }
     }
+}
+
+/// A round mark of a colour, with a ring around it while it is chosen.
+fn color_mark(ui: &mut egui::Ui, name: &str, color: Color32, is_chosen: bool) -> egui::Response
+{
+    let (area, response) = ui.allocate_exact_size(Vec2::splat(MARK_SIDE), Sense::click());
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, is_chosen, name));
+    let is_near = response.hovered() || response.has_focus();
+    let near = ui.ctx().animate_bool_responsive(response.id, is_near || is_chosen);
+    ui.painter().circle_filled(area.center(), egui::lerp(8.0..=9.0, near), color);
+    if is_near || is_chosen
+    {
+        let ring = if is_chosen { colors(ui).text } else { colors(ui).faint };
+        ui.painter().circle_stroke(area.center(), 12.0, Stroke::new(1.6_f32, ring));
+    }
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(name);
 }

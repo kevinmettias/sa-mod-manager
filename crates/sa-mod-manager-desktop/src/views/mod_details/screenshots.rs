@@ -1,40 +1,34 @@
-//! The modinfo screenshot a package ships, opened in the system image viewer.
+//! The pictures a package brings, opened in the viewer of the system.
 
 use eframe::egui;
-use super::super::super::window::ManagerWindow;
 use super::super::super::state::ModConfigItem;
+use super::super::super::window::ManagerWindow;
+use super::super::icons::{Icon, Weight, labeled_button};
 use super::log_warn;
 
 impl ManagerWindow
 {
-
-    /// A modinfo screenshot shipped with the package (Fluffy parity). The
-    /// viewer is the system image viewer: the manager opens the file instead of
-    /// taking on an image-decoding dependency for one preview.
-    pub(in crate::views) fn mod_details_screenshots(ui: &mut egui::Ui, item: &ModConfigItem)
+    /// A button for each picture that is there.
+    pub(super) fn mod_details_screenshots(ui: &mut egui::Ui, item: &ModConfigItem)
     {
-        let Some(source_root) = &item.config.source_root else {
+        let Some(source_root) = &item.config.source_root else
+        {
             return;
         };
         for metadata in &item.config.package_metadata
         {
-            let Some(screenshot) = metadata.screenshot.as_deref() else {
+            let Some(screenshot) = metadata.screenshot.as_deref() else
+            {
                 continue;
             };
-            let parent = metadata
-                .source
-                .rsplit_once('/')
-                .map(|(parent, _)| parent)
-                .unwrap_or("");
-            let path = source_root.join(parent).join(screenshot);
+            let folder = metadata.source.rsplit_once('/').map_or("", |(folder, _)| return folder);
+            let path = source_root.join(folder).join(screenshot);
             if !path.is_file()
             {
                 continue;
             }
-            if ui
-                .button("Open screenshot")
-                .on_hover_text(path.display().to_string())
-                .clicked()
+            let button = labeled_button(ui, Icon::Eye, "Its picture", Weight::Plain).on_hover_text(path.display().to_string());
+            if button.clicked()
                 && let Err(err) = std::process::Command::new("explorer").arg(&path).spawn()
             {
                 log_warn!("could not open screenshot {}: {err}", path.display());
