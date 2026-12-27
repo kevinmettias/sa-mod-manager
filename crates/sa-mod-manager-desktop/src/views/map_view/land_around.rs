@@ -5,7 +5,7 @@
 use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 use super::canvas::{draw_players, draw_tiles};
 use super::hover_card::marker_hint;
-use super::lettering::{Obstacles, draw_district_names, note, note_size};
+use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_size};
 use super::markers::{HOVER_GROWTH, draw_marker};
 use super::open_sea::draw_open_sea;
 use super::super::cards::{card, heading};
@@ -182,7 +182,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
             names.push((&marker.item_name, corner, anchor));
         }
     }
-    draw_district_names(&painter, &map.districts, placed, &Obstacles { marks: Vec::new(), plates: taken }, look);
+    draw_district_names(&painter, &map.districts, placed, &Obstacles { marks: Vec::new(), plates: taken }, look, NameChoice::default());
 
     let pointer = response.hover_pos();
     let under = pointer.and_then(|pointer| {

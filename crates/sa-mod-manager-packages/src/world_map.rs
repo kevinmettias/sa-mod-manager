@@ -6,6 +6,7 @@
 pub mod calibration;
 mod areas;
 mod at_once;
+mod boundary;
 mod closed;
 mod explored;
 pub mod measures;
@@ -53,6 +54,7 @@ pub struct NamedArea
 }
 
 pub use self::areas::DistrictPlace;
+pub use self::boundary::AreaGround;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
 pub use self::explored::Explored;
 pub use self::model::{

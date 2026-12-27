@@ -2,6 +2,7 @@
 //! of it.
 
 use super::NamedArea;
+use super::boundary::AreaGround;
 use std::collections::BTreeMap;
 
 /// The districts of one game, ready to be asked. The smallest outlines come
@@ -12,7 +13,7 @@ pub(crate) struct Districts
     outlines: Vec<Outline>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Outline
 {
     name: String,
@@ -49,20 +50,16 @@ impl Districts
             {
                 continue;
             }
-            let start = ([f64::MAX; 2], [f64::MIN; 2]);
-            let (low, high) = outline.corners.iter().fold(start, |([left, bottom], [right, top]), [x, y]| {
-                return ([left.min(*x), bottom.min(*y)], [right.max(*x), top.max(*y)]);
-            });
-            let ([left, bottom], [right, top]) = (low, high);
-            if right < left
+            if outline.corners.is_empty()
             {
                 continue;
             }
-            let middle = [(left + right) / 2.0, (bottom + top) / 2.0];
+            let around = Bounds::of(&outline.corners);
+            let middle = around.middle();
             places.push(DistrictPlace {
                 name: outline.name.clone(),
                 middle,
-                sides: [right - left, top - bottom],
+                sides: around.sides(),
                 is_region: self.region_at(middle).is_none_or(|region| return region == outline.name),
             });
         }
@@ -110,6 +107,28 @@ impl Districts
         return largest.map(|outline| return outline.name.as_str());
     }
 
+    /// The ground that goes by this name: that of a region with all that is in
+    /// it, and that of a district without the smaller ones that lie in it.
+    pub(super) fn ground_of(&self, name: &str) -> Option<AreaGround>
+    {
+        let place = self.places().into_iter().find(|place| return place.name == name)?;
+        let own = || return self.outlines.iter().filter(|outline| return outline.name == name);
+        let whole = own().next()?.whole;
+        let around = Bounds::of(own().flat_map(|outline| return &outline.corners));
+        // Only what is as large takes ground from a region, and the districts in
+        // it would only make the search longer.
+        let near = self.outlines.iter().filter(|outline| {
+            return (!place.is_region || outline.whole >= whole) && Bounds::of(&outline.corners).meets(&around);
+        });
+        let near = Self { outlines: near.cloned().collect() };
+        let outlines: Vec<&[[f64; 2]]> = near.outlines.iter().map(|outline| return outline.corners.as_slice()).collect();
+        let ground = AreaGround::find(&outlines, |at| {
+            let owner = if place.is_region { near.region_at(at) } else { near.name_at(at) };
+            return owner == Some(name);
+        });
+        return (!ground.lines.is_empty()).then_some(ground);
+    }
+
     /// Every outline around a place, the smallest first.
     fn around(&self, place: [f64; 2]) -> impl Iterator<Item = &Outline>
     {
@@ -117,13 +136,52 @@ impl Districts
     }
 }
 
+/// The box around some places.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Bounds
+{
+    low: [f64; 2],
+    high: [f64; 2],
+}
+
+impl Bounds
+{
+    pub(super) fn of<'p>(places: impl IntoIterator<Item = &'p [f64; 2]>) -> Self
+    {
+        let start = Self { low: [f64::MAX; 2], high: [f64::MIN; 2] };
+        return places.into_iter().fold(start, |Self { low: [left, bottom], high: [right, top] }, [x, y]| {
+            return Self { low: [left.min(*x), bottom.min(*y)], high: [right.max(*x), top.max(*y)] };
+        });
+    }
+
+    fn meets(&self, other: &Self) -> bool
+    {
+        let ([left, bottom], [right, top]) = (self.low, self.high);
+        let ([other_left, other_bottom], [other_right, other_top]) = (other.low, other.high);
+        return left <= other_right && other_left <= right && bottom <= other_top && other_bottom <= top;
+    }
+
+    /// Its sides, below zero when it is around nothing.
+    pub(super) fn sides(&self) -> [f64; 2]
+    {
+        let ([left, bottom], [right, top]) = (self.low, self.high);
+        return [right - left, top - bottom];
+    }
+
+    fn middle(&self) -> [f64; 2]
+    {
+        let ([left, bottom], [right, top]) = (self.low, self.high);
+        return [(left + right) / 2.0, (bottom + top) / 2.0];
+    }
+}
+
 /// Every side of a polygon, the closing one included.
-fn sides(corners: &[[f64; 2]]) -> impl Iterator<Item = ([f64; 2], [f64; 2])> + '_
+pub(super) fn sides(corners: &[[f64; 2]]) -> impl Iterator<Item = ([f64; 2], [f64; 2])> + '_
 {
     return corners.iter().copied().zip(corners.iter().copied().cycle().skip(1));
 }
 
-fn double_surface(corners: &[[f64; 2]]) -> f64
+pub(super) fn double_surface(corners: &[[f64; 2]]) -> f64
 {
     return sides(corners)
         .map(|([from_x, from_y], [to_x, to_y])| return from_x * to_y - to_x * from_y)

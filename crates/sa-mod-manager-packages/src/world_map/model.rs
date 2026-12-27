@@ -10,6 +10,7 @@ use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
 use super::at_once::{answer_of, each_of};
+use super::boundary::AreaGround;
 use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, explored_in};
 use super::tally::{Tally, leaves_some_open, tallies};
@@ -189,6 +190,12 @@ impl WorldMapModel
     pub fn districts(&self) -> Vec<DistrictPlace>
     {
         return self.landmarks.districts.places();
+    }
+
+    /// The ground of a district or a region, by its name.
+    pub fn ground_of(&self, name: &str) -> Option<AreaGround>
+    {
+        return self.landmarks.districts.ground_of(name);
     }
 
     /// The worst of the closed areas that a place lies in.

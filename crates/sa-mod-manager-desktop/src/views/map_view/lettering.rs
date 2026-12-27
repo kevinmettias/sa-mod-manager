@@ -7,7 +7,7 @@ use super::super::super::window::{DistrictLabel, MapLook};
 
 /// The colour of the names on each look of the map, and of what lies around the
 /// letters so that they can be read on any ground.
-fn name_inks(look: MapLook) -> [Color32; 2]
+pub(super) fn name_inks(look: MapLook) -> [Color32; 2]
 {
     return match look
     {
@@ -54,6 +54,9 @@ const MOST_OF_CANVAS: f32 = 0.85;
 
 /// How much a name may be wider than its district.
 const NAME_OVERHANG: f32 = 1.25;
+
+/// How far beside a name a click still means it.
+const NAME_TARGET: f32 = 3.0;
 
 /// The room two names keep between each other.
 const NAME_ROOM: f32 = 14.0;
@@ -160,25 +163,44 @@ fn whole_on(canvas: Rect, middle: Pos2, letters: egui::Vec2) -> Pos2
     return pos2(along(middle.x, room.x_range()), along(middle.y, room.y_range()));
 }
 
+/// Which names stand out, and whether the others are written.
+#[derive(Clone, Copy, Default)]
+pub(super) struct NameChoice<'n>
+{
+    /// The place whose boundary is shown. Its name is always written.
+    pub(super) outlined: Option<&'n str>,
+    /// Where the pointer is, when a click there would be one on a name.
+    pub(super) pointer: Option<Pos2>,
+    pub(super) only_outlined: bool,
+}
+
 /// Name the districts that are large enough on the screen, the larger ones
 /// first, no two over each other, and beside the marks where there is room.
-pub(super) fn draw_district_names(
+/// Returns the name under the pointer.
+pub(super) fn draw_district_names<'d>(
     painter: &egui::Painter,
-    districts: &[DistrictLabel],
+    districts: &'d [DistrictLabel],
     placed: Rect,
     obstacles: &Obstacles,
     look: MapLook,
-)
+    choice: NameChoice<'_>,
+) -> Option<&'d str>
 {
     let inks = name_inks(look);
     let canvas = painter.clip_rect();
     let style = painter.ctx().style();
     let mut taken: Vec<Rect> = Vec::new();
-    for district in districts
+    let mut pointed = None;
+    let is_outlined = |district: &&DistrictLabel| return choice.outlined == Some(district.name.as_str());
+    let others = districts.iter().filter(|district| return !choice.only_outlined && !is_outlined(district));
+    for district in districts.iter().filter(is_outlined).chain(others)
     {
+        let is_outlined = is_outlined(&district);
         let size = vec2(district.size.x * placed.width(), district.size.y * placed.height());
         let middle = placed.lerp_inside(district.middle.to_vec2());
-        if size.x > canvas.width() * MOST_OF_CANVAS || size.y > canvas.height() * MOST_OF_CANVAS || !canvas.contains(middle)
+        let is_too_large = size.x > canvas.width() * MOST_OF_CANVAS || size.y > canvas.height() * MOST_OF_CANVAS;
+        let is_in_sight = if is_outlined { canvas.intersects(Rect::from_center_size(middle, size)) } else { canvas.contains(middle) && !is_too_large };
+        if !is_in_sight
         {
             continue;
         }
@@ -192,19 +214,37 @@ pub(super) fn draw_district_names(
             ..Default::default()
         };
         let galley = painter.layout_job(egui::text::LayoutJob::single_section(district.name.clone(), format));
-        if galley.size().x > size.x * NAME_OVERHANG
+        if galley.size().x > size.x * NAME_OVERHANG && !is_outlined
         {
             continue;
         }
-        let most = if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
+        let most = if is_outlined { 1.0 } else if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
         let middle = whole_on(canvas, middle, galley.size());
         let Some(area) = free_place(canvas, middle, size, galley.size(), &taken, obstacles, most) else
         {
             continue;
         };
         taken.push(area);
+        let is_pointed = choice.pointer.is_some_and(|pointer| return area.expand(NAME_TARGET).contains(pointer));
+        if is_pointed
+        {
+            pointed = Some(district.name.as_str());
+        }
+        if is_pointed || is_outlined
+        {
+            underline(painter, area, inks);
+        }
         write_name(painter, area.min, &galley, inks);
     }
+    return pointed;
+}
+
+/// The line under a name that the pointer is on or whose boundary is shown.
+fn underline(painter: &egui::Painter, area: Rect, [ink, halo]: [Color32; 2])
+{
+    let height = area.bottom() + 1.0;
+    painter.hline(area.x_range().expand(1.5), height, Stroke::new(4.6_f32, halo.gamma_multiply(0.85)));
+    painter.hline(area.x_range(), height, Stroke::new(1.6_f32, ink));
 }
 
 /// How much of the map's width a note may take, and what its plate has around the
@@ -264,7 +304,7 @@ mod tests
         let input = egui::RawInput { screen_rect: Some(SCREEN), ..Default::default() };
         let output = context.run(input, |context| {
             let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), SCREEN);
-            draw_district_names(&painter, districts, placed, obstacles, MapLook::CalmDark);
+            draw_district_names(&painter, districts, placed, obstacles, MapLook::CalmDark, NameChoice::default());
         });
         let mut names: Vec<(String, Rect)> = Vec::new();
         for shape in &output.shapes

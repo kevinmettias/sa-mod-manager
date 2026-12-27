@@ -153,7 +153,13 @@ fn card_rows(
     let quiet = colors(ui).muted;
     match (marker.world, &marker.area)
     {
-        (Some([x, y]), Some(area)) => row(ui, "District", |ui| value(ui, &format!("{area}   ({x:.0}, {y:.0})"), quiet)),
+        (Some([x, y]), Some(area)) => row(ui, "District", |ui| {
+            if ui.link(area).on_hover_text("Show its boundary on the map").clicked()
+            {
+                action = Some(MapAction::Outline(area.clone()));
+            }
+            value(ui, &format!("({x:.0}, {y:.0})"), quiet);
+        }),
         (Some([x, y]), None) => row(ui, "Position", |ui| value(ui, &format!("{x:.0}, {y:.0}"), quiet)),
         (None, _) => row(ui, "Position", |ui| value(ui, "The game's files give none.", quiet)),
     }

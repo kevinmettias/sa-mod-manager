@@ -198,6 +198,7 @@ fn region_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, w
     if panel.region != before
     {
         panel.fit_wanted = true;
+        panel.outline_region(map);
     }
 }
 

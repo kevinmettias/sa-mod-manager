@@ -123,14 +123,14 @@ fn a_district_is_gone_to_where_its_markers_are()
     let (canvas, picture) = (egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0)), egui::vec2(200.0, 200.0));
     let mut panel = MapPanelState::default();
     panel.go_to_district("Harbour".to_string());
-    panel.go_to_district_if_wanted(&map, canvas, picture);
-    let part = panel.district_shown.expect("the district is framed");
+    panel.outline_if_wanted(&map, canvas, picture);
+    let part = panel.outlined.take().expect("the district is framed").part();
     assert!(part.min.distance(egui::pos2(0.5, 0.25)) < 0.02 && part.max.distance(egui::pos2(0.75, 0.5)) < 0.02, "{part:?}");
     assert!(panel.camera.zoom > 2.0 && panel.camera.center.distance(part.center()) < 0.001, "{:?}", panel.camera);
 
     panel.go_to_district("Nowhere".to_string());
-    panel.go_to_district_if_wanted(&map, canvas, picture);
-    assert_eq!((panel.district_shown, panel.notice.as_deref()), (None, Some("Nowhere has no place on the map.")));
+    panel.outline_if_wanted(&map, canvas, picture);
+    assert_eq!((panel.outlined, panel.notice.as_deref()), (None, Some("Nowhere has no place on the map.")));
 }
 
 #[test]

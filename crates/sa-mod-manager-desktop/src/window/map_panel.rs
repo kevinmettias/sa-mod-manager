@@ -10,6 +10,7 @@ use super::map_overlays::{TurfShape, UnseenGround, turf_shapes, unseen_ground};
 use super::map_picture::MapPicture;
 use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
+use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
 use crate::capabilities::progress::{ManualMarks, ProgressLayout};
@@ -199,7 +200,7 @@ impl ShownMap
 
     /// The part of the picture a district or a region is on: where the game has its name,
     /// and all that is in it. A game may cut a district into several.
-    fn part_of_district(&self, name: &str) -> Option<egui::Rect>
+    pub(super) fn part_of_district(&self, name: &str) -> Option<egui::Rect>
     {
         let named = self.districts.iter().find(|district| return district.name == name);
         let named = named.map(|district| return egui::Rect::from_center_size(district.middle, district.size));
@@ -488,12 +489,10 @@ pub(crate) struct MapPanelState
     pub(crate) unseen_covered: bool,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
-    /// Bring this district into view when the map is next drawn.
-    district_wanted: Option<String>,
-    /// The part of the picture that the district gone to last is on.
-    pub(crate) district_shown: Option<egui::Rect>,
-    /// How often a district was gone to: the same one is framed each time.
-    pub(crate) district_visits: usize,
+    /// Show the boundary of this place when the map is next drawn.
+    pub(super) area_wanted: Option<(String, Approach)>,
+    /// The place whose boundary is shown.
+    pub(crate) outlined: Option<OutlinedArea>,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
     /// Where that route starts, when that is not where the game goes on.
@@ -731,6 +730,7 @@ impl MapPanelState
         self.menu_place = None;
         self.menu_marker = None;
         self.link = None;
+        (self.outlined, self.area_wanted) = (None, None);
         self.fit_wanted = false;
         (self.route_wanted, self.route_start) = (false, None);
         self.forget_view();
@@ -1006,28 +1006,32 @@ impl MapPanelState
     /// Go to a district or a region as soon as the map is loaded.
     pub(crate) fn go_to_district(&mut self, name: String)
     {
-        self.district_wanted = Some(name);
-        self.district_shown = None;
+        self.area_wanted = Some((name, Approach::Go));
+        self.outlined = None;
         self.selected = None;
         self.pins.selected = None;
     }
 
-    /// Bring the district into view that was asked for.
-    pub(crate) fn go_to_district_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
+    /// Show the boundary that was asked for, and bring it into view.
+    pub(crate) fn outline_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
     {
-        let Some(name) = self.district_wanted.take() else
+        let Some((name, approach)) = self.area_wanted.take() else
         {
             return;
         };
-        match map.part_of_district(&name)
+        self.outlined = map.outlined(&name);
+        let Some(area) = &self.outlined else
         {
-            Some(part) =>
-            {
-                self.camera.show_part(canvas, picture, part, DISTRICT_ZOOM);
-                self.district_shown = Some(part);
-                self.district_visits = self.district_visits.saturating_add(1);
-            }
-            None => self.notice = Some(format!("{name} has no place on the map.")),
+            self.notice = Some(format!("{name} has no place on the map."));
+            return;
+        };
+        self.notice = None;
+        let part = area.part();
+        let placed = self.camera.placed(canvas, picture);
+        let seen = egui::Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
+        if approach == Approach::Go || !canvas.contains_rect(seen)
+        {
+            self.camera.show_part(canvas, picture, part, DISTRICT_ZOOM);
         }
     }
 

@@ -10,6 +10,7 @@ use crate::capabilities::world_map::route::{StopOrder, Travel};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
+mod area_boundary;
 mod canvas;
 mod category_list;
 mod category_spotlight;
@@ -60,6 +61,8 @@ enum MapAction
     /// Select it where it is.
     Select(usize),
     Deselect,
+    /// Show the boundary of the city or district with this name, or take it away.
+    Outline(String),
     /// The selected marker belongs at this picture point, 0 to 1 on both axes.
     PlaceSelected(egui::Pos2),
     ClearCalibration,
@@ -224,10 +227,16 @@ impl ManagerWindow
             }
             MapAction::Deselect =>
             {
+                // The card goes first, and the boundary with the next click.
+                if self.map_panel.selected.is_none() && self.map_panel.pins.selected.is_none()
+                {
+                    self.map_panel.outlined = None;
+                }
                 self.map_panel.selected = None;
                 self.map_panel.pins.selected = None;
                 self.map_panel.notice = None;
             }
+            MapAction::Outline(name) => self.map_panel.outline(name),
             MapAction::SelectPin(id) =>
             {
                 self.map_panel.select_pin(id);

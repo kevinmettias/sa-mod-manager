@@ -3,17 +3,18 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
+use super::area_boundary::{boundary_note, draw_boundary};
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
 use super::floating_windows::WindowsOverMap;
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
-use super::lettering::{Obstacles, draw_district_names, note, note_within};
+use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_within};
 use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
-use super::pointed::{draw_district, draw_pointed};
+use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
@@ -37,6 +38,8 @@ enum Under
 {
     Pin(u32, String),
     Mark(Hit),
+    /// The name of a city or a district.
+    Name(String),
 }
 
 pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
@@ -55,7 +58,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let mut action = if panel.is_covered { None } else { map_keys(ui, panel, canvas, picture_size) };
     move_camera(ui, panel, &response, canvas, picture_size);
     panel.fit_if_wanted(map, canvas, picture_size);
-    panel.go_to_district_if_wanted(map, canvas, picture_size);
+    panel.outline_if_wanted(map, canvas, picture_size);
     let shown = glided_camera(ui, panel);
     let placed = shown.placed(canvas, picture_size);
     draw_open_sea(&painter, &picture, look, placed, colors(ui).sunken);
@@ -89,15 +92,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         obstacles.marks.extend(barrier_marks(&map.closed, placed));
     }
-    if !panel.names_hidden
+    if let Some(area) = &panel.outlined
     {
-        draw_district_names(&painter, &map.districts, placed, &obstacles, look);
+        draw_boundary(&painter, area, placed, look);
     }
-    if !panel.closed_hidden
-    {
-        draw_closed_labels(&painter, &map.closed, placed, closed_words);
-    }
-
     let pointer = response.hover_pos();
     let under = pointer.and_then(|pointer| {
         return match pin_at(map, &panel.pins, placed, pointer)
@@ -106,12 +104,23 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
             None => marks.at(pointer).map(Under::Mark),
         };
     });
+    let choice = NameChoice {
+        outlined: panel.outlined.as_ref().map(|area| return area.name.as_str()),
+        pointer: pointer.filter(|_| return under.is_none() && !panel.calibrating),
+        only_outlined: panel.names_hidden,
+    };
+    let name = draw_district_names(&painter, &map.districts, placed, &obstacles, look, choice);
+    let under = under.or_else(|| return name.map(|name| return Under::Name(name.to_string())));
+    if !panel.closed_hidden
+    {
+        draw_closed_labels(&painter, &map.closed, placed, closed_words);
+    }
+
     if let Some(route) = &panel.route
     {
         draw_route(&painter, map, route, placed);
     }
     let hovered = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
-    draw_district(&painter, panel, placed);
     marks.draw(&painter, panel, map, hovered);
     draw_pointed(&painter, panel, map, placed, marks.radius());
     if let Some(route) = &panel.route
@@ -164,6 +173,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
             {
                 Some(Under::Pin(id, _)) => MapAction::SelectPin(*id),
                 Some(Under::Mark(Hit::Marker(marker))) => MapAction::Select(*marker),
+                Some(Under::Name(name)) => MapAction::Outline(name.clone()),
                 Some(Under::Mark(Hit::Bubble(_))) | None => MapAction::Deselect,
             })
         };
@@ -250,6 +260,11 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
             {
                 response.on_hover_ui_at_pointer(|ui| bubble_hint(ui, map, bubble));
             }
+        }
+        // With the line under the name, the hand says that it can be clicked.
+        Under::Name(_) =>
+        {
+            response.on_hover_cursor(egui::CursorIcon::PointingHand);
         }
     }
 }
@@ -417,6 +432,11 @@ fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, (can
             |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
         );
         note_within(painter, corner, Align2::LEFT_TOP, &text, widest);
+        return;
+    }
+    if let Some(area) = &panel.outlined
+    {
+        note_within(painter, corner, Align2::LEFT_TOP, &boundary_note(map, area), widest);
         return;
     }
     // Without any marker the sidebar gives the package's own reason.
