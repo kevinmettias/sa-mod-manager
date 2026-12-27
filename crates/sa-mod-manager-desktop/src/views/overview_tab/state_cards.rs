@@ -174,7 +174,11 @@ impl ManagerWindow
             for variant in &install.variants
             {
                 ui.add_space(4.0);
-                fact_line(ui, "Version", &variant.display_name);
+                // A game with one version has nothing to tell by the name of it.
+                if variant.display_name != install.display_name
+                {
+                    fact_line(ui, "Version", &variant.display_name);
+                }
                 if !variant.episodes.is_empty()
                 {
                     fact_line(ui, "Episodes", &variant.episodes.join(", "));

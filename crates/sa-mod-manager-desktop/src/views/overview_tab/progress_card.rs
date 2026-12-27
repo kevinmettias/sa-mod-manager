@@ -1,20 +1,42 @@
 //! How far the save is, on the Overview: the whole of it, what can be played
-//! next, and what is nearly finished.
+//! next, and what is nearly finished. A mission leads to its place on the map,
+//! a category to its list.
 
-use eframe::egui::{self, vec2};
+use eframe::egui::{self, CornerRadius, Rect, Sense, Vec2, pos2, vec2};
 use super::super::super::state::UiTab;
-use super::super::super::window::{Checklist, ManagerWindow};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, MarkerKey};
 use super::super::cards::{card, heading, overline};
+use super::super::chips::Chip;
+use super::super::completion_tab::{look_of, map_link};
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::progress_marks::{figure_ring, progress_bar, share_of};
-use crate::capabilities::progress::{CategoryProgress, PartState};
+use super::super::progress_marks::{figure_ring, paint_bar, share_of};
+use crate::capabilities::progress::{CategoryProgress, PartState, StoryItem};
 use crate::theme::{self, colors};
 
 const RING_SIDE: f32 = 116.0;
 
+/// The line of a category, with its tile before it and its bar at its foot.
+const CATEGORY_HEIGHT: f32 = 26.0;
+const TILE_SIDE: f32 = 22.0;
+const BAR_HEIGHT: f32 = 4.0;
+
 /// How many missions, and how many categories, are named.
 const MISSIONS_NAMED: usize = 4;
 const CATEGORIES_NAMED: usize = 5;
+
+/// What a click on the card asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Asked
+{
+    Checklist,
+    Map,
+    /// One mission, at its place on the map.
+    OnMap(MarkerKey),
+    /// What is left of one category, in the checklist.
+    Category(String),
+    /// Everything that can be done now, by the part of the story it is of.
+    Story,
+}
 
 /// The categories that are begun and not finished, the nearest to its end first.
 fn nearly_done(categories: &[CategoryProgress]) -> Vec<&CategoryProgress>
@@ -26,12 +48,12 @@ fn nearly_done(categories: &[CategoryProgress]) -> Vec<&CategoryProgress>
 }
 
 /// The missions that can be played now, and how many more there are.
-fn playable(checklist: &Checklist) -> (Vec<&str>, usize)
+fn playable(checklist: &Checklist) -> (Vec<&StoryItem>, usize)
 {
     let parts = checklist.report.story.iter().flat_map(|story| return &story.parts).filter(|part| return part.state == PartState::Current);
-    let names: Vec<&str> = parts.flat_map(|part| return &part.next).map(|item| return item.name.as_str()).collect();
-    let more = names.len().saturating_sub(MISSIONS_NAMED);
-    return (names.into_iter().take(MISSIONS_NAMED).collect(), more);
+    let missions: Vec<&StoryItem> = parts.flat_map(|part| return &part.next).collect();
+    let more = missions.len().saturating_sub(MISSIONS_NAMED);
+    return (missions.into_iter().take(MISSIONS_NAMED).collect(), more);
 }
 
 impl ManagerWindow
@@ -43,6 +65,8 @@ impl ManagerWindow
         let name = self.completion.checklist.as_ref().map(|checklist| return self.name_of_shown(&checklist.save));
         self.save_titles.read_wanted(ui.ctx(), &root);
         let has_map_below = self.has_land_to_show();
+        let mut asked = None;
+        let mut pointed = None;
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| heading(ui, Icon::Completion, "Your progress"));
@@ -61,20 +85,51 @@ impl ManagerWindow
                 return;
             };
             progress_figures(ui, checklist, &name.unwrap_or_default());
-            next_missions(ui, checklist);
-            unfinished(ui, checklist);
+            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 if labeled_button(ui, Icon::Completion, "Open the checklist", Weight::Plain).clicked()
                 {
-                    self.tab = UiTab::Completion;
+                    asked = Some(Asked::Checklist);
                 }
                 if !has_map_below && labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).clicked()
                 {
-                    self.tab = UiTab::Map;
+                    asked = Some(Asked::Map);
                 }
             });
         });
+        if pointed.is_some()
+        {
+            self.map_panel.pointed = pointed;
+        }
+        if let Some(asked) = asked
+        {
+            self.follow_progress(asked);
+        }
+    }
+
+    fn follow_progress(&mut self, asked: Asked)
+    {
+        match asked
+        {
+            Asked::Checklist => self.tab = UiTab::Completion,
+            Asked::Map => self.tab = UiTab::Map,
+            Asked::OnMap(mission) =>
+            {
+                let link = self.completion.checklist.as_ref().map(|checklist| return map_link(checklist, &mission.category, &mission.item));
+                self.open_map_marker(link.unwrap_or_default());
+            }
+            Asked::Category(category) =>
+            {
+                self.completion.list_category(category);
+                self.tab = UiTab::Completion;
+            }
+            Asked::Story =>
+            {
+                self.completion.list_all_of(ChecklistFilter::Now, ChecklistGrouping::Story);
+                self.tab = UiTab::Completion;
+            }
+        }
     }
 }
 
@@ -103,45 +158,172 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str)
     });
 }
 
-fn next_missions(ui: &mut egui::Ui, checklist: &Checklist)
+/// Whether the map has a marker for the mission, as far as is known.
+fn is_on_map(checklist: &Checklist, mission: &StoryItem) -> bool
 {
-    let (names, more) = playable(checklist);
-    if names.is_empty()
+    let categories = &checklist.report.categories;
+    let place = categories.iter().position(|category| return category.id == mission.category_id).and_then(|category| {
+        let items = &checklist.data.progress.categories.get(category)?.items;
+        let item = items.iter().position(|item| return item.id == mission.id)?;
+        return checklist.place(category, item);
+    });
+    return place.is_some() || checklist.mapped.contains(&mission.category_id);
+}
+
+/// The missions that can be played now. The one under the pointer is `pointed`
+/// out on the map below.
+fn next_missions(ui: &mut egui::Ui, checklist: &Checklist, pointed: &mut Option<MarkerKey>) -> Option<Asked>
+{
+    let (missions, more) = playable(checklist);
+    if missions.is_empty()
     {
-        return;
+        return None;
     }
     ui.add_space(4.0);
     overline(ui, "You can play next");
-    let names = names.join(", ");
-    let text = if more == 0 { names } else { format!("{names} and {more} more") };
-    ui.add(egui::Label::new(text).wrap());
+    let mut asked = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+        for mission in missions
+        {
+            let giver = checklist.report.story.as_ref().and_then(|story| return story.giver_of(&mission.category_id, &mission.id));
+            let from = giver.map(|giver| return format!("From {giver}. ")).unwrap_or_default();
+            let key = MarkerKey { category: mission.category_id.clone(), item: mission.id.clone() };
+            let (icon, leads_to, goal) = if is_on_map(checklist, mission)
+            {
+                (Icon::Map, "Click to see it on the map", Asked::OnMap(key.clone()))
+            }
+            else
+            {
+                (Icon::Completion, "Click to list what is left of its kind", Asked::Category(mission.category_id.clone()))
+            };
+            let chip = Chip::new(&mission.name, false).icon(icon).show(ui);
+            if chip.hovered()
+            {
+                *pointed = Some(key);
+            }
+            if chip.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!("{from}{leads_to}")).clicked()
+            {
+                asked = Some(goal);
+            }
+        }
+        if more > 0
+        {
+            let rest = Chip::new(&format!("{more} more"), false).show(ui);
+            if rest.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("List everything that can be done now, part by part of the story").clicked()
+            {
+                asked = Some(Asked::Story);
+            }
+        }
+    });
+    return asked;
 }
 
-fn unfinished(ui: &mut egui::Ui, checklist: &Checklist)
+fn unfinished(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Asked>
 {
     let categories = nearly_done(&checklist.report.categories);
     if categories.is_empty()
     {
-        return;
+        return None;
     }
     ui.add_space(4.0);
     overline(ui, "Nearest to done");
-    for category in categories
+    let mut asked = None;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        for category in categories
+        {
+            if category_line(ui, checklist, category).clicked()
+            {
+                asked = Some(Asked::Category(category.id.clone()));
+            }
+        }
+    });
+    return asked;
+}
+
+/// One category that is begun, which leads to what is left of it.
+fn category_line(ui: &mut egui::Ui, checklist: &Checklist, category: &CategoryProgress) -> egui::Response
+{
+    let (line, response) = ui.allocate_exact_size(vec2(ui.available_width(), CATEGORY_HEIGHT), Sense::click());
+    let told = format!("{}: {} of {}, list what is left", category.name, category.done, category.total);
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Link, true, &told));
+    let colors = colors(ui);
+    // The plate reaches a little beyond the words above it, so that the words stand in one line.
+    let near = ui.ctx().animate_bool(response.id, response.hovered() || response.has_focus());
+    ui.painter().rect_filled(line.expand2(vec2(6.0, 1.0)), CornerRadius::same(theme::CONTROL_CORNER), colors.hovered.gamma_multiply(near));
+
+    let tile = Rect::from_center_size(pos2(line.left() + TILE_SIDE / 2.0, line.center().y), Vec2::splat(TILE_SIDE));
+    if let Some(index) = checklist.data.progress.categories.iter().position(|known| return known.id == category.id)
     {
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), 18.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(theme::muted(ui, format!("{} of {}", category.done, category.total)));
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(&category.name).truncate());
-            });
-        });
-        progress_bar(ui, ui.available_width(), share_of(category.done, category.total));
+        look_of(checklist, index, &category.id).paint_tile(ui.painter(), tile);
     }
+
+    let count = format!("{} of {}", category.done, category.total);
+    let count = ui.painter().layout_no_wrap(count, egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);
+    let left = tile.right() + 9.0;
+    let words = Rect::from_min_max(pos2(left, line.top()), pos2(line.right() - count.size().x - 10.0, tile.bottom() - BAR_HEIGHT - 1.0));
+    let mut side = ui.new_child(egui::UiBuilder::new().max_rect(words).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    side.add(egui::Label::new(&category.name).truncate().selectable(false));
+    ui.painter().galley(pos2(line.right() - count.size().x, words.center().y - count.size().y / 2.0), count, colors.muted);
+
+    let bar = Rect::from_min_max(pos2(left, tile.bottom() - BAR_HEIGHT), pos2(line.right(), tile.bottom()));
+    paint_bar(ui.painter(), bar, share_of(category.done, category.total), [colors.done, colors.sunken]);
+    let left_to_do = category.total.saturating_sub(category.done);
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!("{left_to_do} left. Click to list them"));
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+    use super::super::super::super::window::fixture_checklist;
+    use crate::capabilities::progress::ManualMarks;
+
+    /// What a click asks for at each place down the left side of what `draw` draws.
+    fn asked_down_the_side(draw: impl Fn(&mut egui::Ui) -> Option<Asked>) -> Vec<Asked>
+    {
+        let context = egui::Context::default();
+        let frame = |events: Vec<egui::Event>| {
+            let mut asked = None;
+            let _ = context.run(egui::RawInput { events, ..Default::default() }, |context| {
+                egui::CentralPanel::default().show(context, |ui| asked = draw(ui));
+            });
+            return asked;
+        };
+        frame(Vec::new());
+        let mut found: Vec<Asked> = Vec::new();
+        for step in 0..60_u8
+        {
+            let at = pos2(40.0, f32::from(step) * 5.0);
+            let button = |pressed: bool| {
+                return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            };
+            frame(vec![egui::Event::PointerMoved(at), button(true)]);
+            found.extend(frame(vec![button(false)]));
+        }
+        found.dedup();
+        return found;
+    }
+
+    #[test]
+    fn each_line_leads_to_its_own_category()
+    {
+        let checklist = fixture_checklist(&ManualMarks::default());
+        let begun: Vec<Asked> = nearly_done(&checklist.report.categories).iter().map(|category| return Asked::Category(category.id.clone())).collect();
+        assert!(!begun.is_empty(), "the fixture has begun something");
+        assert_eq!(asked_down_the_side(|ui| return unfinished(ui, &checklist)), begun);
+    }
+
+    #[test]
+    fn a_mission_leads_to_its_place_on_the_map()
+    {
+        let checklist = fixture_checklist(&ManualMarks::default());
+        let (missions, _) = playable(&checklist);
+        let first = missions.first().expect("the fixture can play a mission");
+        let asked = asked_down_the_side(|ui| return next_missions(ui, &checklist, &mut None));
+        assert_eq!(asked.first(), Some(&Asked::OnMap(MarkerKey { category: first.category_id.clone(), item: first.id.clone() })));
+    }
 
     fn category(name: &str, done: usize, total: usize) -> CategoryProgress
     {

@@ -375,6 +375,24 @@ impl CompletionPanelState
         }
     }
 
+    /// List everything `filter` lets through, with nothing else that hides a part of it.
+    pub(crate) fn list_all_of(&mut self, filter: ChecklistFilter, grouping: ChecklistGrouping)
+    {
+        (self.filter, self.grouping) = (filter, grouping);
+        self.search.clear();
+        self.region = None;
+        self.counted_only = false;
+    }
+
+    /// Open one category, and no other, on what is left of it.
+    pub(crate) fn list_category(&mut self, category: String)
+    {
+        self.list_all_of(ChecklistFilter::ToDo, ChecklistGrouping::Category);
+        self.expanded.clear();
+        self.expanded.insert(category.clone());
+        self.just_opened = Some(category);
+    }
+
     /// Drop everything read for the previous game and take up this one's marks.
     pub(crate) fn open_game(&mut self, game_root: &Path)
     {
@@ -438,25 +456,26 @@ fn keep_mark(game_root: &Path, category: &str, item: &str, done: Option<bool>) -
     return Ok(marks);
 }
 
+/// The package fixture's checklist, read the way the panel's worker does.
+#[cfg(test)]
+pub(crate) fn fixture_checklist(marks: &ManualMarks) -> Checklist
+{
+    let save = crate::test_support::repository_root()
+        .join("packages")
+        .join("gta-sa")
+        .join("fixtures")
+        .join("progress_fixture.b");
+    let mut source = SaveSource::default();
+    source.pick(save);
+    let request = source.request(Path::new("X:/no-such-game"));
+    return Checklist::read(&request, marks).expect("the package fixture has a checklist");
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
     use crate::prelude::fs;
-
-    /// The package fixture's checklist, read the way the panel's worker does.
-    fn fixture_checklist(marks: &ManualMarks) -> Checklist
-    {
-        let save = crate::test_support::repository_root()
-            .join("packages")
-            .join("gta-sa")
-            .join("fixtures")
-            .join("progress_fixture.b");
-        let mut source = SaveSource::default();
-        source.pick(save);
-        let request = source.request(Path::new("X:/no-such-game"));
-        return Checklist::read(&request, marks).expect("the package fixture has a checklist");
-    }
 
     #[test]
     fn two_windows_on_one_game_keep_the_marks_of_both()
@@ -475,6 +494,25 @@ mod tests
         one.mark("bridges", "bridge-02", None).expect("kept");
         assert_eq!(ManualMarks::load(&root).expect("they read back").get("bridges", "bridge-02"), None, "a mark can be taken off again");
         fs::remove_dir_all(&root).expect("remove the fixture");
+    }
+
+    #[test]
+    fn a_category_that_is_asked_for_is_listed_whole_and_alone()
+    {
+        let mut panel = CompletionPanelState {
+            search: "barn".to_string(),
+            region: Some("Las Venturas".to_string()),
+            counted_only: true,
+            filter: ChecklistFilter::Done,
+            grouping: ChecklistGrouping::Nearest,
+            ..CompletionPanelState::default()
+        };
+        panel.expanded.insert("schools".to_string());
+        panel.list_category("tags".to_string());
+        assert_eq!((panel.filter, panel.grouping), (ChecklistFilter::ToDo, ChecklistGrouping::Category));
+        assert!(panel.search.is_empty() && panel.region.is_none() && !panel.counted_only, "nothing else hides a part of it");
+        assert_eq!(panel.expanded.iter().collect::<Vec<_>>(), ["tags"]);
+        assert_eq!(panel.just_opened.as_deref(), Some("tags"), "the list brings it into view");
     }
 
     #[test]

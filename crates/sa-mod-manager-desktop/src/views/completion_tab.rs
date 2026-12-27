@@ -717,7 +717,8 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
     return GroupSign::Kinds(kinds.collect());
 }
 
-fn look_of<'c>(checklist: &'c Checklist, category: usize, id: &str) -> CategoryLook<'c>
+/// What the category at `category` in the checklist looks like.
+pub(super) fn look_of<'c>(checklist: &'c Checklist, category: usize, id: &str) -> CategoryLook<'c>
 {
     return CategoryLook::new(category, checklist.symbols.get(id).map(String::as_str));
 }

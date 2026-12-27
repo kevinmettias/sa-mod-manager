@@ -61,6 +61,8 @@ pub(super) use self::save_editor::{
     SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits, WaitingSave,
 };
 pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
+#[cfg(test)]
+pub(super) use self::completion_panel::fixture_checklist;
 pub(super) use self::save_marks::{Wish, WrittenMarks};
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::SincePanelState;
