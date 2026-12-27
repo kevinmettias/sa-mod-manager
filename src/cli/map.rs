@@ -520,6 +520,19 @@ fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<()
         Some([x, y]) => println!("world: {x:.3}, {y:.3}{}", in_area(marker.area.as_deref())),
         None => println!("world: (position unavailable)"),
     }
+    for other in &marker.others
+    {
+        let [x, y] = other.world;
+        println!("or at: {x:.3}, {y:.3}{}", in_area(other.area.as_deref()));
+    }
+    if let Some([x, y]) = marker.end
+    {
+        println!("ends at: {x:.3}, {y:.3}");
+    }
+    if !marker.characters.is_empty()
+    {
+        println!("can be done by: {}", marker.characters.join(", "));
+    }
     return Ok(());
 }
 
@@ -668,6 +681,9 @@ position = { codec = "demo.positions" }
                 region: Some("Harbour".to_string()),
                 standing: None,
                 person: None,
+                characters: Vec::new(),
+                others: Vec::new(),
+                end: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
             }],

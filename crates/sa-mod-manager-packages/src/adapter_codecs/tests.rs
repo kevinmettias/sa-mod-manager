@@ -28,7 +28,7 @@ fn sandbox_fixture(name: &str, wat: &str) -> PathBuf
 
 fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
 {
-    return worlds.iter().map(|world| MarkerPosition { id: None, world: *world }).collect();
+    return worlds.iter().map(|world| MarkerPosition { id: None, world: *world, end: None }).collect();
 }
 
 /// The declaration of a package that answers every operation with one module.

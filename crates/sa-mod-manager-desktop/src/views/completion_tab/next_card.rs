@@ -24,6 +24,7 @@ pub(super) struct Narrowed<'a>
 {
     pub(super) counted_only: bool,
     pub(super) region: Option<&'a str>,
+    pub(super) character: Option<&'a str>,
 }
 
 /// The nearest item of one kind.
@@ -80,6 +81,7 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Vec<Li
         filter: ChecklistFilter::Now.where_told(checklist.report.story.is_some()),
         counted_only: narrowed.counted_only,
         region: narrowed.region,
+        character: narrowed.character,
         search: "",
     };
     return listed_groups(checklist, &request).pop().map(|group| return group.items);

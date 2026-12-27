@@ -6,7 +6,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping}
 use super::super::chips::{Chip, NamePicker, choice};
 use super::super::icons::{Icon, icon_button};
 use super::super::super::theme::colors;
-use super::listing::{FilterCounts, grouping_to_show};
+use super::listing::{FilterCounts, character_figures, grouping_to_show};
 use crate::capabilities::world_map::regions::Tally;
 use std::collections::BTreeSet;
 
@@ -20,6 +20,7 @@ const SEARCH_MARGINS: f32 = 76.0;
 
 /// What the picker of the region and the icons beside the search take.
 const REGION_WIDTH: f32 = 170.0;
+const CHARACTER_WIDTH: f32 = 150.0;
 const ICONS_WIDTH: f32 = 120.0;
 
 /// What was clicked beside the filters.
@@ -39,6 +40,7 @@ pub(super) struct ViewSettings<'a>
     pub(super) grouping: &'a mut ChecklistGrouping,
     pub(super) counted_only: &'a mut bool,
     pub(super) region: &'a mut Option<String>,
+    pub(super) character: &'a mut Option<String>,
 }
 
 /// What the controls have to know besides their own settings.
@@ -56,13 +58,16 @@ pub(super) struct Offered<'a>
     /// The cities and counties of the game with what is done there; none where
     /// there is nothing to tell apart.
     pub(super) regions: Vec<(&'a str, Tally)>,
+    /// Whom the player can be, with what each of them has done of all they can do;
+    /// none where everyone can do everything.
+    pub(super) characters: Vec<(&'a str, Tally)>,
     /// The regions are larger than the districts, and not those by another name.
     pub(super) has_wide_regions: bool,
 }
 
 impl<'a> Offered<'a>
 {
-    pub(super) fn by(checklist: &Checklist, regions: Vec<(&'a str, Tally)>, is_placing: bool) -> Self
+    pub(super) fn by(checklist: &'a Checklist, regions: Vec<(&'a str, Tally)>, is_placing: bool) -> Self
     {
         return Self {
             has_places: !checklist.places.is_empty(),
@@ -73,6 +78,7 @@ impl<'a> Offered<'a>
             has_people: checklist.report.story.as_ref().is_some_and(|story| return !story.people().is_empty()),
             has_wide_regions: are_wide(checklist, regions.len()),
             regions: if regions.len() > 1 { regions } else { Vec::new() },
+            characters: character_figures(checklist),
         };
     }
 
@@ -104,13 +110,20 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
 {
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
-    let ViewSettings { search, filter, grouping, counted_only, region } = view;
+    let ViewSettings { search, filter, grouping, counted_only, region, character } = view;
     ui.horizontal(|ui| {
-        search_field(ui, search, if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH });
+        let region_width = if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH };
+        let character_width = if offered.characters.is_empty() { 0.0 } else { CHARACTER_WIDTH };
+        search_field(ui, search, region_width + character_width);
         if !offered.regions.is_empty()
         {
             let picker = NamePicker { id: "completion_region", width: REGION_WIDTH - 20.0, any: "Everywhere", before: "" };
             picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
+        }
+        if !offered.characters.is_empty()
+        {
+            let picker = NamePicker { id: "completion_character", width: CHARACTER_WIDTH - 20.0, any: "Any character", before: "" };
+            picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let offers = [

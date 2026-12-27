@@ -8,7 +8,7 @@ use super::sections::{When, when_of};
 use super::story_card;
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, ItemStanding, NeededPart, PartStanding};
 use crate::capabilities::world_map::MarkerState;
-use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, region_name};
+use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, region_name, tallies};
 
 /// How many items the list of the nearest ones shows.
 const NEAREST_DRAWN: usize = 200;
@@ -42,6 +42,8 @@ pub(super) struct ListedItem
     pub(super) standing: Option<ItemStanding>,
     /// Who gives it.
     pub(super) person: Option<String>,
+    /// Who of the characters can do it, when not all of them can.
+    pub(super) characters: Vec<String>,
 }
 
 impl ListedItem
@@ -202,6 +204,8 @@ pub(super) struct ListingRequest<'a>
     pub(super) counted_only: bool,
     /// Only what lies in this city or county.
     pub(super) region: Option<&'a str>,
+    /// Only what this one of the characters can do.
+    pub(super) character: Option<&'a str>,
     /// In lower case and without spaces around it.
     pub(super) search: &'a str,
 }
@@ -214,7 +218,8 @@ impl ListingRequest<'_>
         let is_there = self.region.is_none_or(|wanted| {
             return item.place.is_some_and(|place| return region_name(place.region.as_deref()) == wanted);
         });
-        return is_there && (!self.counted_only || item.is_needed == Some(true));
+        let can_do = |wanted: &str| return item.characters.is_empty() || item.characters.contains(&wanted);
+        return is_there && self.character.is_none_or(can_do) && (!self.counted_only || item.is_needed == Some(true));
     }
 }
 
@@ -265,6 +270,8 @@ struct Seen<'a>
     /// The place of the part of the story in which it opens, among all parts.
     part: Option<usize>,
     person: Option<&'a str>,
+    /// Who of the characters can do it, when not all of them can.
+    characters: Vec<&'a str>,
 }
 
 impl Seen<'_>
@@ -282,6 +289,7 @@ impl Seen<'_>
             hint,
             standing: self.standing.cloned(),
             person: self.person.map(str::to_string),
+            characters: self.characters.iter().map(|name| return (*name).to_string()).collect(),
         };
     }
 }
@@ -336,7 +344,7 @@ impl FilterCounts
     fn count(seen: &[Seen<'_>], search: &str) -> Self
     {
         let request = |filter: ChecklistFilter| {
-            return ListingRequest { grouping: ChecklistGrouping::Category, filter, counted_only: false, region: None, search };
+            return ListingRequest { grouping: ChecklistGrouping::Category, filter, counted_only: false, region: None, character: None, search };
         };
         let found: Vec<&Seen<'_>> = seen.iter().filter(|item| return request(ChecklistFilter::All).finds(item)).collect();
         let count = |filter: ChecklistFilter| {
@@ -436,6 +444,23 @@ pub(super) fn region_figures(checklist: &Checklist, counted_only: bool) -> Regio
     return RegionFigures { tallies, open, waiting, placeless };
 }
 
+/// What each of the characters has done of all they can do; nothing where everyone
+/// can do everything.
+pub(super) fn character_figures(checklist: &Checklist) -> Vec<(&str, Tally)>
+{
+    let Some(story) = &checklist.report.story else
+    {
+        return Vec::new();
+    };
+    let seen = every_item(checklist);
+    let done_by = |name: &str| {
+        let theirs = seen.iter().filter(|item| return item.characters.is_empty() || item.characters.contains(&name));
+        let tallies = tallies(&checklist.report, theirs.map(|item| return (item.category_id, item.state)));
+        return tallies.into_values().fold(Tally::default(), Tally::and);
+    };
+    return story.characters().iter().map(|name| return (name.as_str(), done_by(name))).collect();
+}
+
 pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>) -> Vec<ItemGroup>
 {
     let mut seen = every_item(checklist);
@@ -495,6 +520,7 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
                 standing: story.and_then(|story| return story.of(&category.id, &item.id)),
                 part: story.and_then(|story| return story.opens_in(&category.id, &item.id)),
                 person: story.and_then(|story| return story.giver_of(&category.id, &item.id)),
+                characters: story.map(|story| return story.who_can(&category.id, &item.id)).unwrap_or_default(),
             });
         }
     }
@@ -512,7 +538,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
         .zip(&checklist.report.categories)
         .enumerate()
         .filter_map(|(index, (definition, category))| {
-            if request.region.is_some()
+            if request.region.is_some() || request.character.is_some()
             {
                 return part_of_category(index, category, request, seen);
             }
@@ -836,12 +862,13 @@ mod tests
             standing: None,
             part: None,
             person: None,
+            characters: Vec::new(),
         };
     }
 
     fn request(grouping: ChecklistGrouping, search: &str) -> ListingRequest<'_>
     {
-        return ListingRequest { grouping, filter: ChecklistFilter::ToDo, counted_only: false, region: None, search };
+        return ListingRequest { grouping, filter: ChecklistFilter::ToDo, counted_only: false, region: None, character: None, search };
     }
 
     #[test]

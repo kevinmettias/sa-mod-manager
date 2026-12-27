@@ -10,6 +10,7 @@ use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_i
 use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named_place_hint};
 use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
+use super::landings::draw_landings;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
@@ -145,6 +146,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         draw_route(&painter, map, route, placed);
     }
     let player = players.draw(&painter, pointer.filter(|_| return held.is_none()));
+    let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
+    draw_landings(&painter, panel, map, placed, asked, marks.radius());
     marks.draw(&painter, panel, map, hovered);
     players.draw_names(&painter);
     draw_pointed(&painter, panel, map, placed, marks.radius());

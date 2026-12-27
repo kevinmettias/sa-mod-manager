@@ -169,6 +169,7 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
         {
             region_choice(ui, panel, map, PICKER_WIDTH);
             person_choice(ui, panel, map, PICKER_WIDTH);
+            character_choice(ui, panel, map, PICKER_WIDTH);
         }
     });
     if !is_one_line
@@ -178,6 +179,11 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
             region_choice(ui, panel, map, width);
             person_choice(ui, panel, map, width);
         });
+        if !map.model.characters().is_empty()
+        {
+            let width = ui.available_width();
+            character_choice(ui, panel, map, width);
+        }
     }
 }
 
@@ -222,6 +228,23 @@ fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, w
     {
         panel.fit_wanted = panel.person.is_some();
     }
+}
+
+/// Whom the player is: what only another one can do is left out.
+fn character_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, width: f32)
+{
+    let characters = map.model.characters();
+    if characters.is_empty()
+    {
+        panel.character = None;
+        return;
+    }
+    let done_by = |name: &String| {
+        return map.model.tally(map.model.markers.iter().filter(|marker| return marker.can_be_done_by(name)));
+    };
+    let characters: Vec<(&str, Tally)> = characters.iter().map(|name| return (name.as_str(), done_by(name))).collect();
+    let picker = NamePicker { id: "map_character", width, any: "Any character", before: "" };
+    picker.show(ui, &mut panel.character, &characters).on_hover_text("Only what this character can do, with what anyone can do");
 }
 
 /// Going to where the player saved, and planning a route from there.

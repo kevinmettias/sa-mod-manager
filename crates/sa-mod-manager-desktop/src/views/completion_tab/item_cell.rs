@@ -182,6 +182,12 @@ impl ItemCell<'_>
         let is_done = self.item.state == MarkerState::Done;
         let mut pieces = vec![Piece::new(&self.item.name, &font, if is_done { colors.muted } else { colors.text })];
         pieces.extend(self.item.person.as_ref().map(|person| return Piece::new(person, &quiet, colors.muted)));
+        // Who has to be played, unless the one who gives it says that already.
+        let players = self.item.characters.join(", ");
+        if !players.is_empty() && self.item.person.as_ref() != Some(&players)
+        {
+            pieces.push(Piece::new(&players, &quiet, colors.muted));
+        }
         // Until when it can be done comes first; what does not fit after it is left out.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
             && let (Some(whole), Some(when)) = (standing.hint_to_the_end(), standing.hint())
@@ -275,6 +281,7 @@ mod tests
             hint: String::new(),
             standing: None,
             person: None,
+            characters: Vec::new(),
         };
     }
 

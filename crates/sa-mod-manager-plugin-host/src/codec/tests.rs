@@ -29,7 +29,7 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
 {
     let parse = |text: &str| return codec("1.0").marker_positions_in(text);
     let at = |id: Option<&str>, world| {
-        return MarkerPosition { id: id.map(str::to_string), world };
+        return MarkerPosition { id: id.map(str::to_string), world, end: None };
     };
     assert_eq!(
         parse(r#"{"positions":[[1.5,2.5],[3,4]]}"#),
@@ -39,10 +39,15 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
         parse(r#"{"positions":[[1.5,2.5]],"ids":["spot"]}"#),
         Ok(Some(vec![at(Some("spot"), [1.5, 2.5])]))
     );
+    assert_eq!(
+        parse(r#"{"positions":[[1,2],[3,4]],"ends":[[5,6],null]}"#),
+        Ok(Some(vec![MarkerPosition { end: Some([5.0, 6.0]), ..at(None, [1.0, 2.0]) }, at(None, [3.0, 4.0])]))
+    );
     assert_eq!(parse(r#"{"positions":null}"#), Ok(None));
     for (text, reason) in [
         (r#"{"positions":[]}"#, "found no positions"),
         (r#"{"positions":[[1,2]],"ids":[]}"#, "0 ids do not fit 1 positions"),
+        (r#"{"positions":[[1,2]],"ends":[]}"#, "0 ends do not fit 1 positions"),
     ]
     {
         let error = parse(text).expect_err("refused").to_string();

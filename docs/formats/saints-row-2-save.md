@@ -661,6 +661,63 @@ something else agrees:
 Everywhere else that the guide reports a change, the card only says that the reward
 can differ.
 
+## What raises respect and style
+
+`skills.toml` says how the player raises the two levels at 0x9C and 0xAC. The numbers are
+those of the stock tables and shop scripts in `common.vpp_pc` and `patch.vpp_pc`. Of the
+numbers below, Gentlemen of the Row changes only the prices of vehicles and cribs.
+
+**Respect.** One function gives it (`0x9DBA90`): it adds the bonus of the style level
+(`0x9D55E0`), rounds, and stops at 792,000 earned. Races, tags, hits, chop shops, the
+diversions and the end of a mission or an activity call it.
+
+| What | Respect | From |
+|---|---|---|
+| Activity, levels 1 to 6 | 5,000, 6,000, 7,500, 9,000, 11,000, 14,000 | `Props_Award` in the table of each of the 23 activities, all alike |
+| Race, gold, silver, bronze | 2,500, 1,500, 1,000 | `racing_sr2_city.xtbl` |
+| Ride with hostages | 300 to 4,000, by car and number of people | `hostage.xtbl` |
+| Hit | 200 to 1,000 | `hitman_sr2_city.xtbl` |
+| Vehicle for a chop shop, and a full list | 150 to 800, and 1,000 | `sr2_city_chop_diversion.xtbl` |
+| Tag | up to 600 | `Props_Reward` in `tagging_options.xtbl` |
+| Mission | 100 or nothing | `sr2_city_missions.xtbl` |
+
+The 23 activities bring 1,207,500 together, so a save below 792,000 has levels left to play.
+Two saves of the owner at style level 5 (25%) agree with this: between them 5,474 was earned
+for five hits, a chop shop vehicle, two tags and two stunt jumps. The hits and the vehicle
+make 2,950 in the tables and 3,688 with the bonus, the tags 1,500 at most, and the rest is
+left for the jumps, whose respect was not looked up. Whether a finished level brings anything
+when it is played again was not tried.
+
+**Style.** Buying gives it (`0x9E1C40`): the price times the `StyleScale` of its kind in
+`style_categories.xtbl`, rounded. The shops' own scripts call it.
+
+| What | Points for each dollar | From |
+|---|---|---|
+| Vehicle, work on a vehicle, song | 0.1 | table and script. After a discount it is less, says the wiki |
+| Furniture of a crib | 0.05 | table and script |
+| Clothes, jewelry, tattoos | 0.1, *inferred* | the Saints Row wiki alone, so `skills.toml` does not repeat it. The script passes a number of the item itself, which the table of clothes does not have |
+| Weapons | none | the call is switched off in the script |
+| Food, drugs, liquor | none | the table has 0 |
+
+`style_levels.xtbl` has the ten levels, which begin at 100, 250, 500, 1,000, 1,500, 3,000,
+6,000, 12,500, 25,000 and 50,000 points and give 5% more respect each, 50% at the tenth. The
+dearest cars of the stock game cost $60,000 at Foreign Power (`car_dealerships.xtbl`), so
+eight of them and one for $20,000 make 50,000 points. The wiki has the same figures: 5% a
+level, and $500,000 for all ten with just these nine cars. It refuses automated reading, so
+what it says is taken from a web search that quotes it.
+
+**Times** are estimates. Crowd Control has levels of 3 to 4 minutes, FUZZ and Mayhem of 3 to 6,
+Insurance Fraud of 3½ to 6¾ and Snatch of 4 to 10, by the limits in their tables: just under
+five on average. `skills.toml` counts six for a level, with the way there, and one minute for
+buying a car. The other activities have no such limit for a whole level, and the time to earn
+the money for the cars is not counted.
+
+Not among the levels: the steps of the activities and the diversions, which the checklist has
+one by one, and the rank of the homies, which follows from the hoods that are owned.
+
+The checklist has both as `levels`. Marking the respect writes 0x9C only. That is enough,
+because a mission costs nothing from there on, and what there is to spend stays true.
+
 ## Hoods explored
 
 Bit 0 of the hood byte at `+8` is set once the player has been in the hood, and adds one

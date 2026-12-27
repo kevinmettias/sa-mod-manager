@@ -42,6 +42,8 @@ pub struct MarkerPosition
     /// the position's place in the list says which item it is.
     pub id: Option<String>,
     pub world: [f64; 2],
+    /// Where it ends, such as the landing of a jump.
+    pub end: Option<[f64; 2]>,
 }
 
 /// A district of the game world: one polygon. A district in several parts has

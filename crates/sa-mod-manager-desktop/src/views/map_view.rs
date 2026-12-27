@@ -22,6 +22,7 @@ mod hover_card;
 mod item_ring;
 mod keys;
 pub(super) mod land_around;
+mod landings;
 mod lettering;
 mod mark_motion;
 mod marker_card;
@@ -63,6 +64,8 @@ enum MapAction
     Select(usize),
     /// The same for one item of several at a place.
     SelectAlone(usize),
+    /// Let this place stand for what can be begun there, and go to it.
+    BeginAt([f64; 2]),
     Deselect,
     /// Show the boundary of the city or district with this name, or take it away.
     Outline(String),
@@ -239,6 +242,11 @@ impl ManagerWindow
                 {
                     self.map_panel.select_alone(marker);
                 }
+            }
+            MapAction::BeginAt(place) =>
+            {
+                self.map_panel.begin_at(place);
+                self.map_panel.look_at_place(map, place);
             }
             MapAction::Deselect =>
             {

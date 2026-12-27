@@ -23,6 +23,7 @@ use super::route::{Travel, Ways};
 use super::schema::{
     AreaSource, ClosedSpec, ImageSource, LayerSpec, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
 };
+use super::route::distance;
 use super::transform::MapTransform;
 use super::{MapImage, MarkerPosition, NamedArea};
 use std::sync::Arc;
@@ -35,6 +36,17 @@ pub enum MarkerState
     Done,
     Missing,
     Unknown,
+}
+
+/// A place where an item can be begun, and what lies around it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StartPlace
+{
+    pub world: [f64; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
 }
 
 /// One map marker: a progress item plus its world position when known.
@@ -60,6 +72,15 @@ pub struct MapMarker
     /// Who gives it to the player.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub person: Option<String>,
+    /// Who of the characters can do it, when not all of them can.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub characters: Vec<String>,
+    /// Further places where it can be begun just as well as at `world`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<StartPlace>,
+    /// Where it ends, such as the landing of a jump.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<[f64; 2]>,
     /// The checklist of this save leaves the item out: only some installs have
     /// it, and the save has no record of it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -92,12 +113,56 @@ impl MapMarker
         let story = report.story.as_ref();
         self.standing = story.and_then(|story| return story.of(&self.category, &self.item_id)).cloned();
         self.person = story.and_then(|story| return story.giver_of(&self.category, &self.item_id)).map(str::to_string);
+        let who_can = story.map(|story| return story.who_can(&self.category, &self.item_id)).unwrap_or_default();
+        self.characters = who_can.into_iter().map(str::to_string).collect();
     }
 
     /// Whether it is left to do, as far as the save tells.
     pub fn is_open(&self) -> bool
     {
         return !self.is_left_out && (self.state == MarkerState::Missing || self.is_perhaps_missing);
+    }
+
+    /// Every place where it can be begun, the one that stands for it first.
+    pub fn starts(&self) -> impl Iterator<Item = [f64; 2]> + '_
+    {
+        return self.world.into_iter().chain(self.others.iter().map(|other| return other.world));
+    }
+
+    /// Let one of its other places stand for it. Says whether it has that place.
+    pub fn begin_at(&mut self, place: [f64; 2]) -> bool
+    {
+        let is_there = |world: [f64; 2]| return world.map(f64::to_bits) == place.map(f64::to_bits);
+        let (Some(world), Some(other)) = (self.world.as_mut(), self.others.iter_mut().find(|other| return is_there(other.world))) else
+        {
+            return self.world.is_some_and(is_there);
+        };
+        std::mem::swap(world, &mut other.world);
+        std::mem::swap(&mut self.area, &mut other.area);
+        std::mem::swap(&mut self.region, &mut other.region);
+        return true;
+    }
+
+    /// Let the place that is nearest to any of the `players` stand for it.
+    pub fn begin_near(&mut self, players: &[PlayerPlace])
+    {
+        if self.others.is_empty()
+        {
+            return;
+        }
+        let way_to = |place: [f64; 2]| return players.iter().map(|player| return distance(player.world, place)).min_by(f64::total_cmp);
+        let ways = self.starts().filter_map(|place| return Some((place, way_to(place)?)));
+        if let Some((nearest, _)) = ways.min_by(|left, right| return left.1.total_cmp(&right.1))
+        {
+            self.begin_at(nearest);
+        }
+    }
+
+    /// Whether this one of the characters can do it.
+    #[must_use]
+    pub fn can_be_done_by(&self, character: &str) -> bool
+    {
+        return self.characters.is_empty() || self.characters.iter().any(|name| return name == character);
     }
 
     /// Whether it lies in the region of this name. What has no place lies in none,
@@ -239,6 +304,31 @@ impl WorldMapModel
         let people = self.progress.story.iter().flat_map(|story| return story.people());
         let has_marker = |name: &&str| return self.markers.iter().any(|marker| return marker.person.as_deref() == Some(*name));
         return people.map(String::as_str).filter(has_marker).collect();
+    }
+
+    /// Let `place` stand for everything that can be begun there.
+    pub fn begin_at(&mut self, place: [f64; 2])
+    {
+        for marker in &mut self.markers
+        {
+            marker.begin_at(place);
+        }
+    }
+
+    /// Let the place nearest to where the player saved stand for what can be begun
+    /// at several.
+    pub fn begin_near_the_players(&mut self)
+    {
+        for marker in &mut self.markers
+        {
+            marker.begin_near(&self.players);
+        }
+    }
+
+    /// Everyone the player can be, where the package says what only some of them can do.
+    pub fn characters(&self) -> &[String]
+    {
+        return self.progress.story.as_ref().map(|story| return story.characters()).unwrap_or_default();
     }
 
     /// What is done in each region, of all that has a place and is listed.
@@ -403,6 +493,7 @@ pub fn load_world_map_model(
         image_source_identity,
     };
     model.read_overlays(&progress, &report, &annotated);
+    model.begin_near_the_players();
     return Ok(Some(model));
 }
 
@@ -525,17 +616,25 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         }
         for (index, item) in definition.items.iter().enumerate()
         {
+            let place = places.places.get(index).and_then(Option::as_ref);
             let mut marker = MapMarker {
                 package: context.package_id.to_string(),
                 category: layer.category.clone(),
                 item_id: item.id.clone(),
                 item_name: item.name.clone(),
                 state: MarkerState::Unknown,
-                world: places.worlds.get(index).copied().flatten(),
+                world: place.map(|place| return place.world),
                 area: None,
                 region: None,
                 standing: None,
                 person: None,
+                characters: Vec::new(),
+                others: place
+                    .iter()
+                    .flat_map(|place| return &place.others)
+                    .map(|world| return StartPlace { world: *world, area: None, region: None })
+                    .collect(),
+                end: place.and_then(|place| return place.end),
                 is_left_out: false,
                 is_perhaps_missing: false,
             };
@@ -614,8 +713,12 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
     });
     for marker in &mut markers
     {
-        marker.area = marker.world.and_then(|world| return districts.name_at(world)).map(str::to_string);
-        marker.region = marker.world.and_then(|world| return districts.region_at(world)).map(str::to_string);
+        let around = |world: [f64; 2]| return (districts.name_at(world).map(str::to_string), districts.region_at(world).map(str::to_string));
+        (marker.area, marker.region) = marker.world.map(around).unwrap_or_default();
+        for other in &mut marker.others
+        {
+            (other.area, other.region) = around(other.world);
+        }
     }
     let mut doors = BTreeMap::new();
     for door in context.layout.players.iter().filter_map(|player| return player.inside.as_ref())

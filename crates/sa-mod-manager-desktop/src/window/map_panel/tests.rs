@@ -36,6 +36,9 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         region: None,
         standing: None,
         person: None,
+        characters: Vec::new(),
+        others: Vec::new(),
+        end: None,
         is_left_out: false,
         is_perhaps_missing: false,
     };

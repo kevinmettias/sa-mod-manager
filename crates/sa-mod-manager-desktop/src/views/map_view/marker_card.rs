@@ -11,6 +11,7 @@ use super::markers::look_of;
 use super::place::Place;
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
+use super::super::compact_text::distance_in_words;
 use super::super::fact_table::{fact_table, row, value};
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::{progress_bar, share_of};
@@ -19,6 +20,7 @@ use super::super::super::theme::{self, colors};
 use super::super::super::window::{MarkerKey, ShownMap};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 use crate::capabilities::world_map::pins::Hiding;
+use crate::capabilities::world_map::route::distance;
 
 pub(super) const CARD_WIDTH: f32 = 340.0;
 pub(super) const CARD_MARGIN: f32 = 12.0;
@@ -99,6 +101,37 @@ pub(super) fn card_head(ui: &mut egui::Ui, tile: impl FnOnce(&mut egui::Ui), nam
     return is_closed;
 }
 
+/// So many of the other places are named, the nearest first.
+const STARTS_NAMED: usize = 4;
+
+/// The other places where it can be begun just as well, each to go to.
+fn other_starts(ui: &mut egui::Ui, marker: &MapMarker) -> Option<MapAction>
+{
+    if marker.others.is_empty()
+    {
+        return None;
+    }
+    let mut action = None;
+    row(ui, "Or at", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for other in marker.others.iter().take(STARTS_NAMED)
+            {
+                let [x, y] = other.world;
+                let name = other.area.clone().unwrap_or_else(|| return format!("{x:.0}, {y:.0}"));
+                if ui.link(name).on_hover_text("Begin there instead, and go to that place").clicked()
+                {
+                    action = Some(MapAction::BeginAt(other.world));
+                }
+            }
+            if let Some(more) = marker.others.len().checked_sub(STARTS_NAMED).filter(|more| return *more > 0)
+            {
+                ui.label(theme::muted(ui, format!("and {more} more")));
+            }
+        });
+    });
+    return action;
+}
+
 fn card_rows(
     ui: &mut egui::Ui,
     canvas: egui::Rect,
@@ -170,6 +203,18 @@ fn card_rows(
         }),
         (Some([x, y]), None) => row(ui, "Position", |ui| value(ui, &format!("{x:.0}, {y:.0}"), quiet)),
         (None, _) => row(ui, "Position", |ui| value(ui, "The game's files give none.", quiet)),
+    }
+    action = other_starts(ui, marker).or(action.take());
+    if let Some((start, end)) = marker.world.zip(marker.end)
+    {
+        let length = distance_in_words(distance(start, end), map.model.layout.routes.is_in_metres);
+        let length = length.map(|length| return format!("{length} from there, ")).unwrap_or_default();
+        let [x, y] = end;
+        row(ui, "Ends", |ui| value(ui, &format!("{length}at ({x:.0}, {y:.0})"), quiet));
+    }
+    if !marker.characters.is_empty()
+    {
+        row(ui, "Playable by", |ui| value(ui, &marker.characters.join(", "), colors(ui).text));
     }
     // What is told ends here, and what can be done with it begins.
     ui.add_space(6.0);

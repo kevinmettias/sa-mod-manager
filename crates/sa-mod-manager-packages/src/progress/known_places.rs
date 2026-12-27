@@ -37,9 +37,10 @@ impl PlacedItems
                 .items
                 .iter()
                 .map(|item| {
-                    let marker = by_item.get(&(category.id.as_str(), item.id.as_str()))?;
+                    let mut marker = (*by_item.get(&(category.id.as_str(), item.id.as_str()))?).clone();
+                    marker.begin_near(&players);
                     let distance = marker.world.and_then(|world| return distance_to_nearest(&players, world));
-                    return Some(KnownPlace { area: marker.area.clone(), region: marker.region.clone(), distance });
+                    return Some(KnownPlace { area: marker.area, region: marker.region, distance });
                 })
                 .collect();
         };

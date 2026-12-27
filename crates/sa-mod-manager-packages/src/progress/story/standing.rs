@@ -2,7 +2,7 @@
 //! comes later, and what is missed.
 
 use crate::prelude::*;
-use super::{EventStates, Facts, People, Story, StoryPart, item_key};
+use super::{Characters, EventStates, Facts, People, Story, StoryPart, item_key};
 use super::reading::{CountedCategory, KnownItem, StoryReading};
 use super::super::prices::{Price, ShoppingList};
 use super::super::report::CategoryProgress;
@@ -202,6 +202,7 @@ pub struct StoryStanding
     items: BTreeMap<String, ItemStanding>,
     opens_in: BTreeMap<String, usize>,
     people: People,
+    characters: Characters,
 }
 
 /// As the commands print it: the parts, what ends next, and every open item.
@@ -298,7 +299,7 @@ impl StoryStanding
             .map(|(key, item)| return StoryItem::new(key, item.name, item.category))
             .collect();
         let next_mission = if parts.iter().any(|part| return part.state == PartState::Current) { None } else { next_mission(story, &standings) };
-        return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone() };
+        return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone(), characters: story.characters.clone() };
     }
 
     /// Tell at each item which skill is still too low for it.
@@ -352,6 +353,19 @@ impl StoryStanding
     pub fn people(&self) -> &[String]
     {
         return &self.people.names;
+    }
+
+    /// The characters who can do an item, when not all of them can; else none.
+    pub fn who_can(&self, category: &str, item: &str) -> Vec<&str>
+    {
+        let places = self.characters.who_can.get(&item_key(category, item)).map_or(&[][..], Vec::as_slice);
+        return places.iter().filter_map(|place| return self.characters.names.get(*place)).map(String::as_str).collect();
+    }
+
+    /// Everyone the player can be, in the order in which the package names them.
+    pub fn characters(&self) -> &[String]
+    {
+        return &self.characters.names;
     }
 
     /// When an item can be done; nothing when it is done already.

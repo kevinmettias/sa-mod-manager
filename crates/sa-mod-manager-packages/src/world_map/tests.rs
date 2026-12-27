@@ -7,7 +7,7 @@ use super::model::{
     MapMarker, MarkerState, apply_user_calibration, codecs_of_package, outside_picture, package_has_category,
 };
 use crate::progress::common_name;
-use crate::world_map::places::place_items;
+use crate::world_map::places::{ItemPlaces, place_items};
 use super::schema::{CalibrationPoint, parse_world_map};
 use super::transform::MapTransform;
 use super::watcher::SaveWatcher;
@@ -656,7 +656,13 @@ position = { codec = "demo.positions" }
 
 fn position(id: Option<&str>, world: [f64; 2]) -> MarkerPosition
 {
-    return MarkerPosition { id: id.map(str::to_string), world };
+    return MarkerPosition { id: id.map(str::to_string), world, end: None };
+}
+
+/// The place shown for each item.
+fn shown(places: &ItemPlaces) -> Vec<Option<[f64; 2]>>
+{
+    return places.places.iter().map(|place| return place.as_ref().map(|place| return place.world)).collect();
 }
 
 #[test]
@@ -668,19 +674,19 @@ fn world_map_places_items_by_name_or_by_order_and_says_what_is_left()
         position(Some("spot-a"), [1.0, 1.0]),
     ];
     let places = place_items(&["spot-a", "spot-c"], &["Spot A", "Spot C"], &named, false);
-    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([3.0, 3.0])]);
+    assert_eq!(shown(&places), vec![Some([1.0, 1.0]), Some([3.0, 3.0])]);
     assert_eq!(places.gap, None);
     let places = place_items(&["spot-a", "spot-b", "spot-c"], &["Spot A", "Spot B", "Spot C"], &named, false);
-    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), None, Some([3.0, 3.0])]);
+    assert_eq!(shown(&places), vec![Some([1.0, 1.0]), None, Some([3.0, 3.0])]);
     let gap = places.gap.expect("spot-b has no place");
     assert!(gap.contains("1 of 3") && gap.contains("Spot B"), "{gap}");
 
     let ordered = [position(None, [1.0, 1.0]), position(None, [2.0, 2.0])];
     let places = place_items(&["first", "second"], &["First", "Second"], &ordered, false);
-    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([2.0, 2.0])]);
+    assert_eq!(shown(&places), vec![Some([1.0, 1.0]), Some([2.0, 2.0])]);
     assert_eq!(places.gap, None);
     let places = place_items(&["first", "second", "third"], &["First", "Second", "Third"], &ordered, false);
-    assert!(places.worlds.is_empty(), "order says nothing when the counts differ");
+    assert!(places.places.is_empty(), "order says nothing when the counts differ");
     let gap = places.gap.expect("the counts differ");
     assert!(gap.contains("2 positions for 3"), "{gap}");
 }
@@ -691,11 +697,23 @@ fn a_shared_place_holds_the_numbered_items_of_its_id()
     let shops = [position(Some("chop01"), [1.0, 1.0]), position(Some("chop02"), [2.0, 2.0])];
     let ids = ["chop01-1", "chop01-10", "chop02-1", "chop02-boat", "chop03-1", "chop01"];
     let places = place_items(&ids, &ids, &shops, true);
-    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([1.0, 1.0]), Some([2.0, 2.0]), None, None, Some([1.0, 1.0])]);
+    assert_eq!(shown(&places), vec![Some([1.0, 1.0]), Some([1.0, 1.0]), Some([2.0, 2.0]), None, None, Some([1.0, 1.0])]);
     let gap = places.gap.expect("two have no place");
     assert!(gap.contains("2 of 6") && gap.contains("chop02-boat"), "{gap}");
     let places = place_items(&ids, &ids, &shops, false);
-    assert_eq!(places.worlds.iter().flatten().count(), 1, "only a shared layer reads ids this way");
+    assert_eq!(places.places.iter().flatten().count(), 1, "only a shared layer reads ids this way");
+}
+
+#[test]
+fn an_item_can_begin_at_several_places_and_end_at_another()
+{
+    let jump = MarkerPosition { end: Some([9.0, 9.0]), ..position(Some("jump"), [1.0, 1.0]) };
+    let stands = [[2.0, 2.0], [3.0, 3.0], [4.0, 4.0]].map(|world| return position(Some("taxi"), world));
+    let positions: Vec<MarkerPosition> = std::iter::once(jump).chain(stands).collect();
+    let places = place_items(&["jump", "taxi-1", "taxi-2"], &["Jump", "Taxi 1", "Taxi 2"], &positions, true);
+    assert_eq!(shown(&places), [Some([1.0, 1.0]), Some([2.0, 2.0]), Some([2.0, 2.0])], "the first is the one shown");
+    let more: Vec<(usize, Option<[f64; 2]>)> = places.places.iter().flatten().map(|place| return (place.others.len(), place.end)).collect();
+    assert_eq!(more, [(0, Some([9.0, 9.0])), (2, None), (2, None)]);
 }
 
 #[test]
@@ -937,6 +955,9 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
             region: None,
             standing: None,
             person: None,
+            characters: Vec::new(),
+            others: Vec::new(),
+            end: None,
             is_left_out: false,
             is_perhaps_missing: false,
         };
@@ -955,7 +976,7 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
          inside = { field = \"homes[2]\", position = { codec = \"demo.doors\" } }",
     )
     .expect("the door parses");
-    let door = |world: [f64; 2]| return MarkerPosition { id: None, world };
+    let door = |world: [f64; 2]| return MarkerPosition { id: None, world, end: None };
     landmarks.doors.insert("demo.doors".to_string(), vec![door([7.0, 7.0]), door([8.0, 9.0])]);
     assert_eq!(shown(&indoors.players, &landmarks), [[8.0, 9.0]]);
 }
@@ -976,6 +997,9 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             region: None,
             standing: None,
             person: None,
+            characters: Vec::new(),
+            others: Vec::new(),
+            end: None,
             is_left_out: false,
             is_perhaps_missing: false,
         };

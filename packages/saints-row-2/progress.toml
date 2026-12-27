@@ -944,3 +944,15 @@ item = [
     { id = "zombie", name = "Zombie Uprising", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBA23BB92 }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
     { id = "demoderby_sp", name = "Special demolition derby", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xA0E334CE }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
 ]
+
+# What the player raises on purpose: all the respect that was earned, and the points of
+# the style level. The game's percentage leaves both out. `skills.toml` says how to raise
+# them, and how long it takes. Marking the respect leaves what there is to spend: from
+# 792,000 earned on, a mission costs nothing.
+[[category]]
+id = "levels"
+name = "Respect and style"
+item = [
+    { id = "respect", name = "Full respect", state = { field = "player.respect_earned", at_least = 792000 }, mark = { done = 792000, undone = 791999 } },
+    { id = "style", name = "Highest style level", state = { field = "player.style_points", at_least = 50000 }, mark = { done = 50000, undone = 49999 } },
+]

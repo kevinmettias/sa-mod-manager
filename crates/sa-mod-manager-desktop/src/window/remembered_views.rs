@@ -62,6 +62,11 @@ pub(crate) struct GameView
     map_region: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     listed_region: Option<String>,
+    /// The one of the characters whose things the map shows, and the checklist.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    map_character: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    listed_character: Option<String>,
     /// The zoom and the middle of the map, unless all of it was shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     looked_at: Option<(f32, [f32; 2])>,
@@ -239,6 +244,8 @@ impl ManagerWindow
             order: if map.order == StopOrder::default() { String::new() } else { map.order.id().to_string() },
             map_region: map.region.clone(),
             listed_region: self.completion.region.clone(),
+            map_character: map.character.clone(),
+            listed_character: self.completion.character.clone(),
             looked_at: (!map.is_home()).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
@@ -266,6 +273,8 @@ impl ManagerWindow
         self.map_panel.order = StopOrder::from_id(&view.order).unwrap_or_default();
         self.map_panel.region = view.map_region;
         self.completion.region = view.listed_region;
+        self.map_panel.character = view.map_character;
+        self.completion.character = view.listed_character;
         self.map_panel.forget_view();
         if let Some((zoom, [x, y])) = view.looked_at
         {

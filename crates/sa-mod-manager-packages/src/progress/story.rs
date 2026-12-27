@@ -32,6 +32,18 @@ pub struct Story
     /// The part in which each item opens, by its key.
     opens_in: BTreeMap<String, usize>,
     people: People,
+    characters: Characters,
+}
+
+/// Whom the player can be, and which items only some of them can do.
+#[derive(Clone, Debug, Default)]
+struct Characters
+{
+    /// In the order in which the package names them.
+    names: Vec<String>,
+    /// The places among the names of those who can do an item, by its key. An item
+    /// that everyone can do is not here.
+    who_can: BTreeMap<String, Vec<usize>>,
 }
 
 /// Who gives the player which items.

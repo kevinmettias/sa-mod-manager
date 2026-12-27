@@ -4,10 +4,29 @@
 use crate::prelude::*;
 use super::MarkerPosition;
 
-/// The world position of every item of one category, in checklist order.
+/// Where one item is.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ItemPlace
+{
+    pub(super) world: [f64; 2],
+    /// Further places where it can be begun just as well.
+    pub(super) others: Vec<[f64; 2]>,
+    /// Where it ends, such as the landing of a jump.
+    pub(super) end: Option<[f64; 2]>,
+}
+
+impl ItemPlace
+{
+    fn at(position: &MarkerPosition) -> Self
+    {
+        return Self { world: position.world, others: Vec::new(), end: position.end };
+    }
+}
+
+/// The place of every item of one category, in checklist order.
 pub(super) struct ItemPlaces
 {
-    pub(super) worlds: Vec<Option<[f64; 2]>>,
+    pub(super) places: Vec<Option<ItemPlace>>,
     /// Why items have no position, when some have none.
     pub(super) gap: Option<String>,
 }
@@ -17,7 +36,7 @@ impl ItemPlaces
     pub(super) fn unknown(reason: String) -> Self
     {
         return Self {
-            worlds: Vec::new(),
+            places: Vec::new(),
             gap: Some(reason),
         };
     }
@@ -29,15 +48,23 @@ const NAMED_GAPS: usize = 3;
 /// Join positions to checklist items: by id when the positions name the items,
 /// otherwise by order. Order says nothing when the counts differ, so then no
 /// item is placed. In a shared layer a position also stands for every item
-/// whose id is its own, a dash and a number: the levels of one activity. `names`
-/// are those of the items, for what is told about them.
+/// whose id is its own, a dash and a number: the levels of one activity. An id
+/// that comes again has further places for the same item. `names` are those of the
+/// items, for what is told about them.
 pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosition], is_shared: bool) -> ItemPlaces
 {
-    let by_id: Option<BTreeMap<&str, [f64; 2]>> = positions
-        .iter()
-        .map(|position| Some((position.id.as_deref()?, position.world)))
-        .collect();
-    let Some(by_id) = by_id else
+    let mut by_id: BTreeMap<&str, ItemPlace> = BTreeMap::new();
+    for position in positions
+    {
+        if let Some(id) = position.id.as_deref()
+        {
+            by_id
+                .entry(id)
+                .and_modify(|place| place.others.push(position.world))
+                .or_insert_with(|| return ItemPlace::at(position));
+        }
+    }
+    if positions.iter().any(|position| return position.id.is_none())
     {
         if positions.len() != ids.len()
         {
@@ -48,25 +75,25 @@ pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosit
             ));
         }
         return ItemPlaces {
-            worlds: positions.iter().map(|position| Some(position.world)).collect(),
+            places: positions.iter().map(|position| return Some(ItemPlace::at(position))).collect(),
             gap: None,
         };
-    };
-    let worlds: Vec<Option<[f64; 2]>> = ids
+    }
+    let places: Vec<Option<ItemPlace>> = ids
         .iter()
         .map(|id| {
             let shared = shared_id(id).filter(|_| return is_shared);
-            return by_id.get(id).or_else(|| return by_id.get(shared?)).copied();
+            return by_id.get(id).or_else(|| return by_id.get(shared?)).cloned();
         })
         .collect();
     let without: Vec<&str> =
-        names.iter().zip(&worlds).filter(|(_, world)| return world.is_none()).map(|(name, _)| return *name).collect();
+        names.iter().zip(&places).filter(|(_, place)| return place.is_none()).map(|(name, _)| return *name).collect();
     if without.is_empty()
     {
-        return ItemPlaces { worlds, gap: None };
+        return ItemPlaces { places, gap: None };
     }
     return ItemPlaces {
-        worlds,
+        places,
         gap: Some(format!(
             "there is no position for {} of {} items ({})",
             without.len(),

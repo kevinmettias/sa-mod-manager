@@ -172,6 +172,7 @@ mod tests
                 return ItemStanding { availability, facts: Facts::default(), name: name.to_string(), category: "Races".to_string() };
             }),
             person: None,
+            characters: Vec::new(),
         };
     }
 

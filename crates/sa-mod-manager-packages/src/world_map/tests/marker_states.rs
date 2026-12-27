@@ -2,7 +2,7 @@
 
 use crate::progress::{Availability, Facts, ItemStanding, LowSkill, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
-use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, WorldMapModel, player_places};
+use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, StartPlace, WorldMapModel, player_places};
 use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
@@ -86,6 +86,9 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
                 region: None,
                 standing: None,
                 person: None,
+                characters: Vec::new(),
+                others: Vec::new(),
+                end: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
             };
@@ -286,4 +289,27 @@ fn an_area_is_closed_until_the_save_has_done_what_opens_it()
     let closed: Vec<String> = closed_in(&areas, &progress, &report).iter().map(|area| return area.name.clone()).collect();
     // What stays closed for good comes last and so is drawn on top.
     assert_eq!(closed, ["unknown", "closed by now", "shut", "guarded"]);
+}
+
+#[test]
+fn what_can_be_begun_at_several_places_stands_at_the_one_nearest_to_the_player()
+{
+    let (_, progress, report) = read(&[0, 0, 0, 0]);
+    let placed = markers(&progress, &report);
+    let mut model = model(report, placed);
+    let first = model.markers.first_mut().expect("there is a marker");
+    first.area = Some("Harbour".to_string());
+    first.others = vec![StartPlace { world: [50.0, 0.0], area: Some("Airport".to_string()), region: None }];
+    let player = |world: [f64; 2]| return PlayerPlace { name: None, world, area: None, is_start: false, is_played: true };
+    model.begin_near_the_players();
+    assert_eq!(model.markers[0].world, Some([0.0, 0.0]), "without a player nothing is nearer");
+    model.players = vec![player([60.0, 0.0])];
+    model.begin_near_the_players();
+    let first = &model.markers[0];
+    assert_eq!((first.world, first.area.as_deref()), (Some([50.0, 0.0]), Some("Airport")));
+    assert_eq!(first.starts().collect::<Vec<_>>(), [[50.0, 0.0], [0.0, 0.0]], "the other one is still there");
+    model.begin_at([0.0, 0.0]);
+    assert_eq!(model.markers[0].area.as_deref(), Some("Harbour"), "one that was picked stands for it");
+    assert!(!model.markers[0].begin_at([1.0, 1.0]), "a place it does not have changes nothing");
+    assert_eq!(model.markers[0].world, Some([0.0, 0.0]));
 }

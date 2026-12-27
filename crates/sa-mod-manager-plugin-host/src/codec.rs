@@ -28,6 +28,8 @@ pub struct MarkerPosition
     /// the position's place in the list says which item it is.
     pub id: Option<String>,
     pub world: [f64; 2],
+    /// Where it ends, such as the landing of a jump.
+    pub end: Option<[f64; 2]>,
 }
 
 /// A district of the game world: one polygon. A district in several parts has
@@ -128,6 +130,8 @@ struct MarkerPositionsResponse
     positions: Option<Vec<[f64; 2]>>,
     #[serde(default)]
     ids: Option<Vec<String>>,
+    #[serde(default)]
+    ends: Option<Vec<Option<[f64; 2]>>>,
 }
 
 #[derive(Deserialize)]
@@ -313,7 +317,12 @@ impl Codec<'_>
         {
             return Err(refuse("the codec found no positions and gave no reason"));
         }
-        if positions.iter().flatten().any(|value| return !value.is_finite())
+        let ends = response.ends.unwrap_or_else(|| return vec![None; positions.len()]);
+        if ends.len() != positions.len()
+        {
+            return Err(refuse(&format!("{} ends do not fit {} positions", ends.len(), positions.len())));
+        }
+        if positions.iter().chain(ends.iter().flatten()).flatten().any(|value| return !value.is_finite())
         {
             return Err(refuse("positions must be finite numbers"));
         }
@@ -329,7 +338,8 @@ impl Codec<'_>
         return Ok(Some(
             ids.into_iter()
                 .zip(positions)
-                .map(|(id, world)| return MarkerPosition { id, world })
+                .zip(ends)
+                .map(|((id, world), end)| return MarkerPosition { id, world, end })
                 .collect(),
         ));
     }

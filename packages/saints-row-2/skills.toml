@@ -1,0 +1,51 @@
+# How the player raises respect and style, for the tasks under the checklist.
+#
+# The numbers are the game's own, from its tables and its shop scripts, and Gentlemen of the Row leaves them
+# as they are, but for the prices of vehicles. How many levels or cars a minute brings is an estimate. The
+# sources are in docs/formats/saints-row-2-save.md, "What raises respect and style".
+#
+# Left out on purpose:
+# - races, hits, chop shops, hostages and the other diversions: they bring respect too, but each less than the
+#   5,000 of the easiest level of an activity, such as 2,500 for a race won with gold;
+# - missions: they cost 8,000 and bring 100 at most;
+# - the levels of the activities and diversions themselves: each is a step to finish, and an item of its own.
+
+[[skill]]
+item = "levels/respect"
+good_for = "missions and strongholds that cost no respect"
+
+# 5,000, 6,000, 7,500, 9,000, 11,000 and 14,000 for levels 1 to 6 of each of the 23 activities: 8,750 on
+# average, and 1,207,500 for all of them, so there is always enough left to do. Six minutes a level is an
+# estimate: the five activities with a time limit give just under five on average, the rest goes to the way there.
+[[skill.way]]
+do = "Finish the next levels of the activities"
+place = "Crowd Control, FUZZ and Mayhem have short ones, of 3 to 6 minutes at most"
+note = "Level 1 brings 5,000 and level 6 brings 14,000, the same in every activity. Each style level adds 5%, which the time does not count."
+gain = 8750
+each = "level of an activity"
+a_minute = 0.17
+
+[[skill]]
+item = "levels/style"
+good_for = "more respect for all you do: 5% for each level"
+ranks = [
+    { at = 100, name = "level 1" },
+    { at = 250, name = "level 2" },
+    { at = 500, name = "level 3" },
+    { at = 1000, name = "level 4" },
+    { at = 1500, name = "level 5" },
+    { at = 3000, name = "level 6" },
+    { at = 6000, name = "level 7" },
+    { at = 12500, name = "level 8" },
+    { at = 25000, name = "level 9" },
+    { at = 50000, name = "level 10" },
+]
+
+# A tenth of the price. One car a minute is an estimate for the shopping alone.
+[[skill.way]]
+do = "Buy the dearest cars, once you have the money"
+place = "a Foreign Power dealership"
+note = "A purchase brings a tenth of its price: $500,000 for all ten levels, and the time counts only the shopping. Work on a vehicle brings a tenth too, the furniture of a crib a twentieth; clothes, jewelry and tattoos count as well. Gentlemen of the Row sells dearer cars, so fewer are enough."
+gain = 6000
+each = "car for $60,000"
+a_minute = 1

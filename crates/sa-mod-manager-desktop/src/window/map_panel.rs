@@ -93,6 +93,7 @@ pub(crate) enum MapListing
 }
 
 /// One loaded map. The model's image is taken out: the picture holds it.
+#[derive(Clone)]
 pub(crate) struct ShownMap
 {
     pub(crate) save: SaveLabel,
@@ -280,6 +281,7 @@ impl ShownMap
         let ground = Grounded { markers: &model.markers, landmarks: &model.landmarks };
         model.players =
             player_places(&model.layout.players, &checklist.data.annotated, &checklist.data.progress, &ground);
+        model.begin_near_the_players();
         model.read_overlays(&checklist.data.progress, &checklist.report, &checklist.data.annotated);
         model.unmarkable = checklist.unmarkable;
         model.progress = checklist.report;
@@ -453,6 +455,8 @@ pub(crate) struct MapPanelState
     pub(crate) hidden_categories: BTreeSet<String>,
     /// Only what this person gives.
     pub(crate) person: Option<String>,
+    /// Only what this one of the characters can do.
+    pub(crate) character: Option<String>,
     /// Only what lies in this city or county.
     pub(crate) region: Option<String>,
     /// The list is folded away, so the map has the whole width.
@@ -738,7 +742,7 @@ impl MapPanelState
         self.search.clear();
         self.hidden_categories.clear();
         self.alone_wanted = None;
-        (self.person, self.region) = (None, None);
+        (self.person, self.region, self.character) = (None, None, None);
         self.selected = None;
         self.route = None;
         self.menu_place = None;
@@ -806,6 +810,7 @@ impl MapPanelState
             || self.only_missing
             || self.only_now
             || self.person.is_some()
+            || self.character.is_some()
             || self.region.is_some()
             || !self.hidden_categories.is_empty();
     }
@@ -818,7 +823,7 @@ impl MapPanelState
         {
             (true, _) => Some("now"),
             (false, true) => Some("left"),
-            _ => (self.person.is_some() || !self.search.trim().is_empty()).then_some("found"),
+            _ => (self.person.is_some() || self.character.is_some() || !self.search.trim().is_empty()).then_some("found"),
         };
     }
 
@@ -826,7 +831,7 @@ impl MapPanelState
     {
         self.search.clear();
         (self.only_missing, self.only_now) = (false, false);
-        (self.person, self.region) = (None, None);
+        (self.person, self.region, self.character) = (None, None, None);
         self.hidden_categories.clear();
         self.alone_wanted = None;
     }
@@ -890,6 +895,7 @@ impl MapPanelState
             || (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
             || (self.person.is_some() && self.person != marker.person)
+            || self.character.as_ref().is_some_and(|character| return !marker.can_be_done_by(character))
             || self.region.as_ref().is_some_and(|region| return !marker.is_in_region(region))
             || self.pins.hiding(marker) == Some(Hiding::Invisible)
         {
@@ -982,6 +988,27 @@ impl MapPanelState
         if let Some(point) = map.place(marker)
         {
             self.camera.look_at(point, MARKER_ZOOM);
+        }
+    }
+
+    /// Go to a place of the world.
+    pub(crate) fn look_at_place(&mut self, map: &ShownMap, place: [f64; 2])
+    {
+        if let Some(point) = map.place_of(place)
+        {
+            self.camera.look_at(point, MARKER_ZOOM);
+        }
+    }
+
+    /// Let this place stand for everything that can be begun there.
+    pub(crate) fn begin_at(&mut self, place: [f64; 2])
+    {
+        if let Some(map) = &self.map
+        {
+            let mut map = ShownMap::clone(map);
+            map.model.begin_at(place);
+            self.map = Some(Arc::new(map));
+            self.last_read = self.map.clone();
         }
     }
 

@@ -718,3 +718,15 @@ fn facts_and_people_that_cannot_be_right_are_refused()
     assert!(with("until = \"missions/second\" }", "until = \"missions/*\" }").contains("more than one thing"));
     assert!(with("when = \"20:00 to 6:00\"", "when = \" \"").contains("is empty"));
 }
+
+#[test]
+fn it_is_known_who_of_the_characters_can_do_an_item()
+{
+    let story = told_story() + "\n[[character]]\nname = \"Ed\"\nitems = [\"missions/first\", \"missions/second\"]\n\n[[character]]\nname = \"Flo\"\nitems = [\"missions/second\"]\n";
+    let standing = standing_of(&story, &[], Some(false));
+    assert_eq!(standing.characters(), ["Ed", "Flo"]);
+    assert_eq!(standing.who_can("missions", "first"), ["Ed"]);
+    assert_eq!(standing.who_can("missions", "second"), ["Ed", "Flo"]);
+    assert!(standing.who_can("missions", "bridge").is_empty(), "anyone can do what no character has to themself");
+    assert!(refused(&story.replace("Flo", "Ed")).contains("a name of their own"));
+}

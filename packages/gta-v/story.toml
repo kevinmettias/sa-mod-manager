@@ -78,6 +78,84 @@ id = "assassinations"
 name = "Lester's targets"
 items = ["missions/ass2", "missions/ass3", "missions/ass4", "missions/ass5"]
 
+# ---------------
+# Who can do what
+# ---------------
+
+# Who of the three can start an item or do it. What is in none of these tables is open to all three. For a story
+# mission it is who may walk up to its icon; a mission often switches to the others later. A gold medal goes with its
+# mission. Whoever is dead after the ending is not left out here: the rules below say what ends with him.
+#
+# Three that are easy to doubt:
+# - The Prologue starts by itself, as Michael.
+# - Franklin can start The Bureau Raid only when the crew goes in by the roof.
+# - Epsilon tracts, monkey mosaics and for-sale signs come from a mission or a message of one of them, but the
+#   scripts let anyone take them.
+
+[[character]]
+name = "Michael"
+items = [
+    "missions/m_pro1", "missions/m_fam*", "missions/m_trv1", "missions/m_fib1", "missions/m_fib2", "missions/m_fib3",
+    "missions/m_ls1", "missions/m_jh1", "missions/sc_jwl_p_choice", "missions/m_jh2a", "missions/m_mar1",
+    "missions/m_sol*", "missions/m_exl2", "missions/m_exl3", "missions/m_rh1", "missions/m_rhp1", "missions/m_mic1",
+    "missions/m_mic3", "missions/m_mic4", "missions/m_ah1", "missions/m_ah3a",
+    "gold-missions/gold-pro1", "gold-missions/gold-fam*", "gold-missions/gold-trv1", "gold-missions/gold-fib1",
+    "gold-missions/gold-fib2", "gold-missions/gold-fib3", "gold-missions/gold-ls1", "gold-missions/gold-jh1",
+    "gold-missions/gold-jhp*", "gold-missions/gold-jh2", "gold-missions/gold-mar1", "gold-missions/gold-sol*",
+    "gold-missions/gold-exl2", "gold-missions/gold-exl3", "gold-missions/gold-rh1", "gold-missions/gold-rhp1",
+    "gold-missions/gold-mic1", "gold-missions/gold-mic3", "gold-missions/gold-mic4", "gold-missions/gold-ah1",
+    "gold-missions/gold-ahp1", "gold-missions/gold-ah3",
+    "optional-strangers/sc_rc_ba1", "optional-strangers/sc_rc_eps*", "optional-strangers/sc_rc_fan1",
+    "optional-strangers/sc_rc_abi1", "optional-strangers/rc_abigail_2", "gold-strangers/gold-rc_barry_1",
+    "gold-strangers/gold-rc_epsilon_*", "gold-strangers/gold-rc_fanatic_1",
+    "random-events/re66", "random-events/re28", "random-events/re32a", "random-events/re44a", "random-events/re9",
+    "hobbies/sc_mg_tenn", "optional-friends/sc_fr_ten", "optional-activities/sc_msc_yog", "murder-mystery/*",
+    "properties/property-cinema-*", "properties/property-bar-hookies", "skills/michael-*",
+]
+
+[[character]]
+name = "Franklin"
+items = [
+    "missions/m_arm*", "missions/ass*", "missions/m_car2", "missions/m_car3", "missions/m_car4", "missions/m_exl1",
+    "missions/m_fam1", "missions/m_fam3", "missions/m_fra*", "missions/m_jh2a", "missions/m_lm1", "missions/m_mic2",
+    "missions/m_trv1", "missions/m_ah2", "missions/m_ah3a", "missions/sc_fin_k_choice",
+    "gold-missions/gold-arm*", "gold-missions/gold-ass*", "gold-missions/gold-car2", "gold-missions/gold-car3",
+    "gold-missions/gold-car4", "gold-missions/gold-exl1", "gold-missions/gold-fam1", "gold-missions/gold-fam3",
+    "gold-missions/gold-fra*", "gold-missions/gold-jh2", "gold-missions/gold-lm1", "gold-missions/gold-mic2",
+    "gold-missions/gold-trv1", "gold-missions/gold-ah2", "gold-missions/gold-ahp1", "gold-missions/gold-ah3",
+    "gold-missions/gold-ending",
+    "strangers/*", "optional-strangers/sc_rc_sas1", "optional-strangers/rc_barry_3a",
+    "optional-strangers/rc_barry_3c", "optional-strangers/rc_paparazzo_3a", "optional-strangers/rc_paparazzo_3b",
+    "gold-strangers/gold-rc_barry_3a", "gold-strangers/gold-rc_barry_3c", "gold-strangers/gold-rc_dreyfuss_1",
+    "gold-strangers/gold-rc_extreme_*", "gold-strangers/gold-rc_fanatic_3", "gold-strangers/gold-rc_hao_1",
+    "gold-strangers/gold-rc_paparazzo_*", "gold-strangers/gold-rc_thelastone", "gold-strangers/gold-rc_tonya_*",
+    "random-events/re66", "random-events/re32a", "random-events/re44a", "random-events/re31b", "random-events/re9",
+    "hobbies/sc_mg_sr*", "miscellaneous/sc_msc_chp", "wildlife-photos/*",
+    "properties/property-towing-impound", "properties/property-taxi-lot", "properties/property-car-mod-shop",
+    "properties/property-weed-shop", "properties/property-bar-hookies", "skills/franklin-*",
+]
+
+[[character]]
+name = "Trevor"
+items = [
+    "missions/m_chn*", "missions/m_car2", "missions/m_car4", "missions/m_dh1", "missions/dhp1", "missions/m_trv2",
+    "missions/m_trv3", "missions/m_trv4", "missions/m_fam4", "missions/m_fib3", "missions/m_exl2", "missions/m_fra1",
+    "missions/m_mar1", "missions/m_mic1", "missions/m_mic2", "missions/m_rh1", "missions/m_rhp1",
+    "gold-missions/gold-chn*", "gold-missions/gold-car2", "gold-missions/gold-car4", "gold-missions/gold-dh1",
+    "gold-missions/gold-dhp1", "gold-missions/gold-dhp2b", "gold-missions/gold-trv2", "gold-missions/gold-trv3",
+    "gold-missions/gold-trv4", "gold-missions/gold-fam4", "gold-missions/gold-fib3", "gold-missions/gold-exl2",
+    "gold-missions/gold-fra1", "gold-missions/gold-mar1", "gold-missions/gold-mic1", "gold-missions/gold-mic2",
+    "gold-missions/gold-rh1", "gold-missions/gold-rhp1",
+    "optional-strangers/sc_rc_ba2", "optional-strangers/sc_rc_fan2", "optional-strangers/sc_rc_jos*",
+    "optional-strangers/sc_rc_min*", "optional-strangers/sc_rc_ni*", "optional-strangers/sc_rc_mau1",
+    "optional-strangers/sc_rc_mrs*", "optional-strangers/sc_rc_hun*",
+    "gold-strangers/gold-rc_barry_2", "gold-strangers/gold-rc_fanatic_2", "gold-strangers/gold-rc_hunting_*",
+    "gold-strangers/gold-rc_josh_*", "gold-strangers/gold-rc_minute_*", "gold-strangers/gold-rc_nigel_*",
+    "optional-jobs/*", "gold-rampages/*", "random-events/re28", "random-events/re20", "random-events/re31b",
+    "hobbies/sc_mg_tenn", "optional-friends/sc_fr_ten",
+    "properties/property-arms-trafficking", "properties/property-bar-strip-club", "skills/trevor-*",
+]
+
 # ----------------------
 # Who gives the missions
 # ----------------------
@@ -550,7 +628,7 @@ note = "You choose the plan and the crew at its end. The loot is the same with b
 [[available]]
 items = ["missions/m_ah3a", "gold-missions/gold-ah3"]
 after = ["missions/m_ah2"]
-needs = ["Michael"]
+needs = ["Michael, or Franklin if the crew goes in by the roof"]
 
 [[available]]
 items = ["missions/m_sol3", "gold-missions/gold-sol3"]
@@ -1409,6 +1487,7 @@ needs = ["Trevor"]
 items = ["optional-jobs/sc_ojbb3"]
 after = ["optional-strangers/sc_rc_mau1"]
 until = ["event/trevor-gone"]
+place = "Davis Quartz, the quarry; only Maude's e-mail shows it"
 needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
@@ -1416,6 +1495,7 @@ reward = "More money if you bring the suspect in alive"
 items = ["optional-jobs/sc_ojbb5"]
 after = ["optional-jobs/sc_ojbb3"]
 until = ["event/trevor-gone"]
+place = "The old farm south-west of Sandy Shores, west of the Redwood Lights track; only Maude's e-mail shows it"
 needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
@@ -1423,6 +1503,7 @@ reward = "More money if you bring the suspect in alive"
 items = ["optional-jobs/sc_ojbb6"]
 after = ["optional-jobs/sc_ojbb5"]
 until = ["event/trevor-gone"]
+place = "Dignity Village, in the far north by the Great Ocean Highway; only Maude's e-mail shows it"
 needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
@@ -1430,6 +1511,7 @@ reward = "More money if you bring the suspect in alive"
 items = ["optional-jobs/sc_ojbb7"]
 after = ["optional-jobs/sc_ojbb6"]
 until = ["event/trevor-gone"]
+place = "The top of Mount Chiliad; only Maude's e-mail shows it"
 needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
@@ -1459,6 +1541,7 @@ after = ["optional-strangers/sc_rc_hun2"]
 items = ["optional-jobs/ojhu"]
 after = ["optional-strangers/sc_rc_hun2"]
 until = ["event/trevor-gone"]
+place = "The trailer in the Chiliad Mountain State Wilderness"
 needs = ["Trevor"]
 
 [[available]]
@@ -1678,48 +1761,56 @@ needs = ["Trevor"]
 items = ["optional-jobs/sc_rc_ram1", "gold-rampages/gold-rampage-1"]
 after = ["missions/m_chn1"]
 until = ["event/trevor-gone"]
+place = "The liquor store on Marina Drive, Sandy Shores"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-3"]
 after = ["optional-jobs/sc_rc_ram1", "missions/m_trv3"]
 until = ["missions/m_mar1"]
+place = "East Los Santos"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-3"]
 after = ["optional-jobs/sc_rc_ram1", "missions/m_fib5"]
 until = ["event/trevor-gone"]
+place = "East Los Santos"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-4"]
 after = ["optional-jobs/sc_rc_ram2"]
 until = ["missions/m_mar1"]
+place = "An alley in Davis"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-4"]
 after = ["optional-jobs/sc_rc_ram2", "missions/m_fib5"]
 until = ["event/trevor-gone"]
+place = "An alley in Davis"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-5"]
 after = ["optional-jobs/sc_rc_ram3"]
 until = ["event/trevor-gone"]
+place = "In front of Fort Zancudo"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-2"]
 after = ["optional-jobs/sc_rc_ram4"]
 until = ["missions/m_mar1"]
+place = "Mirror Park Boulevard, near Cool Beans"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-2"]
 after = ["optional-jobs/sc_rc_ram4", "missions/m_fib5"]
 until = ["event/trevor-gone"]
+place = "Mirror Park Boulevard, near Cool Beans"
 needs = ["Trevor"]
 
 # --------------------
@@ -1731,6 +1822,7 @@ needs = ["Trevor"]
 [[available]]
 items = ["hobbies/sc_mg_strp"]
 after = ["missions/m_arm1"]
+place = "The Vanilla Unicorn, Strawberry"
 
 [[available]]
 items = [
@@ -1738,12 +1830,14 @@ items = [
     "hobbies/sc_mg_shhvy", "hobbies/sc_mg_shsho", "gold-shooting-range/*",
 ]
 after = ["missions/m_arm1"]
+place = "The Ammu-Nation in Pillbox Hill or Cypress Flats"
 reward = "Cheaper weapons for each character: 10 % for all bronze medals, 15 % for silver, 25 % for gold"
 
 [[available]]
 items = ["hobbies/sc_mg_golf"]
 after = ["missions/m_arm3"]
 when = "6:00 to 18:00"
+place = "Los Santos Golf Club"
 
 # The courts are in the city, which neither of the two may enter after Caida Libre. Before Friends Reunited Trevor may:
 # only Caida Libre starts the script that keeps them out.
@@ -1753,70 +1847,99 @@ items = ["hobbies/sc_mg_tenn"]
 after = ["missions/m_arm3"]
 until = ["missions/m_mar1"]
 when = "6:00 to 19:00 on public courts, at any time on Michael's own"
+place = "A court such as the ones at Vespucci Beach, or Michael's own garden"
 note = "Only Michael and Trevor play tennis."
 
 [[available]]
 items = ["hobbies/sc_mg_tenn"]
 after = ["missions/m_fib5"]
 when = "6:00 to 19:00 on public courts, at any time on Michael's own"
+place = "A court such as the ones at Vespucci Beach, or Michael's own garden"
 note = "Only Michael and Trevor play tennis."
 
 [[available]]
 items = ["hobbies/sc_mg_dart"]
 after = ["missions/m_chn2"]
+place = "The Yellow Jack Inn, Grand Senora Desert"
 
 [[available]]
 items = ["hobbies/sc_mg_tri1", "first-places/first-tri1"]
 after = ["missions/m_fam2"]
+place = "Vespucci Beach"
 
 [[available]]
 items = ["hobbies/sc_mg_tri2", "first-places/first-tri2"]
 after = ["hobbies/sc_mg_tri1"]
+place = "Seaview Road, Grapeseed"
 
 [[available]]
 items = ["hobbies/sc_mg_tri3", "first-places/first-tri3"]
 after = ["hobbies/sc_mg_tri2"]
+place = "Marina Drive, Sandy Shores"
 note = "It takes about half an hour without a break."
 
 [[available]]
 items = ["hobbies/sc_mg_off1", "first-places/first-off1"]
 after = ["missions/m_trv1"]
+place = "Raton Canyon, by the ocean"
 reward = "A motocross outfit for the character who wins"
 note = "On a motorcycle or an ATV; you get one if you come without."
 
 [[available]]
 items = ["hobbies/sc_mg_off2", "first-places/first-off2"]
 after = ["hobbies/sc_mg_off1"]
+place = "Galileo Road, Great Chaparral"
 note = "In an off-road car or truck; you get one if you come without."
 
 [[available]]
 items = ["hobbies/sc_mg_off3", "first-places/first-off3"]
 after = ["hobbies/sc_mg_off2"]
 when = "20:00 to 3:00"
+place = "Davis Quartz, the quarry"
 note = "On a motorcycle or an ATV; you get one if you come without."
 
 [[available]]
 items = ["hobbies/sc_mg_off4", "first-places/first-off4"]
 after = ["hobbies/sc_mg_off3"]
+place = "Cassidy Creek, by the Alamo Sea"
 note = "On a motorcycle or an ATV; you get one if you come without."
 
 [[available]]
 items = ["hobbies/sc_mg_off5", "first-places/first-off5"]
 after = ["hobbies/sc_mg_off4"]
+place = "Marina Drive, Sandy Shores"
 note = "On a motorcycle or an ATV; you get one if you come without."
 
 [[available]]
 items = ["hobbies/sc_mg_off6", "first-places/first-off6"]
 after = ["hobbies/sc_mg_off5"]
+place = "RON Alternates Wind Farm"
 note = "In an off-road car or truck; you get one if you come without."
 
 [[available]]
 items = ["hobbies/sc_mgps*", "gold-flight-school/*"]
 after = ["missions/m_trv3"]
+place = "The flight school at Los Santos International Airport"
 
 [[available]]
-items = ["hobbies/sc_mg_snca", "hobbies/sc_mg_ssc", "hobbies/sc_mg_scaa", "hobbies/sc_mg_scab"]
+items = ["hobbies/sc_mg_snca"]
 after = ["missions/m_fra1"]
+place = "A Seashark lies off the east coast, between the NOOSE headquarters and the power station"
+
+[[available]]
+items = ["hobbies/sc_mg_ssc"]
+after = ["missions/m_fra1"]
+place = "A Seashark lies by El Gordo Lighthouse"
+
+[[available]]
+items = ["hobbies/sc_mg_scaa"]
+after = ["missions/m_fra1"]
+place = "A Seashark lies where the Zancudo River begins, opposite Stab City"
+
+[[available]]
+items = ["hobbies/sc_mg_scab"]
+after = ["missions/m_fra1"]
+place = "A Seashark lies in the mouth of the Los Santos River, Cypress Flats"
 
 # Street races are only for Franklin.
 
@@ -1825,6 +1948,7 @@ items = ["hobbies/sc_mg_srcc"]
 after = ["strangers/sc_rc_hao1"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
+place = "Clinton Avenue, Downtown Vinewood"
 needs = ["Franklin", "$500 to enter"]
 
 [[available]]
@@ -1832,18 +1956,21 @@ items = ["hobbies/sc_mg_srls"]
 after = ["strangers/sc_rc_hao1"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
+place = "Forum Drive, Chamberlain Hills"
 needs = ["Franklin", "$100 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srcc"]
 after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
 when = "20:00 to 5:00"
+place = "Clinton Avenue, Downtown Vinewood"
 needs = ["Franklin", "$500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srls"]
 after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
 when = "20:00 to 5:00"
+place = "Forum Drive, Chamberlain Hills"
 needs = ["Franklin", "$100 to enter"]
 
 [[available]]
@@ -1851,12 +1978,14 @@ items = ["hobbies/sc_mg_srap"]
 after = ["hobbies/sc_mg_srcc"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
+place = "By the terminal of Los Santos International Airport"
 needs = ["Franklin", "$1,000 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srap"]
 after = ["hobbies/sc_mg_srcc", "missions/m_trv3"]
 when = "20:00 to 5:00"
+place = "By the terminal of Los Santos International Airport"
 needs = ["Franklin", "$1,000 to enter"]
 
 [[available]]
@@ -1864,12 +1993,14 @@ items = ["hobbies/sc_mg_srfw"]
 after = ["hobbies/sc_mg_srap"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
+place = "La Mesa"
 needs = ["Franklin", "$1,250 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srfw"]
 after = ["hobbies/sc_mg_srap", "missions/m_trv3"]
 when = "20:00 to 5:00"
+place = "La Mesa"
 needs = ["Franklin", "$1,250 to enter"]
 
 [[available]]
@@ -1877,12 +2008,14 @@ items = ["hobbies/sc_mg_srvc"]
 after = ["hobbies/sc_mg_srfw"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
+place = "Invention Court, Vespucci Canals"
 needs = ["Franklin", "A motorcycle", "$1,500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srvc"]
 after = ["hobbies/sc_mg_srfw", "missions/m_trv3"]
 when = "20:00 to 5:00"
+place = "Invention Court, Vespucci Canals"
 needs = ["Franklin", "A motorcycle", "$1,500 to enter"]
 
 # Some of the thirteen jumps open only with the next missions of Dom.
@@ -1927,21 +2060,33 @@ after = ["missions/m_fib5"]
 [[available]]
 items = [
     "miscellaneous/sc_msc_cin", "miscellaneous/sc_msc_veh", "miscellaneous/sc_msc_boo", "miscellaneous/sc_msc_hkr",
-    "miscellaneous/sc_msc_hld", "optional-activities/sc_msc_cab", "optional-activities/sc_msc_wsh",
-    "optional-activities/sc_msc_frg", "optional-activities/sc_msc_mod", "optional-activities/sc_msc_brb",
-    "optional-activities/sc_msc_gun", "optional-activities/sc_msc_wtv", "optional-activities/sc_msc_stk",
+    "miscellaneous/sc_msc_hld", "optional-activities/sc_msc_wsh", "optional-activities/sc_msc_mod",
+    "optional-activities/sc_msc_brb", "optional-activities/sc_msc_gun", "optional-activities/sc_msc_wtv",
+    "optional-activities/sc_msc_stk",
 ]
 after = ["missions/m_arm1"]
+
+[[available]]
+items = ["optional-activities/sc_msc_cab"]
+after = ["missions/m_arm1"]
+place = "Pala Springs station, at the foot of Mount Chiliad"
+
+[[available]]
+items = ["optional-activities/sc_msc_frg"]
+after = ["missions/m_arm1"]
+place = "Pleasure Pier, Del Perro"
 
 [[available]]
 items = ["miscellaneous/sc_msc_chp"]
 after = ["missions/m_fra0"]
 until = ["missions/m_trv1"]
+place = "Chop waits at Franklin's home"
 needs = ["Franklin"]
 
 [[available]]
 items = ["miscellaneous/sc_msc_chp"]
 after = ["missions/m_trv3"]
+place = "Chop waits at Franklin's home"
 needs = ["Franklin"]
 
 [[available]]
@@ -1961,12 +2106,14 @@ after = ["missions/m_trv1"]
 items = ["optional-activities/sc_msc_yog"]
 after = ["missions/m_fam5"]
 until = ["missions/m_mic1"]
+place = "Michael's house, or the top of Mount Gordo"
 note = "Only Michael does yoga."
 
 [[available]]
 items = ["optional-activities/sc_msc_yog"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
+place = "Michael's house, or the top of Mount Gordo"
 note = "Only Michael does yoga."
 
 # ------------------------------
@@ -2114,60 +2261,70 @@ note = "Only Trevor can buy it."
 items = ["optional-jobs/ojda1"]
 after = ["properties/property-arms-trafficking"]
 until = ["event/trevor-gone"]
+place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda2"]
 after = ["optional-jobs/ojda1"]
 until = ["event/trevor-gone"]
+place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda3"]
 after = ["optional-jobs/ojda2"]
 until = ["event/trevor-gone"]
+place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda4"]
 after = ["optional-jobs/ojda3"]
 until = ["event/trevor-gone"]
+place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda5"]
 after = ["optional-jobs/ojda4"]
 until = ["event/trevor-gone"]
+place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg1"]
 after = ["properties/property-arms-trafficking"]
 until = ["event/trevor-gone"]
+place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg2"]
 after = ["optional-jobs/ojdg1"]
 until = ["event/trevor-gone"]
+place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg3"]
 after = ["optional-jobs/ojdg2"]
 until = ["event/trevor-gone"]
+place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg4"]
 after = ["optional-jobs/ojdg3"]
 until = ["event/trevor-gone"]
+place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg5"]
 after = ["optional-jobs/ojdg4"]
 until = ["event/trevor-gone"]
+place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
 needs = ["Trevor"]
 
 # ------
@@ -2246,6 +2403,7 @@ reward = "All 50 bring the Space Docker, a car like a spaceship"
 [[available]]
 items = ["nuclear-waste/*", "optional-activities/sc_msc_son"]
 after = ["properties/property-sonar-collections"]
+place = "The submarine lies at the Sonar Collections Dock, Paleto Cove"
 reward = "$23,000 for each barrel, and $250,000 for all 30"
 note = "The submarine at the dock finds them."
 
@@ -2380,34 +2538,132 @@ reward = "Two filters that make the game look like an old film"
 # They come by chance near their places, and most of them come back. Any 14 are enough for the 100 %.
 
 [[available]]
-items = [
-    "random-events/re14a", "random-events/re2a", "random-events/re3b", "random-events/re7",
-    "random-events/re49a", "random-events/re49b", "random-events/re49d", "random-events/re49e",
-    "random-events/re49f", "random-events/re49g", "random-events/re49h", "random-events/re49i",
-    "random-events/re49j", "random-events/re49k", "random-events/re51a", "random-events/re51b",
-    "random-events/re62", "random-events/re25", "random-events/re37a", "random-events/re37b",
-    "random-events/re37c",
-]
+items = ["random-events/re14a"]
 after = ["strangers/sc_rc_ton1"]
+place = "A truck lies under fallen pipes on Calais Avenue, Little Seoul; the dozer beside it moves them"
+
+[[available]]
+items = ["random-events/re2a"]
+after = ["strangers/sc_rc_ton1"]
+place = "At cash machines everywhere"
+
+[[available]]
+items = ["random-events/re3b"]
+after = ["strangers/sc_rc_ton1"]
+place = "Bridge Street, Hawick"
+
+[[available]]
+items = ["random-events/re7"]
+after = ["strangers/sc_rc_ton1"]
+place = "The tour bus stands by the Oriental Theater, Vinewood Boulevard"
+
+[[available]]
+items = ["random-events/re49a"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van stands at the filling station by Innocence Boulevard and Alta Street, La Puerta"
+
+[[available]]
+items = ["random-events/re49b"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van stands at the Lucky Plucker, near Vespucci Boulevard"
+
+[[available]]
+items = ["random-events/re49d"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van stands at the west end of Paleto Boulevard"
+
+[[available]]
+items = ["random-events/re49e"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van stands in a small car park near Adam's Apple Boulevard"
+
+[[available]]
+items = ["random-events/re49f"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van drives north on Prosperity Street"
+
+[[available]]
+items = ["random-events/re49g"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van drives east on San Andreas Avenue"
+
+[[available]]
+items = ["random-events/re49h"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van drives north on Chianski Passage"
+
+[[available]]
+items = ["random-events/re49i"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van drives south on the Great Ocean Highway, near Route 68"
+
+[[available]]
+items = ["random-events/re49j"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van drives west on El Rancho Boulevard"
+
+[[available]]
+items = ["random-events/re49k"]
+after = ["strangers/sc_rc_ton1"]
+place = "A security van drives south on Supply Street"
+
+[[available]]
+items = ["random-events/re51a"]
+after = ["strangers/sc_rc_ton1"]
+place = "The barber's shop on Eastbourne Way, Rockford Hills"
+
+[[available]]
+items = ["random-events/re51b"]
+after = ["strangers/sc_rc_ton1"]
+place = "The SubUrban shop on Prosperity Street Promenade, Del Perro"
+
+[[available]]
+items = ["random-events/re62"]
+after = ["strangers/sc_rc_ton1"]
+place = "South Mo Milton Drive, Vinewood Hills"
+
+[[available]]
+items = ["random-events/re25"]
+after = ["strangers/sc_rc_ton1"]
+place = "Vinewood Boulevard, Downtown Vinewood"
+
+[[available]]
+items = ["random-events/re37a"]
+after = ["strangers/sc_rc_ton1"]
+place = "Strawberry Avenue, Chamberlain Hills"
+
+[[available]]
+items = ["random-events/re37b"]
+after = ["strangers/sc_rc_ton1"]
+place = "An alley at Meteor Street, Hawick"
+
+[[available]]
+items = ["random-events/re37c"]
+after = ["strangers/sc_rc_ton1"]
+place = "Vespucci Boulevard, Pillbox Hill"
 
 [[available]]
 items = ["random-events/re3a"]
 after = ["strangers/sc_rc_ton1"]
+place = "Little Bighorn Avenue, Rancho"
 reward = "Shares worth $100,000 some time later, if you bring the bicycle back"
 
 [[available]]
 items = ["random-events/re4a"]
 after = ["strangers/sc_rc_ton1"]
+place = "North Rockford Drive, Richman"
 reward = "Keep the Bati 801, or bring it back for driving skill"
 
 [[available]]
 items = ["random-events/re28"]
 after = ["strangers/sc_rc_ton1"]
+place = "El Rancho Boulevard and Fudge Lane, El Burro Heights"
 note = "Only Michael and Trevor meet it."
 
 [[available]]
 items = ["random-events/re29"]
 after = ["strangers/sc_rc_ton1"]
+place = "Corner of Strawberry Avenue and Forum Drive, Strawberry; come in a car"
 reward = "Packie McReary, a good gunman for the heists"
 risk = "Kill him or hand him to the Altruists and he is gone for good"
 note = "Drive the robbers away, and do it before a crew is chosen."
@@ -2415,81 +2671,190 @@ note = "Drive the robbers away, and do it before a crew is chosen."
 [[available]]
 items = ["random-events/re67"]
 after = ["strangers/sc_rc_ton1"]
+place = "The car stands near the filling station on Route 68, west of the Los Santos Customs there"
 reward = "The Duke O'Death, an armoured car, at two places on the map"
 note = "It began as an extra for players of the older consoles."
 
 [[available]]
-items = [
-    "random-events/re8a", "random-events/re8b", "random-events/re1a", "random-events/re1b",
-    "random-events/re15a", "random-events/re15b", "random-events/re15c", "random-events/re11a",
-    "random-events/re12a", "random-events/re12b", "random-events/re13a", "random-events/re13b",
-    "random-events/re24a", "random-events/re24b", "random-events/re44a", "random-events/re44b",
-    "random-events/re35", "random-events/re16", "random-events/re20",
-]
+items = ["random-events/re8a"]
 after = ["missions/m_trv1"]
+place = "A Surfer van idles on Smoke Tree Road, near the airfield"
+
+[[available]]
+items = ["random-events/re8b"]
+after = ["missions/m_trv1"]
+place = "A Journey camper stands on a dirt road in the RON Alternates Wind Farm"
+
+[[available]]
+items = ["random-events/re1a"]
+after = ["missions/m_trv1"]
+place = "Beside O'Neil's farm, Grapeseed"
+
+[[available]]
+items = ["random-events/re1b"]
+after = ["missions/m_trv1"]
+place = "Senora Freeway, near Rex's Diner"
+
+[[available]]
+items = ["random-events/re15a"]
+after = ["missions/m_trv1"]
+place = "Mount Haan Road, Grand Senora Desert"
+
+[[available]]
+items = ["random-events/re15b"]
+after = ["missions/m_trv1"]
+place = "Tataviam Mountains"
+
+[[available]]
+items = ["random-events/re15c"]
+after = ["missions/m_trv1"]
+place = "Raton Canyon"
+
+[[available]]
+items = ["random-events/re11a"]
+after = ["missions/m_trv1"]
+place = "Great Ocean Highway, near Hookies in North Chumash"
+
+[[available]]
+items = ["random-events/re12a"]
+after = ["missions/m_trv1"]
+place = "Hawick Avenue, beside the SubUrban shop"
+
+[[available]]
+items = ["random-events/re12b"]
+after = ["missions/m_trv1"]
+place = "San Andreas Avenue, Textile City"
+
+[[available]]
+items = ["random-events/re13a"]
+after = ["missions/m_trv1"]
+place = "Grapeseed Main Street"
+
+[[available]]
+items = ["random-events/re13b"]
+after = ["missions/m_trv1"]
+place = "Route 68, near the Checkout! store"
+
+[[available]]
+items = ["random-events/re24a"]
+after = ["missions/m_trv1"]
+place = "Aguja Street, La Puerta"
+
+[[available]]
+items = ["random-events/re24b"]
+after = ["missions/m_trv1"]
+place = "Armadillo Avenue, Sandy Shores"
+
+[[available]]
+items = ["random-events/re44a"]
+after = ["missions/m_trv1"]
+place = "North of Bolingbroke Penitentiary"
+
+[[available]]
+items = ["random-events/re44b"]
+after = ["missions/m_trv1"]
+place = "South of Bolingbroke Penitentiary"
+
+[[available]]
+items = ["random-events/re35"]
+after = ["missions/m_trv1"]
+place = "Supply Street, La Mesa"
+
+[[available]]
+items = ["random-events/re16"]
+after = ["missions/m_trv1"]
+place = "Route 68, Harmony"
+
+[[available]]
+items = ["random-events/re20"]
+after = ["missions/m_trv1"]
+place = "A small farm at the end of a road north of Grapeseed; the map marks it with a leaf"
 
 [[available]]
 items = ["random-events/re6"]
 after = ["missions/m_trv1"]
+place = "North Point, Paleto Bay"
 reward = "$60,000 from her family some time later, if you drive her home"
 
 [[available]]
 items = ["random-events/re11b"]
 after = ["missions/m_trv1"]
+place = "Exceptionalists Way, Los Santos International Airport"
 reward = "A suit, sent some time later, whether you keep the car or not"
 
 [[available]]
 items = ["random-events/re21"]
 after = ["missions/m_trv1"]
+place = "Chiliad Mountain State Wilderness, near the Great Ocean Highway"
 reward = "A case with $25,000"
 
 [[available]]
 items = ["random-events/re52"]
 after = ["missions/m_trv1"]
+place = "Route 68, Great Chaparral"
 reward = "A white Super Diamond, if you help him get away"
 
 [[available]]
 items = ["random-events/re22"]
 after = ["missions/m_trv1"]
+place = "Didion Drive, Vinewood Hills"
 reward = "Castro Lagano, a strong golf partner"
 risk = "As Trevor, do not take him to the Altruists, or he is gone for good"
 
 [[available]]
 items = ["random-events/re18"]
 after = ["missions/m_trv1"]
+place = "A crashed car lies by the Great Ocean Highway at Mount Chiliad"
 reward = "Taliana Martinez, a very good driver for the heists who asks for only 5 %"
 risk = "She dies if you take too long"
 note = "Do it before a crew is chosen."
 
 [[available]]
-items = ["random-events/re66", "random-events/re32a"]
+items = ["random-events/re66"]
 after = ["missions/m_trv3"]
+place = "Marina Drive, by the Alamo Sea"
+note = "Only Michael and Franklin meet it."
+
+[[available]]
+items = ["random-events/re32a"]
+after = ["missions/m_trv3"]
+place = "Baytree Canyon Road, Grand Senora Desert"
 note = "Only Michael and Franklin meet it."
 
 [[available]]
 items = ["random-events/re31a"]
 after = ["missions/m_trv3"]
+place = "Ineseno Road, Banham Canyon"
 reward = "A tip: Tinkle shares (BAWSAQ) rise by 30 %, so buy them before you stop for him"
 
 [[available]]
 items = ["random-events/re31b"]
 after = ["missions/m_trv3"]
+place = "North Calafia Way, Mount Chiliad"
 needs = ["Franklin or Trevor"]
 reward = "Ursula's number, for a date"
 
 [[available]]
-items = ["random-events/re31c", "random-events/re31e"]
+items = ["random-events/re31c"]
 after = ["missions/m_trv3"]
+place = "East Joshua Road, by the San Chianski Mountain Range"
+
+[[available]]
+items = ["random-events/re31e"]
+after = ["missions/m_trv3"]
+place = "Route 68, Great Chaparral"
 
 [[available]]
 items = ["random-events/re68"]
 after = ["missions/m_trv2"]
+place = "The plane lies in a cave, in the cove east of the RON Alternates Wind Farm"
 reward = "The Dodo, a seaplane, at two places on the map"
 note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["random-events/re69"]
 after = ["monkey-mosaics/*"]
+place = "At a wall near the Los Santos Customs in Burton"
 reward = "The Go Go Monkey Blista in the garage"
 risk = "Kill the artist and the car is lost for good"
 note = "It began as an extra for players of the older consoles."
@@ -2500,6 +2865,7 @@ note = "It began as an extra for players of the older consoles."
 items = ["random-events/re9"]
 after = ["missions/m_ls1"]
 until = ["missions/m_trv1"]
+place = "Premium Deluxe Motorsport, Simeon's showroom in Strawberry"
 note = "Walk into Simeon's showroom as Michael or Franklin, best before the jewel robbery."
 
 # -----------------------------------------------------------

@@ -1578,3 +1578,15 @@ place = "Under Mount Claflin: by a lift behind the waterfall on the mountain, or
 [[available]]
 items = ["explored_hoods/sr2_ul_mall01"]
 place = "Under the streets, where the stronghold Rounds Square Shopping Center is"
+
+# --- Respect and style: `skills.toml` says how to raise them ---
+
+[[available]]
+items = ["levels/respect"]
+after = ["missions/tss02"]
+reward = "Missions and strongholds cost no respect any more"
+
+[[available]]
+items = ["levels/style"]
+after = ["missions/tss02"]
+reward = "Half as much respect again for all you do"

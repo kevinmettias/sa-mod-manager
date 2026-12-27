@@ -4,9 +4,8 @@
 use std::collections::BTreeMap;
 use crate::progress::ProgressReport;
 use super::model::MarkerState;
-use super::tally::tallies;
 
-pub use super::tally::Tally;
+pub use super::tally::{Tally, tallies};
 
 /// The name for what lies in no region, such as something out at sea.
 pub const ELSEWHERE: &str = "Elsewhere";

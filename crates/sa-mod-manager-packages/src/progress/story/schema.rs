@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 use super::facts::{Facts, Risk};
-use super::{Need, People, Story, StoryEvent, StoryPart, Window, item_key};
+use super::{Characters, Need, People, Story, StoryEvent, StoryPart, Window, item_key};
 use super::super::schema::ProgressLayout;
 use super::super::state_schema::{StateSchema, resolve_event_state};
 
@@ -19,12 +19,23 @@ struct StoryFile
     windows: Vec<WindowSchema>,
     #[serde(default, rename = "person")]
     people: Vec<PersonSchema>,
+    #[serde(default, rename = "character")]
+    characters: Vec<CharacterSchema>,
 }
 
 /// Who gives the player these items.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PersonSchema
+{
+    name: String,
+    items: Vec<String>,
+}
+
+/// One of several the player can be, and what only some of them can do.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CharacterSchema
 {
     name: String,
     items: Vec<String>,
@@ -186,7 +197,31 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
     }
     story.opens_in = opening_parts(&story);
     story.people = people(&file.people, &references)?;
+    story.characters = characters(&file.characters, &references)?;
     return Ok(story);
+}
+
+fn characters(schemas: &[CharacterSchema], references: &References) -> Result<Characters, AppError>
+{
+    let mut characters = Characters::default();
+    for schema in schemas
+    {
+        if schema.name.trim().is_empty() || characters.names.contains(&schema.name)
+        {
+            return Err(invalid(&format!("character `{}` needs a name of their own", schema.name)));
+        }
+        let place = characters.names.len();
+        for key in references.items(&schema.items)?
+        {
+            let can_do = characters.who_can.entry(key).or_default();
+            if !can_do.contains(&place)
+            {
+                can_do.push(place);
+            }
+        }
+        characters.names.push(schema.name.clone());
+    }
+    return if characters.names.len() == 1 { Err(invalid("one `character` alone says nothing; leave it out")) } else { Ok(characters) };
 }
 
 fn people(schemas: &[PersonSchema], references: &References) -> Result<People, AppError>

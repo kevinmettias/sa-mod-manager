@@ -174,6 +174,11 @@ fn apply_view(
             };
         }
         "person" => ui.map_panel.person = Some(value.to_string()),
+        "character" =>
+        {
+            ui.map_panel.character = Some(value.to_string());
+            ui.completion.character = Some(value.to_string());
+        }
         "travel" =>
         {
             let travel = Travel::from_id(value);

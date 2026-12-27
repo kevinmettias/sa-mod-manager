@@ -246,19 +246,19 @@ impl ManagerWindow
         {
             return;
         };
-        let everywhere = Narrowed { counted_only: false, region: None };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None };
         match next_card(ui, &checklist, everywhere, most)
         {
             Some(ChecklistAction::ListNearest) =>
             {
-                self.completion.region = None;
+                (self.completion.region, self.completion.character) = (None, None);
                 self.completion.counted_only = false;
                 self.list_nearest();
                 self.tab = UiTab::Completion;
             }
             Some(ChecklistAction::PlanRoute) =>
             {
-                self.map_panel.region = None;
+                (self.map_panel.region, self.map_panel.character) = (None, None);
                 self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(&checklist, &category, &item)),
@@ -271,7 +271,7 @@ impl ManagerWindow
     /// What that list names, for a map to mark.
     pub(super) fn nearest_to_do(&self, most: usize) -> Vec<MarkerKey>
     {
-        let everywhere = Narrowed { counted_only: false, region: None };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None };
         let checklist = self.completion.checklist.as_ref();
         return checklist.map(|checklist| return nearest_of_each_kind(checklist, everywhere, most)).unwrap_or_default();
     }
@@ -324,9 +324,12 @@ impl ManagerWindow
         let wanted_region = self.completion.region.clone();
         let region = offered.regions.iter().find(|(name, _)| return Some(*name) == wanted_region.as_deref()).copied();
         let grouping = grouping.filter(|_| return region.is_some() || wanted_region.is_none() || !offered.is_placing);
+        // One of another game counts for nobody.
+        let wanted_character = self.completion.character.clone();
+        let character = offered.characters.iter().map(|(name, _)| return *name).find(|name| return Some(*name) == wanted_character.as_deref());
         let request = |grouping: ChecklistGrouping| {
             let region = region.map(|(name, _)| return name).filter(|_| return grouping != ChecklistGrouping::Region);
-            return ListingRequest { grouping, filter, counted_only, region, search: &search };
+            return ListingRequest { grouping, filter, counted_only, region, character, search: &search };
         };
         let counts = filter_counts(checklist, &request(grouping.unwrap_or_default()));
         let listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
@@ -341,7 +344,7 @@ impl ManagerWindow
         let mut since = std::mem::take(&mut self.completion.since);
         let mut chart = std::mem::take(&mut self.completion.history);
         let shape = PageShape::of(ui.available_width());
-        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name) };
+        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character };
         if shape != PageShape::Stacked
         {
             let frame = egui::Frame::new().inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 0 });
@@ -371,6 +374,7 @@ impl ManagerWindow
             grouping: &mut self.completion.grouping,
             counted_only: &mut self.completion.counted_only,
             region: &mut self.completion.region,
+            character: &mut self.completion.character,
         };
         let clicked = controls(ui, settings, &offered, &counts, has_cards);
         ui.add_space(4.0);
@@ -481,6 +485,7 @@ impl ManagerWindow
             {
                 self.map_panel.clear_filters();
                 self.map_panel.region.clone_from(&self.completion.region);
+                self.map_panel.character.clone_from(&self.completion.character);
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
@@ -491,6 +496,7 @@ impl ManagerWindow
                 self.map_panel.show_alone(category, only_missing);
                 self.map_panel.only_now = only_now;
                 self.map_panel.region.clone_from(&self.completion.region);
+                self.map_panel.character.clone_from(&self.completion.character);
                 self.tab = UiTab::Map;
             }
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
@@ -498,6 +504,7 @@ impl ManagerWindow
             Some(ChecklistAction::PlanRoute) =>
             {
                 self.map_panel.region.clone_from(&self.completion.region);
+                self.map_panel.character.clone_from(&self.completion.character);
                 self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(checklist, &category, &item)),

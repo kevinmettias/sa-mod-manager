@@ -253,6 +253,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) counted_only: bool,
     /// List only what lies in this city or county.
     pub(crate) region: Option<String>,
+    /// List only what this one of the characters can do.
+    pub(crate) character: Option<String>,
     pub(crate) save_marks: SaveMarks,
     pub(crate) since: SincePanelState,
     pub(crate) history: HistoryPanelState,
@@ -381,7 +383,7 @@ impl CompletionPanelState
     {
         (self.filter, self.grouping) = (filter, grouping);
         self.search.clear();
-        self.region = None;
+        (self.region, self.character) = (None, None);
         self.counted_only = false;
     }
 
