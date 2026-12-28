@@ -193,7 +193,7 @@ fn out_of_bounds(layout: &LayoutContext<'_>, path: &str, offset: usize, length: 
     return format_error(
         &layout.format.id,
         &format!(
-            "field `{path}` at {offset:#x} with length {length} lies past the {:#x}-byte save",
+            "field `{path}` at {offset:#x} with length {length} lies past the {:#x}-byte save, so it was cut off or is damaged",
             layout.logical_len
         ),
     );

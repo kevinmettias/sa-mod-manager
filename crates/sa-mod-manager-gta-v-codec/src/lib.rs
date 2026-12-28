@@ -86,12 +86,8 @@ impl GtaVCodecs
         bytes: &[u8],
     ) -> Result<Vec<u8>, CodecError>
     {
-        let body = validated_save_body(bytes)?;
-        if body.get(..4) == Some(PSIN_MAGIC.as_slice())
-        {
-            return Ok(append_progress_table(bytes.to_vec(), false));
-        }
-        return decrypt_save_with_key(bytes, &self.save_key(install_root)?);
+        let key = if is_encrypted(bytes)? { self.save_key(install_root)? } else { [0u8; 32] };
+        return decrypt_save_with_key(bytes, &key);
     }
 
     /// Encode what [`Self::decrypt_save`] returned as a save file again, with the
@@ -122,19 +118,28 @@ impl GtaVCodecs
 /// the full save with the body in plaintext and the progress table after it.
 pub fn decrypt_save_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
 {
-    let body = validated_save_body(bytes)?;
-    if body.get(..4) == Some(PSIN_MAGIC.as_slice())
+    if !is_encrypted(bytes)?
     {
         return Ok(append_progress_table(bytes.to_vec(), false));
     }
     return decrypt_with_key(bytes, key).map(|save| return append_progress_table(save, true));
 }
 
+/// Whether a save file needs the key of its game to be read.
+///
+/// # Errors
+///
+/// When the file is no whole save, so that no key would help.
+pub fn is_encrypted(bytes: &[u8]) -> Result<bool, CodecError>
+{
+    return Ok(validated_save_body(bytes)?.get(..4) != Some(PSIN_MAGIC.as_slice()));
+}
+
 fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
 {
     let header = bytes.get(..HEADER_SIZE).ok_or_else(|| {
         CodecError::usage(format!(
-            "GTA V save is {} bytes, shorter than the {HEADER_SIZE}-byte header",
+            "this save of GTA V was cut off or is damaged: it has {} bytes, and its title alone takes {HEADER_SIZE}",
             bytes.len()
         ))
     })?;
@@ -145,7 +150,7 @@ fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
     if stored != computed
     {
         return Err(CodecError::usage(format!(
-            "GTA V save title checksum mismatch: stored {stored:#010x}, computed {computed:#010x}"
+            "this save of GTA V is damaged: the checksum of its title is {stored:#010x} and should be {computed:#010x}"
         )));
     }
     let body = bytes.get(HEADER_SIZE..).ok_or_else(|| {
@@ -154,7 +159,7 @@ fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
     if body.len().rem_euclid(16) != 0
     {
         return Err(CodecError::usage(format!(
-            "GTA V save body length {} is not a multiple of 16",
+            "this save of GTA V was cut off or is damaged: {} bytes follow its title, and they come in sixteens",
             body.len()
         )));
     }
@@ -169,7 +174,7 @@ fn decrypt_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
     if output.get(HEADER_SIZE..HEADER_SIZE.saturating_add(4)) != Some(PSIN_MAGIC.as_slice())
     {
         return Err(CodecError::usage(
-            "GTA V save did not decrypt to a PSIN header; the game executable key may not match this save"
+            "this save of GTA V cannot be decrypted: it is damaged, or another version of the game wrote it"
                 .to_string(),
         ));
     }
@@ -346,5 +351,21 @@ mod tests
             decrypted.get(plain.len()..plain.len() + TABLE_MARKER.len()),
             Some(TABLE_MARKER.as_slice())
         );
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_decrypted_is_told_as_damaged()
+    {
+        let key = [7u8; 32];
+        let mut save = vec![0u8; HEADER_SIZE + 32];
+        let checksum = title_checksum(&save).expect("checksum");
+        save[TITLE_END..TITLE_END + 4].copy_from_slice(&checksum.to_be_bytes());
+        let told = |save: &[u8]| return decrypt_save_with_key(save, &key).expect_err("no save").to_string();
+
+        assert!(told(&save).contains("cannot be decrypted: it is damaged"), "{}", told(&save));
+        assert!(told(&save[..HEADER_SIZE + 20]).contains("cut off or is damaged: 20 bytes"));
+        assert!(told(&save[..100]).contains("cut off or is damaged: it has 100 bytes"));
+        save[TITLE_END] ^= 1;
+        assert!(told(&save).contains("is damaged: the checksum of its title"));
     }
 }

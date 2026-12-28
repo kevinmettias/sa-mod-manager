@@ -77,7 +77,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
             return Err(format_error(
                 &format.id,
                 &format!(
-                    "region `{}` ends at {:#x}, past the {:#x}-byte save",
+                    "region `{}` ends at {:#x}, past the {:#x}-byte save, so it was cut off or is damaged",
                     region.path, region.to, layout.logical_len
                 ),
             ));
@@ -159,7 +159,7 @@ fn interpret_array(
             return Err(format_error(
                 &layout.format.id,
                 &format!(
-                    "{context}: {count} element(s) at {base:#x}, up to {total:#x}, run past the {:#x}-byte save",
+                    "{context}: {count} element(s) at {base:#x}, up to {total:#x}, run past the {:#x}-byte save, so it was cut off or is damaged",
                     layout.logical_len
                 ),
             ));

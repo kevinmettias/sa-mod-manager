@@ -522,6 +522,27 @@ fn what_the_story_offers_now_is_told_apart_from_what_comes_later()
     fs::remove_dir_all(&set.root).expect("remove the fixture");
 }
 
+/// What a codec says about a file, without the names of the parts it came through.
+#[test]
+fn a_damaged_save_that_a_codec_reads_is_told_as_such()
+{
+    let root = temp_root("damaged-save");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let save = root.join("SGTA50003").display().to_string();
+    for bytes in [vec![1; 100], vec![1; 4000]]
+    {
+        fs::write(&save, bytes).expect("write the save");
+        for command in [vec!["progress", &save], vec!["map", &save], vec!["saves", "layout", &save], vec!["saves", "raw", &save]]
+        {
+            let refused = run_failing_with_env(&root, &command, &env);
+            let told = String::from_utf8_lossy(&refused.stderr).into_owned();
+            assert!(told.contains("package `gta-v`: this save of GTA V") && told.contains("is damaged"), "{command:?}: {told}");
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
 /// A save that was cut off while it was written, and one with nothing in it.
 #[test]
 fn a_save_that_was_cut_off_is_told_as_such()

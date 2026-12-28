@@ -138,19 +138,9 @@ fn derive_key() -> [u8; 32]
 
 fn decrypt(bytes: &[u8]) -> Vec<u8>
 {
-    let header_size = sa_mod_manager_gta_v_codec::HEADER_SIZE;
-    let magic_end = header_size.saturating_add(sa_mod_manager_gta_v_codec::PSIN_MAGIC.len());
-    let already_plain = bytes
-        .get(header_size..magic_end)
-        == Some(sa_mod_manager_gta_v_codec::PSIN_MAGIC.as_slice());
-    let key = if already_plain
-    {
-        [0u8; 32]
-    }
-    else
-    {
-        derive_key()
-    };
+    let encrypted = sa_mod_manager_gta_v_codec::is_encrypted(bytes)
+        .unwrap_or_else(|reason| refuse(reason));
+    let key = if encrypted { derive_key() } else { [0u8; 32] };
     return sa_mod_manager_gta_v_codec::decrypt_save_with_key(bytes, &key)
         .unwrap_or_else(|reason| refuse(reason));
 }

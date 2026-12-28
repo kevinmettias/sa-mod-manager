@@ -17,7 +17,7 @@ mod validation;
 #[cfg(test)]
 mod tests;
 
-use crate::adapter_codecs::CodecSet;
+use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::{PackageOutcome, PackageRecord, PackageSet};
 use crate::prelude::*;
 use self::schema::{FormatSchema, parse_and_validate};
@@ -137,7 +137,7 @@ impl SaveFormat
         {
             return Ok(bytes.to_vec());
         };
-        let Some(decoded) = codecs.decrypt_save(codec, install_root, bytes)? else
+        let Some(decoded) = codecs.decrypt_save(codec, install_root, bytes).map_err(about_the_save)? else
         {
             return Err(AppError::Usage(format!(
                 "format `{}` names unknown decode codec `{codec}`",
@@ -167,7 +167,7 @@ impl SaveFormat
         {
             return Ok(bytes);
         };
-        return codecs.encrypt_save(codec, install_root, &bytes)?.ok_or_else(|| {
+        return codecs.encrypt_save(codec, install_root, &bytes).map_err(about_the_save)?.ok_or_else(|| {
             return AppError::Usage(format!("format `{}` names unknown encode codec `{codec}`", self.schema.id));
         });
     }
@@ -210,6 +210,12 @@ impl SaveFormat
     {
         return checksum::write_checksum(&self.schema, bytes);
     }
+}
+
+/// What a codec says about a save. The names of the parts it came through say nothing about it.
+fn about_the_save(error: AppError) -> AppError
+{
+    return AppError::Usage(own_words(&error));
 }
 
 /// Parse and validate one `save-layout.toml` document.
