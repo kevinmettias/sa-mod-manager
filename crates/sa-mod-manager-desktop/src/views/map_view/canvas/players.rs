@@ -4,7 +4,8 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::sync::Arc;
-use super::super::lettering::{PLATE, PLATE_TEXT, covered_share};
+use super::super::lettering::{PLATE, PLATE_TEXT};
+use super::super::name_room::covered_share;
 use super::super::mark_motion::beat;
 use super::super::person_names::name_places;
 use super::super::super::super::theme;

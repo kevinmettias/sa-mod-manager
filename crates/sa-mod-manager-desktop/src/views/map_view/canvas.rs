@@ -15,14 +15,17 @@ use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named
 use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
 use super::landings::Landings;
-use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
+use super::lettering::{NameChoice, draw_district_names, note, note_plate, note_within};
 use super::markers::{Hit, Marks, at_opacity};
 use super::no_map::no_picture_card;
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
-use super::route_line::{draw_route, draw_stop_numbers};
+use super::name_motion::NameMotion;
+use super::name_room::Obstacles;
+use super::route_line::{along_the_route, draw_route};
+use super::stop_numbers::StopNumbers;
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
 use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
@@ -117,7 +120,14 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
     // Names need not go around marks that nobody sees.
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
-    let mut obstacles = Obstacles { marks: covered, plates: controls.all().to_vec() };
+    let mut obstacles = Obstacles { marks: covered, plates: controls.all().to_vec(), faint: marks.below_names(canvas).collect() };
+    let mut numbers = StopNumbers::default();
+    if let Some(route) = &panel.route
+    {
+        numbers = StopNumbers::lay_out(&painter, map, route, placed, marks.radius());
+        obstacles.marks.extend(numbers.covered());
+        obstacles.faint.extend(along_the_route(canvas, map, route, placed));
+    }
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
     let landings = Landings::lay_out(canvas, panel, map, placed, marks.radius());
@@ -126,6 +136,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     if !shares.is_instead_of_marks()
     {
         obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()));
+        obstacles.faint.extend(landings.ways());
     }
     obstacles.marks.extend(changed.covered());
     let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, &obstacles.marks);
@@ -183,7 +194,20 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     };
     let hovered = if held.is_some() { None } else { on };
     marks.draw_done(&painter, panel, map, hovered);
-    let name = draw_district_names(&painter, &map.districts, placed, &obstacles, look, choice);
+    if are_closed_shown
+    {
+        draw_barriers(&painter, &map.closed, placed);
+    }
+    if let Some(route) = &panel.route
+    {
+        draw_route(&painter, map, route, placed);
+    }
+    let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
+    let behind = at_opacity(&painter, panel.marks_seen);
+    landings.draw(if asked.is_some() { &painter } else { &behind }, map, asked);
+    // Names lie over the ways: they can be read there, and the way is found again beside them.
+    let motion = NameMotion::follow(ui.ctx(), ui.id().with("district_names"), Arc::as_ptr(&picture).addr());
+    let name = draw_district_names(&painter, &map.districts, placed, &obstacles, look, (choice, motion));
     let under = under.or_else(|| return name.map(|name| return Under::Name(name.to_string())));
     let under = match under
     {
@@ -192,31 +216,16 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         None => shaded.map(|name| return Under::Shaded(name.to_string())),
         under => under,
     };
-    if are_closed_shown
-    {
-        draw_barriers(&painter, &map.closed, placed);
-    }
-
-    if let Some(route) = &panel.route
-    {
-        draw_route(&painter, map, route, placed);
-    }
     let at_player = pointer.filter(|_| return held.is_none());
     let player = players.draw(&painter, false, at_player);
-    let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
-    let behind = at_opacity(&painter, panel.marks_seen);
     useful.draw(&behind, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
-    landings.draw(if asked.is_some() { &painter } else { &behind }, map, asked);
     further.draw(&behind, map);
     marks.draw(&painter, panel, map, &people, hovered);
     draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
     changed.draw(ui, &painter, map);
     draw_pointed(&painter, panel, map, placed, marks.radius());
-    if let Some(route) = &panel.route
-    {
-        draw_stop_numbers(&painter, map, route, placed, marks.radius());
-    }
+    numbers.draw(&painter);
     let player = players.draw(&painter, true, at_player).or(player);
     draw_pins(&painter, map, &panel.pins, placed);
     if let Some(ring) = &ring

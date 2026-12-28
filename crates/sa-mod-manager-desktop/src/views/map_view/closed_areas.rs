@@ -8,7 +8,7 @@ use super::MapAction;
 use super::canvas::picture_point;
 use super::closed_line::closed_line;
 use super::ground_overlays::{glow, on_canvas, tint_part};
-use super::lettering::{Obstacles, covered_share};
+use super::name_room::{Obstacles, covered_share};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ClosedShape, MapPanelState, ShownMap};
 use crate::capabilities::world_map::{ClosedArea, Danger};

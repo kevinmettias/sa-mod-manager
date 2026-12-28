@@ -5,7 +5,8 @@
 use eframe::egui::{self, Pos2, Rect, Vec2, pos2, vec2};
 use std::sync::Arc;
 use super::category_spotlight::Spotlight;
-use super::lettering::{Obstacles, PLATE, PLATE_TEXT, covered_share};
+use super::lettering::{PLATE, PLATE_TEXT};
+use super::name_room::{Obstacles, covered_share};
 use super::markers::{Marks, Spot, at_opacity};
 use super::super::super::theme;
 use super::super::super::window::ShownMap;
@@ -136,7 +137,7 @@ mod tests
         let mut plates = Vec::new();
         let _ = egui::Context::default().run(egui::RawInput { screen_rect: Some(PICTURE), ..Default::default() }, |context| {
             let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), canvas);
-            let obstacles = Obstacles { marks: marks.covered(canvas), plates: taken.clone() };
+            let obstacles = Obstacles { marks: marks.covered(canvas), plates: taken.clone(), ..Obstacles::default() };
             plates = PersonNames::lay_out(&painter, &marks, map, &obstacles).covered().collect();
         });
         return plates;

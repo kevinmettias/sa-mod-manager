@@ -18,6 +18,10 @@ const UNASKED: f32 = 0.55;
 const RING: f32 = 6.0;
 const CASING: Color32 = Color32::from_black_alpha(150);
 
+/// In how many pieces a way keeps names away, and how large each of them is.
+const PIECES: u8 = 12;
+const PIECE_SIDE: f32 = 7.0;
+
 /// The ways to the ends of what the map shows.
 pub(super) struct Landings<'m>
 {
@@ -66,6 +70,19 @@ impl<'m> Landings<'m>
         return self.drawn(None).into_iter().map(|way| return Rect::from_center_size(way.to, Vec2::splat(RING * 2.0)));
     }
 
+    /// Where the ways there run, in small pieces: a name stands beside them where it can.
+    pub(super) fn ways(&self) -> impl Iterator<Item = Rect>
+    {
+        let radius = self.radius;
+        return self.drawn(None).into_iter().filter_map(move |way| return bow_of([way.from, way.to], radius)).flat_map(|[from, top, to]| {
+            return (0..=PIECES).map(move |piece| {
+                let share = f32::from(piece) / f32::from(PIECES);
+                let point = from.lerp(top, share).lerp(top.lerp(to, share), share);
+                return Rect::from_center_size(point, Vec2::splat(PIECE_SIDE));
+            });
+        });
+    }
+
     /// Draw them, under the marks.
     pub(super) fn draw(&self, painter: &egui::Painter, map: &ShownMap, pointed: Option<usize>)
     {
@@ -109,17 +126,27 @@ fn without_a_tangle(mut ways: Vec<Way<'_>>) -> Vec<Way<'_>>
     return ways;
 }
 
+/// The way from the edge of a mark to the ring of its landing: its two ends, and between
+/// them the point that it bends towards. There is none where they touch.
+fn bow_of([start, end]: [Pos2; 2], radius: f32) -> Option<[Pos2; 3]>
+{
+    let way = start.distance(end);
+    if way <= radius + RING
+    {
+        return None;
+    }
+    let (from, to) = (start.lerp(end, radius / way), end.lerp(start, RING / way));
+    // It bends to the side, so the way there and one back are told apart.
+    let bend = (from.distance(to) * 0.14).min(40.0) / way;
+    let middle = from.lerp(to, 0.5);
+    return Some([from, pos2(middle.x + (end.y - start.y) * bend, middle.y - (end.x - start.x) * bend), to]);
+}
+
 /// A bow from the edge of the mark to the landing, with a ring around that.
 fn draw_way(painter: &egui::Painter, [start, end]: [Pos2; 2], ink: Color32, radius: f32)
 {
-    let way = start.distance(end);
-    if way > radius + RING
+    if let Some([from, top, to]) = bow_of([start, end], radius)
     {
-        let (from, to) = (start.lerp(end, radius / way), end.lerp(start, RING / way));
-        // It bends to the side, so the way there and one back are told apart.
-        let bend = (from.distance(to) * 0.14).min(40.0) / way;
-        let middle = from.lerp(to, 0.5);
-        let top = pos2(middle.x + (end.y - start.y) * bend, middle.y - (end.x - start.x) * bend);
         let bow = |stroke: Stroke| {
             return egui::epaint::QuadraticBezierShape::from_points_stroke([from, top, to], false, Color32::TRANSPARENT, stroke);
         };

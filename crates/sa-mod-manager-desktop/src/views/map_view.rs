@@ -36,6 +36,8 @@ mod mark_motion;
 mod marker_card;
 mod marker_list;
 mod markers;
+mod name_motion;
+mod name_room;
 mod next_places;
 mod no_map;
 mod open_sea;
@@ -50,6 +52,7 @@ mod session_strip;
 mod sidebar;
 mod small_map;
 mod stop_list;
+mod stop_numbers;
 mod useful_spots;
 mod view_controls;
 

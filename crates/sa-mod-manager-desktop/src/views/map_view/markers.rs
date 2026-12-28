@@ -44,6 +44,15 @@ const PLAYER_ROOM: f32 = 13.0;
 /// A single place this close to the edge of a bubble is covered by it.
 const COVERED: f32 = 3.0;
 
+/// How far the largest of the marks reaches, a picture of the game, by the radius of a
+/// marker, and how far one that is done does.
+const MARKER_EXTENT: f32 = 1.25;
+const DONE_EXTENT: f32 = 0.6;
+/// How far the shade of a bubble reaches beyond it.
+const BUBBLE_SHADE: f32 = 2.0;
+/// The plate with the number of items at one place.
+const COUNT_SIDE: f32 = 15.0;
+
 pub(super) const PLATE: Color32 = Color32::from_rgb(20, 25, 33);
 pub(super) const PLATE_TEXT: Color32 = Color32::from_rgb(238, 242, 248);
 
@@ -256,14 +265,23 @@ impl Marks
     /// is done lies below the names, see [`Self::draw_done`].
     pub(super) fn covered(&self, canvas: Rect) -> Vec<Rect>
     {
-        let singles = self.spots.iter().filter(|spot| return !spot.is_faded && !spot.is_done).map(|spot| {
+        let around = |at: Pos2, radius: f32| return Rect::from_center_size(at, Vec2::splat(radius * 2.0));
+        let singles = self.spots.iter().filter(|spot| return !spot.is_faded && !spot.is_done).flat_map(|spot| {
             let point = self.on_screen(spot.at);
-            return Rect::from_center_size(point, Vec2::splat(self.radius * 2.0));
+            let count = (spot.missing > 1).then(|| return around(count_place(point, self.radius), COUNT_SIDE / 2.0));
+            return std::iter::once(around(point, self.radius * MARKER_EXTENT)).chain(count);
         });
-        let bubbles = self.bubbles.iter().map(|bubble| {
-            return Rect::from_center_size(self.on_screen(bubble.middle), Vec2::splat(bubble_radius(bubble) * 2.0));
-        });
+        let bubbles = self.bubbles.iter().map(|bubble| return around(self.on_screen(bubble.middle), bubble_radius(bubble) + BUBBLE_SHADE));
         return singles.chain(bubbles).filter(|mark| return mark.intersects(canvas)).collect();
+    }
+
+    /// The parts of the screen that the places take of which nothing is left. A name may
+    /// lie over them, and rather stands beside them.
+    pub(super) fn below_names(&self, canvas: Rect) -> impl Iterator<Item = Rect>
+    {
+        let done = self.spots.iter().filter(|spot| return !spot.is_faded && spot.is_done);
+        let places = done.map(|spot| return Rect::from_center_size(self.on_screen(spot.at), Vec2::splat(self.radius * DONE_EXTENT * 2.0)));
+        return places.filter(move |mark| return mark.intersects(canvas));
     }
 
     /// Where the selected marker is drawn, and how far its ring reaches.
@@ -344,7 +362,7 @@ impl Marks
                 let open = items.filter(|item| return item.is_open()).count();
                 if open > 1
                 {
-                    draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), open);
+                    draw_count(painter, count_place(point, radius), open);
                 }
             }
             Hit::Bubble(index) =>
@@ -463,7 +481,7 @@ impl Marks
             let missing = if out > HALF_OUT { spot.missing_of(&marker.category, map) } else { spot.missing };
             if missing > 1
             {
-                draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), missing);
+                draw_count(painter, count_place(point, radius), missing);
             }
         }
     }
@@ -726,12 +744,18 @@ pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
     return CategoryLook::new(map.category_index(category), symbol).with_icon(icon);
 }
 
+/// Where that number stands beside a marker.
+fn count_place(point: Pos2, radius: f32) -> Pos2
+{
+    return pos2(point.x + radius * 0.8, point.y - radius * 0.8);
+}
+
 /// How many items are missing at a place that has several.
 pub(super) fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
 {
     let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE);
     let galley = painter.layout_no_wrap(count.to_string(), font, PLATE_TEXT);
-    let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0).max(15.0), 15.0));
+    let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0).max(COUNT_SIDE), COUNT_SIDE));
     painter.rect(plate, 7.5, PLATE, Stroke::new(1.0_f32, PLATE_TEXT), egui::StrokeKind::Inside);
     let middle = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());
     painter.galley(middle.min, galley, PLATE_TEXT);

@@ -1,7 +1,7 @@
 //! The route on the map: the line through its stops, the numbers of the next
 //! ones, and the bar that leads from stop to stop.
 
-use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2};
 use super::MapAction;
 use super::floating_windows::ROUTE_BAR;
 use super::mark_motion::drawn_part;
@@ -32,13 +32,7 @@ const BEHIND: f32 = 0.25;
 /// The legs after the next one get fainter, over so many of them.
 const FADING_LEGS: usize = 10;
 
-/// How many of the next stops have their number on a bright plate.
-const NUMBERED_STOPS: usize = 9;
-
-const NUMBER_SIZE: f32 = 11.5;
 pub(super) const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
-const LATER_NUMBER: Color32 = Color32::from_rgb(222, 240, 250);
-const PLATE_SIDE: f32 = 18.0;
 
 /// How far the bar is above the lower edge of the map.
 const BAR_MARGIN: f32 = 12.0;
@@ -88,6 +82,34 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
         draw_leg(painter, &points, leg, [LINE_COLOR, SHADE], NEXT_WIDTH);
         draw_arrows(painter, &points);
     }
+}
+
+/// How far apart the pieces are in which the line keeps names away.
+const PIECE: f32 = 8.0;
+
+/// Where the way that is left runs on the canvas, in small pieces: a name on the map
+/// stands beside it where it can.
+pub(super) fn along_the_route(canvas: Rect, map: &ShownMap, route: &MapRoute, placed: Rect) -> Vec<Rect>
+{
+    let side = egui::Vec2::splat(PIECE);
+    let near = canvas.expand(PIECE);
+    let mut pieces = Vec::new();
+    for leg in route.ahead()
+    {
+        let points = points_of(map, leg, placed);
+        for (from, to) in points.iter().zip(points.iter().skip(1))
+        {
+            if !near.intersects(Rect::from_two_pos(*from, *to))
+            {
+                continue;
+            }
+            // cast: allow a line on the screen has few pieces, and none has a negative number
+            let count = (from.distance(*to) / PIECE).ceil().clamp(1.0, 1000.0) as u16;
+            let places = (0..count).map(|piece| return from.lerp(*to, f32::from(piece) / f32::from(count)));
+            pieces.extend(places.filter(|place| return near.contains(*place)).map(|place| return Rect::from_center_size(place, side)));
+        }
+    }
+    return pieces;
 }
 
 /// How much of the colour a leg has that is so many legs after the next one.
@@ -176,55 +198,6 @@ fn draw_arrows(painter: &egui::Painter, points: &[Pos2])
         }
         walked -= length;
     }
-}
-
-/// The numbers of the stops ahead that are in sight. They lie over the markers, so
-/// they are drawn after them.
-pub(super) fn draw_stop_numbers(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, radius: f32)
-{
-    let canvas = painter.clip_rect();
-    let on_screen = |stop: &RouteStop| return map.place_of(stop.world).map(|point| return placed.lerp_inside(point.to_vec2()));
-    let ahead: Vec<(usize, usize, Pos2)> = route
-        .way_ahead()
-        .enumerate()
-        .filter_map(|(after, (index, stop))| return Some((after, index, on_screen(stop)?)))
-        .filter(|(_, _, point)| return canvas.contains(*point))
-        .collect();
-    let font = theme::strong_font(&painter.ctx().style(), NUMBER_SIZE);
-    let mut plates: Vec<NumberPlate> = Vec::new();
-    for (after, index, point) in &ahead
-    {
-        let is_soon = *after < NUMBERED_STOPS;
-        let ink = if is_soon { NUMBER_COLOR } else { LATER_NUMBER };
-        let number = painter.layout_no_wrap(index.saturating_add(1).to_string(), font.clone(), ink);
-        let size = vec2((number.size().x + 9.0).max(PLATE_SIDE), PLATE_SIDE);
-        let area = Rect::from_center_size(pos2(point.x - radius * 0.9, point.y + radius * 0.9), size);
-        // A number that has to wait gives way to the nearer ones and to the places.
-        let is_in_the_way = || {
-            return plates.iter().any(|plate| return plate.area.expand(2.0).intersects(area))
-                || ahead.iter().any(|(other, _, place)| return other != after && area.contains(*place));
-        };
-        if is_soon || !is_in_the_way()
-        {
-            plates.push(NumberPlate { area, number, is_soon });
-        }
-    }
-    // The nearest stop lies on top.
-    for NumberPlate { area, number, is_soon } in plates.into_iter().rev()
-    {
-        let (fill, edge) = if is_soon { (LINE_COLOR, NUMBER_COLOR) } else { (NUMBER_COLOR, LINE_COLOR.gamma_multiply(0.75)) };
-        painter.rect(area, PLATE_SIDE / 2.0, fill, Stroke::new(1.5_f32, edge), egui::StrokeKind::Outside);
-        let middle = Align2::CENTER_CENTER.anchor_size(area.center(), number.size());
-        painter.galley(middle.min, number, LATER_NUMBER);
-    }
-}
-
-struct NumberPlate
-{
-    area: Rect,
-    number: std::sync::Arc<egui::Galley>,
-    /// One of the next few stops.
-    is_soon: bool,
 }
 
 /// Where the user is on the route, over the lower edge of the map: the next

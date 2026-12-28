@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
 use std::collections::BTreeMap;
+use super::name_motion::NameMotion;
+use super::name_room::{Form, NamedPlace, Obstacles, in_two_lines};
 use super::super::super::theme;
 use super::super::super::window::{DistrictLabel, MapLook};
 
@@ -59,110 +61,25 @@ const NAME_OVERHANG: f32 = 1.25;
 /// How far beside a name a click still means it.
 const NAME_TARGET: f32 = 3.0;
 
-/// The room two names keep between each other.
-const NAME_ROOM: f32 = 14.0;
-
-/// How much of itself a name lets marks cover rather than to go as far aside as
-/// its district is large.
-const NEARNESS: f32 = 0.25;
-
-/// The room a name keeps from a mark.
-const MARK_ROOM: f32 = 2.0;
-
 /// The room between the letters of a name, by their size.
 const NAME_SPACING: f32 = 0.05;
 
-/// How far a name may go up or down out of the way, in its own heights, and to
-/// the sides, in its own widths. What is tried first is nearer to the middle.
-const STEPS_DOWN: [f32; 17] =
-    [0.0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2, -1.6, 1.6, -2.0, 2.0, -2.4, 2.4, -3.0, 3.0, -3.6, 3.6];
-const STEPS_ASIDE: [f32; 13] = [0.0, -0.12, 0.12, -0.25, 0.25, -0.37, 0.37, -0.5, 0.5, -0.65, 0.65, -0.8, 0.8];
+/// How close the lines of a name are to each other, by how high they are.
+const LEADING: f32 = 0.84;
+/// The size of a region's name that finds no room as large as it would be.
+const SMALLER: f32 = 0.82;
+/// What speaks against two lines, and against smaller letters, see [`Form::cost`].
+const BROKEN_COST: f32 = 0.06;
+const SMALLER_COST: f32 = 0.14;
 
-/// How far from its middle a district still counts as the same place, by its
-/// own size.
-const NAME_REACH: f32 = 0.4;
-
-/// The part of a name that marks may cover at the most: a region keeps its name
-/// even in a crowd. Of a part of one, a name with a letter hidden is worse than none.
+/// The part of a name that marks may cover at the most: a city keeps its name even
+/// in a crowd. Of a small place, a name with a letter hidden is worse than none.
 const MOST_COVERED: f32 = 0.004;
-const MOST_COVERED_REGION: f32 = 0.15;
+const MOST_COVERED_LARGE: f32 = 0.15;
 
 pub(super) const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
 pub(super) const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);
 pub(super) const PLATE_TEXT: Color32 = Color32::from_rgb(232, 237, 244);
-
-/// The room a name keeps from the edge of the map and from a plate.
-const PLATE_ROOM: f32 = 6.0;
-
-/// What lies on the map where a name would go.
-#[derive(Default)]
-pub(super) struct Obstacles
-{
-    /// Markers may cover a little of a name.
-    pub(super) marks: Vec<Rect>,
-    /// Buttons, legends and other words on plates cover nothing of it.
-    pub(super) plates: Vec<Rect>,
-}
-
-/// How much of `area` the marks cover, about.
-pub(super) fn covered_share(area: Rect, covered: &[Rect]) -> f32
-{
-    let shared = covered.iter().map(|mark| return mark.intersect(area)).filter(|part| return part.is_positive());
-    return shared.map(|part| return part.area()).sum::<f32>() / area.area().max(1.0);
-}
-
-/// Where a name of `letters` size stands best in a district of `size`: in the
-/// middle, or as near to it as marks leave room, and whole on the canvas. A district whose middle is under
-/// another name has none: it is a part of the place that is named there.
-fn free_place(canvas: Rect, middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect], obstacles: &Obstacles, most: f32) -> Option<Rect>
-{
-    // A little less than what it slides along with, which is not exact.
-    let whole = canvas.shrink(PLATE_ROOM - 1.0);
-    let is_under_plate = |area: Rect| return obstacles.plates.iter().any(|plate| return plate.intersects(area.expand(PLATE_ROOM)));
-    let is_free = |area: Rect| return !taken.iter().any(|other| return other.intersects(area.expand(NAME_ROOM)));
-    if !is_free(Align2::CENTER_CENTER.anchor_size(middle, letters))
-    {
-        return None;
-    }
-    let along = |size: f32, letters: f32| return size * NAME_REACH * 2.0 + letters + MARK_ROOM * 2.0;
-    let reach = Rect::from_center_size(middle, vec2(along(size.x, letters.x), along(size.y, letters.y)));
-    let marks: Vec<Rect> = obstacles.marks.iter().filter(|mark| return mark.intersects(reach)).copied().collect();
-    let mut best: Option<(f32, Rect)> = None;
-    for aside in STEPS_ASIDE.map(|step| return step * letters.x)
-    {
-        for down in STEPS_DOWN.map(|step| return step * letters.y)
-        {
-            let is_inside = aside.abs() <= size.x * NAME_REACH && down.abs() <= size.y * NAME_REACH;
-            let area = Align2::CENTER_CENTER.anchor_size(pos2(middle.x + aside, middle.y + down), letters);
-            if !is_inside || !whole.contains_rect(area) || !is_free(area) || is_under_plate(area)
-            {
-                continue;
-            }
-            let share = covered_share(area.expand(MARK_ROOM), &marks);
-            if share <= 0.0
-            {
-                return Some(area);
-            }
-            let away = aside.abs() / size.x.max(1.0) + down.abs() / size.y.max(1.0);
-            let cost = share + away * NEARNESS;
-            if share <= most && best.is_none_or(|(least, _)| return cost < least)
-            {
-                best = Some((cost, area));
-            }
-        }
-    }
-    return best.map(|(_, area)| return area);
-}
-
-/// The middle of a name that is whole on the canvas: near an edge it slides
-/// along with the map, and is not cut off.
-fn whole_on(canvas: Rect, middle: Pos2, letters: egui::Vec2) -> Pos2
-{
-    let room = canvas.shrink(PLATE_ROOM).shrink2(vec2(letters.x / 2.0, letters.y / 2.0));
-    // A canvas narrower than the name has no such place, and gets no name.
-    let along = |middle: f32, room: egui::Rangef| return if room.min <= room.max { room.clamp(middle) } else { middle };
-    return pos2(along(middle.x, room.x_range()), along(middle.y, room.y_range()));
-}
 
 /// Which names stand out, and whether the others are written.
 #[derive(Clone, Copy, Default)]
@@ -191,7 +108,8 @@ pub(super) struct Figure
 const FIGURE_SIZE: f32 = 0.92;
 
 /// A name with its figure, or one of the two.
-struct Words
+#[derive(Clone)]
+pub(super) struct Words
 {
     /// Each with its left upper corner, from that of all of them.
     lines: Vec<(egui::Vec2, std::sync::Arc<egui::Galley>)>,
@@ -200,19 +118,30 @@ struct Words
 
 impl Words
 {
-    /// Lines under each other, each in the middle.
-    fn stacked(lines: impl IntoIterator<Item = std::sync::Arc<egui::Galley>>) -> Self
+    /// The lines of a name under each other, each in the middle, and its figure below.
+    fn stacked(name: Vec<std::sync::Arc<egui::Galley>>, figure: Option<std::sync::Arc<egui::Galley>>) -> Self
     {
-        let lines: Vec<std::sync::Arc<egui::Galley>> = lines.into_iter().collect();
-        let width = lines.iter().map(|line| return line.size().x).fold(0.0, f32::max);
-        let mut height = 0.0;
-        let placed = lines.into_iter().map(|line| {
-            let corner = vec2((width - line.size().x) / 2.0, height);
-            height += line.size().y;
-            return (corner, line);
+        let width = name.iter().chain(&figure).map(|line| return line.size().x).fold(0.0, f32::max);
+        let (last, mut from, mut bottom) = (name.len(), 0.0, 0.0);
+        let placed = name.into_iter().chain(figure).enumerate().map(|(index, line)| {
+            // The figure is no line of the name, and stands a little apart.
+            let top = if index < last { from } else { bottom };
+            from = top + line.size().y * LEADING;
+            bottom = top + line.size().y;
+            return (vec2((width - line.size().x) / 2.0, top), line);
         });
         let lines = placed.collect();
-        return Self { lines, size: vec2(width, height) };
+        return Self { lines, size: vec2(width, bottom) };
+    }
+
+    pub(super) fn size(&self) -> egui::Vec2
+    {
+        return self.size;
+    }
+
+    fn form(&self, cost: f32) -> Form
+    {
+        return Form { size: self.size, line: self.lines.first().map_or(0.0, |(_, line)| return line.size().y), cost };
     }
 
     fn write(&self, painter: &egui::Painter, at: Pos2, inks: [Color32; 2])
@@ -224,6 +153,56 @@ impl Words
     }
 }
 
+/// The size of the letters for a district that is `size` large on the screen.
+fn letters_for(district: &DistrictLabel, size: egui::Vec2) -> f32
+{
+    // A long island that lies upright is as much of a place as a flat one.
+    let (across, largest) = if district.is_region { (size.max_elem(), LARGEST_NAME) } else { (size.x, LARGEST_PART) };
+    return (across * NAME_SHARE).clamp(SMALLEST_NAME, largest);
+}
+
+/// The ways to write the name of a district that is `size` large on the screen, the best
+/// one first, each with what speaks against it.
+fn ways_to_write(painter: &egui::Painter, district: &DistrictLabel, size: egui::Vec2, choice: &NameChoice<'_>) -> Vec<(Words, f32)>
+{
+    let style = painter.ctx().style();
+    let is_outlined = choice.outlined.contains(&district.name.as_str());
+    let letters = letters_for(district, size);
+    let laid = |text: &str, letters: f32| {
+        let format = egui::TextFormat {
+            font_id: theme::strong_font(&style, letters),
+            color: Color32::PLACEHOLDER,
+            extra_letter_spacing: letters * NAME_SPACING,
+            ..Default::default()
+        };
+        return painter.layout_job(egui::text::LayoutJob::single_section(text.to_string(), format));
+    };
+    let figure = choice.figures.and_then(|figures| return figures.get(&district.name));
+    let fits = |line: &std::sync::Arc<egui::Galley>| return line.size().x <= size.x * NAME_OVERHANG;
+    let smaller = (district.is_region && letters * SMALLER >= SMALLEST_NAME).then_some((letters * SMALLER, SMALLER_COST));
+    let mut ways = Vec::new();
+    for (letters, cost) in std::iter::once((letters, 0.0)).chain(smaller)
+    {
+        let whole = Some((vec![district.name.as_str()], cost));
+        let broken = in_two_lines(&district.name).map(|lines| return (lines.to_vec(), cost + BROKEN_COST));
+        for (lines, cost) in whole.into_iter().chain(broken)
+        {
+            let lines: Vec<std::sync::Arc<egui::Galley>> = lines.into_iter().map(|line| return laid(line, letters)).collect();
+            if is_outlined || lines.iter().all(fits)
+            {
+                let figure = figure.map(|figure| return laid(&figure.words, letters * FIGURE_SIZE));
+                ways.push((Words::stacked(lines, figure), cost));
+            }
+        }
+    }
+    if ways.is_empty()
+    {
+        let alone = figure.filter(|figure| return figure.is_of_ground).map(|figure| return laid(&figure.words, letters * FIGURE_SIZE)).filter(fits);
+        ways.extend(alone.map(|figure| return (Words::stacked(Vec::new(), Some(figure)), 0.0)));
+    }
+    return ways;
+}
+
 /// Name the districts that are large enough on the screen, the larger ones
 /// first, no two over each other, and beside the marks where there is room.
 /// Returns the name under the pointer.
@@ -233,12 +212,11 @@ pub(super) fn draw_district_names<'d>(
     placed: Rect,
     obstacles: &Obstacles,
     look: MapLook,
-    choice: NameChoice<'_>,
+    (choice, motion): (NameChoice<'_>, NameMotion),
 ) -> Option<&'d str>
 {
     let inks = name_inks(look);
     let canvas = painter.clip_rect();
-    let style = painter.ctx().style();
     let mut taken: Vec<Rect> = Vec::new();
     let mut pointed = None;
     let is_outlined = |district: &&DistrictLabel| return choice.outlined.contains(&district.name.as_str());
@@ -254,36 +232,18 @@ pub(super) fn draw_district_names<'d>(
         {
             continue;
         }
-        // A long island that lies upright is as much of a place as a flat one.
-        let (across, largest) = if district.is_region { (size.max_elem(), LARGEST_NAME) } else { (size.x, LARGEST_PART) };
-        let letters = (across * NAME_SHARE).clamp(SMALLEST_NAME, largest);
-        let laid = |text: &str, letters: f32| {
-            let format = egui::TextFormat {
-                font_id: theme::strong_font(&style, letters),
-                color: Color32::PLACEHOLDER,
-                extra_letter_spacing: letters * NAME_SPACING,
-                ..Default::default()
-            };
-            return painter.layout_job(egui::text::LayoutJob::single_section(text.to_string(), format));
-        };
-        let name = laid(&district.name, letters);
-        let figure = choice.figures.and_then(|figures| return figures.get(&district.name));
-        let can_stand_alone = figure.is_some_and(|figure| return figure.is_of_ground);
-        let figure = figure.map(|figure| return laid(&figure.words, letters * FIGURE_SIZE));
-        let fits = |line: &std::sync::Arc<egui::Galley>| return line.size().x <= size.x * NAME_OVERHANG;
-        let words = match figure
-        {
-            figure if is_outlined || fits(&name) => Words::stacked(std::iter::once(name).chain(figure)),
-            Some(figure) if can_stand_alone && fits(&figure) => Words::stacked([figure]),
-            _ => continue,
-        };
-        let most = if is_outlined { 1.0 } else if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
-        let middle = whole_on(canvas, middle, words.size);
-        let Some(area) = free_place(canvas, middle, size, words.size, &taken, obstacles, most) else
+        let ways = ways_to_write(painter, district, size, &choice);
+        let forms: Vec<Form> = ways.iter().map(|(words, cost)| return words.form(*cost)).collect();
+        let is_large = letters_for(district, size) > LARGEST_PART;
+        let most_covered = if is_outlined { 1.0 } else if is_large { MOST_COVERED_LARGE } else { MOST_COVERED };
+        let place = NamedPlace { canvas, middle, size, forms: &forms, most_covered, earlier: motion.earlier(&district.name) };
+        let Some((found, words)) = place.find(&taken, obstacles).and_then(|found| return Some((found, &ways.get(found.stand.form)?.0))) else
         {
             continue;
         };
-        taken.push(area);
+        taken.push(found.area);
+        let (area, opacity) = motion.step(&district.name, district.middle, &found, words);
+        let inks = inks.map(|ink| return ink.gamma_multiply(opacity));
         let is_pointed = choice.pointer.is_some_and(|pointer| return area.expand(NAME_TARGET).contains(pointer));
         if is_pointed
         {
@@ -294,6 +254,10 @@ pub(super) fn draw_district_names<'d>(
             underline(painter, area, inks);
         }
         words.write(painter, area.min, inks);
+    }
+    for leaving in motion.leave(painter.ctx(), placed)
+    {
+        leaving.words.write(painter, leaving.corner, inks.map(|ink| return ink.gamma_multiply(leaving.opacity)));
     }
     return pointed;
 }
@@ -370,7 +334,7 @@ mod tests
         let input = egui::RawInput { screen_rect: Some(SCREEN), ..Default::default() };
         let output = context.run(input, |context| {
             let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), SCREEN);
-            draw_district_names(&painter, districts, placed, obstacles, MapLook::CalmDark, NameChoice::default());
+            draw_district_names(&painter, districts, placed, obstacles, MapLook::CalmDark, (NameChoice::default(), NameMotion::still()));
         });
         let mut names: Vec<(String, Rect)> = Vec::new();
         for shape in &output.shapes
@@ -394,7 +358,7 @@ mod tests
     {
         let districts = [district("Town", pos2(0.5, 0.5), 0.6)];
         let mark = Rect::from_center_size(SCREEN.center(), vec2(30.0, 16.0));
-        let marks = |marks: Vec<Rect>| return Obstacles { marks, plates: Vec::new() };
+        let marks = |marks: Vec<Rect>| return Obstacles { marks, ..Obstacles::default() };
         let moved = written_around(&districts, SCREEN, &marks(vec![mark]));
         let [(_, area)] = moved.as_slice() else
         {
@@ -415,12 +379,12 @@ mod tests
         };
         assert!(SCREEN.contains_rect(*area), "{area:?} is cut off");
         let button = Rect::from_center_size(area.center(), vec2(36.0, 36.0));
-        let beside = written_around(&at_the_edge, SCREEN, &Obstacles { marks: Vec::new(), plates: vec![button] });
+        let beside = written_around(&at_the_edge, SCREEN, &Obstacles { plates: vec![button], ..Obstacles::default() });
         assert!(beside.iter().all(|(_, area)| return !area.intersects(button)), "{beside:?} is under {button:?}");
         assert_eq!(beside.len(), 1, "there is room beside the button");
         // A high bar leaves room only beyond the edge.
         let bar = Rect::from_min_size(pos2(area.center().x, 0.0), vec2(300.0, SCREEN.height()));
-        let pressed = written_around(&at_the_edge, SCREEN, &Obstacles { marks: Vec::new(), plates: vec![bar] });
+        let pressed = written_around(&at_the_edge, SCREEN, &Obstacles { plates: vec![bar], ..Obstacles::default() });
         assert!(pressed.iter().all(|(_, area)| return SCREEN.contains_rect(*area)), "{pressed:?} is cut off");
     }
 
