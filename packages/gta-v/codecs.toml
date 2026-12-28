@@ -19,6 +19,12 @@ contract = "1.0"
 operations = ["map_drawing"]
 
 [[codec]]
+id = "gta-v.roads"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["roads"]
+
+[[codec]]
 id = "gta-v.map-icons"
 module = "codecs.wasm"
 contract = "1.0"

@@ -4,6 +4,7 @@ mod archives;
 mod map_drawing;
 mod map_icons;
 mod map_tiles;
+mod roads;
 mod saves;
 
 use sa_mod_manager_game_doctors::games;
@@ -14,6 +15,7 @@ use serde_json::Value;
 const MAP_CODEC: &str = "gta-v.map-tiles";
 const DRAWING_CODEC: &str = "gta-v.map-shapes";
 const ICON_CODEC: &str = "gta-v.map-icons";
+const ROADS_CODEC: &str = "gta-v.roads";
 
 export_plugin!(answer);
 
@@ -30,6 +32,7 @@ fn answer(request: &Value) -> Value
         "map_image" if codec_id == MAP_CODEC => map_tiles::map_image(),
         "map_drawing" if codec_id == DRAWING_CODEC => map_drawing::map_drawing(),
         "map_icons" if codec_id == ICON_CODEC => map_icons::map_icons(request),
+        "roads" if codec_id == ROADS_CODEC => roads::roads(),
         "source_identity" if codec_id == MAP_CODEC || codec_id == ICON_CODEC => map_tiles::source_identity(),
         _ => refuse_operation(request),
     };

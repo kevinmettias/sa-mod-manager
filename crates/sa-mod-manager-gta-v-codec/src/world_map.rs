@@ -9,11 +9,13 @@
 mod map_icons;
 mod pixels;
 mod resource;
+mod roads;
 mod vector_tiles;
 
 use std::ops::ControlFlow;
 
 pub use self::map_icons::{MapIcon, read_map_icons};
+pub use self::roads::read_roads;
 pub use self::vector_tiles::{DRAWING_ARCHIVE, read_map_drawing};
 use self::pixels::{RGBA_BYTES, decode_blocks};
 use self::resource::{BLOCK_BYTES, TextureData, read_texture, starts_deflate_stream};

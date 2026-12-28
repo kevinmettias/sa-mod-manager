@@ -33,7 +33,8 @@ Sources:
   scripts, which still shows how a flag index becomes a stat:
   <https://github.com/udoprog/gta-v-scripts>.
 - **dexyfex/CodeWalker** — archive, resource and texture layouts
-  (`GameFiles/Resources/Texture.cs`, `GameFiles/RpfFile.cs`):
+  (`GameFiles/Resources/Texture.cs`, `GameFiles/RpfFile.cs`), and the path files
+  (`GameFiles/Resources/Node.cs`, `GameFiles/FileTypes/YndFile.cs`):
   <https://github.com/dexyfex/CodeWalker>.
 - **Neodymium146/gta-toolkit** — SHA-1 fingerprints of the archive keys
   (`RageLib.GTA5/Cryptography/GTA5Constants.cs`; it holds no key):
@@ -939,6 +940,45 @@ is only what the tiles show.
 `read_map_drawing` in `sa-mod-manager-gta-v-codec` reads the first few megabytes of the archive
 and returns the triangles from the lowest to the highest. `sa-mod-manager-map-drawing` paints
 any part of them at any size.
+
+### Roads
+
+`gta-v.roads` reads the path files (`nodes0.ynd` to `nodes1023.ynd`) that the game's traffic
+drives by. The map is cut into 32 by 32 squares with a file for each that has a road or a way
+on the water. They are resources too, so they are found without the index of the archive: 259
+in `x64e.rpf`, one after the other from 0x301200 to 0x51c200 in the Legacy install and from
+0x303200 to 0x51e200 in the Enhanced one, with the same 77,651 nodes and 162,266 links.
+*Confidence: verified.* *Source: both owner installs, read as below.*
+
+| Where | Offset | Field |
+| --- | --- | --- |
+| file | 0x10 | pointer to the nodes, 40 bytes each |
+| | 0x18, 0x1c, 0x20 | u32 counts of all nodes, of those for vehicles (they come first) and of those for people |
+| | 0x28, 0x30 | pointer to the links, 8 bytes each, and their u32 count |
+| node | 0x10, 0x12 | u16 square, u16 number in the square |
+| | 0x14 | u32 hash of the name of the street, not read |
+| | 0x1a | u16 first link |
+| | 0x1c, 0x1e | i16 x and y in quarters of a metre |
+| | 0x20, 0x21, 0x24 | flags |
+| | 0x25 | the number of links in bits 3 to 7 |
+| link | 0x00, 0x02 | u16 square and number of the node it leads to |
+| | 0x06 | bit 1, a change of lane; bits 5 to 7 the lanes that lead there, bits 2 to 4 those back |
+
+A node with 0x20 at 0x24 is for boats, and one with 10, 14 or 18 in bits 3 to 7 of 0x21 is
+where people cross a street; both are left out. A link between two nodes with 0x40 at 0x24 is
+a highway. One with a node that has 8 at 0x20 (off the road) or 0x10 at 0x24 (without traffic:
+yards, driveways, the airfield) is a lane, and any other a street. The links by which a car
+changes to the lanes beside its own are left out: they zigzag between two carriageways, and
+the roads hang together without them. That leaves 7,116 roads from crossing to crossing.
+
+*Source of the layout: CodeWalker. Verified on the owner's files:* the numbers of links add up
+to the count in every file; every link is listed at both of its nodes with the same lanes; of
+4,272 pieces of highway with an opposite carriageway beside them, 4,254 have it on the left,
+as right-hand traffic wants; and drawn over the map the roads lie on its roads.
+
+`update/update.rpf` has a newer set. 128 of 76,541 places are not in it and 2,265 are new. It
+lies 2.6 GB from the start of that archive, too far to look for without its index, so the map
+uses the older one. The files say nothing about speed; `[routes] speeds` is assumed.
 
 ### The characters' places
 

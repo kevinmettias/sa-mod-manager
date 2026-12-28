@@ -16,11 +16,14 @@ world_max = [4860.0, 8400.0]
 image_y_down = true
 
 # The game measures in metres: its scripts (main.c of the public decompiled ones)
-# divide the way that was driven by 1609.344 to get miles. The speed is that of a
-# helicopter in km/h, and assumed. The roads are in archives that this program does not
-# read, so a route goes in straight lines.
+# divide the way that was driven by 1609.344 to get miles. The roads are the paths the
+# game's own traffic drives by ("Roads" in docs/formats/gta-v-save.md). The speeds (in
+# km/h) are assumed: what a quick driver holds on such a road with its corners and its
+# traffic, and a helicopter from one place to the other.
 [routes]
 air_speed = 200
+roads = { codec = "gta-v.roads" }
+speeds = { highway = 130, street = 75, lane = 45, off_road = 30 }
 
 # What the city and the two counties are made of, by the names the game shows for its
 # zones. Its files do not say it. The city is the list of neighbourhoods and Blaine
