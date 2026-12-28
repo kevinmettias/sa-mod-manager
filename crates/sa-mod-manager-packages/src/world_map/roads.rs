@@ -118,6 +118,8 @@ struct MeasuredRoad
     road: Road,
     /// How far each place of the line is from its start.
     along: Vec<f64>,
+    /// The lowest and the highest numbers of its places: all of it lies between.
+    bounds: [[f64; 2]; 2],
 }
 
 impl MeasuredRoad
@@ -135,7 +137,17 @@ impl MeasuredRoad
                 return length;
             })
             .collect();
-        return Self { road, along };
+        let least = |axis: usize| return road.line.iter().filter_map(|place| return place.get(axis).copied()).fold(f64::INFINITY, f64::min);
+        let most = |axis: usize| return road.line.iter().filter_map(|place| return place.get(axis).copied()).fold(f64::NEG_INFINITY, f64::max);
+        let bounds = [[least(0), least(1)], [most(0), most(1)]];
+        return Self { road, along, bounds };
+    }
+
+    /// No part of the road is nearer to a place than this.
+    fn at_least_from(&self, [x, y]: [f64; 2]) -> f64
+    {
+        let [[west, south], [east, north]] = self.bounds;
+        return (west - x).max(x - east).max(0.0).hypot((south - y).max(y - north).max(0.0));
     }
 
     fn length(&self) -> f64
@@ -273,6 +285,10 @@ impl RoadNetwork
         let mut nearest: Option<Access> = None;
         for (road, measured) in self.roads.iter().enumerate()
         {
+            if nearest.is_some_and(|nearest| return measured.at_least_from(place) >= nearest.beside)
+            {
+                continue;
+            }
             let starts = measured.road.line.iter().zip(&measured.along);
             for ((from, along), to) in starts.zip(measured.road.line.iter().skip(1))
             {

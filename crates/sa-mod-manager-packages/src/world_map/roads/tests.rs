@@ -186,6 +186,18 @@ fn a_way_found_without_looking_at_the_whole_city_is_the_cheapest_one()
 }
 
 #[test]
+fn a_place_joins_the_nearest_of_all_roads()
+{
+    let city = city(9);
+    for place in (0..60).map(|index| return [f64::from(index * 137 % 1100) - 150.0, f64::from(index * 251 % 1100) - 150.0])
+    {
+        let pieces = city.roads.iter().flat_map(|measured| return measured.road.line.iter().zip(measured.road.line.iter().skip(1)));
+        let nearest = pieces.map(|(from, to)| return distance(nearest_on(*from, *to, place).0, place)).fold(f64::INFINITY, f64::min);
+        assert!(is_near(city.access(place).expect("a road").beside, nearest), "{place:?}");
+    }
+}
+
+#[test]
 fn a_ring_road_is_left_at_its_only_crossing()
 {
     let ring = road([0, 0], RoadKind::Street, &[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0], [0.0, 0.0]]);
