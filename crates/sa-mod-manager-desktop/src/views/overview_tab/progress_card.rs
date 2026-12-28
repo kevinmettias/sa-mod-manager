@@ -8,7 +8,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping,
 use super::state_cards::CARD_EDGE;
 use super::super::cards::{card, heading, overline};
 use super::super::chips::Chip;
-use super::super::completion_tab::{gained_line, look_of, map_link};
+use super::super::completion_tab::{gained_line, game_percentage, look_of, map_link};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{figure_ring, paint_bar, share_of};
 use super::super::state_marks::CategoryLook;
@@ -170,21 +170,23 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str, s
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
             ui.add_space(8.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
                 ui.label(theme::strong(ui, done.to_string(), theme::DISPLAY_SIZE));
                 ui.label(egui::RichText::new(format!("of {total}")).color(colors(ui).muted));
+                ui.add_space(6.0);
+                if gained_line(ui, since)
+                {
+                    // The page of the checklist shows by itself what was done.
+                    asked = Some(Asked::Checklist);
+                }
             });
-            if gained_line(ui, since)
-            {
-                // The page of the checklist shows by itself what was done.
-                asked = Some(Asked::Checklist);
-            }
-            if let Some(text) = report.game_percent_text()
-            {
-                ui.label(theme::muted(ui, format!("The game's percentage: {text}%")));
-            }
             ui.add(egui::Label::new(theme::muted(ui, save_name)).wrap()).on_hover_text(checklist.save.place.describe());
+            ui.add_space(5.0);
+            if let Some(category) = game_percentage(ui, checklist)
+            {
+                asked = Some(Asked::Category(category));
+            }
         });
     });
     return asked;
@@ -356,6 +358,12 @@ mod tests
     /// What a click asks for at each place down the left side of what `draw` draws.
     fn asked_down_the_side(draw: impl Fn(&mut egui::Ui) -> Option<Asked>) -> Vec<Asked>
     {
+        return asked_at((0..60_u8).map(|step| return pos2(40.0, f32::from(step) * 5.0)), draw);
+    }
+
+    /// What a click asks for at each of these places, each answer once.
+    fn asked_at(places: impl Iterator<Item = egui::Pos2>, draw: impl Fn(&mut egui::Ui) -> Option<Asked>) -> Vec<Asked>
+    {
         let context = egui::Context::default();
         let frame = |events: Vec<egui::Event>| {
             let mut asked = None;
@@ -366,9 +374,8 @@ mod tests
         };
         frame(Vec::new());
         let mut found: Vec<Asked> = Vec::new();
-        for step in 0..60_u8
+        for at in places
         {
-            let at = pos2(40.0, f32::from(step) * 5.0);
             let button = |pressed: bool| {
                 return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
             };
@@ -399,6 +406,21 @@ mod tests
         };
         assert_eq!(named(1000.0), ["tags", "races", "jumps"]);
         assert_eq!(named(120.0), ["tags"], "one line of them is not worth the heading");
+    }
+
+    #[test]
+    fn a_part_of_the_percentage_leads_to_its_category()
+    {
+        let checklist = fixture_checklist(&ManualMarks::default());
+        let mut at = Rect::NOTHING;
+        let context = egui::Context::default();
+        let _ = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, |ui| at = ui.scope(|ui| return game_percentage(ui, &checklist)).response.rect);
+        });
+        let along = (0..100_u8).map(|step| return pos2(at.left() + at.width() * f32::from(step) / 100.0, at.bottom() - 5.0));
+        let asked = asked_at(along, |ui| return game_percentage(ui, &checklist).map(Asked::Category));
+        let known = |asked: &Asked| return matches!(asked, Asked::Category(id) if checklist.report.categories.iter().any(|category| return category.id == *id));
+        assert!(asked.len() > 10 && asked.iter().all(known), "each part leads to a category of its own: {asked:?}");
     }
 
     #[test]

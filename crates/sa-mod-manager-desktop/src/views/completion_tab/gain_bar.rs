@@ -2,7 +2,6 @@
 //! adds, and filled as far as the save has it. So it shows where the rest is.
 
 use eframe::egui::{self, CornerRadius, Rect, Stroke, pos2, vec2};
-use super::region_table::WantedList;
 use super::super::compact_text::as_sentence;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::Checklist;
@@ -16,15 +15,16 @@ const LEAST_WIDTH: f32 = 3.0;
 const REACH: f32 = 4.0;
 
 /// One category of the bar.
-struct GainPart<'a>
+pub(super) struct GainPart<'a>
 {
     category: &'a str,
     name: &'a str,
     gain: GameGain,
 }
 
-/// The categories that add something, where all of them together are the whole.
-fn parts_of(checklist: &Checklist) -> Option<Vec<GainPart<'_>>>
+/// The categories that add something, where all of them together are the whole;
+/// `None` where the package does not know what each of them adds.
+pub(super) fn parts_of(checklist: &Checklist) -> Option<Vec<GainPart<'_>>>
 {
     let gains = checklist.data.progress.whole_of_gains(&checklist.report)?;
     let parts = checklist.report.categories.iter().zip(gains).filter_map(|(category, gain)| {
@@ -54,11 +54,9 @@ fn sides_of(percents: &[f64], [left, right]: [f32; 2]) -> Vec<[f32; 2]>
         .collect();
 }
 
-/// The bar, where the package knows what every category adds; `None` where not. A
-/// click on a part asks for its list.
-pub(super) fn gain_bar(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Option<WantedList>>
+/// The bar of these parts, and the category that was clicked in it.
+pub(super) fn gain_bar(ui: &mut egui::Ui, parts: &[GainPart<'_>]) -> Option<String>
 {
-    let parts = parts_of(checklist)?;
     let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEIGHT), egui::Sense::hover());
     let response = ui.interact(bar.expand2(vec2(0.0, REACH)), ui.id().with("gain_bar"), egui::Sense::click());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::ProgressIndicator, true, "The game's percentage by category"));
@@ -86,17 +84,14 @@ pub(super) fn gain_bar(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Optio
             pointed = Some(part);
         }
     }
-    let Some(part) = pointed else
-    {
-        return Some(None);
-    };
+    let part = pointed?;
     let is_clicked = response.clicked();
     response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| {
         ui.label(theme::strong(ui, part.name, theme::BODY_SIZE));
         ui.label(theme::muted(ui, as_sentence(&part.gain.in_words())));
         ui.label(theme::muted(ui, "A click lists what is left of it"));
     });
-    return Some(is_clicked.then(|| return WantedList { region: None, category: Some(part.category.to_string()) }));
+    return is_clicked.then(|| return part.category.to_string());
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ use super::cards::overline;
 use super::game_facts::GameFacts;
 use super::scan_findings::warnings_of_loader;
 use super::icons::Icon;
+use super::progress_marks::whole_percent;
 use super::super::state::UiTab;
 use super::super::theme::{self, colors};
 use super::super::window::ManagerWindow;
@@ -174,7 +175,7 @@ impl ManagerWindow
             UiTab::Completion =>
             {
                 let checklist = self.completion.checklist.as_ref()?;
-                Some(Badge { text: format!("{:.0}%", checklist.report.true_percent_by_item), color: colors.done })
+                Some(Badge { text: whole_percent(checklist.report.true_percent_by_item), color: colors.done })
             }
             UiTab::Run if self.is_game_running() => Some(Badge { text: "running".to_string(), color: colors.done }),
             UiTab::Run if !self.pending_runs.is_empty() =>

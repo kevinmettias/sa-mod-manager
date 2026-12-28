@@ -8,7 +8,7 @@ use super::sections::When;
 use super::super::cards::CARD_GAP;
 use super::super::compact_text::{Piece, as_sentence, line_of_pieces};
 use super::super::icons::Icon;
-use super::super::progress_marks::{paint_bar, paint_tile, share_of};
+use super::super::progress_marks::{paint_bar, paint_tile, share_of, whole_percent};
 use super::super::state_marks::CategoryLook;
 use super::super::super::theme::{self, colors};
 
@@ -273,7 +273,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     // Of a group that is not begun, the count has said it.
     if width >= WITH_PERCENT && group.done > 0
     {
-        let percent = line(&format!("{:.0}%", group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
+        let percent = line(&whole_percent(group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
         words_right -= percent.size().x + 10.0;
         painter.galley(pos2(words_right, second_line - percent.size().y / 2.0), percent, colors.muted);
     }

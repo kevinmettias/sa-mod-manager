@@ -5,7 +5,7 @@ use super::super::cards::card;
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SincePanelState};
-use super::gain_bar::gain_bar;
+use super::gain_bar::{gain_bar, parts_of};
 use super::group_cards::GroupSign;
 use super::item_row::ItemRow;
 use super::look_of;
@@ -117,23 +117,33 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
     return wanted;
 }
 
+/// What the game says by itself.
+fn game_figure(checklist: &Checklist) -> Option<Figure>
+{
+    let report = &checklist.report;
+    let share = report.game_percent.as_ref()?.as_f64().unwrap_or(0.0) / 100.0;
+    return Some(Figure {
+        name: "The game's percentage",
+        hint: "What the game itself shows for this save".to_string(),
+        value: format!("{}%", report.game_percent_text()?),
+        // cast: allow a share needs no more precision than f32
+        share: share as f32,
+        has_parts: true,
+    });
+}
+
+/// The game's own percentage with its bar, for a save that has one. A click on a
+/// part of the bar gives its category.
+pub(super) fn game_percentage(ui: &mut egui::Ui, checklist: &Checklist) -> Option<String>
+{
+    return figure_line(ui, checklist, &game_figure(checklist)?);
+}
+
 /// What the game says by itself, and what it needs for its own 100%.
 fn figures(checklist: &Checklist) -> Vec<Figure>
 {
     let report = &checklist.report;
-    let mut figures = Vec::new();
-    if let (Some(game), Some(text)) = (&report.game_percent, report.game_percent_text())
-    {
-        let share = game.as_f64().unwrap_or(0.0) / 100.0;
-        figures.push(Figure {
-            name: "The game's percentage",
-            hint: "What the game itself shows for this save".to_string(),
-            value: format!("{text}%"),
-            // cast: allow a share needs no more precision than f32
-            share: share as f32,
-            has_parts: true,
-        });
-    }
+    let mut figures: Vec<Figure> = game_figure(checklist).into_iter().collect();
     if let Some(needed) = checklist.data.progress.needed_in_all(report)
     {
         figures.push(Figure {
@@ -157,13 +167,14 @@ fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
     for figure in figures(checklist)
     {
         ui.add_space(6.0);
-        wanted = figure_line(ui, checklist, &figure).or(wanted);
+        let category = figure_line(ui, checklist, &figure);
+        wanted = category.map(|category| return WantedList { region: None, category: Some(category) }).or(wanted);
     }
     return wanted;
 }
 
-/// A figure with its bar, and the list that a click on a part of the bar asks for.
-fn figure_line(ui: &mut egui::Ui, checklist: &Checklist, figure: &Figure) -> Option<WantedList>
+/// A figure with its bar, and the category of the part that was clicked in it.
+fn figure_line(ui: &mut egui::Ui, checklist: &Checklist, figure: &Figure) -> Option<String>
 {
     return ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -174,9 +185,9 @@ fn figure_line(ui: &mut egui::Ui, checklist: &Checklist, figure: &Figure) -> Opt
             });
         });
         words.response.on_hover_text(&figure.hint);
-        if let Some(wanted) = Some(()).filter(|()| return figure.has_parts).and_then(|()| return gain_bar(ui, checklist))
+        if let Some(parts) = parts_of(checklist).filter(|_| return figure.has_parts)
         {
-            return wanted;
+            return gain_bar(ui, &parts);
         }
         let width = ui.available_width();
         progress_bar(ui, width, figure.share).on_hover_text(&figure.hint);

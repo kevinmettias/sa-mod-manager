@@ -110,10 +110,28 @@ pub(super) fn paint_sign(painter: &egui::Painter, center: Pos2, size: f32, color
     painter.galley(pos2(center.x - drawn.x, center.y - drawn.y), galley, color);
 }
 
+/// A percentage without decimals. What is begun is never 0%, and what is not
+/// finished never 100%.
+pub(super) fn whole_percent(percent: f64) -> String
+{
+    if percent > 0.0 && percent < 1.0
+    {
+        return "<1%".to_string();
+    }
+    return format!("{:.0}%", if percent < 100.0 { percent.min(99.0) } else { percent });
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_whole_percentage_tells_begun_from_not_begun_and_nearly_from_done()
+    {
+        let words = [0.0, 0.5, 1.0, 37.9, 99.6, 100.0].map(whole_percent);
+        assert_eq!(words, ["0%", "<1%", "1%", "38%", "99%", "100%"]);
+    }
 
     #[test]
     fn a_share_of_nothing_is_empty()

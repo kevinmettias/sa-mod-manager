@@ -939,6 +939,13 @@ pub(super) fn gained_line(ui: &mut egui::Ui, since: &SincePanelState) -> bool
     return self::since::gained_line(ui, since);
 }
 
+/// The game's own percentage with its bar of categories, and the one of them that
+/// was clicked.
+pub(super) fn game_percentage(ui: &mut egui::Ui, checklist: &Checklist) -> Option<String>
+{
+    return self::summary::game_percentage(ui, checklist);
+}
+
 /// Draw the lines this tab shares with others. One that is wider than the
 /// window is cut off there, and does not widen everything below it.
 fn kept_in_width(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui))

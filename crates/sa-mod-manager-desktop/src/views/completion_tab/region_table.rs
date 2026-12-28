@@ -7,7 +7,7 @@ use super::group_cards::paint_category;
 use super::listing::RegionFigures;
 use super::super::cards::{card, heading};
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::progress_marks::{paint_bar, progress_bar, share_of};
+use super::super::progress_marks::{paint_bar, progress_bar, share_of, whole_percent};
 use super::super::state_marks::CategoryLook;
 use super::look_of;
 use super::super::super::theme::{self, colors};
@@ -210,7 +210,7 @@ impl Table<'_>
             let response = figure_cell(ui, cell, &format!("head {name}"), &hint(name, "Everything", tally, now));
             let share = share_of(tally.done, tally.total);
             let ink = if tally.is_complete() { colors.done } else { colors.muted };
-            let percent = ui.painter().layout_no_wrap(format!("{:.0}%", share * 100.0), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+            let percent = ui.painter().layout_no_wrap(whole_percent(f64::from(share) * 100.0), egui::FontId::proportional(theme::SMALL_SIZE), ink);
             figure_and_now(ui, cell, cell.bottom() - 20.0, percent, now);
             let painter = ui.painter();
             let font = theme::strong_font(ui.style(), size_in(ui, name, cell.width() - HEAD_MARGIN));
@@ -402,8 +402,8 @@ pub(super) fn region_head(ui: &mut egui::Ui, region: &str, tally: Tally) -> Opti
         progress_bar(ui, 160.0, share_of(tally.done, tally.total));
         let ink = if tally.is_complete() { colors(ui).done } else { colors(ui).muted };
         // Of what the save only counts for all regions together there is no share.
-        let percent = share_of(tally.done, tally.total) * 100.0;
-        let share = if tally.unsure == 0 { format!(", {percent:.0}%") } else { String::new() };
+        let percent = f64::from(share_of(tally.done, tally.total)) * 100.0;
+        let share = if tally.unsure == 0 { format!(", {}", whole_percent(percent)) } else { String::new() };
         ui.label(egui::RichText::new(format!("{}{share}", tally.in_words())).color(ink));
         if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Open the map with only this region").clicked()
         {
