@@ -133,6 +133,7 @@ fn costs_are_those_of_the_ways()
 }
 
 /// Blocks of streets, some of them highways and lanes, and every fourth one-way.
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn city(side: usize) -> RoadNetwork
 {
     let at = |across: usize, along: usize| return [across as f64 * 100.0, along as f64 * 100.0];
