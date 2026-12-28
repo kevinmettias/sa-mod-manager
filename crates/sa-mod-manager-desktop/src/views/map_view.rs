@@ -64,7 +64,7 @@ pub(super) use self::pointed::light_row;
 
 use self::canvas::map_canvas;
 use self::changes_card::changes_card;
-use self::marker_card::{CardFacts, OnRoute, marker_card};
+use self::marker_card::{CardFacts, OnRoute, marker_card, near_to};
 use self::no_map::{has_no_map, no_map_card};
 use self::own_pins::pin_card;
 use self::floating_windows::{WindowsOverMap, card_over_map};
@@ -85,6 +85,8 @@ enum MapAction
     GoTo(usize),
     /// Select it where it is.
     Select(usize),
+    /// The pointer is on it in the card of another one.
+    PointAt(MarkerKey),
     /// Go to the district of this name.
     Visit(String),
     /// The same for one item of several at a place.
@@ -236,7 +238,7 @@ impl ManagerWindow
         self.save_marks_bar(ui);
         ui.add_space(4.0);
         // The list says anew what the pointer is on, if there is a list.
-        self.map_panel.pointed = None;
+        self.map_panel.pointed = self.map_panel.pointed_in_card.take();
         if let Some(error) = self.map_panel.error.clone()
         {
             self.page_failure(ui, "The map cannot be shown", &error, map.is_some());
@@ -292,7 +294,8 @@ impl ManagerWindow
                 let refused = self.marks_refused(&map.save);
                 let is_alone = self.map_panel.is_alone;
                 let on_route = OnRoute::of(&self.map_panel, marker);
-                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route };
+                let near = near_to(&self.map_panel, &map, marker);
+                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route, near: &near };
                 let ground = WindowsOverMap::of(ui.ctx(), &self.map_panel, &map).ground_of_card(canvas);
                 if let Some(menu) = self.map_panel.card_menu_wanted.take()
                 {
@@ -317,6 +320,15 @@ impl ManagerWindow
     {
         match action
         {
+            MapAction::PointAt(key) =>
+            {
+                // The map under the card was drawn before it.
+                if self.map_panel.pointed.as_ref() != Some(&key)
+                {
+                    context.request_repaint();
+                }
+                self.map_panel.pointed_in_card = Some(key);
+            }
             MapAction::GoTo(index) =>
             {
                 if let Some(marker) = map.model.markers.get(index)

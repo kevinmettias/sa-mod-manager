@@ -74,6 +74,17 @@ pub(super) fn row(ui: &mut egui::Ui, label: &str, draw: impl FnOnce(&mut egui::U
     });
 }
 
+/// The same for what is taller than a line of text: the label stands at the middle of it.
+pub(super) fn row_of_tiles(ui: &mut egui::Ui, label: &str, height: f32, draw: impl FnOnce(&mut egui::Ui))
+{
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let (cell, _) = ui.allocate_exact_size(egui::vec2(LABEL_WIDTH, height), egui::Sense::hover());
+        ui.painter().text(cell.left_center(), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(theme::SMALL_SIZE), colors(ui).faint);
+        draw(ui);
+    });
+}
+
 pub(super) fn value(ui: &mut egui::Ui, text: &str, ink: Color32)
 {
     ui.add(egui::Label::new(egui::RichText::new(text).size(theme::SMALL_SIZE + 0.5).color(ink)).wrap());

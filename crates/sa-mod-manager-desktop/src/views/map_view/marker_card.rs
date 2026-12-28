@@ -13,7 +13,7 @@ use super::useful_spots::{count_in_words, serving};
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
 use super::super::compact_text::distance_in_words;
-use super::super::fact_table::{fact_table, risk_row, row, value};
+use super::super::fact_table::{fact_table, risk_row, row, row_of_tiles, value};
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::scroll_fade::show_faded_in_card;
@@ -86,6 +86,8 @@ pub(super) struct CardFacts<'a>
     /// It is about this item alone, not about all at its place.
     pub(super) is_alone: bool,
     pub(super) on_route: OnRoute,
+    /// What else can be done around there.
+    pub(super) near: &'a [Near],
 }
 
 pub(super) fn marker_card(
@@ -173,7 +175,7 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { wanted, refused, by_hand, note, edition, is_alone, on_route, .. } = *card;
+    let CardFacts { wanted, refused, by_hand, note, edition, is_alone, on_route, near, .. } = *card;
     let mut action = None;
     let whole = Place::of(map, marker);
     let beside = whole.items.len().saturating_sub(1);
@@ -260,6 +262,11 @@ fn card_rows(
     if !marker.characters.is_empty()
     {
         row(ui, "Playable by", |ui| value(ui, &marker.characters.join(", "), colors(ui).text));
+    }
+    if !near.is_empty()
+    {
+        ui.add_space(2.0);
+        row_of_tiles(ui, "Nearby", nearby::TILE_SIDE, |ui| action = near_tiles(ui, map, near).or(action.take()));
     }
     // What is told ends here, and what can be done with it begins.
     ui.add_space(6.0);
@@ -488,7 +495,10 @@ fn quoted(text: &str) -> String
     return format!("\"{text}\"");
 }
 
+mod nearby;
 mod tools;
+pub(super) use self::nearby::{Near, near_to};
+use self::nearby::near_tiles;
 use self::tools::{note_field, tools};
 
 #[cfg(test)]

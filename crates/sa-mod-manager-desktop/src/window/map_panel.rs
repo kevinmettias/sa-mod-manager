@@ -581,6 +581,8 @@ pub(crate) struct MapPanelState
     pub(crate) is_alone: bool,
     /// What the pointer is on in the list beside the map.
     pub(crate) pointed: Option<MarkerKey>,
+    /// The same in the card over the map, for the next frame.
+    pub(crate) pointed_in_card: Option<MarkerKey>,
     /// What the pointer is on, on the map itself: its row in the list is lit up.
     pub(crate) under_pointer: Vec<MarkerKey>,
     /// The category that the pointer is on there.

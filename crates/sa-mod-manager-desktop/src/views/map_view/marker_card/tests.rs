@@ -112,6 +112,7 @@ fn all_that_can_be_done_with_an_item_fits_in_one_line_of_the_card()
         hiding: None,
         is_alone: true,
         on_route: OnRoute::NoRoute,
+        near: &[],
     };
     let context = egui::Context::default();
     // The first frame does not know yet how large the letters are.

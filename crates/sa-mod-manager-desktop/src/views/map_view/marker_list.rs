@@ -91,7 +91,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         }
     });
     fade_ends(ui, &drawn);
-    panel.pointed = pointed;
+    panel.pointed = pointed.or(panel.pointed.take());
     return action;
 }
 

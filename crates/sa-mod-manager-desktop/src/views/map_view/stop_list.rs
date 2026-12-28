@@ -108,7 +108,7 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
         }
     });
     fade_ends(ui, &drawn);
-    panel.pointed = pointed;
+    panel.pointed = pointed.or(panel.pointed.take());
     if is_turned
     {
         return turn_through_closed(panel);
