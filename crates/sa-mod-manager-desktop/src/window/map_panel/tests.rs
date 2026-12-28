@@ -65,6 +65,7 @@ pub(crate) fn sample_map() -> ShownMap
         progress: ProgressReport {
             package: None,
             save_doubt: None,
+            count_doubt: None,
             game_percent: None,
             campaign: None,
             save_name: None,
@@ -315,6 +316,7 @@ state = { count_field = "tags" }
         return ProgressReport {
             package: None,
             save_doubt: None,
+            count_doubt: None,
             game_percent: None,
             campaign: None,
             save_name: None,

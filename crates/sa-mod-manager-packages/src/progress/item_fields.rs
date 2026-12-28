@@ -66,6 +66,14 @@ impl ItemFields
         return found;
     }
 
+    /// The lists of the save in which items of these categories stand by their number,
+    /// as `script.global` for `script.global[448]`.
+    pub(super) fn lists_of(&self, is_wanted: impl Fn(&str) -> bool) -> BTreeSet<&str>
+    {
+        let wanted = self.by_place.iter().filter(|(_, items)| return items.iter().any(|item| return is_wanted(&item.category_id)));
+        return wanted.filter_map(|(place, _)| return list_of(place)).collect();
+    }
+
     /// Where the save holds each item of a category, by the item's id.
     pub fn places_in(&self, category: &str) -> BTreeMap<String, String>
     {
@@ -86,6 +94,12 @@ impl ItemFields
             .or_else(|| return self.by_place.get(record_of(path)?))
             .map_or(&[], Vec::as_slice);
     }
+}
+
+/// The list a number stands in: `races` for `races[3]`.
+pub(super) fn list_of(path: &str) -> Option<&str>
+{
+    return path.strip_suffix(']')?.rsplit_once('[').map(|(list, _)| return list);
 }
 
 /// The array element a field is part of: `races[3]` for `races[3].medal`.

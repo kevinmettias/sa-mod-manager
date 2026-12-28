@@ -193,7 +193,7 @@ pub(super) fn withhold_unconfirmed_awards(
     progress: &ProgressLayout,
     fields: &SaveFields<'_>,
     evaluated: &mut [SaveStates],
-)
+) -> Option<String>
 {
     let Some(points) = progress
         .game_percent_field
@@ -203,7 +203,7 @@ pub(super) fn withhold_unconfirmed_awards(
         .and_then(|value| return usize::try_from(value).ok())
     else
     {
-        return;
+        return None;
     };
     let mut done_total = 0usize;
     let mut unknown_total = 0usize;
@@ -221,18 +221,18 @@ pub(super) fn withhold_unconfirmed_awards(
     }
     if !counted || (done_total..=done_total.saturating_add(unknown_total)).contains(&points)
     {
-        return;
+        return None;
     }
+    let doubt = format!("the game records {points} points of progress, but {done_total} read as done");
     for (category, states) in progress.categories.iter().zip(evaluated.iter_mut())
     {
         if category.counts_toward_game_percent
         {
             states.states = vec![None; category.items.len()];
-            states.unknown_reason = Some(format!(
-                "the game records {points} points of progress, but {done_total} read as done"
-            ));
+            states.unknown_reason = Some(doubt.clone());
         }
     }
+    return Some(doubt);
 }
 
 fn stored_count(fields: &SaveFields<'_>, path: &str) -> Option<usize>

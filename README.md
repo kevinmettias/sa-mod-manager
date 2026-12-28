@@ -168,7 +168,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   moment and which way you face, and "Next up" and the distances count from there. A route leads on from where you
   are: it gets shorter as you follow it, finds another way when you leave it, and goes on to the next stop once you
   were at one. Your save still says what is done. The button with the cross hairs,
-  or `F`, lets the map go along with you until you drag it. For this the manager reads your place out of the running
+  or `F`, lets the map go along with you until you look at something else. For this the manager reads your place out of the running
   game several times a second while the map is open; it never writes there. "Where you are while you play" under
   the eye turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
   When you save in the game while the map is open, a card in its corner lists what that save finished, what it

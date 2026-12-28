@@ -55,6 +55,9 @@ pub struct ProgressReport
     /// Why all of this may be wrong, for a save that does not match itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save_doubt: Option<&'static str>,
+    /// Why what the game counts itself is not told: its own number is another one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count_doubt: Option<String>,
     pub game_percent: Option<serde_json::Value>,
     /// Which story the save belongs to, in a game that has several.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -160,7 +163,7 @@ pub(super) fn evaluate_with_companions(
             };
         })
         .collect();
-    withhold_unconfirmed_awards(progress, &fields, &mut evaluated);
+    let count_doubt = withhold_unconfirmed_awards(progress, &fields, &mut evaluated);
     let categories: Vec<CategoryProgress> = progress
         .categories
         .iter()
@@ -209,6 +212,7 @@ pub(super) fn evaluate_with_companions(
     return ProgressReport {
         package: annotated.package.clone(),
         save_doubt: annotated.doubt(),
+        count_doubt,
         game_percent,
         campaign: progress.campaign_of(annotated),
         save_name: save_name(progress, &fields),

@@ -208,6 +208,26 @@ fn the_package_says_how_much_an_edit_by_hand_matters()
 }
 
 #[test]
+fn numbers_of_a_script_that_may_be_another_one_are_risky_to_change()
+{
+    let counted = PROGRESS.replacen("name = \"Missions\"", "name = \"Missions\"\ncounts_toward_game_percent = true", 1);
+    let progress = crate::progress::parse_progress(&format!("[game_percent]\nfield = \"health\"\n{counted}")).expect("the checklist is valid");
+    let found = |done: [u8; 8], (now, health): ([u8; 8], u8), asked: AskedChanges<'_>| {
+        let findings = check_changes(&progress, &save(done, health), &save(now, health), asked).findings;
+        return findings.into_iter().map(|finding| return (finding.level, finding.id, finding.why.concat())).collect::<Vec<_>>();
+    };
+    let why = "The game records 7 points of progress, but 1 read as done, so this may be the script of a mod, which can keep something else in this number.";
+    let one = [1, 0, 0, 0, 0, 0, 0, 0];
+    let and_date = [1, 0, 0, 0, 0, 0, 0, 1];
+    let date = marks(&["side/date"], true);
+    let marked = AskedChanges { marks: &date, edits: &[] };
+    assert_eq!(found(one, (and_date, 7), marked), [finding(FindingLevel::Risky, "side/date", why)]);
+    let edits = [EditedField { address: "the date".to_string(), fields: vec!["done[7]".to_string()] }];
+    assert_eq!(found(one, (and_date, 7), AskedChanges { marks: &[], edits: &edits }), [finding(FindingLevel::Risky, "the date", why)]);
+    assert_eq!(found(one, (and_date, 1), marked), [], "its own count fits, so it is the script the package knows");
+}
+
+#[test]
 fn a_reason_to_stop_a_change_is_asked_for()
 {
     let bare = PROGRESS.replace("early = \"its phone call never comes then\"", "early = { level = \"stops\" }");

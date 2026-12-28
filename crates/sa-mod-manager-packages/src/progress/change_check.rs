@@ -9,7 +9,7 @@ use sa_mod_manager_foundation::sentences::as_sentence;
 use super::changes::{ChangedItem, Evaluated, changed_items};
 use super::early::Early;
 use super::field_rules::FieldsThenAndNow;
-use super::item_fields::ItemFields;
+use super::item_fields::{ItemFields, list_of};
 use super::item_patterns::matches_pattern;
 use super::marking::ItemMark;
 use super::marks::ManualMarks;
@@ -118,6 +118,7 @@ pub fn check_changes(
     check.no_longer_led_up_to();
     check.no_longer_possible();
     check.fields_against_the_rules(before, after);
+    check.numbers_of_another_script(before, after);
     let findings = check.findings();
     return CheckedChanges { items, findings };
 }
@@ -379,6 +380,39 @@ impl<'a> ChangeCheck<'a>
                 let why = if broken.what.is_empty() { as_sentence(&rule.reason) } else { format!("{}: {}.", as_sentence(&broken.what).trim_end_matches('.'), rule.reason.trim_end_matches('.')) };
                 self.find(rule.level, change, why);
             }
+        }
+    }
+
+    /// A script finds its numbers by where they stand. When the save's own count does not
+    /// fit the checklist, a mod has another script, and what the package knows as one
+    /// thing can be another there.
+    fn numbers_of_another_script(&mut self, before: &AnnotatedLayout, after: &AnnotatedLayout)
+    {
+        let Some(doubt) = &self.was.count_doubt else
+        {
+            return;
+        };
+        let is_counted = |id: &str| return self.progress.categories.iter().any(|category| return category.id == id && category.counts_toward_game_percent);
+        let lists = self.places.lists_of(is_counted);
+        let fields = FieldsThenAndNow::new(before, after);
+        let is_changed = |path: &&str| return list_of(path).is_some_and(|list| return lists.contains(list)) && fields.is_changed(path);
+        let changed: BTreeSet<&str> = after.fields.iter().map(|field| return field.path.as_str()).filter(is_changed).collect();
+        let mut behind: BTreeSet<String> = BTreeSet::new();
+        for path in changed
+        {
+            let edit = self.asked.edits.iter().find(|edit| return edit.fields.iter().any(|field| return field == path));
+            let marks = self.asked.marks.iter().map(|mark| return item_key(&mark.category, &mark.item));
+            match edit
+            {
+                Some(edit) => drop(behind.insert(edit.address.clone())),
+                None if self.asked.marks.is_empty() => drop(behind.insert(self.change_behind(""))),
+                None => behind.extend(marks),
+            }
+        }
+        let why = as_sentence(&format!("{doubt}, so this may be the script of a mod, which can keep something else in this number"));
+        for change in behind
+        {
+            self.find(FindingLevel::Risky, change, why.clone());
         }
     }
 

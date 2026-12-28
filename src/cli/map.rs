@@ -663,6 +663,7 @@ position = { codec = "demo.positions" }
             progress: crate::capabilities::progress::ProgressReport {
                 package: None,
                 save_doubt: None,
+                count_doubt: None,
                 game_percent: None,
                 campaign: None,
                 save_name: None,
