@@ -269,12 +269,25 @@ impl Marks
         let is_grouped = !panel.ungrouped && !panel.calibrating && panel.route.is_none() && zoom < UNGROUPED_ZOOM;
         let least = if panel.ungrouped { CROWDED_MARKER } else { roomy_marker(vec2(placed.width() / zoom, placed.height() / zoom), spots.len()) };
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
-        let players: Vec<Pos2> = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).collect();
-        let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom), &players) } else { (spots, Vec::new()) };
         let chosen = panel.selected_marker(map).and_then(|marker| return map.place(marker));
+        let chosen_reach = chosen_radius(radius) + CHOSEN_RING + CHOSEN_LINE;
+        let (spots, bubbles) = if is_grouped
+        {
+            let players = map.model.players.iter().filter_map(|player| return Some((map.place_of(player.world)?, PLAYER_ROOM)));
+            let kept_free: Vec<(Pos2, f32)> = players.chain(chosen.map(|at| return (at, chosen_reach))).collect();
+            // The selected one is on no bubble's account: it stands there by itself.
+            let (its_own, others): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return Some(spot.at) == chosen);
+            let (mut single, bubbles) = grouped(others, steady_size(placed, zoom), &kept_free);
+            single.extend(its_own);
+            (single, bubbles)
+        }
+        else
+        {
+            (spots, Vec::new())
+        };
         let closeness = ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0);
         // The way of a route leads to the places themselves, and so does a mark that is moved.
-        let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, placed, radius) };
+        let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), chosen.map(|at| return (at, chosen_reach))) };
         return Self { spots, bubbles, placed, radius, closeness, is_named: zoom >= NAMED_ZOOM, chosen, asides, travel: Travel::default() };
     }
 
@@ -286,6 +299,7 @@ impl Marks
         let homes = single.chain(together).collect();
         let picture = map.picture.as_ref().map_or(0, |picture| return Arc::as_ptr(picture).addr());
         self.travel = Travel::follow(context, picture, homes);
+        self.asides = self.asides.eased(context, picture);
         self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, RESIZE_SECONDS);
         return self;
     }
@@ -321,7 +335,7 @@ impl Marks
 
     fn chosen_radius(&self) -> f32
     {
-        return self.radius.max(SMALLEST_MARKER) + 2.0;
+        return chosen_radius(self.radius);
     }
 
     /// Where a place is drawn now, and how far it has grown in.
@@ -620,14 +634,17 @@ pub(super) fn urgency_of(marker: &MapMarker) -> u8
     };
 }
 
-/// The room that single marks make for each other and for the bubbles. What is done is
-/// small and lies below them, and what is hidden is hardly there.
-fn asides_of(spots: &[Spot], bubbles: &[Bubble], placed: Rect, radius: f32) -> Asides
+/// The room that single marks make for each other, for the bubbles and for the `chosen`
+/// one. What is done is small and lies below them, and what is hidden is hardly there.
+fn asides_of(spots: &[Spot], bubbles: &[Bubble], (placed, radius): (Rect, f32), chosen: Option<(Pos2, f32)>) -> Asides
 {
     let on_screen = |at: Pos2| return placed.lerp_inside(at.to_vec2());
-    let single: Vec<(Pos2, Pos2)> = spots.iter().filter(|spot| return !spot.is_done && !spot.is_faded).map(|spot| return (spot.at, on_screen(spot.at))).collect();
-    let bubbles: Vec<(Pos2, f32)> = bubbles.iter().map(|bubble| return (on_screen(bubble.middle), bubble_radius(bubble))).collect();
-    return Asides::of(&single, radius, &bubbles);
+    let is_chosen = |spot: &Spot| return chosen.is_some_and(|(at, _)| return at == spot.at);
+    let single = spots.iter().filter(|spot| return !spot.is_done && !spot.is_faded && !is_chosen(spot));
+    let single: Vec<(Pos2, Pos2)> = single.map(|spot| return (spot.at, on_screen(spot.at))).collect();
+    let bubbles = bubbles.iter().map(|bubble| return (on_screen(bubble.middle), bubble_radius(bubble)));
+    let stay: Vec<(Pos2, f32)> = bubbles.chain(chosen.map(|(at, reach)| return (on_screen(at), reach))).collect();
+    return Asides::of(&single, radius, &stay);
 }
 
 fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
@@ -724,11 +741,17 @@ fn nearest_within<'b>(bubbles: &'b mut [Bubble], at: Pos2, reach: f32, apart: im
     return nearest.map(|(_, bubble)| return bubble);
 }
 
+/// How large the selected mark is where the others have this radius.
+fn chosen_radius(radius: f32) -> f32
+{
+    return radius.max(SMALLEST_MARKER) + 2.0;
+}
+
 /// Put places that are close to each other on a picture of `size` together. What
 /// is done or hidden makes no crowd: it is small, and lies between the others. What has
 /// to wait makes none of what can be done now, and wider ones of its own. The bubbles make
-/// room for the marks of the `players`.
-fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bubble>)
+/// room for the marks that are `kept_free`, each with how far it reaches.
+fn grouped(spots: Vec<Spot>, size: Vec2, kept_free: &[(Pos2, f32)]) -> (Vec<Spot>, Vec<Bubble>)
 {
     let apart = |one: Pos2, other: Pos2| return vec2((one.x - other.x) * size.x, (one.y - other.y) * size.y).length();
     let (quiet, left): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return spot.is_faded || spot.is_done);
@@ -753,9 +776,9 @@ fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bu
         let marks = (bubbles.len(), single.len());
         for bubble in &mut bubbles
         {
-            for player in players
+            for (mark, reach) in kept_free
             {
-                bubble.middle = beside(bubble.middle, *player, bubble_radius(bubble) + PLAYER_ROOM, size);
+                bubble.middle = beside(bubble.middle, *mark, bubble_radius(bubble) + reach, size);
             }
         }
         bubbles = without_overlap(bubbles, apart);
@@ -985,7 +1008,7 @@ mod tests
         let crowd = vec![spot(0, 0.5, 0.5), spot(1, 0.52, 0.5), spot(2, 0.48, 0.5)];
         for player in [pos2(0.5, 0.5), pos2(0.51, 0.5), pos2(0.5, 0.46)]
         {
-            let (_, bubbles) = grouped(crowd.clone(), PLACED.size(), &[player]);
+            let (_, bubbles) = grouped(crowd.clone(), PLACED.size(), &[(player, PLAYER_ROOM)]);
             let bubble = bubbles.first().expect("one bubble");
             let far = (bubble.middle - player).length() * PLACED.width();
             assert!(far + 0.01 >= bubble_radius(bubble) + PLAYER_ROOM, "{player:?}: {far}");
@@ -1012,7 +1035,7 @@ mod tests
                 return Spot { is_waiting: index % 3 != 0, ..spot(usize::from(index), next(), next()) };
             });
             let player = pos2(0.5, 0.5);
-            let (single, bubbles) = grouped(scattered.collect(), size, &[player]);
+            let (single, bubbles) = grouped(scattered.collect(), size, &[(player, PLAYER_ROOM)]);
             let count: usize = bubbles.iter().map(|bubble| return bubble.spots.len()).sum();
             assert_eq!(single.len() + count, usize::from(PLACES), "no place is lost");
             for (index, bubble) in bubbles.iter().enumerate()
@@ -1054,6 +1077,30 @@ mod tests
         assert_eq!(marks.spots.len(), 3, "a marker without a place is only listed");
         assert_eq!(marks.at(pos2(303.0, 98.0)), Some(Hit::Marker(1)));
         assert_eq!(marks.at(pos2(20.0, 390.0)), None);
+    }
+
+    #[test]
+    fn the_selected_marker_is_in_no_bubble_and_under_none()
+    {
+        let mut map = sample_map();
+        let first = map.model.markers.first().expect("a marker").clone();
+        let [x, y] = first.world.expect("it has a place");
+        let crowd = (0_u8..5).map(|index| {
+            let mut marker = first.clone();
+            (marker.item_id, marker.state, marker.standing) = (format!("near {index}"), MarkerState::Missing, None);
+            marker.world = Some([x + f64::from(index), y]);
+            return marker;
+        });
+        map.model.markers = crowd.collect();
+        let mut panel = MapPanelState::default();
+        let marks = Marks::lay_out(&panel, &map, PLACED, 1.0);
+        assert_eq!((marks.spots.len(), marks.bubbles.len()), (0, 1), "they are one crowd");
+        panel.selected = map.model.markers.get(2).map(super::super::super::super::window::MarkerKey::of);
+        let marks = Marks::lay_out(&panel, &map, PLACED, 1.0);
+        assert_eq!(marks.spots.iter().map(|spot| return spot.front).collect::<Vec<_>>(), [2]);
+        let (at, reach) = marks.chosen().expect("it is selected");
+        let bubble = marks.bubbles.first().expect("the others are one still");
+        assert!(marks.on_screen(bubble.middle).distance(at) >= reach + bubble_radius(bubble), "the bubble made room");
     }
 
     #[test]

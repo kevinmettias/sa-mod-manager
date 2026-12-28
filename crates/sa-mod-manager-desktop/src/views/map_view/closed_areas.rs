@@ -237,13 +237,15 @@ fn lightest(part: &AreaPart, placed: Rect, mut places: Vec<(f32, Rect)>) -> Opti
     return best;
 }
 
-/// How much of a plate lies beyond the part, by a few points along its middle.
+/// How much of a plate lies beyond the part, by a few points along its upper and its
+/// lower half.
 fn beyond(part: &AreaPart, placed: Rect, plate: Rect) -> f32
 {
     const ALONG: [f32; 4] = [0.0, 0.25, 0.75, 1.0];
-    let points = ALONG.iter().map(|along| return pos2(egui::lerp(plate.x_range(), *along), plate.center().y));
+    const DOWN: [f32; 2] = [0.2, 0.8];
+    let points = DOWN.iter().flat_map(|down| return ALONG.iter().map(move |along| return plate.lerp_inside(vec2(*along, *down))));
     let outside = points.filter(|point| return !part.holds_place(picture_point(placed, *point)));
-    return outside.map(|_| return 0.25).sum();
+    return outside.map(|_| return 0.125).sum();
 }
 
 /// The room the barriers' marks take.

@@ -2,8 +2,8 @@
 //! can be seen and clicked. None goes farther than its own size, and closer up, where they
 //! no longer touch, every one stands on its place.
 
-use eframe::egui::{Pos2, Vec2, pos2, vec2};
-use std::collections::HashMap;
+use eframe::egui::{self, Pos2, Vec2, pos2, vec2};
+use std::collections::{BTreeSet, HashMap};
 
 /// How far apart the middles of two marks are wanted, in parts of their radius. Their
 /// edges may touch.
@@ -18,8 +18,13 @@ const MOST_ASIDE: f32 = 0.85;
 /// How often everybody looks round again after the others moved.
 const ROUNDS: usize = 5;
 
+/// How fast a mark goes aside: the larger, the sooner. Nearer than this, in points, it
+/// has arrived.
+const EASE_SPEED: f32 = 16.0;
+const ARRIVED: f32 = 0.2;
+
 /// How far aside the marks go, on the screen, by where they belong on the picture.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Asides(HashMap<[u32; 2], Vec2>);
 
 impl Asides
@@ -70,6 +75,41 @@ impl Asides
         }
         let moved = marks.iter().zip(asides).filter(|(_, aside)| return *aside != Vec2::ZERO);
         return Self(moved.map(|((place, _), aside)| return (key(*place), aside)).collect());
+    }
+
+    /// The same on the way there from where the marks were a frame ago, on this picture.
+    pub(super) fn eased(self, context: &egui::Context, picture: usize) -> Self
+    {
+        let id = egui::Id::new("map_marks_aside");
+        let before = context.data(|data| return data.get_temp::<(usize, Self)>(id)).filter(|(of, _)| return *of == picture);
+        let shown = match before
+        {
+            Some((_, before)) if context.style().animation_time > 0.0 =>
+            {
+                let part = 1.0 - (-EASE_SPEED * context.input(|input| return input.stable_dt.min(0.1))).exp();
+                self.after(&before, part)
+            }
+            _ => self.clone(),
+        };
+        if shown != self
+        {
+            context.request_repaint();
+        }
+        context.data_mut(|data| return data.insert_temp(id, (picture, shown.clone())));
+        return shown;
+    }
+
+    /// This `part` of the way from `before`.
+    fn after(&self, before: &Self, part: f32) -> Self
+    {
+        let of = |asides: &Self, key: &[u32; 2]| return asides.0.get(key).copied().unwrap_or(Vec2::ZERO);
+        let all: BTreeSet<[u32; 2]> = self.0.keys().chain(before.0.keys()).copied().collect();
+        let moved = all.into_iter().map(|key| {
+            let (from, to) = (of(before, &key), of(self, &key));
+            let left = vec2(to.x - from.x, to.y - from.y);
+            return (key, if left.length() < ARRIVED { to } else { vec2(from.x + left.x * part, from.y + left.y * part) });
+        });
+        return Self(moved.filter(|(_, aside)| return *aside != Vec2::ZERO).collect());
     }
 
     /// The `point` on the screen of the mark that belongs to this place of the picture,
@@ -155,6 +195,32 @@ mod tests
         let bubble = (pos2(100.0, 100.0), 20.0);
         let [mark] = moved(&[pos2(100.0, 124.0)], &[bubble])[..] else { panic!("one mark") };
         assert!((mark.y - 129.5).abs() < 0.1 && (mark.x - 100.0).abs() < 0.01, "{mark:?}");
+    }
+
+    #[test]
+    fn a_mark_glides_aside_and_arrives()
+    {
+        let marks = [(pos2(0.1, 0.1), pos2(100.0, 100.0)), (pos2(0.106, 0.1), pos2(106.0, 100.0))];
+        let wanted = Asides::of(&marks, 10.0, &[]);
+        let context = egui::Context::default();
+        let shown = |wanted: &Asides| {
+            let mut shown = Asides::default();
+            let _ = context.run(egui::RawInput::default(), |context| shown = wanted.clone().eased(context, 1));
+            return shown;
+        };
+        assert_eq!(shown(&Asides::default()), Asides::default());
+        let first = shown(&wanted);
+        assert!(first != wanted && first != Asides::default(), "it is on its way: {first:?}");
+        for _ in 0..60
+        {
+            let _ = shown(&wanted);
+        }
+        assert_eq!(shown(&wanted), wanted);
+        for _ in 0..60
+        {
+            let _ = shown(&Asides::default());
+        }
+        assert_eq!(shown(&Asides::default()), Asides::default(), "and back again");
     }
 
     #[test]

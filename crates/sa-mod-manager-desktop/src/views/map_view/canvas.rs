@@ -141,7 +141,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         obstacles.faint.extend(landings.ways());
     }
     obstacles.marks.extend(changed.covered());
-    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, &obstacles.marks);
+    let above: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small.iter().map(SmallMap::plate)).collect();
+    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&obstacles.marks, &above));
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));

@@ -45,8 +45,8 @@ pub(in super::super) struct PlayerMarks<'m>
 impl<'m> PlayerMarks<'m>
 {
     /// `covered` is what the other marks take: a name stands where it hides the
-    /// least of them.
-    pub(in super::super) fn lay_out(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), placed: Rect, covered: &[Rect]) -> Self
+    /// least of them. What lies `above` the map would hide the name itself.
+    pub(in super::super) fn lay_out(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), placed: Rect, (covered, above): (&[Rect], &[Rect])) -> Self
     {
         let on_screen = |world: [f64; 2]| return Some(placed.lerp_inside(map.place_of(world)?.to_vec2()));
         let dots: Vec<(&PlayerPlace, Pos2)> = map
@@ -67,7 +67,7 @@ impl<'m> PlayerMarks<'m>
                 let size = vec2(letters.size().x + 12.0, letters.size().y + 5.0);
                 // Their own ring may lie under the name, that of another one may not.
                 let rings = dots.iter().filter(|(_, other)| return *other != point).map(|(_, other)| return ring_around(*other));
-                let room = Room { canvas: painter.clip_rect(), marks: covered.iter().copied().chain(rings).collect(), names: &names };
+                let room = Room { canvas: painter.clip_rect(), above, marks: covered.iter().copied().chain(rings).collect(), names: &names };
                 let place = room.freest(places_around(point, size))?;
                 return Some((place, letters));
             });
@@ -196,6 +196,8 @@ const A_STEP: f32 = 0.01;
 struct Room<'n>
 {
     canvas: Rect,
+    /// The buttons and windows that lie over the map.
+    above: &'n [Rect],
     marks: Vec<Rect>,
     /// The names of the players who have one already.
     names: &'n [Rect],
@@ -204,10 +206,10 @@ struct Room<'n>
 impl Room<'_>
 {
     /// The place that hides the least, of equal ones the first, and none where the name
-    /// would be cut off: then the player is as good as out of sight.
+    /// would be cut off or lie under a button: then the player is as good as out of sight.
     fn freest(&self, places: impl Iterator<Item = Rect>) -> Option<Rect>
     {
-        let whole = places.filter(|place| return self.canvas.contains_rect(*place));
+        let whole = places.filter(|place| return self.canvas.contains_rect(*place) && !self.above.iter().any(|plate| return plate.intersects(*place)));
         let costs = whole.zip(std::iter::successors(Some(0.0), |step: &f32| return Some(step + A_STEP))).map(|(place, step)| {
             return (place, covered_share(place, &self.marks) + covered_share(place, self.names) * OVER_A_NAME + step);
         });
@@ -271,7 +273,7 @@ mod tests
 
     fn room<'n>(marks: &[Rect], names: &'n [Rect]) -> Room<'n>
     {
-        return Room { canvas: CANVAS, marks: marks.to_vec(), names };
+        return Room { canvas: CANVAS, above: &[], marks: marks.to_vec(), names };
     }
 
     #[test]
@@ -287,6 +289,17 @@ mod tests
         let sides = [below, above, right, left];
         let aside = stands(&room(&sides, &[]));
         assert!(covered_share(aside, &sides) < 0.2, "{aside:?}");
+    }
+
+    #[test]
+    fn a_name_is_never_under_a_button()
+    {
+        let point = pos2(200.0, 150.0);
+        let [below, ..] = name_places(point, NEAR, SIZE);
+        let place = |above: &[Rect]| return Room { above, ..room(&[], &[]) }.freest(places_around(point, SIZE));
+        let beside = place(&[below]).expect("there is room");
+        assert!(!beside.intersects(below), "{beside:?}");
+        assert_eq!(place(&[CANVAS]), None, "rather no name than half of one");
     }
 
     #[test]
