@@ -114,6 +114,13 @@ impl Waiting
         let away = if self.away > self.after.len() { format!(", {}", distance(self.away, self.missions)) } else { String::new() };
         return format!("{}{away}", quoted(&self.after));
     }
+
+    /// How much is to be done until it opens, with what it waits for: `3 missions
+    /// away`; nothing where only time has to pass.
+    pub fn away_in_words(&self) -> Option<String>
+    {
+        return (self.away > 0).then(|| return distance(self.away, self.missions));
+    }
 }
 
 impl ItemStanding

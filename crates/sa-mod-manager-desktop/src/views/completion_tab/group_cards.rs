@@ -2,6 +2,7 @@
 //! items on a plate below its row, so no card moves when it is opened.
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, Stroke, Vec2, pos2, vec2};
+use super::card_sections::Opening;
 use super::listing::{EXTRA_CONTENT, EXTRA_SHORT, ItemGroup};
 use super::sections::When;
 use super::super::cards::CARD_GAP;
@@ -268,7 +269,8 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let name = whole.unwrap_or_else(|| return written(theme::BODY_SIZE));
     let mut words_right = right - count.size().x;
     painter.galley(pos2(words_right, second_line - count.size().y / 2.0), count, ink);
-    if width >= WITH_PERCENT
+    // Of a group that is not begun, the count has said it.
+    if width >= WITH_PERCENT && group.done > 0
     {
         let percent = line(&format!("{:.0}%", group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
         words_right -= percent.size().x + 10.0;
@@ -281,8 +283,26 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         Some((left_over, asked_for)) => (left_over, Some(asked_for)),
         None => (group.left.as_str(), None),
     };
-    let mut pieces = vec![Piece::new(left_over, &small, colors.muted)];
-    pieces.extend(group.open.now_in_words().map(|now| match group.open.now
+    let opening = Opening::of(group);
+    let mut pieces = match &opening
+    {
+        // The count beside it tells how many are left; what they wait for is news.
+        Some(opening) =>
+        {
+            let hint = Piece::new(&opening.hint, &small, colors.muted);
+            let hint = match opening.hint_without_giver()
+            {
+                Some(short) => hint.or_shorter(short),
+                None => hint,
+            };
+            let distance = opening.distance.as_ref().map(|distance| {
+                return Piece::new(distance, &small, colors.faint).or_shorter(format!("{} away", opening.away));
+            });
+            std::iter::once(hint).chain(distance).collect()
+        }
+        None => vec![Piece::new(left_over, &small, colors.muted)],
+    };
+    pieces.extend(group.open.now_in_words().filter(|_| return opening.is_none()).map(|now| match group.open.now
     {
         0 => return Piece::new(now, &small, theme::mixed(colors.muted, colors.faint, 0.6)),
         // Where something waits to be done, the eye finds it first.
@@ -307,6 +327,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let response = response.on_hover_ui(|ui| {
         ui.strong(&group.name);
         ui.label(group.left_in_words());
+        if let Some(missions) = opening.as_ref().and_then(|opening| return opening.missions.as_ref())
+        {
+            ui.label(format!("The first opens after {missions}"));
+        }
         ui.weak(format!("{:.2}%", group.percent));
         if let GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) = sign && !kinds.is_empty()
         {

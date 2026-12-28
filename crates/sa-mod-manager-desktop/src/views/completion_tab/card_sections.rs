@@ -6,6 +6,7 @@
 use super::super::super::window::{CardOrder, ChecklistGrouping};
 use super::listing::{ItemGroup, ListedItem};
 use super::sections::{When, when_of};
+use crate::capabilities::progress::Availability;
 
 /// So many rows of cards are taken in at a glance, and need no headings.
 const ROWS_WITHOUT_HEADINGS: usize = 3;
@@ -131,6 +132,55 @@ impl NearestItem
     }
 }
 
+/// What has to happen before anything of a group can be done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Opening
+{
+    /// How many missions away the first of its items is.
+    pub(super) away: usize,
+    /// `after “Ann: The Bridge”`.
+    pub(super) hint: String,
+    /// `3 missions away`; nothing where only time has to pass.
+    pub(super) distance: Option<String>,
+    /// All that the first item waits for: `“Ann: The Bridge”, 3 missions away`.
+    pub(super) missions: Option<String>,
+}
+
+impl Opening
+{
+    /// Nothing where something can be done now, and where nobody says what the
+    /// items wait for.
+    pub(super) fn of(group: &ItemGroup) -> Option<Self>
+    {
+        if group.open.now > 0
+        {
+            return None;
+        }
+        let waiting = |item: &ListedItem| {
+            let standing = item.standing.as_ref().filter(|_| return when_of(item.state, item.standing.as_ref()) == When::Later)?;
+            let Availability::Later(waiting) = &standing.availability else
+            {
+                return None;
+            };
+            let is_told = !waiting.after.is_empty() || waiting.from.is_some();
+            let missions = (!waiting.after.is_empty()).then(|| return waiting.in_words());
+            let distance = waiting.away_in_words();
+            return standing.hint().filter(|_| return is_told).map(|hint| return Self { away: waiting.away, hint, distance, missions });
+        };
+        return group.items.iter().filter_map(waiting).min_by_key(|opening| return opening.away);
+    }
+
+    /// The hint for a narrow card, without the one who gives the mission: `after
+    /// “The Bridge”`. Nothing where the name does not say who that is.
+    pub(super) fn hint_without_giver(&self) -> Option<String>
+    {
+        let (before, rest) = self.hint.split_once('“')?;
+        let (name, behind) = rest.split_once('”')?;
+        let (_, mission) = name.split_once(": ")?;
+        return Some(format!("{before}“{mission}”{behind}"));
+    }
+}
+
 /// Put the cards in the order that was asked for. Those that are equal in it
 /// keep the one they had.
 pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
@@ -138,7 +188,10 @@ pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
     match order
     {
         CardOrder::Game => {}
-        CardOrder::MostNow => groups.sort_by_key(|group| return std::cmp::Reverse(group.open.now)),
+        // Of those with nothing to do now, the ones that open next come first.
+        CardOrder::MostNow => groups.sort_by_cached_key(|group| {
+            return (std::cmp::Reverse(group.open.now), Opening::of(group).map_or(usize::MAX, |opening| return opening.away));
+        }),
         CardOrder::NearlyDone => groups.sort_by(|one, other| return other.percent.total_cmp(&one.percent)),
         CardOrder::Nearest =>
         {
@@ -178,7 +231,7 @@ mod tests
     use super::*;
     use super::super::listing::OpenNow;
     use super::super::super::super::window::KnownPlace;
-    use crate::capabilities::progress::{Availability, Facts, ItemStanding, MissedBy};
+    use crate::capabilities::progress::{Facts, ItemStanding, MissedBy, Waiting};
     use crate::capabilities::world_map::MarkerState;
 
     fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
@@ -214,26 +267,66 @@ mod tests
         return card_sections(shown, columns, Together::ByNeed { is_told }).into_iter().map(in_words).collect();
     }
 
+    fn item(distance: Option<f64>, availability: Availability) -> ListedItem
+    {
+        let standing = Some(ItemStanding { availability, facts: Facts::default(), name: String::new(), category: String::new() });
+        return ListedItem {
+            category_id: "tags".to_string(),
+            category: "Tags".to_string(),
+            id: String::new(),
+            name: String::new(),
+            state: MarkerState::Missing,
+            place: Some(KnownPlace { area: None, region: None, distance }),
+            is_needed: None,
+            hint: String::new(),
+            standing,
+            person: None,
+            characters: Vec::new(),
+        };
+    }
+
+    #[test]
+    fn a_card_with_nothing_to_do_now_tells_what_opens_it_first()
+    {
+        let after = |mission: &str, away: usize| {
+            let waiting = Waiting { after: vec![mission.to_string()], away, missions: away, from: None, ends: None, only_without: false };
+            return item(None, Availability::Later(waiting));
+        };
+        let missed = || return item(None, Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) });
+        let with = |name: &str, now: usize, items: Vec<ListedItem>| return ItemGroup { items, ..group(name, (0, 4), false, now) };
+        let groups = [
+            with("Gone", 0, vec![missed()]),
+            with("Late", 0, vec![after("The End", 40)]),
+            with("Soon", 0, vec![missed(), after("The End", 40), after("The Bridge", 3)]),
+            with("Now", 1, vec![item(None, Availability::Now { ends: None }), after("The Bridge", 3)]),
+        ];
+        let openings = groups.each_ref().map(Opening::of);
+        let distances = openings.each_ref().map(|opening| return opening.as_ref().and_then(|opening| return opening.distance.as_deref()));
+        assert_eq!(distances, [None, Some("40 missions away"), Some("3 missions away"), None]);
+        let hints = openings.map(|opening| return opening.map(|opening| return opening.hint));
+        assert_eq!(hints, [None, Some("after “The End”".to_string()), Some("after “The Bridge”".to_string()), None]);
+        let soon = groups.get(2).and_then(Opening::of).and_then(|opening| return opening.missions);
+        assert!(soon.is_some_and(|missions| return missions.starts_with("“The Bridge”, ")), "how far off it is, for the one that asks");
+        assert_eq!(told(&groups, 9, CardOrder::MostNow, true), ["Now, Soon, Late, Gone"]);
+    }
+
+    #[test]
+    fn a_narrow_card_leaves_out_who_gives_the_mission()
+    {
+        let short = |hint: &str| {
+            return Opening { away: 1, hint: hint.to_string(), distance: None, missions: None }.hint_without_giver();
+        };
+        assert_eq!(short("after “Ann: The Bridge” and 1 more").as_deref(), Some("after “The Bridge” and 1 more"));
+        assert_eq!(short("after “The Bridge”"), None);
+        assert_eq!(short("from Monday: noon"), None);
+    }
+
     #[test]
     fn the_nearest_that_can_be_done_now_decides_which_card_stands_first()
     {
         let item = |distance: Option<f64>, is_now: bool| {
             let missed = Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) };
-            let availability = if is_now { Availability::Now { ends: None } } else { missed };
-            let standing = Some(ItemStanding { availability, facts: Facts::default(), name: String::new(), category: String::new() });
-            return ListedItem {
-                category_id: "tags".to_string(),
-                category: "Tags".to_string(),
-                id: String::new(),
-                name: String::new(),
-                state: MarkerState::Missing,
-                place: Some(KnownPlace { area: None, region: None, distance }),
-                is_needed: None,
-                hint: String::new(),
-                standing,
-                person: None,
-                characters: Vec::new(),
-            };
+            return item(distance, if is_now { Availability::Now { ends: None } } else { missed });
         };
         let with = |name: &str, items: Vec<ListedItem>| return ItemGroup { items, ..group(name, (0, 4), false, 0) };
         let groups = [
