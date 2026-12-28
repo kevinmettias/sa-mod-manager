@@ -68,14 +68,15 @@ fn begun_small(words: &str) -> String
     return letters.next().map(|first| return first.to_lowercase().chain(letters).collect()).unwrap_or_default();
 }
 
-/// When the game ran last, and how that went.
+/// When the game ran last, counted from its end like the save that came of it,
+/// and how that went.
 fn last_run(window: &ManagerWindow) -> String
 {
     let run = window.every_run().pop();
     return run.map(|run| {
         return match run.lasted.filter(|_| return !run.has_failed)
         {
-            Some(lasted) => format!(" Last played {}, for {}.", ago(run.created_unix), lasting(lasted)),
+            Some(lasted) => format!(" Last played {}, for {}.", ago(run.created_unix.saturating_add(lasted)), lasting(lasted)),
             None => format!(" Last played {}: {}.", ago(run.created_unix), begun_small(&run.told)),
         };
     }).unwrap_or_default();
