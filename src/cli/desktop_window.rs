@@ -21,8 +21,8 @@ const LAUNCHER_FLAG: &str = "--launcher";
 /// Open the window on the map.
 const MAP_FLAG: &str = "--map";
 
-/// `ui --screenshot <file.png>`: write what one tab draws to a PNG, off the
-/// screen and without taking the focus.
+/// `ui --screenshot <file.png>`: write what one tab draws to a PNG, without a
+/// window.
 const SCREENSHOT_FLAG: &str = "--screenshot";
 
 const TAB_FLAG: &str = "--tab";

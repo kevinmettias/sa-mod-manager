@@ -2725,6 +2725,7 @@ dependencies = [
  "eframe",
  "image",
  "png",
+ "pollster",
  "rfd",
  "sa-mod-manager-engine",
  "sa-mod-manager-gta-sa-save",

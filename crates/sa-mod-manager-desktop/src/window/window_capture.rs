@@ -1,7 +1,6 @@
-//! A developer's picture of one tab: the window opens off the screen without
-//! taking the focus, waits until its panels have read their data, writes what
-//! it drew to a PNG and closes. It reads and saves no window preferences, and
-//! checks for no updates.
+//! A developer's picture of one tab: the interface runs without a window, waits
+//! until its panels have read their data and writes what it drew to a PNG. It
+//! reads and saves no window preferences, and checks for no updates.
 
 use eframe::egui;
 use super::{
@@ -9,12 +8,16 @@ use super::{
     UiPreferences, UiTab, Wish,
 };
 use super::{ModDetailsTab, resolve_initial_game_root};
+use super::windowless::{Sheet, run_without_window};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// Far outside every monitor, so nothing on the screen is covered.
-const OFF_SCREEN: [f32; 2] = [-30_000.0, -30_000.0];
+/// Pixels to a point, as on a screen of high resolution. `--view scale=1` draws what
+/// an ordinary one shows.
+const USUAL_SCALE: f32 = 2.0;
+/// The scales that a screen can have.
+const SCALES: std::ops::RangeInclusive<f32> = 0.5..=4.0;
 
 /// Frames drawn after the last panel finished, so layout and textures settle.
 const SETTLED_FRAMES: u32 = 4;
@@ -50,12 +53,14 @@ pub(super) struct WindowCapture
     /// How far the list under the pointer is scrolled once everything is drawn, and when it was.
     scroll: Option<egui::Vec2>,
     scrolled: Option<Instant>,
+    /// Pixels to a point.
+    scale: f32,
     settled: u32,
     is_requested: bool,
     outcome: CaptureOutcome,
 }
 
-/// Open the window for one picture and write it.
+/// Draw one picture and write it.
 pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -> Result<(), AppError>
 {
     let mut preferences = UiPreferences::default();
@@ -74,18 +79,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         preferences.height = height;
     }
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size(preferences.window_size())
-            .with_position(OFF_SCREEN)
-            .with_clamp_size_to_monitor_size(false)
-            .with_decorations(false)
-            .with_active(false)
-            .with_taskbar(false),
-        renderer: eframe::Renderer::Wgpu,
-        wgpu_options: super::graphics_memory::sparing_graphics(),
-        ..Default::default()
-    };
+    let size = preferences.window_size();
     let outcome = CaptureOutcome::default();
     let mut application = ManagerWindow::new(game_root, preferences);
     let mut capture = WindowCapture {
@@ -95,6 +89,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         pointer: None,
         scroll: None,
         scrolled: None,
+        scale: USUAL_SCALE,
         settled: 0,
         is_requested: false,
         outcome: outcome.clone(),
@@ -106,19 +101,14 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
     {
         apply_view(&mut application, &mut capture, key, value)?;
     }
+    let sheet = Sheet { size, scale: capture.scale };
     application.capture = Some(capture);
-    let application_factory: eframe::AppCreator<'_> = Box::new(move |creation| {
-        crate::theme::install(&creation.egui_ctx);
-        let boxed_application: Box<dyn eframe::App> = Box::new(application);
-        return Ok(boxed_application);
-    });
-    eframe::run_native("SA Mod Manager", options, application_factory)
-        .map_err(|err| return AppError::Tool(format!("failed to open UI: {err}")))?;
+    run_without_window(&mut application, sheet).map_err(AppError::Tool)?;
     let written = outcome.lock().unwrap_or_else(PoisonError::into_inner).take();
     return match written
     {
         Some(result) => result.map_err(AppError::Tool),
-        None => Err(AppError::Tool("the window closed before its picture was taken".to_string())),
+        None => Err(AppError::Tool("the interface closed before its picture was taken".to_string())),
     };
 }
 
@@ -347,6 +337,15 @@ fn apply_view(
         }
         "pointer" => capture.pointer = Some(view_point(key, value)?),
         "scroll" => capture.scroll = Some(view_point(key, value)?.to_vec2()),
+        "scale" =>
+        {
+            let scale = view_number(key, value)?;
+            if !SCALES.contains(&scale)
+            {
+                return Err(AppError::Usage(format!("view setting `scale` goes from {} to {}, not `{value}`", SCALES.start(), SCALES.end())));
+            }
+            capture.scale = scale;
+        }
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
     }
@@ -379,8 +378,7 @@ fn view_point(key: &str, value: &str) -> Result<egui::Pos2, AppError>
 
 impl WindowCapture
 {
-    /// Hold the pointer where the picture wants it. The window is off the
-    /// screen, so the real one never comes near it.
+    /// Hold the pointer where the picture wants it.
     pub(super) fn hold_pointer(&mut self, input: &mut egui::RawInput)
     {
         input.events.extend(self.pointer.map(egui::Event::PointerMoved));
