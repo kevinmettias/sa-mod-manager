@@ -51,17 +51,40 @@ pub(super) fn day_of(unix: u64) -> String
     return local_datetime(unix).split(',').next().unwrap_or_default().to_string();
 }
 
-/// The day of a moment as it is spoken of: `Today`, `Yesterday` or `24 Dec 2026`.
+/// The day of a moment as it is spoken of: `Today`, `Yesterday`, `24 Dec`, or with its
+/// year for one of another year.
 pub(super) fn day_named(unix: u64) -> String
 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| return time.as_secs());
-    let day = day_of(unix);
-    return match day
+    return day_seen_from(unix, now);
+}
+
+fn day_seen_from(unix: u64, now: u64) -> String
+{
+    let (day, today) = (day_of(unix), day_of(now));
+    return match day.rsplit_once(' ')
     {
         _ if unix == 0 => "At an unknown time".to_string(),
-        day if day == day_of(now) => "Today".to_string(),
-        day if day == day_of(now.saturating_sub(DAY)) => "Yesterday".to_string(),
-        day => day,
+        _ if day == today => "Today".to_string(),
+        _ if day == day_of(now.saturating_sub(DAY)) => "Yesterday".to_string(),
+        Some((short, year)) if today.ends_with(year) => short.to_string(),
+        _ => day,
+    };
+}
+
+/// The time of a moment on its day: `17:56`.
+pub(super) fn time_of(unix: u64) -> Option<String>
+{
+    return local_datetime(unix).split_once(", ").filter(|_| return unix != 0).map(|(_, time)| return time.to_string());
+}
+
+/// A moment by its day and its time: `Today, 17:56`.
+pub(super) fn moment_named(unix: u64) -> String
+{
+    return match time_of(unix)
+    {
+        Some(time) => format!("{}, {time}", day_named(unix)),
+        None => day_named(unix),
     };
 }
 
@@ -123,6 +146,19 @@ pub(crate) fn lasting(seconds: u64) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_day_is_named_from_where_it_is_seen()
+    {
+        // The middle of a day everywhere, some time in 2026.
+        let now = 1_790_000_000 / DAY * DAY + 12 * HOUR;
+        assert_eq!(day_seen_from(now, now), "Today");
+        assert_eq!(day_seen_from(now - DAY, now), "Yesterday");
+        let this_year = day_seen_from(now - 9 * DAY, now);
+        assert!(!this_year.contains("20") && day_of(now - 9 * DAY).starts_with(&this_year), "{this_year}");
+        assert_eq!(day_seen_from(now - 2 * YEAR, now), day_of(now - 2 * YEAR), "another year is told");
+        assert_eq!(day_seen_from(0, now), "At an unknown time");
+    }
 
     #[test]
     fn a_length_is_told_in_the_units_a_person_would_use()

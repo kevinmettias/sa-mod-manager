@@ -87,12 +87,12 @@ impl Turned
 }
 
 /// The items of one category to which the same happened.
-struct Group<'a>
+pub(super) struct Group<'a>
 {
-    category_id: &'a str,
-    category: &'a str,
+    pub(super) category_id: &'a str,
+    pub(super) category: &'a str,
     /// The id and the name of each.
-    items: Vec<(&'a str, &'a str)>,
+    pub(super) items: Vec<(&'a str, &'a str)>,
 }
 
 /// The items by their category, each where its first item is.
@@ -110,7 +110,7 @@ fn by_category<'a>(items: impl Iterator<Item = (&'a str, &'a str, &'a str, &'a s
     return groups;
 }
 
-fn turned(items: &[ChangedItem], is_done: bool) -> Vec<Group<'_>>
+pub(super) fn turned(items: &[ChangedItem], is_done: bool) -> Vec<Group<'_>>
 {
     let items = items.iter().filter(|item| return item.is_done == is_done);
     return by_category(items.map(|item| return (item.category_id.as_str(), item.category.as_str(), item.id.as_str(), item.name.as_str())));
@@ -123,7 +123,7 @@ fn opened(items: &[StoryItem]) -> Vec<Group<'_>>
 
 /// The names in one line, each once: of `Oyster Bay (oyster 4)` and `Oyster Bay
 /// (oyster 9)` the place is enough, for the row says how many there are.
-fn in_short(names: &[(&str, &str)]) -> String
+pub(super) fn in_short(names: &[(&str, &str)]) -> String
 {
     let mut places: Vec<&str> = Vec::new();
     for (_, name) in names

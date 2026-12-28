@@ -104,7 +104,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
    figure lists what the filter asks for there. Tick an item
   to have it done, or not done, in the save itself. "What changed" lists what you have done since the save
   before, or since any other you pick, what is further along without being done, such as "Taxi driver 0 → 11", and what
-  you can do now and could not then. "Only what the game counts" hides what its own
+  you can do now and could not then. "Your sessions" lists each time you played with what it brought, also on the
+  Overview. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
@@ -889,6 +890,8 @@ The page shows how long each run lasted, what happened day by day, and a table o
 each mod did. A click on the head of a column sorts the table, a second click turns the
 order round, and a click on a mod opens it. A run whose game is still played is marked as
 such, with its length so far. A game started without the manager leaves no run here.
+Over the bar of a run stands how much it brought on the checklist, as far as its saves
+are still there.
 
 Telemetry is refreshed with the rest of the UI state. It does not send data anywhere
 or require a background service.

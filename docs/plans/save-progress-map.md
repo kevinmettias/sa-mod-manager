@@ -56,6 +56,10 @@ Where the package says what each category adds to the game's own percentage, tha
 bar of parts, one for each category, and the cards can stand by what is left to gain.
 The Overview has the same bar. The player's goals, categories marked with a star, are kept with the view of the
 game in the preferences and not in the save.
+"Your sessions" puts the same saves to the times the game was played (`progress_by_session`
+in the engine): Steam's record of the game, or the runs of the manager for a game that is not
+from Steam. Saves of a time nobody recorded stand together by when they were written, and an
+edit in the manager counts for no session.
 "Progress over the saves" draws the game's percentage and the checklist over the saves the
 profile had; a click on a point compares the shown save with that one. "Export…" writes
 the list as it is shown; its web page keeps ticks of its own for each game until "Clear my

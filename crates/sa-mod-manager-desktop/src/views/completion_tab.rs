@@ -27,7 +27,7 @@ use super::save_picker::PickerStatus;
 use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
 use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
-use crate::workspace::SaveHistory;
+use crate::workspace::{SaveHistory, SessionProgress};
 
 mod card_sections;
 mod controls;
@@ -46,6 +46,7 @@ mod region_table;
 mod sections;
 mod since;
 mod skills_card;
+pub(super) mod session_list;
 mod story_card;
 mod summary;
 
@@ -282,6 +283,7 @@ impl ManagerWindow
         // The lists say anew what the pointer is on.
         self.map_panel.pointed = None;
         self.completion.follow(ui.ctx(), &self.save_source, &install_root);
+        let sessions = self.play_sessions();
         let shown = self.completion.checklist.as_ref().map(|checklist| return checklist.save.clone());
         kept_in_width(ui, |ui| {
             self.save_picker(ui, &PickerStatus {
@@ -302,6 +304,7 @@ impl ManagerWindow
             return;
         };
         let history = self.save_panel.history.as_ref();
+        let past = Past { history, sessions: &sessions };
         let by_region = region_figures(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
         let tallies = &by_region.tallies;
         let regions = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
@@ -354,7 +357,7 @@ impl ManagerWindow
             let width = FIGURES_WIDTH.min(ui.available_width() * FIGURES_SHARE);
             side.exact_width(width).show_inside(ui, |ui| {
                 show_faded(ui, egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]), |ui| {
-                    action = figures(ui, checklist, (shape, narrowed), history, &mut since);
+                    action = figures(ui, checklist, (shape, narrowed), past, &mut since);
                     let mut draw = |ui: &mut egui::Ui| chart_card(ui, checklist, shape, history, (&mut since, &mut chart));
                     match shape
                     {
@@ -429,8 +432,8 @@ impl ManagerWindow
                 {
                     ui.add_space(CARD_GAP);
                     ui.spacing_mut().item_spacing.y = CARD_GAP;
-                    action = cards(ui, checklist, (shape, narrowed), history, &mut since).or(action.take());
-                chart_card(ui, checklist, shape, history, (&mut since, &mut chart));
+                    action = cards(ui, checklist, (shape, narrowed), past, &mut since).or(action.take());
+                    chart_card(ui, checklist, shape, history, (&mut since, &mut chart));
                 }
             });
         (self.completion.since, self.completion.history) = (since, chart);
@@ -842,19 +845,27 @@ fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), text: &str
     });
 }
 
+/// The saves from before the shown one, and the times of playing they were written in.
+#[derive(Clone, Copy)]
+struct Past<'a>
+{
+    history: Option<&'a SaveHistory>,
+    sessions: &'a [SessionProgress],
+}
+
 /// What is told about the save beside the list of items: its figures, and the
 /// cards.
 fn figures(
     ui: &mut egui::Ui,
     checklist: &Checklist,
     page: (PageShape, Narrowed<'_>),
-    history: Option<&SaveHistory>,
+    past: Past<'_>,
     since: &mut SincePanelState,
 ) -> Option<ChecklistAction>
 {
     ui.spacing_mut().item_spacing.y = CARD_GAP;
     let action = self::summary::summary(ui, checklist, since).map(ChecklistAction::ListRegion);
-    return cards(ui, checklist, page, history, since).or(action);
+    return cards(ui, checklist, page, past, since).or(action);
 }
 
 /// What changed since the save before, and where the save stands in the story. On a
@@ -863,7 +874,7 @@ fn cards(
     ui: &mut egui::Ui,
     checklist: &Checklist,
     (shape, narrowed): (PageShape, Narrowed<'_>),
-    history: Option<&SaveHistory>,
+    past: Past<'_>,
     since: &mut SincePanelState,
 ) -> Option<ChecklistAction>
 {
@@ -873,7 +884,8 @@ fn cards(
         action = next_card(ui, checklist, narrowed, FEW_KINDS);
     }
     // What was just done is what a player comes to see after a session.
-    let action = self::since::since_card(ui, checklist, since, history).or(action);
+    let action = self::since::since_card(ui, checklist, since, past.history).or(action);
+    self::session_list::sessions_card(ui, checklist, past.sessions, since);
     let action = self::story_card::story_card(ui, checklist).or(action);
     if shape != PageShape::TwoSides
     {
@@ -974,6 +986,12 @@ pub(super) fn gained_line(ui: &mut egui::Ui, since: &SincePanelState) -> bool
 pub(super) fn game_percentage(ui: &mut egui::Ui, checklist: &Checklist) -> Option<String>
 {
     return self::summary::game_percentage(ui, checklist);
+}
+
+/// The last few times of playing with what each brought. Returns whether one was clicked.
+pub(super) fn last_sessions(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress], most: usize) -> bool
+{
+    return self::session_list::last_sessions(ui, checklist, sessions, most);
 }
 
 /// Draw the lines this tab shares with others. One that is wider than the

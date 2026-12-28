@@ -12,6 +12,7 @@ mod plugin;
 mod set_history;
 mod save_place;
 mod save_history;
+mod session_progress;
 mod history_progress;
 mod default_save;
 
@@ -34,6 +35,7 @@ use self::snapshot_retention::{prune_snapshots, snapshot_recency};
 pub use self::journal_observation::observe_saves_for_journal;
 pub use self::set_history::{SetHistory, SetRevisionSaves, profile_set_history};
 pub use self::history_progress::{HistoryProgress, LeftOutSave, ProgressAtSave, SaveReading, ShownSave, save_before};
+pub use self::session_progress::{PlayTime, SessionProgress, progress_by_session};
 pub use self::save_history::{HistorySource, KeptSave, SaveHistory, play_history, play_history_with};
 pub use self::save_place::SavePlace;
 pub use self::default_save::{DefaultSave, DefaultSaveOrigin, is_in_running_session, resolve_default_save};

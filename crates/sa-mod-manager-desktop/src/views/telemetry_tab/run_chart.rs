@@ -2,12 +2,15 @@
 //! ended, so that a row of crashes is seen at a glance.
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
+use super::super::completion_tab::session_list::{gained_in_figures, session_hint};
 use super::super::icons::Icon;
 use super::super::moments::{AxisDays, day_of, lasting};
 use super::super::page_parts::titled_card;
 use super::super::local_datetime;
 use super::super::super::window::PlayedRun;
 use crate::theme::{self, colors};
+use crate::workspace::SessionProgress;
+use std::collections::BTreeMap;
 
 /// The least height of the bars with their days, and the most that still reads as one row.
 const CHART_HEIGHT: f32 = 132.0;
@@ -17,8 +20,10 @@ const AROUND_THE_CHART: f32 = 96.0;
 /// The room for the lengths at the left, and for the days below.
 const AXIS_WIDTH: f32 = 52.0;
 const DAYS_HEIGHT: f32 = 20.0;
-/// The room over the longest bar.
-const HEADROOM: f32 = 8.0;
+/// The room over the longest bar, with what the run brought in it.
+const HEADROOM: f32 = 20.0;
+/// A step below this has no room for a figure over its bar.
+const LEAST_FOR_FIGURES: f32 = 26.0;
 
 const MOST_BAR: f32 = 38.0;
 /// From one bar to the next at the least. Runs that do not fit are left out, the oldest first.
@@ -58,8 +63,9 @@ fn in_all(runs: &[PlayedRun]) -> Option<String>
 }
 
 /// The card with a bar for each run, the last at the right. It takes the height
-/// of `room` as far as that makes sense.
-pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, runs: &[PlayedRun])
+/// of `room` as far as that makes sense. `brought` is what each run brought on the
+/// checklist, by the time it began.
+pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, runs: &[PlayedRun], brought: &BTreeMap<u64, SessionProgress>)
 {
     let Some(in_all) = in_all(runs) else
     {
@@ -86,7 +92,7 @@ pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, run
             }
         });
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        bars(ui, area, runs);
+        bars(ui, area, runs, brought);
     });
 }
 
@@ -100,7 +106,7 @@ fn legend(ui: &mut egui::Ui, color: Color32, words: &str)
     });
 }
 
-fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
+fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u64, SessionProgress>)
 {
     let ground = Rect::from_min_max(pos2(area.left() + AXIS_WIDTH, area.top()), pos2(area.right(), area.bottom() - DAYS_HEIGHT));
     // cast: allow the number of runs is far below what an f32 counts
@@ -153,6 +159,12 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
         // Rounded at the top only: a bar stands on the line.
         let corner = CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 };
         painter.rect_filled(bar, corner, theme::mixed(color, colors.text, 0.25 * near));
+        let session = brought.get(&run.created_unix);
+        if let Some(gained) = session.and_then(gained_in_figures).filter(|_| return step >= LEAST_FOR_FIGURES)
+        {
+            let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
+            painter.text(pos2(middle, bar.top() - 3.0), egui::Align2::CENTER_BOTTOM, gained, font, colors.done);
+        }
         response.on_hover_ui(|ui| {
             ui.strong(&run.told);
             if let Some(so_far) = run.lasted.filter(|_| return run.is_now)
@@ -161,6 +173,11 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
             }
             ui.label(&run.profile);
             ui.weak(local_datetime(run.created_unix));
+            if let Some(session) = session
+            {
+                ui.separator();
+                session_hint(ui, session);
+            }
         });
 
         let day = day_of(run.created_unix);
@@ -209,7 +226,7 @@ mod tests
         assert_eq!(in_all(&runs).as_deref(), Some("58 min in all, 58 min at the longest"));
         let context = egui::Context::default();
         let drawn = context.run(egui::RawInput::default(), |context| {
-            egui::CentralPanel::default().show(context, |ui| run_chart(ui, "Runs", 0.0, &runs));
+            egui::CentralPanel::default().show(context, |ui| run_chart(ui, "Runs", 0.0, &runs, &BTreeMap::new()));
         });
         assert!(!drawn.shapes.is_empty());
     }

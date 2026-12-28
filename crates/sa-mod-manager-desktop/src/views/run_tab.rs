@@ -70,10 +70,13 @@ impl ManagerWindow
                 });
             }),
         ]);
+        let root = self.game_root();
+        self.completion.follow(ui.ctx(), &self.save_source, &root);
+        let brought = self.progress_of_runs();
         let of_this: Vec<_> = self.runs_until_now().into_iter().filter(|run| return run.profile == self.selected_profile).collect();
         // Measured from the top of the page, so that scrolling changes nothing.
         let room = ui.clip_rect().height() - (ui.cursor().top() - top) - CARD_GAP;
-        run_chart(ui, &format!("How long you played {}", self.profile_label(&self.selected_profile)), room, &of_this);
+        run_chart(ui, &format!("How long you played {}", self.profile_label(&self.selected_profile)), room, &of_this, &brought);
     }
 
     fn what_is_in_the_folder(&mut self, ui: &mut egui::Ui)

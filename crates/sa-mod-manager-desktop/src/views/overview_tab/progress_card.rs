@@ -8,7 +8,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping,
 use super::state_cards::CARD_EDGE;
 use super::super::cards::{card, heading, overline};
 use super::super::chips::Chip;
-use super::super::completion_tab::{gained_line, game_percentage, look_of, map_link};
+use super::super::completion_tab::{gained_line, game_percentage, last_sessions, look_of, map_link};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{figure_ring, paint_bar, share_of};
 use super::super::state_marks::CategoryLook;
@@ -34,6 +34,10 @@ const OVERLINE_ROOM: f32 = 30.0;
 /// The room between two categories, and between their list and the buttons.
 const CATEGORY_GAP: f32 = 2.0;
 const ABOVE_BUTTONS: f32 = 12.0;
+
+/// The line of a session with the room to the next one, and how many are named.
+const SESSION_STEP: f32 = 46.0;
+const SESSIONS_NAMED: usize = 3;
 
 /// What a click on the card asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +81,7 @@ impl ManagerWindow
         self.save_titles.read_wanted(ui.ctx(), &root);
         let has_map_below = self.has_land_to_show();
         let is_without_save = self.has_no_save();
+        let sessions = self.play_sessions();
         let mut asked = None;
         let mut pointed = None;
         card(ui, |ui| {
@@ -110,7 +115,20 @@ impl ManagerWindow
                 return;
             };
             let changes = progress_figures(ui, checklist, &name.unwrap_or_default(), &self.completion.since);
-            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist, &self.completion.goals, foot - ABOVE_BUTTONS)).or(changes);
+            let mission = next_missions(ui, checklist, &mut pointed);
+            let named = sessions_in(foot - ABOVE_BUTTONS - ui.cursor().top(), sessions.len());
+            // cast: allow three at the most
+            let for_sessions = if named > 0 { OVERLINE_ROOM + named as f32 * SESSION_STEP } else { 0.0 };
+            asked = mission.or(unfinished(ui, checklist, &self.completion.goals, foot - ABOVE_BUTTONS - for_sessions)).or(changes);
+            if named > 0
+            {
+                ui.add_space(4.0);
+                overline(ui, "Your last sessions");
+                if last_sessions(ui, checklist, &sessions, named)
+                {
+                    asked = Some(Asked::Checklist);
+                }
+            }
             // The buttons stand at the foot of the card.
             ui.add_space((foot - ui.cursor().top()).max(ABOVE_BUTTONS / 2.0));
             ui.horizontal_wrapped(|ui| {
@@ -267,6 +285,17 @@ fn next_missions(ui: &mut egui::Ui, checklist: &Checklist, pointed: &mut Option<
     return asked;
 }
 
+/// How many sessions there is room for beside a list of categories that is long enough.
+fn sessions_in(room: f32, sessions: usize) -> usize
+{
+    // cast: allow a handful of lines
+    let categories = OVERLINE_ROOM + CATEGORIES_NAMED as f32 * (CATEGORY_HEIGHT + CATEGORY_GAP);
+    // cast: allow a card holds a handful of lines, and a negative room counts as none
+    let fitting = ((room - categories - OVERLINE_ROOM) / SESSION_STEP) as usize;
+    // One alone has nothing before it that it could be held against.
+    return if sessions < 2 { 0 } else { fitting.min(sessions).min(SESSIONS_NAMED) };
+}
+
 /// How many categories there is room for.
 fn categories_in(room: f32) -> usize
 {
@@ -363,6 +392,16 @@ mod tests
     use super::*;
     use super::super::super::super::window::fixture_checklist;
     use crate::capabilities::progress::ManualMarks;
+
+    #[test]
+    fn sessions_are_named_where_the_categories_leave_room()
+    {
+        assert_eq!(sessions_in(200.0, 9), 0, "a low card is for the categories");
+        assert_eq!(sessions_in(330.0, 9), 1);
+        assert_eq!(sessions_in(900.0, 9), SESSIONS_NAMED);
+        assert_eq!(sessions_in(900.0, 2), 2);
+        assert_eq!(sessions_in(900.0, 1), 0, "one alone brought nothing that is known");
+    }
 
     /// What a click asks for at each place down the left side of what `draw` draws.
     fn asked_down_the_side(draw: impl Fn(&mut egui::Ui) -> Option<Asked>) -> Vec<Asked>

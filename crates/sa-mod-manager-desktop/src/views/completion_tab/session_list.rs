@@ -1,0 +1,252 @@
+//! What each time the game was played brought: a line for each, which opens to all
+//! that was done in it.
+
+use eframe::egui;
+use super::group_cards::GroupSign;
+use super::item_row::{ItemRow, sign_of_item, small_font};
+use super::sections::When;
+use super::since::{Group, in_short, turned};
+use super::super::cards::{card, heading};
+use super::super::compact_text::Piece;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::moments::{lasting, moment_named, time_of};
+use super::super::page_parts::{LongList, thousands};
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{Checklist, SincePanelState};
+use crate::capabilities::progress::MovedItem;
+use crate::workspace::SessionProgress;
+
+/// How many sessions are listed before somebody asks for all of them.
+const FIRST_SESSIONS: usize = 3;
+
+/// So many kinds are named in the short line. What does not fit there is left out.
+const KINDS_NAMED: usize = 4;
+
+/// A change of the game's percentage below this is none that its figures would show.
+const LEAST_POINTS: f64 = 0.005;
+
+/// What was done, by its kind, that of which there is the most first.
+fn kinds_done(session: &SessionProgress) -> Vec<Group<'_>>
+{
+    let mut groups = turned(&session.changed, true);
+    groups.sort_by_key(|group| return std::cmp::Reverse(group.items.len()));
+    return groups;
+}
+
+/// `3 Oysters`, or the name of the only one.
+fn kind_in_words(group: &Group<'_>) -> String
+{
+    return match group.items.as_slice()
+    {
+        [(_, name)] => (*name).to_string(),
+        items => format!("{} {}", items.len(), group.category),
+    };
+}
+
+/// All of it in a line: `3 Oysters, Gray Imports`.
+pub(in crate::views) fn brought_in_words(session: &SessionProgress) -> String
+{
+    let done: Vec<String> = kinds_done(session).iter().take(KINDS_NAMED).map(kind_in_words).collect();
+    if !done.is_empty()
+    {
+        return done.join(", ");
+    }
+    if session.before.is_none()
+    {
+        return "The first save there is".to_string();
+    }
+    let moved: Vec<&str> = session.moved.iter().take(KINDS_NAMED).map(|item| return item.name.as_str()).collect();
+    return if moved.is_empty() { "Nothing new is done".to_string() } else { format!("Further along: {}", moved.join(", ")) };
+}
+
+/// `+7`, or nothing for a time that only brought something further along.
+pub(in crate::views) fn gained_in_figures(session: &SessionProgress) -> Option<String>
+{
+    let done = session.done().count();
+    return (done > 0).then(|| return format!("+{}", thousands(done)));
+}
+
+/// `+0.53%` of the game's own percentage.
+pub(in crate::views) fn points_in_figures(session: &SessionProgress) -> Option<String>
+{
+    let points = session.game_points.filter(|points| return points.abs() >= LEAST_POINTS)?;
+    return Some(format!("{points:+.2}%"));
+}
+
+/// The icon of what it brought the most of.
+fn sign_of_session<'c>(checklist: &'c Checklist, session: &SessionProgress) -> Option<GroupSign<'c>>
+{
+    let done = kinds_done(session);
+    let most = done.first().and_then(|group| return group.items.first().map(|(id, _)| return (group.category_id, *id)));
+    let (category, id) = most.or_else(|| return session.moved.first().map(|item| return (item.category_id.as_str(), item.id.as_str())))?;
+    return sign_of_item(checklist, category, id, When::Now);
+}
+
+/// When a session began, and how long it took: `Today, 18:28` and `25 min`.
+fn time_in_words(session: &SessionProgress) -> [String; 2]
+{
+    let length = match session.time
+    {
+        Some(time) => time.seconds().map_or_else(|| return "playing now".to_string(), lasting),
+        None => String::new(),
+    };
+    return [moment_named(session.started_unix()), length];
+}
+
+/// The line of a session.
+fn session_row<'a>(ui: &egui::Ui, checklist: &'a Checklist, session: &SessionProgress, [began, length]: &'a [String; 2]) -> ItemRow<'a>
+{
+    let colors = colors(ui);
+    return ItemRow {
+        sign: Some(sign_of_session(checklist, session).unwrap_or(GroupSign::Icon(Icon::Clock))),
+        name: began,
+        person: Some(length.as_str()).filter(|length| return !length.is_empty()),
+        below: vec![Piece::new(&brought_in_words(session), &small_font(), colors.muted)],
+        end: gained_in_figures(session).unwrap_or_default(),
+        end_color: colors.done,
+        is_open: None,
+    };
+}
+
+/// One line of what opens: how many of a kind, and which.
+fn told_line(ui: &mut egui::Ui, kind: &str, names: &str)
+{
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(6.0, 2.0);
+        // No button stands in it, so it is as high as its words.
+        ui.spacing_mut().interact_size.y = theme::SMALL_SIZE;
+        ui.label(theme::strong(ui, kind, theme::SMALL_SIZE));
+        ui.label(theme::muted(ui, names));
+    });
+}
+
+/// Everything a session brought. Returns whether it was asked what changed since then.
+fn whole_session(ui: &mut egui::Ui, session: &SessionProgress) -> bool
+{
+    ui.spacing_mut().item_spacing.y = 4.0;
+    for group in kinds_done(session)
+    {
+        match group.items.as_slice()
+        {
+            [(_, name)] => told_line(ui, name, group.category),
+            items => told_line(ui, &format!("{} {}", items.len(), group.category), &in_short(items)),
+        }
+    }
+    for item in &session.moved
+    {
+        told_line(ui, &item.name, &MovedItem::in_words(item));
+    }
+    if let Some(points) = points_in_figures(session)
+    {
+        told_line(ui, "The game's percentage", &points);
+    }
+    let saves = if session.saves == 1 { "One save".to_string() } else { format!("{} saves, the last", session.saves) };
+    let at = time_of(session.last_unix).map(|time| return format!(" at {time}")).unwrap_or_default();
+    ui.label(theme::muted(ui, format!("{saves}{at}")));
+    let mut is_asked = false;
+    if session.before.is_some()
+    {
+        ui.add_space(2.0);
+        let button = labeled_button(ui, Icon::Clock, "What changed since", Weight::Plain);
+        is_asked = button.on_hover_text("Compare the shown save with the one from before this session").clicked();
+        ui.add_space(4.0);
+    }
+    return is_asked;
+}
+
+/// The card with every session that has a save, the last one first.
+pub(super) fn sessions_card(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress], since: &mut SincePanelState)
+{
+    // One time alone has nothing before it that it could be held against.
+    if sessions.len() < 2
+    {
+        return;
+    }
+    card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal(|ui| heading(ui, Icon::Play, "Your sessions"));
+        let list = LongList::new(ui, "play_sessions", [sessions.len(), FIRST_SESSIONS]);
+        for session in sessions.iter().rev().take(list.shown(ui))
+        {
+            let time = time_in_words(session);
+            let mut is_asked = false;
+            let row = session_row(ui, checklist, session, &time);
+            row.show_fold(ui, ("play_session", session.first_unix), |ui| is_asked = whole_session(ui, session));
+            if is_asked
+            {
+                since.choose(session.before.clone());
+            }
+        }
+        list.more_button(ui);
+    });
+}
+
+/// The last few sessions, for a page that only names them. Returns whether one was clicked.
+pub(super) fn last_sessions(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress], most: usize) -> bool
+{
+    let mut is_clicked = false;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for session in sessions.iter().rev().take(most)
+        {
+            let time = time_in_words(session);
+            let row = session_row(ui, checklist, session, &time).show(ui);
+            is_clicked |= row.on_hover_ui(|ui| session_hint(ui, session)).clicked();
+        }
+    });
+    return is_clicked;
+}
+
+/// What a session brought, for the pointer on it.
+pub(in crate::views) fn session_hint(ui: &mut egui::Ui, session: &SessionProgress)
+{
+    for group in kinds_done(session)
+    {
+        ui.label(kind_in_words(&group));
+    }
+    for item in &session.moved
+    {
+        ui.label(theme::muted(ui, format!("{}  {}", item.name, item.in_words())));
+    }
+    if let Some(points) = points_in_figures(session)
+    {
+        ui.label(theme::muted(ui, format!("{points} of the game's percentage")));
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::capabilities::progress::ChangedItem;
+
+    fn done(category: &str, name: &str) -> ChangedItem
+    {
+        return ChangedItem { category_id: category.to_lowercase(), category: category.to_string(), id: name.to_string(), name: name.to_string(), is_done: true };
+    }
+
+    fn session(changed: Vec<ChangedItem>, game_points: Option<f64>) -> SessionProgress
+    {
+        let before = Some(std::path::PathBuf::from("a save").into());
+        return SessionProgress { time: None, first_unix: 10, last_unix: 20, saves: 1, before, changed, moved: Vec::new(), game_points };
+    }
+
+    #[test]
+    fn the_most_is_named_first_and_a_single_one_by_its_name()
+    {
+        let brought = session(vec![done("Missions", "Gray Imports"), done("Oysters", "One"), done("Oysters", "Two")], Some(0.534));
+        assert_eq!(brought_in_words(&brought), "2 Oysters, Gray Imports");
+        assert_eq!(gained_in_figures(&brought).as_deref(), Some("+3"));
+        assert_eq!(points_in_figures(&brought).as_deref(), Some("+0.53%"));
+    }
+
+    #[test]
+    fn a_time_without_anything_new_says_so()
+    {
+        let brought = session(Vec::new(), Some(0.0));
+        assert_eq!(brought_in_words(&brought), "Nothing new is done");
+        assert_eq!((gained_in_figures(&brought), points_in_figures(&brought)), (None, None));
+        let first = SessionProgress { before: None, ..brought };
+        assert_eq!(brought_in_words(&first), "The first save there is");
+    }
+}

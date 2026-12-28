@@ -6,6 +6,7 @@ use eframe::egui;
 use super::{BTreeMap, BTreeSet, PathBuf};
 use super::game_icons::IconSource;
 use super::panel_load::PanelLoad;
+use super::play_sessions::PlaySessions;
 use super::save_history::HistoryPanelState;
 use super::save_marks::SaveMarks;
 use super::save_since::SincePanelState;
@@ -327,6 +328,7 @@ pub(crate) struct CompletionPanelState
     pub(crate) save_marks: SaveMarks,
     pub(crate) since: SincePanelState,
     pub(crate) history: HistoryPanelState,
+    pub(crate) sessions: PlaySessions,
     places: Option<(PlacesKey, ChecklistPlaces)>,
     places_load: PanelLoad<(PlacesKey, ChecklistPlaces)>,
     /// What the running read of places is for, or the last one was.

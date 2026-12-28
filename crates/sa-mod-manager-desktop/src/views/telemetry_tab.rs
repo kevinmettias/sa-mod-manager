@@ -4,6 +4,7 @@
 use eframe::egui;
 use super::cards::CARD_GAP;
 use super::chips::choice;
+use super::completion_tab::session_list::{gained_in_figures, session_hint};
 use super::local_datetime;
 use super::icons::{Icon, Weight, labeled_button};
 use super::moments::{ago, day_named, lasting};
@@ -12,6 +13,8 @@ use super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, pa
 use super::search_field::search_field;
 use super::super::window::{ManagerWindow, PlayedRun, TelemetryEvent};
 use crate::theme::{self, colors};
+use crate::workspace::SessionProgress;
+use std::collections::BTreeMap;
 
 mod mods_table;
 pub(super) mod run_chart;
@@ -75,8 +78,12 @@ impl ManagerWindow
                 self.export_state_report();
             }
         });
+        // What a run brought is read from the saves of the checklist.
+        let root = self.game_root();
+        self.completion.follow(ui.ctx(), &self.save_source, &root);
+        let brought = self.progress_of_runs();
         self.telemetry_figures(ui);
-        self::run_chart::run_chart(ui, "How long you played", 0.0, &self.runs_until_now());
+        self::run_chart::run_chart(ui, "How long you played", 0.0, &self.runs_until_now(), &brought);
         ui.horizontal_wrapped(|ui| {
             search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
@@ -86,7 +93,7 @@ impl ManagerWindow
             }
         });
         page_columns(ui, self, [
-            PageColumn::new(1.0, |window, ui| window.recent_activity(ui)),
+            PageColumn::new(1.0, |window, ui| window.recent_activity(ui, &brought)),
             PageColumn::new(1.0, |window, ui| {
                 let room = lines_in_view(ui, mods_table::LINE_STEP, 0);
                 window.history_of_mods(ui, room);
@@ -119,7 +126,7 @@ impl ManagerWindow
         figure_tiles(ui, &figures);
     }
 
-    fn recent_activity(&self, ui: &mut egui::Ui)
+    fn recent_activity(&self, ui: &mut egui::Ui, brought: &BTreeMap<u64, SessionProgress>)
     {
         let events = filtered_telemetry_events(TelemetryEventFilter {
             events: &self.telemetry.recent_events,
@@ -145,14 +152,15 @@ impl ManagerWindow
                         day_before = day;
                     }
                     let playing = playing.as_ref().filter(|run| return event.kind == "run" && run.created_unix == event.created_unix);
-                    self.event_line(ui, event, playing);
+                    let session = brought.get(&event.created_unix).filter(|_| return event.kind == "run");
+                    self.event_line(ui, event, (playing, session));
                 }
             });
             list.more_button(ui);
         });
     }
 
-    fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent, playing: Option<&PlayedRun>)
+    fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent, (playing, session): (Option<&PlayedRun>, Option<&SessionProgress>))
     {
         let (icon, color) = match (playing.is_some(), event.has_failed)
         {
@@ -172,10 +180,20 @@ impl ManagerWindow
         let line = ListLine { icon, color, title: &title, told: &told, is_chosen: false };
         let response = line.show(ui, |ui| {
             ui.label(theme::muted(ui, ago(event.created_unix)));
+            if let Some(gained) = session.and_then(gained_in_figures)
+            {
+                ui.add_space(4.0);
+                ui.label(theme::strong(ui, gained, theme::SMALL_SIZE).color(colors(ui).done));
+            }
         });
         response.on_hover_ui(|ui| {
             ui.label(event.told());
             ui.weak(local_datetime(event.created_unix));
+            if let Some(session) = session
+            {
+                ui.separator();
+                session_hint(ui, session);
+            }
         });
     }
 

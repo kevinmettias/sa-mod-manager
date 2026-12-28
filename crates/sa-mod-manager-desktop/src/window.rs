@@ -59,6 +59,7 @@ mod save_watch;
 mod steam_handoff;
 mod open_game;
 mod game_watch;
+mod play_sessions;
 mod display_labels;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};

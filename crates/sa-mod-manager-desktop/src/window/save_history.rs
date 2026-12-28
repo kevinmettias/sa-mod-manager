@@ -27,6 +27,10 @@ pub(crate) struct HistoryPanelState
 {
     /// The chart is drawn. Nothing is read before.
     pub(crate) is_open: bool,
+    /// Somebody asked what the times of playing brought, which takes the same saves.
+    pub(crate) is_wanted: bool,
+    /// Grows with each reading that is done.
+    pub(crate) reading: u64,
     /// The user unfolded it or folded it in; else the page decides by its room.
     pub(crate) chosen: Option<bool>,
     /// `None` while nothing was read, and for a profile without any save.
@@ -47,7 +51,7 @@ impl HistoryPanelState
     /// Drop what was read for another game. The chart stays as it is.
     pub(super) fn forget(&mut self)
     {
-        *self = Self { is_open: self.is_open, chosen: self.chosen, ..Self::default() };
+        *self = Self { is_open: self.is_open, is_wanted: self.is_wanted, chosen: self.chosen, reading: self.reading.wrapping_add(1), ..Self::default() };
     }
 
     /// Read the saves that came since the last look. `revision` grows when a
@@ -62,13 +66,14 @@ impl HistoryPanelState
     {
         if let Some(result) = self.load.take_finished()
         {
+            self.reading = self.reading.wrapping_add(1);
             match result
             {
                 Ok((shown, readings)) => (self.shown, self.readings, self.error) = (shown, readings, None),
                 Err(error) => (self.shown, self.error) = (None, Some(error)),
             }
         }
-        let Some(checklist) = checklist.filter(|_| return self.is_open && !self.load.is_running()) else
+        let Some(checklist) = checklist.filter(|_| return (self.is_open || self.is_wanted) && !self.load.is_running()) else
         {
             return;
         };
