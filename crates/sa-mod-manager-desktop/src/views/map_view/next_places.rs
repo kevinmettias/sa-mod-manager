@@ -32,7 +32,10 @@ const MOST_ROWS: usize = 10;
 /// The places to go to next, by their number in the model.
 struct NextPlaces
 {
+    /// Those of the player's goals come first.
     rows: Vec<usize>,
+    /// How many of the rows are of goals.
+    goals: usize,
     /// How much can be done now, listed here or not, and with a place or
     /// without: what the whole list then shows.
     all: usize,
@@ -65,7 +68,10 @@ impl NextPlaces
             // Each waits for its turn here as well.
             nearest.sort_by_key(|index| return map.model.markers.get(*index).map(turn_of));
         }
-        return Self { rows: nearest, all, is_by_kind };
+        let is_goal = |index: &usize| return map.model.markers.get(*index).is_some_and(|marker| return panel.goals.contains(&marker.category));
+        nearest.sort_by_key(|index| return !is_goal(index));
+        let goals = nearest.iter().filter(|index| return is_goal(index)).count();
+        return Self { rows: nearest, goals, all, is_by_kind };
     }
 }
 
@@ -149,7 +155,8 @@ pub(super) fn next_in_one_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map
             ui.painter().galley(at, galley, inks.text);
         }
         ui.painter().galley(pos2(to, middle - far.size().y / 2.0), far, inks.text);
-        if response.on_hover_text("Go to the nearest thing that you can do now").clicked()
+        let hint = if next.goals > 0 { "Go to the nearest of your goals that you can do now" } else { "Go to the nearest thing that you can do now" };
+        if response.on_hover_text(hint).clicked()
         {
             action = Some(MapAction::GoTo(index));
         }
@@ -222,12 +229,18 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
     // The gap of these rows is not that of what comes after them.
     let spacing = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, ROW_GAP);
     let listed = || return next.rows.iter().take(most).filter_map(|index| return Some((*index, map.model.markers.get(*index)?)));
-    let mut words = TurnWords::of(listed().map(|(_, marker)| return (turn_of(marker), marker.standing.as_ref())));
+    let others = listed().skip(next.goals);
+    let mut words = TurnWords::of(others.map(|(_, marker)| return (turn_of(marker), marker.standing.as_ref())));
     let mut room = most;
-    for (index, marker) in listed()
+    for (at, (index, marker)) in listed().enumerate()
     {
         // The words between the rows take the room of one, and never stand last.
-        let words = words.before(turn_of(marker));
+        let words = match at
+        {
+            0 if next.goals > 0 => Some("Your goals"),
+            _ if at < next.goals => None,
+            _ => words.before(turn_of(marker)).or((at > 0 && at == next.goals).then_some("Besides your goals")),
+        };
         let taken = if words.is_some() { 2 } else { 1 };
         if room < taken
         {
@@ -329,6 +342,22 @@ mod tests
             marker.is_needed = Some(is_needed);
         }
         assert_eq!(NextPlaces::of(&MapPanelState::default(), &map).rows, [0, 1, 2], "the last of them is the nearest");
+    }
+
+    #[test]
+    fn what_is_next_of_the_goals_comes_first()
+    {
+        let mut map = map_with_a_player();
+        let mut panel = MapPanelState::default();
+        panel.goals.insert("tags".to_string());
+        let next = NextPlaces::of(&panel, &map);
+        assert_eq!((next.rows, next.goals), (vec![0, 1, 2], 2), "the jump is nearer");
+        for marker in map.model.markers.iter_mut().filter(|marker| return marker.category == "tags")
+        {
+            marker.state = MarkerState::Done;
+        }
+        let next = NextPlaces::of(&panel, &map);
+        assert_eq!((next.rows, next.goals), (vec![2], 0), "nothing is left of the goal");
     }
 
     #[test]

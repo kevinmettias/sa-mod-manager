@@ -125,6 +125,8 @@ enum MapAction
     /// Go to the item with this name.
     GoToName(String),
     CopyText(String),
+    /// Go for this category, or no longer.
+    TurnGoal(String),
 }
 
 impl ManagerWindow
@@ -134,6 +136,7 @@ impl ManagerWindow
     {
         let install_root = self.game_root();
         let is_running = self.is_game_running();
+        self.map_panel.goals.clone_from(&self.completion.goals);
         self.map_panel.follow(context, &self.save_source, MapReading {
             install_root: &install_root,
             marks: &self.completion.marks,
@@ -350,6 +353,7 @@ impl ManagerWindow
                     self.map_panel.pins.set_note(&key.category, &key.item, &note);
                 }
             }
+            MapAction::TurnGoal(category) => self.completion.turn_goal(category),
             MapAction::PlanRoute(start) => self.map_panel.want_route(start),
             MapAction::GoThere(key) => self.map_panel.go_there(map, &key),
             MapAction::StepRoute(forward) =>

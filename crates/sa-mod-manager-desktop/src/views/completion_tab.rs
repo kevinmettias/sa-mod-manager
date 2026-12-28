@@ -6,6 +6,7 @@ use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
+pub(super) use self::group_cards::goal_star;
 use self::group_cards::{CardClick, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{Explained, HeadOf, ListHead};

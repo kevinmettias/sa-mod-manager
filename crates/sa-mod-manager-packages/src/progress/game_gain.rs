@@ -107,6 +107,45 @@ pub struct NextGain
     pub is_each: bool,
 }
 
+impl NextGain
+{
+    /// What one of these items is worth: `0.53% of the game's 100%`, or where it adds
+    /// that only with others, `2% of the game's 100%, with 3 more`.
+    pub fn of_one_in_words(&self) -> String
+    {
+        let whole = format!("{}% of the game's 100%", percent_text(self.percent));
+        return match self.items.saturating_sub(1)
+        {
+            0 => whole,
+            others => format!("{whole}, with {others} more"),
+        };
+    }
+}
+
+/// What the categories of a checklist, and the items that are left in them, are
+/// worth in the game's own percentage. It holds only what is worth something.
+#[derive(Clone, Debug, Default)]
+pub struct Gains
+{
+    categories: BTreeMap<String, GameGain>,
+    /// By category and item.
+    items: BTreeMap<String, BTreeMap<String, NextGain>>,
+}
+
+impl Gains
+{
+    pub fn of_category(&self, category: &str) -> Option<&GameGain>
+    {
+        return self.categories.get(category);
+    }
+
+    /// Nothing for an item that is done or that the game does not need.
+    pub fn of_item(&self, category: &str, item: &str) -> Option<&NextGain>
+    {
+        return self.items.get(category)?.get(item);
+    }
+}
+
 /// What one category is worth in the game's own percentage.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct GameGain
@@ -217,6 +256,33 @@ impl ProgressCategory
         });
     }
 
+    /// The step that each item which is left is part of, by its id. What is added
+    /// in parts goes by the part of the item, which need not be the nearest one.
+    fn gains_of_items(&self, gain: &GameGain, report: &CategoryProgress) -> BTreeMap<String, NextGain>
+    {
+        let Some(next) = gain.next else
+        {
+            return BTreeMap::new();
+        };
+        let steps: Vec<(usize, NextGain)> = match &self.adds
+        {
+            Some(Adds { given: Given::InParts(parts), .. }) => parts
+                .iter()
+                .flat_map(|part| {
+                    let items = left_of(part, report).count();
+                    return left_of(part, report).map(move |index| return (index, NextGain { items, ..next }));
+                })
+                .collect(),
+            _ =>
+            {
+                let needed: Vec<usize> = (0..self.items.len()).filter(|index| return self.needed.names(*index)).collect();
+                left_of(&needed, report).map(|index| return (index, next)).collect()
+            }
+        };
+        let named = steps.into_iter().filter_map(|(index, step)| return Some((self.items.get(index)?.id.clone(), step)));
+        return named.filter(|(id, _)| return self.is_listed(report, id)).collect();
+    }
+
     /// The same with the next step the story allows now; nothing when it allows
     /// none. What is added in parts goes on with the part that has the fewest
     /// items left, of those of which nothing is shut.
@@ -259,7 +325,24 @@ impl ProgressLayout
         return both().map(|(category, report)| return category.game_gain(report, awards)).collect();
     }
 
-    /// The same, where the categories make up the whole 100%.
+    /// The same by name, with what each item that is left is part of.
+    pub fn gains(&self, report: &ProgressReport) -> Gains
+    {
+        let mut gains = Gains::default();
+        let parts = self.categories.iter().zip(&report.categories).zip(self.game_gains(report));
+        for ((category, report), gain) in parts
+        {
+            let Some(gain) = gain else
+            {
+                continue;
+            };
+            gains.items.insert(category.id.clone(), category.gains_of_items(&gain, report));
+            gains.categories.insert(category.id.clone(), gain);
+        }
+        return gains;
+    }
+
+    /// The gains of the categories, where they make up the whole 100%.
     pub fn whole_of_gains(&self, report: &ProgressReport) -> Option<Vec<Option<GameGain>>>
     {
         let gains = self.game_gains(report);

@@ -133,7 +133,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
   The star at the corner of a card, or "Goal" in the head of its open list, makes a category one of your goals. They
   stand first on the checklist until they are complete, in "Next up" and on the Overview, and "Show on the map"
-  above them opens the map with nothing but their places.
+  above them opens the map with nothing but their places. On the map they stand first in the list of categories and
+  in "Next up" as well; the star over that list shows only them, and the one at a category makes it a goal.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files. It opens with the land as large as the window has room for; "0" goes back to that.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
@@ -156,7 +157,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all
   stunt jumps before the first race. All of this is chosen in the bar of the planned route, which shows
   how long what is left takes in both orders; on a narrow map the sliders in the bar open it. A place that
-  its card would cover moves aside. Right-click the map to set a pin of your own or to start a route there; a marker's
+  its card would cover moves aside. "Worth" on a card says what the item adds to the game's own percentage, where the
+  package knows that, and with how many others. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The button in the corner of the map folds the list away. Closer than the game's own
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth. Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters

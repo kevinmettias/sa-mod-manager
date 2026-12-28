@@ -229,6 +229,10 @@ fn card_rows(
         }
     }
     let quiet = colors(ui).muted;
+    if let Some(worth) = map.model.gains.of_item(&marker.category, &marker.item_id)
+    {
+        row(ui, "Worth", |ui| value(ui, &worth.of_one_in_words(), colors(ui).text));
+    }
     match (marker.world, &marker.area)
     {
         (Some([x, y]), Some(area)) => row(ui, "District", |ui| {

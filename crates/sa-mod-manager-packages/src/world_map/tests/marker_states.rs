@@ -108,6 +108,7 @@ fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
         package: UsedPackage { id: "demo".to_string(), version: "1".to_string(), content_identity: "sha256:0".to_string() },
         layout: parse_world_map(MAP).expect("the map parses"),
         progress: report,
+        gains: Default::default(),
         markers,
         players: Vec::new(),
         unmarkable: Default::default(),

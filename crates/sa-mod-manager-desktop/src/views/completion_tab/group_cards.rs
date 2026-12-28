@@ -202,8 +202,10 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
     return (columns, width);
 }
 
-/// The star at the corner of a tile, and how near to it a click still counts.
+/// The star at the corner of a tile, how much of a small tile it may take, and how
+/// near to it a click still counts.
 const STAR_BADGE: f32 = 17.0;
+const STAR_SHARE: f32 = 0.54;
 const STAR_REACH: f32 = 26.0;
 
 /// What a click on a card asks for.
@@ -217,7 +219,7 @@ pub(super) enum CardClick
 
 /// The star of a goal at the corner of its tile. Without a goal it is there while
 /// the pointer is on the card. Returns whether it was clicked.
-fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Rect, is_goal: bool) -> bool
+pub(in super::super) fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Rect, is_goal: bool) -> bool
 {
     let is_near = ui.rect_contains_pointer(card.rect) || card.has_focus();
     if !is_goal && !is_near
@@ -225,7 +227,9 @@ fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Rect, is_goal: bool) ->
         return false;
     }
     let at = pos2(tile.left() + 1.0, tile.top() + 1.0);
-    let star = ui.interact(Rect::from_center_size(at, Vec2::splat(STAR_REACH)), card.id.with("goal"), egui::Sense::click());
+    let badge = STAR_BADGE.min(tile.width() * STAR_SHARE);
+    let reach = Rect::from_center_size(at, Vec2::splat(STAR_REACH)).intersect(card.rect);
+    let star = ui.interact(reach, card.id.with("goal"), egui::Sense::click());
     let words = if is_goal { "No longer a goal" } else { "Make it a goal" };
     star.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, is_goal, words));
     let (painter, colors) = (ui.painter(), colors(ui));
@@ -237,10 +241,10 @@ fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Rect, is_goal: bool) ->
         (false, false) => (colors.pressed, colors.text),
     };
     // The ring keeps it apart from a tile of any colour.
-    painter.circle_filled(at, STAR_BADGE / 2.0 + 2.0, if is_near { colors.hovered } else { colors.surface });
-    painter.circle_filled(at, STAR_BADGE / 2.0, ground);
+    painter.circle_filled(at, badge / 2.0 + 2.0, if is_near { colors.hovered } else { colors.surface });
+    painter.circle_filled(at, badge / 2.0, ground);
     let icon = if is_goal { Icon::StarFilled } else { Icon::Star };
-    icon.paint(painter, at, STAR_BADGE * 0.68, ink);
+    icon.paint(painter, at, badge * 0.68, ink);
     let star = star.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui(|ui| {
         ui.label(words);
         ui.label(theme::muted(ui, GOAL_WORDS));

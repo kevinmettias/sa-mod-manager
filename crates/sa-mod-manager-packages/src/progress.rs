@@ -50,7 +50,7 @@ pub use self::changes::{
 };
 pub(crate) use self::companions::ReadBeside;
 pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
-pub use self::game_gain::{GameGain, NextGain};
+pub use self::game_gain::{GameGain, Gains, NextGain};
 pub use self::item_counts::{SettledTotal, settled_totals};
 pub use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
 pub(crate) use self::item_patterns::matches_pattern;

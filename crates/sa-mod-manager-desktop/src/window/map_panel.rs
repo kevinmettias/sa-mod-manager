@@ -588,6 +588,8 @@ pub(crate) struct MapPanelState
     pub(crate) unseen_covered: bool,
     /// The boundaries of all districts are drawn, not only of those that were picked.
     pub(crate) boundaries_shown: bool,
+    /// The categories the player goes for, as the checklist has them.
+    pub(crate) goals: BTreeSet<String>,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
     /// Show the way to the next stop as soon as its card has a place.

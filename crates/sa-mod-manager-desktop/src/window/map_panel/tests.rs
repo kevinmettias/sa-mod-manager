@@ -76,6 +76,7 @@ pub(crate) fn sample_map() -> ShownMap
             skills: Vec::new(),
             steps: std::collections::BTreeMap::new(),
         },
+        gains: Default::default(),
         markers: vec![
             marker("tags", "tag-1", "Harbour wall", MarkerState::Done, Some([0.0, 0.0])),
             marker("tags", "tag-2", "Hilltop", MarkerState::Missing, Some([50.0, 50.0])),

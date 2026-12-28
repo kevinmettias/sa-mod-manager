@@ -8,13 +8,15 @@ use super::markers::look_of;
 use super::next_places::{NextUp, next_above, next_below, next_in_one_line};
 use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
-use super::super::icons::Icon;
+use super::super::completion_tab::goal_star;
+use super::super::icons::{Icon, icon_toggle};
 use super::super::progress_marks::{paint_bar, share_of};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
-use crate::capabilities::progress::CategoryProgress;
+use crate::capabilities::progress::{CategoryProgress, GameGain};
 use crate::capabilities::world_map::regions::Tally;
+use std::collections::BTreeSet;
 
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
@@ -48,7 +50,10 @@ pub(super) struct ListedCategory<'m>
 /// The categories to list. In a region these are the ones it has something of.
 pub(super) struct ListedCategories<'m>
 {
+    /// The goals of the player come first, until they are complete.
     pub(super) fitting: Vec<ListedCategory<'m>>,
+    /// How many of those are such goals.
+    pub(super) goals: usize,
     /// The filters let nothing of these through.
     pub(super) idle: Vec<ListedCategory<'m>>,
 }
@@ -61,7 +66,7 @@ impl<'m> ListedCategories<'m>
         let now = counts_now(panel, map).then(|| return panel.let_through_now(map));
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
-        let mut listed = Self { fitting: Vec::new(), idle: Vec::new() };
+        let mut listed = Self { fitting: Vec::new(), goals: 0, idle: Vec::new() };
         for layer in &map.model.layout.layers
         {
             let Some(report) = map.model.progress.categories.iter().find(|report| return report.id == layer.category) else
@@ -89,6 +94,12 @@ impl<'m> ListedCategories<'m>
             };
             part.push(ListedCategory { report, tally, counted });
         }
+        let is_ahead = |category: &ListedCategory<'_>| {
+            let report = category.report;
+            return panel.goals.contains(&report.id) && report.done < report.total;
+        };
+        listed.fitting.sort_by_key(|category| return !is_ahead(category));
+        listed.goals = listed.fitting.iter().filter(|category| return is_ahead(category)).count();
         return listed;
     }
 }
@@ -150,15 +161,21 @@ pub(super) fn category_list(
             {
                 panel.hidden_categories.clear();
             }
+            goals_alone(ui, panel, map);
         });
     });
     end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_categories").auto_shrink([false, false]).min_scrolled_height(0.0);
     let drawn = rows.show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        for category in &listed.fitting
+        let mut turned = None;
+        for (index, category) in listed.fitting.iter().enumerate()
         {
-            category_row(ui, panel, map, category);
+            if index == listed.goals && index > 0
+            {
+                goals_end(ui);
+            }
+            turned = category_row(ui, panel, map, category).or(turned.take());
         }
         if !listed.idle.is_empty()
         {
@@ -167,18 +184,43 @@ pub(super) fn category_list(
             fold(title).id_salt("map_idle_categories").show_unindented(ui, |ui| {
                 for category in &listed.idle
                 {
-                    category_row(ui, panel, map, category);
+                    turned = category_row(ui, panel, map, category).or(turned.take());
                 }
             });
         }
-        return (next_up == NextUp::Below).then(|| return next_below(ui, panel, map)).flatten();
+        return (next_up == NextUp::Below).then(|| return next_below(ui, panel, map)).flatten().or(turned);
     });
     fade_ends(ui, &drawn);
     return drawn.inner.or(next);
 }
 
-/// One category: a click shows or hides its markers.
-fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &ListedCategory<'_>)
+/// The switch that leaves only the goals on the map, where the player has some.
+fn goals_alone(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+{
+    let layers = map.model.layout.layers.iter().filter(|layer| return panel.goals.contains(&layer.category));
+    let goals: Vec<String> = layers.map(|layer| return layer.category.clone()).collect();
+    if goals.is_empty()
+    {
+        return;
+    }
+    let others = map.categories_but(&goals);
+    let is_so = panel.hidden_categories == others;
+    let hint = if is_so { "Show every category" } else { "Show only your goals: what you gave a star" };
+    if icon_toggle(ui, Icon::StarFilled, hint, is_so).clicked()
+    {
+        panel.hidden_categories = if is_so { BTreeSet::new() } else { others };
+    }
+}
+
+/// The line between the goals and the rest.
+fn goals_end(ui: &mut egui::Ui)
+{
+    let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 9.0), egui::Sense::hover());
+    ui.painter().hline(line.x_range().shrink(8.0), line.center().y, egui::Stroke::new(1.0_f32, colors(ui).line));
+}
+
+/// One category: a click shows or hides its markers, and one on its star makes it a goal.
+fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &ListedCategory<'_>) -> Option<MapAction>
 {
     let (report, tally) = (listed.report, listed.tally);
     let category = &report.id;
@@ -189,7 +231,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     });
     if !ui.is_rect_visible(row)
     {
-        return;
+        return None;
     }
     let is_near = ui.rect_contains_pointer(row) || response.has_focus();
     let colors = colors(ui);
@@ -229,7 +271,11 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     if is_near && only_button(ui, only).clicked()
     {
         panel.hidden_categories = map.categories_but(&[category.to_string()]);
-        return;
+        return None;
+    }
+    if goal_star(ui, &response, tile, panel.goals.contains(category))
+    {
+        return Some(MapAction::TurnGoal(category.clone()));
     }
     // The card would lie over the map, where the places of this category are to be
     // seen, so it comes only with something to say.
@@ -238,12 +284,14 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     let is_name_cut = whole_name > inner.right() - left - FIGURES_ROOM;
     if is_on_eye || is_name_cut || !has_positions || report.unknown_reason.is_some() || report.not_counted.is_some()
     {
-        hint_beside(&response, |ui| row_hint(ui, report, is_shown, has_positions));
+        let gain = map.model.gains.of_category(category);
+        hint_beside(&response, |ui| row_hint(ui, (report, gain), is_shown, has_positions));
     }
     if response.clicked() && !panel.hidden_categories.remove(category)
     {
         panel.hidden_categories.insert(category.to_string());
     }
+    return None;
 }
 
 /// The button over a row that shows its category alone. It takes no room of its
@@ -342,10 +390,14 @@ fn shortened_in(ui: &egui::Ui, text: &str, font: egui::FontId, width: f32, color
     });
 }
 
-fn row_hint(ui: &mut egui::Ui, report: &CategoryProgress, is_shown: bool, has_positions: bool)
+fn row_hint(ui: &mut egui::Ui, (report, gain): (&CategoryProgress, Option<&GameGain>), is_shown: bool, has_positions: bool)
 {
     ui.label(theme::strong(ui, report.name.as_str(), theme::BODY_SIZE));
     ui.label(theme::muted(ui, if is_shown { "Click to hide" } else { "Click to show" }));
+    if let Some(gain) = gain
+    {
+        ui.label(gain.in_words());
+    }
     if !has_positions
     {
         ui.label(
@@ -400,6 +452,46 @@ pub(super) mod tests
         panel.search = "quarry".to_string();
         panel.hidden_categories.insert("jumps".to_string());
         assert_eq!(told(&panel), (vec![named("jumps", Some(1))], vec![named("tags", None)]), "a hidden category still counts");
+    }
+
+    #[test]
+    fn goals_come_first_and_can_be_shown_alone()
+    {
+        let mut map = sample_map();
+        map.model.progress.categories = ["tags", "jumps"].map(category).to_vec();
+        let mut panel = MapPanelState::default();
+        panel.goals.insert("jumps".to_string());
+        let listed = ListedCategories::of(&panel, &map);
+        let names: Vec<&str> = listed.fitting.iter().map(|category| return category.report.id.as_str()).collect();
+        assert_eq!((names, listed.goals), (vec!["jumps", "tags"], 1));
+        let context = egui::Context::default();
+        let mut at = None;
+        let mut press = |panel: &mut MapPanelState, events: Vec<egui::Event>| {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, 400.0))), events, ..egui::RawInput::default() };
+            let _ = context.run(input, |context| {
+                egui::CentralPanel::default().show(context, |ui| {
+                    goals_alone(ui, panel, &map);
+                    at = Some(ui.min_rect().left_top() + vec2(10.0, 10.0));
+                });
+            });
+            return at.expect("the switch is drawn");
+        };
+        let mut click = |panel: &mut MapPanelState| {
+            let pos = press(panel, Vec::new());
+            let button = |pressed: bool| return egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            // A hint lies over the switch in its first frame, before its size is known.
+            for events in [vec![egui::Event::PointerMoved(pos)], Vec::new(), vec![button(true)], vec![button(false)]]
+            {
+                press(panel, events);
+            }
+        };
+        click(&mut panel);
+        assert_eq!(panel.hidden_categories, BTreeSet::from(["tags".to_string()]));
+        click(&mut panel);
+        assert!(panel.hidden_categories.is_empty(), "a second click shows the others again");
+        let jumps = map.model.progress.categories.last_mut().expect("the jumps");
+        jumps.done = jumps.total;
+        assert_eq!(ListedCategories::of(&panel, &map).goals, 0, "a goal that is reached stands among the others");
     }
 
     #[test]

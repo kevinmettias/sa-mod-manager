@@ -1,7 +1,7 @@
 //! What the categories add to the game's own percentage, and when.
 
 use super::*;
-use crate::progress::GameGain;
+use crate::progress::{GameGain, NextGain};
 
 const DECLARED: &str = r#"
 [game_percent]
@@ -97,6 +97,30 @@ fn parts_of_a_category_are_added_one_by_one()
     let (progress, report) = report_of(20, [false; 4], [false, true], &in_parts);
     let jumps = progress.game_gains(&report).into_iter().nth(1).flatten().expect("the jumps add to it");
     assert_eq!((jumps.reached, words(Some(&jumps)).as_deref()), (20.0, Some("1 more adds 20%")));
+}
+
+#[test]
+fn an_item_is_worth_what_its_own_part_adds()
+{
+    let west = "    { id = \"ben-west\", name = \"West\", state = { field = \"jumps[0].found\" } },\n]\n\n[[category]]\nid = \"snapshots\"";
+    let in_parts = DECLARED
+        .replace("together = true", "together = [\"ann-\", \"ben-\"]")
+        .replace("]\n\n[[category]]\nid = \"snapshots\"", west);
+    let (progress, report) = report_of(0, [true, false, false, false], [false; 2], &in_parts);
+    let gains = progress.gains(&report);
+    let worth = |category: &str, item: &str| return gains.of_item(category, item).map(NextGain::of_one_in_words);
+    assert_eq!(worth("jumps", "ann-north").as_deref(), Some("20% of the game's 100%"));
+    assert_eq!(worth("jumps", "ben-south").as_deref(), Some("20% of the game's 100%, with 1 more"), "not what the nearer part takes");
+    assert_eq!(worth("tags", "tag-2").as_deref(), Some("15% of the game's 100%"));
+    assert_eq!(worth("tags", "tag-0"), None, "it is done");
+    assert_eq!(worth("snapshots", "snapshot-1"), None, "the game does not need them");
+    assert_eq!(gains.of_category("jumps").map(|gain| return gain.percent), Some(40.0));
+    assert!(gains.of_category("snapshots").is_none());
+
+    let (progress, report) = report_of(0, [false; 4], [false; 2], DECLARED);
+    let gains = progress.gains(&report);
+    let north = gains.of_item("jumps", "ann-north").map(NextGain::of_one_in_words);
+    assert_eq!(north.as_deref(), Some("40% of the game's 100%, with 1 more"), "both are needed for any of it");
 }
 
 /// The rule that opens these items after the fourth tag.

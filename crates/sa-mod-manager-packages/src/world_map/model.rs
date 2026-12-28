@@ -3,7 +3,7 @@
 use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::platform_packages;
 use crate::progress::{
-    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, SaveToCheck, item_key, load_checklist, parse_progress_with_codecs,
+    Gains, ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, SaveToCheck, item_key, load_checklist, parse_progress_with_codecs,
     unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
@@ -249,6 +249,8 @@ pub struct WorldMapModel
     pub package: UsedPackage,
     pub layout: WorldMapLayout,
     pub progress: ProgressReport,
+    /// What the categories and what is left of them are worth in the game's own percentage.
+    pub gains: Gains,
     pub markers: Vec<MapMarker>,
     pub players: Vec<PlayerPlace>,
     /// Why an item cannot be marked in this save, by category and item; an item
@@ -299,6 +301,7 @@ impl WorldMapModel
     /// part of the city, and where the player has been. The markers stay.
     pub fn read_overlays(&mut self, progress: &ProgressLayout, report: &ProgressReport, annotated: &AnnotatedLayout)
     {
+        self.gains = progress.gains(report);
         self.closed = closed_in(&self.landmarks.closed, progress, report);
         let territories = self.layout.territories.as_ref();
         self.territories =
@@ -573,6 +576,7 @@ pub fn load_world_map_model(
         package: used,
         layout: world_map,
         progress: report.clone(),
+        gains: Gains::default(),
         markers,
         players,
         unmarkable,
