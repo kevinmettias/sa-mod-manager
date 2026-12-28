@@ -187,7 +187,8 @@ fn a_games_viewer_and_loader_do_not_apply_to_another_game()
     let labels: BTreeSet<String> = index.categories.all().map(|category| return category.label()).collect();
     assert!(!labels.contains("Hooks") && !labels.contains("Crate Loader"), "{labels:?}");
     let used: BTreeSet<String> = index.entries.iter().map(|entry| return entry.category.label()).collect();
-    assert_eq!(used, BTreeSet::from(["Other".to_string()]), "no shared category claims these files");
+    let shared = |id: &str| return ContentCategory::from_str(id).fixture("a shipped shared category").label();
+    assert_eq!(used, BTreeSet::from(["settings", "notes", "other"].map(shared)), "its files go by the shared categories alone");
     drop(packages);
     remove_fixture_tree(&fixture);
 }

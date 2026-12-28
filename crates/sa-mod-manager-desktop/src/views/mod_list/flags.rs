@@ -3,9 +3,10 @@
 
 use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use super::super::super::window::UiUpdateBadge;
-use super::super::chips::badge;
+use super::super::chips::{badge, badge_width};
 use super::super::icons::Icon;
 use super::{BTreeMap, GameCompatEvaluation, GameCompatStatus, ModContentFlags, ModOverwriteState};
+use crate::model::ContentCategory;
 use crate::theme::{self, colors};
 
 /// How many kinds of content a row names before it only counts them.
@@ -103,29 +104,65 @@ impl FlagSources<'_>
         return flags;
     }
 
-    /// The kinds of content the mod brings: by their names where there is room,
-    /// else by short signs.
-    pub(super) fn show_kinds(&self, ui: &mut egui::Ui, mod_id: &str, has_room: bool)
+    /// The kinds of content the mod brings: by their whole names where there is
+    /// room, else by short ones, and as many of them as fit.
+    pub(super) fn show_kinds(&self, ui: &mut egui::Ui, mod_id: &str)
     {
         let Some(flags) = self.content.and_then(|map| return map.get(mod_id)) else
         {
             return;
         };
         let quiet = colors(ui).muted;
-        let more = flags.categories.len().saturating_sub(MOST_KINDS);
-        if more > 0
+        let kinds = telling_kinds(flags);
+        let whole: Vec<String> = kinds.iter().map(|(category, _)| return category.label()).collect();
+        let short: Vec<String> = kinds.iter().map(|(category, _)| return category.short_label()).collect();
+        let gap = ui.spacing().item_spacing.x;
+        let (names, count) = names_that_fit([&whole, &short], ui.available_width(), |text| return badge_width(ui, text) + gap);
+        let (named, rest) = kinds.split_at(count);
+        if !rest.is_empty()
         {
-            let rest: Vec<String> = flags.categories.iter().skip(MOST_KINDS).map(|category| return category.label()).collect();
-            badge(ui, &format!("+{more}"), quiet).on_hover_text(rest.join("\n"));
+            let hint: Vec<String> = rest.iter().map(|(category, files)| return files_of(category, *files)).collect();
+            badge(ui, &format!("+{}", rest.len()), quiet).on_hover_text(hint.join("\n"));
         }
         // From right to left, so the first kind ends up at the left.
-        let named: Vec<_> = flags.categories.iter().take(MOST_KINDS).collect();
-        for category in named.into_iter().rev()
+        for ((category, files), name) in named.iter().zip(names).rev()
         {
-            let name = if has_room { category.label() } else { category.short_label() };
-            badge(ui, &name, quiet).on_hover_text(category.label());
+            badge(ui, name, quiet).on_hover_text(files_of(category, *files));
         }
     }
+}
+
+/// The kinds that say something about a mod, the one with most files first.
+fn telling_kinds(flags: &ModContentFlags) -> Vec<&(ContentCategory, usize)>
+{
+    return flags.categories.iter().filter(|(category, _)| return !category.is_remainder()).collect();
+}
+
+/// Which of the `ways` to name the kinds of a mod fits into `room`, and how many
+/// of the kinds it names there. What is left is only counted, and the sign with
+/// that number needs room as well.
+fn names_that_fit(ways: [&[String]; 2], room: f32, width: impl Fn(&str) -> f32) -> (&[String], usize)
+{
+    let is_fitting = |names: &[String], count: usize| {
+        let rest = names.len().saturating_sub(count);
+        let sign = if rest > 0 { width(&format!("+{rest}")) } else { 0.0 };
+        let named: f32 = names.iter().take(count).map(|name| return width(name)).sum();
+        return named + sign <= room;
+    };
+    let [whole, short] = ways;
+    let most = short.len().min(MOST_KINDS);
+    if is_fitting(whole, most)
+    {
+        return (whole, most);
+    }
+    let count = (0..=most).rev().find(|count| return is_fitting(short, *count)).unwrap_or(0);
+    return (short, count);
+}
+
+fn files_of(category: &ContentCategory, files: usize) -> String
+{
+    let noun = if files == 1 { "file" } else { "files" };
+    return format!("{}: {files} {noun}", category.label());
 }
 
 fn update_flags(colors: &theme::Colors, update: &UiUpdateBadge) -> Vec<Flag>
@@ -176,5 +213,22 @@ mod tests
         let told: Vec<(String, Color32)> = sources.of(colors, "a").into_iter().map(|flag| return (flag.figure, flag.color)).collect();
         assert_eq!(told, [("5".to_string(), colors.danger), ("2".to_string(), colors.done)]);
         assert!(sources.of(colors, "b").is_empty(), "a mod nothing is known about has no signs");
+    }
+
+    #[test]
+    fn a_row_names_as_many_kinds_as_fit_and_counts_the_rest()
+    {
+        let names = |list: [&str; 4]| return list.map(str::to_string);
+        let whole = names(["Shaders and effects", "Animation", "Texts and fonts", "Notes and lists"]);
+        let short = names(["Shaders", "Animation", "Texts", "Notes"]);
+        // Every letter is one wide, so the sign "+1" takes two.
+        let fitting = |room: f32| {
+            let (named, count) = names_that_fit([&whole, &short], room, |text| return text.chars().count() as f32);
+            return (named.first().cloned().unwrap_or_default(), count);
+        };
+        assert_eq!(fitting(45.0), ("Shaders and effects".to_string(), MOST_KINDS));
+        assert_eq!(fitting(44.0), ("Shaders".to_string(), MOST_KINDS), "short names before fewer of them");
+        assert_eq!(fitting(20.0), ("Shaders".to_string(), 2));
+        assert_eq!(fitting(3.0).1, 0, "then only their number");
     }
 }

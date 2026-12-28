@@ -1,0 +1,52 @@
+# What the files of this game are. These rules are tried before the ones that
+# every game shares, and a file none of them takes goes on to those.
+
+[[category]]
+id = "archives"
+label = "Archives"
+short_label = "Archives"
+description = "Packed files of the game. A mod that brings one replaces everything in it."
+match_extensions = ["img", "rpf"]
+
+[[category]]
+id = "models"
+label = "Models"
+short_label = "Models"
+description = "Shapes of people, weapons, vehicles and buildings."
+match_extensions = ["wdr", "wdd", "wft", "wbn", "wbd"]
+
+[[category]]
+id = "textures"
+label = "Textures and pictures"
+short_label = "Textures"
+description = "Pictures that are put on models, menus and the screen."
+match_extensions = ["wtd", "dds", "tga", "png", "jpg", "jpeg", "bmp"]
+
+[[category]]
+id = "anim"
+label = "Animation"
+short_label = "Animation"
+description = "How people move and handle weapons."
+match_extensions = ["wad"]
+
+[[category]]
+id = "shaders"
+label = "Shaders and effects"
+short_label = "Shaders"
+description = "Programs for the graphics card, and particles. They belong together as a set, so two mods that bring some rarely go together."
+match_extensions = ["fxc", "sps", "dcl", "fx", "fxh", "wpfl"]
+match_folders = ["shaders", "shaderinput"]
+
+[[category]]
+id = "script"
+label = "Scripts"
+short_label = "Scripts"
+description = "Scripts of missions and activities."
+match_extensions = ["sco"]
+
+[[category]]
+id = "placement"
+label = "Map placement"
+short_label = "Placement"
+description = "Where buildings and objects stand, and what they are."
+match_extensions = ["wpl", "ipl", "ide"]

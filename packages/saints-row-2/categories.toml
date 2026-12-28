@@ -1,0 +1,72 @@
+# What the files of this game are. These rules are tried before the ones that
+# every game shares, and a file none of them takes goes on to those.
+
+[[category]]
+id = "tables"
+label = "Game tables"
+short_label = "Tables"
+description = "The game's own tables: vehicles, weapons, shops, prices, traffic. Two mods that change one table need a merge, or the later one takes all of it."
+match_extensions = ["xtbl", "tbl"]
+
+[[category]]
+id = "script"
+label = "Scripts"
+short_label = "Scripts"
+description = "Lua scripts of missions and menus, and the lists of places they use."
+match_extensions = ["lua", "cts"]
+
+[[category]]
+id = "models"
+label = "Models and vehicles"
+short_label = "Models"
+description = "Shapes of people, clothes, weapons and vehicles, and parts of the city."
+match_extensions = ["cmesh_pc", "g_cmesh_pc", "smesh_pc", "g_smesh_pc", "car_pc", "g_car_pc", "cvtf", "chunk_pc", "g_chunk_pc"]
+
+[[category]]
+id = "textures"
+label = "Textures and pictures"
+short_label = "Textures"
+description = "Pictures that are put on models, menus and the screen. One texture is a pair of files, and both have to come from the same mod."
+match_extensions = ["peg_pc", "g_peg_pc", "dds", "tga", "png", "jpg", "jpeg", "bmp"]
+
+[[category]]
+id = "anim"
+label = "Animation"
+short_label = "Animation"
+description = "How people move."
+match_extensions = ["anim_pc"]
+
+[[category]]
+id = "shaders"
+label = "Shaders and effects"
+short_label = "Shaders"
+description = "Programs for the graphics card. They belong together as a set, so two mods that bring some rarely go together."
+match_extensions = ["fxo_pc", "fx", "fxh"]
+
+[[category]]
+id = "text"
+label = "Texts and fonts"
+short_label = "Texts"
+description = "What the game writes on the screen, by language, and the letters it writes it with."
+match_extensions = ["le_strings", "cxt", "vf3_pc"]
+
+[[category]]
+id = "menus"
+label = "Menus and cursors"
+short_label = "Menus"
+description = "How the menus are laid out, and the pointers of the mouse."
+match_extensions = ["vint_doc", "cur", "ani"]
+
+[[category]]
+id = "archives"
+label = "Archives"
+short_label = "Archives"
+description = "Packed files of the game. A mod that brings one replaces everything in it."
+match_extensions = ["vpp_pc"]
+
+[[category]]
+id = "video"
+label = "Videos"
+short_label = "Videos"
+description = "Films the game plays, such as the logos at the start."
+match_extensions = ["bik"]

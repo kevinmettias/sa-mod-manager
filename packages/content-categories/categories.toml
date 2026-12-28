@@ -61,7 +61,7 @@ title = "other files"
 [[category]]
 id = "modloader"
 label = "ModLoader"
-short_label = "Loader"
+short_label = "ModLoader"
 viewer = "loader-folders"
 capabilities = ["folder-priorities"]
 description = "The game's loader reads each mod from a folder of its own, so these rarely collide — grouped by mod folder below."
@@ -104,7 +104,7 @@ match_folders = ["text"]
 [[category]]
 id = "anim"
 label = "Animation"
-short_label = "Anim"
+short_label = "Animation"
 description = "Animation files (.ifp). Same-named packs overwrite."
 match_extensions = ["ifp"]
 match_folders = ["anim"]
@@ -115,7 +115,7 @@ label = "Audio"
 short_label = "Audio"
 description = "Audio streams and SFX packs."
 match_folders = ["audio"]
-match_extensions = ["ogg"]
+match_extensions = ["ogg", "wav", "mp3"]
 
 [[category]]
 id = "models"
@@ -138,6 +138,42 @@ short_label = "Data"
 description = "Direct data files (config tables, IDE/IPL definitions). The most conflict-prone category — merges are often needed here."
 match_folders = ["data"]
 match_extensions = ["dat", "ide", "ipl", "cfg"]
+
+[[category]]
+id = "shaders"
+label = "Shaders and effects"
+short_label = "Shaders"
+description = "Programs for the graphics card: effects of a graphics mod and shaders of the game itself. They have to fit each other, so two mods that bring some rarely go together."
+match_extensions = ["fx", "fxh", "hlsl"]
+match_folders = ["shaders"]
+
+[[category]]
+id = "textures"
+label = "Textures and pictures"
+short_label = "Textures"
+description = "Pictures that are put on models, menus and the screen."
+match_extensions = ["dds", "tga", "png", "jpg", "jpeg", "bmp"]
+
+[[category]]
+id = "programs"
+label = "Programs and libraries"
+short_label = "Programs"
+description = "Code that runs with the game or beside it. Two mods with a library of the same name want the same place, and only one gets it."
+match_extensions = ["dll", "exe", "bat", "ps1"]
+
+[[category]]
+id = "settings"
+label = "Settings"
+short_label = "Settings"
+description = "What a mod lets you change. The copy of the mod that wins is the one the game reads."
+match_extensions = ["ini", "json", "toml", "conf", "xml"]
+
+[[category]]
+id = "notes"
+label = "Notes and lists"
+short_label = "Notes"
+description = "Text files: readmes, credits and links, and now and then a list that a mod or the game reads."
+match_extensions = ["txt", "md", "htm", "html", "url", "pdf"]
 
 [[category]]
 id = "other"

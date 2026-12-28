@@ -117,8 +117,12 @@ impl ManagerWindow
                 let count = index.category_count(&category);
                 if count > 0
                 {
-                    let label = category.label().to_string();
-                    choice(ui, &mut self.content.category, Some(category), &label, Some(count));
+                    let (name, hint) = (category.short_label(), category.label());
+                    let shown = choice(ui, &mut self.content.category, Some(category), &name, Some(count));
+                    if hint != name
+                    {
+                        shown.on_hover_text(hint);
+                    }
                 }
             }
         });
@@ -151,11 +155,15 @@ impl ManagerWindow
             told(ui, "No file matches.");
             return;
         }
-        let count = if rows.len() == 1 { "1 file".to_string() } else { format!("{} files", rows.len()) };
-        match selected_category.as_ref()
+        // The choice above has the number of all of them already.
+        let of_kind = selected_category.as_ref().map_or(index.entries.len(), |category| return index.category_count(category));
+        if rows.len() < of_kind
         {
-            Some(category) => told(ui, &format!("{count}. {}", category.description())),
-            None => told(ui, &count),
+            told(ui, &format!("{} of {of_kind} files", rows.len()));
+        }
+        if let Some(category) = selected_category.as_ref()
+        {
+            told(ui, &category.description());
         }
 
         let conflict_color = warning;

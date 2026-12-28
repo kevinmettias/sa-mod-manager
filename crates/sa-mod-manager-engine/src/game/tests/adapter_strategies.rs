@@ -48,6 +48,37 @@ fn kind(key: &str) -> TargetKind
 }
 
 #[test]
+fn the_common_files_of_every_shipped_game_have_a_kind()
+{
+    let set = bundled_packages();
+    let kind = |adapter: &str, target: &str| -> String {
+        let rules = set.content_category_rules(Some(&bundled_package(&set, adapter)));
+        let rule = rules.iter().find(|rule| return rule.matches("direct", target)).expect("the fallback takes what is left");
+        return rule.id.to_string();
+    };
+    for (adapter, target, expected) in [
+        ("saints-row-2", "mods/vehicles.xtbl", "tables"),
+        ("saints-row-2", "mods/shaders/aoprepass0_vso_pc.fxo_pc", "shaders"),
+        ("saints-row-2", "mods/bike_dirt01.cvtf", "models"),
+        ("saints-row-2", "mods/juiced_de.le_strings", "text"),
+        ("saints-row-2", "patch.vpp_pc", "archives"),
+        ("saints-row-2", "juiced.ini", "settings"),
+        ("gta-iv", "update/common/shaders/win32_30/cascadegen.fxc", "shaders"),
+        ("gta-iv", "update/pc/textures/buttons_360.wtd", "textures"),
+        ("gta-iv", "update/pc/data/maps/brook_s2.wpl", "placement"),
+        ("gta-iv", "update/pc/audio/config/eflc_speech.dat", "audio"),
+        ("gta-v", "mods/update/update.rpf", "archives"),
+        ("gta-sa", "data/handling.cfg", "data"),
+        ("gta-sa", "readme.txt", "notes"),
+        ("gta-sa", "cleo/run.cs", "cleo"),
+        ("gta-sa", "unknown.xyz", "other"),
+    ]
+    {
+        assert_eq!(kind(adapter, target), expected, "{adapter}: {target}");
+    }
+}
+
+#[test]
 fn asset_families_are_evidence_scoped_per_adapter()
 {
     let set = bundled_packages();

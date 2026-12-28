@@ -46,10 +46,7 @@ impl<'a> TableLook<'a>
 /// Show `rows` under the headings of `columns`.
 pub(in crate::views) fn viewer_table(ui: &mut egui::Ui, columns: &[ViewerColumn], rows: &[ViewerRow<'_>], look: TableLook<'_>)
 {
-    // A column that is empty in every row only takes room from the paths.
-    let has_shared = rows.iter().any(|row| return row.entry.is_conflict());
-    let columns: Vec<&ViewerColumn> =
-        columns.iter().filter(|column| return has_shared || column.kind != ViewerColumnKind::Overwrites).collect();
+    let columns = telling_columns(columns, rows);
     let widths = column_widths(&columns, ui.available_width());
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -93,6 +90,25 @@ pub(in crate::views) fn viewer_table(ui: &mut egui::Ui, columns: &[ViewerColumn]
     {
         ui.weak(format!("{hidden} more files not shown"));
     }
+}
+
+/// The columns that tell the rows apart. One that is empty in every row, or
+/// says the same in all of them, only takes room from the paths.
+fn telling_columns<'a>(columns: &'a [ViewerColumn], rows: &[ViewerRow<'_>]) -> Vec<&'a ViewerColumn>
+{
+    let has_shared = rows.iter().any(|row| return row.entry.is_conflict());
+    let has_kinds = rows.iter().zip(rows.iter().skip(1)).any(|(row, next)| return row.entry.category != next.entry.category);
+    return columns
+        .iter()
+        .filter(|column| {
+            return match column.kind
+            {
+                ViewerColumnKind::Category => has_kinds,
+                ViewerColumnKind::Overwrites => has_shared,
+                ViewerColumnKind::Target | ViewerColumnKind::Winner | ViewerColumnKind::Companions => true,
+            };
+        })
+        .collect();
 }
 
 /// How wide each column is, so that together they fill `room`.
@@ -140,8 +156,9 @@ fn table_cell(ui: &mut egui::Ui, column: &ViewerColumn, row: &ViewerRow<'_>, loo
     {
         ViewerColumnKind::Category =>
         {
-            let kind = theme::muted(ui, entry.category.label());
-            hinted(ui.add(Label::new(kind).truncate().selectable(false)), &column.hint);
+            let kind = theme::muted(ui, entry.category.short_label());
+            let shown = ui.add(Label::new(kind).truncate().selectable(false));
+            if column.hint.is_empty() { hinted(shown, &entry.category.label()) } else { hinted(shown, &column.hint) }
         }
         ViewerColumnKind::Target =>
         {
@@ -173,7 +190,8 @@ fn table_cell(ui: &mut egui::Ui, column: &ViewerColumn, row: &ViewerRow<'_>, loo
 }
 
 /// The path with its folders behind its name in weight. Where it does not fit,
-/// folders go from its front: the end tells what the file is.
+/// folders go from its front: the end tells what the file is. The folder the
+/// file is in loses letters before it goes as a whole.
 fn path_in(ui: &egui::Ui, target: &str, room: f32) -> egui::text::LayoutJob
 {
     let (mut folders, file) = target.rsplit_once('/').unwrap_or(("", target));
@@ -186,7 +204,7 @@ fn path_in(ui: &egui::Ui, target: &str, room: f32) -> egui::text::LayoutJob
         let format = |color: Color32| return egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
         if !folders.is_empty() || !start.is_empty()
         {
-            let end = if folders.is_empty() { "" } else { "/" };
+            let end = if folders.is_empty() && start.ends_with('/') { "" } else { "/" };
             path.append(&format!("{start}{folders}{end}"), 0.0, format(quiet));
         }
         path.append(file, 0.0, format(text));
@@ -195,9 +213,19 @@ fn path_in(ui: &egui::Ui, target: &str, room: f32) -> egui::text::LayoutJob
         {
             return path;
         }
-        folders = folders.split_once('/').map_or("", |(_, rest)| return rest);
-        start = "…/";
+        (start, folders) = match folders.split_once('/')
+        {
+            Some((_, rest)) => ("…/", rest),
+            None => ("…", without_first_letter(folders)),
+        };
     }
+}
+
+fn without_first_letter(text: &str) -> &str
+{
+    let mut letters = text.chars();
+    letters.next();
+    return letters.as_str();
 }
 
 /// The names in one cell, or a dash when there are none.
@@ -229,6 +257,9 @@ fn base_name(target: &str) -> &str
 mod tests
 {
     use super::*;
+    use crate::model::ContentCategory;
+    use crate::planning::ContentEntry;
+    use crate::prelude::FixtureValue;
 
     #[test]
     fn the_columns_fill_the_page_and_never_more()
@@ -242,6 +273,29 @@ mod tests
             let last = cells_of(row, &widths).last().expect("a column");
             assert!((last.right() - (room - ROW_MARGIN)).abs() < 0.01, "{room}: {last:?}");
         }
+    }
+
+    #[test]
+    fn a_column_that_says_the_same_in_every_row_is_left_out()
+    {
+        let entry = |category: &str, providers: &[&str]| {
+            return ContentEntry {
+                target: "data/a.cfg".to_string(),
+                category: ContentCategory::parse(category).fixture("a category id"),
+                providers: providers.iter().map(|id| return id.to_string()).collect(),
+                claims: Vec::new(),
+            };
+        };
+        let columns = ViewerColumn::defaults();
+        let shown = |entries: &[ContentEntry]| -> Vec<ViewerColumnKind> {
+            let rows: Vec<ViewerRow<'_>> = entries.iter().map(ViewerRow::alone).collect();
+            return telling_columns(&columns, &rows).iter().map(|column| return column.kind).collect();
+        };
+        let alike = shown(&[entry("data", &["a"]), entry("data", &["b"])]);
+        assert!(!alike.contains(&ViewerColumnKind::Category) && !alike.contains(&ViewerColumnKind::Overwrites), "{alike:?}");
+        assert!(alike.contains(&ViewerColumnKind::Target) && alike.contains(&ViewerColumnKind::Winner), "{alike:?}");
+        let mixed = shown(&[entry("data", &["a"]), entry("audio", &["a", "b"])]);
+        assert!(mixed.contains(&ViewerColumnKind::Category) && mixed.contains(&ViewerColumnKind::Overwrites), "{mixed:?}");
     }
 
     #[test]
@@ -261,5 +315,7 @@ mod tests
         assert_eq!(shown(1.0), "…/handling.cfg");
         let between = shown(160.0);
         assert!(between.starts_with("…/") && between.ends_with("data/handling.cfg"), "{between}");
+        let within = shown(110.0);
+        assert!(within.starts_with('…') && within.ends_with("a/handling.cfg"), "the end of the last folder stays: {within}");
     }
 }

@@ -222,6 +222,16 @@ fn picker_row(ui: &mut egui::Ui, name: &str, tally: Option<&Tally>, is_picked: b
     return response;
 }
 
+/// What stands at both sides of the word of a badge, together.
+const BADGE_MARGIN: f32 = 12.0;
+
+/// How wide `badge` draws this word.
+pub(super) fn badge_width(ui: &egui::Ui, text: &str) -> f32
+{
+    let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
+    return ui.painter().layout_no_wrap(text.to_string(), font, Color32::PLACEHOLDER).size().x + BADGE_MARGIN;
+}
+
 /// A small word on a tinted ground, that says what something is.
 pub(super) fn badge(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Response
 {
@@ -229,7 +239,7 @@ pub(super) fn badge(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Resp
     let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
     let ink = if ui.visuals().dark_mode { theme::mixed(color, Color32::WHITE, 0.25) } else { theme::mixed(color, Color32::BLACK, 0.35) };
     let galley = ui.painter().layout_no_wrap(text.to_string(), font, ink);
-    let (cell, response) = ui.allocate_exact_size(vec2(galley.size().x + 12.0, galley.size().y + 5.0), egui::Sense::hover());
+    let (cell, response) = ui.allocate_exact_size(vec2(galley.size().x + BADGE_MARGIN, galley.size().y + 5.0), egui::Sense::hover());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
     ui.painter().rect_filled(cell, CornerRadius::same(5), ground);
     let middle = egui::Align2::CENTER_CENTER.anchor_size(cell.center(), galley.size());

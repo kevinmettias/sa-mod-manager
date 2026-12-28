@@ -84,6 +84,13 @@ impl ContentCategory
         return self.rule.as_deref().or_else(|| return crate::vocabulary::content_category_rule(self));
     }
 
+    /// Whether this is only what no other category took, which says nothing
+    /// about a file.
+    pub fn is_remainder(&self) -> bool
+    {
+        return self.rule().is_none_or(|rule| return rule.fallback);
+    }
+
     pub fn label(&self) -> String
     {
         return self

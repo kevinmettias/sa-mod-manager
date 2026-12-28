@@ -335,6 +335,16 @@ fn package_adapter_id(directory: &Path) -> Option<String>
     return table.get("adapter").and_then(toml::Value::as_str).map(str::to_string);
 }
 
+/// Whether a package is named for the capability it brings, as the shared
+/// package of content categories is. No package of a game is.
+fn is_named_for_its_capability(id: &str, directory: &Path) -> bool
+{
+    let text = fs::read_to_string(directory.join("package.toml")).unwrap_or_default();
+    let table: toml::Table = toml::from_str(&text).unwrap_or_default();
+    let capabilities = table.get("capabilities").and_then(toml::Value::as_array);
+    return capabilities.is_some_and(|names| return names.iter().any(|name| return name.as_str() == Some(id)));
+}
+
 fn normalized_words(text: &str) -> String
 {
     let mut normalized = String::from(" ");
@@ -446,6 +456,12 @@ fn a_package_never_names_another_games_package()
     }
     package_dirs.sort_by(|left, right| left.0.cmp(&right.0));
     assert!(!package_dirs.is_empty(), "no adapter packages were found");
+    // In a list of capabilities such a word is the capability, not the package.
+    let capability_names: Vec<String> = package_dirs
+        .iter()
+        .filter(|(id, directory)| return is_named_for_its_capability(id, directory))
+        .map(|(id, _)| return format!("\"{id}\""))
+        .collect();
     for (id, directory) in &package_dirs
     {
         let other_ids: Vec<&str> = package_dirs
@@ -478,6 +494,11 @@ fn a_package_never_names_another_games_package()
             {
                 text.lines()
                     .filter(|line| !line.trim_start().starts_with("depends"))
+                    .map(|line| {
+                        let is_list = line.trim_start().starts_with("capabilities");
+                        let names = capability_names.iter().filter(|_| return is_list);
+                        return names.fold(line.to_string(), |rest, name| return rest.replace(name.as_str(), "\"\""));
+                    })
                     .collect::<Vec<_>>()
                     .join("\n")
             }

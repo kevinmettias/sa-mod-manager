@@ -28,9 +28,6 @@ const PICTURE_SIDE: f32 = 38.0;
 /// A row narrower than this does not name the kinds of content.
 const LEAST_FOR_KINDS: f32 = 560.0;
 
-/// From this width on, it has room for their whole names.
-const LEAST_FOR_NAMES: f32 = 760.0;
-
 /// The part of a row's room its signs may take from the name.
 const SIGNS_SHARE: f32 = 0.42;
 
@@ -276,7 +273,7 @@ impl ModRow<'_>
         if area.width() >= LEAST_FOR_KINDS
         {
             side.add_space(3.0);
-            self.flags.show_kinds(&mut side, &self.entry.id, area.width() >= LEAST_FOR_NAMES);
+            self.flags.show_kinds(&mut side, &self.entry.id);
         }
         return (side.min_rect().left().max(place.left()), ask);
     }
