@@ -4,12 +4,12 @@
 use eframe::egui::{self, Key, Modifiers, Vec2, vec2};
 use super::super::page_parts::{page_head, picker};
 use super::super::super::window::{ManagerWindow, ModStatusFilter};
-use super::super::chips::{choice, toggle};
+use super::super::chips::{choice, counted_row, toggle};
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::search_field::search_field;
 use super::ProfileModEntry;
+use crate::model::ContentCategory;
 use crate::theme::{self, colors};
-
 
 /// The search takes what the filters leave it, between these widths.
 const NARROWEST_SEARCH: f32 = 120.0;
@@ -18,6 +18,8 @@ const WIDEST_SEARCH: f32 = 320.0;
 /// The box of the kinds gives up some of its width before it goes to a line of its own.
 const KIND_WIDTH: f32 = 140.0;
 const NARROWEST_KIND: f32 = 104.0;
+/// Its list is wider, for a name with the number of mods beside it.
+const KIND_LIST_WIDTH: f32 = 220.0;
 
 /// A list narrower than this keeps its actions in the menu.
 const LEAST_FOR_ACTIONS: f32 = 520.0;
@@ -165,16 +167,27 @@ impl ManagerWindow
             (None, None) => "Any kind".to_string(),
         };
         let kinds = self.content_categories();
+        // Which mods bring a kind is only known once their files are read.
+        let brought = self.content.flags.as_ref().map(|flags| {
+            return kinds.all().map(|kind| return (kind.clone(), flags.values().filter(|mod_flags| return mod_flags.brings(&kind)).count())).collect::<Vec<_>>();
+        });
+        let offered: Vec<(ContentCategory, Option<usize>)> = match brought
+        {
+            Some(counted) => counted.into_iter().filter(|(_, mods)| return *mods > 0).map(|(kind, mods)| return (kind, Some(mods))).collect(),
+            None => kinds.all().map(|kind| return (kind, None)).collect(),
+        };
         let list = picker("mod_kind").selected_text(picked).width(width).truncate();
         list.show_ui(ui, |ui| {
             let (kind, category) = (&mut self.filters.mod_category, &mut self.filters.mod_user_category);
-            if ui.selectable_label(kind.is_none() && category.is_none(), "Any kind").clicked()
+            ui.set_min_width(KIND_LIST_WIDTH);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            if counted_row(ui, "Any kind", None, kind.is_none() && category.is_none()).clicked()
             {
                 (*kind, *category) = (None, None);
             }
-            for offered in kinds.all()
+            for (offered, mods) in offered
             {
-                if ui.selectable_label(kind.as_ref() == Some(&offered), offered.label()).clicked()
+                if counted_row(ui, &offered.label(), mods, kind.as_ref() == Some(&offered)).clicked()
                 {
                     (*kind, *category) = (Some(offered), None);
                 }
@@ -186,7 +199,7 @@ impl ManagerWindow
             }
             for offered in own
             {
-                if ui.selectable_label(category.as_ref() == Some(&offered), &offered).clicked()
+                if counted_row(ui, &offered, None, category.as_ref() == Some(&offered)).clicked()
                 {
                     (*kind, *category) = (None, Some(offered));
                 }

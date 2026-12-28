@@ -135,7 +135,7 @@ impl FlagSources<'_>
 /// The kinds that say something about a mod, the one with most files first.
 fn telling_kinds(flags: &ModContentFlags) -> Vec<&(ContentCategory, usize)>
 {
-    return flags.categories.iter().filter(|(category, _)| return !category.is_remainder()).collect();
+    return flags.kinds.iter().filter(|(category, _)| return !category.is_remainder()).collect();
 }
 
 /// Which of the `ways` to name the kinds of a mod fits into `room`, and how many

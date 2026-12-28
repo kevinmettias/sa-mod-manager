@@ -87,11 +87,19 @@ match_kinds = ["asi", "plugin"]
 match_roles = ["plugin"]
 
 [[category]]
-id = "img"
-label = "IMG / DFF / TXD"
-short_label = "IMG"
-description = "Loose DFF/TXD models and IMG archives. Same-named entries: the winning mod's version is what the game streams."
-match_extensions = ["img", "dff", "txd"]
+id = "archives"
+label = "Archives"
+short_label = "Archives"
+description = "Packed files of the game. A mod that brings one replaces everything in it."
+match_extensions = ["img"]
+
+# Before the models: a folder of models holds their textures as well.
+[[category]]
+id = "textures"
+label = "Textures and pictures"
+short_label = "Textures"
+description = "Pictures that are put on models, menus and the screen."
+match_extensions = ["txd", "dds", "tga", "png", "jpg", "jpeg", "bmp"]
 
 [[category]]
 id = "text"
@@ -121,8 +129,9 @@ match_extensions = ["ogg", "wav", "mp3"]
 id = "models"
 label = "Models"
 short_label = "Models"
-description = "Model files. Later mods overwrite same-named models."
+description = "Shapes of people, weapons, vehicles and buildings. Of two with the same name, the game takes the one of the later mod."
 match_folders = ["models"]
+match_extensions = ["dff", "col"]
 
 [[category]]
 id = "script"
@@ -146,13 +155,6 @@ short_label = "Shaders"
 description = "Programs for the graphics card: effects of a graphics mod and shaders of the game itself. They have to fit each other, so two mods that bring some rarely go together."
 match_extensions = ["fx", "fxh", "hlsl"]
 match_folders = ["shaders"]
-
-[[category]]
-id = "textures"
-label = "Textures and pictures"
-short_label = "Textures"
-description = "Pictures that are put on models, menus and the screen."
-match_extensions = ["dds", "tga", "png", "jpg", "jpeg", "bmp"]
 
 [[category]]
 id = "programs"

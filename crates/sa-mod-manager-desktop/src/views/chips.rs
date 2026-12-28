@@ -190,6 +190,19 @@ impl NamePicker<'_>
 /// One name with how much of it is done, at the right.
 fn picker_row(ui: &mut egui::Ui, name: &str, tally: Option<&Tally>, is_picked: bool) -> egui::Response
 {
+    let figures = tally.map(|tally| return (tally.figures().replace('/', " / "), tally.is_complete()));
+    return figured_row(ui, name, figures, is_picked);
+}
+
+/// One name of a list with a number at the right, where there is one.
+pub(super) fn counted_row(ui: &mut egui::Ui, name: &str, count: Option<usize>, is_picked: bool) -> egui::Response
+{
+    return figured_row(ui, name, count.map(|count| return (thousands(count), false)), is_picked);
+}
+
+/// One name with figures at the right, and whether they say that all is done.
+fn figured_row(ui: &mut egui::Ui, name: &str, figures: Option<(String, bool)>, is_picked: bool) -> egui::Response
+{
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), PICKER_ROW), egui::Sense::click());
     response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_picked, name));
     let colors = colors(ui);
@@ -201,14 +214,13 @@ fn picker_row(ui: &mut egui::Ui, name: &str, tally: Option<&Tally>, is_picked: b
     }
     let middle = row.center().y;
     let mut right = row.right() - 8.0;
-    if let Some(tally) = tally
+    if let Some((figures, is_complete)) = figures
     {
-        let ink = if tally.is_complete() { colors.done } else { colors.muted };
-        let figures = tally.figures().replace('/', " / ");
+        let ink = if is_complete { colors.done } else { colors.muted };
         let figures = painter.layout_no_wrap(figures, egui::FontId::proportional(theme::SMALL_SIZE), ink);
         right -= figures.size().x;
         painter.galley(pos2(right, middle - figures.size().y / 2.0), figures, ink);
-        if tally.is_complete()
+        if is_complete
         {
             right -= 16.0;
             Icon::Check.paint(painter, pos2(right + 5.0, middle), 13.0, colors.done);

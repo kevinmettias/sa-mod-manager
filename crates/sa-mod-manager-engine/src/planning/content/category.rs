@@ -1,7 +1,7 @@
 //! Sorting the files of one game into the content categories that apply to it.
 
 pub use crate::model::ContentCategory;
-use super::{LoaderFolders, Path};
+use super::{ContentEntry, LoaderFolders, Path};
 use crate::game::GameContext;
 use crate::model::{ContentCategoryRule, RuntimeCapability};
 use std::sync::Arc;
@@ -65,6 +65,26 @@ impl ContentCategories
             .iter()
             .find(|rule| return rule.match_kinds.contains(&lower))
             .map(ContentCategory::of_rule);
+    }
+
+    /// What a file is, whoever reads it: for one the priority loader reads, the
+    /// category it has by its name, and that of the loader only where the name
+    /// tells nothing. For any other file its category.
+    // multi-match-resolution: content category file name lookup
+    pub fn kind_of(&self, entry: &ContentEntry) -> ContentCategory
+    {
+        let is_of_loader = |category: &ContentCategory| return category.capabilities().contains(&RuntimeCapability::FolderPriorities);
+        if !is_of_loader(&entry.category)
+        {
+            return entry.category.clone();
+        }
+        let lower = entry.target.to_ascii_lowercase();
+        return self
+            .rules
+            .iter()
+            .filter(|rule| return !rule.fallback && !rule.capabilities.contains(&RuntimeCapability::FolderPriorities))
+            .find(|rule| return rule.matches("", &lower))
+            .map_or_else(|| return entry.category.clone(), ContentCategory::of_rule);
     }
 
     /// The category of a file that an install root of `kind` puts at `target`.

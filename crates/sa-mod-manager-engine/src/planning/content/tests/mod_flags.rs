@@ -21,8 +21,36 @@ fn the_kind_with_most_files_of_a_mod_comes_first()
     }];
     let flags = per_mod_flags(&build_content_index(Path::new("no-known-game"), &mods));
     let pack = flags.get("pack").expect("the mod brings files");
-    let kinds: Vec<(&str, usize)> = pack.categories.iter().map(|(category, files)| return (category.id(), *files)).collect();
+    let kinds: Vec<(&str, usize)> = pack.kinds.iter().map(|(category, files)| return (category.id(), *files)).collect();
     assert_eq!(kinds, [("audio", 2), ("data", 1)]);
+    fs::remove_dir_all(&base).expect("the folder of this test goes");
+}
+
+#[test]
+fn a_file_the_loader_reads_counts_as_what_it_is_and_stays_under_the_loader()
+{
+    let base = env::temp_dir().join(format!("sa-mod-manager-inside-{}-{}", std::process::id(), unix_now()));
+    for file in ["car.dff", "car.txd", "wheel.txd", "strange.zzz"]
+    {
+        write_file(&base.join("p").join(file), file);
+    }
+    let mods = [IndexedMod {
+        id: "pack".to_string(),
+        skip_files: Vec::new(),
+        source_root: base.clone(),
+        roots: vec![install_root_fixture(TestInstallRoot { source: "p", target: "loader/pack", kind: "modloader" })],
+    }];
+    let index = build_content_index(Path::new("no-known-game"), &mods);
+    let flags = per_mod_flags(&index);
+    let pack = flags.get("pack").expect("the mod brings files");
+    let kinds: Vec<(&str, usize)> = pack.kinds.iter().map(|(kind, files)| return (kind.id(), *files)).collect();
+    assert_eq!(kinds, [("textures", 2), ("models", 1), ("modloader", 1)]);
+    let listed: Vec<&str> = pack.categories.iter().map(ContentCategory::id).collect();
+    assert_eq!(listed, ["modloader"], "the Content page lists them under the loader");
+    for id in ["modloader", "textures"]
+    {
+        assert!(pack.brings(&ContentCategory::parse(id).expect("a category id")), "{id} finds the mod");
+    }
     fs::remove_dir_all(&base).expect("the folder of this test goes");
 }
 

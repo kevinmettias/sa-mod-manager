@@ -1,16 +1,19 @@
 //! Per-mod content flags: the categories a mod touches and whether it wins or loses a conflict.
 
-use super::{ContentCategory, ContentIndex, BTreeMap};
+use super::{BTreeMap, BTreeSet, ContentCategory, ContentIndex};
 
-/// What one mod contributes, distilled from the content index: the categories it
-/// touches, whether it overwrites lower-priority mods, and whether any of its
+/// What one mod contributes, distilled from the content index: what its files
+/// are, whether it overwrites lower-priority mods, and whether any of its
 /// files are overwritten by higher-priority ones. This drives the flags column
 /// in the load-order list (MO2's content/conflict icons).
 #[derive(Clone, Default)]
 pub struct ModContentFlags
 {
-    /// With the number of its files in each, the one with most of them first.
-    pub categories: Vec<(ContentCategory, usize)>,
+    /// What the files are, with the number of each, the most of them first. A
+    /// file that a loader reads counts here as what it is.
+    pub kinds: Vec<(ContentCategory, usize)>,
+    /// The categories the files are listed under.
+    pub categories: BTreeSet<ContentCategory>,
     pub overwrites_others: bool,
     pub overwritten: bool,
     pub file_count: usize,
@@ -18,18 +21,18 @@ pub struct ModContentFlags
 
 impl ModContentFlags
 {
-    /// Whether a file of the mod is of this category.
+    /// Whether a file of the mod is of this category, or listed under it.
     pub fn brings(&self, category: &ContentCategory) -> bool
     {
-        return self.categories.iter().any(|(brought, _)| return brought == category);
+        return self.categories.contains(category) || self.kinds.iter().any(|(brought, _)| return brought == category);
     }
 
-    fn count(&mut self, category: &ContentCategory)
+    fn count(&mut self, kind: &ContentCategory)
     {
-        match self.categories.iter_mut().find(|(known, _)| return known == category)
+        match self.kinds.iter_mut().find(|(known, _)| return known == kind)
         {
             Some((_, files)) => *files = files.saturating_add(1),
-            None => self.categories.push((category.clone(), 1)),
+            None => self.kinds.push((kind.clone(), 1)),
         }
     }
 }
@@ -44,10 +47,12 @@ pub fn per_mod_flags(index: &ContentIndex) -> BTreeMap<String, ModContentFlags>
     for entry in &index.entries
     {
         let winner = entry.deployed_winner();
+        let kind = index.categories.kind_of(entry);
         for id in &entry.providers
         {
             let flags = map.entry(id.clone()).or_default();
-            flags.count(&entry.category);
+            flags.count(&kind);
+            flags.categories.insert(entry.category.clone());
             flags.file_count = flags.file_count.saturating_add(1);
             if !entry.is_conflict()
             {
@@ -65,7 +70,7 @@ pub fn per_mod_flags(index: &ContentIndex) -> BTreeMap<String, ModContentFlags>
     }
     for flags in map.values_mut()
     {
-        flags.categories.sort_by(|(one, few), (other, many)| return many.cmp(few).then_with(|| return one.cmp(other)));
+        flags.kinds.sort_by(|(one, few), (other, many)| return many.cmp(few).then_with(|| return one.cmp(other)));
     }
     return map;
 }
