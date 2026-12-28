@@ -1,0 +1,218 @@
+//! What a newer save did, over the upper left corner of the map: each thing that
+//! was done and what opened with it. It stays until somebody closes it, for they
+//! were playing when it came.
+
+use eframe::egui::{self, Rect, pos2, vec2};
+use super::MapAction;
+use super::floating_windows::CHANGES_CARD;
+use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
+use super::marker_list::{BADGE_COLUMN, ROW_HEIGHT, RowLook, TEXT_COLUMN, marker_row};
+use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
+use super::super::cards::{floating_frame, overline};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::local_datetime;
+use super::super::scroll_fade::show_faded_in_card;
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{MapChanges, MapPanelState, MarkerKey, ShownMap};
+
+const WIDTH: f32 = 300.0;
+
+/// The list scrolls when it is longer than so many rows, or than this part of the map.
+const MOST_ROWS: f32 = 6.0;
+const MOST_OF_HEIGHT: f32 = 0.4;
+
+const SIGN_SIDE: f32 = 22.0;
+
+/// Draw it, unless the card of a place needs the room. What the pointer is on is
+/// marked on the map, so this comes before the map is drawn.
+pub(super) fn changes_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let has_card = panel.pins.selected_pin().is_some() || panel.selected_marker(map).is_some();
+    if has_card && !fits_beside_a_card(canvas.width())
+    {
+        return None;
+    }
+    let changes = panel.changes.take().filter(|changes| return !changes.all().is_empty())?;
+    let mut action = None;
+    let mut is_closed = false;
+    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN + PLATE_SIDE + 8.0);
+    egui::Area::new(egui::Id::new(CHANGES_CARD)).fixed_pos(corner).show(ui.ctx(), |ui| {
+        floating_frame(ui).show(ui, |ui| {
+            ui.set_width(WIDTH.min(canvas.width() - 4.0 * OVERLAY_MARGIN));
+            is_closed = head(ui, &changes);
+            let most = (canvas.height() * MOST_OF_HEIGHT).min(MOST_ROWS * ROW_HEIGHT);
+            show_faded_in_card(ui, egui::ScrollArea::vertical().id_salt("map_changes").max_height(most), |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                action = rows(ui, panel, map, &changes);
+            });
+            if changes.all().len() > 1
+            {
+                ui.add_space(2.0);
+                if labeled_button(ui, Icon::WholeMap, "Show them all", Weight::Plain).on_hover_text("Bring all of these places into view").clicked()
+                {
+                    panel.changes_in_view = true;
+                }
+            }
+        });
+    });
+    panel.changes = Some(changes).filter(|_| return !is_closed);
+    return action;
+}
+
+/// Whether the card of a place, at the other side of the map, leaves room for this one.
+fn fits_beside_a_card(width: f32) -> bool
+{
+    return width >= WIDTH + CARD_WIDTH + PLATE_SIDE + 6.0 * CARD_MARGIN;
+}
+
+/// How much it is and since when, in the columns of the rows below. Returns whether it
+/// was closed.
+fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
+{
+    let [done, opened] = [true, false].map(|is_done| return changes.count(is_done));
+    let mut is_closed = false;
+    let gained = changes.percent.as_ref().filter(|(before, after)| return before != after);
+    let gained = gained.map(|(before, after)| return format!("{before}% \u{2192} {after}%"));
+    let words: Vec<String> = [Some(since(changes)), gained].into_iter().flatten().collect();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(BADGE_COLUMN - SIGN_SIDE / 2.0);
+        let (sign, color) = if done > 0 { (Icon::Check, colors(ui).done) } else { (Icon::Flag, colors(ui).accent) };
+        let (tile, _) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), egui::Sense::hover());
+        ui.painter().circle_filled(tile.center(), SIGN_SIDE / 2.0, color.gamma_multiply(0.22));
+        sign.paint(ui.painter(), tile.center(), SIGN_SIDE * 0.72, color);
+        ui.add_space(TEXT_COLUMN - BADGE_COLUMN - SIGN_SIDE / 2.0);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.horizontal(|ui| {
+                ui.label(theme::strong(ui, title(done, opened), theme::SUBTITLE_SIZE));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    is_closed = icon_button(ui, Icon::Close, "Close").clicked();
+                });
+            });
+            ui.label(theme::muted(ui, words.join(" \u{b7} ")));
+        });
+    });
+    ui.add_space(4.0);
+    return is_closed;
+}
+
+fn title(done: usize, opened: usize) -> String
+{
+    return if done > 0 { format!("{done} done") } else { format!("{opened} opened up") };
+}
+
+fn since(changes: &MapChanges) -> String
+{
+    return match (changes.since, changes.is_of_several)
+    {
+        (Some(unix), _) => format!("Since {}", local_datetime(unix)),
+        (None, false) => "In your new save".to_string(),
+        (None, true) => "In your last saves".to_string(),
+    };
+}
+
+fn rows(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, changes: &MapChanges) -> Option<MapAction>
+{
+    let mut action = None;
+    let mut is_opened_named = changes.count(true) == 0;
+    for change in changes.all()
+    {
+        let Some(marker) = map.model.markers.get(change.marker) else
+        {
+            continue;
+        };
+        if !change.is_done && !is_opened_named
+        {
+            is_opened_named = true;
+            ui.add_space(8.0);
+            overline(ui, "Can be done now");
+            ui.add_space(2.0);
+        }
+        let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
+        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, distance: None });
+        if row.hovered() || row.has_focus()
+        {
+            panel.pointed = Some(MarkerKey::of(marker));
+        }
+        if row.clicked()
+        {
+            action = Some(MapAction::GoTo(change.marker));
+        }
+    }
+    return action;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn it_says_what_the_most_of_it_is()
+    {
+        assert_eq!(title(4, 2), "4 done");
+        assert_eq!(title(0, 2), "2 opened up");
+        assert_eq!(since(&MapChanges::default()), "In your new save");
+        let mut several = MapChanges::default();
+        several.is_of_several = true;
+        assert_eq!(since(&several), "In your last saves");
+    }
+
+    /// Draw the card for two frames with the pointer there, and press it in the second.
+    fn at(context: &egui::Context, panel: &mut MapPanelState, map: &ShownMap, pointer: egui::Pos2, is_pressed: bool) -> Option<MapAction>
+    {
+        let canvas = Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 600.0));
+        let button = |pressed: bool| {
+            return egui::Event::PointerButton { pos: pointer, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        };
+        let mut action = None;
+        for events in [vec![egui::Event::PointerMoved(pointer)], vec![button(true)], vec![button(false)]]
+        {
+            let events = if is_pressed { events } else { vec![egui::Event::PointerMoved(pointer)] };
+            panel.pointed = None;
+            let input = egui::RawInput { screen_rect: Some(canvas), events, ..egui::RawInput::default() };
+            let _ = context.run(input, |context| {
+                egui::CentralPanel::default().show(context, |ui| action = changes_card(ui, canvas, panel, map).or(action.take()));
+            });
+        }
+        return action;
+    }
+
+    #[test]
+    fn a_row_is_pointed_to_and_gone_to_and_the_card_closes()
+    {
+        let context = egui::Context::default();
+        let map = sample_map();
+        let mut panel = MapPanelState::default();
+        panel.changes = Some(MapChanges::sample(&map, &[0, 1]));
+        at(&context, &mut panel, &map, pos2(890.0, 590.0), false);
+        let card = context.memory(|memory| return memory.area_rect(egui::Id::new(CHANGES_CARD))).expect("the card is drawn");
+        assert!(card.top() > PLATE_SIDE && card.height() < 300.0, "{card:?}");
+        // cast: allow a card is a few hundred points tall
+        let heights = (0..card.height() as u16).step_by(8).map(|height| return pos2(card.center().x, card.top() + f32::from(height)));
+        let mut rows = Vec::new();
+        for pointer in heights
+        {
+            at(&context, &mut panel, &map, pointer, false);
+            if let Some(key) = panel.pointed.take().filter(|key| return rows.last().is_none_or(|(last, _)| return last != key))
+            {
+                rows.push((key, pointer));
+            }
+        }
+        let names: Vec<&str> = rows.iter().map(|(key, _)| return key.item.as_str()).collect();
+        assert_eq!(names, ["tag-1", "tag-2"]);
+        let (_, second) = rows.last().expect("there are two rows");
+        assert!(matches!(at(&context, &mut panel, &map, *second, true), Some(MapAction::GoTo(1))));
+        at(&context, &mut panel, &map, pos2(card.right() - 26.0, card.top() + 24.0), true);
+        assert!(panel.changes.is_none(), "the cross closes it");
+    }
+
+    #[test]
+    fn on_a_narrow_map_the_card_of_a_place_comes_first()
+    {
+        assert!(fits_beside_a_card(1100.0));
+        assert!(!fits_beside_a_card(640.0));
+    }
+}

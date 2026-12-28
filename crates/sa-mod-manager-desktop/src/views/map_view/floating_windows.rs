@@ -1,5 +1,5 @@
-//! The windows that lie over the map: the bar of the route and the card of a
-//! place. What the map writes goes around them.
+//! The windows that lie over the map: the bar of the route, the card of a place
+//! and what a newer save did. What the map writes goes around them.
 
 use eframe::egui::{self, Pos2, Rangef, Rect};
 use super::super::super::window::{MapPanelState, ShownMap};
@@ -9,6 +9,7 @@ use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 pub(super) const ROUTE_BAR: &str = "map_route_bar";
 pub(super) const MARKER_CARD: &str = "map_marker_card";
 pub(super) const PIN_CARD: &str = "map_pin_card";
+pub(super) const CHANGES_CARD: &str = "map_changes_card";
 
 /// Where a window of that name was drawn last. One that is closed since has a
 /// place too.
@@ -39,10 +40,12 @@ const LEAST_ROOM: f32 = 150.0;
 
 /// Where those that are open lie. They are drawn after the map and are as large
 /// as their words, so this is where they were a moment ago.
+#[derive(Default)]
 pub(super) struct WindowsOverMap
 {
     route_bar: Option<Rect>,
     card: Option<Rect>,
+    changes: Option<Rect>,
 }
 
 impl WindowsOverMap
@@ -50,12 +53,13 @@ impl WindowsOverMap
     pub(super) fn of(context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Self
     {
         let route_bar = panel.route.as_ref().and_then(|_| return place_of(context, ROUTE_BAR));
-        return Self { route_bar, card: card_over_map(context, panel, map) };
+        let changes = panel.changes.as_ref().and_then(|_| return place_of(context, CHANGES_CARD));
+        return Self { route_bar, card: card_over_map(context, panel, map), changes };
     }
 
     pub(super) fn all(&self) -> impl Iterator<Item = Rect>
     {
-        return [self.route_bar, self.card].into_iter().flatten();
+        return [self.route_bar, self.card, self.changes].into_iter().flatten();
     }
 
     /// Where a note that belongs at `corner` starts and how wide it can be. The
@@ -123,12 +127,12 @@ mod tests
         let corner = Pos2::new(60.0, 10.0);
         let with_card = |left: f32| {
             let card = Rect::from_min_max(Pos2::new(left, 10.0), Pos2::new(left + 340.0, 400.0));
-            return WindowsOverMap { route_bar: None, card: Some(card) };
+            return WindowsOverMap { card: Some(card), ..WindowsOverMap::default() };
         };
         let canvas = |width: f32| return Rect::from_min_max(Pos2::ZERO, Pos2::new(width, 600.0));
         assert_eq!(with_card(500.0).place_beside_card(corner, canvas(850.0)), (corner, 432.0));
         assert_eq!(with_card(100.0).place_beside_card(corner, canvas(450.0)), (Pos2::new(60.0, 408.0), 382.0));
-        let without = WindowsOverMap { route_bar: None, card: None };
+        let without = WindowsOverMap::default();
         assert_eq!(without.place_beside_card(corner, canvas(850.0)), (corner, 782.0));
     }
     use eframe::egui::{pos2, vec2};
@@ -177,11 +181,11 @@ mod tests
     {
         let with_bar = |right: f32| {
             let bar = Rect::from_min_max(pos2(20.0, 500.0), pos2(right, 580.0));
-            return WindowsOverMap { route_bar: Some(bar), card: None }.ground_of_card(CANVAS);
+            return WindowsOverMap { route_bar: Some(bar), ..WindowsOverMap::default() }.ground_of_card(CANVAS);
         };
         assert_eq!(with_bar(CANVAS.right() - 60.0), Rect::from_min_max(CANVAS.min, pos2(CANVAS.right(), 500.0)));
         assert_eq!(with_bar(120.0), CANVAS, "a short bar ends before the card");
-        assert_eq!(WindowsOverMap { route_bar: None, card: None }.ground_of_card(CANVAS), CANVAS);
+        assert_eq!(WindowsOverMap::default().ground_of_card(CANVAS), CANVAS);
     }
 
     #[test]
@@ -189,7 +193,7 @@ mod tests
     {
         let beside = |bottom: f32| {
             let card = Rect::from_min_max(pos2(400.0, 12.0), pos2(740.0, bottom));
-            return WindowsOverMap { route_bar: None, card: Some(card) }.seen_beside_card(CANVAS, Rangef::new(560.0, 588.0));
+            return WindowsOverMap { card: Some(card), ..WindowsOverMap::default() }.seen_beside_card(CANVAS, Rangef::new(560.0, 588.0));
         };
         let all = beside(300.0);
         assert!(all.min > CANVAS.left() && (all.center() - CANVAS.center().x).abs() < 0.01, "{all:?}");
@@ -199,7 +203,7 @@ mod tests
     #[test]
     fn on_a_low_bar_there_is_room_and_on_a_high_one_none()
     {
-        let bar = |height: f32| return WindowsOverMap { route_bar: Some(Rect::from_min_size(pos2(200.0, 400.0), vec2(400.0, height))), card: None };
+        let bar = |height: f32| return WindowsOverMap { route_bar: Some(Rect::from_min_size(pos2(200.0, 400.0), vec2(400.0, height))), ..WindowsOverMap::default() };
         assert_eq!(bar(60.0).floor(CANVAS), Some(400.0));
         assert_eq!(bar(150.0).floor(CANVAS), None);
     }

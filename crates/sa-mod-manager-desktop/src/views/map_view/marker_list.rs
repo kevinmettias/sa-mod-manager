@@ -19,6 +19,9 @@ pub(super) const ROW_HEIGHT: f32 = 42.0;
 
 /// Half the size of the badge before a name.
 pub(super) const BADGE: f32 = 11.0;
+/// Where the middle of the badge is in its row, and where the text begins.
+pub(super) const BADGE_COLUMN: f32 = 8.0 + BADGE;
+pub(super) const TEXT_COLUMN: f32 = BADGE_COLUMN + BADGE + 10.0;
 
 /// Between what is said of a marker and where it is, and the least room worth
 /// saying the latter in.
@@ -134,10 +137,10 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
         ui.painter().rect_filled(row, corner, colors.hovered);
     }
     let standing = Standing::of(marker);
-    let badge = pos2(row.left() + 8.0 + BADGE, row.center().y);
+    let badge = pos2(row.left() + BADGE_COLUMN, row.center().y);
     look_of_marker(map, marker).paint_marker(ui.painter(), badge, BADGE, standing);
 
-    let left = badge.x + BADGE + 10.0;
+    let left = row.left() + TEXT_COLUMN;
     let mut right = row.right() - 10.0;
     if let Some(distance) = distance
     {

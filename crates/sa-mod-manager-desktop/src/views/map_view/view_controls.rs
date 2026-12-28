@@ -9,7 +9,7 @@ use super::closed_areas::{can_hold_up_a_route, closed_legend, turn_through_close
 use super::ground_overlays::UNSEEN;
 use super::keys::KEYS_HINT;
 use super::super::compact_text::as_sentence;
-use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::cards::overline;
 use super::super::state_marks::legend_entry;
 use super::super::super::theme::{self, colors};
@@ -251,6 +251,12 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
                     .on_hover_text("Key: O. It shows which part of the whole map you see. Click or drag in it to go somewhere else");
                 panel.small_map_hidden = !has_small_map;
                 switch_line(ui, &mut panel.dimmed, "Dim the picture").on_hover_text("Duller colours, so markers and names stand out");
+                ui.add_space(4.0);
+                if labeled_button(ui, Icon::Clock, "Show what changed", Weight::Plain).on_hover_text("What was done and what opened up since the save before this one").clicked()
+                {
+                    panel.changes_wanted = true;
+                    ui.memory_mut(|memory| memory.close_popup());
+                }
                 ui.add_space(6.0);
                 overline(ui, "Markers");
                 mark_legend(ui, map, !panel.ungrouped);

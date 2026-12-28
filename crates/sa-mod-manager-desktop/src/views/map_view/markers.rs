@@ -564,7 +564,9 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
     let mut places: HashMap<[u64; 2], usize> = HashMap::new();
     // The places with items that the save only counts.
     let mut counted: BTreeSet<usize> = BTreeSet::new();
-    for (index, marker) in map.model.markers.iter().enumerate().filter(|(_, marker)| return panel.shows(map, marker))
+    // What a save has just done is there to be clicked, though the filters hide it.
+    let is_shown = |index: usize, marker: &MapMarker| return panel.shows(map, marker) || panel.has_changed(index);
+    for (index, marker) in map.model.markers.iter().enumerate().filter(|(index, marker)| return is_shown(*index, marker))
     {
         let (Some(world), Some(at)) = (marker.world, map.place(marker)) else
         {

@@ -1,0 +1,334 @@
+//! What was done between two saves, as the map marks it: with every newer save
+//! that comes while the map is shown, and against an earlier one when somebody
+//! asks for that.
+
+use eframe::egui;
+use super::{BTreeSet, MARKER_ZOOM, MapPanelState, MarkerKey, ShownMap};
+use super::super::save_since::SinceBefore;
+use crate::capabilities::world_map::{MapMarker, MarkerState};
+
+/// Something that a save changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Change
+{
+    /// The marker by its number in the model.
+    pub(crate) marker: usize,
+    /// It was done. Otherwise it can be done now and could not before.
+    pub(crate) is_done: bool,
+}
+
+/// What changed between an earlier save and the one that is shown.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct MapChanges
+{
+    done: Vec<MarkerKey>,
+    opened: Vec<MarkerKey>,
+    /// When the earlier save was written, where somebody chose to compare with that
+    /// one. Without it these are the saves that came while the map was shown.
+    pub(crate) since: Option<u64>,
+    /// More than one save came since somebody last closed this.
+    pub(crate) is_of_several: bool,
+    /// The game's own percentage, before and after.
+    pub(crate) percent: Option<(String, String)>,
+    /// Those of them that this map has, what was done first.
+    shown: Vec<Change>,
+    /// It is about a save that the map still reads.
+    is_ahead: bool,
+}
+
+impl MapChanges
+{
+    /// What the save of `now` has done that the one of `then` had not. Nothing when
+    /// it did nothing, or belongs to another playthrough.
+    fn between(then: &ShownMap, now: &ShownMap) -> Option<Self>
+    {
+        let mut done = Vec::new();
+        let mut undone: usize = 0;
+        for (marker, before) in in_both(then, now)
+        {
+            // What the user ticks is no news to them.
+            if now.model.progress.is_marked_by_hand(&marker.category, &marker.item_id)
+            {
+                continue;
+            }
+            match (before.state, marker.state)
+            {
+                (MarkerState::Missing, MarkerState::Done) => done.push(MarkerKey::of(marker)),
+                (MarkerState::Done, MarkerState::Missing) => undone = undone.saturating_add(1),
+                _ => {}
+            }
+        }
+        if done.len() <= undone
+        {
+            return None;
+        }
+        let opened = match (&then.model.progress.story, &now.model.progress.story)
+        {
+            (Some(then), Some(now)) => now.opened_since(then),
+            _ => Vec::new(),
+        };
+        return Some(Self {
+            done,
+            opened: opened.into_iter().map(|item| return MarkerKey { category: item.category_id, item: item.id }).collect(),
+            percent: then.model.progress.game_percent_text().zip(now.model.progress.game_percent_text()),
+            ..Self::default()
+        });
+    }
+
+    /// The same between two saves that the checklist has compared.
+    pub(crate) fn of_saves(since: &SinceBefore) -> Self
+    {
+        let done = since.items.iter().filter(|item| return item.is_done);
+        return Self {
+            done: done.map(|item| return MarkerKey { category: item.category_id.clone(), item: item.id.clone() }).collect(),
+            opened: since.opened.iter().map(|item| return MarkerKey { category: item.category_id.clone(), item: item.id.clone() }).collect(),
+            since: Some(since.written_unix),
+            percent: since.game_percent.clone(),
+            ..Self::default()
+        };
+    }
+
+    /// Add what a save before this one did, that nobody has closed yet.
+    fn after(mut self, earlier: Self) -> Self
+    {
+        for (known, older) in [(&mut self.done, earlier.done), (&mut self.opened, earlier.opened)]
+        {
+            let older: Vec<MarkerKey> = older.into_iter().filter(|key| return !known.contains(key)).collect();
+            known.extend(older);
+        }
+        self.since = earlier.since;
+        self.is_of_several = true;
+        self.percent = match (earlier.percent, self.percent)
+        {
+            (Some((before, _)), Some((_, after))) => Some((before, after)),
+            (earlier, later) => later.or(earlier),
+        };
+        return self;
+    }
+
+    /// Find them on this map, as they are in its save.
+    fn find(&mut self, map: &ShownMap)
+    {
+        let on_map = |keys: &[MarkerKey], is_done: bool| {
+            let found = keys.iter().filter_map(|key| return map.model.markers.iter().position(|marker| return key.is(marker)));
+            let still = found.filter(|index| {
+                return map.model.markers.get(*index).is_some_and(|marker| return is_still_so(marker, is_done));
+            });
+            return still.map(|marker| return Change { marker, is_done }).collect::<Vec<Change>>();
+        };
+        let mut seen = BTreeSet::new();
+        self.shown = on_map(&self.done, true).into_iter().chain(on_map(&self.opened, false)).filter(|change| return seen.insert(change.marker)).collect();
+    }
+
+    /// A save that did all of these markers of the map.
+    #[cfg(test)]
+    pub(crate) fn sample(map: &ShownMap, done: &[usize]) -> Self
+    {
+        let shown = done.iter().map(|marker| return Change { marker: *marker, is_done: true }).collect();
+        let keys = done.iter().filter_map(|marker| return map.model.markers.get(*marker)).map(MarkerKey::of).collect();
+        return Self { done: keys, shown, ..Self::default() };
+    }
+
+    pub(crate) fn all(&self) -> &[Change]
+    {
+        return &self.shown;
+    }
+
+    /// How many were done, or how many opened.
+    pub(crate) fn count(&self, is_done: bool) -> usize
+    {
+        return self.shown.iter().filter(|change| return change.is_done == is_done).count();
+    }
+}
+
+fn is_still_so(marker: &MapMarker, is_done: bool) -> bool
+{
+    return if is_done { marker.state == MarkerState::Done } else { marker.can_be_done_now() };
+}
+
+/// The markers of the later map with what they were on the earlier one. The same
+/// package lists them in the same places.
+fn in_both<'m>(then: &'m ShownMap, now: &'m ShownMap) -> impl Iterator<Item = (&'m MapMarker, &'m MapMarker)>
+{
+    return now.model.markers.iter().enumerate().filter_map(|(index, marker)| {
+        let is_it = |old: &&MapMarker| return old.item_id == marker.item_id && old.category == marker.category;
+        let before = then.model.markers.get(index).filter(is_it).or_else(|| return then.model.markers.iter().find(is_it))?;
+        return Some((marker, before));
+    });
+}
+
+/// Whether the later map is of a newer save of what the earlier one shows: the
+/// one that is followed, or the same file that the user picked.
+fn goes_on(then: &ShownMap, now: &ShownMap) -> bool
+{
+    let is_followed = !then.save.is_picked && !now.save.is_picked;
+    return then.files_root == now.files_root && (is_followed || then.save.place == now.save.place);
+}
+
+impl MapPanelState
+{
+    /// See what the save of `map` did since the one that was shown before.
+    /// `is_same_profile` tells whether both are of one profile.
+    pub(super) fn take_changes(&mut self, map: &ShownMap, is_same_profile: bool)
+    {
+        // After a wish to read all files again only the map on the screen is left.
+        let before = self.last_read.clone().or_else(|| return self.map.clone());
+        let before = before.filter(|before| return is_same_profile && goes_on(before, map));
+        let open = self.changes.take();
+        self.changes = match before
+        {
+            Some(before) => match (MapChanges::between(&before, map), open)
+            {
+                (Some(new), Some(open)) => Some(new.after(open)),
+                (new, open) => new.or(open),
+            },
+            // Another save is shown now: only what was asked about it stays.
+            None => open.filter(|open| return open.is_ahead),
+        };
+        self.settle_changes(map);
+    }
+
+    fn settle_changes(&mut self, map: &ShownMap)
+    {
+        if let Some(changes) = &mut self.changes
+        {
+            changes.is_ahead = false;
+            changes.find(map);
+        }
+        if self.changes.as_ref().is_some_and(|changes| return changes.shown.is_empty())
+        {
+            self.changes = None;
+        }
+    }
+
+    /// Show these on the map, and go to where they are.
+    pub(crate) fn show_changes(&mut self, changes: MapChanges)
+    {
+        self.changes = Some(MapChanges { is_ahead: true, ..changes });
+        self.selected = None;
+        self.pins.selected = None;
+        self.changes_in_view = true;
+        if !self.load.is_running()
+            && let Some(map) = self.map.clone()
+        {
+            self.settle_changes(&map);
+        }
+    }
+
+    /// Whether the save did something with this marker that the map still tells.
+    pub(crate) fn has_changed(&self, marker: usize) -> bool
+    {
+        return self.changes.as_ref().is_some_and(|changes| return changes.shown.iter().any(|change| return change.marker == marker));
+    }
+
+    /// Bring all that changed into view when that was asked for. Returns whether the
+    /// map was moved.
+    pub(super) fn view_changes_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2) -> bool
+    {
+        let Some(changes) = self.changes.as_ref().filter(|changes| return self.changes_in_view && !changes.is_ahead) else
+        {
+            return false;
+        };
+        self.changes_in_view = false;
+        let markers = changes.shown.iter().filter_map(|change| return map.model.markers.get(change.marker));
+        let places = markers.filter_map(|marker| return map.place(marker));
+        let part = places.map(|place| return egui::Rect::from_min_max(place, place)).reduce(|one, other| return one.union(other));
+        if let Some(part) = part
+        {
+            self.camera.show_part(canvas, picture, part, MARKER_ZOOM);
+        }
+        return part.is_some();
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::tests::sample_map;
+
+    /// The sample map with these of its markers done.
+    fn with_done(done: &[&str]) -> ShownMap
+    {
+        let mut map = sample_map();
+        for marker in &mut map.model.markers
+        {
+            marker.state = if done.contains(&marker.item_id.as_str()) { MarkerState::Done } else { MarkerState::Missing };
+        }
+        return map;
+    }
+
+    fn told(panel: &MapPanelState) -> Vec<usize>
+    {
+        let changes = panel.changes.iter().flat_map(|changes| return changes.all());
+        return changes.filter(|change| return change.is_done).map(|change| return change.marker).collect();
+    }
+
+    #[test]
+    fn a_newer_save_tells_what_it_did_until_that_is_closed()
+    {
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(with_done(&["tag-1"])));
+        assert!(panel.changes.is_none(), "the first save that is read is no news");
+        panel.show(Ok(with_done(&["tag-1"])));
+        assert!(panel.changes.is_none(), "nor is one that did nothing");
+        panel.show(Ok(with_done(&["tag-1", "tag-2"])));
+        assert_eq!(told(&panel), [1]);
+        assert!(panel.has_changed(1) && !panel.has_changed(0));
+        panel.show(Ok(with_done(&["tag-1", "tag-2", "jump-1"])));
+        assert_eq!(told(&panel), [2, 1], "the newest first, and the one before is still there");
+        panel.changes = None;
+        panel.show(Ok(with_done(&["tag-1", "tag-2", "jump-1", "jump-2"])));
+        assert_eq!(told(&panel), [3]);
+    }
+
+    #[test]
+    fn another_playthrough_and_a_save_that_was_picked_are_no_news()
+    {
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(with_done(&["tag-1", "tag-2"])));
+        panel.show(Ok(with_done(&["jump-1"])));
+        assert!(panel.changes.is_none(), "more is open again than was done");
+        let mut picked = with_done(&["jump-1", "tag-1", "tag-2"]);
+        (picked.save.is_picked, picked.save.place) = (true, std::path::PathBuf::from("X:/saves/other").into());
+        panel.show(Ok(picked));
+        assert!(panel.changes.is_none());
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_read_for_a_moment_hides_no_news()
+    {
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(with_done(&["tag-1"])));
+        panel.show(Err("half written".to_string()));
+        panel.show(Ok(with_done(&["tag-1", "tag-2"])));
+        assert_eq!(told(&panel), [1]);
+        panel.last_read = None;
+        panel.show(Ok(with_done(&["tag-1", "tag-2", "jump-1"])));
+        assert_eq!(told(&panel), [2, 1], "nor does reading all files again");
+    }
+
+    #[test]
+    fn what_was_asked_for_waits_for_its_save_and_comes_into_view()
+    {
+        let mut panel = MapPanelState::default();
+        let asked = MapChanges {
+            done: vec![MarkerKey { category: "tags".to_string(), item: "tag-1".to_string() }, MarkerKey { category: "gone".to_string(), item: "x".to_string() }],
+            since: Some(1),
+            ..MapChanges::default()
+        };
+        panel.show_changes(asked.clone());
+        assert_eq!(told(&panel), Vec::<usize>::new(), "no map is read yet");
+        panel.show(Ok(with_done(&["tag-1"])));
+        assert_eq!(told(&panel), [0], "only what the map has");
+        let map = panel.map.clone().expect("the map is shown");
+        let canvas = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+        let picture = map.picture_size().expect("the sample has a picture");
+        assert!(panel.view_changes_if_wanted(&map, canvas, picture));
+        assert!(!panel.view_changes_if_wanted(&map, canvas, picture), "once");
+        panel.show(Ok(with_done(&[])));
+        assert!(panel.changes.is_none(), "it is not done in this save");
+        panel.show_changes(MapChanges { done: vec![MarkerKey { category: "gone".to_string(), item: "x".to_string() }], ..asked });
+        assert!(panel.changes.is_none(), "nothing of it is on this map");
+    }
+}

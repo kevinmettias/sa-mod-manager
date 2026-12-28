@@ -148,6 +148,7 @@ fn apply_view(
         "now" => ui.map_panel.only_now = value == "true",
         // Planned once the map is read, from where the player saved.
         "route" => ui.map_panel.route_wanted = value == "true",
+        "changes" => ui.map_panel.changes_wanted = value == "true",
         // Shown and not kept: a picture sets no pin.
         "pin" =>
         {
@@ -397,6 +398,7 @@ impl ManagerWindow
             || self.completion.history.is_loading()
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
+            || self.map_panel.changes_wanted
             || self.map_panel.textures.is_waiting()
             || self.game_icons.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)

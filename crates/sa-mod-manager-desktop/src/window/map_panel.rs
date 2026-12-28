@@ -26,6 +26,10 @@ use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
 use crate::workspace::other_installs_with;
 use std::sync::{Arc, OnceLock};
 
+mod changes;
+
+pub(crate) use self::changes::MapChanges;
+
 /// How close a marker opened from a link or the list is shown.
 const MARKER_ZOOM: f32 = 3.0;
 
@@ -560,6 +564,15 @@ pub(crate) struct MapPanelState
     pub(crate) outlined: Vec<OutlinedArea>,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
+    /// What the saves did that came since somebody last closed the card about that.
+    pub(crate) changes: Option<MapChanges>,
+    /// Show what changed since the save before, as soon as the two are compared.
+    pub(crate) changes_wanted: bool,
+    /// Bring the places where something changed into view when the map is next drawn.
+    pub(crate) changes_in_view: bool,
+    /// The profile whose save was read last, and the one before that.
+    read_profile: Option<String>,
+    shown_profile: Option<String>,
     /// Where that route starts, when that is not where the game goes on.
     route_start: Option<[f64; 2]>,
     /// Another window of the program lies over the map and gets the keys.
@@ -594,16 +607,21 @@ impl MapPanelState
             self.show(result);
         }
         let request = source.request(reading.install_root);
+        let profile = request.profile().map(str::to_string);
         let marks = reading.marks.clone();
         let kept = if self.from_files { None } else { self.last_read.clone() };
         let was_running = self.load.is_running();
         self.load.start_if_behind(context, source.revision(), move || {
             return ShownMap::read(&request, &marks, kept.as_deref());
         });
-        if !was_running && self.load.is_running() && self.from_files
+        if !was_running && self.load.is_running()
         {
-            self.from_files = false;
-            self.last_read = None;
+            self.read_profile = profile;
+            if self.from_files
+            {
+                self.from_files = false;
+                self.last_read = None;
+            }
         }
         self.open_link();
         self.plan_wanted_route();
@@ -644,6 +662,9 @@ impl MapPanelState
             Ok(map) =>
             {
                 self.follow_route(&map);
+                let is_same_profile = self.read_profile == self.shown_profile;
+                self.shown_profile.clone_from(&self.read_profile);
+                self.take_changes(&map, is_same_profile);
                 let map = Arc::new(map);
                 ShownMap::find_boundaries(&map);
                 self.map = Some(map);
@@ -823,6 +844,7 @@ impl MapPanelState
         (self.outlined, self.area_wanted) = (Vec::new(), None);
         self.fit_wanted = false;
         (self.route_wanted, self.route_start) = (false, None);
+        (self.changes, self.changes_wanted, self.changes_in_view) = (None, false, false);
         self.forget_view();
         self.glide.arrive();
         self.calibrating = false;
@@ -1145,6 +1167,10 @@ impl MapPanelState
     /// Bring every shown marker into view when that was asked for.
     pub(crate) fn fit_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
     {
+        if self.view_changes_if_wanted(map, canvas, picture)
+        {
+            self.fit_wanted = false;
+        }
         if !std::mem::take(&mut self.fit_wanted)
         {
             return;

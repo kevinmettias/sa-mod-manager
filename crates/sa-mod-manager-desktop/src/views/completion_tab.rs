@@ -185,6 +185,8 @@ enum ChecklistAction
     ListRegion(WantedList),
     /// Open the map on the region that is listed.
     ShowRegionOnMap,
+    /// Mark what changed since the save before on the map.
+    ShowChangesOnMap,
     /// Open the map on this category alone, with the filter and the region of the list.
     ShowCategoryOnMap(String),
     /// Open the map on this part of the game, with the filter of the list.
@@ -483,6 +485,11 @@ impl ManagerWindow
                 self.completion.search.clear();
                 self.completion.just_opened.clone_from(&category);
                 self.completion.expanded.extend(category);
+            }
+            Some(ChecklistAction::ShowChangesOnMap) =>
+            {
+                self.map_panel.changes_wanted = true;
+                self.tab = UiTab::Map;
             }
             Some(ChecklistAction::ShowRegionOnMap) =>
             {

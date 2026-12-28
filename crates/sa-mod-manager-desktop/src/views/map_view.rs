@@ -3,16 +3,19 @@
 
 use eframe::egui;
 use super::super::state::UiTab;
-use super::super::window::{MapReading, ManagerWindow, MarkerKey, ShownMap, Wish};
+use super::super::window::{MapChanges, MapReading, ManagerWindow, MarkerKey, ShownMap, Wish};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::pins::{Hiding, MapPin};
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
+use std::path::Path;
 
 mod area_boundary;
 mod bubble;
 mod canvas;
+mod changed_places;
+mod changes_card;
 mod category_list;
 mod category_spotlight;
 mod closed_areas;
@@ -48,6 +51,7 @@ mod useful_spots;
 mod view_controls;
 
 use self::canvas::map_canvas;
+use self::changes_card::changes_card;
 use self::marker_card::{CardFacts, OnRoute, marker_card};
 use self::no_map::{has_no_map, no_map_card};
 use self::own_pins::pin_card;
@@ -135,6 +139,42 @@ impl ManagerWindow
         });
     }
 
+    /// Show what changed since the save before, once the checklist has compared the two.
+    fn follow_wanted_changes(&mut self, context: &egui::Context, install_root: &Path)
+    {
+        if !self.map_panel.changes_wanted
+        {
+            return;
+        }
+        self.completion.follow(context, &self.save_source, install_root);
+        if self.completion.is_loading() || self.completion.since.is_loading() || self.map_panel.is_loading()
+        {
+            return;
+        }
+        let since = &mut self.completion.since;
+        if since.shown.as_ref().is_some_and(|shown| return shown.is_later)
+        {
+            // The checklist looks ahead to a later save. This is about the one before.
+            since.choose(None);
+            return;
+        }
+        self.map_panel.changes_wanted = false;
+        let notice = match (&since.shown, &since.error)
+        {
+            (Some(shown), _) =>
+            {
+                self.map_panel.show_changes(MapChanges::of_saves(shown));
+                self.map_panel.changes.is_none().then(|| return "Nothing on this map changed since the save before.".to_string())
+            }
+            (None, Some(error)) => Some(format!("The save before could not be compared: {error}")),
+            (None, None) => Some("There is no save before this one to compare it with.".to_string()),
+        };
+        if notice.is_some()
+        {
+            self.map_panel.notice = notice;
+        }
+    }
+
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.package_notice(ui)
@@ -143,6 +183,7 @@ impl ManagerWindow
         }
         let install_root = self.game_root();
         self.follow_map(ui.ctx());
+        self.follow_wanted_changes(ui.ctx(), &install_root);
         let map = self.map_panel.map.clone();
         self.save_picker(ui, &PickerStatus {
             shown: map.as_ref().map(|map| return &map.save),
@@ -195,6 +236,7 @@ impl ManagerWindow
         egui::CentralPanel::default().frame(egui::Frame::NONE).show_inside(ui, |ui| {
             let canvas = ui.available_rect_before_wrap();
             self.map_panel.is_covered = self.save_editor.open || self.mod_info.is_some();
+            action = changes_card(ui, canvas, &mut self.map_panel, &map).or(action.take());
             if let Some(clicked) = map_canvas(ui, &mut self.map_panel, &map)
             {
                 action = Some(clicked);

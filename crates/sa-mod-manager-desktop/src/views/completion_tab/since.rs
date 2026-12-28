@@ -8,7 +8,7 @@ use super::sections::When;
 use super::story_card::item_link;
 use super::super::cards::{card, heading};
 use super::super::compact_text::Piece;
-use super::super::icons::Icon;
+use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::local_datetime;
 use super::super::moments::ago;
 use super::super::page_parts::{LongList, picker};
@@ -194,8 +194,7 @@ pub(super) fn since_card(
             ui.weak(format!("The save before could not be compared: {error}"));
         }
         let shown = state.shown.as_ref()?;
-        figures(ui, shown);
-        let mut action = None;
+        let mut action = figures(ui, checklist, shown);
         for (turn, groups) in [
             (Turned::Done, turned(&shown.items, true)),
             (Turned::Undone, turned(&shown.items, false)),
@@ -242,9 +241,10 @@ fn other_save(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&S
     }
 }
 
-/// How much changed, in one line.
-fn figures(ui: &mut egui::Ui, shown: &SinceBefore)
+/// How much changed, in one line, and the way to see it on the map.
+fn figures(ui: &mut egui::Ui, checklist: &Checklist, shown: &SinceBefore) -> Option<ChecklistAction>
 {
+    let mut action = None;
     let done = shown.items.iter().filter(|item| return item.is_done).count();
     let counts = [(Turned::Done, done, "done"), (Turned::Undone, shown.items.len().saturating_sub(done), "no longer done")];
     ui.horizontal_wrapped(|ui| {
@@ -263,7 +263,16 @@ fn figures(ui: &mut egui::Ui, shown: &SinceBefore)
         {
             ui.label(theme::muted(ui, format!("{then}% → {now}%"))).on_hover_text("The game's own percentage, before and after");
         }
+        let changed = shown.items.iter().filter(|item| return item.is_done).map(|item| return &item.category_id);
+        let mut changed = changed.chain(shown.opened.iter().map(|item| return &item.category_id));
+        if !shown.is_later
+            && changed.any(|category| return checklist.mapped.contains(category))
+            && labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Mark all of it on the map").clicked()
+        {
+            action = Some(ChecklistAction::ShowChangesOnMap);
+        }
     });
+    return action;
 }
 
 /// The items that are further along without being done, or less far, each with how much
