@@ -7,7 +7,7 @@ use std::sync::{Mutex, PoisonError};
 use eframe::egui::{Color32, ColorImage};
 
 use super::super::map_enlarged::PixelArea;
-use super::{ENLARGED_LEVELS, MapPicture, PIXEL_BYTES, color_and_alpha};
+use super::{MapPicture, PIXEL_BYTES, color_and_alpha};
 
 /// A thread paints this many rows, in pieces of this width.
 const ROWS: usize = 64;
@@ -109,21 +109,6 @@ impl MapPicture
                 }
             }
         }
-    }
-
-    /// A part of any level.
-    fn piece(&self, level: usize, area: PixelArea) -> Option<ColorImage>
-    {
-        let Some(stored) = level.checked_sub(ENLARGED_LEVELS) else
-        {
-            return self.enlarged(level, area);
-        };
-        let picture = self.levels.get(stored)?;
-        let side = |length: i32| return usize::try_from(length).ok();
-        let ([left, top], [width, height]) = ([side(area.left)?, side(area.top)?], [side(area.width)?, side(area.height)?]);
-        let rows = picture.pixels.chunks_exact(picture.width().max(1)).skip(top).take(height);
-        let pixels = rows.flat_map(|row| return row.iter().skip(left).take(width).copied()).collect();
-        return Some(ColorImage { size: [width, height], pixels });
     }
 }
 

@@ -8,6 +8,7 @@
 //! `FidelityFX` Super Resolution 1.0, written anew for the processor.
 
 use eframe::egui::{Color32, ColorImage};
+use super::packed_picture::Pixels;
 
 mod even_ground;
 mod smooth_outlines;
@@ -78,17 +79,17 @@ pub(super) struct Patch
 impl Patch
 {
     /// Cut a part out of a picture. What lies over its sides is painted as they are.
-    fn cut(picture: &ColorImage, area: PixelArea) -> Self
+    fn cut(picture: &impl Pixels, area: PixelArea) -> Self
     {
-        let whole = picture.size.map(|side| return i32::try_from(side).unwrap_or(i32::MAX));
+        let whole = picture.size().map(|side| return i32::try_from(side).unwrap_or(i32::MAX));
         let inside = |at: i32, side: i32| return usize::try_from(at.clamp(0, side.saturating_sub(1).max(0))).unwrap_or(0);
         let mut colors = Vec::with_capacity(count(area));
         for row in steps(area.top, area.height)
         {
-            let start = inside(row, whole[1]).saturating_mul(picture.width());
+            let row = inside(row, whole[1]);
             for column in steps(area.left, area.width)
             {
-                let color = picture.pixels.get(start.saturating_add(inside(column, whole[0]))).copied();
+                let color = picture.color(inside(column, whole[0]), row);
                 colors.push(color.unwrap_or(Color32::TRANSPARENT).to_array().map(f32::from));
             }
         }
@@ -97,7 +98,7 @@ impl Patch
 
     /// A part of a picture that is doubled so many times. Both the part and the
     /// result are in pixels of the enlarged picture.
-    pub(super) fn enlarged(picture: &ColorImage, area: PixelArea, times: u32, is_drawing: bool) -> Self
+    pub(super) fn enlarged(picture: &impl Pixels, area: PixelArea, times: u32, is_drawing: bool) -> Self
     {
         if is_drawing && times > 0
         {
@@ -119,7 +120,7 @@ impl Patch
 
     /// The same for a drawing. Its outlines are made smooth at twice its size, where
     /// there is room between its pixels, and drawn steep at the last.
-    fn redrawn(picture: &ColorImage, area: PixelArea, times: u32) -> Self
+    fn redrawn(picture: &impl Pixels, area: PixelArea, times: u32) -> Self
     {
         let scale = 2_i32.saturating_pow(times);
         let mut areas = vec![area.grown(steep_edges::margin(scale))];

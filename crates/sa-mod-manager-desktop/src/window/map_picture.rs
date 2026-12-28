@@ -7,6 +7,7 @@
 use eframe::egui::{Color32, ColorImage};
 use super::coast::{Coast, LONGEST_SIDE};
 use super::map_enlarged::{Patch, PixelArea};
+use super::packed_picture::PackedPicture;
 use crate::capabilities::world_map::MapImage;
 use crate::capabilities::world_map::drawing::{MapDrawing, PlacedDrawing};
 use std::sync::OnceLock;
@@ -67,7 +68,7 @@ pub(crate) struct MapPicture
 {
     /// The picture's own size first, each next one half as large. They come after
     /// the enlarged levels.
-    levels: Vec<ColorImage>,
+    levels: Vec<PackedPicture>,
     /// What most of the picture's edge looks like: the sea around an island.
     edge: Option<Color32>,
     /// Where the land ends, once somebody asked. None where no colour is the sea.
@@ -80,7 +81,7 @@ pub(crate) struct MapPicture
     drawing: Option<PlacedDrawing>,
     /// The picture as it was without them. It is what is enlarged under them: their
     /// own blurred pixels would show beside their edges.
-    ground: Option<ColorImage>,
+    ground: Option<PackedPicture>,
 }
 
 impl MapPicture
@@ -119,7 +120,7 @@ impl MapPicture
     /// This picture, which has no shapes yet, with them painted over it.
     pub(crate) fn with_drawing(&self, drawing: MapDrawing) -> Self
     {
-        let pixels = self.ground.as_ref().or(self.levels.first()).cloned().unwrap_or_default();
+        let pixels = self.ground.as_ref().or(self.levels.first()).map(PackedPicture::whole).unwrap_or_default();
         return Self::of_pixels(pixels, Some(drawing));
     }
 
@@ -128,19 +129,19 @@ impl MapPicture
         let is_drawing = drawn_share(&first) >= DRAWN_SHARE;
         let drawing = drawing.map(PlacedDrawing::new);
         let ground = drawing.as_ref().map(|drawing| {
-            let ground = first.clone();
+            let ground = PackedPicture::of(&first);
             drawn::paint_over(&mut first, drawing);
             return ground;
         });
-        let mut levels = vec![first];
-        while let Some(last) = levels.last()
-            && last.width().max(last.height()) > SMALLEST_SIDE
+        let mut levels = vec![PackedPicture::of(&first)];
+        let mut smallest = first;
+        while smallest.width().max(smallest.height()) > SMALLEST_SIDE
         {
-            let next = halved(last);
-            levels.push(next);
+            smallest = halved(&smallest);
+            levels.push(PackedPicture::of(&smallest));
         }
-        let edge = levels.last().and_then(edge_color);
-        let rim = levels.last().zip(edge).and_then(|(level, edge)| return rim_of(level, edge));
+        let edge = edge_color(&smallest);
+        let rim = edge.and_then(|edge| return rim_of(&smallest, edge));
         return Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground };
     }
 
@@ -155,7 +156,7 @@ impl MapPicture
     {
         let find = || {
             let level = self.levels.iter().find(|level| return level.width().max(level.height()) <= LONGEST_SIDE)?;
-            return Coast::find(level, self.edge?);
+            return Coast::find(&level.whole(), self.edge?);
         };
         return self.coast.get_or_init(find).as_ref();
     }
@@ -170,7 +171,7 @@ impl MapPicture
     /// Width and height of the full-size picture.
     pub(crate) fn size(&self) -> [usize; 2]
     {
-        return self.levels.first().map_or([1, 1], |level| return level.size);
+        return self.levels.first().map_or([1, 1], |level| return [level.width(), level.height()]);
     }
 
     /// The largest level this picture has something to show on.
@@ -211,7 +212,7 @@ impl MapPicture
         {
             return (level..ENLARGED_LEVELS).fold(self.size(), |size, _| return size.map(|side| return side.saturating_mul(2)));
         };
-        return self.levels.get(stored).map_or([1, 1], |picture| return picture.size);
+        return self.levels.get(stored).map_or([1, 1], |picture| return [picture.width(), picture.height()]);
     }
 
     /// Whether the tiles of a level have to be painted first, which takes too
@@ -239,34 +240,24 @@ impl MapPicture
         {
             return None;
         }
-        let Some(stored) = level.checked_sub(ENLARGED_LEVELS) else
-        {
-            let side = |length: usize| return i32::try_from(length).ok();
-            let bordered = PixelArea {
-                left: side(left)?.checked_sub(1)?,
-                top: side(top)?.checked_sub(1)?,
-                width: side(width)?.checked_add(2)?,
-                height: side(height)?.checked_add(2)?,
-            };
-            return Some(([width, height], self.enlarged(level, bordered)?));
+        let side = |length: usize| return i32::try_from(length).ok();
+        let bordered = PixelArea {
+            left: side(left)?.checked_sub(1)?,
+            top: side(top)?.checked_sub(1)?,
+            width: side(width)?.checked_add(2)?,
+            height: side(height)?.checked_add(2)?,
         };
-        let picture = self.levels.get(stored)?;
-        let last_column = picture.width().saturating_sub(1);
-        let last_row = picture.height().saturating_sub(1);
-        let bordered = [width.saturating_add(2), height.saturating_add(2)];
-        let mut pixels = Vec::with_capacity(bordered[0].saturating_mul(bordered[1]));
-        for y in 0..bordered[1]
+        return Some(([width, height], self.piece(level, bordered)?));
+    }
+
+    /// A part of any level. What lies over the sides of the map is as they are.
+    fn piece(&self, level: usize, area: PixelArea) -> Option<ColorImage>
+    {
+        return match level.checked_sub(ENLARGED_LEVELS)
         {
-            let source_y = top.saturating_add(y).saturating_sub(1).min(last_row);
-            let start = source_y.saturating_mul(picture.width());
-            for x in 0..bordered[0]
-            {
-                let source_x = left.saturating_add(x).saturating_sub(1).min(last_column);
-                let pixel = picture.pixels.get(start.saturating_add(source_x)).copied();
-                pixels.push(pixel.unwrap_or(Color32::TRANSPARENT));
-            }
-        }
-        return Some(([width, height], ColorImage { size: bordered, pixels }));
+            None => self.enlarged(level, area),
+            Some(stored) => Some(self.levels.get(stored)?.part(area)),
+        };
     }
 
     /// A part of a level that is larger than the picture itself.
@@ -470,7 +461,7 @@ mod tests
         assert_eq!(picture.level_size(ENLARGED_LEVELS - 1), [4096, 2048]);
         assert_eq!(picture.level_size(ENLARGED_LEVELS), [2048, 1024]);
         assert_eq!(picture.level_size(picture.coarsest()), [256, 128]);
-        let smallest = picture.levels.last().expect("a level");
+        let smallest = picture.levels.last().expect("a level").whole();
         assert_eq!(smallest.pixels.first().copied(), Some(Color32::BLACK));
         assert_eq!(smallest.pixels.get(255).copied(), Some(Color32::WHITE));
         assert_eq!(smallest.pixels.len(), 256 * 128);

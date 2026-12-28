@@ -4,6 +4,7 @@
 use eframe::egui::{Color32, Rgba, vec2};
 use super::MapPicture;
 use super::super::area_part::AreaPart;
+use super::super::packed_picture::Pixels;
 
 /// So many places of a part are looked at from side to side, and as many down.
 const LOOKS: u8 = 24;
@@ -15,7 +16,7 @@ impl MapPicture
     {
         let picture = self.levels.last()?;
         // cast: allow the sides of the smallest level
-        let size = picture.size.map(|side| return side as f32);
+        let size = picture.size().map(|side| return side as f32);
         let step = |at: u8| return (f32::from(at) + 0.5) / f32::from(LOOKS);
         let mut sums = [0.0_f32; 3];
         let mut count = 0.0_f32;
@@ -26,13 +27,11 @@ impl MapPicture
             {
                 // cast: allow a place in the smallest level
                 let [column, row] = [place.x * size[0], place.y * size[1]].map(|place| return place.max(0.0) as usize);
-                let index = row.checked_mul(picture.size[0]).and_then(|before| return before.checked_add(column));
-                let color = (column < picture.size[0]).then_some(index).flatten().and_then(|index| return picture.pixels.get(index));
-                let Some(color) = color else
+                let Some(color) = picture.color(column, row) else
                 {
                     continue;
                 };
-                let light = Rgba::from(*color);
+                let light = Rgba::from(color);
                 for (sum, channel) in sums.iter_mut().zip([light.r(), light.g(), light.b()])
                 {
                     *sum += channel;

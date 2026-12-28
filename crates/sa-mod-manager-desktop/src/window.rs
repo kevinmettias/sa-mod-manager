@@ -45,6 +45,7 @@ mod map_pins;
 mod map_route;
 mod remembered_views;
 mod map_textures;
+mod packed_picture;
 mod window_capture;
 mod windowless;
 mod profile_panel;
