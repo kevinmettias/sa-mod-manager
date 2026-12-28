@@ -301,7 +301,7 @@ pub fn unread_save_error(path: &Path, size: usize, game: Option<&Path>) -> AppEr
 }
 
 /// The error for a file with the name of a save but not its size.
-fn cut_off_error(path: &Path, size: u64) -> Option<AppError>
+pub fn cut_off_error(path: &Path, size: u64) -> Option<AppError>
 {
     let name = path.file_name()?.to_string_lossy();
     let (package, expected) = wrong_size_for_name(&platform_packages()?, &name, size)?;

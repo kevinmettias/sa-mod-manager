@@ -35,16 +35,33 @@ impl ManagerWindow
                 self.tab = UiTab::Saves;
             }
         }
-        else if failure_card(ui, title, error)
+        else
         {
-            self.read_all_again();
+            let instead = self.readable_instead();
+            match failure_card(ui, title, error, instead.as_ref().map(|(_, line)| return line))
+            {
+                None => {}
+                Some(WayOn::ReadAgain) => self.read_all_again(),
+                Some(WayOn::Saves) => self.tab = UiTab::Saves,
+                Some(WayOn::Instead) => self.choose_save(instead.map(|(place, _)| return place)),
+            }
         }
     }
 }
 
+/// What can be done where a page has nothing to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WayOn
+{
+    ReadAgain,
+    Saves,
+    /// Show the save that can be read.
+    Instead,
+}
+
 /// Say why the page has nothing to show, with the words of the error below what they
-/// mean. True when it shall be read again.
-fn failure_card(ui: &mut egui::Ui, title: &str, reason: &str) -> bool
+/// mean, and what can be done: `instead` is the name and the time of a save that can be read.
+fn failure_card(ui: &mut egui::Ui, title: &str, reason: &str, instead: Option<&[String; 2]>) -> Option<WayOn>
 {
     let danger = colors(ui).danger;
     return lone_card(ui, Icon::Warning, danger, title, |ui| {
@@ -56,15 +73,32 @@ fn failure_card(ui: &mut egui::Ui, title: &str, reason: &str) -> bool
                 ui.add(egui::Label::new(RichText::new(reason.trim_end()).monospace().size(theme::SMALL_SIZE)).wrap());
             });
         });
-        let mut is_read_again = false;
-        ui.horizontal(|ui| {
-            is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Main).clicked();
+        if let Some([name, when]) = instead
+        {
+            ui.add(egui::Label::new(format!("The newest save that can be read is {name}, {when}.")).wrap());
+        }
+        let mut way_on = None;
+        ui.horizontal_wrapped(|ui| {
+            let hint = "It stays until you choose The newest save in the list at the top";
+            if instead.is_some() && labeled_button(ui, Icon::Saves, "Show that save", Weight::Main).on_hover_text(hint).clicked()
+            {
+                way_on = Some(WayOn::Instead);
+            }
+            let weight = if instead.is_some() { Weight::Plain } else { Weight::Main };
+            if labeled_button(ui, Icon::Reload, "Read again", weight).clicked()
+            {
+                way_on = Some(WayOn::ReadAgain);
+            }
+            if labeled_button(ui, Icon::Clock, "All saves", Weight::Plain).on_hover_text("The saves, the snapshots and the history of saves").clicked()
+            {
+                way_on = Some(WayOn::Saves);
+            }
             if labeled_button(ui, Icon::Copy, "Copy the text", Weight::Plain).on_hover_text("To send it to somebody who can help").clicked()
             {
                 ui.ctx().copy_text(reason.to_string());
             }
         });
-        return is_read_again;
+        return way_on;
     });
 }
 
@@ -173,9 +207,16 @@ mod tests
         assert!(strip.iter().any(|text| return text == "the list is broken"), "{strip:?}");
         assert!(!strip.iter().any(|text| return text.contains("line 9")), "{strip:?}");
         let card = texts(|ui| {
-            assert!(!failure_card(ui, "The list cannot be shown", reason));
+            assert_eq!(failure_card(ui, "The list cannot be shown", reason, None), None);
         });
+        assert!(!card.iter().any(|text| return text == "Show that save"), "{card:?}");
         assert!(card.iter().any(|text| return text.contains("line 9: [clock]")), "{card:?}");
         assert!(card.iter().any(|text| return text == "Read again"), "{card:?}");
+        let other = ["A Job \u{b7} 50.8%".to_string(), "24 Dec 2026, 00:38".to_string()];
+        let card = texts(|ui| {
+            assert_eq!(failure_card(ui, "The list cannot be shown", reason, Some(&other)), None);
+        });
+        assert!(card.iter().any(|text| return text.contains("is A Job \u{b7} 50.8%, 24 Dec 2026")), "{card:?}");
+        assert!(card.iter().any(|text| return text == "Show that save"), "{card:?}");
     }
 }

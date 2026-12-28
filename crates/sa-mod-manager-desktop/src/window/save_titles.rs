@@ -6,6 +6,7 @@ use super::BTreeMap;
 use super::panel_load::PanelLoad;
 use super::save_source::SavePlace;
 use crate::capabilities::progress::Campaign;
+use crate::prelude::AppError;
 use crate::workspace::{SaveReading, active_environment_root};
 use std::cell::RefCell;
 use std::path::Path;
@@ -24,6 +25,8 @@ pub(crate) struct SaveTitle
     pub(crate) percent: Option<String>,
     /// How long the game was played up to it.
     pub(crate) played: Option<String>,
+    /// Why it cannot be read, for a save that was cut off or is damaged.
+    pub(crate) unread: Option<String>,
 }
 
 impl SaveTitle
@@ -37,7 +40,7 @@ impl SaveTitle
     }
 }
 
-/// The titles read so far. A save that cannot be read has an empty one.
+/// The titles read so far. A save whose kind no package reads has an empty one.
 #[derive(Default)]
 pub(crate) struct SaveTitles
 {
@@ -93,17 +96,27 @@ impl SaveTitles
         self.load.forget();
         self.load.start_if_behind(context, 0, move || {
             let titles = wanted.into_iter().map(|(key, place)| {
-                let title = SaveReading::of(&place, &codec_root).map_or_else(|_| return SaveTitle::default(), |reading| return SaveTitle {
-                    campaign: reading.campaign().cloned(),
-                    name: reading.save_name().map(str::to_string),
-                    percent: reading.game_percent_text().map(|percent| return format!("{percent}%")),
-                    played: reading.played_text().map(|played| return format!("{played} played")),
-                });
-                return (key, title);
+                return (key, title_of(&SaveReading::of_known_kind(&place, &codec_root)));
             });
             return Ok(titles.collect());
         });
     }
+}
+
+fn title_of(read: &Result<Option<SaveReading>, AppError>) -> SaveTitle
+{
+    return match read
+    {
+        Ok(None) => SaveTitle::default(),
+        Err(error) => SaveTitle { unread: Some(error.to_string()), ..SaveTitle::default() },
+        Ok(Some(reading)) => SaveTitle {
+            campaign: reading.campaign().cloned(),
+            name: reading.save_name().map(str::to_string),
+            percent: reading.game_percent_text().map(|percent| return format!("{percent}%")),
+            played: reading.played_text().map(|played| return format!("{played} played")),
+            unread: None,
+        },
+    };
 }
 
 #[cfg(test)]
@@ -141,7 +154,8 @@ mod tests
             std::thread::sleep(Duration::from_millis(2));
             titles.read_wanted(&context, Path::new("no such game"));
         }
-        assert_eq!(titles.of(&place, 1), Some(&SaveTitle::default()));
+        let title = titles.of(&place, 1).expect("it was asked for");
+        assert!(title.unread.is_some() && title.line().is_none(), "{title:?}");
         titles.read_wanted(&context, Path::new("no such game"));
         assert!(!titles.load.is_running(), "nothing is left to read");
         assert_eq!(titles.of(&place, 2), None, "the game wrote a new save over it");

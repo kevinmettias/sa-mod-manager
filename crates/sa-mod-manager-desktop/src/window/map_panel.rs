@@ -228,7 +228,7 @@ impl ShownMap
         let mut model = match loaded
         {
             Ok(Some(model)) => model,
-            Ok(None) => return Err(no_package_reads(&opened.label)),
+            Ok(None) => return Err(no_package_reads(&opened)),
             Err(err) => return Err(explain_missing_map(request, marks).unwrap_or_else(|| return err.to_string())),
         };
         let mut late_shapes = None;

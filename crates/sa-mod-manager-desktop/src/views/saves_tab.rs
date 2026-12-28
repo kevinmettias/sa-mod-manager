@@ -69,7 +69,7 @@ impl SaveLine<'_>
         let of_campaign = campaign.map(|campaign| return theme::ink(ui, campaign_color(campaign)));
         let line = ListLine {
             icon: Icon::Saves,
-            color: if self.is_followed { colors.accent } else { of_campaign.unwrap_or(colors.muted) },
+            color: if self.title.is_some_and(|title| return title.unread.is_some()) { colors.danger } else if self.is_followed { colors.accent } else { of_campaign.unwrap_or(colors.muted) },
             title: &title,
             told: &told,
             is_chosen: self.is_followed,
@@ -101,7 +101,8 @@ impl SaveLine<'_>
                 badge(ui, "Shown now", colors.accent).on_hover_text("Completion and Map show this save");
             }
         });
-        response.on_hover_text(self.hint);
+        let unread = self.title.and_then(|title| return title.unread.as_ref());
+        response.on_hover_text(unread.map_or(self.hint.clone(), |reason| return format!("{}\n{reason}", self.hint)));
         return action;
     }
 }
@@ -112,6 +113,10 @@ fn save_words(file_name: &str, title: Option<&SaveTitle>, told: &str) -> [String
 {
     let unknown = SaveTitle::default();
     let title = title.unwrap_or(&unknown);
+    if title.unread.is_some()
+    {
+        return [file_name.to_string(), format!("Cannot be read  ·  {told}")];
+    }
     let percent = title.percent.as_ref().map(|percent| return format!("{percent} done"));
     let told = [title.played.as_deref(), Some(told)].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
     // A name of thirty digits says nothing in a title, and stands in the hint.
@@ -662,6 +667,7 @@ mod tests
             (digits.as_str(), Some(title(None, Some("50%"))), ["50% done", "now"]),
             (digits.as_str(), Some(played), ["50% done", "2 h played  ·  now"]),
             (digits.as_str(), Some(title(None, None)), [digits.as_str(), "now"]),
+            ("SGTA50000", Some(SaveTitle { unread: Some("cut off".to_string()), ..title(None, None) }), ["SGTA50000", "Cannot be read  ·  now"]),
         ]
         {
             assert_eq!(save_words(file, title.as_ref(), "now"), expected, "{file}");

@@ -15,6 +15,7 @@ use super::mod_tile::cut;
 use super::moments::ago;
 use super::toolbar::bar_title;
 use crate::theme::{self, colors};
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -94,6 +95,11 @@ impl ManagerWindow
     fn titled(&self, save: OfferedSave) -> OfferedSave
     {
         let title = self.save_titles.of(&save.place, save.unix);
+        if title.is_some_and(|title| return title.unread.is_some())
+        {
+            let name = readable_name(&save.name).unwrap_or("A save");
+            return OfferedSave { title: Some(format!("{name} \u{b7} cannot be read")), ..save };
+        }
         return OfferedSave { title: title.and_then(SaveTitle::line), campaign: title.and_then(|title| return title.campaign.clone()), ..save };
     }
 
@@ -216,6 +222,29 @@ impl ManagerWindow
         self.map_panel.reload_from_files();
         self.game_icons.read_again();
         self.saves_changed_on_disk();
+    }
+
+    /// The newest save that can be read, with its name and its time, where the one that is
+    /// asked for cannot: a game that stops while it saves leaves a part of a file.
+    pub(super) fn readable_instead(&self) -> Option<(SavePlace, [String; 2])>
+    {
+        let picked = self.save_source.picked();
+        let mut saves = self.folder_saves();
+        saves.extend(self.set_saves().unwrap_or_default());
+        saves.sort_by_key(|save| return Reverse(save.unix));
+        let mut is_another = picked.is_some();
+        for save in saves.into_iter().filter(|save| return picked != Some(&save.place))
+        {
+            let title = self.save_titles.of(&save.place, save.unix)?;
+            if title.line().is_some()
+            {
+                let save = self.titled(save);
+                let line = save.line();
+                return is_another.then_some((save.place, line));
+            }
+            is_another |= title.unread.is_some();
+        }
+        return None;
     }
 
     /// Whether it is known that there is no save that could be shown.
@@ -388,6 +417,7 @@ fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
 mod tests
 {
     use super::*;
+    use crate::workspace::SaveFile;
 
     fn line(name: &str, unix: u64) -> [String; 2]
     {
@@ -407,5 +437,44 @@ mod tests
         let place = SavePlace::File(PathBuf::from(&digits));
         let known = OfferedSave { name: digits, title: Some("50%".to_string()), campaign: None, unix: 1_800_000_000, place };
         assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
+    }
+
+    #[test]
+    fn a_save_that_can_be_read_is_offered_in_place_of_a_broken_one()
+    {
+        let root = crate::test_support::test_fixture_root("picker-instead");
+        let sample = crate::test_support::repository_root().join("packages/saints-row-2/fixtures/progress_fixture.bbsave");
+        let whole = std::fs::read(sample).expect("read the sample save");
+        let mut ui = ManagerWindow::new(root.clone(), crate::preferences::UiPreferences::default());
+        let mut put = |name: &str, bytes: &[u8], mtime_unix: u64| {
+            let path = root.join(name);
+            std::fs::write(&path, bytes).expect("write a save");
+            return SaveFile { name: name.to_string(), path: path.display().to_string(), size: 0, mtime_unix, slot: None };
+        };
+        let [old, whole, half] = [put("old.bbsave", &whole, 10), put("whole.bbsave", &whole, 20), put("half.bbsave", &[0; 9], 30)];
+        let instead = |ui: &mut ManagerWindow| {
+            let started = std::time::Instant::now();
+            loop
+            {
+                ui.save_titles.read_wanted(&egui::Context::default(), &root);
+                let found = ui.readable_instead();
+                // What it asked for just now is read next.
+                ui.save_titles.read_wanted(&egui::Context::default(), &root);
+                if !ui.save_titles.is_loading()
+                {
+                    return found.map(|(place, _)| return place.path().display().to_string());
+                }
+                assert!(started.elapsed() < std::time::Duration::from_secs(60), "the saves were never read");
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        };
+
+        ui.save_panel.files = vec![whole.clone(), old.clone()];
+        assert_eq!(instead(&mut ui), None, "the newest save is not what is broken");
+        ui.save_panel.files.push(half);
+        assert_eq!(instead(&mut ui), Some(whole.path.clone()));
+        ui.save_source.pick(PathBuf::from(&whole.path));
+        assert_eq!(instead(&mut ui), Some(old.path), "another one than the chosen save that failed");
+        std::fs::remove_dir_all(&root).expect("clean up");
     }
 }

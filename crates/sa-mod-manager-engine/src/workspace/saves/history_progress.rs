@@ -9,6 +9,7 @@ use crate::capabilities::progress::{
 use crate::prelude::{AppError, BTreeSet, Path};
 use super::save_history::{HistorySource, KeptSave, SaveHistory, WentBack, is_left_behind};
 use super::save_place::SavePlace;
+use super::super::save_editing::route::cut_off_error;
 use std::sync::Arc;
 
 /// The checklist of one save, kept so that no save is read twice.
@@ -39,16 +40,27 @@ impl SaveReading
     /// the time.
     pub fn of(save: &SavePlace, codec_root: &Path) -> Result<Self, AppError>
     {
+        return Self::of_known_kind(save, codec_root)?
+            .ok_or_else(|| return AppError::Usage("no loaded game package can read it".to_string()));
+    }
+
+    /// The same, and nothing for a save whose kind no package reads. So an error is about
+    /// this file: it was cut off, or it is damaged.
+    pub fn of_known_kind(save: &SavePlace, codec_root: &Path) -> Result<Option<Self>, AppError>
+    {
         let bytes = save.read()?;
         let path = save.path();
         let beside = |name: &str| return save.read_beside(name);
-        let checklist = load_checklist(&SaveToCheck { path: &path, bytes: &bytes, beside: &beside }, codec_root)?
-            .ok_or_else(|| return AppError::Usage("no loaded game package can read it".to_string()))?;
-        return Ok(Self {
+        let Some(checklist) = load_checklist(&SaveToCheck { path: &path, bytes: &bytes, beside: &beside }, codec_root)? else
+        {
+            let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+            return cut_off_error(&path, size).map_or(Ok(None), |error| return Err(error));
+        };
+        return Ok(Some(Self {
             kind: ChecklistKind::of(&checklist),
             report: checklist.report(&ManualMarks::default()),
             progress: checklist.progress,
-        });
+        }));
     }
 
     /// The checklist that is shown, as it was evaluated.

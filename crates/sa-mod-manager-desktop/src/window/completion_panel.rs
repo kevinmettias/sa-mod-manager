@@ -10,7 +10,7 @@ use super::play_sessions::PlaySessions;
 use super::save_history::HistoryPanelState;
 use super::save_marks::SaveMarks;
 use super::save_since::SincePanelState;
-use super::save_source::{SaveLabel, SaveRequest, SaveSource};
+use super::save_source::{OpenedSave, SaveLabel, SaveRequest, SaveSource};
 use crate::capabilities::package_store::platform_packages;
 pub(crate) use crate::capabilities::progress::KnownPlace;
 use crate::capabilities::progress::{
@@ -19,6 +19,7 @@ use crate::capabilities::progress::{
 use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
+use crate::workspace::save_editing::route::cut_off_error;
 use crate::workspace::{SaveReading, other_installs_with};
 use std::path::Path;
 use std::sync::Arc;
@@ -76,7 +77,7 @@ impl Checklist
         let loaded = load_checklist(&save, &codec_root).map_err(|err| return err.to_string())?;
         let Some(data) = loaded else
         {
-            return Err(no_package_reads(&opened.label));
+            return Err(no_package_reads(&opened));
         };
         let report = data.report(marks);
         let has_own_marks = has_own_marks(&data, &report, marks);
@@ -199,10 +200,15 @@ struct PlacesKey
     categories: Vec<String>,
 }
 
-/// The refusal for a save no loaded package knows.
-pub(crate) fn no_package_reads(save: &SaveLabel) -> String
+/// The refusal for a save no loaded package knows, or that is only a part of one.
+pub(crate) fn no_package_reads(save: &OpenedSave) -> String
 {
-    return format!("No loaded game package can read the save {}.", save.path.display());
+    let path = &save.label.path;
+    let size = u64::try_from(save.bytes.len()).unwrap_or(u64::MAX);
+    return cut_off_error(path, size).map_or_else(
+        || return format!("No loaded game package can read the save {}.", path.display()),
+        |error| return error.to_string(),
+    );
 }
 
 /// What the map of one loaded package and the user's own map file say of the
@@ -954,5 +960,19 @@ mod tests
         );
         let message = refused.err().expect("a file that is no save is refused");
         assert!(message.contains("Cargo.toml"), "{message}");
+    }
+
+    #[test]
+    fn a_part_of_a_save_is_told_as_cut_off()
+    {
+        let root = crate::test_support::test_fixture_root("panel-half-save");
+        let save = root.join("half.bbsave");
+        fs::write(&save, [0; 9]).expect("write a part of a save");
+        let mut source = SaveSource::default();
+        source.pick(save);
+        let refused = Checklist::read(&source.request(&root), &ManualMarks::default());
+        let message = refused.err().expect("a part of a save is refused");
+        assert!(message.contains("it has 9 bytes") && message.contains("cut off"), "{message}");
+        fs::remove_dir_all(&root).expect("clean up");
     }
 }
