@@ -25,6 +25,11 @@ const WIDEST_COLUMN: f32 = 132.0;
 const HEAD_HEIGHT: f32 = 70.0;
 const ROW_HEIGHT: f32 = 38.0;
 const TILE_SIDE: f32 = 22.0;
+
+/// The line that tells where the game's own percentage is still to be had.
+const WORTH_NAME: &str = "Left of the game's 100%";
+/// Less than this is nothing that one decimal would show.
+const LEAST_WORTH: f64 = 0.05;
 /// Between a tile and its name, and after the name.
 const NAME_GAP: f32 = 9.0;
 const NAME_END: f32 = 6.0;
@@ -87,7 +92,7 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
         // cast: allow a table has a handful of columns
         let count = columns.len() as f32;
         let width = ui.available_width();
-        let longest = longest_name(ui, listed_categories(checklist, figures).map(|(_, _, name)| return name));
+        let longest = longest_name(ui, listed_categories(checklist, figures).map(|(_, _, name)| return name).chain([WORTH_NAME]));
         let column = ((width - longest) / count).clamp(LEAST_COLUMN, WIDEST_COLUMN);
         let names = (width - column * count).clamp(longest, WIDEST_NAMES);
         let table = Table { figures, columns, column, names };
@@ -141,6 +146,10 @@ impl Table<'_>
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let mut wanted = None;
         let (names, cells) = self.cells(ui, HEAD_HEIGHT);
+        if self.figures.worth(None) >= LEAST_WORTH
+        {
+            wanted = self.worth_line(ui);
+        }
         for (index, id, name) in listed_categories(checklist, self.figures)
         {
             let look = look_of(checklist, index, id);
@@ -258,7 +267,53 @@ impl Table<'_>
                 wanted = Some(WantedList { region: region.map(str::to_string), category: Some(id.to_string()) });
             }
         }
-        // Drawn last, for the figures pass below it.
+        self.name_of_line(ui, names, id, name, |ui, tile| paint_category(ui, tile, look, self.figures.when(id)));
+        painter.hline(ends, names.top(), (1.0_f32, colors.line));
+        return wanted;
+    }
+
+    /// What is left in each region is worth in the game's own percentage. The region
+    /// with the most of it stands out.
+    fn worth_line(&self, ui: &mut egui::Ui) -> Option<WantedList>
+    {
+        let mut wanted = None;
+        let (names, cells) = self.cells(ui, ROW_HEIGHT);
+        let colors = colors(ui);
+        let ends = names.left()..=cells.last().map_or(names.right(), |cell| return cell.right());
+        let most = self.columns.iter().flatten().map(|region| return self.figures.worth(Some(region))).fold(0.0, f64::max);
+        for (region, cell) in self.columns.iter().zip(cells)
+        {
+            let worth = self.figures.worth(*region);
+            if worth < LEAST_WORTH
+            {
+                ui.painter().text(cell.center(), Align2::CENTER_CENTER, "\u{2013}", egui::FontId::proportional(theme::SMALL_SIZE), colors.faint);
+                continue;
+            }
+            let place = region.unwrap_or("All regions");
+            let hint = format!("{place}: what is left there adds {worth:.1}% to the game's own percentage");
+            let response = figure_cell(ui, cell, &format!("worth {place}"), &hint);
+            let is_most = region.is_some() && worth >= most;
+            let font = if is_most || region.is_none() { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
+            let ink = if is_most { colors.done } else { colors.text };
+            ui.painter().text(cell.center(), Align2::CENTER_CENTER, format!("{worth:.1}%"), font, ink);
+            if response.clicked()
+            {
+                wanted = Some(WantedList { region: region.map(str::to_string), category: None });
+            }
+        }
+        self.name_of_line(ui, names, "worth", WORTH_NAME, |ui, tile| {
+            Icon::Flag.paint(ui.painter(), tile.center(), TILE_SIDE - 6.0, colors.accent);
+        });
+        ui.painter().hline(ends, names.top(), (1.0_f32, colors.line));
+        return wanted;
+    }
+
+    /// The tile and the name before a line, which stay in sight. Drawn last, for the
+    /// figures pass below them.
+    fn name_of_line(&self, ui: &egui::Ui, names: Rect, id: &str, name: &str, paint_tile: impl FnOnce(&egui::Ui, Rect))
+    {
+        let colors = colors(ui);
+        let painter = ui.painter();
         let aside = self.names_aside(ui, names);
         let names = names.translate(vec2(aside, 0.0));
         if aside > 0.0
@@ -266,15 +321,13 @@ impl Table<'_>
             cover(ui, names, id);
             painter.vline(names.right(), names.y_range(), (1.0_f32, colors.line));
         }
-        painter.hline(ends, names.top(), (1.0_f32, colors.line));
         let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
-        paint_category(ui, tile, look, self.figures.when(id));
+        paint_tile(ui, tile);
         let left = tile.right() + NAME_GAP;
         let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
         job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - NAME_END - left);
         let text = ui.fonts(|fonts| return fonts.layout_job(job));
         painter.galley(pos2(left, names.center().y - text.size().y / 2.0), text, colors.text);
-        return wanted;
     }
 }
 

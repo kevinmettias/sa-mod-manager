@@ -33,8 +33,8 @@ impl Together
         return match grouping
         {
             ChecklistGrouping::Category => Self::ByNeed { is_told: tells_needed },
-            ChecklistGrouping::Area | ChecklistGrouping::Person => Self::ByStanding,
-            ChecklistGrouping::Region | ChecklistGrouping::Nearest | ChecklistGrouping::Story => Self::AsTheyAre,
+            ChecklistGrouping::Area | ChecklistGrouping::Region | ChecklistGrouping::Person => Self::ByStanding,
+            ChecklistGrouping::Nearest | ChecklistGrouping::Story => Self::AsTheyAre,
         };
     }
 
@@ -205,8 +205,7 @@ pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
         }
         CardOrder::MostToGain =>
         {
-            let left = |group: &ItemGroup| return group.gain.map_or(0.0, |gain| return gain.left());
-            groups.sort_by(|one, other| return left(other).total_cmp(&left(one)));
+            groups.sort_by(|one, other| return other.worth.total_cmp(&one.worth));
         }
         CardOrder::Name => groups.sort_by_cached_key(|group| return group.name.to_lowercase()),
     }
@@ -242,7 +241,7 @@ mod tests
     use super::*;
     use super::super::listing::OpenNow;
     use super::super::super::super::window::KnownPlace;
-    use crate::capabilities::progress::{Facts, GameGain, ItemStanding, MissedBy, Waiting};
+    use crate::capabilities::progress::{Facts, ItemStanding, MissedBy, Waiting};
     use crate::capabilities::world_map::MarkerState;
 
     fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
@@ -260,6 +259,7 @@ mod tests
             is_extra,
             is_goal: false,
             gain: None,
+            worth: 0.0,
             category: Some(0),
             kinds: Vec::new(),
             listed_kinds: Vec::new(),
@@ -300,13 +300,18 @@ mod tests
     }
 
     #[test]
+    fn only_the_parts_of_the_story_keep_their_own_order()
+    {
+        let is_ordered = |grouping: ChecklistGrouping| return Together::of(grouping, true) != Together::AsTheyAre;
+        assert!([ChecklistGrouping::Category, ChecklistGrouping::Area, ChecklistGrouping::Region, ChecklistGrouping::Person].into_iter().all(is_ordered));
+        assert!(!is_ordered(ChecklistGrouping::Story));
+    }
+
+    #[test]
     fn what_still_adds_the_most_to_the_games_percentage_stands_first()
     {
-        let with = |name: &str, gain: Option<(f64, f64)>| {
-            let gain = gain.map(|(percent, reached)| return GameGain { percent, reached, next: None });
-            return ItemGroup { gain, ..group(name, (1, 4), false, 1) };
-        };
-        let groups = [with("Silent", None), with("Nearly", Some((60.0, 55.0))), with("Small", Some((10.0, 0.0))), with("Large", Some((30.0, 10.0)))];
+        let with = |name: &str, worth: f64| return ItemGroup { worth, ..group(name, (1, 4), false, 1) };
+        let groups = [with("Silent", 0.0), with("Nearly", 5.0), with("Small", 10.0), with("Large", 20.0)];
         assert_eq!(told(&groups, 9, CardOrder::MostToGain, false), ["Large, Small, Nearly, Silent"]);
     }
 

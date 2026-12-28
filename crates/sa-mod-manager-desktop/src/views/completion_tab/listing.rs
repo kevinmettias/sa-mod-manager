@@ -16,6 +16,9 @@ const NEAREST_DRAWN: usize = 200;
 /// What the list by distance is remembered by.
 const NEAREST: &str = "nearest";
 
+/// Less than this of the game's own percentage is none that its figures would show.
+const LEAST_WORTH: f64 = 0.005;
+
 /// The group of items whose place the game's files do not give.
 const NO_PLACE: &str = "Place not known";
 /// The group of items that lie in no district.
@@ -126,6 +129,8 @@ pub(super) struct ItemGroup
     pub(super) is_goal: bool,
     /// What a category adds to the game's own percentage, where that is known.
     pub(super) gain: Option<GameGain>,
+    /// What is left of it adds so much to that percentage.
+    pub(super) worth: f64,
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
     /// The categories of what is left in a group of several, the most first.
@@ -153,6 +158,17 @@ impl ItemGroup
     pub(super) fn is_complete(&self) -> bool
     {
         return self.total > 0 && self.done >= self.total;
+    }
+
+    /// `+5.2%`, what is left of it adds to the game's own percentage.
+    pub(super) fn worth_in_figures(&self) -> Option<String>
+    {
+        return match self.worth
+        {
+            worth if worth < LEAST_WORTH => None,
+            worth if worth < 1.0 => Some(format!("+{worth:.2}%")),
+            worth => Some(format!("+{worth:.1}%")),
+        };
     }
 
     /// The part of the map that has its items; none for the rest that belongs nowhere.
@@ -445,12 +461,25 @@ pub(super) struct RegionFigures<'a>
     pub(super) open: OpenByRegion<'a>,
     /// The categories of which something has to wait or was missed.
     waiting: BTreeSet<&'a str>,
+    /// What is left in each region adds so much to the game's own percentage.
+    worth: BTreeMap<&'a str, f64>,
     /// How many items have no known place.
     pub(super) placeless: usize,
 }
 
 impl RegionFigures<'_>
 {
+    /// What is left in one region, or in all of them, adds so much to the game's own
+    /// percentage.
+    pub(super) fn worth(&self, region: Option<&str>) -> f64
+    {
+        return match region
+        {
+            Some(region) => self.worth.get(region).copied().unwrap_or(0.0),
+            None => self.worth.values().sum(),
+        };
+    }
+
     /// When what is left of a category can be done, all regions together.
     pub(super) fn when(&self, category: &str) -> When
     {
@@ -509,7 +538,12 @@ pub(super) fn region_figures(checklist: &Checklist, counted_only: bool) -> Regio
     let open = OpenByRegion::of(placed().filter(|(_, item)| return is_open(item)).map(|(region, item)| return (region, item.category_id)));
     let is_shut = |item: &Seen<'_>| return item.state != MarkerState::Done && item.standing.is_some_and(|standing| return standing.availability.is_shut());
     let waiting = placed().filter(|(_, item)| return is_shut(item)).map(|(_, item)| return item.category_id).collect();
-    return RegionFigures { tallies, open, waiting, placeless };
+    let mut worth: BTreeMap<&str, f64> = BTreeMap::new();
+    for (region, item) in placed()
+    {
+        *worth.entry(region_name(region)).or_default() += item.worth.map_or(0.0, NextGain::share);
+    }
+    return RegionFigures { tallies, open, waiting, worth, placeless };
 }
 
 /// What each of the characters has done of all they can do; nothing where everyone
@@ -624,6 +658,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 is_extra: false,
                 is_goal: false,
                 gain: gains.get(index).copied().flatten(),
+                worth: gains.get(index).copied().flatten().map_or(0.0, |gain| return gain.left()),
                 category: Some(index),
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
@@ -764,6 +799,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         is_extra: false,
         is_goal: false,
         gain: None,
+        worth: items.iter().filter_map(|item| return item.worth).map(NextGain::share).sum(),
         category: None,
         kinds: kinds_left(items),
         listed_kinds: kinds_left(&listed),
@@ -866,6 +902,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         is_extra: false,
         is_goal: false,
         gain: None,
+        worth: 0.0,
         category: None,
         kinds: Vec::new(),
         listed_kinds: Vec::new(),
@@ -1032,6 +1069,7 @@ mod tests
                 is_extra: false,
                 is_goal: false,
                 gain: None,
+                worth: 0.0,
                 category: None,
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),

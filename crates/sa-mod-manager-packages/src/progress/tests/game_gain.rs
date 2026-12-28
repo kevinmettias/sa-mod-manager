@@ -78,14 +78,14 @@ fn a_category_adds_its_points_with_each_item_or_at_its_end()
     assert_eq!(progress.best_gains_in_words(&report).as_deref(), Some("Jumps, 1 more adds 40%; Tags, each adds 15%"));
     assert_eq!(tags.in_words(), "60% of the game's 100%: 15% reached, each adds 15%");
     assert_eq!(jumps.in_words(), "40% of the game's 100%: nothing reached yet, 1 more adds 40%");
-    assert_eq!(tags.left_in_words().as_deref(), Some("45%"));
+    assert!((tags.left() - 45.0).abs() < 1e-9);
     assert_eq!(progress.whole_of_gains(&report).map(|whole| return whole.len()), Some(3), "they make up the whole");
 
     let (progress, report) = report_of(100, [true; 4], [true; 2], DECLARED);
     let whole = progress.whole_of_gains(&report).expect("they make up the whole");
     let told: Vec<String> = whole.iter().flatten().map(GameGain::in_words).collect();
     assert_eq!(told, ["60% of the game's 100%, all of it reached", "40% of the game's 100%, all of it reached"]);
-    assert!(whole.iter().flatten().all(|gain| return gain.left_in_words().is_none()));
+    assert!(whole.iter().flatten().all(|gain| return gain.left() < 1e-9));
     assert!(progress.game_gains(&report).iter().all(|gain| return words(gain.as_ref()).is_none()), "nothing is left");
     assert_eq!(progress.best_gains_in_words(&report), None);
 }
@@ -130,6 +130,7 @@ fn beside_a_name_stands_what_an_item_adds_unless_it_takes_many_others()
     assert_eq!(brief(1).as_deref(), Some("+0.53%"));
     assert_eq!(brief(4).as_deref(), Some("+0.53% with 3 more"));
     assert_eq!(brief(39), None, "one oyster of 39 says little about it");
+    assert_eq!(NextGain { items: 4, percent: 2.0, is_each: false }.share(), 0.5);
 }
 
 /// The rule that opens these items after the fourth tag.

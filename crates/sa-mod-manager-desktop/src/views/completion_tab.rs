@@ -7,7 +7,7 @@ use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 pub(super) use self::group_cards::goal_star;
-use self::group_cards::{CardClick, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
+use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{Explained, HeadOf, ListHead};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
@@ -619,9 +619,10 @@ impl ManagerWindow
         let figure_of = |group: &ItemGroup| {
             return match order
             {
-                CardOrder::Nearest => distance_in_words(NearestItem::of(group)?.way()?, checklist.is_in_metres),
-                CardOrder::MostToGain => group.gain?.left_in_words().map(|left| return format!("+{left}")),
-                CardOrder::Game | CardOrder::MostNow | CardOrder::NearlyDone | CardOrder::Name => None,
+                CardOrder::Nearest => distance_in_words(NearestItem::of(group)?.way()?, checklist.is_in_metres).map(CardFigure::Distance),
+                // What a district or a person is worth stands nowhere else.
+                _ if order == CardOrder::MostToGain || group.category.is_none() => group.worth_in_figures().map(CardFigure::Worth),
+                _ => None,
             };
         };
         for section in card_sections(shown, columns, together)
@@ -1141,6 +1142,7 @@ mod tests
                 is_extra: false,
                 is_goal: false,
                 gain: None,
+                worth: 0.0,
                 category: Some(0),
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),

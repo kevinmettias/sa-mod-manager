@@ -89,12 +89,10 @@ impl<'a> Offered<'a>
         };
     }
 
-    /// The orders of the cards that this game and this save have the figures for. Only
-    /// a category is known to add something by itself.
-    fn orders(&self, grouping: ChecklistGrouping) -> impl Iterator<Item = CardOrder>
+    /// The orders of the cards that this game and this save have the figures for.
+    fn orders(&self) -> impl Iterator<Item = CardOrder>
     {
-        let (has_story, has_player) = (self.has_story, self.has_player);
-        let has_gains = self.has_gains && grouping == ChecklistGrouping::Category;
+        let (has_story, has_player, has_gains) = (self.has_story, self.has_player, self.has_gains);
         return CardOrder::ALL.into_iter().filter(move |order| {
             return match order
             {
@@ -165,7 +163,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             // The parts of the story follow each other, whatever is left of them.
             if has_cards && *grouping != ChecklistGrouping::Story
             {
-                order_menu(ui, order, offered.orders(*grouping));
+                order_menu(ui, order, offered.orders());
             }
         });
     });

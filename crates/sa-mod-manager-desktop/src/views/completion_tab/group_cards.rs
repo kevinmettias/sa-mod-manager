@@ -255,13 +255,23 @@ pub(in super::super) fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Re
 /// What a goal is good for.
 pub(super) const GOAL_WORDS: &str = "Goals stand first here, on the Overview and in what is next";
 
+/// What stands in the corner of a card, by which the cards are put in order or compared.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum CardFigure
+{
+    /// The way to the nearest of its items.
+    Distance(String),
+    /// What is left of it adds to the game's own percentage.
+    Worth(String),
+}
+
 /// How a card stands among the others.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct CardState
 {
     /// What the cards stand by, where its words do not say that: how far its nearest
     /// item is, or what it still adds to the game's percentage.
-    pub(super) figure: Option<String>,
+    pub(super) figure: Option<CardFigure>,
     pub(super) is_open: bool,
     /// The heading over the cards says that they are extra content.
     pub(super) is_extra_told: bool,
@@ -313,9 +323,14 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let count = line(&format!("{} / {}", group.done, group.total), theme::strong_font(ui.style(), theme::BODY_SIZE), ink, 120.0);
     if let Some(figure) = figure
     {
-        let figure = line(&figure, small.clone(), colors.muted, 70.0);
+        let (words, ink) = match &figure
+        {
+            CardFigure::Distance(words) => (words, colors.muted),
+            CardFigure::Worth(words) => (words, colors.done),
+        };
+        let figure = line(words, small.clone(), ink, 70.0);
         name_right -= figure.size().x;
-        painter.galley(pos2(name_right, first_line - figure.size().y / 2.0), figure, colors.muted);
+        painter.galley(pos2(name_right, first_line - figure.size().y / 2.0), figure, ink);
         name_right -= 10.0;
     }
     // The name has its line for itself, so that it is seen whole on a narrow card.
@@ -391,6 +406,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         if let Some(gain) = &group.gain
         {
             ui.weak(as_sentence(&gain.in_words()));
+        }
+        else if let Some(worth) = group.worth_in_figures()
+        {
+            ui.weak(format!("What is left there: {worth} of the game's own percentage"));
         }
         if let GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) = sign && !kinds.is_empty()
         {

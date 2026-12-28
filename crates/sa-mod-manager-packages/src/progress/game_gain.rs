@@ -124,6 +124,13 @@ impl NextGain
         };
     }
 
+    /// The part of it that falls to one item. Those of all items that are left make up
+    /// what is still missing of the category.
+    pub fn share(&self) -> f64
+    {
+        return self.percent / count(self.items.max(1));
+    }
+
     /// The same beside a name: `+0.53%` or `+2% with 3 more`. Nothing where it takes
     /// so many others that the one item says little about it.
     pub fn of_one_in_brief(&self) -> Option<String>
@@ -207,12 +214,6 @@ impl GameGain
     pub fn left(&self) -> f64
     {
         return (self.percent - self.reached).max(0.0);
-    }
-
-    /// What can still be reached, such as "13.37%"; nothing when all of it is.
-    pub fn left_in_words(&self) -> Option<String>
-    {
-        return (self.left() > ROUNDING).then(|| return format!("{}%", percent_text(self.left())));
     }
 
     /// `13.9% of the game's 100%: 12.3% reached, each adds 0.53%`.
