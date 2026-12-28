@@ -271,6 +271,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) grouping: ChecklistGrouping,
     /// List only what the game's own 100% needs, where the package says that.
     pub(crate) counted_only: bool,
+    /// The lists begin with what lies nearest to where the player saved.
+    pub(crate) nearest_first: bool,
     /// List only what lies in this city or county.
     pub(crate) region: Option<String>,
     /// List only what this one of the characters can do.

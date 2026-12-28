@@ -16,6 +16,7 @@ use super::super::state::UiTab;
 use super::super::theme;
 use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
+use super::chips::Chip;
 use super::compact_text::{as_sentence, distance_in_words};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::map_view::land_around::LEAST_LAND;
@@ -143,6 +144,12 @@ impl Asked
         return self.is_searching || matches!(self.filter, ChecklistFilter::Ending | ChecklistFilter::Missed);
     }
 
+    /// Whether the group has something of it, or something to say about it.
+    fn shows(&self, group: &ItemGroup) -> bool
+    {
+        return !self.is_picked() || !group.items.is_empty() || (self.is_searching && group.note.is_some());
+    }
+
     /// Whether so many groups have cards that open and close them. Where all the
     /// lists are open anyway, cards would say the same twice, and count what is
     /// not listed.
@@ -188,6 +195,8 @@ impl Explained
 enum ChecklistAction
 {
     Toggle(String),
+    /// Whether the lists begin with what lies nearest.
+    NearestFirst(bool),
     ShowOnMap { category: String, item: String },
     /// Open the save editor on the item's record.
     Edit { category: String, item: String },
@@ -336,13 +345,19 @@ impl ManagerWindow
             return ListingRequest { grouping, filter, counted_only, region, character, search: &search };
         };
         let counts = filter_counts(checklist, &request(grouping.unwrap_or_default()));
-        let listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
+        let mut listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
+        for group in listed.iter_mut().flat_map(|(_, groups)| return groups).filter(|_| return self.completion.nearest_first)
+        {
+            group.put_nearest_first();
+        }
         let asked = Asked { filter, is_searching: !search.is_empty(), found: counts.of(ChecklistFilter::All) };
         let is_table = |grouping: &ChecklistGrouping| {
             return *grouping == ChecklistGrouping::Region && !asked.is_searching && fits_a_table(offered.regions.len());
         };
         let has_table = listed.as_ref().is_some_and(|(grouping, _)| return is_table(grouping));
-        let has_cards = !has_table && listed.as_ref().is_some_and(|(_, groups)| return asked.has_cards(groups.len()));
+        let has_cards = !has_table && listed.as_ref().is_some_and(|(_, groups)| {
+            return asked.has_cards(groups.iter().filter(|group| return asked.shows(group)).count());
+        });
         let mut action = None;
         // The list borrows the whole panel, so these two are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);
@@ -476,6 +491,7 @@ impl ManagerWindow
                 self.completion.region = None;
                 self.completion.search.clear();
             }
+            Some(ChecklistAction::NearestFirst(is_first)) => self.completion.nearest_first = is_first,
             Some(ChecklistAction::ListEveryHit) => self.completion.filter = ChecklistFilter::All,
             Some(ChecklistAction::ListRegion(WantedList { region, category })) =>
             {
@@ -571,9 +587,8 @@ impl ManagerWindow
     {
         let mut action = None;
         let Asked { filter, is_searching, found } = asked;
-        let is_picked = asked.is_picked();
-        let is_shown = |group: &&ItemGroup| return !is_picked || !group.items.is_empty() || (is_searching && group.note.is_some());
-        if is_picked && !groups.iter().any(|group| return is_shown(&group))
+        let shown: Vec<&ItemGroup> = groups.iter().filter(|group| return asked.shows(group)).collect();
+        if shown.is_empty() && asked.is_picked()
         {
             ui.weak(if is_searching { nothing_found(filter, found) } else { nothing_listed(filter).to_string() });
             if is_searching && found > 0 && labeled_button(ui, Icon::Search, "Show what is found", Weight::Plain).clicked()
@@ -581,8 +596,7 @@ impl ManagerWindow
                 action = Some(ChecklistAction::ListEveryHit);
             }
         }
-        let shown: Vec<&ItemGroup> = groups.iter().filter(is_shown).collect();
-        if !asked.has_cards(groups.len())
+        if !asked.has_cards(shown.len())
         {
             return self.lists_alone(ui, checklist, &shown).or(action);
         }
@@ -672,6 +686,15 @@ impl ManagerWindow
                 let count = group.items.len();
                 let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
                 ui.label(theme::muted(ui, listed));
+                if !group.is_by_distance() && group.can_stand_by_distance()
+                {
+                    ui.add_space(4.0);
+                    let chip = Chip::new("Nearest first", self.completion.nearest_first).icon(Icon::Locate).show(ui);
+                    if chip.on_hover_text("Begin every list with what lies nearest to where you saved, and say how far it is").clicked()
+                    {
+                        action = Some(ChecklistAction::NearestFirst(!self.completion.nearest_first));
+                    }
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if matches!(head, ListHead::BelowItsCard) && icon_button(ui, Icon::Close, "Close this list").clicked()
                     {
@@ -722,6 +745,7 @@ impl ManagerWindow
             ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
             // Of all items, so that a heading counts also those that are not drawn.
             let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
+            let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
             for section in &sections
             {
                 if let Some(head) = &section.head
@@ -741,7 +765,8 @@ impl ManagerWindow
                         for (item, marking) in told.iter().skip(row).step_by(rows)
                         {
                             let is_mapped = checklist.mapped.contains(&item.category_id);
-                            let distance = item.place.as_ref().and_then(|place| return place.distance).filter(|_| return group.is_by_distance());
+                            // What has no place keeps the column free, so that the names stand below each other.
+                            let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
                             let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
                             let cell = ItemCell {
                                 item,
@@ -750,7 +775,7 @@ impl ManagerWindow
                                 look: category.filter(|_| return group.category.is_none()).map(|index| return look_of(checklist, index, &item.category_id)),
                                 marking: *marking,
                                 is_reason_told: section.is_reason_told,
-                                distance: distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres)),
+                                distance: tells_distance.then(|| return distance.unwrap_or_default()),
                             };
                             if let Some(clicked) = cell.show(ui)
                             {

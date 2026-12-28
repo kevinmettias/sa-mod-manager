@@ -78,6 +78,9 @@ pub(crate) struct GameView
     /// Only what the game's own 100% needs is listed.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     counted_only: bool,
+    /// The lists of the checklist begin with what lies nearest.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    listed_nearest_first: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     grouped: String,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -253,6 +256,7 @@ impl ManagerWindow
             looked_at: (!map.is_home()).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
+            listed_nearest_first: self.completion.nearest_first,
             grouped: grouping_name(self.completion.grouping).to_string(),
             opened: self.completion.expanded.clone(),
         };
@@ -287,6 +291,7 @@ impl ManagerWindow
         }
         self.completion.filter = filter_named(&view.listed);
         self.completion.counted_only = view.counted_only;
+        self.completion.nearest_first = view.listed_nearest_first;
         self.completion.grouping = grouping_named(&view.grouped);
         self.completion.expanded = view.opened;
     }

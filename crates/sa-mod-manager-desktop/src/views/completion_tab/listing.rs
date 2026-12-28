@@ -53,6 +53,12 @@ impl ListedItem
     {
         return MarkerKey { category: self.category_id.clone(), item: self.id.clone() };
     }
+
+    /// How far it is from where the player saved.
+    pub(super) fn distance(&self) -> Option<f64>
+    {
+        return self.place.as_ref()?.distance;
+    }
 }
 
 /// One category in a group of several, and how many of its items are left there.
@@ -147,6 +153,29 @@ impl ItemGroup
             ("person", name) if !name.is_empty() => Some(MapPart::Person(name.to_string())),
             _ => None,
         };
+    }
+
+    /// Whether some of its items are nearer than others, as far as is known.
+    pub(super) fn can_stand_by_distance(&self) -> bool
+    {
+        let mut distances = self.items.iter().filter_map(ListedItem::distance);
+        let Some(first) = distances.next() else
+        {
+            return false;
+        };
+        return distances.any(|distance| return distance.total_cmp(&first).is_ne());
+    }
+
+    /// Put what lies nearest first, and what has no place last.
+    pub(super) fn put_nearest_first(&mut self)
+    {
+        self.items.sort_by(|one, other| {
+            return match (one.distance(), other.distance())
+            {
+                (Some(left), Some(right)) => left.total_cmp(&right),
+                (one, other) => one.is_none().cmp(&other.is_none()),
+            };
+        });
     }
 
     /// Whether its items stand by how far they are from the player.
@@ -947,6 +976,49 @@ mod tests
     fn known(area: Option<&str>, distance: f64) -> KnownPlace
     {
         return KnownPlace { area: area.map(str::to_string), region: None, distance: Some(distance) };
+    }
+
+    #[test]
+    fn the_nearest_of_a_list_can_stand_first_and_what_has_no_place_last()
+    {
+        let item = |id: &str, distance: Option<f64>| {
+            return ListedItem {
+                category_id: "tags".to_string(),
+                category: "Tags".to_string(),
+                id: id.to_string(),
+                name: id.to_string(),
+                state: MarkerState::Missing,
+                place: distance.map(|distance| return known(None, distance)),
+                is_needed: None,
+                hint: String::new(),
+                standing: None,
+                person: None,
+                characters: Vec::new(),
+            };
+        };
+        let group = |items: Vec<ListedItem>| {
+            return ItemGroup {
+                key: "tags".to_string(),
+                name: "Tags".to_string(),
+                done: 0,
+                total: items.len(),
+                percent: 0.0,
+                left: String::new(),
+                open: OpenNow::default(),
+                is_extra: false,
+                category: None,
+                kinds: Vec::new(),
+                listed_kinds: Vec::new(),
+                drawn: items.len(),
+                items,
+                note: None,
+            };
+        };
+        let mut tags = group(vec![item("far", Some(90.0)), item("lost", None), item("near", Some(4.0)), item("nearer", Some(3.0))]);
+        assert!(tags.can_stand_by_distance());
+        tags.put_nearest_first();
+        assert_eq!(tags.items.iter().map(|item| return item.id.as_str()).collect::<Vec<_>>(), ["nearer", "near", "far", "lost"]);
+        assert!(!group(vec![item("one", Some(4.0)), item("two", None)]).can_stand_by_distance(), "there is nothing to choose between");
     }
 
     #[test]

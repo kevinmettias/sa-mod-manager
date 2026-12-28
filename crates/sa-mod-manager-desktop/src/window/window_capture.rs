@@ -233,6 +233,7 @@ fn apply_view(
             };
         }
         "counted" => ui.completion.counted_only = value == "true",
+        "nearest-first" => ui.completion.nearest_first = value == "true",
         "history" => ui.completion.history.chosen = Some(value == "true"),
         "group" =>
         {
