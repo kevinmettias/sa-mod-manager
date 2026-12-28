@@ -4,7 +4,8 @@
 
 use eframe::egui::{self, CornerRadius, Rect, Sense, Vec2, pos2, vec2};
 use super::super::super::state::UiTab;
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, MarkerKey, SincePanelState};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, MarkerKey, ROW_HEIGHT, SincePanelState};
+use super::state_cards::CARD_EDGE;
 use super::super::cards::{card, heading, overline};
 use super::super::chips::Chip;
 use super::super::completion_tab::{gained_line, look_of, map_link};
@@ -25,6 +26,14 @@ const BAR_HEIGHT: f32 = 4.0;
 const MISSIONS_NAMED: usize = 4;
 const CATEGORIES_NAMED: usize = 5;
 
+/// So many of those not begun are worth a heading of their own.
+const LEAST_NOT_BEGUN: usize = 2;
+const OVERLINE_ROOM: f32 = 30.0;
+
+/// The room between two categories, and between their list and the buttons.
+const CATEGORY_GAP: f32 = 2.0;
+const ABOVE_BUTTONS: f32 = 12.0;
+
 /// What a click on the card asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Asked
@@ -44,7 +53,6 @@ fn nearly_done(categories: &[CategoryProgress]) -> Vec<&CategoryProgress>
 {
     let mut begun: Vec<&CategoryProgress> = categories.iter().filter(|category| return category.done > 0 && category.done < category.total).collect();
     begun.sort_by(|left, right| return share_of(right.done, right.total).total_cmp(&share_of(left.done, left.total)));
-    begun.truncate(CATEGORIES_NAMED);
     return begun;
 }
 
@@ -59,7 +67,8 @@ fn playable(checklist: &Checklist) -> (Vec<&StoryItem>, usize)
 
 impl ManagerWindow
 {
-    pub(super) fn progress_card(&mut self, ui: &mut egui::Ui)
+    /// The card is at least so tall, and names as many categories as fit in it.
+    pub(super) fn progress_card(&mut self, ui: &mut egui::Ui, least: f32)
     {
         let root = self.game_root();
         self.completion.follow(ui.ctx(), &self.save_source, &root);
@@ -70,6 +79,8 @@ impl ManagerWindow
         let mut asked = None;
         let mut pointed = None;
         card(ui, |ui| {
+            ui.set_min_height(least - CARD_EDGE);
+            let foot = ui.min_rect().top() + least - CARD_EDGE - ROW_HEIGHT;
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| heading(ui, Icon::Completion, "Your progress"));
             let Some(checklist) = &self.completion.checklist else
@@ -98,8 +109,9 @@ impl ManagerWindow
                 return;
             };
             let changes = progress_figures(ui, checklist, &name.unwrap_or_default(), &self.completion.since);
-            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist)).or(changes);
-            ui.add_space(6.0);
+            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist, foot - ABOVE_BUTTONS)).or(changes);
+            // The buttons stand at the foot of the card.
+            ui.add_space((foot - ui.cursor().top()).max(ABOVE_BUTTONS / 2.0));
             ui.horizontal_wrapped(|ui| {
                 if labeled_button(ui, Icon::Completion, "Open the checklist", Weight::Plain).clicked()
                 {
@@ -172,7 +184,7 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str, s
             {
                 ui.label(theme::muted(ui, format!("The game's percentage: {text}%")));
             }
-            ui.add(egui::Label::new(theme::muted(ui, save_name)).truncate()).on_hover_text(checklist.save.place.describe());
+            ui.add(egui::Label::new(theme::muted(ui, save_name)).wrap()).on_hover_text(checklist.save.place.describe());
         });
     });
     return asked;
@@ -252,19 +264,46 @@ fn next_missions(ui: &mut egui::Ui, checklist: &Checklist, pointed: &mut Option<
     return asked;
 }
 
-fn unfinished(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Asked>
+/// How many categories there is room for.
+fn categories_in(room: f32) -> usize
 {
-    let categories = nearly_done(&checklist.report.categories);
+    // cast: allow a card holds a handful of lines, and a negative room counts as none
+    return (room / (CATEGORY_HEIGHT + CATEGORY_GAP)) as usize;
+}
+
+/// The categories that are nearest to their end, down to the `foot` of the list,
+/// and where that leaves room those that are not begun.
+fn unfinished(ui: &mut egui::Ui, checklist: &Checklist, foot: f32) -> Option<Asked>
+{
+    let categories = &checklist.report.categories;
+    let begun = category_list(ui, checklist, "Nearest to done", nearly_done(categories), foot, CATEGORIES_NAMED);
+    let not_begun: Vec<&CategoryProgress> = categories.iter().filter(|category| return category.done == 0 && category.total > 0).collect();
+    let room = categories_in(foot - ui.cursor().top() - OVERLINE_ROOM);
+    let is_worth_it = room.min(not_begun.len()) >= LEAST_NOT_BEGUN;
+    return begun.or(is_worth_it.then(|| return category_list(ui, checklist, "Not begun yet", not_begun, foot, 0)).flatten());
+}
+
+/// These categories under a heading: at least so many, and more where they fit.
+fn category_list(
+    ui: &mut egui::Ui,
+    checklist: &Checklist,
+    title: &str,
+    categories: Vec<&CategoryProgress>,
+    foot: f32,
+    least: usize,
+) -> Option<Asked>
+{
     if categories.is_empty()
     {
         return None;
     }
     ui.add_space(4.0);
-    overline(ui, "Nearest to done");
+    overline(ui, title);
     let mut asked = None;
     ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
-        for category in categories
+        ui.spacing_mut().item_spacing.y = CATEGORY_GAP;
+        let named = categories_in(foot - ui.cursor().top()).max(least);
+        for category in categories.into_iter().take(named)
         {
             if category_line(ui, checklist, category).clicked()
             {
@@ -344,9 +383,22 @@ mod tests
     fn each_line_leads_to_its_own_category()
     {
         let checklist = fixture_checklist(&ManualMarks::default());
-        let begun: Vec<Asked> = nearly_done(&checklist.report.categories).iter().map(|category| return Asked::Category(category.id.clone())).collect();
+        let begun: Vec<Asked> = nearly_done(&checklist.report.categories).iter().take(CATEGORIES_NAMED).map(|category| return Asked::Category(category.id.clone())).collect();
         assert!(!begun.is_empty(), "the fixture has begun something");
-        assert_eq!(asked_down_the_side(|ui| return unfinished(ui, &checklist)), begun);
+        assert_eq!(asked_down_the_side(|ui| return unfinished(ui, &checklist, 0.0)), begun, "a low card names a few of what is begun");
+    }
+
+    #[test]
+    fn a_tall_card_names_what_is_not_begun_too()
+    {
+        let mut checklist = fixture_checklist(&ManualMarks::default());
+        checklist.report.categories = vec![category("tags", 10, 100), category("races", 0, 27), category("jumps", 0, 70), category("none", 0, 0)];
+        let named = |foot: f32| {
+            let asked = asked_down_the_side(|ui| return unfinished(ui, &checklist, foot)).into_iter();
+            return asked.map(|asked| return if let Asked::Category(id) = asked { id } else { String::new() }).collect::<Vec<_>>();
+        };
+        assert_eq!(named(1000.0), ["tags", "races", "jumps"]);
+        assert_eq!(named(120.0), ["tags"], "one line of them is not worth the heading");
     }
 
     #[test]

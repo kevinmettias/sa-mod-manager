@@ -1,6 +1,7 @@
 //! The Overview: what to do next, how far the save is, and what the mods and
 //! the game need.
 
+use std::cell::Cell;
 use eframe::egui;
 use super::super::window::{ManagerWindow, PendingRunStatus};
 use super::super::widgets::selected_profile_entries;
@@ -13,12 +14,33 @@ mod next_step;
 mod progress_card;
 mod state_cards;
 
-/// The least each of the columns takes: two beside each other, and three.
-const LEAST_OF_TWO: f32 = 355.0;
-const LEAST_OF_THREE: f32 = 540.0;
+use self::state_cards::LOW_CARD;
 
-/// How many kinds of things to do next are listed.
-const MOST_KINDS: usize = 8;
+/// The least the narrowest column takes: of two beside each other, and of three.
+const LEAST_OF_TWO: f32 = 355.0;
+const LEAST_OF_THREE: f32 = 450.0;
+
+/// The columns with the map take more of the width than those with a list.
+const SHARE_OF_MAP: f32 = 1.4;
+
+/// What the map takes of a page on which nothing stands beside it.
+const MAP_OF_PAGE: f32 = 0.6;
+
+/// How many kinds of things to do next are listed, and how many where the page
+/// is tall. The map names no more than these.
+const KINDS: usize = 8;
+const MOST_KINDS: usize = 14;
+
+/// The line of a kind, and what else the card with them takes.
+const KIND_HEIGHT: f32 = 48.0;
+const AROUND_KINDS: f32 = 130.0;
+
+/// How many kinds are listed on a card that may be so tall.
+fn kinds_in(room: f32) -> usize
+{
+    // cast: allow a card holds a handful of lines, and a negative room counts as none
+    return (((room - AROUND_KINDS) / KIND_HEIGHT) as usize).clamp(KINDS, MOST_KINDS);
+}
 
 impl ManagerWindow
 {
@@ -29,24 +51,57 @@ impl ManagerWindow
         // The list says anew what the pointer is on.
         self.map_panel.pointed = None;
         ui.label(theme::strong(ui, "Overview", theme::TITLE_SIZE));
-        self.next_step_card(ui);
-        let progress = |share: f32| return PageColumn::new(share, |window, ui| window.progress_card(ui));
-        let state = |share: f32| return PageColumn::new(share, |window, ui| window.state_cards(ui));
-        let is_wide = ui.available_width() >= LEAST_OF_THREE * 3.0 + CARD_GAP * 2.0;
-        if is_wide && self.knows_what_is_next()
+        let page = ui.available_width();
+        // What stands beside a card may be as tall as it is; below it, it need not.
+        let is_beside = |ui: &egui::Ui| return ui.available_width() < page - CARD_GAP;
+        let drawn = Cell::new(0.0_f32);
+        columns_from(LEAST_OF_TWO, ui, self, [
+            PageColumn::new(0.6, |window, ui| drawn.set(height_of(ui, |ui| window.next_step_card(ui)))),
+            PageColumn::new(0.4, |window, ui| window.attention_card(ui, if is_beside(ui) { drawn.get() } else { 0.0 })),
+        ]);
+        // Measured from the top of the page, so that scrolling changes nothing.
+        let height = ui.clip_rect().height();
+        let left_over = height - (ui.cursor().top() - top);
+        let low_cards = (LOW_CARD + CARD_GAP) * 2.0;
+        let is_wide = page >= LEAST_OF_THREE * (2.0 + SHARE_OF_MAP) + CARD_GAP * 2.0 && self.knows_what_is_next();
+        let kinds = if is_wide { kinds_in(left_over - low_cards) } else { KINDS };
+        let places = self.nearest_to_do(kinds);
+        let progress = |share: f32| {
+            return PageColumn::new(share, |window, ui| {
+                let least = if is_beside(ui) { left_over } else { 0.0 };
+                drawn.set(height_of(ui, |ui| window.progress_card(ui, least)));
+            });
+        };
+        // The card of the map leaves a gap below itself, so one is not taken off.
+        let map_above = |window: &mut Self, ui: &mut egui::Ui, below: f32| {
+            let room = if is_beside(ui) { drawn.get().max(left_over) - below + CARD_GAP } else { height * MAP_OF_PAGE };
+            window.land_around(ui, room, None, &places);
+        };
+        if is_wide
         {
-            let next = PageColumn::new(1.0, |window, ui| window.next_up(ui, MOST_KINDS));
-            columns_from(LEAST_OF_THREE, ui, self, [progress(1.0), next, state(1.0)]);
+            let next = PageColumn::new(1.0, |window, ui| {
+                window.next_up(ui, kinds);
+                window.mods_card(ui);
+                window.game_card(ui);
+            });
+            columns_from(LEAST_OF_THREE, ui, self, [progress(1.0), next, PageColumn::new(SHARE_OF_MAP, |window, ui| map_above(window, ui, 0.0))]);
         }
         else
         {
-            columns_from(LEAST_OF_TWO, ui, self, [progress(0.42), state(0.58)]);
+            let state = PageColumn::new(SHARE_OF_MAP, |window, ui| {
+                map_above(window, ui, low_cards);
+                window.mods_card(ui);
+                window.game_card(ui);
+            });
+            columns_from(LEAST_OF_TWO, ui, self, [progress(1.0), state]);
         }
-        // Measured from the top of the page, so that scrolling changes nothing.
-        let used = ui.cursor().top() - top;
-        let places = self.nearest_to_do(MOST_KINDS);
-        self.land_around(ui, ui.clip_rect().height() - used, None, &places);
     }
+}
+
+/// How tall that is which is drawn here.
+fn height_of(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui)) -> f32
+{
+    return ui.scope(draw).response.rect.height();
 }
 
 pub(super) fn has_cleanable_pending_run(ui_state: &ManagerWindow) -> bool
@@ -132,4 +187,18 @@ pub(super) fn enabled_profile_count(ui_state: &ManagerWindow) -> usize
 {
     let entries = selected_profile_entries(&ui_state.state, &ui_state.selected_profile);
     return entries.iter().filter(|entry| return entry.enabled).count();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_tall_page_lists_more_kinds_and_a_low_one_never_fewer_than_usual()
+    {
+        assert_eq!([-50.0, 0.0, 500.0].map(kinds_in), [KINDS; 3]);
+        assert_eq!(kinds_in(AROUND_KINDS + KIND_HEIGHT * 10.5), 10);
+        assert_eq!(kinds_in(5000.0), MOST_KINDS);
+    }
 }

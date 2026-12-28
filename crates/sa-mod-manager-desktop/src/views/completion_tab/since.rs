@@ -226,7 +226,13 @@ fn other_save(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&S
             ui.label(ago(written_unix)).on_hover_text(local_datetime(written_unix));
         }
     }
-    ui.label(theme::muted(ui, if is_later { "until" } else { "since" }));
+    // The heading before it needs its room more than this word does.
+    let word = if is_later { "until" } else { "since" };
+    let wide = ui.painter().layout_no_wrap(word.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), egui::Color32::WHITE).size().x;
+    if wide + ui.spacing().item_spacing.x <= ui.available_width()
+    {
+        ui.label(theme::muted(ui, word));
+    }
 }
 
 /// How much changed, in one line.

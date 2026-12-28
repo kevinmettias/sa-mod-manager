@@ -19,7 +19,7 @@ use crate::capabilities::world_map::MapMarker;
 const LEAST_HEIGHT: f32 = 300.0;
 
 /// Taller than this share of its width the picture shows more sea than places.
-const MOST_OF_WIDTH: f32 = 0.6;
+const MOST_OF_WIDTH: f32 = 1.2;
 
 /// What the heading and the edge of the card take from the height.
 const AROUND_PICTURE: f32 = 78.0;

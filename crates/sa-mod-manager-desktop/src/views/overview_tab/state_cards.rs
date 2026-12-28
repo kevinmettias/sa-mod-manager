@@ -5,15 +5,24 @@ use eframe::egui::{self, Align, CornerRadius, Layout, Sense, pos2, vec2};
 use super::super::super::state::UiTab;
 use super::super::super::widgets::selected_profile_entries;
 use super::super::super::window::ManagerWindow;
-use super::super::cards::{CARD_GAP, card, heading};
+use super::super::cards::{card, heading};
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
-use super::super::page_parts::fact_line;
 use super::{findings_to_mend, needs_of_later_mods};
-use super::super::progress_marks::{progress_bar, share_of};
 use crate::prelude::{Finding, Severity};
 use crate::theme::{self, colors};
 
 const LINE_HEIGHT: f32 = 34.0;
+
+/// What the edges of a card take from its height.
+pub(super) const CARD_EDGE: f32 = 30.0;
+
+/// A card with two lines of words and its buttons beside them.
+const LOW_CARD_ROW: f32 = 38.0;
+pub(super) const LOW_CARD: f32 = LOW_CARD_ROW + CARD_EDGE;
+
+/// So many notices are told at first; one more takes no more room than the line
+/// that would say so.
+const NOTICES_TOLD: usize = 2;
 
 /// Something that wants to be looked at, and the page where that is done.
 #[derive(Debug, PartialEq)]
@@ -39,16 +48,34 @@ fn counted(count: usize, one: &str, several: &str) -> String
     return if count == 1 { format!("1 {one}") } else { format!("{count} {several}") };
 }
 
+fn notices_told(count: usize, is_unfolded: bool) -> usize
+{
+    return if is_unfolded || count <= NOTICES_TOLD.saturating_add(1) { count } else { NOTICES_TOLD };
+}
+
+/// A low card: what it is about, a line about that, and its buttons at the end.
+fn low_card(ui: &mut egui::Ui, icon: Icon, name: &str, about: egui::RichText, hint: &str, buttons: impl FnOnce(&mut egui::Ui))
+{
+    card(ui, |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), LOW_CARD_ROW), Layout::left_to_right(Align::Center), |ui| {
+            ui.set_min_height(LOW_CARD_ROW);
+            let accent = colors(ui).accent;
+            icon.show(ui, ICON_SIDE, accent);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                buttons(ui);
+                ui.add_space(4.0);
+                let words = egui::UiBuilder::new().max_rect(ui.available_rect_before_wrap()).layout(Layout::top_down(Align::Min));
+                let mut words = ui.new_child(words);
+                words.spacing_mut().item_spacing.y = 1.0;
+                words.add(egui::Label::new(theme::strong(&words, name, theme::BODY_SIZE)).truncate());
+                words.add(egui::Label::new(about).truncate()).on_hover_text(hint);
+            });
+        });
+    });
+}
+
 impl ManagerWindow
 {
-    pub(super) fn state_cards(&mut self, ui: &mut egui::Ui)
-    {
-        ui.spacing_mut().item_spacing.y = CARD_GAP;
-        self.attention_card(ui);
-        self.mods_card(ui);
-        self.game_card(ui);
-    }
-
     /// What the last health check found: each error and each warning that can be
     /// mended here by its name, and how many warnings there are besides.
     fn health_notices(&self) -> Vec<Notice>
@@ -107,10 +134,15 @@ impl ManagerWindow
         return self.health_notices().into_iter().chain(others).collect();
     }
 
-    fn attention_card(&mut self, ui: &mut egui::Ui)
+    /// What wants to be looked at, on a card that is at least so tall.
+    pub(super) fn attention_card(&mut self, ui: &mut egui::Ui, least: f32)
     {
         let notices = self.notices();
+        let unfolded = ui.id().with("all-notices");
+        let is_unfolded = ui.data(|data| return data.get_temp(unfolded).unwrap_or(false));
+        let told = notices_told(notices.len(), is_unfolded);
         card(ui, |ui| {
+            ui.set_min_height(least - CARD_EDGE);
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.horizontal(|ui| heading(ui, Icon::Health, "What needs you"));
             if self.doctor.is_none() && self.health_check.is_running()
@@ -128,89 +160,74 @@ impl ManagerWindow
                     ui.label("Nothing. Everything is as it should be.");
                 });
             }
-            for notice in &notices
+            for notice in notices.iter().take(told)
             {
                 if notice_line(ui, notice).clicked()
                 {
                     self.tab = notice.tab;
                 }
             }
+            let others = notices.len().saturating_sub(told);
+            if others > 0 && ui.link(format!("{others} more")).clicked()
+            {
+                ui.data_mut(|data| data.insert_temp(unfolded, true));
+            }
         });
     }
 
-    fn mods_card(&mut self, ui: &mut egui::Ui)
+    /// How many mods the profile is played with.
+    pub(super) fn mods_card(&mut self, ui: &mut egui::Ui)
     {
         let entries = selected_profile_entries(&self.state, &self.selected_profile);
         let on = entries.iter().filter(|entry| return entry.enabled).count();
-        let profile = self.profile_label(&self.selected_profile);
-        card(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
-            ui.horizontal(|ui| heading(ui, Icon::Content, "Mods"));
-            if self.state.mods.is_empty()
+        let has_mods = !self.state.mods.is_empty();
+        let (name, about) = if has_mods
+        {
+            let profile = self.profile_label(&self.selected_profile);
+            (format!("{on} of {} mods on", entries.len()), format!("{profile}, {} in the library", self.state.mods.len()))
+        }
+        else
+        {
+            ("No mods yet".to_string(), "Drop a package on the window, or choose one".to_string())
+        };
+        let told = theme::muted(ui, about.as_str());
+        let mut asked = None;
+        low_card(ui, Icon::Content, &name, told, &about, |ui| {
+            if labeled_button(ui, Icon::Import, "Import a mod", Weight::Plain).on_hover_text("You see where its files go before anything is changed").clicked()
             {
-                ui.add(egui::Label::new(theme::muted(ui, "None yet. Drop a package on the window, or choose one. You see where its files go before anything is changed.")).wrap());
-                ui.add_space(4.0);
-                if labeled_button(ui, Icon::Import, "Import a mod", Weight::Plain).clicked()
-                {
-                    self.tab = UiTab::Import;
-                }
-                return;
+                asked = Some(UiTab::Import);
             }
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 5.0;
-                ui.label(theme::strong(ui, on.to_string(), theme::DISPLAY_SIZE));
-                ui.label(egui::RichText::new(format!("of {} on in {profile}", entries.len())).color(colors(ui).muted));
-            });
-            progress_bar(ui, ui.available_width(), share_of(on, entries.len()));
-            ui.label(theme::muted(ui, format!("{} in the library", counted(self.state.mods.len(), "mod", "mods"))));
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                if labeled_button(ui, Icon::Content, "Order the mods", Weight::Plain).clicked()
-                {
-                    self.tab = UiTab::Content;
-                }
-                if labeled_button(ui, Icon::Library, "Library", Weight::Plain).clicked()
-                {
-                    self.tab = UiTab::Mods;
-                }
-                if labeled_button(ui, Icon::Import, "Import", Weight::Plain).clicked()
-                {
-                    self.tab = UiTab::Import;
-                }
-            });
+            if has_mods && labeled_button(ui, Icon::Content, "Order the mods", Weight::Plain).clicked()
+            {
+                asked = Some(UiTab::Content);
+            }
         });
+        self.tab = asked.unwrap_or(self.tab);
     }
 
-    /// The install and how its package handles it, as the commands tell it.
-    fn game_card(&mut self, ui: &mut egui::Ui)
+    /// The install, as its package knows it.
+    pub(super) fn game_card(&mut self, ui: &mut egui::Ui)
     {
         let context = crate::game::GameContext::resolve(&self.game_root());
-        let mut is_asked = false;
-        card(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            ui.horizontal(|ui| heading(ui, Icon::Game, "Game"));
-            let Some(install) = &context.install else
+        let (name, about, root) = match &context.install
+        {
+            Some(install) =>
+            {
+                // A game with one version has nothing to tell by the name of it.
+                let versions = install.variants.iter().map(|variant| return &variant.display_name).filter(|name| return **name != install.display_name);
+                let episodes = install.variants.iter().flat_map(|variant| return &variant.episodes);
+                let known: Vec<&str> = versions.chain(episodes).map(String::as_str).collect();
+                let told = if known.is_empty() { install.root.clone() } else { known.join(", ") };
+                (install.display_name.clone(), theme::muted(ui, told), install.root.clone())
+            }
+            None =>
             {
                 let told = context.ambiguity_error().map_or_else(|| return "No game that a package knows is in this folder.".to_string(), |err| return err.to_string());
-                ui.add(egui::Label::new(egui::RichText::new(told).color(colors(ui).warning)).wrap());
-                return;
-            };
-            ui.label(theme::strong(ui, install.display_name.as_str(), theme::BODY_SIZE));
-            ui.add(egui::Label::new(theme::muted(ui, install.root.as_str())).truncate()).on_hover_text(&install.root);
-            for variant in &install.variants
-            {
-                ui.add_space(4.0);
-                // A game with one version has nothing to tell by the name of it.
-                if variant.display_name != install.display_name
-                {
-                    fact_line(ui, "Version", &variant.display_name);
-                }
-                if !variant.episodes.is_empty()
-                {
-                    fact_line(ui, "Episodes", &variant.episodes.join(", "));
-                }
+                ("Game".to_string(), egui::RichText::new(&told).size(theme::SMALL_SIZE).color(colors(ui).warning), told)
             }
-            ui.add_space(4.0);
+        };
+        let mut is_asked = false;
+        low_card(ui, Icon::Game, &name, about, &root, |ui| {
             is_asked = labeled_button(ui, Icon::Game, "All about the game", Weight::Plain)
                 .on_hover_text("Its folders, how mods get into it, and other copies of it")
                 .clicked();
@@ -256,6 +273,13 @@ mod tests
     use super::*;
     use super::super::next_step::tests::{finding, window_with_mod};
     use crate::prelude::{FixtureValue, collect_doctor_report};
+
+    #[test]
+    fn a_line_that_says_more_never_stands_for_a_single_notice()
+    {
+        assert_eq!([0, 1, 2, 3, 4, 9].map(|count| return notices_told(count, false)), [0, 1, 2, 3, 2, 2]);
+        assert_eq!(notices_told(9, true), 9);
+    }
 
     #[test]
     fn what_only_mods_need_is_a_hint_until_a_mod_is_on()
