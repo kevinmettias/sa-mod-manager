@@ -11,14 +11,16 @@ use super::hover_card::marker_hint;
 use super::lettering::{NameChoice, draw_district_names, note, note_size};
 use super::name_motion::NameMotion;
 use super::name_room::Obstacles;
-use super::markers::{HOVER_GROWTH, draw_marker};
+use super::markers::{HOVER_GROWTH, at_opacity, draw_marker, look_of_marker};
 use super::open_sea::draw_open_sea;
 use super::route_line::{along_the_route, draw_way_ahead};
+use super::rows_in_sight::{RowsInSight, size_of_marks, steady_part};
 use super::stop_numbers::StopNumbers;
 use super::way_sign::WaySign;
 use super::super::cards::{card, heading};
 use super::super::completion_tab::map_link;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::state_marks::Standing;
 use super::super::super::state::UiTab;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Glide, ManagerWindow, MapCamera, MapLook, MapPanelState, MapRoute, MapTextures, MarkerKey, ShownMap};
@@ -40,12 +42,10 @@ const MARK_RADIUS: f32 = 13.0;
 /// More marks than this have no names beside them, and are smaller. So are those that
 /// are no stops while a route is planned.
 const MOST_NAMES: usize = 14;
-const SMALL_MARK: f32 = 9.0;
 
-/// With less of the picture than this for each, in square points, they crowd each other
-/// and are smaller still.
-const ROOM_OF_MARK: f32 = 2500.0;
-const CROWDED_MARK: f32 = 7.0;
+/// A place whose row is out of sight, in a list with more than those: a dot, behind the rest.
+const DOT: f32 = 3.6;
+const DOT_OPACITY: f32 = 0.85;
 
 /// The picture ends so far before the edge of the card: a mark at its very end is whole.
 const EDGE_ROOM: f32 = 12.0;
@@ -109,12 +109,31 @@ struct SeenLand
     /// Which picture, and when it was drawn.
     picture: usize,
     pass: u64,
+    /// The part of it that the rows beside it asked for.
+    part: Option<Rect>,
+}
+
+fn seen_land(ui: &egui::Ui) -> Arc<Mutex<SeenLand>>
+{
+    return ui.data_mut(|data| return Arc::clone(data.get_temp_mut_or_default(ui.id().with("land_view"))));
+}
+
+/// The part to show where the rows of a list lead the map. While none of them has a place
+/// it stays where it is.
+fn part_led(ui: &egui::Ui, picture: usize, wanted: Option<Rect>) -> Option<Rect>
+{
+    let seen = seen_land(ui);
+    let mut seen = seen.lock();
+    let is_same = seen.picture == picture && seen.pass.saturating_add(1) >= ui.ctx().cumulative_pass_nr();
+    let held = seen.part.filter(|_| return is_same);
+    seen.part = wanted.map(|wanted| return steady_part(held, wanted)).or(held);
+    return seen.part;
 }
 
 /// The view on its way to `wanted`. A map that was not there before opens where it belongs.
 fn glided(ui: &egui::Ui, picture: usize, wanted: MapCamera) -> MapCamera
 {
-    let seen: Arc<Mutex<SeenLand>> = ui.data_mut(|data| return Arc::clone(data.get_temp_mut_or_default(ui.id().with("land_view"))));
+    let seen = seen_land(ui);
     let (pass, seconds) = (ui.ctx().cumulative_pass_nr(), ui.input(|input| return input.stable_dt).min(LONGEST_STEP));
     let mut seen = seen.lock();
     if seen.picture != picture || seen.pass.saturating_add(1) < pass || ui.style().animation_time <= 0.0
@@ -160,23 +179,31 @@ fn near_ones(player: Pos2, mut places: Vec<Pos2>, size: egui::Vec2) -> Vec<Pos2>
 
 /// The places on the picture that have to be seen: the player, and the whole way to the
 /// next stop, or without a route the places of the list. Around the player these are the
-/// ones that lie near, and the one that is pointed at.
+/// ones that lie near, and the one that is pointed at. Where the rows lead the map, only
+/// theirs.
 fn to_be_seen(land: &Land<'_>, markers: &[&MapMarker]) -> Vec<Pos2>
 {
-    let Land { map, route, has_player, pointed, .. } = *land;
+    let Land { map, route, has_player, pointed, rows, .. } = *land;
     let player = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).next().filter(|_| return has_player);
     let way = route.and_then(MapRoute::next_leg).map(|leg| return leg.line.iter().filter_map(|world| return map.place_of(*world)));
     if let Some(way) = way
     {
         return player.into_iter().chain(way).collect();
     }
-    let places: Vec<Pos2> = markers.iter().filter_map(|marker| return map.place(marker)).collect();
+    let leading = rows.filter(|rows| return rows.leads);
+    let shown = markers.iter().filter(|marker| return leading.is_none_or(|rows| return rows.has(marker)));
+    let places: Vec<Pos2> = shown.filter_map(|marker| return map.place(marker)).collect();
     let Some((player, size)) = player.zip(map.picture_size()) else
     {
         return places;
     };
     let asked = markers.iter().filter(|marker| return pointed.is_some_and(|key| return key.is(marker))).filter_map(|marker| return map.place(marker));
     return std::iter::once(player).chain(asked).chain(near_ones(player, places, size)).collect();
+}
+
+fn places_of(map: &ShownMap, markers: &[&MapMarker]) -> Vec<Pos2>
+{
+    return markers.iter().filter_map(|marker| return map.place(marker)).collect();
 }
 
 /// Where the name of a mark stands: beside it, or where nothing else is.
@@ -254,7 +281,7 @@ impl ManagerWindow
             // The picture borrows the whole panel, so its tiles are out of it meanwhile.
             let mut textures = std::mem::take(&mut self.map_panel.textures);
             let panel = &self.map_panel;
-            let land = Land { panel, map, pointed: panel.pointed.as_ref(), route: panel.route.as_ref(), has_player: true };
+            let land = Land { panel, map, pointed: panel.pointed.as_ref(), route: panel.route.as_ref(), has_player: true, rows: None };
             land.begin(ui, &mut textures);
             let pointed = land.draw(ui, &mut textures, canvas, &response, &markers);
             textures.finish();
@@ -294,6 +321,8 @@ pub(in super::super) struct Land<'a>
     pub route: Option<&'a MapRoute>,
     /// Whether the player has to be in sight, wherever the places are.
     pub has_player: bool,
+    /// The rows of a list beside it that are in sight.
+    pub rows: Option<&'a RowsInSight<'a>>,
 }
 
 impl Land<'_>
@@ -329,7 +358,7 @@ impl Land<'_>
 
 fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas, response): (Rect, &egui::Response), markers: &[&MapMarker]) -> Option<MarkerKey>
 {
-    let Land { panel, map, pointed, route, .. } = *land;
+    let Land { panel, map, pointed, route, rows, .. } = *land;
     let (Some(picture), Some(size)) = (&map.picture, map.picture_size()) else
     {
         return None;
@@ -339,9 +368,11 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     let sign = route.and_then(|route| return WaySign::lay_out(&painter, map, route, canvas));
     let room = sign.as_ref().map_or(canvas, |sign| return sign.room_above(canvas));
     let framed = canvas.shrink(EDGE_ROOM);
-    let points = to_be_seen(land, markers);
-    let wanted = map.view_in((room.shrink(EDGE_ROOM), framed), part_around(&points), CLOSEST)?;
     let picture_id = Arc::as_ptr(picture).addr();
+    let is_led = rows.is_some_and(|rows| return rows.leads);
+    let part = part_around(&to_be_seen(land, markers));
+    let part = if is_led { part_led(ui, picture_id, part).or_else(|| return part_around(&places_of(map, markers))) } else { part };
+    let wanted = map.view_in((room.shrink(EDGE_ROOM), framed), part, CLOSEST)?;
     let placed = glided(ui, picture_id, wanted).placed(framed, size);
     draw_open_sea(&painter, picture, look, placed, colors(ui).sunken);
     paint_tiles(&painter, textures, picture, placed);
@@ -390,17 +421,28 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     });
     let saved = players.draw(&painter, false, pointer);
     let told = players.draw(&painter, true, pointer).or(saved);
-    // cast: allow a map has some thousand marks at the most
-    let is_crowded = canvas.area() < spots.len() as f32 * ROOM_OF_MARK;
-    let small = if is_crowded { CROWDED_MARK } else { SMALL_MARK };
+    // Of a short list every place has its whole mark.
+    let is_whole = |marker: &MapMarker| return spots.len() <= MOST_NAMES || rows.is_none_or(|rows| return rows.has(marker));
+    let (dots, whole): (Vec<_>, Vec<_>) = spots.iter().enumerate().partition(|(_, (marker, _))| return !is_whole(marker));
+    let small = size_of_marks(canvas.area(), whole.len());
     // The nearest one is drawn last, over the others.
-    for (index, (marker, at)) in spots.iter().enumerate().rev()
+    for (index, (marker, at)) in dots.into_iter().rev().chain(whole.into_iter().rev())
     {
         let key = MarkerKey::of(marker);
         let is_pointed = under.is_some_and(|under| return key.is(under)) || pointed.is_some_and(|pointed| return pointed.is(marker));
-        let near = ui.ctx().animate_bool(egui::Id::new(("land_mark", &marker.category, &marker.item_id)), is_pointed);
-        let radius = if index < named { MARK_RADIUS } else { small } + HOVER_GROWTH * near;
-        painter.circle_filled(pos2(at.x, at.y + 1.5), radius + 2.0, Color32::from_black_alpha(110));
+        let animated = |what: &str, is_so: bool| return ui.ctx().animate_bool(ui.id().with((what, &marker.category, &marker.item_id)), is_so);
+        let near = animated("near", is_pointed);
+        // A dot grows into its mark when its row comes into sight.
+        let grown = animated("whole", is_whole(marker)).max(near);
+        let radius = egui::lerp(DOT..=if index < named { MARK_RADIUS } else { small }, grown) + HOVER_GROWTH * near;
+        let painter = at_opacity(&painter, egui::lerp(DOT_OPACITY..=1.0, grown));
+        painter.circle_filled(pos2(at.x, at.y + 1.5), radius + 2.0, Color32::from_black_alpha(110).gamma_multiply(grown));
+        // A ring around a dot would be more than the dot.
+        if grown < 0.5
+        {
+            look_of_marker(map, marker).paint_marker(&painter, *at, radius, Standing::of(marker));
+            continue;
+        }
         draw_marker(&painter, map, marker, *at, radius);
         if near > 0.0
         {
@@ -446,6 +488,7 @@ fn round_the_corners(ui: &egui::Ui, canvas: Rect)
 mod tests
 {
     use super::*;
+    use std::collections::HashSet;
     use super::super::super::super::window::sample_map;
 
     const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(600.0, 300.0) };
@@ -485,13 +528,29 @@ mod tests
         let all: Vec<&MapMarker> = map.model.markers.iter().collect();
         let place = |name: &str| return all.iter().find(|marker| return marker.item_name == name).and_then(|marker| return map.place(marker));
         let (hilltop, bridge) = (place("Hilltop").expect("it is on the map"), place("Bridge").expect("it is on the map"));
-        let without = to_be_seen(&Land { panel: &panel, map: &map, pointed: None, route: None, has_player: true }, &all);
+        let without = to_be_seen(&Land { panel: &panel, map: &map, pointed: None, route: None, has_player: true, rows: None }, &all);
         assert!(without.contains(&hilltop) && without.contains(&bridge));
         panel.plan_route(&map, [0.0, 0.0]);
-        let way = to_be_seen(&Land { panel: &panel, map: &map, pointed: None, route: panel.route.as_ref(), has_player: true }, &all);
+        let way = to_be_seen(&Land { panel: &panel, map: &map, pointed: None, route: panel.route.as_ref(), has_player: true, rows: None }, &all);
         assert!(way.contains(&hilltop) && !way.contains(&bridge), "{way:?}");
         let names: Vec<&str> = next_marks(&map, panel.route.as_ref().expect("it is planned")).iter().map(|marker| return marker.item_name.as_str()).collect();
         assert_eq!(names, ["Hilltop"]);
+    }
+
+    #[test]
+    fn a_list_by_distance_shows_where_its_rows_in_sight_are()
+    {
+        let map = sample_map();
+        let panel = MapPanelState::default();
+        let all: Vec<&MapMarker> = map.model.markers.iter().collect();
+        let first = all.iter().find(|marker| return marker.item_name == "Hilltop").expect("it is on the map");
+        let items = HashSet::from([(first.category.as_str(), first.item_id.as_str())]);
+        let seen = |leads: bool| {
+            let rows = RowsInSight { items: items.clone(), leads };
+            return to_be_seen(&Land { panel: &panel, map: &map, pointed: None, route: None, has_player: false, rows: Some(&rows) }, &all);
+        };
+        assert_eq!(seen(true), [map.place(first).expect("it has a place")]);
+        assert_eq!(seen(false), places_of(&map, &all), "any other list shows all it has");
     }
 
     /// Where the middle of the canvas looks after so many frames with this view wanted.

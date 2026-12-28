@@ -49,6 +49,7 @@ mod person_names;
 mod pointed;
 mod place;
 pub(super) mod route_line;
+pub(super) mod rows_in_sight;
 mod session_card;
 mod session_strip;
 mod sidebar;

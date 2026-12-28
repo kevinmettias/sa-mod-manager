@@ -3,7 +3,7 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Foldable, Offered, ViewSettings, controls};
@@ -13,7 +13,7 @@ use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{HeadOf, ListHead};
-use self::list_map::{GAP, LEAST_HEIGHT, ListMaps, MapClick};
+use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::route_card::PlannedWay;
@@ -29,6 +29,7 @@ use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::distance_in_words;
 use super::icons::{Icon, Weight, labeled_button};
 use super::map_view::land_around::{LEAST_LAND, LandCard};
+use super::map_view::rows_in_sight::RowsInSight;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
@@ -141,9 +142,12 @@ impl LandBelow
 }
 
 /// The items in columns, under the headings that say when they can be done.
-fn item_columns(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'_>>)>) -> Option<ChecklistAction>
+///
+/// Returns the category and the item of what is in sight as well.
+fn item_columns<'c>(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'c>>)>) -> (Option<ChecklistAction>, HashSet<(&'c str, &'c str)>)
 {
     let mut action = None;
+    let mut in_sight = HashSet::new();
     ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
     // Short names stand in more columns, all with the same edges.
     let widest = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.whole_width(ui)).fold(0.0, f32::max);
@@ -163,15 +167,19 @@ fn item_columns(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'_>>)>) 
         let rows = cells.len().div_ceil(columns);
         for row in 0..rows
         {
-            ui.horizontal(|ui| {
+            let line = ui.horizontal(|ui| {
                 for cell in cells.iter().skip(row).step_by(rows)
                 {
                     action = cell.show(ui).or(action.take());
                 }
             });
+            if ui.is_rect_visible(line.response.rect)
+            {
+                in_sight.extend(cells.iter().skip(row).step_by(rows).map(|cell| return (cell.item.category_id.as_str(), cell.item.id.as_str())));
+            }
         }
     }
-    return action;
+    return (action, in_sight);
 }
 
 /// The map with what a list names: a district, what somebody gives, or else its categories.
@@ -909,6 +917,7 @@ impl ManagerWindow
             .take(group.drawn)
             .map(|item| return (item, self.marking(checklist, &item.category_id, &item.id, item.state)))
             .collect();
+        let has_card = matches!(head, ListHead::BelowItsCard);
         let frame = match &head
         {
             // It has the edge of its card, which is lit up while it is open.
@@ -934,7 +943,8 @@ impl ManagerWindow
             }
             ui.add_space(4.0);
             let places: Vec<MarkerKey> = drawn.iter().map(|(item, _)| return *item).filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
-            let sections = self.sections_with_cells(checklist, group, &drawn);
+            let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
+            let sections = self.sections_with_cells(checklist, group, &drawn, tells_distance);
             let names = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.width_of_name(ui)).fold(0.0, f32::max);
             let plate = ui.available_rect_before_wrap();
             let map_width = maps.as_ref().and_then(|maps| return maps.width_beside((plate.width(), names), &places));
@@ -943,7 +953,8 @@ impl ManagerWindow
                 ui.set_width(width);
                 return item_columns(ui, sections);
             });
-            action = list.inner.or(action.take());
+            let (asked, in_sight) = list.inner;
+            action = asked.or(action.take());
             if let (Some(maps), Some(width)) = (maps, map_width)
             {
                 let list = list.response.rect;
@@ -954,7 +965,8 @@ impl ManagerWindow
                     Some(ChecklistAction::Point(key)) => Some(key.clone()),
                     _ => None,
                 };
-                action = match maps.show(ui, column, (&group.key, &places), pointed.as_ref())
+                let rows = RowsInSight { items: in_sight, leads: tells_distance };
+                action = match maps.show(ui, column, ListBeside { key: &group.key, places: &places, rows: &rows, pointed: pointed.as_ref(), has_card })
                 {
                     Some(MapClick::Place(MarkerKey { category, item })) => Some(ChecklistAction::ShowOnMap { category, item }),
                     Some(MapClick::Ground) => Some(map_of(group)),
@@ -966,11 +978,10 @@ impl ManagerWindow
     }
 
     /// The items by when they can be done, each as the cell that shows it.
-    fn sections_with_cells<'c>(&self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)]) -> Vec<(Section, Vec<ItemCell<'c>>)>
+    fn sections_with_cells<'c>(&self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<(Section, Vec<ItemCell<'c>>)>
     {
         // Of all items, so that a heading counts also those that are not drawn.
         let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
-        let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
         let lit = self.completion.lit_place.as_ref();
         let has_boxes = drawn.iter().any(|(_, marking)| return !matches!(marking, Marking::Refused(_)));
         // Missions are told apart by who gives them; a hundred pigeons all look the same.

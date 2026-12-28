@@ -1,11 +1,13 @@
 //! The map beside an opened list: where the things of the list are. It stays in view
-//! while the list is scrolled. What the pointer is on in the list has a ring on the map,
-//! and what it is on there has its row lit.
+//! while the list is scrolled, and a list by distance takes it along: it shows where the
+//! rows in sight are. What the pointer is on in the list has a ring on the map, and what it
+//! is on there has its row lit.
 
 use eframe::egui::{self, Color32, CornerRadius, Rangef, Rect, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashSet;
 use super::ITEM_COLUMN_WIDTH;
 use super::super::map_view::land_around::Land;
+use super::super::map_view::rows_in_sight::RowsInSight;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MapTextures, MarkerKey, ShownMap};
 use crate::capabilities::world_map::MapMarker;
@@ -25,22 +27,31 @@ pub(super) const LEAST_HEIGHT: f32 = 260.0;
 /// nor a tower.
 const SHAPES: std::ops::RangeInclusive<f32> = 0.7..=1.15;
 
-/// What stands above a list that was just opened, its card and its head: the whole map is
-/// in sight below them.
-const ABOVE_THE_LIST: f32 = 230.0;
+/// Of a map that goes along with its rows, whose places lie in another shape every time.
+const LED_SHAPE: f32 = 1.5;
+
+/// What stands above a list that was just opened, its card and its head, and what stands
+/// above one without a card: the whole map is in sight below them.
+const BELOW_A_CARD: f32 = 230.0;
+const BELOW_A_HEAD: f32 = 90.0;
 
 /// How far from the end of the page the map stays, where the page fades out.
 const CLEAR_OF_FADE: f32 = 32.0;
 
 /// Where a map of this shape stands in its column beside the list, with this much of the
-/// page in sight.
-fn map_area(column: Rect, shape: f32, seen: Rangef) -> Rect
+/// page in sight, and so much above the list.
+fn map_area(column: Rect, shape: f32, (seen, above): (Rangef, f32)) -> Rect
 {
-    let wanted = column.width() * shape.clamp(*SHAPES.start(), *SHAPES.end());
-    let height = (seen.span() - ABOVE_THE_LIST).min(wanted).min(column.height()).max(LEAST_HEIGHT);
+    let height = (seen.span() - above).min(column.width() * shape).min(column.height()).max(LEAST_HEIGHT);
     let lowest = (column.bottom() - height).max(column.top());
     let top = (seen.min + CLEAR_OF_FADE).clamp(column.top(), lowest);
     return Rect::from_min_size(pos2(column.left(), top), vec2(column.width(), height));
+}
+
+/// The shape for places that lie like this.
+fn shape_for(places: Option<f32>) -> f32
+{
+    return places.unwrap_or(1.0).clamp(*SHAPES.start(), *SHAPES.end());
 }
 
 /// How wide the map is beside a list on a plate of this width; none where the names, the
@@ -58,6 +69,20 @@ fn markers_of<'m>(map: &'m ShownMap, places: &[MarkerKey]) -> Vec<&'m MapMarker>
     let listed: HashSet<(&str, &str)> = places.iter().map(|key| return (key.category.as_str(), key.item.as_str())).collect();
     let is_listed = |marker: &&MapMarker| return listed.contains(&(marker.category.as_str(), marker.item_id.as_str()));
     return map.model.markers.iter().filter(is_listed).filter(|marker| return map.place(marker).is_some()).collect();
+}
+
+/// A list with places, for the map beside it.
+#[derive(Clone, Copy)]
+pub(super) struct ListBeside<'a>
+{
+    pub(super) key: &'a str,
+    pub(super) places: &'a [MarkerKey],
+    /// The rows that are in sight now.
+    pub(super) rows: &'a RowsInSight<'a>,
+    /// The one that the pointer is on.
+    pub(super) pointed: Option<&'a MarkerKey>,
+    /// Whether it was opened below its card.
+    pub(super) has_card: bool,
 }
 
 /// What a click on the map was on.
@@ -105,15 +130,18 @@ impl<'a> ListMaps<'a>
     }
 
     /// Draw the map of a list in the column beside it.
-    pub(super) fn show(&mut self, ui: &mut egui::Ui, column: Rect, (list, places): (&str, &[MarkerKey]), pointed: Option<&MarkerKey>) -> Option<MapClick>
+    pub(super) fn show(&mut self, ui: &mut egui::Ui, column: Rect, list: ListBeside<'_>) -> Option<MapClick>
     {
+        let ListBeside { key, places, rows, pointed, has_card } = list;
         self.drawn.has_any = true;
         let panel = self.panel;
-        let land = panel.map.as_ref().map(|map| return Land { panel, map, pointed, route: None, has_player: false });
+        let land = panel.map.as_ref().map(|map| return Land { panel, map, pointed, route: None, has_player: false, rows: Some(rows) });
         let markers = land.as_ref().map(|land| return markers_of(land.map, places)).unwrap_or_default();
-        let shape = land.as_ref().and_then(|land| return land.shape(&markers)).unwrap_or(1.0);
-        let area = map_area(column, shape, ui.clip_rect().y_range());
-        let mut ui = ui.new_child(UiBuilder::new().id_salt(("list_map", list)).max_rect(area));
+        let places_lie = || return shape_for(land.as_ref().and_then(|land| return land.shape(&markers)));
+        let shape = if rows.leads { LED_SHAPE } else { places_lie() };
+        let above = if has_card { BELOW_A_CARD } else { BELOW_A_HEAD };
+        let area = map_area(column, shape, (ui.clip_rect().y_range(), above));
+        let mut ui = ui.new_child(UiBuilder::new().id_salt(("list_map", key)).max_rect(area));
         let response = ui.interact(area, ui.id().with("map"), egui::Sense::click());
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Open the map"));
         if !ui.is_rect_visible(area)
@@ -170,7 +198,7 @@ mod tests
     {
         let seen = Rangef::new(100.0, 800.0);
         let column = |top: f32, height: f32| return Rect::from_min_size(pos2(500.0, top), vec2(450.0, height));
-        let map_area = |column: Rect, seen: Rangef| return map_area(column, 2.0, seen);
+        let map_area = |column: Rect, seen: Rangef| return map_area(column, shape_for(Some(2.0)), (seen, BELOW_A_CARD));
         let opened = map_area(column(300.0, 2000.0), seen);
         assert_eq!((opened.top(), opened.height()), (300.0, 470.0), "beside the first of the items");
         assert!(opened.bottom() <= seen.max, "and all of it in sight");
@@ -183,7 +211,7 @@ mod tests
     fn a_map_is_no_taller_than_its_places_need()
     {
         let column = Rect::from_min_size(pos2(500.0, 300.0), vec2(450.0, 2000.0));
-        let height = |shape: f32| return map_area(column, shape, Rangef::new(100.0, 1200.0)).height();
+        let height = |shape: f32| return map_area(column, shape_for(Some(shape)), (Rangef::new(100.0, 1200.0), BELOW_A_CARD)).height();
         assert_eq!([height(0.2), height(0.8), height(3.0)], [315.0, 360.0, 517.5]);
     }
 }

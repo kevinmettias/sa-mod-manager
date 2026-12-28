@@ -158,6 +158,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   mark in turn. What cannot be marked has no box; a mission shows the icon of the one who gives it, as on the map.
   Beside an open list stands a map of just what it lists, where the window is wide enough, and it stays in view while you
   scroll. Point at a name and its place gets a ring; point at a place and its name lights up. A click on it opens the map there.
+  In a long list the places of the rows in sight have their icons and the rest are dots, and a list by distance takes its map along as you scroll.
   The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
   one opens the map there. It shows the ground that you are on: a place far beyond the others comes into view when you point at its row. The checklist has the same picture under its cards where they leave room for it. While
   you search, and under "Ending" and "Missed", it shows where the listed items are. An item you point at lights up on it.

@@ -19,10 +19,11 @@ const WIDEST_SEARCH: f32 = 420.0;
 /// the gap to what stands next to it.
 const SEARCH_MARGINS: f32 = 76.0;
 
-/// What the pickers and the icons beside the search take, each with the gap beside it.
-const REGION_WIDTH: f32 = 160.0;
-const CHARACTER_WIDTH: f32 = 140.0;
-const GROUPING_WIDTH: f32 = 176.0;
+/// What the pickers and the icons beside the search take, each with the gap beside it. A
+/// picker has a second width, for a row in which all of them have no room otherwise.
+const REGION_WIDTHS: [f32; 2] = [160.0, 134.0];
+const CHARACTER_WIDTHS: [f32; 2] = [140.0, 120.0];
+const GROUPING_WIDTHS: [f32; 2] = [176.0, 146.0];
 const PICKER_GAP: f32 = 10.0;
 const ICONS_WIDTH: f32 = 156.0;
 
@@ -162,8 +163,8 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
     let ViewSettings { search, filter, grouping, order, counted_only, region, character } = view;
-    let all = [(Picker::Region, REGION_WIDTH), (Picker::Character, CHARACTER_WIDTH), (Picker::Grouping, GROUPING_WIDTH)];
-    let pickers: Vec<(Picker, f32)> = all
+    let all = [(Picker::Region, REGION_WIDTHS), (Picker::Character, CHARACTER_WIDTHS), (Picker::Grouping, GROUPING_WIDTHS)];
+    let pickers: Vec<(Picker, [f32; 2])> = all
         .into_iter()
         .filter(|(picker, _)| {
             return match picker
@@ -174,8 +175,10 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             };
         })
         .collect();
-    let widths: Vec<f32> = pickers.iter().map(|(_, width)| return *width).collect();
-    let (beside, below) = pickers.split_at(count_beside_search(ui.available_width(), &widths));
+    let widths: Vec<[f32; 2]> = pickers.iter().map(|(_, widths)| return *widths).collect();
+    let (count, is_tight) = beside_search(ui.available_width(), &widths);
+    let (beside, below) = pickers.split_at(count);
+    let beside: Vec<(Picker, f32)> = beside.iter().map(|(picker, [usual, tight])| return (*picker, if is_tight { *tight } else { *usual })).collect();
     let mut show = |ui: &mut egui::Ui, (picker, width): (Picker, f32)| {
         let width = width - PICKER_GAP;
         match picker
@@ -197,7 +200,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = PICKER_GAP;
         search_field(ui, search, beside.iter().map(|(_, width)| return width).sum());
-        for picker in beside
+        for picker in &beside
         {
             show(ui, *picker);
         }
@@ -246,9 +249,9 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             }
         }
         // On a narrow page they would lie under the buttons beside the search.
-        for picker in below
+        for (picker, [usual, _]) in below
         {
-            show(ui, *picker);
+            show(ui, (*picker, *usual));
         }
     });
     keep_apart(&before, region, grouping);
@@ -265,17 +268,19 @@ enum Picker
 }
 
 /// How many of the pickers, which are so wide, stand between the search, at its narrowest,
-/// and the buttons.
-fn count_beside_search(row: f32, pickers: &[f32]) -> usize
+/// and the buttons, and whether they do so only with the second of their widths.
+fn beside_search(row: f32, pickers: &[[f32; 2]]) -> (usize, bool)
 {
-    let mut left = row - NARROWEST_SEARCH - SEARCH_MARGINS - ICONS_WIDTH;
-    return pickers
-        .iter()
-        .take_while(|width| {
-            left -= **width;
+    let count = |width_of: fn(&[f32; 2]) -> f32| {
+        let mut left = row - NARROWEST_SEARCH - SEARCH_MARGINS - ICONS_WIDTH;
+        let have_room = pickers.iter().take_while(|widths| {
+            left -= width_of(widths);
             return left >= 0.0;
-        })
-        .count();
+        });
+        return have_room.count();
+    };
+    let (usual, tight) = (count(|[usual, _]| return *usual), count(|[_, tight]| return *tight));
+    return (tight, tight > usual);
 }
 
 /// Which of the cards stand first. The icon is lit up while that is not as usual.
@@ -398,7 +403,7 @@ fn grouping_picker(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &
     ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         let list = picker("completion_grouping").selected_text(grouping_in_words(before)).width(width).truncate();
         let shown = list.show_ui(ui, |ui| {
-            ui.set_min_width(GROUPING_WIDTH);
+            ui.set_min_width(GROUPING_WIDTHS[0]);
             ui.spacing_mut().item_spacing.y = 1.0;
             grouping_choice(ui, &mut shown, offered);
         });
@@ -468,11 +473,13 @@ mod tests
     #[test]
     fn the_pickers_leave_the_line_of_the_search_before_they_lie_under_its_buttons()
     {
-        let all = [REGION_WIDTH, CHARACTER_WIDTH, GROUPING_WIDTH];
-        assert_eq!(count_beside_search(1000.0, &all), 3);
-        assert_eq!(count_beside_search(660.0, &all), 1, "in a small window the others stand with the filters");
-        assert_eq!(count_beside_search(660.0, &[GROUPING_WIDTH]), 1);
-        assert_eq!(count_beside_search(400.0, &all), 0);
+        let all = [REGION_WIDTHS, CHARACTER_WIDTHS, GROUPING_WIDTHS];
+        assert_eq!(beside_search(1000.0, &all), (3, false));
+        assert_eq!(beside_search(860.0, &all), (3, true), "narrower ones, rather than one in a line of its own");
+        assert_eq!(beside_search(660.0, &all), (1, false), "in a small window the others stand with the filters");
+        assert_eq!(beside_search(660.0, &[GROUPING_WIDTHS]), (1, false));
+        assert_eq!(beside_search(717.0, &[REGION_WIDTHS, GROUPING_WIDTHS]), (2, true));
+        assert_eq!(beside_search(400.0, &all), (0, false));
     }
 
     #[test]
@@ -495,7 +502,7 @@ mod tests
         // A menu that has just opened finds its size first.
         let mut frame = |grouping: &mut ChecklistGrouping, events: Vec<egui::Event>| -> Vec<(String, egui::Rect)> {
             let output = context.run(egui::RawInput { events, ..Default::default() }, |context| {
-                egui::CentralPanel::default().show(context, |ui| grouping_picker(ui, grouping, &offered, GROUPING_WIDTH));
+                egui::CentralPanel::default().show(context, |ui| grouping_picker(ui, grouping, &offered, GROUPING_WIDTHS[0]));
             });
             return output.shapes.into_iter().filter_map(|shape| {
                 return if let egui::Shape::Text(text) = shape.shape { Some((text.galley.text().to_string(), text.visual_bounding_rect())) } else { None };
