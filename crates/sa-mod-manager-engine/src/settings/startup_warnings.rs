@@ -10,11 +10,15 @@ pub(super) fn warn_if_configured_game_root_invalid(game_root: Option<&Path>)
     };
     if game_executable_path(root).is_none()
     {
-        // Without packages no folder is a game, and the setting is not to blame.
-        let problems = collect_package_problems(&[]);
-        if let Some(problem) = problems.iter().find(|problem| return problem.kind == PackageProblemKind::NoGamePackage)
+        // Without its package no folder is a game, and the setting is not to blame.
+        let mut problems = collect_package_problems(&[]);
+        problems.retain(|problem| return problem.kind != PackageProblemKind::LaterPackage);
+        if !problems.is_empty()
         {
-            log_warn!("{}", problem.line());
+            for problem in problems
+            {
+                log_warn!("{}", problem.line());
+            }
             return;
         }
         log_warn!(

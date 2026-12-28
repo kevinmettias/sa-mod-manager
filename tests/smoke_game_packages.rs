@@ -417,6 +417,7 @@ fn a_package_for_a_later_manager_works_without_what_that_one_added()
     assert!(refused.contains("made for package contract 1.999") && refused.contains("executables"), "{refused}");
     let no_save = user.fails(&["saves", "mark", "--game", &game, "--done", "a:b"]);
     assert!(no_save.contains("no loaded game package recognizes this folder"), "{no_save}");
+    assert!(no_save.contains("not loaded: `moon-lander`"), "{no_save}");
 }
 
 #[test]

@@ -178,7 +178,14 @@ fn unrecognized_folder(folder: &Path, packages: &PackageSet, has_game: bool) -> 
     }
     else if has_game
     {
-        format!("{} has none of the files the loaded packages look for", folder.display())
+        let unloaded: Vec<String> = packages
+            .records()
+            .iter()
+            .filter(|record| return record.outcome.refusal().is_some())
+            .map(|record| return format!("`{}`", record.id))
+            .collect();
+        let looked = format!("{} has none of the files the loaded packages look for", folder.display());
+        if unloaded.is_empty() { looked } else { format!("{looked}; not loaded: {}", unloaded.join(", ")) }
     }
     else
     {
