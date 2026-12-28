@@ -55,6 +55,7 @@ mod stop_list;
 mod stop_numbers;
 mod useful_spots;
 mod view_controls;
+mod way_sign;
 
 use self::canvas::map_canvas;
 use self::changes_card::changes_card;

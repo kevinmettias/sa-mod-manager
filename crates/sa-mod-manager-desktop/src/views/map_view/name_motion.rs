@@ -72,7 +72,8 @@ pub(super) struct Leaving
 
 impl NameMotion
 {
-    /// Names that stand still, for a map that does not move.
+    /// Names that stand still.
+    #[cfg(test)]
     pub(super) fn still() -> Self
     {
         return Self { glide: 1.0, fade: 1.0, is_first: true, ..Self::default() };

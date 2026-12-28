@@ -1,8 +1,10 @@
 //! The land around the save, on the Overview and under the checklist: where the
 //! player saved and the things that a list beside it names, each with its name
-//! where they are few. A click on one opens the map there.
+//! where they are few. A click on one opens the map there. With a route planned it
+//! shows the way to the next stop, and goes along with the player of a running game.
 
-use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, mutex::Mutex, pos2, vec2};
+use std::sync::Arc;
 use super::canvas::{PlayerMarks, draw_tiles};
 use super::hover_card::marker_hint;
 use super::lettering::{NameChoice, draw_district_names, note, note_size};
@@ -10,12 +12,15 @@ use super::name_motion::NameMotion;
 use super::name_room::Obstacles;
 use super::markers::{HOVER_GROWTH, draw_marker};
 use super::open_sea::draw_open_sea;
+use super::route_line::{along_the_route, draw_way_ahead};
+use super::stop_numbers::StopNumbers;
+use super::way_sign::WaySign;
 use super::super::cards::{card, heading};
 use super::super::completion_tab::map_link;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::super::state::UiTab;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{ManagerWindow, MapLook, MapPanelState, MarkerKey, ShownMap};
+use super::super::super::window::{Glide, ManagerWindow, MapCamera, MapLook, MapPanelState, MapRoute, MarkerKey, ShownMap};
 use crate::capabilities::world_map::MapMarker;
 
 const LEAST_HEIGHT: f32 = 300.0;
@@ -31,7 +36,8 @@ pub(in super::super) const LEAST_LAND: f32 = LEAST_HEIGHT + AROUND_PICTURE;
 
 const MARK_RADIUS: f32 = 13.0;
 
-/// More marks than this have no names beside them, and are smaller.
+/// More marks than this have no names beside them, and are smaller. So are those that
+/// are no stops while a route is planned.
 const MOST_NAMES: usize = 14;
 const SMALL_MARK: f32 = 9.0;
 
@@ -65,6 +71,61 @@ fn part_around(points: &[Pos2]) -> Option<Rect>
     }
     let least = vec2((LEAST_PART - part.width()).max(0.0) / 2.0, (LEAST_PART - part.height()).max(0.0) / 2.0);
     return Some(part.expand2(least));
+}
+
+/// So many stops of a route are shown, and the legs that lead to them. More would
+/// hide the way to the next one.
+const STOPS_SHOWN: usize = 4;
+
+/// A frame that took longer counts as this long, in seconds.
+const LONGEST_STEP: f32 = 0.05;
+
+/// What the small map showed in the frame before.
+#[derive(Default)]
+struct SeenLand
+{
+    glide: Glide,
+    /// Which picture, and when it was drawn.
+    picture: usize,
+    pass: u64,
+}
+
+/// The view on its way to `wanted`. A map that was not there before opens where it belongs.
+fn glided(ui: &egui::Ui, picture: usize, wanted: MapCamera) -> MapCamera
+{
+    let seen: Arc<Mutex<SeenLand>> = ui.data_mut(|data| return Arc::clone(data.get_temp_mut_or_default(ui.id().with("land_view"))));
+    let (pass, seconds) = (ui.ctx().cumulative_pass_nr(), ui.input(|input| return input.stable_dt).min(LONGEST_STEP));
+    let mut seen = seen.lock();
+    if seen.picture != picture || seen.pass.saturating_add(1) < pass || ui.style().animation_time <= 0.0
+    {
+        seen.glide.arrive();
+    }
+    (seen.picture, seen.pass) = (picture, pass);
+    let shown = seen.glide.follow(wanted, seconds);
+    if seen.glide.is_moving(wanted)
+    {
+        ui.ctx().request_repaint();
+    }
+    return shown;
+}
+
+/// What to do at the next stops of a route, the nearest first.
+fn next_marks<'m>(map: &'m ShownMap, route: &MapRoute) -> Vec<&'m MapMarker>
+{
+    return route.way_ahead().take(STOPS_SHOWN).filter_map(|(_, stop)| return map.marker(stop.first_item()?)).collect();
+}
+
+/// The places on the picture that have to be seen: the player, and the whole way to the
+/// next stop, or without a route all the places of the list.
+fn to_be_seen(map: &ShownMap, route: Option<&MapRoute>, markers: &[&MapMarker]) -> Vec<Pos2>
+{
+    let players = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).take(1);
+    let way = route.and_then(MapRoute::next_leg).map(|leg| return leg.line.iter().filter_map(|world| return map.place_of(*world)));
+    return match way
+    {
+        Some(way) => players.chain(way).collect(),
+        None => players.chain(markers.iter().filter_map(|marker| return map.place(marker))).collect(),
+    };
 }
 
 /// Where the name of a mark stands: beside it, or where nothing else is.
@@ -164,22 +225,36 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
     };
     let painter = ui.painter_at(canvas);
     let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);
-    let players = map.model.players.iter().filter_map(|player| return map.place_of(player.world));
-    let points: Vec<Pos2> = players.take(1).chain(markers.iter().filter_map(|marker| return map.place(marker))).collect();
-    let placed = map.view_around(canvas, part_around(&points), CLOSEST)?.placed(canvas, size);
+    let sign = panel.route.as_ref().and_then(|route| return WaySign::lay_out(&painter, map, route, canvas));
+    let room = sign.as_ref().map_or(canvas, |sign| return sign.room_above(canvas));
+    let points = to_be_seen(map, panel.route.as_ref(), markers);
+    let wanted = map.view_in((room, canvas), part_around(&points), CLOSEST)?;
+    let picture_id = Arc::as_ptr(picture).addr();
+    let placed = glided(ui, picture_id, wanted).placed(canvas, size);
     draw_open_sea(&painter, picture, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, picture, look, placed);
 
+    let route = panel.route.as_ref().filter(|route| return route.next_stop().is_some());
+    let next = route.map(|route| return next_marks(map, route)).unwrap_or_default();
+    // What the list names is there as well, and a stop is not drawn twice.
+    let others = markers.iter().copied().filter(|marker| return !next.iter().any(|stop| return MarkerKey::of(stop).is(marker)));
+    let markers: Vec<&MapMarker> = next.iter().copied().chain(others).collect();
+    let numbers = route.map(|route| return StopNumbers::lay_out(&painter, map, route, placed, (MARK_RADIUS, STOPS_SHOWN))).unwrap_or_default();
     let spots: Vec<(&MapMarker, Pos2)> = markers.iter().filter_map(|marker| return Some((*marker, placed.lerp_inside(map.place(marker)?.to_vec2())))).collect();
     let mut taken: Vec<Rect> = spots.iter().map(|(_, at)| return Rect::from_center_size(*at, vec2(MARK_RADIUS * 2.0, MARK_RADIUS * 2.0))).collect();
     let saved_at = map.model.players.first().and_then(|player| return map.place_of(player.world)).map(|at| return placed.lerp_inside(at.to_vec2()));
     taken.extend(saved_at.map(|at| return Rect::from_center_size(at, vec2(PLAYER_ROOM, PLAYER_ROOM))));
+    taken.extend(numbers.covered().chain(sign.iter().map(|sign| return sign.area)));
+    // With a route the stops are what matters, and all else steps back.
+    let named = if route.is_some() { next.len() } else if spots.len() <= MOST_NAMES { spots.len() } else { 0 };
+    let way = route.map(|route| return along_the_route(canvas, map, route, placed, STOPS_SHOWN)).unwrap_or_default();
     let mut names: Vec<(&str, Pos2, Align2)> = Vec::new();
-    let are_few = spots.len() <= MOST_NAMES;
-    for (marker, at) in spots.iter().filter(|_| return are_few)
+    for (marker, at) in spots.iter().take(named)
     {
         let letters = note_size(&painter, &marker.item_name);
-        if let Some((corner, anchor)) = place_of_name(canvas, *at, letters, &taken)
+        let beside_the_way: Vec<Rect> = taken.iter().chain(&way).copied().collect();
+        let free = place_of_name(canvas, *at, letters, &beside_the_way).or_else(|| return place_of_name(canvas, *at, letters, &taken));
+        if let Some((corner, anchor)) = free
         {
             taken.push(anchor.anchor_size(corner, letters));
             names.push((&marker.item_name, corner, anchor));
@@ -187,22 +262,29 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
     }
     let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, &taken);
     taken.extend(players.covered());
-    draw_district_names(&painter, &map.districts, placed, &Obstacles { plates: taken, ..Obstacles::default() }, look, (NameChoice::default(), NameMotion::still()));
+    let obstacles = Obstacles { plates: taken, faint: way, ..Obstacles::default() };
+    if let Some(route) = route
+    {
+        draw_way_ahead(&painter, map, route, placed, STOPS_SHOWN);
+    }
+    let motion = NameMotion::follow(ui.ctx(), ui.id().with("land_names"), picture_id);
+    draw_district_names(&painter, &map.districts, placed, &obstacles, look, (NameChoice::default(), motion));
 
     let pointer = response.hover_pos();
-    let under = pointer.and_then(|pointer| {
+    let is_sign_pointed = pointer.is_some_and(|pointer| return sign.as_ref().is_some_and(|sign| return sign.area.contains(pointer)));
+    let under = pointer.filter(|_| return !is_sign_pointed).and_then(|pointer| {
         let near = spots.iter().map(|(marker, at)| return (at.distance(pointer), *marker)).filter(|(distance, _)| return *distance <= MARK_RADIUS + 4.0);
         return near.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, marker)| return marker);
     });
     let saved = players.draw(&painter, false, pointer);
     let told = players.draw(&painter, true, pointer).or(saved);
     // The nearest one is drawn last, over the others.
-    for (marker, at) in spots.iter().rev()
+    for (index, (marker, at)) in spots.iter().enumerate().rev()
     {
         let key = MarkerKey::of(marker);
         let is_pointed = under.is_some_and(|under| return key.is(under)) || panel.pointed.as_ref().is_some_and(|pointed| return pointed.is(marker));
         let near = ui.ctx().animate_bool(egui::Id::new(("land_mark", &marker.category, &marker.item_id)), is_pointed);
-        let radius = if are_few { MARK_RADIUS } else { SMALL_MARK } + HOVER_GROWTH * near;
+        let radius = if index < named { MARK_RADIUS } else { SMALL_MARK } + HOVER_GROWTH * near;
         painter.circle_filled(pos2(at.x, at.y + 1.5), radius + 2.0, Color32::from_black_alpha(110));
         draw_marker(&painter, map, marker, *at, radius);
         if near > 0.0
@@ -210,6 +292,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
             painter.circle_stroke(*at, radius + 4.0, Stroke::new(2.5_f32, Color32::WHITE.gamma_multiply(near)));
         }
     }
+    numbers.draw(&painter);
     players.draw_names(&painter);
     for (name, corner, anchor) in names
     {
@@ -219,6 +302,10 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
     {
         note(&painter, pos2(at.x, at.y - PLAYER_ROOM / 2.0), Align2::CENTER_BOTTOM, &text);
     }
+    if let Some(sign) = sign
+    {
+        sign.draw(&painter, is_sign_pointed);
+    }
     round_the_corners(ui, canvas);
 
     let response = response.clone().on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -227,7 +314,8 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
         let words = panel.pins.note(&marker.category, &marker.item_id);
         response.on_hover_ui_at_pointer(|ui| marker_hint(ui, map, marker, words));
     }
-    return under.map(MarkerKey::of);
+    let next = next.first().copied().filter(|_| return is_sign_pointed);
+    return under.or(next).map(MarkerKey::of);
 }
 
 /// The tiles of a picture end square; the card around it covers their corners.
@@ -243,6 +331,7 @@ fn round_the_corners(ui: &egui::Ui, canvas: Rect)
 mod tests
 {
     use super::*;
+    use super::super::super::super::window::sample_map;
 
     const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(600.0, 300.0) };
     const LETTERS: egui::Vec2 = vec2(90.0, 26.0);
@@ -255,6 +344,57 @@ mod tests
         let single = part_around(&[pos2(0.5, 0.5)]).expect("one place");
         assert!((single.width() - LEAST_PART).abs() < 1.0e-6 && single.center().distance(pos2(0.5, 0.5)) < 1.0e-6);
         assert_eq!(part_around(&[]), None);
+    }
+
+    #[test]
+    fn with_a_route_the_way_to_the_next_stop_is_shown_and_not_the_whole_list()
+    {
+        let map = sample_map();
+        let mut panel = MapPanelState::default();
+        let all: Vec<&MapMarker> = map.model.markers.iter().collect();
+        let place = |name: &str| return all.iter().find(|marker| return marker.item_name == name).and_then(|marker| return map.place(marker));
+        let (hilltop, bridge) = (place("Hilltop").expect("it is on the map"), place("Bridge").expect("it is on the map"));
+        let without = to_be_seen(&map, None, &all);
+        assert!(without.contains(&hilltop) && without.contains(&bridge));
+        panel.plan_route(&map, [0.0, 0.0]);
+        let way = to_be_seen(&map, panel.route.as_ref(), &all);
+        assert!(way.contains(&hilltop) && !way.contains(&bridge), "{way:?}");
+        let names: Vec<&str> = next_marks(&map, panel.route.as_ref().expect("it is planned")).iter().map(|marker| return marker.item_name.as_str()).collect();
+        assert_eq!(names, ["Hilltop"]);
+    }
+
+    /// Where the middle of the canvas looks after so many frames with this view wanted.
+    fn view_after(context: &egui::Context, frames: usize, wanted: MapCamera) -> Pos2
+    {
+        let mut shown = None;
+        for _ in 0..frames
+        {
+            let _ = context.run(egui::RawInput::default(), |context| {
+                egui::CentralPanel::default().show(context, |ui| shown = Some(glided(ui, 1, wanted).center));
+            });
+        }
+        return shown.expect("a frame was drawn");
+    }
+
+    #[test]
+    fn the_view_glides_with_the_player_and_opens_in_its_place()
+    {
+        let context = egui::Context::default();
+        let at = |x: f32| {
+            let mut camera = MapCamera::default();
+            camera.look_at(pos2(x, 0.5), 4.0);
+            return camera;
+        };
+        assert_eq!(view_after(&context, 1, at(0.4)), pos2(0.4, 0.5), "it opens there");
+        let on_its_way = view_after(&context, 1, at(0.6));
+        assert!(on_its_way.x > 0.4 && on_its_way.x < 0.6, "{on_its_way:?}");
+        assert_eq!(view_after(&context, 200, at(0.6)), pos2(0.6, 0.5));
+        // Other pages were looked at meanwhile.
+        for _ in 0..3
+        {
+            let _ = context.run(egui::RawInput::default(), |_| {});
+        }
+        assert_eq!(view_after(&context, 1, at(0.3)), pos2(0.3, 0.5));
     }
 
     #[test]

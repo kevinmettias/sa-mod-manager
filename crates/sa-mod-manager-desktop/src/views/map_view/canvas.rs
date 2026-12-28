@@ -124,9 +124,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let mut numbers = StopNumbers::default();
     if let Some(route) = &panel.route
     {
-        numbers = StopNumbers::lay_out(&painter, map, route, placed, marks.radius());
+        numbers = StopNumbers::lay_out(&painter, map, route, placed, (marks.radius(), usize::MAX));
         obstacles.marks.extend(numbers.covered());
-        obstacles.faint.extend(along_the_route(canvas, map, route, placed));
+        obstacles.faint.extend(along_the_route(canvas, map, route, placed, usize::MAX));
     }
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());

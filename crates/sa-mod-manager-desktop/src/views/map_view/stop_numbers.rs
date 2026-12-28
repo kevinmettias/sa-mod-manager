@@ -30,13 +30,14 @@ pub(super) struct StopNumbers
 
 impl StopNumbers
 {
-    /// `radius` is that of the markers.
-    pub(super) fn lay_out(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, radius: f32) -> Self
+    /// The numbers of the next `most` stops. `radius` is that of the markers.
+    pub(super) fn lay_out(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, (radius, most): (f32, usize)) -> Self
     {
         let canvas = painter.clip_rect();
         let on_screen = |stop: &RouteStop| return map.place_of(stop.world).map(|point| return placed.lerp_inside(point.to_vec2()));
         let ahead: Vec<(usize, usize, Pos2)> = route
             .way_ahead()
+            .take(most)
             .enumerate()
             .filter_map(|(after, (index, stop))| return Some((after, index, on_screen(stop)?)))
             .filter(|(_, _, point)| return canvas.contains(*point))

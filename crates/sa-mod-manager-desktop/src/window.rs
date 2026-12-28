@@ -102,7 +102,7 @@ pub(super) use self::map_panel::{
 };
 #[cfg(test)]
 pub(super) use self::map_panel::{sample_sessions, tests::sample_map};
-pub(super) use self::map_camera::MapCamera;
+pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
 pub(super) use self::map_textures::MapTextures;

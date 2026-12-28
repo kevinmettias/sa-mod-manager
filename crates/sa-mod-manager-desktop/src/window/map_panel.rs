@@ -147,14 +147,21 @@ impl ShownMap
     /// `closest`, or all of the land.
     pub(crate) fn view_around(&self, canvas: egui::Rect, part: Option<egui::Rect>, closest: f32) -> Option<MapCamera>
     {
+        return self.view_in((canvas, canvas), part, closest);
+    }
+
+    /// The same in the `room` that other things leave of the canvas.
+    pub(crate) fn view_in(&self, (room, canvas): (egui::Rect, egui::Rect), part: Option<egui::Rect>, closest: f32) -> Option<MapCamera>
+    {
         let picture = self.picture_size()?;
         let Some(part) = part else
         {
             return Some(MapCamera::on_land(canvas, picture, self.land));
         };
         let mut camera = MapCamera::default();
-        camera.show_part(canvas, picture, part, closest);
-        return Some(camera.slid_over(canvas, picture, self.land));
+        camera.show_part_in(room, canvas, picture, part, closest);
+        // Slid over the land, a part beside other things would come to lie under them.
+        return Some(if room == canvas { camera.slid_over(canvas, picture, self.land) } else { camera });
     }
 
     /// The part of the picture that has land, 0 to 1 on both axes.

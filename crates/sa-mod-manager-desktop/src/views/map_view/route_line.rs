@@ -64,8 +64,14 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
     {
         draw_leg(painter, &points_of(map, leg, placed), leg, [LINE_COLOR, BEHIND_SHADE].map(|color| return color.gamma_multiply(BEHIND)), LINE_WIDTH);
     }
+    draw_way_ahead(painter, map, route, placed, usize::MAX);
+}
+
+/// Draw the way to the next stop, with so many `legs` in all.
+pub(super) fn draw_way_ahead(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, legs: usize)
+{
     // The next leg lies over the later ones where they share a road.
-    for (index, leg) in route.ahead().iter().enumerate().rev()
+    for (index, leg) in route.ahead().iter().take(legs).enumerate().rev()
     {
         let points = points_of(map, leg, placed);
         if index > 0
@@ -87,14 +93,14 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
 /// How far apart the pieces are in which the line keeps names away.
 const PIECE: f32 = 8.0;
 
-/// Where the way that is left runs on the canvas, in small pieces: a name on the map
-/// stands beside it where it can.
-pub(super) fn along_the_route(canvas: Rect, map: &ShownMap, route: &MapRoute, placed: Rect) -> Vec<Rect>
+/// Where the next `legs` of the way run on the canvas, in small pieces: a name on the
+/// map stands beside them where it can.
+pub(super) fn along_the_route(canvas: Rect, map: &ShownMap, route: &MapRoute, placed: Rect, legs: usize) -> Vec<Rect>
 {
     let side = egui::Vec2::splat(PIECE);
     let near = canvas.expand(PIECE);
     let mut pieces = Vec::new();
-    for leg in route.ahead()
+    for leg in route.ahead().iter().take(legs)
     {
         let points = points_of(map, leg, placed);
         for (from, to) in points.iter().zip(points.iter().skip(1))
