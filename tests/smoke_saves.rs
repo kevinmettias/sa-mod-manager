@@ -782,6 +782,7 @@ fn no_command_writes_into_a_folder_a_session_plays_in()
         (&set.game, vec!["saves", "patch", &live, "--set", "player.cash=5", "--output", &slot]),
         // The folder is played in, whatever game the command is asked about.
         (&elsewhere, vec!["saves", "patch", &live, "--set", "player.cash=5"]),
+        (&elsewhere, vec!["saves", "mark", &live, "--done", "cds"]),
     ]
     {
         let refused = run_failing_with_env(root, &arguments, &set.environment());

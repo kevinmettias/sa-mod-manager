@@ -53,7 +53,7 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
         }
         SaveCommandRoute::PackageReader =>
         {
-            let route = load_route(&path, &bytes, game.as_deref())?.ok_or_else(|| return unread_save_error(&path, bytes.len()))?;
+            let route = load_route(&path, &bytes, game.as_deref())?.ok_or_else(|| return unread_save_error(&path, bytes.len(), game.as_deref()))?;
             let listed = PluginSave::parse(SaveCodec::for_save(&path, game.as_deref())?, bytes.clone()).and_then(|save| return enumerate(&save));
             let held: BTreeMap<String, String> = match listed
             {

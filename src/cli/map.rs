@@ -80,7 +80,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     let Some(model) = load_world_map_model(&request)?
     else
     {
-        return Err(crate::workspace::save_editing::route::unread_save_error(&save.path, save.bytes.len()));
+        return Err(crate::workspace::save_editing::route::unread_save_error(&save.path, save.bytes.len(), None));
     };
     let doubt = model.progress.save_doubt.map(|doubt| return format!(" ({doubt})")).unwrap_or_default();
     let place = format!("{}{doubt}", save.place_in_words());

@@ -185,7 +185,7 @@ fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -
     let beside = |name: &str| return save.beside(name);
     let Some(checklist) = load_checklist(&SaveToCheck { path: &save.path, bytes: &save.bytes, beside: &beside }, codec_root)? else
     {
-        return Err(crate::workspace::save_editing::route::unread_save_error(&save.path, save.bytes.len()));
+        return Err(crate::workspace::save_editing::route::unread_save_error(&save.path, save.bytes.len(), None));
     };
     let place = checklist.annotated.place_in_words(save.place_in_words());
     return Ok(OpenedChecklist { path: save.path.clone(), place, checklist, origin: save.into_place() });

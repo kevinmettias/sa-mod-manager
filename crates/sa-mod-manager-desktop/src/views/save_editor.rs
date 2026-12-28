@@ -290,7 +290,7 @@ fn load_listed_save(place: SavePlace, path_buf: PathBuf, game_root: &Path) -> Re
             let Some(route) = crate::workspace::save_editing::route::load_route(&path_buf, &bytes, game)?
             else
             {
-                return Err(crate::workspace::save_editing::route::unread_save_error(&path_buf, bytes.len()));
+                return Err(crate::workspace::save_editing::route::unread_save_error(&path_buf, bytes.len(), game));
             };
             // OD7: GTA SA keeps its built-in editor; every other package
             // format opens the package-driven view. The built-in reader

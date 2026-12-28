@@ -12,7 +12,7 @@ use crate::workspace::save_write::OpenedSave;
 
 
 use super::edit::{LayoutEditReport, LayoutPatchOptions, LayoutPatchRequest, check_layout_edit, edit_layout_save, shortened};
-use super::route::{SaveRoute, load_route};
+use super::route::{SaveRoute, load_route, unread_save_error};
 
 /// The items to mark in one save.
 #[derive(Clone, Copy, Default)]
@@ -153,7 +153,6 @@ impl<'s> MarksThatFit<'s>
 
 pub fn route_of(opened: &OpenedSave<'_>, game: Option<&Path>) -> Result<SaveRoute, AppError>
 {
-    return load_route(opened.path, opened.bytes, game)?.ok_or_else(|| {
-        return AppError::Usage(format!("no loaded package describes {}", opened.place()));
-    });
+    return load_route(opened.path, opened.bytes, game)?
+        .ok_or_else(|| return unread_save_error(opened.path, opened.bytes.len(), game));
 }

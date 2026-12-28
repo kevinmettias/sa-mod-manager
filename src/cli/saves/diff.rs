@@ -53,7 +53,7 @@ impl BothSaves
                     let entries = enumerate(&read_save_with(codec, path)?)?;
                     return Ok(entries.into_iter().map(|entry| return (entry.address, entry.value)).collect());
                 };
-                let route = load_route(left, &bytes, game)?.ok_or_else(|| return unread_save_error(left, bytes.len()))?;
+                let route = load_route(left, &bytes, game)?.ok_or_else(|| return unread_save_error(left, bytes.len(), game))?;
                 Ok(Self { package: route.package.id, left: listed(left, codec.clone())?, right: listed(right, codec)? })
             }
             _ => Err(not_comparable(left, right)),

@@ -23,7 +23,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", arguments.path.display())))?;
     let Some(route) = load_route(&arguments.path, &bytes, arguments.game.as_deref())? else
     {
-        return Err(unread_save_error(&arguments.path, bytes.len()));
+        return Err(unread_save_error(&arguments.path, bytes.len(), arguments.game.as_deref()));
     };
     let annotated = route.interpret(&bytes)?;
     let view_bytes = route.decode_bytes(&bytes)?;
@@ -38,7 +38,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
                 load_route(diff_path, &right_bytes, arguments.game.as_deref())?
             else
             {
-                return Err(unread_save_error(diff_path, right_bytes.len()));
+                return Err(unread_save_error(diff_path, right_bytes.len(), arguments.game.as_deref()));
             };
             if route.package.id != right_route.package.id || route.save_format_id() != right_route.save_format_id()
             {

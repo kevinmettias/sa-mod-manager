@@ -61,7 +61,7 @@ pub(super) fn handle_save_mark_command(arguments: Vec<String>) -> Result<(), App
     {
         return Err(usage_error("saves mark needs --done or --not-done with category:item, or a category"));
     }
-    let game = game.unwrap_or_else(default_game_root_path);
+    // A file is of the game its package says. Without one it is the save of the open game.
     let (path, bytes, in_set) = match path
     {
         Some(path) =>
@@ -70,15 +70,15 @@ pub(super) fn handle_save_mark_command(arguments: Vec<String>) -> Result<(), App
                 .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
             (path, bytes, None)
         }
-        None => save_to_play_on(&game)?,
+        None => save_to_play_on(game.get_or_insert_with(default_game_root_path))?,
     };
     let opened = OpenedSave { path: &path, bytes: &bytes, in_set: in_set.as_ref() };
-    let (single, of_categories) = named_marks(&opened, &game, &wanted)?;
+    let (single, of_categories) = named_marks(&opened, game.as_deref(), &wanted)?;
     let marks = WantedMarks { required: &single, fitting: &of_categories.marks, left: &of_categories.left };
-    let route = route_of(&opened, Some(&game))?;
+    let route = route_of(&opened, game.as_deref())?;
     let chosen = marks_that_fit(&opened, &route, marks)?;
     let request = ChangeRequest { opened, route: Some(&route), codec: None, edits: &[], marks: &chosen.marks };
-    return change_save(&request, &checks, WriteTo { output, backup_dir, game: Some(game) })?.with_notes(chosen.refused).print(json);
+    return change_save(&request, &checks, WriteTo { output, backup_dir, game })?.with_notes(chosen.refused).print(json);
 }
 
 /// Why nothing of the category can be marked.
@@ -100,7 +100,7 @@ fn nothing_to_mark(category: &str, done: bool, left: &[(ItemMark, String)]) -> A
 /// The items the command line names one by one, and the ones of whole categories.
 fn named_marks(
     opened: &OpenedSave<'_>,
-    game: &Path,
+    game: Option<&Path>,
     wanted: &[(String, bool)],
 ) -> Result<(Vec<ItemMark>, CategoryMarks), AppError>
 {
@@ -112,7 +112,7 @@ fn named_marks(
             single.push(ItemMark { category: category.to_string(), item: item.to_string(), done: *done });
             continue;
         }
-        let route = route_of(opened, Some(game))?;
+        let route = route_of(opened, game)?;
         let annotated = route.interpret(opened.bytes)?;
         let progress = route
             .progress_of(&annotated)?

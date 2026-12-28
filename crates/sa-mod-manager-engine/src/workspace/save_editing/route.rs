@@ -286,12 +286,18 @@ pub fn resolve_save_command_route(
     return Ok(SaveCommandRoute::PackageReader);
 }
 
-/// What to say when no loaded package reads a save of so many bytes.
-pub fn unread_save_error(path: &Path, size: usize) -> AppError
+/// What to say when no loaded package reads a save of so many bytes, or not the package of
+/// `game` where one is named.
+pub fn unread_save_error(path: &Path, size: usize, game: Option<&Path>) -> AppError
 {
     let size = u64::try_from(size).unwrap_or(u64::MAX);
-    return cut_off_error(path, size)
-        .unwrap_or_else(|| return AppError::Usage(format!("no loaded package save layout matches {}", path.display())));
+    return cut_off_error(path, size).unwrap_or_else(|| {
+        return match game
+        {
+            Some(root) => unmatched_game_save_error(path, root),
+            None => AppError::Usage(format!("no loaded package save layout matches {}", path.display())),
+        };
+    });
 }
 
 /// The error for a file with the name of a save but not its size.
@@ -305,7 +311,7 @@ fn cut_off_error(path: &Path, size: u64) -> Option<AppError>
     )));
 }
 
-pub fn unmatched_game_save_error(path: &Path, game: &Path) -> AppError
+fn unmatched_game_save_error(path: &Path, game: &Path) -> AppError
 {
     return AppError::Usage(format!(
         "no save layout of the game at {} matches {}",
