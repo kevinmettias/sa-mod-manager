@@ -157,7 +157,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         if offered.tells_needed
         {
             ui.add_space(6.0);
-            let chip = Chip::new("Only what the game counts", *counted_only).icon(Icon::Flag).show(ui);
+            let chip = Chip::new("Only what the game counts", *counted_only).or_shorter("Only what counts").icon(Icon::Flag).show(ui);
             if chip.on_hover_text("Leave out the extra content that the game's own 100% does not need").clicked()
             {
                 *counted_only = !*counted_only;

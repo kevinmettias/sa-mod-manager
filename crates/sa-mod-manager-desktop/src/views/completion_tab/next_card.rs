@@ -2,22 +2,19 @@
 //! now the one that is nearest to where the player saved, and a route through
 //! all of them.
 
-use eframe::egui::{self, CornerRadius, Rect, Vec2, pos2, vec2};
+use eframe::egui;
 use super::ChecklistAction;
+use super::item_row::{ItemRow, about_item, sign_of_item, small_font};
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{card, heading};
-use super::super::compact_text::{Piece, distance_in_words, fits_in, line_of_pieces, with_its_end};
-use super::super::fact_table::{HINT_WIDTH, fact_table};
+use super::super::compact_text::{Piece, distance_in_words};
 use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::availability_color;
-use super::look_of;
+use super::sections::When;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
 use crate::capabilities::progress::{Availability, ItemStanding};
-
-const ROW_HEIGHT: f32 = 44.0;
-const TILE_SIDE: f32 = 28.0;
 
 /// What the checklist is narrowed to, which holds here too.
 #[derive(Clone, Copy)]
@@ -134,79 +131,32 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
 fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> egui::Response
 {
     let item = next.item;
-    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
-    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{}: show on the map", item.name)));
-    if !ui.is_rect_visible(row)
-    {
-        return response;
-    }
-    let colors = colors(ui);
-    // The rows reach a little beyond the words above them, so that the words stand in one line.
-    let plate = row.expand2(vec2(6.0, 0.0));
-    let near = ui.ctx().animate_bool(response.id, response.hovered() || response.has_focus());
-    ui.painter().rect_filled(plate, CornerRadius::same(theme::CONTROL_CORNER), colors.hovered.gamma_multiply(near));
-
-    let tile = Rect::from_center_size(pos2(row.left() + TILE_SIDE / 2.0, row.center().y), Vec2::splat(TILE_SIDE));
-    if let Some(category) = checklist.data.progress.categories.iter().position(|category| return category.id == item.category_id)
-    {
-        let icon = checklist.icon_of_item(&item.category_id, &item.id);
-        look_of(checklist, category, &item.category_id).with_icon(icon).paint_tile(ui.painter(), tile);
-    }
-
-    let small = egui::FontId::proportional(theme::SMALL_SIZE);
+    let (colors, small) = (colors(ui), small_font());
     let distance = item.place.as_ref().and_then(|place| return place.distance);
-    let distance = distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres)).unwrap_or_default();
-    let distance = ui.painter().layout_no_wrap(distance, theme::strong_font(ui.style(), theme::SMALL_SIZE), colors.muted);
-    let (left, right) = (tile.right() + 11.0, row.right() - distance.size().x);
-    let line = |job: egui::text::LayoutJob, room: f32| {
-        let mut job = job;
-        job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(0.0));
-        return ui.fonts(|fonts| return fonts.layout_job(job));
-    };
-    let format = |font: &egui::FontId, color: egui::Color32| return egui::TextFormat::simple(font.clone(), color);
-
-    let mut name = egui::text::LayoutJob::default();
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let words = ui.fonts(|fonts| return with_its_end(&item.name, fits_in(fonts, &font, right - left - 10.0)));
-    name.append(&words, 0.0, format(&font, colors.text));
-    if let Some(person) = &item.person
-    {
-        name.append(person, 8.0, format(&small, colors.muted));
-    }
-    let name = line(name, right - 10.0 - left);
 
     // What presses comes first; what does not fit beside it is left out.
     let hint = item.standing.as_ref().and_then(|standing| {
         let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
         return Some(Piece::new(standing.hint()?, &small, color));
     });
-    let mut pieces: Vec<Piece> = hint.into_iter().collect();
+    let mut below: Vec<Piece> = hint.into_iter().collect();
     let shortage = item.standing.as_ref().and_then(shortage_beside_an_ending);
-    pieces.extend(shortage.map(|words| return Piece::new(words, &small, colors.muted)));
-    pieces.push(Piece::new(&item.category, &small, colors.muted));
+    below.extend(shortage.map(|words| return Piece::new(words, &small, colors.muted)));
+    below.push(Piece::new(&item.category, &small, colors.muted));
     if next.others > 0
     {
-        pieces.push(Piece::new(format!("{} more", next.others), &small, colors.faint));
+        below.push(Piece::new(format!("{} more", next.others), &small, colors.faint));
     }
-    let below = ui.fonts(|fonts| {
-        let line = line_of_pieces(fonts, row.right() - left, 9.0, &pieces);
-        return fonts.layout_job(line);
-    });
-
-    let painter = ui.painter();
-    painter.galley(pos2(left, row.center().y - 1.0 - name.size().y), name, colors.text);
-    painter.galley(pos2(left, row.center().y + 1.0), below, colors.muted);
-    painter.galley(pos2(right, row.center().y - 3.0 - distance.size().y), distance, colors.muted);
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    return response.on_hover_ui(|ui| {
-        ui.set_width(HINT_WIDTH);
-        ui.label(theme::strong(ui, &item.name, theme::BODY_SIZE));
-        if let Some(standing) = item.standing.as_ref().filter(|standing| return standing.says_more())
-        {
-            fact_table(ui, standing, |_| return false);
-        }
-        ui.label(theme::muted(ui, "Click to see it on the map"));
-    });
+    let row = ItemRow {
+        sign: sign_of_item(checklist, &item.category_id, &item.id, When::Now),
+        name: &item.name,
+        person: item.person.as_deref(),
+        below,
+        end: distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres)).unwrap_or_default(),
+        end_color: colors.muted,
+        is_open: None,
+    };
+    return row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, item.standing.as_ref()));
 }
 
 #[cfg(test)]

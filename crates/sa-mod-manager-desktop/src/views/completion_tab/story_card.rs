@@ -2,9 +2,12 @@
 //! played, what can be played next, and what ends when the story moves on.
 
 use eframe::egui::{self, RichText};
-use super::ChecklistAction;
-use super::sections::listed;
-use super::super::cards::{card, fold, heading};
+use super::{ChecklistAction, look_of};
+use super::group_cards::{GroupSign, KindLeft};
+use super::item_row::{ItemRow, about_item, place_asked, sign_of_item, small_font};
+use super::sections::{When, listed};
+use super::super::cards::{card, heading};
+use super::super::compact_text::Piece;
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::Icon;
 use super::super::progress_marks::{progress_bar, share_of};
@@ -49,7 +52,8 @@ fn names_in_words(items: &[StoryItem]) -> String
 struct Warning
 {
     at_stake: String,
-    /// What of it opens later; empty when there is nothing.
+    /// How many there are where the names are not listed, and what of it opens
+    /// later; empty when there is nothing.
     later: String,
     until: &'static str,
     event: String,
@@ -84,19 +88,31 @@ impl Warning
                 (open_now, later, until)
             }
         };
-        return Self { at_stake: at_stake(&items), later, until, event: event_in_words(&deadline.ending) };
+        let (at_stake, count) = at_stake(&items);
+        let later: Vec<String> = [count, later].into_iter().filter(|told| return !told.is_empty()).collect();
+        return Self { at_stake, later: later.join(", "), until, event: event_in_words(&deadline.ending) };
     }
 }
 
-/// The names of the few, and how many the many are.
-fn at_stake(items: &[&StoryItem]) -> String
+/// The names of the few. The many are told by their category, when they have one in
+/// common, and by how many they are.
+fn at_stake(items: &[&StoryItem]) -> (String, String)
 {
     let names: Vec<&str> = items.iter().map(|item| return item.name.as_str()).collect();
     return match names.as_slice()
     {
-        [one] => (*one).to_string(),
-        [first @ .., last] if names.len() <= NAMES_IN_TITLE => format!("{} and {last}", first.join(", ")),
-        _ => format!("{} items", names.len()),
+        [one] => ((*one).to_string(), String::new()),
+        [first @ .., last] if names.len() <= NAMES_IN_TITLE => (format!("{} and {last}", first.join(", ")), String::new()),
+        _ =>
+        {
+            let count = format!("{} items", names.len());
+            let common = items.first().filter(|first| return items.iter().all(|item| return item.category_id == first.category_id));
+            match common
+            {
+                Some(first) => (first.category.clone(), count),
+                None => (count, String::new()),
+            }
+        }
     };
 }
 
@@ -217,21 +233,55 @@ fn current_part(ui: &mut egui::Ui, checklist: &Checklist, part: &PartStanding) -
     ui.label(theme::muted(ui, if part.next.len() == 1 { "Next mission" } else { "Next missions" }));
     for item in part.next.iter().take(NAMES_LISTED)
     {
-        ui.horizontal(|ui| {
-            Icon::ChevronRight.show(ui, 12.0, colors(ui).accent);
-            action = item_link(ui, checklist, item, None).or(action.take());
-            let story = checklist.report.story.as_ref();
-            if let Some(person) = story.and_then(|story| return story.giver_of(&item.category_id, &item.id))
-            {
-                ui.label(theme::muted(ui, person));
-            }
-        });
+        action = mission_row(ui, checklist, item).or(action);
     }
     if let Some(more) = part.next.len().checked_sub(NAMES_LISTED).filter(|more| return *more > 0)
     {
         ui.weak(format!("and {more} more"));
     }
     return action;
+}
+
+/// A mission that can be played next, with its giver, and below it at which hours it
+/// can be started, where, and what it needs.
+fn mission_row(ui: &mut egui::Ui, checklist: &Checklist, mission: &StoryItem) -> Option<ChecklistAction>
+{
+    let story = checklist.report.story.as_ref();
+    let standing = story.and_then(|story| return story.of(&mission.category_id, &mission.id));
+    let row = ItemRow {
+        sign: sign_of_item(checklist, &mission.category_id, &mission.id, When::Now),
+        name: &mission.name,
+        person: story.and_then(|story| return story.giver_of(&mission.category_id, &mission.id)),
+        below: conditions(ui, mission, standing),
+        end: String::new(),
+        end_color: colors(ui).muted,
+        is_open: None,
+    };
+    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &mission.name, standing));
+    return place_asked(&row, checklist, &mission.category_id, &mission.id);
+}
+
+/// What to know before going there, what binds the most first; its category where
+/// nothing is known.
+fn conditions(ui: &egui::Ui, mission: &StoryItem, standing: Option<&ItemStanding>) -> Vec<Piece>
+{
+    let (colors, small) = (colors(ui), small_font());
+    let Some(standing) = standing else
+    {
+        return vec![Piece::new(&mission.category, &small, colors.muted)];
+    };
+    let ends = standing.hint().map(|hint| {
+        let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
+        return Piece::new(hint, &small, color);
+    });
+    let facts = &standing.facts;
+    let told = facts.when.iter().chain(&facts.needs).chain(&facts.place).map(|fact| return Piece::new(fact, &small, colors.muted));
+    let mut pieces: Vec<Piece> = ends.into_iter().chain(told).collect();
+    if pieces.is_empty()
+    {
+        pieces.push(Piece::new(&mission.category, &small, colors.muted));
+    }
+    return pieces;
 }
 
 /// What to say when no part of the story is played now.
@@ -265,10 +315,11 @@ fn warnings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> 
         ui.label(theme::strong(ui, heading, theme::BODY_SIZE));
         for deadline in listed
         {
-            let title = warning_title(ui, deadline);
-            fold(title)
-                .id_salt(("story_warning", &deadline.ending.key, &deadline.ending.again_after))
-                .show(ui, |ui| action = warning_details(ui, checklist, deadline).or(action.take()));
+            let warning = Warning::of(deadline);
+            let row = warning_row(ui, checklist, &warning, deadline);
+            let key = ("story_warning", &deadline.ending.key, &deadline.ending.again_after);
+            let row = row.show_fold(ui, key, |ui| action = warning_details(ui, checklist, deadline).or(action.take()));
+            row.on_hover_text(format!("{} {}", warning.until, warning.event));
         }
     }
     if warnings.further > 0
@@ -287,29 +338,44 @@ fn warnings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> 
     return action;
 }
 
-/// The two rows of a warning. The colour of the second one says how soon it is;
-/// a pause has none, because colour stands for a loss.
-fn warning_title(ui: &egui::Ui, deadline: &Deadline) -> std::sync::Arc<egui::Galley>
+/// The two lines of a warning. The colour of the second one says how soon it is; a
+/// pause has none, because colour stands for a loss.
+fn warning_row<'a>(ui: &egui::Ui, checklist: &'a Checklist, warning: &'a Warning, deadline: &Deadline) -> ItemRow<'a>
 {
-    let warning = Warning::of(deadline);
     let colors = colors(ui);
-    let body = egui::TextStyle::Body.resolve(ui.style());
-    let small = egui::FontId::proportional(theme::SMALL_SIZE);
-    let event = if deadline.ending.is_pause() { ui.visuals().text_color() } else { theme::ink(ui, urgency_color(deadline.ending.urgency())) };
-    let mut job = egui::text::LayoutJob::default();
-    // A header does not wrap its title by itself.
-    let width = ui.available_width() - ui.spacing().indent - ui.spacing().button_padding.x * 2.0;
-    job.wrap.max_width = width.max(ui.spacing().indent);
-    job.append(&warning.at_stake, 0.0, egui::TextFormat::simple(body, colors.text));
-    if !warning.later.is_empty()
+    let color = if deadline.ending.is_pause() { colors.muted } else { theme::ink(ui, urgency_color(deadline.ending.urgency())) };
+    let event = Piece::new(format!("{} {}", warning.until, warning.event), &small_font(), color).or_shorter(&warning.event);
+    return ItemRow {
+        sign: sign_of_warning(checklist, deadline),
+        name: &warning.at_stake,
+        person: Some(warning.later.as_str()).filter(|later| return !later.is_empty()),
+        below: vec![event],
+        end: String::new(),
+        end_color: colors.muted,
+        is_open: None,
+    };
+}
+
+/// The icon of the one item that is at stake, or the kinds of several.
+fn sign_of_warning<'c>(checklist: &'c Checklist, deadline: &Deadline) -> Option<GroupSign<'c>>
+{
+    let open_now: Vec<&StoryItem> = deadline.items.iter().chain(&deadline.again).collect();
+    let when = if open_now.is_empty() { When::Later } else { When::Now };
+    let items = if open_now.is_empty() { deadline.opening.iter().chain(&deadline.never).collect() } else { open_now };
+    if let [item] = items.as_slice()
     {
-        job.append(&warning.later, 8.0, egui::TextFormat::simple(small.clone(), colors.muted));
+        return sign_of_item(checklist, &item.category_id, &item.id, when);
     }
-    job.append("\n", 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
-    job.append(warning.until, 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
-    job.append(" ", 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
-    job.append(&warning.event, 0.0, egui::TextFormat::simple(small, event));
-    return ui.fonts(|fonts| return fonts.layout_job(job));
+    let categories = checklist.report.categories.iter().enumerate();
+    let kinds = categories.filter_map(|(index, category)| {
+        let left = items.iter().filter(|item| return item.category_id == category.id).count();
+        let is_later = when == When::Later;
+        let kind = KindLeft { look: look_of(checklist, index, &category.id), name: &category.name, left, now: if is_later { 0 } else { left }, is_later };
+        return Some(kind).filter(|kind| return kind.left > 0);
+    });
+    let mut kinds: Vec<KindLeft<'c>> = kinds.collect();
+    kinds.sort_by_key(|kind| return std::cmp::Reverse(kind.left));
+    return Some(GroupSign::Kinds(kinds)).filter(|_| return !items.is_empty());
 }
 
 /// What folds out of a warning: everything it is about, to be shown on the map.
@@ -479,6 +545,8 @@ mod tests
         assert_eq!(told(&ending), is("Ann, Bea and Cho", "1 more opens later", "until “Last”, 2 missions away"));
         ending.opening.push(item("Eve"));
         ending.again = vec![item("Fay")];
+        assert_eq!(told(&ending), is("Missions", "4 items, 2 more open later", "until “Last”, 2 missions away"));
+        ending.again = vec![StoryItem { category_id: "races".to_string(), ..item("Fay") }];
         assert_eq!(told(&ending), is("4 items", "2 more open later", "until “Last”, 2 missions away"));
         ending.items.clear();
         assert_eq!(told(&ending), is("Fay", "2 more open later", "until “Last”, 2 missions away"));

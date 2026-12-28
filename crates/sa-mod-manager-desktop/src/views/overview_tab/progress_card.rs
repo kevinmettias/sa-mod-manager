@@ -4,20 +4,21 @@
 
 use eframe::egui::{self, CornerRadius, Rect, Sense, Vec2, pos2, vec2};
 use super::super::super::state::UiTab;
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, MarkerKey};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, MarkerKey, SincePanelState};
 use super::super::cards::{card, heading, overline};
 use super::super::chips::Chip;
-use super::super::completion_tab::{look_of, map_link};
+use super::super::completion_tab::{gained_line, look_of, map_link};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{figure_ring, paint_bar, share_of};
+use super::super::state_marks::CategoryLook;
 use crate::capabilities::progress::{CategoryProgress, PartState, StoryItem};
 use crate::theme::{self, colors};
 
 const RING_SIDE: f32 = 116.0;
 
 /// The line of a category, with its tile before it and its bar at its foot.
-const CATEGORY_HEIGHT: f32 = 26.0;
-const TILE_SIDE: f32 = 22.0;
+const CATEGORY_HEIGHT: f32 = 34.0;
+const TILE_SIDE: f32 = 26.0;
 const BAR_HEIGHT: f32 = 4.0;
 
 /// How many missions, and how many categories, are named.
@@ -84,8 +85,8 @@ impl ManagerWindow
                 ui.add(egui::Label::new(theme::muted(ui, told)).wrap());
                 return;
             };
-            progress_figures(ui, checklist, &name.unwrap_or_default());
-            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist));
+            let changes = progress_figures(ui, checklist, &name.unwrap_or_default(), &self.completion.since);
+            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist)).or(changes);
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 if labeled_button(ui, Icon::Completion, "Open the checklist", Weight::Plain).clicked()
@@ -133,8 +134,9 @@ impl ManagerWindow
     }
 }
 
-fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str)
+fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str, since: &SincePanelState) -> Option<Asked>
 {
+    let mut asked = None;
     let report = &checklist.report;
     let done: usize = report.categories.iter().map(|category| return category.done).sum();
     let total: usize = report.categories.iter().map(|category| return category.total).sum();
@@ -143,12 +145,17 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str)
         ui.add_space(6.0);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
-            ui.add_space(14.0);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
                 ui.label(theme::strong(ui, done.to_string(), theme::DISPLAY_SIZE));
                 ui.label(egui::RichText::new(format!("of {total}")).color(colors(ui).muted));
             });
+            if gained_line(ui, since)
+            {
+                // The page of the checklist shows by itself what was done.
+                asked = Some(Asked::Checklist);
+            }
             if let Some(text) = report.game_percent_text()
             {
                 ui.label(theme::muted(ui, format!("The game's percentage: {text}%")));
@@ -156,6 +163,7 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str)
             ui.add(egui::Label::new(theme::muted(ui, save_name)).truncate()).on_hover_text(checklist.save.place.describe());
         });
     });
+    return asked;
 }
 
 /// Whether the map has a marker for the mission, as far as is known.
@@ -168,6 +176,14 @@ fn is_on_map(checklist: &Checklist, mission: &StoryItem) -> bool
         return checklist.place(category, item);
     });
     return place.is_some() || checklist.mapped.contains(&mission.category_id);
+}
+
+/// The icon that the map has for the mission, which is that of its giver.
+fn look_of_mission<'c>(checklist: &'c Checklist, mission: &StoryItem) -> Option<CategoryLook<'c>>
+{
+    let category = checklist.data.progress.categories.iter().position(|category| return category.id == mission.category_id)?;
+    let icon = checklist.icon_of_item(&mission.category_id, &mission.id);
+    return Some(look_of(checklist, category, &mission.category_id).with_icon(icon));
 }
 
 /// The missions that can be played now. The one under the pointer is `pointed`
@@ -197,7 +213,12 @@ fn next_missions(ui: &mut egui::Ui, checklist: &Checklist, pointed: &mut Option<
             {
                 (Icon::Completion, "Click to list what is left of its kind", Asked::Category(mission.category_id.clone()))
             };
-            let chip = Chip::new(&mission.name, false).icon(icon).show(ui);
+            let chip = match look_of_mission(checklist, mission)
+            {
+                Some(look) => Chip::new(&mission.name, false).tile(look),
+                None => Chip::new(&mission.name, false).icon(icon),
+            };
+            let chip = chip.show(ui);
             if chip.hovered()
             {
                 *pointed = Some(key);
@@ -230,7 +251,7 @@ fn unfinished(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Asked>
     overline(ui, "Nearest to done");
     let mut asked = None;
     ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.spacing_mut().item_spacing.y = 2.0;
         for category in categories
         {
             if category_line(ui, checklist, category).clicked()
@@ -252,7 +273,7 @@ fn category_line(ui: &mut egui::Ui, checklist: &Checklist, category: &CategoryPr
     // The plate reaches a little beyond the words above it, so that the words stand in one line.
     let is_near = response.hovered() || response.has_focus();
     let near = ui.ctx().animate_bool(response.id, is_near);
-    ui.painter().rect_filled(line.expand2(vec2(6.0, 1.0)), CornerRadius::same(theme::CONTROL_CORNER), colors.hovered.gamma_multiply(near));
+    ui.painter().rect_filled(line.expand2(vec2(6.0, 0.0)), CornerRadius::same(theme::CONTROL_CORNER), colors.hovered.gamma_multiply(near));
 
     let tile = Rect::from_center_size(pos2(line.left() + TILE_SIDE / 2.0, line.center().y), Vec2::splat(TILE_SIDE));
     if let Some(index) = checklist.data.progress.categories.iter().position(|known| return known.id == category.id)
@@ -263,7 +284,7 @@ fn category_line(ui: &mut egui::Ui, checklist: &Checklist, category: &CategoryPr
     let count = format!("{} of {}", category.done, category.total);
     let count = ui.painter().layout_no_wrap(count, egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);
     let left = tile.right() + 9.0;
-    let words = Rect::from_min_max(pos2(left, line.top()), pos2(line.right() - count.size().x - 10.0, tile.bottom() - BAR_HEIGHT - 1.0));
+    let words = Rect::from_min_max(pos2(left, line.top()), pos2(line.right() - count.size().x - 10.0, tile.bottom() - BAR_HEIGHT - 3.0));
     let mut side = ui.new_child(egui::UiBuilder::new().max_rect(words).layout(egui::Layout::left_to_right(egui::Align::Center)));
     side.add(egui::Label::new(&category.name).truncate().selectable(false));
     ui.painter().galley(pos2(line.right() - count.size().x, words.center().y - count.size().y / 2.0), count, colors.muted);

@@ -113,7 +113,7 @@ fn places_of_kinds(tile: Rect, count: usize) -> Vec<Rect>
     return cells.into_iter().take(count.min(MOST_KINDS)).map(place).collect();
 }
 
-fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
+pub(super) fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
 {
     let (painter, colors) = (ui.painter(), colors(ui));
     let icon_side = tile.height() * 0.55;

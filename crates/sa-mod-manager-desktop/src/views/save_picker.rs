@@ -117,7 +117,7 @@ impl ManagerWindow
     /// The save at this place, if it is one that the picker lists.
     fn offered(&self, place: &SavePlace) -> Option<OfferedSave>
     {
-        let set_saves = self.set_saves().map(|(_, saves)| return saves).unwrap_or_default();
+        let set_saves = self.set_saves().unwrap_or_default();
         return self.folder_saves().into_iter().chain(set_saves).find(|save| return save.place == *place);
     }
 
@@ -132,9 +132,9 @@ impl ManagerWindow
         return offered.collect();
     }
 
-    /// The name of the profile's save set and its latest saves, to choose from
-    /// beside the ones in the game's folder.
-    fn set_saves(&self) -> Option<(String, Vec<OfferedSave>)>
+    /// The latest saves of the profile's save set, to choose from beside the ones in
+    /// the game's folder.
+    fn set_saves(&self) -> Option<Vec<OfferedSave>>
     {
         let Some(Ok(Some(history))) = &self.save_panel.set else
         {
@@ -146,7 +146,7 @@ impl ManagerWindow
             let place = SavePlace::InSet(save.save.clone());
             return OfferedSave { name: save.save.file_name().to_string(), title: None, campaign: None, unix, place };
         });
-        return Some((history.set.clone(), offered.collect()));
+        return Some(offered.collect());
     }
 
     pub(super) fn save_picker(&mut self, ui: &mut egui::Ui, status: &PickerStatus<'_>)
@@ -276,7 +276,7 @@ impl ManagerWindow
         }
         let folder: Vec<OfferedSave> = self.folder_saves().into_iter().map(|save| return self.titled(save)).collect();
         let mut groups = by_campaign(folder);
-        groups.extend(self.set_saves().map(|(set, saves)| return (format!("In the save set {set}"), saves)));
+        groups.extend(self.set_saves().map(|saves| return ("Saves of this profile".to_string(), saves)));
         egui::ScrollArea::vertical().max_height(MENU_HEIGHT).show(ui, |ui| {
             for (name, saves) in groups.into_iter().filter(|(_, saves)| return !saves.is_empty())
             {

@@ -32,6 +32,7 @@ mod export;
 mod group_cards;
 mod history_chart;
 mod item_cell;
+mod item_row;
 mod listing;
 mod next_card;
 mod opened_list;
@@ -385,7 +386,7 @@ impl ManagerWindow
             // What is searched for comes first.
             if shape == PageShape::Stacked && !asked.is_searching
             {
-                action = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
+                action = self::summary::summary(ui, checklist, &since).map(ChecklistAction::ListRegion);
                 ui.add_space(CARD_GAP);
             }
             match &listed
@@ -822,12 +823,13 @@ fn figures(
 ) -> Option<ChecklistAction>
 {
     ui.spacing_mut().item_spacing.y = CARD_GAP;
-    let action = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
+    let action = self::summary::summary(ui, checklist, kept.0).map(ChecklistAction::ListRegion);
     return cards(ui, checklist, page, history, kept).or(action);
 }
 
-/// Where the save stands in the story, what changed, and the way it came. On a
-/// narrow page they are below the list, which is what the page is for.
+/// What changed since the save before, where the save stands in the story, and the
+/// way it came. On a narrow page they are below the list, which is what the page is
+/// for.
 fn cards(
     ui: &mut egui::Ui,
     checklist: &Checklist,
@@ -841,12 +843,13 @@ fn cards(
     {
         action = next_card(ui, checklist, narrowed, FEW_KINDS);
     }
+    // What was just done is what a player comes to see after a session.
+    let action = self::since::since_card(ui, checklist, since, history).or(action);
     let action = self::story_card::story_card(ui, checklist).or(action);
     if shape != PageShape::TwoSides
     {
         self::skills_card::skills_card(ui, checklist);
     }
-    let action = self::since::since_card(ui, checklist, since, history).or(action);
     // Beside a list with cards at both sides this is the last card of a column with room below it.
     chart.is_open = chart.chosen.unwrap_or(shape == PageShape::TwoSides);
     self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
@@ -917,6 +920,13 @@ fn kinds_left<'c>(checklist: &'c Checklist, kinds: &[Kind]) -> Vec<KindLeft<'c>>
 pub(super) fn look_of<'c>(checklist: &'c Checklist, category: usize, id: &str) -> CategoryLook<'c>
 {
     return CategoryLook::new(category, checklist.symbols.get(id).map(String::as_str)).with_icon(checklist.icon_of(id));
+}
+
+/// `+14 with this save`, when it has more than the one before it. True once it was
+/// clicked: this tab shows what was done as soon as it is open.
+pub(super) fn gained_line(ui: &mut egui::Ui, since: &SincePanelState) -> bool
+{
+    return self::since::gained_line(ui, since);
 }
 
 /// Draw the lines this tab shares with others. One that is wider than the

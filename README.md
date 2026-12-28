@@ -102,7 +102,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
    "Region" is a table of what is done in each city and county, category by category; the box beside the
    search lists and counts one region alone, so you see when Los Santos has no tag left. A click on a
    figure lists what the filter asks for there. Tick an item
-  to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
+  to have it done, or not done, in the save itself. "What changed" lists what you have done since the save
+  before, or since any other you pick, and what you can do now and could not then. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
@@ -111,8 +112,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   Damned how tough Terry and Clay are; The Ballad of Gay Tony has nothing to train.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "Part of the story"
-  shows what each part of the story adds. The card of the story names what to do before it moves on, the most
-  urgent first, and below that what can still be lost later. What is for sale says what it costs and how
+  shows what each part of the story adds. The card of the story shows the missions you can play next, with who gives them and
+  at which hours, then what to do before it moves on, the most urgent first, and below that what can still be lost later. What is for sale says what it costs and how
   much you are short of it.
   "Given by" puts the missions of each person together. Where only some of the characters can do something, as in
   GTA V, each item says who, and one list leaves only what Michael, Franklin or Trevor can do.

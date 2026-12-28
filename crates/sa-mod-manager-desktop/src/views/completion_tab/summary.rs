@@ -2,11 +2,14 @@
 
 use eframe::egui;
 use super::super::cards::card;
-use super::super::icons::Icon;
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::Checklist;
+use super::super::super::window::{Checklist, SincePanelState};
+use super::group_cards::GroupSign;
+use super::item_row::ItemRow;
+use super::look_of;
 use super::region_table::WantedList;
+use super::sections::When;
 use crate::capabilities::progress::ProgressReport;
 
 const RING_SIDE: f32 = 132.0;
@@ -28,7 +31,7 @@ struct Figure
 }
 
 /// The figures, and what a click on a step asks to be listed.
-pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
+pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, since: &SincePanelState) -> Option<WantedList>
 {
     let report = &checklist.report;
     let (done, total) = item_totals(report);
@@ -40,6 +43,10 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Wanted
                 ui.label("Every item of the checklist, whether or not the game counts it");
                 ui.label(theme::muted(ui, format!("{:.2}% of the items", report.true_percent_by_item)));
                 ui.label(theme::muted(ui, format!("{:.2}% as the average of the categories", report.true_percent_by_category)));
+                if let Some(package) = &report.package
+                {
+                    ui.label(theme::muted(ui, format!("Checklist of {} {}", package.id, package.version)));
+                }
             });
             ui.add_space(8.0);
             ui.vertical(|ui| {
@@ -52,6 +59,7 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Wanted
                 });
                 let left = total.saturating_sub(done);
                 ui.label(theme::muted(ui, if left == 0 { "Everything is done".to_string() } else { format!("{left} left to do") }));
+                super::since::gained_line(ui, since);
             });
             if is_wide
             {
@@ -63,14 +71,7 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Wanted
         {
             figure_lines(ui, checklist);
         }
-        let wanted = best_steps(ui, checklist);
-        if let Some(package) = &report.package
-        {
-            ui.add_space(4.0);
-            let text = egui::RichText::new(format!("Checklist of {} {}", package.id, package.version)).size(theme::TINY_SIZE);
-            ui.add(egui::Label::new(text.color(colors(ui).faint)).truncate()).on_hover_text(&package.content_identity);
-        }
-        return wanted;
+        return best_steps(ui, checklist);
     });
 }
 
@@ -85,7 +86,7 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
     }
     ui.add_space(4.0);
     ui.label(theme::muted(ui, "Adds the most to the game's percentage now"));
-    // Three lines that belong together.
+    // Lines that belong together.
     ui.spacing_mut().item_spacing.y = 0.0;
     let mut wanted = None;
     for (category, gain) in steps
@@ -94,19 +95,20 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
         {
             continue;
         };
-        ui.horizontal(|ui| {
-            Icon::ChevronRight.show(ui, 12.0, colors(ui).accent);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(theme::muted(ui, words));
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    let name = egui::Label::new(category.name.as_str()).truncate().selectable(false).sense(egui::Sense::click());
-                    if ui.add(name).on_hover_text("List what is left of it").on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
-                    {
-                        wanted = Some(WantedList { region: None, category: Some(category.id.clone()) });
-                    }
-                });
-            });
-        });
+        let index = checklist.data.progress.categories.iter().position(|known| return known.id == category.id);
+        let row = ItemRow {
+            sign: index.map(|index| return GroupSign::Category(look_of(checklist, index, &category.id), When::Now)),
+            name: &category.name,
+            person: None,
+            below: Vec::new(),
+            end: words,
+            end_color: colors(ui).muted,
+            is_open: None,
+        };
+        if row.show(ui).on_hover_text("List what is left of it").clicked()
+        {
+            wanted = Some(WantedList { region: None, category: Some(category.id.clone()) });
+        }
     }
     return wanted;
 }

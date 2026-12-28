@@ -1,21 +1,171 @@
 //! What the player did since the save before, over the checklist.
 
-use eframe::egui;
-use crate::views::page_parts::picker;
-use super::ChecklistAction;
+use eframe::egui::{self, Color32};
+use super::{ChecklistAction, look_of};
+use super::group_cards::GroupSign;
+use super::item_row::{ItemRow, about_item, place_asked, sign_of_item, small_font};
+use super::sections::When;
 use super::story_card::item_link;
-use super::super::cards::{card, fold, heading};
-use super::super::local_datetime;
+use super::super::cards::{card, heading};
+use super::super::compact_text::Piece;
 use super::super::icons::Icon;
-use super::super::super::theme;
-use super::super::super::window::{Checklist, SincePanelState};
-use crate::capabilities::progress::ChangedItem;
+use super::super::local_datetime;
+use super::super::moments::ago;
+use super::super::page_parts::{LongList, picker};
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{Checklist, SinceBefore, SincePanelState};
+use crate::capabilities::progress::{ChangedItem, StoryItem};
 use crate::workspace::{SaveHistory, SavePlace};
 
 /// How many saves can be chosen here.
 const LISTED_SAVES: usize = 40;
 
-const PICKER_WIDTH: f32 = 190.0;
+const PICKER_WIDTH: f32 = 108.0;
+
+/// So many categories are shown before somebody asks for the others.
+const FIRST_GROUPS: usize = 5;
+
+/// So many names of one category.
+const FIRST_NAMES: usize = 12;
+
+/// What became of the items of a list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Turned
+{
+    Done,
+    Undone,
+    /// It can be done now and could not before.
+    Opened,
+}
+
+impl Turned
+{
+    fn key(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Done => "done",
+            Self::Undone => "undone",
+            Self::Opened => "opened",
+        };
+    }
+
+    /// The words over the list. What was done comes first and needs none.
+    fn title(self) -> Option<&'static str>
+    {
+        return match self
+        {
+            Self::Done => None,
+            Self::Undone => Some("No longer done"),
+            Self::Opened => Some("Can be done now and could not before"),
+        };
+    }
+
+    fn color(self, ui: &egui::Ui) -> Color32
+    {
+        let colors = colors(ui);
+        return match self
+        {
+            Self::Done => colors.done,
+            Self::Undone => colors.warning,
+            Self::Opened => colors.accent,
+        };
+    }
+
+    fn figure(self, count: usize) -> String
+    {
+        return match self
+        {
+            Self::Done => format!("+{count}"),
+            Self::Undone => format!("−{count}"),
+            Self::Opened => count.to_string(),
+        };
+    }
+}
+
+/// The items of one category to which the same happened.
+struct Group<'a>
+{
+    category_id: &'a str,
+    category: &'a str,
+    /// The id and the name of each.
+    items: Vec<(&'a str, &'a str)>,
+}
+
+/// The items by their category, each where its first item is.
+fn by_category<'a>(items: impl Iterator<Item = (&'a str, &'a str, &'a str, &'a str)>) -> Vec<Group<'a>>
+{
+    let mut groups: Vec<Group<'a>> = Vec::new();
+    for (category_id, category, id, name) in items
+    {
+        match groups.iter_mut().find(|group| return group.category_id == category_id)
+        {
+            Some(group) => group.items.push((id, name)),
+            None => groups.push(Group { category_id, category, items: vec![(id, name)] }),
+        }
+    }
+    return groups;
+}
+
+fn turned(items: &[ChangedItem], is_done: bool) -> Vec<Group<'_>>
+{
+    let items = items.iter().filter(|item| return item.is_done == is_done);
+    return by_category(items.map(|item| return (item.category_id.as_str(), item.category.as_str(), item.id.as_str(), item.name.as_str())));
+}
+
+fn opened(items: &[StoryItem]) -> Vec<Group<'_>>
+{
+    return by_category(items.iter().map(|item| return (item.category_id.as_str(), item.category.as_str(), item.id.as_str(), item.name.as_str())));
+}
+
+/// The names in one line, each once: of `Oyster Bay (oyster 4)` and `Oyster Bay
+/// (oyster 9)` the place is enough, for the row says how many there are.
+fn in_short(names: &[(&str, &str)]) -> String
+{
+    let mut places: Vec<&str> = Vec::new();
+    for (_, name) in names
+    {
+        let place = name.strip_suffix(')').and_then(|name| return name.rsplit_once(" (")).map_or(*name, |(place, _)| return place);
+        if !places.contains(&place)
+        {
+            places.push(place);
+        }
+    }
+    return places.join(", ");
+}
+
+fn wish_to_see() -> egui::Id
+{
+    return egui::Id::new("show_what_changed");
+}
+
+/// `+14 with this save`, when it has more than the one before it. A click makes the
+/// page of the checklist scroll to what was done, and is told.
+pub(super) fn gained_line(ui: &mut egui::Ui, state: &SincePanelState) -> bool
+{
+    let Some(gained) = gained(state) else
+    {
+        return false;
+    };
+    let words = if state.chosen().is_none() { "with this save" } else { "since the chosen save" };
+    let text = theme::strong(ui, format!("{} {words}", Turned::Done.figure(gained)), theme::SMALL_SIZE).color(Turned::Done.color(ui));
+    let line = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
+    let is_clicked = line.on_hover_text("See what was done").on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+    if is_clicked
+    {
+        ui.data_mut(|data| data.insert_temp(wish_to_see(), true));
+        ui.ctx().request_repaint();
+    }
+    return is_clicked;
+}
+
+/// How many items the shown save has more than the one before it. Nothing while
+/// it is compared with a later one, or gained nothing.
+fn gained(state: &SincePanelState) -> Option<usize>
+{
+    let shown = state.shown.as_ref().filter(|shown| return !shown.is_later)?;
+    return Some(shown.items.iter().filter(|item| return item.is_done).count()).filter(|gained| return *gained > 0);
+}
 
 /// What was done between the shown save and another one the player had.
 pub(super) fn since_card(
@@ -29,85 +179,147 @@ pub(super) fn since_card(
     {
         return None;
     }
-    return card(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 6.0;
-        ui.horizontal(|ui| heading(ui, Icon::Clock, "What changed"));
-        since_line(ui, state, history);
-        return what_changed(ui, checklist, state);
+    let from = ui.next_widget_position();
+    let action = card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal(|ui| {
+            heading(ui, Icon::Clock, "What changed");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| other_save(ui, state, history));
+        });
+        if let Some(error) = &state.error
+        {
+            ui.weak(format!("The save before could not be compared: {error}"));
+        }
+        let shown = state.shown.as_ref()?;
+        figures(ui, shown);
+        let mut action = None;
+        for (turn, groups) in [
+            (Turned::Done, turned(&shown.items, true)),
+            (Turned::Undone, turned(&shown.items, false)),
+            (Turned::Opened, opened(&shown.opened)),
+        ]
+        {
+            action = group_rows(ui, checklist, turn, &groups).or(action);
+        }
+        return action;
     });
+    if ui.data_mut(|data| return data.remove_temp::<bool>(wish_to_see())).is_some()
+    {
+        let to = ui.next_widget_position();
+        ui.scroll_to_rect(egui::Rect::from_two_pos(from, to), Some(egui::Align::TOP));
+    }
+    return action;
 }
 
-/// The line that says how much lies between the shown save and another one,
-/// with the choice of that other one.
-fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SaveHistory>)
+/// The save it is compared with, at the end of the first line.
+fn other_save(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SaveHistory>)
 {
-    if let Some(error) = &state.error
-    {
-        ui.weak(format!("The save before could not be compared: {error}"));
-    }
-    let Some(shown) = state.shown.clone() else
+    let Some((written_unix, is_later)) = state.shown.as_ref().map(|shown| return (shown.written_unix, shown.is_later)) else
     {
         return;
     };
+    match history
+    {
+        Some(history) => other_saves(ui, state, history, written_unix),
+        None =>
+        {
+            ui.label(ago(written_unix)).on_hover_text(local_datetime(written_unix));
+        }
+    }
+    ui.label(theme::muted(ui, if is_later { "until" } else { "since" }));
+}
+
+/// How much changed, in one line.
+fn figures(ui: &mut egui::Ui, shown: &SinceBefore)
+{
     let done = shown.items.iter().filter(|item| return item.is_done).count();
-    let undone = shown.items.len().saturating_sub(done);
+    let counts = [(Turned::Done, done, "done"), (Turned::Undone, shown.items.len().saturating_sub(done), "no longer done")];
     ui.horizontal_wrapped(|ui| {
-        ui.label(if shown.is_later { "Until the save of" } else { "Since the save of" });
-        if let Some(history) = history
+        ui.spacing_mut().item_spacing.x = 10.0;
+        if shown.items.is_empty()
         {
-            other_saves(ui, state, history, shown.written_unix);
+            ui.label(theme::muted(ui, "Nothing on the checklist changed"));
         }
-        else
+        for (turn, count, words) in counts.into_iter().filter(|(_, count, _)| return *count > 0)
         {
-            ui.strong(local_datetime(shown.written_unix));
+            let text = theme::strong(ui, format!("{} {words}", turn.figure(count)), theme::BODY_SIZE);
+            ui.label(text.color(turn.color(ui)));
         }
-        let mut words = egui::text::LayoutJob::default();
-        let color = ui.visuals().text_color();
-        let changed = egui::TextFormat::simple(theme::strong_font(ui.style(), theme::BODY_SIZE), color);
-        words.append(&change_in_words(done, undone), 0.0, changed);
         if let Some((then, now)) = shown.game_percent.as_ref().filter(|(then, now)| return then != now)
         {
-            let text = format!(" and the game's percentage went from {then}% to {now}%");
-            words.append(&text, 0.0, egui::TextFormat::simple(egui::TextStyle::Body.resolve(ui.style()), color));
+            ui.label(theme::muted(ui, format!("{then}% → {now}%"))).on_hover_text("The game's own percentage, before and after");
         }
-        ui.label(words);
     });
 }
 
-/// The changes by name, folded in until somebody wants to see them.
-fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelState) -> Option<ChecklistAction>
+/// The items to which the same happened: a line for each category.
+fn group_rows(ui: &mut egui::Ui, checklist: &Checklist, turn: Turned, groups: &[Group<'_>]) -> Option<ChecklistAction>
 {
-    let shown = state.shown.as_ref().filter(|shown| return !shown.items.is_empty() || !shown.opened.is_empty())?;
-    let (done, undone): (Vec<&ChangedItem>, Vec<&ChangedItem>) =
-        shown.items.iter().partition(|item| return item.is_done);
+    if groups.is_empty()
+    {
+        return None;
+    }
+    if let Some(title) = turn.title()
+    {
+        ui.add_space(6.0);
+        ui.label(theme::muted(ui, title));
+    }
+    let list = LongList::new(ui, turn.key(), [groups.len(), FIRST_GROUPS]);
     let mut action = None;
-    let title = if shown.is_later { "What changed until that save" } else { "What changed since that save" };
-    fold(title).id_salt("since_changes").show(ui, |ui| {
-        for (title, items) in [("Done", done), ("No longer done", undone)]
+    for group in groups.iter().take(list.shown(ui))
+    {
+        action = match group.items.as_slice()
         {
-            if items.is_empty()
-            {
-                continue;
-            }
-            ui.weak(title);
-            for item in items
-            {
-                let text = format!("{}: {}", item.category, item.name);
-                let line = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
-                if line.on_hover_text("Show it on the map").clicked()
-                {
-                    action = Some(ChecklistAction::ShowOnMap { category: item.category_id.clone(), item: item.id.clone() });
-                }
-            }
+            [(id, name)] => item_line(ui, checklist, turn, group, (id, name)),
+            _ => group_line(ui, checklist, turn, group),
         }
-        if !shown.opened.is_empty()
+        .or(action);
+    }
+    list.more_button(ui);
+    return action;
+}
+
+/// The line of a category of which only this item changed.
+fn item_line(ui: &mut egui::Ui, checklist: &Checklist, turn: Turned, group: &Group<'_>, (id, name): (&str, &str)) -> Option<ChecklistAction>
+{
+    let story = checklist.report.story.as_ref();
+    let row = ItemRow {
+        sign: sign_of_item(checklist, group.category_id, id, When::Now),
+        name,
+        person: story.and_then(|story| return story.giver_of(group.category_id, id)),
+        below: vec![Piece::new(group.category, &small_font(), colors(ui).muted)],
+        // One that has opened is told by the words over it.
+        end: if turn == Turned::Opened { String::new() } else { turn.figure(1) },
+        end_color: turn.color(ui),
+        is_open: None,
+    };
+    let standing = story.and_then(|story| return story.of(group.category_id, id));
+    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, name, standing));
+    return place_asked(&row, checklist, group.category_id, id);
+}
+
+/// The line of a category of which several items changed. It opens to their names.
+fn group_line(ui: &mut egui::Ui, checklist: &Checklist, turn: Turned, group: &Group<'_>) -> Option<ChecklistAction>
+{
+    let index = checklist.data.progress.categories.iter().position(|category| return category.id == group.category_id);
+    let row = ItemRow {
+        sign: index.map(|index| return GroupSign::Category(look_of(checklist, index, group.category_id), When::Now)),
+        name: group.category,
+        person: None,
+        below: vec![Piece::new(in_short(&group.items), &small_font(), colors(ui).muted)],
+        end: turn.figure(group.items.len()),
+        end_color: turn.color(ui),
+        is_open: None,
+    };
+    let mut action = None;
+    row.show_fold(ui, ("since_group", turn.key(), group.category_id), |ui| {
+        let list = LongList::new(ui, group.category_id, [group.items.len(), FIRST_NAMES]);
+        for (id, name) in group.items.iter().take(list.shown(ui))
         {
-            ui.weak("Can be done now and could not before");
+            let [category_id, id, category, name] = [group.category_id, id, group.category, name].map(str::to_string);
+            action = item_link(ui, checklist, &StoryItem { category_id, id, category, name }, None).or(action.take());
         }
-        for item in &shown.opened
-        {
-            action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
-        }
+        list.more_button(ui);
     });
     return action;
 }
@@ -116,42 +328,26 @@ fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelStat
 fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SaveHistory, shown_unix: u64)
 {
     let mut choice: Option<Option<SavePlace>> = None;
-    // A line that wraps gives the width of a whole line as the available one.
-    let room = ui.available_size_before_wrap().x;
-    picker("since_save")
-        .width(room.min(PICKER_WIDTH))
-        .selected_text(local_datetime(shown_unix))
-        .show_ui(ui, |ui| {
-            if ui.selectable_label(state.chosen().is_none(), "The save before").clicked()
+    let picker = picker("since_save").width(PICKER_WIDTH).selected_text(ago(shown_unix)).show_ui(ui, |ui| {
+        if ui.selectable_label(state.chosen().is_none(), "The save before").clicked()
+        {
+            choice = Some(None);
+        }
+        // A save that several revisions hold is one save.
+        for save in history.saves().iter().rev().take(LISTED_SAVES)
+        {
+            let text = format!("{}   {}", local_datetime(save.written_unix), save.place.file_name());
+            if ui.selectable_label(state.chosen() == Some(&save.place), text).clicked()
             {
-                choice = Some(None);
+                choice = Some(Some(save.place.clone()));
             }
-            // A save that several revisions hold is one save.
-            for save in history.saves().iter().rev().take(LISTED_SAVES)
-            {
-                let text = format!("{}   {}", local_datetime(save.written_unix), save.place.file_name());
-                if ui.selectable_label(state.chosen() == Some(&save.place), text).clicked()
-                {
-                    choice = Some(Some(save.place.clone()));
-                }
-            }
-        });
+        }
+    });
+    picker.response.on_hover_text(format!("The save of {}. Choose another one to compare with", local_datetime(shown_unix)));
     if let Some(choice) = choice
     {
         state.choose(choice);
     }
-}
-
-fn change_in_words(done: usize, undone: usize) -> String
-{
-    let items = |count: usize| return if count == 1 { "1 item".to_string() } else { format!("{count} items") };
-    return match (done, undone)
-    {
-        (0, 0) => "nothing on the checklist changed".to_string(),
-        (done, 0) => format!("{} done", items(done)),
-        (0, undone) => format!("{} no longer done", items(undone)),
-        (done, undone) => format!("{} done, {} no longer done", items(done), items(undone)),
-    };
 }
 
 #[cfg(test)]
@@ -159,11 +355,47 @@ mod tests
 {
     use super::*;
 
-    #[test]
-    fn a_change_is_told_in_words()
+    fn changed(category: &str, id: &str, is_done: bool) -> ChangedItem
     {
-        assert_eq!(change_in_words(0, 0), "nothing on the checklist changed");
-        assert_eq!(change_in_words(1, 0), "1 item done");
-        assert_eq!(change_in_words(3, 1), "3 items done, 1 item no longer done");
+        let [category_id, name] = [category.to_lowercase(), format!("{category} {id}")];
+        return ChangedItem { category_id, category: category.to_string(), id: id.to_string(), name, is_done };
+    }
+
+    #[test]
+    fn changes_stand_together_by_category_in_the_order_they_came()
+    {
+        let items = [changed("Tags", "1", true), changed("Races", "4", true), changed("Tags", "2", true), changed("Tags", "9", false)];
+        let done: Vec<(&str, usize)> = turned(&items, true).iter().map(|group| return (group.category, group.items.len())).collect();
+        assert_eq!(done, [("Tags", 2), ("Races", 1)]);
+        let undone = turned(&items, false);
+        assert_eq!(undone.len(), 1, "what is no longer done stands by itself");
+        assert_eq!(undone.first().map(|group| return group.items.as_slice()), Some([("9", "Tags 9")].as_slice()));
+    }
+
+    #[test]
+    fn a_place_with_several_items_is_named_once()
+    {
+        let names = [("1", "Oyster Bay (oyster 4)"), ("2", "Oyster Bay (oyster 9)"), ("3", "The Pier"), ("4", "Hill (north) end")];
+        assert_eq!(in_short(&names), "Oyster Bay, The Pier, Hill (north) end");
+    }
+
+    #[test]
+    fn a_figure_says_which_way_it_went()
+    {
+        assert_eq!([Turned::Done, Turned::Undone, Turned::Opened].map(|turn| return turn.figure(3)), ["+3", "−3", "3"]);
+    }
+
+    #[test]
+    fn a_save_gained_only_what_it_has_more_than_the_one_before()
+    {
+        let mut state = SincePanelState::default();
+        assert_eq!(gained(&state), None);
+        let items = vec![changed("Tags", "1", true), changed("Tags", "2", false)];
+        let place = SavePlace::File("before.b".into());
+        let shown = SinceBefore { save: place, written_unix: 1, is_later: false, items, opened: Vec::new(), game_percent: None };
+        state.shown = Some(shown.clone());
+        assert_eq!(gained(&state), Some(1));
+        state.shown = Some(SinceBefore { is_later: true, ..shown });
+        assert_eq!(gained(&state), None, "a later save was not gained by this one");
     }
 }

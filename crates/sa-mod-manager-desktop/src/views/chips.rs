@@ -5,11 +5,13 @@ use eframe::egui::{self, Color32, CornerRadius, Stroke, pos2, vec2};
 use super::page_parts::{picker, thousands};
 use super::super::theme::{self, colors};
 use super::icons::Icon;
+use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::regions::Tally;
 
 const CHIP_HEIGHT: f32 = 28.0;
 const CHIP_PADDING: f32 = 11.0;
 const CHIP_ICON: f32 = 14.0;
+const CHIP_TILE: f32 = 18.0;
 const CHIP_GAP: f32 = 6.0;
 
 /// The list that opens from a picker, and one name in it.
@@ -20,9 +22,13 @@ const PICKER_ROW: f32 = 27.0;
 pub(super) struct Chip<'a>
 {
     text: &'a str,
+    /// What it says where the whole text would begin a line of its own.
+    shorter: Option<&'a str>,
     /// How many things the choice stands for, or how much, behind its name.
     count: Option<String>,
     icon: Option<Icon>,
+    /// The tile of a category or of an item, in the place of the icon.
+    tile: Option<CategoryLook<'a>>,
     is_on: bool,
 }
 
@@ -30,12 +36,24 @@ impl<'a> Chip<'a>
 {
     pub(super) fn new(text: &'a str, is_on: bool) -> Self
     {
-        return Self { text, count: None, icon: None, is_on };
+        return Self { text, shorter: None, count: None, icon: None, tile: None, is_on };
+    }
+
+    pub(super) fn or_shorter(mut self, shorter: &'a str) -> Self
+    {
+        self.shorter = Some(shorter);
+        return self;
     }
 
     pub(super) fn icon(mut self, icon: Icon) -> Self
     {
         self.icon = Some(icon);
+        return self;
+    }
+
+    pub(super) fn tile(mut self, look: CategoryLook<'a>) -> Self
+    {
+        self.tile = Some(look);
         return self;
     }
 
@@ -48,18 +66,29 @@ impl<'a> Chip<'a>
     pub(super) fn show(self, ui: &mut egui::Ui) -> egui::Response
     {
         let colors = colors(ui);
-        // Every chip has room for its strong letters: none moves when another is chosen.
-        let strong = ui.painter().layout_no_wrap(self.text.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), Color32::PLACEHOLDER);
-        let plain = ui.painter().layout_no_wrap(self.text.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), Color32::PLACEHOLDER);
-        let text_width = strong.size().x.max(plain.size().x);
-        let text = if self.is_on { strong } else { plain };
         let count = self.count.as_ref().map(|count| {
             let font = egui::FontId::proportional(theme::TINY_SIZE);
             return ui.painter().layout_no_wrap(count.clone(), font, Color32::PLACEHOLDER);
         });
-        let icon_room = if self.icon.is_some() { CHIP_ICON + CHIP_GAP } else { 0.0 };
+        let icon_room = match (self.tile, self.icon)
+        {
+            (Some(_), _) => CHIP_TILE + CHIP_GAP,
+            (None, Some(_)) => CHIP_ICON + CHIP_GAP,
+            (None, None) => 0.0,
+        };
         let count_room = count.as_ref().map_or(0.0, |count| return count.size().x + CHIP_GAP);
-        let width = CHIP_PADDING * 2.0 + icon_room + text_width + count_room;
+        let beside = CHIP_PADDING * 2.0 + icon_room + count_room;
+        // Every chip has room for its strong letters: none moves when another is chosen.
+        let written = |text: &str| {
+            let strong = ui.painter().layout_no_wrap(text.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), Color32::PLACEHOLDER);
+            let plain = ui.painter().layout_no_wrap(text.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), Color32::PLACEHOLDER);
+            let width = strong.size().x.max(plain.size().x);
+            return (if self.is_on { strong } else { plain }, width);
+        };
+        let whole = written(self.text);
+        let room = ui.available_size_before_wrap().x - beside;
+        let (text, text_width) = self.shorter.filter(|_| return whole.1 > room).map_or(whole, written);
+        let width = beside + text_width;
         let (cell, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), egui::Sense::click());
         let is_enabled = ui.is_enabled();
         response.widget_info(|| {
@@ -77,8 +106,12 @@ impl<'a> Chip<'a>
         painter.rect(cell, corner, fill, Stroke::new(1.0_f32, edge), egui::StrokeKind::Inside);
         let middle = cell.center().y;
         let mut left = cell.left() + CHIP_PADDING;
-        let icon_at = pos2(left + CHIP_ICON / 2.0, middle);
-        if let Some(icon) = self.icon
+        let icon_at = pos2(left + (icon_room - CHIP_GAP) / 2.0, middle);
+        if let Some(look) = self.tile
+        {
+            look.paint_tile(painter, egui::Rect::from_center_size(icon_at, egui::Vec2::splat(CHIP_TILE)));
+        }
+        else if let Some(icon) = self.icon
         {
             icon.paint(painter, icon_at, CHIP_ICON, if self.is_on { colors.accent } else { ink });
         }
@@ -235,5 +268,24 @@ mod tests
             frame(vec![egui::Event::PointerMoved(at), button(true)]);
             assert_eq!(frame(vec![button(false)]).0, 2);
         }
+    }
+
+    #[test]
+    fn a_chip_says_less_where_the_whole_text_does_not_fit()
+    {
+        let context = egui::Context::default();
+        let mut widths = Vec::new();
+        let _ = context.run(egui::RawInput::default(), |context| {
+            widths.clear();
+            egui::CentralPanel::default().show(context, |ui| {
+                for room in [400.0, 120.0]
+                {
+                    let place = egui::Rect::from_min_size(ui.max_rect().min, vec2(room, CHIP_HEIGHT));
+                    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(egui::Layout::left_to_right(egui::Align::Center)));
+                    widths.push(Chip::new("A choice with a rather long name", false).or_shorter("A choice").show(&mut row).rect.width());
+                }
+            });
+        });
+        assert!(matches!(widths.as_slice(), [whole, shorter] if *whole > 120.0 && *shorter <= 120.0), "{widths:?}");
     }
 }

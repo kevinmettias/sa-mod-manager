@@ -5,7 +5,7 @@ use super::{Path, PathBuf};
 use crate::prelude::{AppError, SaveRootLookup};
 pub(crate) use crate::workspace::SavePlace;
 use crate::workspace::{
-    DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, SetSave, read_active_profile, resolve_profile_default_save,
+    DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, read_active_profile, resolve_profile_default_save,
     resolve_save_policy,
 };
 
@@ -227,7 +227,7 @@ fn picked_origin(place: &SavePlace) -> String
     return match place
     {
         SavePlace::File(_) => "picked by hand".to_string(),
-        SavePlace::InSet(save) => format!("picked by hand from the save set `{}`", save.set),
+        SavePlace::InSet(_) => "picked by hand from a save set".to_string(),
     };
 }
 
@@ -243,10 +243,8 @@ fn origin_text(origin: &DefaultSaveOrigin, profile: &str) -> String
         {
             format!("newest save in the game's save folder, where profile `{played}` is being played")
         }
-        DefaultSaveOrigin::Vault(SetSave { set, .. }) =>
-        {
-            format!("newest save of the profile's save set `{set}`")
-        }
+        // The id of the set stands in the hint, with the place of the save.
+        DefaultSaveOrigin::Vault(_) => "newest save of this profile".to_string(),
         DefaultSaveOrigin::LiveRoot => "newest save in the game's save folder".to_string(),
     };
 }

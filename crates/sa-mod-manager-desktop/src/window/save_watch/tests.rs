@@ -135,7 +135,8 @@ fn binding_a_save_set_reads_the_save_of_that_set()
     crate::workspace::set_profile_save_set(&root, "default", Some("main")).fixture("bind the save set");
     assert!(is_read_again(&mut ui));
     let label = ui.save_source.newest(&root).read().fixture("the set's save").label;
-    assert!(label.origin.contains("save set `main`"), "{}", label.origin);
+    assert_eq!(label.origin, "newest save of this profile");
+    assert!(label.place.describe().contains("main"), "{}", label.place.describe());
     fs::remove_dir_all(&root).fixture("remove the game folder");
 }
 

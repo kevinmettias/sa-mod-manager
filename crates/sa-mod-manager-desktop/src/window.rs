@@ -76,7 +76,7 @@ pub(super) use self::leaving::{Leaving, LeavingState};
 pub(super) use self::save_marks::{MarkWish, Wish, WrittenMarks};
 pub(super) use self::save_protection::SaveProtection;
 pub(super) use self::save_history::HistoryPanelState;
-pub(super) use self::save_since::SincePanelState;
+pub(super) use self::save_since::{SinceBefore, SincePanelState};
 pub(super) use self::steam_panel::{AwardFilter, AwardOrder, SteamPanelState};
 pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
