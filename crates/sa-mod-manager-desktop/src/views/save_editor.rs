@@ -21,6 +21,7 @@ mod field_rows;
 mod compare_tab;
 mod item_rows;
 mod named_values;
+mod newer_save;
 mod raw_tab;
 mod staging;
 mod value_check;

@@ -182,6 +182,17 @@ impl SaveEditorLoaded
         return self.positions.get(address).and_then(|index| return self.rows.get(*index));
     }
 
+    /// The whole file it was read from.
+    pub(crate) fn bytes(&self) -> Option<&[u8]>
+    {
+        return match (&self.package, &self.save)
+        {
+            (Some(package), _) => Some(&package.original),
+            (None, Some(save)) => Some(&save.bytes),
+            (None, None) => None,
+        };
+    }
+
     /// What a field is called: its address, when nobody gave it a name.
     pub(crate) fn called(&self, address: &str) -> String
     {

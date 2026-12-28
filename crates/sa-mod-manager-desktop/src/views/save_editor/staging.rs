@@ -160,7 +160,7 @@ fn preset_steps(
 /// The name under which a field is listed. The built-in reader also knows other
 /// names for the fields it lists, and fields it does not list: such a one gets a
 /// row, so that its edit is seen.
-fn listed_address(loaded: &mut SaveEditorLoaded, address: &str) -> Result<String, String>
+pub(super) fn listed_address(loaded: &mut SaveEditorLoaded, address: &str) -> Result<String, String>
 {
     if address.is_empty()
     {

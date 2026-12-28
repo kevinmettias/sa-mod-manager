@@ -78,7 +78,7 @@ pub(super) use self::save_editor::{
 pub(super) use self::completion_panel::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
 #[cfg(test)]
 pub(super) use self::completion_panel::fixture_checklist;
-pub(super) use self::apply_review::{ApplyReview, ReviewFrom, ReviewRow};
+pub(super) use self::apply_review::{ApplyReview, ReviewFrom, ReviewRow, edited_rows};
 pub(super) use self::leaving::{Leaving, LeavingState};
 pub(super) use self::save_marks::{MarkWish, Wish, WrittenMarks};
 pub(super) use self::save_protection::SaveProtection;

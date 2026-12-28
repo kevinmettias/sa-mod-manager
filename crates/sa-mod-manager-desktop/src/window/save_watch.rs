@@ -127,6 +127,8 @@ impl ManagerWindow
     {
         self.save_source.read_again();
         self.map_panel.pins.read_again();
+        self.editor_follows_its_save();
+        self.review_follows_its_save();
         if self.save_panel.policy.is_some()
         {
             self.refresh_save_files();

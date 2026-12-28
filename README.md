@@ -81,6 +81,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   34 weapons to give or take away and 14 kinds of ammunition. "All fields" has every known field of the save.
   Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are written and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
+  When the game saves while its save is open here, the editor goes on with the new save, keeps the changes that are staged, and says which values they replace now.
   "Bytes" shows the raw save with a colour for each field; a right click on the name of a field leads to
   its bytes, and a click on a byte to its field.
 - **Your save is protected:** until you say otherwise, nothing you click changes a save. The first change of a save, in the

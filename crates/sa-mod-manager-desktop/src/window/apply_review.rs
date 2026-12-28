@@ -305,6 +305,7 @@ impl ManagerWindow
     /// or into the new file `output`.
     pub(crate) fn review_staged(&mut self, from: ReviewFrom, output: Option<PathBuf>)
     {
+        self.editor_follows_its_save();
         let agreed = BTreeSet::new();
         match self.reviewed(from, output, agreed)
         {
@@ -414,23 +415,31 @@ impl ManagerWindow
     {
         let edits: Vec<(String, String)> =
             self.save_editor.edits.iter().map(|(address, value)| return (address.to_string(), value.to_string())).collect();
-        let bytes = match (&loaded.package, &loaded.save)
-        {
-            (Some(package), _) => Some(package.original.clone()),
-            (None, Some(save)) => Some(save.bytes.clone()),
-            (None, None) => None,
-        };
         return Staged {
             place: loaded.place.clone(),
             path: loaded.path.clone(),
             game_root: loaded.game_root.clone(),
-            bytes,
+            bytes: loaded.bytes().map(<[u8]>::to_vec),
             is_builtin: loaded.package.is_none(),
             rows: edited_rows(loaded, &edits),
             edits,
             marks: Vec::new(),
             refusal: None,
         };
+    }
+
+    /// Work the review out again when its save was written meanwhile. What the
+    /// user agreed to was said of the save before.
+    pub(super) fn review_follows_its_save(&mut self)
+    {
+        let Some(review) = &self.apply_review else
+        {
+            return;
+        };
+        if review.place.read().is_ok_and(|now| return now != review.bytes)
+        {
+            self.apply_review = self.reviewed(review.from, review.output.clone(), BTreeSet::new()).ok();
+        }
     }
 
     /// Take one change of the review back, and look at the rest again.
@@ -578,7 +587,7 @@ fn applied_in_words(count: usize, report: &LayoutEditReport) -> String
 
 /// The staged edits by the names people know, fields that go along with each other
 /// as one, in the order of the page they are on.
-fn edited_rows(loaded: &SaveEditorLoaded, edits: &[(String, String)]) -> Vec<ReviewRow>
+pub(crate) fn edited_rows(loaded: &SaveEditorLoaded, edits: &[(String, String)]) -> Vec<ReviewRow>
 {
     let mut rows: Vec<ReviewRow> = Vec::new();
     for (address, value) in edits
