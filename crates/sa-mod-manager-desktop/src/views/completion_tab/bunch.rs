@@ -4,7 +4,8 @@
 use eframe::egui::{self, vec2};
 use std::collections::BTreeSet;
 use super::ChecklistAction;
-use super::item_cell::{BOX_ROOM, DISTANCE_WIDTH, ITEM_ROW_HEIGHT, ItemCell, PIECE_GAP, TILE_SIDE, paint_tile_of};
+use super::item_cell::{BOX_ROOM, DISTANCE_WIDTH, ITEM_ROW_HEIGHT, ItemCell, PART_GAP, PIECE_GAP, TILE_SIDE, paint_tile_of};
+use super::item_table::{ItemTable, RowWidths};
 use super::listing::ListedItem;
 use super::super::cards::paint_fold_mark;
 use super::super::compact_text::{Piece, line_of_pieces};
@@ -147,13 +148,13 @@ impl<'a> ListRow<'a>
         }
     }
 
-    /// What it takes when nothing of its line is left out.
-    pub(super) fn whole_width(&self, ui: &egui::Ui) -> f32
+    /// How much room the parts of an item take. The row of a spot has a line of its own.
+    pub(super) fn widths(&self, ui: &egui::Ui) -> Option<RowWidths>
     {
         return match self
         {
-            Self::Item(cell) => cell.whole_width(ui),
-            Self::Bunch(bunch) => bunch.width_with(ui, &bunch.pieces(ui)),
+            Self::Item(cell) => Some(cell.widths(ui)),
+            Self::Bunch(_) => None,
         };
     }
 
@@ -167,11 +168,11 @@ impl<'a> ListRow<'a>
         };
     }
 
-    pub(super) fn show(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
+    pub(super) fn show(&self, ui: &mut egui::Ui, table: &ItemTable) -> Option<ChecklistAction>
     {
         return match self
         {
-            Self::Item(cell) => cell.show(ui),
+            Self::Item(cell) => cell.show(ui, table),
             Self::Bunch(bunch) => bunch.show(ui),
         };
     }
@@ -248,11 +249,10 @@ impl Bunch<'_>
 
     fn width_with(&self, ui: &egui::Ui, pieces: &[Piece]) -> f32
     {
-        let gap = ui.spacing().item_spacing.x;
-        let sign = if self.cell.has_sign { BOX_ROOM + gap } else { FOLD_ROOM };
-        let tile = self.cell.look.map_or(0.0, |_| return TILE_SIDE + gap);
+        let sign = if self.cell.has_sign { BOX_ROOM + PART_GAP } else { FOLD_ROOM };
+        let tile = self.cell.look.map_or(0.0, |_| return TILE_SIDE + PART_GAP);
         let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, pieces)).size().x);
-        return sign + DISTANCE_WIDTH + gap + tile + line.ceil() + 2.0;
+        return sign + DISTANCE_WIDTH + PART_GAP + tile + line.ceil() + 2.0;
     }
 
     /// The kind and how many, who gives them, and as many of the names as there is room for.
@@ -329,6 +329,7 @@ mod tests
                 is_lit: false,
                 below: None,
                 search: "",
+                shares_its_beginning: false,
             };
         };
         return items.iter().map(cell).collect();
@@ -395,7 +396,7 @@ mod tests
             let input = egui::RawInput { events, ..Default::default() };
             let _ = context.run(input, |context| {
                 egui::CentralPanel::default().show(context, |ui| {
-                    if let Some(Some(ChecklistAction::Toggle(key))) = rows.first().map(|row| return row.show(ui))
+                    if let Some(Some(ChecklistAction::Toggle(key))) = rows.first().map(|row| return row.show(ui, &ItemTable::of(&[], 300.0)))
                     {
                         clicked = Some(key);
                     }

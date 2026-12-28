@@ -82,15 +82,15 @@ fn an_item_says_what_it_costs_and_how_much_is_missing()
 }
 
 #[test]
-fn a_line_with_the_room_says_the_price_once()
+fn the_price_stands_beside_what_is_missing_of_it()
 {
     let line = |ann: i32| {
         let report = report(PRICES, ann, 0, false);
         let standing = report.story.as_ref().and_then(|story| return story.of("houses", "hut")).expect("it is not done");
-        return (standing.hint_to_the_end(), standing.cost_beside_the_hint());
+        return (standing.hint(), standing.cost(), standing.is_affordable());
     };
-    assert_eq!(line(30), (Some("$10 short of $40".to_string()), None), "the hint has it");
-    assert_eq!(line(50), (None, Some("$40".to_string())), "it can be paid, and still has a price");
+    assert_eq!(line(30), (Some("$10 short".to_string()), Some("$40".to_string()), false));
+    assert_eq!(line(50), (None, Some("$40".to_string()), true), "it can be paid, and still has a price");
 }
 
 #[test]

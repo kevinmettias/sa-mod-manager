@@ -140,7 +140,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   saved and says how far that is, or sorts them by name. A click on a card opens its items below it: first what you can
   do now, then what waits, under the
   mission it waits for. "Nearest first" in the head of an open list begins every list with what lies nearest to where you
-  are in the running game, or to where you saved, and says how far it is. What only has a
+  are in the running game, or to where you saved, and says how far it is. Behind the names, prices and
+  percentages stand below each other, then when something opens, who gives it, who can do it and where it is; a price
+  that you can pay now is brighter than the others. The map beside the list takes the room that the list does not need. What only has a
   number, as the pigeons, the tags or the levels of an activity, opens as a board: a small numbered tile for each, blue
   when you can do it now, hollow when it opens later and green when it is done, under its district and its city with how
   much of that is done, or behind the name of its series. A click on a number ticks it off where that can be marked, and

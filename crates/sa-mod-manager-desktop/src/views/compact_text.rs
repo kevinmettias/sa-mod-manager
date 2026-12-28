@@ -104,7 +104,35 @@ impl Piece
         self.wordings.push(words.into());
         return self;
     }
+
+    /// How wide it is when nothing of it is left out.
+    pub(super) fn width(&self, fonts: &egui::text::Fonts) -> f32
+    {
+        return self.wordings.first().map_or(0.0, |words| return self.width_of(fonts, words));
+    }
+
+    fn width_of(&self, fonts: &egui::text::Fonts, words: &str) -> f32
+    {
+        return fonts.layout_no_wrap(words.to_string(), self.font.clone(), self.color).size().x;
+    }
+
+    /// The piece on its own in a column: the longest of its wordings that has the room, or
+    /// else the shortest cut off at its end. Nothing where too little of it would be left.
+    pub(super) fn in_column(&self, fonts: &egui::text::Fonts, room: f32) -> Option<egui::text::LayoutJob>
+    {
+        let fitting = self.wordings.iter().find(|words| return self.width_of(fonts, words) <= room);
+        let words = fitting.or_else(|| return self.wordings.last().filter(|_| return room >= LEAST_CUT))?;
+        let mut line = egui::text::LayoutJob::simple_singleline(words.clone(), self.font.clone(), self.color);
+        if fitting.is_none()
+        {
+            line.wrap = egui::text::TextWrapping::truncate_at_width(room);
+        }
+        return Some(line);
+    }
 }
+
+/// With less room than this, too little of a word is left to tell what it is.
+const LEAST_CUT: f32 = 60.0;
 
 /// One line of pieces with a gap between them, the most important first. What
 /// does not fit is left out whole, for half a word says nothing; only the first
@@ -191,6 +219,24 @@ mod tests
                 let cut = line(wide("6 mi"));
                 assert_eq!(cut.text, "6 missing");
                 assert_eq!(cut.wrap.max_rows, 1, "nothing but the first is cut off");
+            });
+        });
+    }
+
+    #[test]
+    fn a_piece_in_a_column_is_shortened_before_it_is_cut_off()
+    {
+        let context = egui::Context::default();
+        let font = egui::FontId::proportional(12.0);
+        let _frame = context.run(egui::RawInput::default(), |context| {
+            context.fonts(|fonts| {
+                let piece = Piece::new("until the end of the whole story", &font, egui::Color32::WHITE).or_shorter("until the very end");
+                let line = |room: f32| return piece.in_column(fonts, room).map(|line| return (line.text, line.wrap.max_rows));
+                let whole = piece.width(fonts);
+                assert_eq!(line(whole).map(|(text, _)| return text).as_deref(), Some("until the end of the whole story"));
+                assert_eq!(line(whole - 1.0).map(|(text, _)| return text).as_deref(), Some("until the very end"));
+                assert_eq!(line(LEAST_CUT), Some(("until the very end".to_string(), 1)), "cut off at its end");
+                assert_eq!(line(LEAST_CUT - 1.0), None);
             });
         });
     }

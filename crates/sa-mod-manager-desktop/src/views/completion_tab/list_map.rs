@@ -5,7 +5,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rangef, Rect, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashSet;
-use super::ITEM_COLUMN_WIDTH;
+use super::named_list::ITEM_COLUMN_WIDTH;
 use super::super::map_view::land_around::Land;
 use super::super::map_view::rows_in_sight::RowsInSight;
 use super::super::super::theme::{self, colors};
@@ -16,6 +16,10 @@ use crate::capabilities::world_map::MapMarker;
 const SHARE: f32 = 0.45;
 const LEAST_WIDTH: f32 = 280.0;
 const MOST_WIDTH: f32 = 620.0;
+
+/// The same of a map that has the room its list cannot use.
+const MOST_SHARE: f32 = 0.62;
+const MOST_WITH_SPARE: f32 = 780.0;
 
 /// Between the list and the map.
 pub(super) const GAP: f32 = 18.0;
@@ -61,6 +65,14 @@ fn width_beside(whole: f32, names: f32) -> Option<f32>
 {
     let left = whole - GAP - names.min(ITEM_COLUMN_WIDTH);
     return (left >= LEAST_WIDTH).then(|| return (whole * SHARE).clamp(LEAST_WIDTH, MOST_WIDTH).min(left));
+}
+
+/// The width of a map that also takes what its list leaves free. `used` tells how much of a
+/// room the list makes use of.
+pub(super) fn with_spare_room(whole: f32, map: f32, used: impl Fn(f32) -> f32) -> f32
+{
+    let most = (whole * MOST_SHARE).min(MOST_WITH_SPARE);
+    return (whole - GAP - used(whole - map - GAP)).min(most).max(map);
 }
 
 /// Those of the markers that a list names.
@@ -191,6 +203,16 @@ mod tests
         assert_eq!(width_beside(ITEM_COLUMN_WIDTH + GAP + LEAST_WIDTH, long), Some(LEAST_WIDTH), "the narrowest plate with a map");
         assert_eq!(width_beside(600.0, 200.0), Some(LEAST_WIDTH), "short names leave it more room");
         assert_eq!(width_beside(490.0, 200.0), None);
+    }
+
+    #[test]
+    fn a_map_takes_what_its_list_leaves_free()
+    {
+        let map = |used: f32| return with_spare_room(1000.0, 450.0, |room| return used.min(room));
+        assert_eq!(map(600.0), 450.0, "the list needs all it has");
+        assert_eq!(map(440.0), 542.0);
+        assert_eq!(map(200.0), 620.0, "a few short names are not left at the edge of a map");
+        assert_eq!(with_spare_room(2000.0, 620.0, |_| return 300.0), MOST_WITH_SPARE);
     }
 
     #[test]

@@ -150,14 +150,9 @@ impl ItemStanding
     }
 
     /// The hint for a line with the room. After a pause that is near it also says
-    /// what is lost behind it: `pauses with “The Bridge”, ends with “Bea is gone”`,
-    /// and of money that is short how much it is about: `$24,140 short of $30,000`.
+    /// what is lost behind it: `pauses with “The Bridge”, ends with “Bea is gone”`.
     pub fn hint_to_the_end(&self) -> Option<String>
     {
-        if let Some(price) = self.price_in_the_hint()
-        {
-            return price.missing_of_all_in_words();
-        }
         let hint = self.hint()?;
         let last = match &self.availability
         {
@@ -167,20 +162,18 @@ impl ItemStanding
         return Some(last.map_or_else(|| return hint.clone(), |last| return format!("{hint}, ends with “{}”", last.name)));
     }
 
-    /// What it costs, where the hint is about something else and it can still be
-    /// bought: `$30,000`.
-    pub fn cost_beside_the_hint(&self) -> Option<String>
+    /// What it costs, while it can still be bought: `$30,000`.
+    pub fn cost(&self) -> Option<String>
     {
         let is_missed = matches!(self.availability, Availability::Missed { .. });
-        let price = self.facts.price.as_ref().filter(|_| return !is_missed && self.price_in_the_hint().is_none())?;
-        return Some(price.costs_in_words());
+        return self.facts.price.as_ref().filter(|_| return !is_missed).map(Price::costs_in_words);
     }
 
-    /// The price, where it is what the hint tells of.
-    fn price_in_the_hint(&self) -> Option<&Price>
+    /// Whether it can be bought now with the money there is.
+    pub fn is_affordable(&self) -> bool
     {
-        let is_open = matches!(self.availability, Availability::Now { ends: None }) && self.facts.training.is_empty();
-        return self.facts.price.as_ref().filter(|price| return is_open && price.missing().is_some());
+        let is_open = matches!(self.availability, Availability::Now { .. });
+        return is_open && self.facts.price.as_ref().is_some_and(|price| return price.missing().is_none());
     }
 
     /// How far it is, for a line with little room: `12%`. Nothing once it is missed.

@@ -3,20 +3,22 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, by_opening, card_sections, put_in_order};
 use self::controls::{ControlClick, Foldable, Offered, ViewSettings, controls};
 pub(super) use self::group_cards::goal_star;
 pub(super) use self::time_left::TimeLeft;
 use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
-use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
+use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, group_card};
 use self::bunch::{ListRow, bunched};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{HeadOf, ListHead};
-use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick};
+use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick, with_spare_room};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
+use self::item_table::shared_beginnings;
+use self::named_list::NamedList;
 use self::number_board::NumberBoard;
 use self::numbered::on_the_board;
 use self::route_card::PlannedWay;
@@ -52,10 +54,12 @@ mod group_cards;
 mod history_chart;
 mod item_cell;
 mod item_row;
+mod item_table;
 mod last_card;
 mod list_head;
 mod list_map;
 mod listing;
+mod named_list;
 mod next_card;
 mod number_board;
 mod numbered;
@@ -117,13 +121,6 @@ impl PageShape
     }
 }
 
-/// The narrowest column an item's name still reads well in.
-const ITEM_COLUMN_WIDTH: f32 = 330.0;
-const ITEM_COLUMN_GAP: f32 = 12.0;
-
-/// Names that are all short have narrower columns, but none narrower than this.
-const LEAST_ITEM_COLUMN: f32 = 170.0;
-
 /// A map under a list that ends long before the page does.
 struct LandBelow
 {
@@ -145,48 +142,6 @@ impl LandBelow
         let places = places();
         return (!places.is_empty()).then_some(Self { room, places });
     }
-}
-
-/// The items in columns, under the headings that say when they can be done.
-///
-/// Returns the category and the item of what is in sight as well.
-fn item_columns<'c>(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>) -> (Option<ChecklistAction>, HashSet<(&'c str, &'c str)>)
-{
-    let mut action = None;
-    let mut in_sight = HashSet::new();
-    ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
-    // Short names stand in more columns, all with the same edges.
-    let widest = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.whole_width(ui)).fold(0.0, f32::max);
-    let (columns, width) = columns_in(ui.available_width(), widest.clamp(LEAST_ITEM_COLUMN, ITEM_COLUMN_WIDTH), ITEM_COLUMN_GAP);
-    for (section, mut cells) in sections
-    {
-        if let Some(head) = &section.head
-        {
-            section_head(ui, head, section.items.len());
-        }
-        if cells.is_empty()
-        {
-            ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
-        }
-        cells.iter_mut().for_each(|cell| cell.set_width(width));
-        // Down each column, as a list is read.
-        let rows = cells.len().div_ceil(columns);
-        for row in 0..rows
-        {
-            let line = ui.horizontal(|ui| {
-                for cell in cells.iter().skip(row).step_by(rows)
-                {
-                    action = cell.show(ui).or(action.take());
-                }
-            });
-            if ui.is_rect_visible(line.response.rect)
-            {
-                let items = cells.iter().skip(row).step_by(rows).flat_map(ListRow::items);
-                in_sight.extend(items.map(|item| return (item.category_id.as_str(), item.id.as_str())));
-            }
-        }
-    }
-    return (action, in_sight);
 }
 
 /// The map with what a list names: a district, what somebody gives, or else its categories.
@@ -214,7 +169,7 @@ enum Shown<'c>
     /// By their numbers, on a board.
     Numbers(NumberBoard, Vec<ItemCell<'c>>),
     /// By their names, under headings that say when they can be done.
-    Names(Vec<(Section, Vec<ListRow<'c>>)>),
+    Names(NamedList<'c>),
 }
 
 /// What was asked for, as far as it decides how the groups are shown.
@@ -995,23 +950,28 @@ impl ManagerWindow
                         let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
                         return (section, rows);
                     });
-                    Shown::Names(sections.collect())
+                    Shown::Names(NamedList::of(ui, sections.collect()))
                 }
             };
             let names = match &shown
             {
                 Shown::Numbers(board, cells) => board.least_width(ui, cells),
-                Shown::Names(sections) => sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.width_of_name(ui)).fold(0.0, f32::max),
+                Shown::Names(list) => list.least_width(ui),
             };
             let plate = ui.available_rect_before_wrap();
             let map_width = maps.as_ref().and_then(|maps| return maps.width_beside((plate.width(), names), &places));
+            let map_width = map_width.map(|map| return match &shown
+            {
+                Shown::Numbers(..) => map,
+                Shown::Names(list) => with_spare_room(plate.width(), map, |room| return list.used_of(room)),
+            });
             let width = map_width.map_or(plate.width(), |map| return plate.width() - map - GAP);
             let list = ui.allocate_ui(vec2(width, 0.0), |ui| {
                 ui.set_width(width);
                 return match shown
                 {
                     Shown::Numbers(board, cells) => board.show(ui, &cells),
-                    Shown::Names(sections) => item_columns(ui, sections),
+                    Shown::Names(list) => list.show(ui),
                 };
             });
             let (asked, in_sight) = list.inner;
@@ -1059,6 +1019,7 @@ impl ManagerWindow
         let has_boxes = drawn.iter().any(|(_, marking)| return !matches!(marking, Marking::Refused(_)));
         // Missions are told apart by who gives them; a hundred pigeons all look the same.
         let look_alike = group.category.as_ref().is_some_and(|category| return !checklist.has_icons_by_item(*category));
+        let shared = shared_beginnings(drawn.iter().map(|(item, _)| return item.name.as_str()));
         let cells = drawn.iter().map(|(item, marking)| {
             // What has no place keeps the column free, so that the names stand below each other.
             let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
@@ -1077,6 +1038,7 @@ impl ManagerWindow
                 distance: tells_distance.then(|| return distance.unwrap_or_default()),
                 is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
                 below: None,
+                shares_its_beginning: item.name.split_once(": ").is_some_and(|(beginning, _)| return shared.contains(beginning)),
                 search: self.completion.search.trim(),
             };
         });

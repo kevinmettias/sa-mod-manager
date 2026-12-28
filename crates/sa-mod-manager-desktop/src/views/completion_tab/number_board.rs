@@ -558,7 +558,7 @@ mod tests
         let board = NumberBoard::of(&group, false)?;
         let cells: Vec<ItemCell<'_>> = on_the_board(&group)
             .map(|item| {
-                return ItemCell { item, width: 0.0, is_mapped: true, look: None, is_mixed: false, marking, has_boxes: true, is_reason_told: false, distance: None, is_lit: false, below: None, search: "" };
+                return ItemCell { item, width: 0.0, is_mapped: true, look: None, is_mixed: false, marking, has_boxes: true, is_reason_told: false, distance: None, is_lit: false, below: None, search: "", shares_its_beginning: false };
             })
             .collect();
         let context = egui::Context::default();

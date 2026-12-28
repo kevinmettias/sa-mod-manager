@@ -1,13 +1,15 @@
 //! One item in the checklist: its box, its name and what can be done with it.
 
-use eframe::egui::{self, vec2};
+use eframe::egui::{self, Galley, pos2, text::{LayoutJob, TextFormat, TextWrapping}, vec2};
+use std::sync::Arc;
 use super::{ChecklistAction, ItemToMark};
 use super::bunch::name_below;
 use super::listing::ListedItem;
 use super::item_row::{about_item, facts_of_item, has_hint};
+use super::item_table::{ItemTable, NUMBERS, RowWidths, WORDS, with_gaps, without_its_place};
 use super::sections::{When, when_of};
-use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
-use super::super::found_words::with_found;
+use super::super::compact_text::{Piece, is_named_after};
+use super::super::found_words::{is_found_in, with_found};
 use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
@@ -23,8 +25,14 @@ pub(super) const TILE_SIDE: f32 = 20.0;
 /// before the name, for behind it the next column of items would be nearer.
 pub(super) const DISTANCE_WIDTH: f32 = 46.0;
 
-/// Between the name and each of the words behind it.
+/// Between the name of several things at one spot and each of the words behind it.
 pub(super) const PIECE_GAP: f32 = 8.0;
+
+/// Between a name that is longer than most and the words behind it.
+const LEAST_GAP: f32 = 9.0;
+
+/// Between the box, the distance, the icon and the name.
+pub(super) const PART_GAP: f32 = 12.0;
 
 /// The room of the box before the name.
 pub(super) const BOX_ROOM: f32 = 18.0;
@@ -83,6 +91,8 @@ pub(super) struct ItemCell<'a>
     pub(super) is_lit: bool,
     /// It stands below the row of its spot, which has this title and says what they share.
     pub(super) below: Option<&'a str>,
+    /// Others of the list begin with the same words up to a colon.
+    pub(super) shares_its_beginning: bool,
     /// What was searched for: it stands out where the line has it.
     pub(super) search: &'a str,
 }
@@ -98,9 +108,24 @@ pub(super) fn paint_tile_of(ui: &egui::Ui, area: egui::Rect, look: CategoryLook<
     }
 }
 
+/// The line that the letters of one line of text stand on, from its top.
+fn baseline(line: &Galley) -> f32
+{
+    return line.rows.first().and_then(|row| return row.glyphs.first()).map_or(line.size().y, |letter| return letter.pos.y);
+}
+
+/// What a row tells, from the name to the price.
+struct Told
+{
+    name: LayoutJob,
+    words: [Option<Piece>; WORDS],
+    numbers: [Option<Piece>; NUMBERS],
+}
+
 impl ItemCell<'_>
 {
-    pub(super) fn show(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
+    /// The row, with what stands behind the name at the edges of this table.
+    pub(super) fn show(&self, ui: &mut egui::Ui, table: &ItemTable) -> Option<ChecklistAction>
     {
         let mut action = None;
         let layout = egui::Layout::left_to_right(egui::Align::Center);
@@ -134,14 +159,16 @@ impl ItemCell<'_>
             {
                 ui.allocate_exact_size(egui::Vec2::splat(TILE_SIDE), egui::Sense::hover());
             }
-            let room = ui.available_width();
-            let name = ui.allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui, room))).inner;
+            let (area, name) = ui.allocate_exact_size(vec2(ui.available_width(), ITEM_ROW_HEIGHT), egui::Sense::click());
+            name.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &self.item.name));
+            let is_whole = self.paint_told(ui, row.left(), area, table);
             let (standing, worth) = (self.item.standing.as_ref(), self.item.worth.as_ref());
             let name = match has_hint(standing, worth)
             {
                 true if self.is_mapped => name.on_hover_ui(|ui| about_item(ui, &self.item.name, standing, worth)),
                 true => name.on_hover_ui(|ui| facts_of_item(ui, &self.item.name, standing, worth)),
-                false => name,
+                false if is_whole => name,
+                false => name.on_hover_text(&self.item.name),
             };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
             if self.is_mapped && name.clicked()
@@ -157,6 +184,51 @@ impl ItemCell<'_>
             });
         });
         return action;
+    }
+
+    /// The name with the numbers and the words behind it, each at its edge, or right behind a
+    /// name that is longer than most.
+    ///
+    /// Returns whether the name has the room.
+    fn paint_told(&self, ui: &egui::Ui, left: f32, area: egui::Rect, table: &ItemTable) -> bool
+    {
+        let Told { name: mut line, words, numbers } = self.told(ui);
+        let numbers = numbers.map(|number| return number.and_then(|number| return ui.fonts(|fonts| return number.in_column(fonts, f32::INFINITY).map(|line| return fonts.layout_job(line)))));
+        let taken: f32 = numbers.iter().flatten().map(|number| return number.size().x + LEAST_GAP).sum();
+        line.wrap = TextWrapping::truncate_at_width((area.width() - taken).max(0.0));
+        // What was found is marked once, where it says why the row is there.
+        let ink = theme::ink(ui, colors(ui).accent);
+        let mut is_told = is_found_in(self.search, &line.text);
+        let name = ui.fonts(|fonts| return fonts.layout_job(with_found(line, self.search, ink)));
+        let is_whole = !name.elided;
+        let foot = area.center().y - name.size().y / 2.0 + baseline(&name);
+        let mut edge = area.left() + name.size().x;
+        // Small letters stand on the line of the name.
+        let paint = |begins: f32, galley: Arc<Galley>| ui.painter().galley(pos2(begins, foot - baseline(&galley)), galley, colors(ui).text);
+        paint(area.left(), name);
+        for (number, ends) in numbers.into_iter().zip(table.numbers)
+        {
+            if let Some(number) = number
+            {
+                let begins = (left + ends - number.size().x).max(edge + LEAST_GAP);
+                edge = begins + number.size().x;
+                paint(begins, number);
+            }
+        }
+        for (word, begins) in words.into_iter().zip(table.words)
+        {
+            let begins = (left + begins).max(edge + LEAST_GAP);
+            let line = word.and_then(|word| return ui.fonts(|fonts| return word.in_column(fonts, area.right() - begins)));
+            if let Some(line) = line
+            {
+                let search = if is_told { "" } else { self.search };
+                is_told = is_told || is_found_in(self.search, &line.text);
+                let word = ui.fonts(|fonts| return fonts.layout_job(with_found(line, search, ink)));
+                edge = begins + word.size().x;
+                paint(begins, word);
+            }
+        }
+        return is_whole;
     }
 
     /// Its icon, with who gives it or what it belongs to.
@@ -240,84 +312,94 @@ impl ItemCell<'_>
         };
     }
 
-    /// What the item takes when nothing of its line is left out.
-    pub(super) fn whole_width(&self, ui: &egui::Ui) -> f32
-    {
-        return self.width_with(ui, &self.pieces(ui));
-    }
-
-    /// What it takes with nothing but its name.
+    /// What it takes with nothing but its name and its numbers.
     pub(super) fn width_of_name(&self, ui: &egui::Ui) -> f32
     {
-        return self.width_with(ui, self.pieces(ui).get(..1).unwrap_or_default());
+        let RowWidths { name, numbers, .. } = self.widths(ui);
+        return name + with_gaps(&numbers);
     }
 
-    fn width_with(&self, ui: &egui::Ui, pieces: &[Piece]) -> f32
+    /// How much room each part of the row takes.
+    pub(super) fn widths(&self, ui: &egui::Ui) -> RowWidths
     {
-        let gap = ui.spacing().item_spacing.x;
-        let tile = if self.look.is_some() || self.below.is_some() { TILE_SIDE + gap } else { 0.0 };
-        let distance = self.distance.as_ref().map_or(0.0, |_| return DISTANCE_WIDTH + gap);
-        let sign = if self.has_sign() { BOX_ROOM + gap } else { 0.0 };
-        let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, pieces)).size().x);
-        // The name has a point less than the room there is.
-        return sign + tile + distance + line.ceil() + 2.0;
+        let tile = if self.look.is_some() || self.below.is_some() { TILE_SIDE + PART_GAP } else { 0.0 };
+        let distance = self.distance.as_ref().map_or(0.0, |_| return DISTANCE_WIDTH + PART_GAP);
+        let sign = if self.has_sign() { BOX_ROOM + PART_GAP } else { 0.0 };
+        let told = self.told(ui);
+        return ui.fonts(|fonts| {
+            let width = |piece: Option<Piece>| return piece.map_or(0.0, |piece| return piece.width(fonts).ceil());
+            // The name has a point less than the room there is.
+            let name = sign + tile + distance + fonts.layout_job(told.name).size().x.ceil() + 1.0;
+            return RowWidths { name, words: told.words.map(width), numbers: told.numbers.map(width) };
+        });
     }
 
-    fn label(&self, ui: &egui::Ui, room: f32) -> egui::Label
+    /// The name and what stands behind it.
+    fn told(&self, ui: &egui::Ui) -> Told
     {
-        let text = ui.fonts(|fonts| return line_of_pieces(fonts, room - 1.0, PIECE_GAP, &self.pieces(ui)));
-        let text = with_found(text, self.search, theme::ink(ui, colors(ui).accent));
-        return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
-    }
-
-    /// The name and what stands behind it, what matters most first.
-    fn pieces(&self, ui: &egui::Ui) -> Vec<Piece>
-    {
-        let style = ui.style();
-        let font = egui::TextStyle::Body.resolve(style);
-        let colors = colors(ui);
         let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
+        let colors = colors(ui);
         let is_done = self.item.state == MarkerState::Done;
-        let name = self.below.map_or(self.item.name.as_str(), |title| return name_below(&self.item.name, title));
-        let mut pieces = vec![Piece::new(name, &font, if is_done { colors.muted } else { colors.text })];
-        let cost = self.item.standing.as_ref().filter(|_| return !is_done).and_then(ItemStanding::cost_beside_the_hint);
-        let so_far = self.item.standing.as_ref().filter(|_| return !is_done).and_then(|standing| return standing.so_far_in_brief());
-        pieces.extend(so_far.map(|so_far| return Piece::new(so_far, &quiet, colors.accent)));
+        let standing = self.item.standing.as_ref().filter(|_| return !is_done);
+        let so_far = standing.and_then(ItemStanding::so_far_in_brief).map(|so_far| return Piece::new(so_far, &quiet, colors.accent));
         // In a list of one category the head says what each of them adds.
         let worth = self.item.worth.filter(|_| return self.is_mixed).and_then(|worth| return worth.of_one_in_brief());
-        pieces.extend(worth.map(|worth| return Piece::new(worth, &quiet, colors.done)));
-        // Until when it can be done comes first; what does not fit after it is left out.
-        // A price is to fit, so beside one the hint keeps to its short form.
-        if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
-            && let (Some(whole), Some(when)) = (standing.hint_to_the_end(), standing.hint())
+        let worth = worth.map(|worth| return Piece::new(worth, &quiet, colors.done));
+        let cost = standing.and_then(|standing| {
+            let ink = if standing.is_affordable() { colors.text } else { colors.muted };
+            return standing.cost().map(|cost| return Piece::new(cost, &quiet, ink));
+        });
+        // Until when it can be done.
+        let when = self.item.standing.as_ref().filter(|_| return !self.is_reason_told).and_then(|standing| {
+            let ink = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
+            return Some(Piece::new(standing.hint_to_the_end()?, &quiet, ink).or_shorter(standing.hint()?));
+        });
+        let numbers = [so_far, worth, cost];
+        if let Some(title) = self.below
         {
-            let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
-            pieces.push(if cost.is_some() { Piece::new(when, &quiet, color) } else { Piece::new(whole, &quiet, color).or_shorter(when) });
+            let name = self.name_line(ui, name_below(&self.item.name, title));
+            return Told { name, words: [when, None, None, None, None], numbers };
         }
-        pieces.extend(cost.map(|cost| return Piece::new(cost, &quiet, colors.muted)));
-        if self.below.is_some()
-        {
-            return pieces;
-        }
-        if self.is_mixed && !says_its_category(self.item)
-        {
-            let category = &self.item.category;
+        let category = Some(&self.item.category).filter(|_| return self.is_mixed && !says_its_category(self.item)).map(|category| {
             let kind = category.split_once(": ").map_or(category.as_str(), |(kind, _)| return kind);
-            pieces.push(Piece::new(category, &quiet, colors.faint).or_shorter(kind));
-        }
+            return Piece::new(category, &quiet, colors.faint).or_shorter(kind);
+        });
         // Who gives it, unless that is one of those who can be played: then they say it.
         let is_told = |person: &String| return self.item.characters.contains(person) || is_named_after(&self.item.name, person);
-        let giver = self.item.person.as_ref().filter(|person| return !is_told(person));
-        pieces.extend(giver.map(|person| return Piece::new(person, &quiet, colors.muted)));
-        if !self.item.characters.is_empty()
+        let giver = self.item.person.as_ref().filter(|person| return !is_told(person)).map(|person| return Piece::new(person, &quiet, colors.muted));
+        let characters = Some(self.item.characters.join(", ")).filter(|names| return !names.is_empty()).map(|names| return Piece::new(names, &quiet, colors.muted));
+        let (name, district) = self.name_and_district();
+        let district = district.map(|district| return Piece::new(district, &quiet, colors.faint));
+        return Told { name: self.name_line(ui, name), words: [when, category, giver, characters, district], numbers };
+    }
+
+    /// The name and the district, which many a shop has in brackets behind its name.
+    fn name_and_district(&self) -> (&str, Option<&str>)
+    {
+        let area = self.item.place.as_ref().and_then(|place| return place.area.as_deref());
+        let hint = Some(self.item.hint.as_str()).filter(|hint| return !hint.is_empty());
+        return match without_its_place(&self.item.name, area)
         {
-            pieces.push(Piece::new(self.item.characters.join(", "), &quiet, colors.muted));
-        }
-        if !self.item.hint.is_empty()
+            Some((name, place)) if hint.is_none() => (name, Some(place)),
+            _ => (&self.item.name, hint),
+        };
+    }
+
+    /// The name, with less weight on what others begin with as well.
+    fn name_line(&self, ui: &egui::Ui, name: &str) -> LayoutJob
+    {
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let colors = colors(ui);
+        let ink = if self.item.state == MarkerState::Done { colors.muted } else { colors.text };
+        let mut line = LayoutJob::default();
+        let shared = name.find(": ").filter(|_| return self.shares_its_beginning).map_or(0, |colon| return colon.saturating_add(2));
+        let (beginning, own) = name.split_at_checked(shared).unwrap_or(("", name));
+        if !beginning.is_empty()
         {
-            pieces.push(Piece::new(&self.item.hint, &quiet, colors.faint));
+            line.append(beginning, 0.0, TextFormat::simple(font.clone(), colors.muted));
         }
-        return pieces;
+        line.append(own, 0.0, TextFormat::simple(font, ink));
+        return line;
     }
 
     pub(super) fn menu(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
@@ -439,15 +521,15 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None, search: "" };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None, search: "", shares_its_beginning: false };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");
         assert!(cell(None, false).has_sign(), "a point or a tick stands before a bare name");
         let _ = egui::Context::default().run(egui::RawInput::default(), |context| {
             egui::CentralPanel::default().show(context, |ui| {
-                let saved = cell(look, true).whole_width(ui) - cell(look, false).whole_width(ui);
-                assert!((saved - BOX_ROOM - ui.spacing().item_spacing.x).abs() < 0.01, "{saved}");
+                let saved = cell(look, true).widths(ui).name - cell(look, false).widths(ui).name;
+                assert!((saved - BOX_ROOM - PART_GAP).abs() < 0.01, "{saved}");
             });
         });
     }
