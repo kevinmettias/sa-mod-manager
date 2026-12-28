@@ -127,6 +127,20 @@ impl Checklist
         return self.icons.as_ref()?.of_item(category, item, person);
     }
 
+    /// Whether the items of a category of the report are told apart by their icons, as missions
+    /// are by the one who gives them.
+    pub(crate) fn has_icons_by_item(&self, category: usize) -> bool
+    {
+        let id = self.report.categories.get(category).map(|category| return category.id.as_str());
+        let Some(known) = self.data.progress.categories.iter().find(|known| return id == Some(known.id.as_str())) else
+        {
+            return false;
+        };
+        let mut icons = known.items.iter().map(|item| return self.icon_of_item(&known.id, &item.id));
+        let first = icons.next();
+        return icons.any(|icon| return Some(icon) != first);
+    }
+
     pub(crate) fn place(&self, category: usize, item: usize) -> Option<&KnownPlace>
     {
         return self.places.get(category)?.get(item)?.as_ref();

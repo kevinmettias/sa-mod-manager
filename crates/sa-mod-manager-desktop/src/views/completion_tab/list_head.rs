@@ -22,39 +22,9 @@ pub(super) enum ListHead<'t>
 {
     /// Below the card that opened it.
     BelowItsCard,
-    /// Without a card, so that it can not be closed. It explains and offers only
-    /// what the lists above it have not.
-    Alone(&'t mut Explained),
-}
-
-/// What the lists of a page have said about a click on a name and on a box, and
-/// whether one of them offers to begin with the nearest.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Explained
-{
-    names: bool,
-    marking: bool,
-    refusal: bool,
-    distance: bool,
-}
-
-impl Explained
-{
-    /// Whether a list has something new to explain, which is explained then.
-    fn is_new(&mut self, is_mapped: bool, can_mark: bool) -> bool
-    {
-        let before = *self;
-        self.names |= is_mapped;
-        self.marking |= can_mark;
-        self.refusal |= !can_mark;
-        return *self != before;
-    }
-
-    /// Whether no list above has the switch for the distance, which holds for all.
-    fn is_first_with_distance(&mut self) -> bool
-    {
-        return !std::mem::replace(&mut self.distance, true);
-    }
+    /// Without a card, so that it can not be closed. `has_order` says whether a list above it
+    /// has the switch for the nearest first, which holds for all of them.
+    Alone { has_order: &'t mut bool },
 }
 
 /// The head of the list of one group.
@@ -74,7 +44,7 @@ impl HeadOf<'_>
         let Self { checklist, group, .. } = self;
         let mut action = None;
         ui.horizontal(|ui| {
-            if matches!(head, ListHead::Alone(_))
+            if matches!(head, ListHead::Alone { .. })
             {
                 list_tile(ui, &sign_of_list(ui.ctx(), checklist, group));
             }
@@ -86,7 +56,7 @@ impl HeadOf<'_>
             let is_offered = can_choose && match &mut head
             {
                 ListHead::BelowItsCard => true,
-                ListHead::Alone(explained) => explained.is_first_with_distance(),
+                ListHead::Alone { has_order } => !std::mem::replace(*has_order, true),
             };
             if group.category.is_some()
             {
@@ -113,7 +83,7 @@ impl HeadOf<'_>
                 action = self.buttons(ui).or(action.take());
             });
         });
-        self.about_the_category(ui, head);
+        self.about_the_category(ui);
         return action;
     }
 
@@ -176,8 +146,8 @@ impl HeadOf<'_>
         return action;
     }
 
-    /// What is to be known of the category, and what a click does.
-    fn about_the_category(&self, ui: &mut egui::Ui, head: ListHead<'_>)
+    /// What is to be known of the category.
+    fn about_the_category(&self, ui: &mut egui::Ui)
     {
         let checklist = self.checklist;
         let Some(report) = self.group.category.and_then(|category| return checklist.report.categories.get(category)) else
@@ -203,42 +173,5 @@ impl HeadOf<'_>
         {
             ui.label(theme::muted(ui, as_sentence(&list.in_words())));
         }
-        if self.listed.is_empty()
-        {
-            return;
-        }
-        let is_mapped = checklist.mapped.contains(&report.id);
-        let can_mark = self.listed.iter().any(|(_, marking)| return matches!(marking, Marking::InSave { .. }));
-        let explains = match head
-        {
-            ListHead::BelowItsCard => true,
-            ListHead::Alone(explained) => explained.is_new(is_mapped, can_mark),
-        };
-        if explains
-        {
-            ui.weak(match (is_mapped, can_mark)
-            {
-                (true, true) => "Click a name to see it on the map, or its box to mark it in the save.",
-                (false, true) => "Click a box to mark the item in the save.",
-                (true, false) => "Click a name to see it on the map. A box says why it cannot be marked in the save.",
-                (false, false) => "A box says why the item cannot be marked in the save.",
-            });
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests
-{
-    use super::*;
-
-    #[test]
-    fn lists_without_cards_explain_a_click_once()
-    {
-        let mut explained = Explained::default();
-        let lists = [(false, true), (true, true), (true, true), (false, true), (true, false), (false, false)];
-        let told = lists.map(|(is_mapped, can_mark)| return explained.is_new(is_mapped, can_mark));
-        assert_eq!(told, [true, true, false, false, true, false], "the names, the boxes, and why a box does nothing");
-        assert_eq!([(); 3].map(|()| return explained.is_first_with_distance()), [true, false, false], "one switch holds for all lists");
     }
 }

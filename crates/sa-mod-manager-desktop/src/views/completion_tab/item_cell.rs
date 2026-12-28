@@ -3,22 +3,19 @@
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
-use super::item_row::{facts_of_item, has_hint};
+use super::item_row::{about_item, facts_of_item, has_hint};
 use super::sections::{When, when_of};
 use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
 use super::super::map_view::light_row;
-use super::super::state_marks::{CategoryLook, availability_color, checklist_box};
+use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
 use crate::capabilities::progress::ItemStanding;
 use crate::capabilities::world_map::MarkerState;
 
 const ITEM_ROW_HEIGHT: f32 = 25.0;
 
-/// The mark of the category, in a list that has several of them.
-const TILE_SIDE: f32 = 18.0;
-
-/// The room the mark buttons need at the end of an item.
-const MARK_BUTTONS_WIDTH: f32 = 130.0;
+/// The icon of the item, or the mark of its category.
+const TILE_SIDE: f32 = 20.0;
 
 /// The room for how far an item is, in a column of its own: `12.3 km`. It stands
 /// before the name, for behind it the next column of items would be nearer.
@@ -69,9 +66,13 @@ pub(super) struct ItemCell<'a>
     pub(super) item: &'a ListedItem,
     pub(super) width: f32,
     pub(super) is_mapped: bool,
-    /// What its category looks like, in a list that has items of several.
+    /// What it looks like, in a list whose items do not all look alike.
     pub(super) look: Option<CategoryLook<'a>>,
+    /// The list has items of several categories, so each says which is its own.
+    pub(super) is_mixed: bool,
     pub(super) marking: Marking<'a>,
+    /// Some items of the list have a box, and the names of the others stand below theirs.
+    pub(super) has_boxes: bool,
     /// The heading above says already what the item waits for.
     pub(super) is_reason_told: bool,
     /// How far it is, in a list that stands by the distance.
@@ -98,12 +99,7 @@ impl ItemCell<'_>
                 ui.painter().rect_filled(row.expand2(vec2(4.0, 0.0)), egui::CornerRadius::same(5), colors(ui).hovered);
                 action = self.is_mapped.then(|| return ChecklistAction::Point(self.item.key()));
             }
-            action = self.tick_box(ui).or(action.take());
-            let taken = match self.marking
-            {
-                Marking::ByHand(_) => MARK_BUTTONS_WIDTH,
-                Marking::InSave { .. } | Marking::Refused(_) => 0.0,
-            };
+            action = self.sign(ui).or(action.take());
             if let Some(distance) = &self.distance
             {
                 let size = vec2(DISTANCE_WIDTH, ITEM_ROW_HEIGHT);
@@ -117,11 +113,12 @@ impl ItemCell<'_>
             {
                 self.tile(ui, look);
             }
-            let room = ui.available_width() - taken;
+            let room = ui.available_width();
             let name = ui.allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui, room))).inner;
             let (standing, worth) = (self.item.standing.as_ref(), self.item.worth.as_ref());
             let name = match has_hint(standing, worth)
             {
+                true if self.is_mapped => name.on_hover_ui(|ui| about_item(ui, &self.item.name, standing, worth)),
                 true => name.on_hover_ui(|ui| facts_of_item(ui, &self.item.name, standing, worth)),
                 false => name,
             };
@@ -137,29 +134,11 @@ impl ItemCell<'_>
                     ui.close_menu();
                 }
             });
-            if let Marking::ByHand(marked) = self.marking
-            {
-                for (text, done) in [("done", true), ("missing", false)]
-                {
-                    let button = ui
-                        .selectable_label(marked == Some(done), text)
-                        .on_hover_text("The save does not record this item. Mark it yourself.");
-                    if button.clicked()
-                    {
-                        action = Some(ChecklistAction::Mark {
-                            category: self.item.category_id.clone(),
-                            item: self.item.id.clone(),
-                            done,
-                        });
-                    }
-                }
-            }
         });
         return action;
     }
 
-    /// The mark of its category: hollow when it comes later and green when it is done, as
-    /// on the cards.
+    /// Its icon: hollow when it comes later and green when it is done, as on the cards.
     fn tile(&self, ui: &mut egui::Ui, look: CategoryLook<'_>)
     {
         let (area, response) = ui.allocate_exact_size(egui::Vec2::splat(TILE_SIDE), egui::Sense::hover());
@@ -169,40 +148,63 @@ impl ItemCell<'_>
             When::Later | When::Missed => look.paint_later_tile(ui, area),
             When::Done => look.paint_done_tile(ui, area),
         }
-        response.on_hover_text(&self.item.category);
+        response.on_hover_text(self.item.person.as_ref().filter(|_| return !self.is_mixed).unwrap_or(&self.item.category));
     }
 
-    /// The box in front of the name. Clicking it asks for the other state.
-    fn tick_box(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
+    /// Whether something stands before the icon and the name. The icon tells the state as
+    /// well, so with one the room is free where nothing can be marked.
+    fn has_sign(&self) -> bool
     {
-        let (wanted, can_mark) = match self.marking
+        return self.has_boxes || self.look.is_none();
+    }
+
+    /// What stands in front of the name: a box to click, or what the save says.
+    fn sign(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
+    {
+        return match self.marking
         {
-            Marking::InSave { wanted } => (wanted, true),
-            Marking::Refused(_) | Marking::ByHand(_) => (None, false),
+            Marking::InSave { wanted } => self.box_in_save(ui, wanted),
+            Marking::ByHand(marked) => self.box_of_own(ui, marked),
+            Marking::Refused(reason) =>
+            {
+                if self.has_sign()
+                {
+                    state_sign(ui, self.item.state).on_hover_text(format!("It cannot be marked in the save: {reason}."));
+                }
+                None
+            }
         };
+    }
+
+    /// The box of what the save does not record.
+    fn box_of_own(&self, ui: &mut egui::Ui, marked: Option<bool>) -> Option<ChecklistAction>
+    {
+        let shown = checklist_box(ui, self.item.state, true, false).on_hover_text(match marked
+        {
+            None => "The save does not say whether this is done. Click to mark it done yourself.",
+            Some(true) => "You marked it done yourself. Click to mark it not done.",
+            Some(false) => "You marked it not done yourself. Click to take your mark away.",
+        });
+        return shown.clicked().then(|| return self.mark_own(after_a_click(marked)));
+    }
+
+    /// The box of what the save records. Clicking it asks for the other state.
+    fn box_in_save(&self, ui: &mut egui::Ui, wanted: Option<bool>) -> Option<ChecklistAction>
+    {
         let state = match wanted
         {
             Some(true) => MarkerState::Done,
             Some(false) => MarkerState::Missing,
             None => self.item.state,
         };
-        let shown = checklist_box(ui, state, can_mark, wanted.is_some());
-        let shown = match self.marking
+        let shown = checklist_box(ui, state, true, wanted.is_some()).on_hover_text(match wanted
         {
-            Marking::InSave { wanted: Some(true) } => shown.on_hover_text("To be marked done in the save. Click to take it back."),
-            Marking::InSave { wanted: Some(false) } =>
-            {
-                shown.on_hover_text("To be marked not done in the save. Click to take it back.")
-            }
-            Marking::InSave { wanted: None } if state == MarkerState::Done => shown.on_hover_text("Click to mark it not done in the save"),
-            Marking::InSave { wanted: None } => shown.on_hover_text("Click to mark it done in the save"),
-            Marking::Refused(reason) => shown.on_hover_text(format!("It cannot be marked in the save: {reason}.")),
-            Marking::ByHand(_) =>
-            {
-                shown.on_hover_text("The save does not say whether this is done. Mark it yourself at the end of the line.")
-            }
-        };
-        return (can_mark && shown.clicked()).then(|| return self.want(state != MarkerState::Done));
+            Some(true) => "To be marked done in the save. Click to take it back.",
+            Some(false) => "To be marked not done in the save. Click to take it back.",
+            None if state == MarkerState::Done => "Click to mark it not done in the save",
+            None => "Click to mark it done in the save",
+        });
+        return shown.clicked().then(|| return self.want(state != MarkerState::Done));
     }
 
     /// What the item takes when nothing of its line is left out.
@@ -222,10 +224,10 @@ impl ItemCell<'_>
         let gap = ui.spacing().item_spacing.x;
         let tile = self.look.map_or(0.0, |_| return TILE_SIDE + gap);
         let distance = self.distance.as_ref().map_or(0.0, |_| return DISTANCE_WIDTH + gap);
-        let buttons = if matches!(self.marking, Marking::ByHand(_)) { MARK_BUTTONS_WIDTH } else { 0.0 };
+        let sign = if self.has_sign() { BOX_ROOM + gap } else { 0.0 };
         let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, pieces)).size().x);
         // The name has a point less than the room there is.
-        return BOX_ROOM + gap + tile + distance + line.ceil() + 2.0 + buttons;
+        return sign + tile + distance + line.ceil() + 2.0;
     }
 
     fn label(&self, ui: &egui::Ui, room: f32) -> egui::Label
@@ -247,7 +249,7 @@ impl ItemCell<'_>
         let so_far = self.item.standing.as_ref().filter(|_| return !is_done).and_then(|standing| return standing.so_far_in_brief());
         pieces.extend(so_far.map(|so_far| return Piece::new(so_far, &quiet, colors.accent)));
         // In a list of one category the head says what each of them adds.
-        let worth = self.item.worth.filter(|_| return self.look.is_some()).and_then(|worth| return worth.of_one_in_brief());
+        let worth = self.item.worth.filter(|_| return self.is_mixed).and_then(|worth| return worth.of_one_in_brief());
         pieces.extend(worth.map(|worth| return Piece::new(worth, &quiet, colors.done)));
         // Until when it can be done comes first; what does not fit after it is left out.
         // A price is to fit, so beside one the hint keeps to its short form.
@@ -258,7 +260,7 @@ impl ItemCell<'_>
             pieces.push(if cost.is_some() { Piece::new(when, &quiet, color) } else { Piece::new(whole, &quiet, color).or_shorter(when) });
         }
         pieces.extend(cost.map(|cost| return Piece::new(cost, &quiet, colors.muted)));
-        if self.look.is_some() && !says_its_category(self.item)
+        if self.is_mixed && !says_its_category(self.item)
         {
             let category = &self.item.category;
             let kind = category.split_once(": ").map_or(category.as_str(), |(kind, _)| return kind);
@@ -301,7 +303,16 @@ impl ItemCell<'_>
             {
                 ui.add_enabled(false, egui::Button::new("Mark in the save")).on_disabled_hover_text(reason);
             }
-            Marking::ByHand(_) => {}
+            Marking::ByHand(marked) =>
+            {
+                for (words, mark) in [("Mark as done yourself", Some(true)), ("Mark as not done yourself", Some(false)), ("Take your mark away", None)]
+                {
+                    if mark != marked && ui.button(words).clicked()
+                    {
+                        action = Some(self.mark_own(mark));
+                    }
+                }
+            }
         }
         if ui.button("Open in the save editor").clicked()
         {
@@ -311,6 +322,12 @@ impl ItemCell<'_>
             });
         }
         return action;
+    }
+
+    /// Keep the user's own mark, or none.
+    fn mark_own(&self, done: Option<bool>) -> ChecklistAction
+    {
+        return ChecklistAction::Mark { category: self.item.category_id.clone(), item: self.item.id.clone(), done };
     }
 
     fn want(&self, done: bool) -> ChecklistAction
@@ -343,6 +360,17 @@ fn says_its_category(item: &ListedItem) -> bool
     return said > words.len() / 2;
 }
 
+/// The user's own mark after a click on its box: done, not done, and none in turn.
+fn after_a_click(marked: Option<bool>) -> Option<bool>
+{
+    return match marked
+    {
+        None => Some(true),
+        Some(true) => Some(false),
+        Some(false) => None,
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -364,6 +392,36 @@ mod tests
             person: None,
             characters: Vec::new(),
         };
+    }
+
+    #[test]
+    fn what_cannot_be_marked_has_no_box_and_leaves_its_room_to_the_name()
+    {
+        let mission = item("mission", MarkerState::Missing);
+        let look = Some(CategoryLook::new(1, None));
+        let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false };
+        };
+        assert!(!cell(look, false).has_sign(), "the icon says enough");
+        assert!(cell(look, true).has_sign(), "the names stand below each other");
+        assert!(cell(None, false).has_sign(), "a point or a tick stands before a bare name");
+        let _ = egui::Context::default().run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, |ui| {
+                let saved = cell(look, true).whole_width(ui) - cell(look, false).whole_width(ui);
+                assert!((saved - BOX_ROOM - ui.spacing().item_spacing.x).abs() < 0.01, "{saved}");
+            });
+        });
+    }
+
+    #[test]
+    fn the_box_of_an_own_mark_goes_round_to_no_mark()
+    {
+        let mut marked = None;
+        let turns = [(); 3].map(|()| {
+            marked = after_a_click(marked);
+            return marked;
+        });
+        assert_eq!(turns, [Some(true), Some(false), None]);
     }
 
     #[test]

@@ -531,6 +531,24 @@ pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bo
     return response.on_hover_text(state_word(state));
 }
 
+/// What stands before an item without a box: a tick when it is done, a dash when the save does
+/// not say, else a point. Nothing about it looks as if it could be clicked.
+pub(super) fn state_sign(ui: &mut egui::Ui, state: MarkerState) -> egui::Response
+{
+    let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), egui::Sense::hover());
+    let (painter, colors) = (ui.painter(), colors(ui));
+    match state
+    {
+        MarkerState::Done => Icon::Check.paint(painter, cell.center(), MARK_CELL * 0.8, colors.done),
+        MarkerState::Missing =>
+        {
+            painter.circle_filled(cell.center(), 2.5, colors.faint);
+        }
+        MarkerState::Unknown => Icon::Minus.paint(painter, cell.center(), MARK_CELL * 0.6, colors.faint),
+    }
+    return response.on_hover_text(state_word(state));
+}
+
 #[cfg(test)]
 mod tests
 {

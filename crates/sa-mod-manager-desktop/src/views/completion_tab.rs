@@ -12,7 +12,7 @@ pub(super) use self::time_left::TimeLeft;
 use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
-use self::list_head::{Explained, HeadOf, ListHead};
+use self::list_head::{HeadOf, ListHead};
 use self::list_map::{GAP, LEAST_HEIGHT, ListMaps, MapClick};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
@@ -249,7 +249,8 @@ enum ChecklistAction
     /// Open the save editor on the item's record.
     Edit { category: String, item: String },
     /// Keep the user's own mark for an item the save says nothing about.
-    Mark { category: String, item: String, done: bool },
+    /// The user's own mark on what the save does not record; `None` takes it away.
+    Mark { category: String, item: String, done: Option<bool> },
     /// Ask for an item to be `done` in the save.
     Want { category: String, item: String, done: bool, is_done: bool },
     /// The same for several items at once.
@@ -864,11 +865,11 @@ impl ManagerWindow
     {
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
         let mut action = None;
-        let mut explained = Explained::default();
+        let mut has_order = false;
         for group in groups
         {
             let top = ui.cursor().top();
-            action = self.group_items(ui, checklist, group, ListHead::Alone(&mut explained), maps.as_deref_mut()).or(action);
+            action = self.group_items(ui, checklist, group, ListHead::Alone { has_order: &mut has_order }, maps.as_deref_mut()).or(action);
             if self.completion.just_opened.as_ref() == Some(&group.key)
             {
                 bring_into_view(ui, egui::Rangef::point(top), egui::Rangef::new(top, ui.min_rect().bottom()));
@@ -892,7 +893,7 @@ impl ManagerWindow
         {
             // It has the edge of its card, which is lit up while it is open.
             ListHead::BelowItsCard => card_frame(ui).stroke(egui::Stroke::new(1.0_f32, theme::colors(ui).accent)),
-            ListHead::Alone(_) => card_frame(ui),
+            ListHead::Alone { .. } => card_frame(ui),
         };
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -951,6 +952,9 @@ impl ManagerWindow
         let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
         let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
         let lit = self.completion.lit_place.as_ref();
+        let has_boxes = drawn.iter().any(|(_, marking)| return !matches!(marking, Marking::Refused(_)));
+        // Missions are told apart by who gives them; a hundred pigeons all look the same.
+        let look_alike = group.category.as_ref().is_some_and(|category| return !checklist.has_icons_by_item(*category));
         let with_cells = sections.into_iter().map(|section| {
             let items = section.items.iter().filter_map(|index| return drawn.get(*index));
             let cells = items.map(|(item, marking)| {
@@ -961,8 +965,12 @@ impl ManagerWindow
                     item: *item,
                     width: 0.0,
                     is_mapped: checklist.mapped.contains(&item.category_id),
-                    look: category.filter(|_| return group.category.is_none()).map(|index| return look_of(checklist, index, &item.category_id)),
+                    look: category.filter(|_| return !look_alike).map(|index| {
+                        return look_of(checklist, index, &item.category_id).with_icon(checklist.icon_of_item(&item.category_id, &item.id));
+                    }),
+                    is_mixed: group.category.is_none(),
                     marking: *marking,
+                    has_boxes,
                     is_reason_told: section.is_reason_told,
                     distance: tells_distance.then(|| return distance.unwrap_or_default()),
                     is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
