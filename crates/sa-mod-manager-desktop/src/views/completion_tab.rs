@@ -1121,6 +1121,7 @@ mod tests
                 state: MarkerState::Missing,
                 place,
                 is_needed: None,
+                worth: None,
                 hint: String::new(),
                 standing: None,
                 person: None,

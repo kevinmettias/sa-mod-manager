@@ -7,10 +7,10 @@ use super::group_cards::{GroupSign, paint_sign};
 use super::sections::When;
 use super::super::cards::paint_fold_mark;
 use super::super::compact_text::{Piece, fits_in, is_named_after, line_of_pieces, with_its_end};
-use super::super::fact_table::{HINT_WIDTH, fact_table};
+use super::super::fact_table::{HINT_WIDTH, fact_table, row, value};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, MarkerKey};
-use crate::capabilities::progress::ItemStanding;
+use crate::capabilities::progress::{ItemStanding, NextGain};
 
 const ROW_HEIGHT: f32 = 44.0;
 const TILE_SIDE: f32 = 28.0;
@@ -71,8 +71,22 @@ pub(super) fn place_asked(row: &egui::Response, checklist: &Checklist, category_
     return row.hovered().then(|| return ChecklistAction::Point(MarkerKey { category, item }));
 }
 
-/// The hint of an item: its whole name, when it can be done and what it needs.
-pub(super) fn about_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemStanding>)
+/// Whether the hint of an item says more than its name.
+pub(super) fn has_hint(standing: Option<&ItemStanding>, worth: Option<&NextGain>) -> bool
+{
+    return worth.is_some() || standing.is_some_and(ItemStanding::says_more);
+}
+
+/// The hint of a row, which leads to the map.
+pub(super) fn about_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemStanding>, worth: Option<&NextGain>)
+{
+    facts_of_item(ui, name, standing, worth);
+    ui.label(theme::muted(ui, "Click to see it on the map"));
+}
+
+/// The hint of an item: its whole name, when it can be done, what it needs, and what
+/// it is worth in the game's own percentage.
+pub(super) fn facts_of_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemStanding>, worth: Option<&NextGain>)
 {
     ui.set_width(HINT_WIDTH);
     ui.label(theme::strong(ui, name, theme::BODY_SIZE));
@@ -80,7 +94,10 @@ pub(super) fn about_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemSt
     {
         fact_table(ui, standing, |_| return false);
     }
-    ui.label(theme::muted(ui, "Click to see it on the map"));
+    if let Some(worth) = worth
+    {
+        row(ui, "Worth", |ui| value(ui, &worth.of_one_in_words(), colors(ui).text));
+    }
 }
 
 impl ItemRow<'_>

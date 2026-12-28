@@ -291,6 +291,7 @@ mod tests
             state: MarkerState::Missing,
             place: Some(KnownPlace { area: None, region: None, distance }),
             is_needed: None,
+            worth: None,
             hint: String::new(),
             standing,
             person: None,

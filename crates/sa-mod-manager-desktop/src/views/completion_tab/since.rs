@@ -301,7 +301,8 @@ fn moved_rows(ui: &mut egui::Ui, checklist: &Checklist, moved: &[MovedItem]) -> 
             end_color: if item.has_more() { colors(ui).accent } else { colors(ui).warning },
             is_open: None,
         };
-        let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, standing));
+        let worth = checklist.gains.of_item(&item.category_id, &item.id);
+        let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, standing, worth));
         action = place_asked(&row, checklist, &item.category_id, &item.id).or(action);
     }
     list.more_button(ui);
@@ -350,7 +351,8 @@ fn item_line(ui: &mut egui::Ui, checklist: &Checklist, turn: Turned, group: &Gro
         is_open: None,
     };
     let standing = story.and_then(|story| return story.of(group.category_id, id));
-    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, name, standing));
+    let worth = checklist.gains.of_item(group.category_id, id);
+    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, name, standing, worth));
     return place_asked(&row, checklist, group.category_id, id);
 }
 

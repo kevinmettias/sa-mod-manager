@@ -99,6 +99,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
    district, or from where you saved outwards, and what changed since the save before. `progress` also
    says how much each category adds to the game's own percentage and which step adds the most now.
+   Where a list mixes categories, and in "Next up", each item tells what it adds, such as "+0.95%".
    "Region" is a table of what is done in each city and county, category by category; the box beside the
    search lists and counts one region alone, so you see when Los Santos has no tag left. A click on a
    figure lists what the filter asks for there. Tick an item

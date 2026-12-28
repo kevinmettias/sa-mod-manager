@@ -14,7 +14,7 @@ use super::save_source::{SaveLabel, SaveRequest, SaveSource};
 use crate::capabilities::package_store::platform_packages;
 pub(crate) use crate::capabilities::progress::KnownPlace;
 use crate::capabilities::progress::{
-    ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
+    Gains, ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
 };
 use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
@@ -28,6 +28,8 @@ pub(crate) struct Checklist
 {
     pub(crate) save: SaveLabel,
     pub(crate) report: ProgressReport,
+    /// What the items that are left are worth in the game's own percentage.
+    pub(crate) gains: Gains,
     /// The report counts marks of the user that no save holds.
     pub(crate) has_own_marks: bool,
     /// The categories whose items the package also puts on its map.
@@ -76,6 +78,7 @@ impl Checklist
         let named_values = sheet.map(|sheet| return sheet.told_in(&data.annotated)).unwrap_or_default();
         return Ok(Self {
             save: opened.label.with_doubt(report.save_doubt),
+            gains: data.progress.gains(&report),
             report,
             has_own_marks,
             mapped: on_map.categories,
@@ -127,6 +130,7 @@ impl Checklist
     fn evaluate_again(&mut self, marks: &ManualMarks)
     {
         self.report = self.data.report(marks);
+        self.gains = self.data.progress.gains(&self.report);
         self.has_own_marks = has_own_marks(&self.data, &self.report, marks);
     }
 

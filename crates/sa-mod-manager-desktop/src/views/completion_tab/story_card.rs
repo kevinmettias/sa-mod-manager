@@ -257,7 +257,8 @@ fn mission_row(ui: &mut egui::Ui, checklist: &Checklist, mission: &StoryItem) ->
         end_color: colors(ui).muted,
         is_open: None,
     };
-    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &mission.name, standing));
+    let worth = checklist.gains.of_item(&mission.category_id, &mission.id);
+    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &mission.name, standing, worth));
     return place_asked(&row, checklist, &mission.category_id, &mission.id);
 }
 

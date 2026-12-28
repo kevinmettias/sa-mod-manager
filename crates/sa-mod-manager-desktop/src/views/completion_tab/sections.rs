@@ -167,6 +167,7 @@ mod tests
             state,
             place: None,
             is_needed: None,
+            worth: None,
             hint: String::new(),
             standing: availability.map(|availability| {
                 return ItemStanding { availability, facts: Facts::default(), name: name.to_string(), category: "Races".to_string() };

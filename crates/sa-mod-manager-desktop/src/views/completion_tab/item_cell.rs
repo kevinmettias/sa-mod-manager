@@ -3,9 +3,9 @@
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
+use super::item_row::{facts_of_item, has_hint};
 use super::sections::{When, when_of};
 use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
-use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
 use crate::capabilities::progress::ItemStanding;
@@ -105,14 +105,11 @@ impl ItemCell<'_>
             }
             let room = ui.available_width() - taken;
             let name = ui.allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui, room))).inner;
-            let name = match &self.item.standing
+            let (standing, worth) = (self.item.standing.as_ref(), self.item.worth.as_ref());
+            let name = match has_hint(standing, worth)
             {
-                Some(standing) if standing.says_more() => name.on_hover_ui(|ui| {
-                    ui.set_width(HINT_WIDTH);
-                    ui.label(theme::strong(ui, &self.item.name, theme::BODY_SIZE));
-                    fact_table(ui, standing, |_| return false);
-                }),
-                _ => name,
+                true => name.on_hover_ui(|ui| facts_of_item(ui, &self.item.name, standing, worth)),
+                false => name,
             };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
             if self.is_mapped && name.hovered()
@@ -209,6 +206,9 @@ impl ItemCell<'_>
         let cost = self.item.standing.as_ref().filter(|_| return !is_done).and_then(ItemStanding::cost_beside_the_hint);
         let so_far = self.item.standing.as_ref().filter(|_| return !is_done).and_then(|standing| return standing.so_far_in_brief());
         pieces.extend(so_far.map(|so_far| return Piece::new(so_far, &quiet, colors.accent)));
+        // In a list of one category the head says what each of them adds.
+        let worth = self.item.worth.filter(|_| return self.look.is_some()).and_then(|worth| return worth.of_one_in_brief());
+        pieces.extend(worth.map(|worth| return Piece::new(worth, &quiet, colors.done)));
         // Until when it can be done comes first; what does not fit after it is left out.
         // A price is to fit, so beside one the hint keeps to its short form.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
@@ -319,6 +319,7 @@ mod tests
             state,
             place: None,
             is_needed: None,
+            worth: None,
             hint: String::new(),
             standing: None,
             person: None,

@@ -6,7 +6,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping,
 use super::super::progress_marks::share_of;
 use super::sections::{When, when_of};
 use super::story_card;
-use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, PartStanding};
+use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, region_name, tallies};
 
@@ -36,6 +36,8 @@ pub(super) struct ListedItem
     pub(super) place: Option<KnownPlace>,
     /// Whether the game's own 100% needs it; `None` when the package does not say.
     pub(super) is_needed: Option<bool>,
+    /// What it adds to the game's own percentage; `None` when it is done or adds nothing.
+    pub(super) worth: Option<NextGain>,
     /// The district, unless the name or the heading of the list says it.
     pub(super) hint: String,
     /// When it can be done; `None` when it is done or the package does not say.
@@ -330,6 +332,7 @@ struct Seen<'a>
     state: MarkerState,
     place: Option<&'a KnownPlace>,
     is_needed: Option<bool>,
+    worth: Option<&'a NextGain>,
     standing: Option<&'a ItemStanding>,
     /// The place of the part of the story in which it opens, among all parts.
     part: Option<usize>,
@@ -350,6 +353,7 @@ impl Seen<'_>
             state: self.state,
             place: self.place.cloned(),
             is_needed: self.is_needed,
+            worth: self.worth.copied(),
             hint,
             standing: self.standing.cloned(),
             person: self.person.map(str::to_string),
@@ -569,6 +573,7 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
             }
             seen.push(Seen {
                 is_needed: tells_needed.then_some(is_needed),
+                worth: checklist.gains.of_item(&category.id, &item.id),
                 category_index,
                 category_id: &category.id,
                 category: &category.name,
@@ -937,6 +942,7 @@ mod tests
             state,
             place,
             is_needed: None,
+            worth: None,
             standing: None,
             part: None,
             person: None,
@@ -1007,6 +1013,7 @@ mod tests
                 state: MarkerState::Missing,
                 place: distance.map(|distance| return known(None, distance)),
                 is_needed: None,
+                worth: None,
                 hint: String::new(),
                 standing: None,
                 person: None,

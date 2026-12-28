@@ -162,6 +162,8 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     let shortage = item.standing.as_ref().and_then(shortage_beside_an_ending);
     below.extend(shortage.map(|words| return Piece::new(words, &small, colors.muted)));
     below.push(Piece::new(&item.category, &small, colors.muted));
+    let worth = item.worth.and_then(|worth| return worth.of_one_in_brief());
+    below.extend(worth.map(|worth| return Piece::new(worth, &small, colors.done)));
     if next.others > 0
     {
         below.push(Piece::new(format!("{} more", next.others), &small, colors.faint));
@@ -175,7 +177,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
         end_color: colors.muted,
         is_open: None,
     };
-    return row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, item.standing.as_ref()));
+    return row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, item.standing.as_ref(), item.worth.as_ref()));
 }
 
 #[cfg(test)]
@@ -212,6 +214,7 @@ mod tests
                 state: MarkerState::Missing,
                 place: None,
                 is_needed: Some(is_needed),
+                worth: None,
                 hint: String::new(),
                 standing: None,
                 person: None,

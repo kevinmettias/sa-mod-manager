@@ -96,6 +96,9 @@ fn parts_of(prefixes: &[String], items: &[ProgressItem], needed: &Needed) -> Res
     return Ok(parts);
 }
 
+/// Beside a name stands what an item adds together with this many others at the most.
+const FEW_OTHERS: usize = 4;
+
 /// What the next step in a category adds.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct NextGain
@@ -118,6 +121,19 @@ impl NextGain
         {
             0 => whole,
             others => format!("{whole}, with {others} more"),
+        };
+    }
+
+    /// The same beside a name: `+0.53%` or `+2% with 3 more`. Nothing where it takes
+    /// so many others that the one item says little about it.
+    pub fn of_one_in_brief(&self) -> Option<String>
+    {
+        let whole = format!("+{}%", percent_text(self.percent));
+        return match self.items.saturating_sub(1)
+        {
+            0 => Some(whole),
+            others if others <= FEW_OTHERS => Some(format!("{whole} with {others} more")),
+            _ => None,
         };
     }
 }

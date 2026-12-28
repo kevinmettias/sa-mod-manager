@@ -123,6 +123,15 @@ fn an_item_is_worth_what_its_own_part_adds()
     assert_eq!(north.as_deref(), Some("40% of the game's 100%, with 1 more"), "both are needed for any of it");
 }
 
+#[test]
+fn beside_a_name_stands_what_an_item_adds_unless_it_takes_many_others()
+{
+    let brief = |items: usize| return NextGain { items, percent: 0.5348, is_each: false }.of_one_in_brief();
+    assert_eq!(brief(1).as_deref(), Some("+0.53%"));
+    assert_eq!(brief(4).as_deref(), Some("+0.53% with 3 more"));
+    assert_eq!(brief(39), None, "one oyster of 39 says little about it");
+}
+
 /// The rule that opens these items after the fourth tag.
 fn after_the_last_tag(items: &str) -> String
 {
