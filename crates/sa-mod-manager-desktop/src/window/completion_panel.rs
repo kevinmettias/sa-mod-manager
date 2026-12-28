@@ -251,12 +251,14 @@ pub(crate) enum CardOrder
     NearlyDone,
     /// What lies nearest to where the player saved.
     Nearest,
+    /// What is left to gain of the game's own percentage.
+    MostToGain,
     Name,
 }
 
 impl CardOrder
 {
-    pub(crate) const ALL: [Self; 5] = [Self::Game, Self::MostNow, Self::NearlyDone, Self::Nearest, Self::Name];
+    pub(crate) const ALL: [Self; 6] = [Self::Game, Self::MostNow, Self::MostToGain, Self::NearlyDone, Self::Nearest, Self::Name];
 
     /// Its name in the file of the preferences.
     pub(crate) fn id(self) -> &'static str
@@ -267,6 +269,7 @@ impl CardOrder
             Self::MostNow => "most-now",
             Self::NearlyDone => "nearly-done",
             Self::Nearest => "nearest",
+            Self::MostToGain => "most-to-gain",
             Self::Name => "name",
         };
     }

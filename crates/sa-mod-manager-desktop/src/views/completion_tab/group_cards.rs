@@ -6,7 +6,7 @@ use super::card_sections::Opening;
 use super::listing::{EXTRA_CONTENT, EXTRA_SHORT, ItemGroup};
 use super::sections::When;
 use super::super::cards::CARD_GAP;
-use super::super::compact_text::{Piece, line_of_pieces};
+use super::super::compact_text::{Piece, as_sentence, line_of_pieces};
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, paint_tile, share_of};
 use super::super::state_marks::CategoryLook;
@@ -206,8 +206,9 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct CardState
 {
-    /// How far its nearest item is, where the cards stand by that.
-    pub(super) distance: Option<String>,
+    /// What the cards stand by, where its words do not say that: how far its nearest
+    /// item is, or what it still adds to the game's percentage.
+    pub(super) figure: Option<String>,
     pub(super) is_open: bool,
     /// The heading over the cards says that they are extra content.
     pub(super) is_extra_told: bool,
@@ -216,7 +217,7 @@ pub(super) struct CardState
 /// One group. Returns whether it was clicked.
 pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> bool
 {
-    let CardState { distance, is_open, is_extra_told } = state;
+    let CardState { figure, is_open, is_extra_told } = state;
     let (card, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, &group.name);
@@ -255,11 +256,11 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let ink = if is_complete { colors.done } else { colors.text };
     let small = egui::FontId::proportional(theme::SMALL_SIZE);
     let count = line(&format!("{} / {}", group.done, group.total), theme::strong_font(ui.style(), theme::BODY_SIZE), ink, 120.0);
-    if let Some(distance) = distance
+    if let Some(figure) = figure
     {
-        let distance = line(&distance, small.clone(), colors.muted, 70.0);
-        name_right -= distance.size().x;
-        painter.galley(pos2(name_right, first_line - distance.size().y / 2.0), distance, colors.muted);
+        let figure = line(&figure, small.clone(), colors.muted, 70.0);
+        name_right -= figure.size().x;
+        painter.galley(pos2(name_right, first_line - figure.size().y / 2.0), figure, colors.muted);
         name_right -= 10.0;
     }
     // The name has its line for itself, so that it is seen whole on a narrow card.
@@ -332,6 +333,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
             ui.label(format!("The first opens after {missions}"));
         }
         ui.weak(format!("{:.2}%", group.percent));
+        if let Some(gain) = &group.gain
+        {
+            ui.weak(as_sentence(&gain.in_words()));
+        }
         if let GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) = sign && !kinds.is_empty()
         {
             ui.add_space(4.0);

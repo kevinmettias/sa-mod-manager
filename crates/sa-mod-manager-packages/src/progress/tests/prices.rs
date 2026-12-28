@@ -119,7 +119,7 @@ fn a_category_says_what_the_rest_of_it_costs()
     let list = |prices: &str| return report(prices, 30, 0, false).story.and_then(|story| return story.shopping_list("houses")).map(|list| return list.in_words());
     assert_eq!(list(PRICES).as_deref(), Some("the 2 still for sale cost $5,040 in all"));
     let one_purse = "sign = \"$\"\n[[purse]]\nfield = \"progress.percent_complete\"\n[[price]]\nitems = [\"houses/hut\", \"houses/villa\"]\ncosts = 500\n";
-    assert_eq!(list(one_purse).as_deref(), Some("the 2 still for sale cost $1,000 in all, and you have $30"));
+    assert_eq!(list(one_purse).as_deref(), Some("the 2 still for sale cost $1,000 in all, and you have $30: not enough for any that can be bought now"));
 }
 
 #[test]

@@ -395,7 +395,7 @@ impl StoryStanding
             .items
             .iter()
             .filter(|(key, item)| return is_of_category(key) && !matches!(item.availability, Availability::Missed { .. }))
-            .filter_map(|(_, item)| return item.facts.price.as_ref());
+            .filter_map(|(_, item)| return Some((item.facts.price.as_ref()?, matches!(item.availability, Availability::Now { .. }))));
         return ShoppingList::of(prices);
     }
 

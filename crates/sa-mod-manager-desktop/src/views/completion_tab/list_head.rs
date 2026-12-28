@@ -177,6 +177,10 @@ impl HeadOf<'_>
                 ui.label(theme::muted(ui, as_sentence(reason)));
             });
         }
+        if let Some(gain) = &self.group.gain
+        {
+            ui.label(theme::muted(ui, as_sentence(&gain.in_words())));
+        }
         if let Some(list) = checklist.report.story.as_ref().and_then(|story| return story.shopping_list(&report.id))
         {
             ui.label(theme::muted(ui, as_sentence(&list.in_words())));

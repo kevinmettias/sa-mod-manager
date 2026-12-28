@@ -55,6 +55,8 @@ pub(super) struct Offered<'a>
     pub(super) is_placing: bool,
     /// The package says what the game's own 100% needs.
     pub(super) tells_needed: bool,
+    /// The package says what each category adds to the game's own percentage.
+    pub(super) has_gains: bool,
     /// The package says when the items can be done.
     pub(super) has_story: bool,
     /// Whether the package says who gives something.
@@ -78,6 +80,7 @@ impl<'a> Offered<'a>
             has_player: !checklist.players.is_empty(),
             is_placing,
             tells_needed: checklist.data.progress.tells_needed(),
+            has_gains: checklist.data.progress.game_gains(&checklist.report).iter().any(Option::is_some),
             has_story: checklist.report.story.is_some(),
             has_people: checklist.report.story.as_ref().is_some_and(|story| return !story.people().is_empty()),
             has_wide_regions: are_wide(checklist, regions.len()),
@@ -86,15 +89,18 @@ impl<'a> Offered<'a>
         };
     }
 
-    /// The orders of the cards that this game and this save have the figures for.
-    fn orders(&self) -> impl Iterator<Item = CardOrder>
+    /// The orders of the cards that this game and this save have the figures for. Only
+    /// a category is known to add something by itself.
+    fn orders(&self, grouping: ChecklistGrouping) -> impl Iterator<Item = CardOrder>
     {
         let (has_story, has_player) = (self.has_story, self.has_player);
+        let has_gains = self.has_gains && grouping == ChecklistGrouping::Category;
         return CardOrder::ALL.into_iter().filter(move |order| {
             return match order
             {
                 CardOrder::MostNow => has_story,
                 CardOrder::Nearest => has_player,
+                CardOrder::MostToGain => has_gains,
                 CardOrder::Game | CardOrder::NearlyDone | CardOrder::Name => true,
             };
         });
@@ -159,7 +165,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             // The parts of the story follow each other, whatever is left of them.
             if has_cards && *grouping != ChecklistGrouping::Story
             {
-                order_menu(ui, order, offered.orders());
+                order_menu(ui, order, offered.orders(*grouping));
             }
         });
     });
@@ -232,6 +238,7 @@ fn order_in_words(order: CardOrder) -> &'static str
         CardOrder::MostNow => "Most to do now",
         CardOrder::NearlyDone => "Nearest to complete",
         CardOrder::Nearest => "Nearest to where you saved",
+        CardOrder::MostToGain => "Adds the most to the game's percentage",
         CardOrder::Name => "By name",
     };
 }

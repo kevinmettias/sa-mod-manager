@@ -154,6 +154,26 @@ impl GameGain
         return (self.percent - self.reached).max(0.0);
     }
 
+    /// What can still be reached, such as "13.37%"; nothing when all of it is.
+    pub fn left_in_words(&self) -> Option<String>
+    {
+        return (self.left() > ROUNDING).then(|| return format!("{}%", percent_text(self.left())));
+    }
+
+    /// `13.9% of the game's 100%: 12.3% reached, each adds 0.53%`.
+    pub fn in_words(&self) -> String
+    {
+        let whole = format!("{}% of the game's 100%", percent_text(self.percent));
+        let reached = match (self.left() > ROUNDING, self.reached > ROUNDING)
+        {
+            (false, _) => return format!("{whole}, all of it reached"),
+            (true, false) => "nothing reached yet".to_string(),
+            (true, true) => format!("{}% reached", percent_text(self.reached)),
+        };
+        let steps: Vec<String> = std::iter::once(reached).chain(self.next_in_words()).collect();
+        return format!("{whole}: {}", steps.join(", "));
+    }
+
     /// The next step in words, such as "each adds 0.7%" or "3 more add 2%".
     pub fn next_in_words(&self) -> Option<String>
     {
@@ -239,6 +259,14 @@ impl ProgressLayout
         return both().map(|(category, report)| return category.game_gain(report, awards)).collect();
     }
 
+    /// The same, where the categories make up the whole 100%.
+    pub fn whole_of_gains(&self, report: &ProgressReport) -> Option<Vec<Option<GameGain>>>
+    {
+        let gains = self.game_gains(report);
+        let whole: f64 = gains.iter().flatten().map(|gain| return gain.percent).sum();
+        return ((whole - ALL).abs() < ROUNDING).then_some(gains);
+    }
+
     /// Whether the game gives some of its items more than others, which makes
     /// its own figure another one than the share of the items done.
     pub fn weighs_items(&self) -> bool
@@ -252,10 +280,8 @@ impl ProgressLayout
     pub fn other_game_percent(&self, report: &ProgressReport) -> Option<f64>
     {
         let stored = report.game_percent.as_ref()?.as_f64()?;
-        let gains = self.game_gains(report);
-        let whole: f64 = gains.iter().flatten().map(|gain| return gain.percent).sum();
-        let reached: f64 = gains.iter().flatten().map(|gain| return gain.reached).sum();
-        return ((whole - ALL).abs() < ROUNDING && (reached - stored).abs() > FIGURE_ROUNDING).then_some(reached);
+        let reached: f64 = self.whole_of_gains(report)?.iter().flatten().map(|gain| return gain.reached).sum();
+        return ((reached - stored).abs() > FIGURE_ROUNDING).then_some(reached);
     }
 
     /// The steps of [`Self::best_gains`] on one line, such as "Minigames, each

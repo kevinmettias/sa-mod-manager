@@ -31,6 +31,7 @@ use crate::workspace::SaveHistory;
 mod card_sections;
 mod controls;
 mod export;
+mod gain_bar;
 mod group_cards;
 mod history_chart;
 mod item_cell;
@@ -596,9 +597,13 @@ impl ManagerWindow
         let together = Together::of(self.completion.grouping, checklist.data.progress.tells_needed());
         let order = if together == Together::AsTheyAre { CardOrder::Game } else { self.completion.order };
         put_in_order(&mut shown, order);
-        let distance_of = |group: &ItemGroup| {
-            let nearest = NearestItem::of(group).filter(|_| return order == CardOrder::Nearest)?;
-            return distance_in_words(nearest.way()?, checklist.is_in_metres);
+        let figure_of = |group: &ItemGroup| {
+            return match order
+            {
+                CardOrder::Nearest => distance_in_words(NearestItem::of(group)?.way()?, checklist.is_in_metres),
+                CardOrder::MostToGain => group.gain?.left_in_words().map(|left| return format!("+{left}")),
+                CardOrder::Game | CardOrder::MostNow | CardOrder::NearlyDone | CardOrder::Name => None,
+            };
         };
         for section in card_sections(shown, columns, together)
         {
@@ -612,7 +617,7 @@ impl ManagerWindow
                 let cards = ui.horizontal(|ui| {
                     for group in row
                     {
-                        let state = CardState { distance: distance_of(group), is_open: is_open(group), is_extra_told };
+                        let state = CardState { figure: figure_of(group), is_open: is_open(group), is_extra_told };
                         if group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                         {
                             action = Some(ChecklistAction::Toggle(group.key.clone()));
@@ -1070,6 +1075,7 @@ mod tests
                 left: "9 missing".to_string(),
                 open: OpenNow::default(),
                 is_extra: false,
+                gain: None,
                 category: Some(0),
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),

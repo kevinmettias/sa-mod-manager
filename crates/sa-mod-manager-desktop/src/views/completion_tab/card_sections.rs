@@ -199,6 +199,11 @@ pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
             placed.sort_by(|(one, _), (other, _)| return NearestItem::compare(one.as_ref(), other.as_ref()));
             *groups = placed.into_iter().map(|(_, group)| return group).collect();
         }
+        CardOrder::MostToGain =>
+        {
+            let left = |group: &ItemGroup| return group.gain.map_or(0.0, |gain| return gain.left());
+            groups.sort_by(|one, other| return left(other).total_cmp(&left(one)));
+        }
         CardOrder::Name => groups.sort_by_cached_key(|group| return group.name.to_lowercase()),
     }
 }
@@ -231,7 +236,7 @@ mod tests
     use super::*;
     use super::super::listing::OpenNow;
     use super::super::super::super::window::KnownPlace;
-    use crate::capabilities::progress::{Facts, ItemStanding, MissedBy, Waiting};
+    use crate::capabilities::progress::{Facts, GameGain, ItemStanding, MissedBy, Waiting};
     use crate::capabilities::world_map::MarkerState;
 
     fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
@@ -247,6 +252,7 @@ mod tests
             left: String::new(),
             open,
             is_extra,
+            gain: None,
             category: Some(0),
             kinds: Vec::new(),
             listed_kinds: Vec::new(),
@@ -283,6 +289,17 @@ mod tests
             person: None,
             characters: Vec::new(),
         };
+    }
+
+    #[test]
+    fn what_still_adds_the_most_to_the_games_percentage_stands_first()
+    {
+        let with = |name: &str, gain: Option<(f64, f64)>| {
+            let gain = gain.map(|(percent, reached)| return GameGain { percent, reached, next: None });
+            return ItemGroup { gain, ..group(name, (1, 4), false, 1) };
+        };
+        let groups = [with("Silent", None), with("Nearly", Some((60.0, 55.0))), with("Small", Some((10.0, 0.0))), with("Large", Some((30.0, 10.0)))];
+        assert_eq!(told(&groups, 9, CardOrder::MostToGain, false), ["Large, Small, Nearly, Silent"]);
     }
 
     #[test]

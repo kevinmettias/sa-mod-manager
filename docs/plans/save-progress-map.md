@@ -52,6 +52,8 @@ category, by part of the story, by district, or from where the player saved outw
 shows what changed since the save before, what is further along (every item with an `amount` or `steps`), and what has opened since. A card at the top says
 where the save stands in the story, which missions come next and what should be done before
 the story moves on ([the story](#the-story-storytoml)). "Only what the game counts" leaves out the extra content.
+Where the package says what each category adds to the game's own percentage, that figure is a
+bar of parts, one for each category, and the cards can stand by what is left to gain.
 "Progress over the saves" draws the game's percentage and the checklist over the saves the
 profile had; a click on a point compares the shown save with that one. "Export…" writes
 the list as it is shown; its web page keeps ticks of its own for each game until "Clear my

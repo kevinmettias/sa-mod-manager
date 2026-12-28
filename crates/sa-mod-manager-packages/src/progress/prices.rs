@@ -89,6 +89,10 @@ pub struct ShoppingList
     /// What there is to pay with, where one purse pays for all of it.
     held: Option<u64>,
     stashed: Option<Stashed>,
+    /// How many of them can be bought now, and how many of those the money is
+    /// enough for when the cheapest are bought first.
+    buyable: usize,
+    affordable: usize,
     sign: String,
 }
 
@@ -206,31 +210,59 @@ impl Price
 
 impl ShoppingList
 {
-    /// The sum of these prices; nothing where nothing is for sale.
-    pub(super) fn of<'p>(prices: impl Iterator<Item = &'p Price>) -> Option<Self>
+    /// The sum of these prices, each with whether it can be paid now; nothing where
+    /// nothing is for sale.
+    pub(super) fn of<'p>(prices: impl Iterator<Item = (&'p Price, bool)>) -> Option<Self>
     {
-        let mut list: Option<Self> = None;
-        for price in prices
-        {
-            // Two characters who each have some do not pay together.
-            let held = price.held.filter(|_| return price.holder.is_none());
-            let sum = list.get_or_insert_with(|| {
-                return Self { things: 0, costs: 0, held, stashed: price.stashed.clone(), sign: price.sign.clone() };
-            });
-            sum.things = sum.things.saturating_add(1);
-            sum.costs = sum.costs.saturating_add(price.costs);
-        }
-        return list;
+        let prices: Vec<(&Price, bool)> = prices.collect();
+        let (first, _) = prices.first()?;
+        // Two characters who each have some do not pay together.
+        let held = first.held.filter(|_| return first.holder.is_none());
+        let mut now: Vec<u64> = prices.iter().filter(|(_, is_now)| return *is_now).map(|(price, _)| return price.costs).collect();
+        now.sort_unstable();
+        let mut spent = 0_u64;
+        let bought = now.iter().take_while(|costs| {
+            spent = spent.saturating_add(**costs);
+            return held.is_some_and(|held| return spent <= held);
+        });
+        return Some(Self {
+            things: prices.len(),
+            costs: prices.iter().fold(0, |sum: u64, (price, _)| return sum.saturating_add(price.costs)),
+            held,
+            stashed: first.stashed.clone(),
+            affordable: bought.count(),
+            buyable: now.len(),
+            sign: first.sign.clone(),
+        });
     }
 
-    /// `the 32 still for sale cost $1,033,000 in all, and you have $5,860`.
+    /// `enough for 2 of the 6 that can be bought now`. Of a single thing the price
+    /// has said it.
+    fn reach_in_words(&self) -> Option<String>
+    {
+        self.held.filter(|_| return self.things > 1 && self.buyable > 0)?;
+        return Some(match (self.affordable, self.buyable)
+        {
+            (0, _) => "not enough for any that can be bought now".to_string(),
+            (1, 1) => "enough for the one that can be bought now".to_string(),
+            (affordable, buyable) if affordable == buyable => format!("enough for all {buyable} that can be bought now"),
+            (affordable, buyable) => format!("enough for {affordable} of the {buyable} that can be bought now"),
+        });
+    }
+
+    /// `the 32 still for sale cost $1,033,000 in all, and you have $5,860: not enough
+    /// for any that can be bought now`.
     pub fn in_words(&self) -> String
     {
         let costs = amount(&self.sign, self.costs);
         let sum = if self.things == 1 { format!("the one still for sale costs {costs}") } else { format!("the {} still for sale cost {costs} in all", self.things) };
         return match self.held
         {
-            Some(held) => format!("{sum}, and you have {}", held_in_words(&self.sign, held, self.stashed.as_ref())),
+            Some(held) =>
+            {
+                let reach = self.reach_in_words().map_or_else(String::new, |reach| return format!(": {reach}"));
+                format!("{sum}, and you have {}{reach}", held_in_words(&self.sign, held, self.stashed.as_ref()))
+            }
             None => sum,
         };
     }
@@ -287,10 +319,30 @@ mod tests
             holder: holder.map(str::to_string),
             sign: "$".to_string(),
         };
-        let told = |prices: &[Price]| return ShoppingList::of(prices.iter()).map(|list| return list.in_words());
+        let told = |prices: &[Price]| return ShoppingList::of(prices.iter().map(|price| return (price, true))).map(|list| return list.in_words());
         assert_eq!(told(&[]), None);
         assert_eq!(told(&[price(10, None)]).as_deref(), Some("the one still for sale costs $200,000, and you have $10"));
         let several = [price(10, Some("Franklin")), price(20, Some("Trevor"))];
         assert_eq!(told(&several).as_deref(), Some("the 2 still for sale cost $400,000 in all"));
+    }
+
+    #[test]
+    fn a_list_tells_how_many_the_money_is_enough_for()
+    {
+        let told = |held: u64, things: &[(u64, bool)]| {
+            let prices: Vec<(Price, bool)> = things
+                .iter()
+                .map(|(costs, is_now)| return (Price { costs: *costs, held: Some(held), stashed: None, holder: None, sign: "$".to_string() }, *is_now))
+                .collect();
+            let list = ShoppingList::of(prices.iter().map(|(price, is_now)| return (price, *is_now)))?;
+            return list.in_words().split_once(": ").map(|(_, reach)| return reach.to_string());
+        };
+        let houses = [(50, true), (10, true), (20, true), (5, false)];
+        assert_eq!(told(9, &houses).as_deref(), Some("not enough for any that can be bought now"), "the cheapest of all has to wait");
+        assert_eq!(told(30, &houses).as_deref(), Some("enough for 2 of the 3 that can be bought now"));
+        assert_eq!(told(80, &houses).as_deref(), Some("enough for all 3 that can be bought now"));
+        assert_eq!(told(80, &[(50, true), (60, false)]).as_deref(), Some("enough for the one that can be bought now"));
+        assert_eq!(told(80, &[(50, false), (60, false)]), None, "nothing can be bought now");
+        assert_eq!(told(80, &[(50, true)]), None, "one price says it by itself");
     }
 }

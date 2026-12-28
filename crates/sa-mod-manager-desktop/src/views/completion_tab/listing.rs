@@ -6,7 +6,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping,
 use super::super::progress_marks::share_of;
 use super::sections::{When, when_of};
 use super::story_card;
-use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, ItemStanding, NeededPart, PartStanding};
+use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, PartStanding};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, region_name, tallies};
 
@@ -120,6 +120,8 @@ pub(super) struct ItemGroup
     pub(super) open: OpenNow,
     /// The game's own 100% needs nothing of it.
     pub(super) is_extra: bool,
+    /// What a category adds to the game's own percentage, where that is known.
+    pub(super) gain: Option<GameGain>,
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
     /// The categories of what is left in a group of several, the most first.
@@ -585,6 +587,7 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
 fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
 {
     let tells_needed = checklist.data.progress.tells_needed();
+    let gains = checklist.data.progress.game_gains(&checklist.report);
     let mut groups: Vec<ItemGroup> = checklist
         .data
         .progress
@@ -607,6 +610,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 left: left_over(category.missing, category.unknown, category.unknown_reason.as_deref()),
                 open: OpenNow::of(seen.iter().filter(|item| return item.category_index == index)),
                 is_extra: false,
+                gain: gains.get(index).copied().flatten(),
                 category: Some(index),
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
@@ -745,6 +749,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         left: left_over(missing, unknown, None),
         open: OpenNow::of(items.iter().copied()),
         is_extra: false,
+        gain: None,
         category: None,
         kinds: kinds_left(items),
         listed_kinds: kinds_left(&listed),
@@ -845,6 +850,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         },
         open: OpenNow::default(),
         is_extra: false,
+        gain: None,
         category: None,
         kinds: Vec::new(),
         listed_kinds: Vec::new(),
@@ -1007,6 +1013,7 @@ mod tests
                 left: String::new(),
                 open: OpenNow::default(),
                 is_extra: false,
+                gain: None,
                 category: None,
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),

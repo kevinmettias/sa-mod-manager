@@ -5,6 +5,7 @@ use super::super::cards::card;
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SincePanelState};
+use super::gain_bar::gain_bar;
 use super::group_cards::GroupSign;
 use super::item_row::ItemRow;
 use super::look_of;
@@ -28,6 +29,8 @@ struct Figure
     hint: String,
     value: String,
     share: f32,
+    /// Its bar can tell the categories apart.
+    has_parts: bool,
 }
 
 /// The figures, and what a click on a step asks to be listed.
@@ -36,6 +39,7 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, since: &SincePan
     let report = &checklist.report;
     let (done, total) = item_totals(report);
     return card(ui, |ui| {
+        let mut wanted = None;
         let is_wide = ui.available_width() >= WIDE_CARD;
         ui.horizontal(|ui| {
             let ring = figure_ring(ui, RING_SIDE, share_of(done, total), &format!("{:.1}%", report.true_percent_by_item), "complete");
@@ -64,14 +68,14 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, since: &SincePan
             if is_wide
             {
                 ui.add_space(28.0);
-                ui.vertical(|ui| figure_lines(ui, checklist));
+                ui.vertical(|ui| wanted = figure_lines(ui, checklist));
             }
         });
         if !is_wide
         {
-            figure_lines(ui, checklist);
+            wanted = figure_lines(ui, checklist);
         }
-        return best_steps(ui, checklist);
+        return best_steps(ui, checklist).or(wanted);
     });
 }
 
@@ -127,6 +131,7 @@ fn figures(checklist: &Checklist) -> Vec<Figure>
             value: format!("{text}%"),
             // cast: allow a share needs no more precision than f32
             share: share as f32,
+            has_parts: true,
         });
     }
     if let Some(needed) = checklist.data.progress.needed_in_all(report)
@@ -140,34 +145,43 @@ fn figures(checklist: &Checklist) -> Vec<Figure>
             // Items, and no third percentage beside the ring and the game's own.
             value: format!("{} of {}", needed.done, needed.total),
             share: share_of(needed.done, needed.total),
+            has_parts: false,
         });
     }
     return figures;
 }
 
-fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist)
+fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
 {
+    let mut wanted = None;
     for figure in figures(checklist)
     {
         ui.add_space(6.0);
-        figure_line(ui, &figure);
+        wanted = figure_line(ui, checklist, &figure).or(wanted);
     }
+    return wanted;
 }
 
-fn figure_line(ui: &mut egui::Ui, figure: &Figure)
+/// A figure with its bar, and the list that a click on a part of the bar asks for.
+fn figure_line(ui: &mut egui::Ui, checklist: &Checklist, figure: &Figure) -> Option<WantedList>
 {
-    let line = ui.vertical(|ui| {
+    return ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.horizontal(|ui| {
+        let words = ui.horizontal(|ui| {
             ui.label(egui::RichText::new(figure.name).color(colors(ui).muted));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(theme::strong(ui, figure.value.as_str(), theme::BODY_SIZE));
             });
         });
+        words.response.on_hover_text(&figure.hint);
+        if let Some(wanted) = Some(()).filter(|()| return figure.has_parts).and_then(|()| return gain_bar(ui, checklist))
+        {
+            return wanted;
+        }
         let width = ui.available_width();
-        progress_bar(ui, width, figure.share);
-    });
-    line.response.on_hover_text(&figure.hint);
+        progress_bar(ui, width, figure.share).on_hover_text(&figure.hint);
+        return None;
+    }).inner;
 }
 
 fn item_totals(report: &ProgressReport) -> (usize, usize)
