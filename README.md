@@ -170,7 +170,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   any of it is in view (San Andreas and Saints Row 2). Unexplored parts can be covered in blue: the
   squares of the map in San Andreas and GTA V, the neighborhoods in Saints Row 2.
   Closed areas are orange until the story opens them and red where they are guarded for good. Routes keep
-  out of both; the warning sign above the list takes what lies there into the route, and out of it again.
+  out of both; the warning sign above the stops takes what lies there into the route, and out of it again.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
   categories then says how many there are of each, and folds away the categories without any.
   Markers that crowd each other are one bubble with the number of what is left there, dull where all of it

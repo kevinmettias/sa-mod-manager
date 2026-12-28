@@ -5,7 +5,7 @@ use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2
 use crate::views::switch::switch_line;
 use super::MapAction;
 use super::mark_legend::mark_legend;
-use super::closed_areas::closed_legend;
+use super::closed_areas::{can_hold_up_a_route, closed_legend, turn_through_closed};
 use super::ground_overlays::UNSEEN;
 use super::keys::KEYS_HINT;
 use super::super::compact_text::as_sentence;
@@ -128,13 +128,14 @@ pub(super) fn corner_buttons(
 
 /// What can be laid over the map, each with its colours: only what this game and
 /// this save have.
-fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
+    let mut action = None;
     let turf = map.model.territories.as_ref().filter(|_| return !map.turf.is_empty());
     let explored = map.model.explored.as_ref();
     if turf.is_none() && explored.is_none() && map.closed.is_empty() && map.districts.is_empty()
     {
-        return;
+        return None;
     }
     overline(ui, "Over the map");
     if !map.districts.is_empty()
@@ -182,8 +183,19 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
         {
             legend_entry(ui, color, meaning);
         }
+        if can_hold_up_a_route(map)
+        {
+            let mut goes_in = panel.through_closed;
+            switch_line(ui, &mut goes_in, "Routes into closed areas")
+                .on_hover_text("Routes leave out what lies where the police hunts you now. Turn this on to go there all the same.");
+            if goes_in != panel.through_closed
+            {
+                action = turn_through_closed(panel);
+            }
+        }
     }
     ui.add_space(6.0);
+    return action;
 }
 
 /// The button that opens what is drawn on the map, and what the marks mean.
@@ -216,7 +228,7 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_width(OPTIONS_WIDTH);
             egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
-                overlay_switches(ui, panel, map);
+                let turned = overlay_switches(ui, panel, map);
                 overline(ui, "The map");
                 let mut is_grouped = !panel.ungrouped;
                 switch_line(ui, &mut is_grouped, "Group crowded markers")
@@ -239,7 +251,7 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
                 overline(ui, "Markers");
                 mark_legend(ui, map, !panel.ungrouped);
                 ui.add_space(6.0);
-                action = picture_sizes(ui, map);
+                action = picture_sizes(ui, map).or(turned);
             });
         });
     });

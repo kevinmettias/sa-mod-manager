@@ -13,11 +13,10 @@ use super::own_map::{about_this_map, own_map_hint};
 use super::own_pins::pin_list;
 use super::stop_list::stop_list;
 use super::super::chips::{NamePicker, choice, toggle};
-use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, ShownMap};
 use crate::capabilities::world_map::regions::Tally;
-use crate::capabilities::world_map::Danger;
 
 /// One line of the controls at the bottom.
 const LINE_HEIGHT: f32 = 22.0;
@@ -89,11 +88,8 @@ pub(super) fn map_sidebar(
     {
         return marker_list(ui, panel, map).or(action);
     }
-    filter_chips(ui, panel, map);
-    if let Some(clicked) = travel_line(ui, panel, map)
-    {
-        action = Some(clicked);
-    }
+    action = filter_chips(ui, panel, map).or(action);
+    action = people_line(ui, map).or(action);
     ui.add_space(2.0);
     ui.separator();
     if panel.route.is_none() && panel.listing == MapListing::Stops
@@ -146,8 +142,10 @@ fn search_field(ui: &mut egui::Ui, panel: &mut MapPanelState)
 }
 
 /// Which markers are drawn, whatever their category.
-fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+/// What is shown, and at the end of the line the route through it.
+fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
+    let mut action = None;
     // A box does not go to the next line by itself; it would widen the list.
     let has_people = !map.model.people().is_empty();
     let is_one_line = !has_people || ui.available_width() >= ONE_LINE;
@@ -170,6 +168,7 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
             person_choice(ui, panel, map, PICKER_WIDTH);
             character_choice(ui, panel, map, PICKER_WIDTH);
         }
+        action = route_choice(ui, panel, map);
     });
     if !is_one_line
     {
@@ -184,6 +183,18 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
             character_choice(ui, panel, map, width);
         }
     }
+    return action;
+}
+
+/// Plan a route, or take the planned one off the map.
+fn route_choice(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    if panel.route.is_none()
+    {
+        return map.can_place_markers().then(|| return route_button(ui, map)).flatten();
+    }
+    let button = labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map");
+    return button.clicked().then_some(MapAction::EndRoute);
 }
 
 /// Which city or county is shown.
@@ -246,60 +257,31 @@ fn character_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
     picker.show(ui, &mut panel.character, &characters).on_hover_text("Only what this character can do, with what anyone can do");
 }
 
-/// Going to where the player saved, and planning a route from there.
-fn travel_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+/// Going to each of the people one plays, by name. For a single one the button at the
+/// right edge of the map does it.
+fn people_line(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
 {
     let mut action = None;
-    ui.horizontal_wrapped(|ui| {
-        // Without a map there is nowhere to go to.
-        for (index, player) in map.model.players.iter().enumerate().filter(|_| return map.can_place_markers())
-        {
-            let text = match &player.name
+    // Without a map there is nowhere to go to.
+    if map.model.players.len() > 1 && map.can_place_markers()
+    {
+        ui.horizontal_wrapped(|ui| {
+            for (index, player) in map.model.players.iter().enumerate()
             {
-                Some(name) => name.clone(),
-                None if player.is_start => "Where the game goes on".to_string(),
-                None => "Where you saved".to_string(),
-            };
-            if labeled_button(ui, Icon::Locate, &text, Weight::Plain).on_hover_text(player_text(player)).clicked()
-            {
-                action = Some(MapAction::GoToPlayer(index));
+                let name = player.name.as_deref().unwrap_or(if player.is_start { "Where the game goes on" } else { "Where you saved" });
+                if labeled_button(ui, Icon::Locate, name, Weight::Plain).on_hover_text(player_text(player)).clicked()
+                {
+                    action = Some(MapAction::GoToPlayer(index));
+                }
             }
-        }
-        if panel.route.is_some()
-        {
-            if labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map").clicked()
-            {
-                action = Some(MapAction::EndRoute);
-            }
-        }
-        else if map.can_place_markers()
-        {
-            action = route_button(ui, map).or(action.take());
-        }
-        if map.can_place_markers() && map.model.closed.iter().any(|area| return area.danger >= Danger::Police)
-        {
-            action = closed_choice(ui, panel).or(action.take());
-        }
-    });
+        });
+    }
     let unplaced = map.model.unplaced_players();
     if !unplaced.is_empty()
     {
         ui.label(theme::muted(ui, format!("The save has no place for {}", unplaced.join(" and "))));
     }
     return action;
-}
-
-/// Whether routes lead where the police waits.
-fn closed_choice(ui: &mut egui::Ui, panel: &mut MapPanelState) -> Option<MapAction>
-{
-    let hint = "Routes leave out what lies where the police hunts you now. Turn this on to go there all the same.";
-    if !icon_toggle(ui, Icon::Warning, "Into closed areas", panel.through_closed).on_hover_text(hint).clicked()
-    {
-        return None;
-    }
-    panel.through_closed = !panel.through_closed;
-    // The route keeps its stops, and those in closed areas leave it or come back.
-    return panel.route.as_ref().map(|route| return MapAction::TravelBy(route.travel(), route.order()));
 }
 
 /// Plan a route through what is shown and missing.

@@ -4,9 +4,11 @@
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2};
 use super::MapAction;
 use super::category_list::{shortened_line, whole_words};
+use super::closed_areas::{can_hold_up_a_route, turn_through_closed};
 use super::hover_card::{hint_beside, marker_hint};
 use super::markers::look_of_marker;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, length_in_words, time_in_words, way_in_words, way_left};
+use super::super::chips::toggle;
 use super::super::icons::{Icon, icon_button};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
@@ -32,14 +34,23 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
 {
     let route = panel.route.as_ref()?;
     let stops = route.on_the_way();
+    let mut is_turned = false;
     ui.horizontal(|ui| {
         let left = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished).count();
         let count = if left == stops.len() { format!("{left} stops") } else { format!("{left} of {} stops left", stops.len()) };
         ui.label(theme::muted(ui, count));
+        let mut goes_in = panel.through_closed;
         if route.closed_off() > 0
         {
-            ui.label(theme::muted(ui, format!("{} closed off", route.closed_off())))
-                .on_hover_text("They lie where the police hunts you now. The warning sign above takes them in.");
+            is_turned = toggle(ui, &mut goes_in, Icon::Warning, &format!("{} closed off", route.closed_off()))
+                .on_hover_text("They lie where the police hunts you now. Click to go there all the same.")
+                .clicked();
+        }
+        else if goes_in && can_hold_up_a_route(map)
+        {
+            is_turned = toggle(ui, &mut goes_in, Icon::Warning, "Into closed areas")
+                .on_hover_text("The route leads to places where the police hunts you now. Click to leave them out.")
+                .clicked();
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The rows end before the scroll bar.
@@ -92,6 +103,10 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     });
     fade_ends(ui, &drawn);
     panel.pointed = pointed;
+    if is_turned
+    {
+        return turn_through_closed(panel);
+    }
     return clicked;
 }
 

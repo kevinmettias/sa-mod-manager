@@ -122,3 +122,41 @@ fn with_more_than_one_person_the_route_button_asks_who_sets_out()
     assert!(matches!(answer, Some(MapAction::PlanRoute(Some([x, _]))) if x > 1.5), "the route starts with Ben");
     assert!(!drawn.iter().any(|text| return text == "From Ann"), "the menu closes with the choice: {drawn:?}");
 }
+
+/// The words of the sidebar as wide as it usually is, and where they stand.
+fn words_beside(map: &ShownMap) -> Vec<(String, Rect)>
+{
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let mut words = Vec::new();
+    for _ in 0..3
+    {
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(342.0, 800.0))), ..Default::default() };
+        let output = context.run(input, |context| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| map_sidebar(ui, &mut panel, map, Path::new("X:/no-such-game")));
+        });
+        words = output.shapes.iter().filter_map(|shape| {
+            return if let egui::Shape::Text(text) = &shape.shape { Some((text.galley.text().to_string(), text.visual_bounding_rect())) } else { None };
+        }).collect();
+    }
+    return words;
+}
+
+#[test]
+fn a_route_is_planned_beside_the_filters_and_only_more_than_one_person_is_named()
+{
+    let mut map = sample_map();
+    let person = |name: Option<&str>| {
+        return PlayerPlace { name: name.map(str::to_string), world: [1.0, 0.0], area: None, is_start: false, is_home: false, is_played: false };
+    };
+    map.model.players = vec![person(None)];
+    let words = words_beside(&map);
+    let at = |words: &[(String, Rect)], wanted: &str| return words.iter().find(|(text, _)| return text == wanted).map(|(_, rect)| return rect.center().y);
+    let (filter, route) = (at(&words, "Missing").expect("the filter"), at(&words, "Plan a route").expect("the route"));
+    assert!((filter - route).abs() < 3.0, "on one line: {filter} and {route}");
+    assert_eq!(at(&words, "Where you saved"), None, "the button on the map goes there");
+    map.model.players = vec![person(Some("Ann")), person(Some("Ben"))];
+    let words = words_beside(&map);
+    let below = at(&words, "Ann").zip(at(&words, "Ben")).expect("both are named");
+    assert!(below.0 > filter + 20.0 && (below.0 - below.1).abs() < 3.0, "under the filters: {below:?}");
+}

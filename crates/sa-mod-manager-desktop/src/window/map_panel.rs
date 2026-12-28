@@ -668,7 +668,7 @@ impl MapPanelState
         {
             (Some(route), _) => route.leaves_out(),
             (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
-            (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now.")),
+            (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now. \u{201c}Routes into closed areas\u{201d} under the eye goes there all the same.")),
         };
     }
 

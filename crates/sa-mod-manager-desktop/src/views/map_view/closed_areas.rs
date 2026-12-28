@@ -4,10 +4,11 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
+use super::MapAction;
 use super::ground_overlays::tint_part;
 use super::lettering::{Obstacles, covered_share};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{AreaPart, ClosedShape};
+use super::super::super::window::{AreaPart, ClosedShape, MapPanelState, ShownMap};
 use crate::capabilities::world_map::{ClosedArea, Danger};
 use std::sync::Arc;
 
@@ -46,6 +47,20 @@ pub(super) fn closed_color(area: &ClosedArea) -> Color32
         (Danger::Police | Danger::Barred, true) => RED,
         (Danger::Police | Danger::Barred, false) => ORANGE,
     };
+}
+
+/// Whether a route leads into these areas has something to say on this map.
+pub(super) fn can_hold_up_a_route(map: &ShownMap) -> bool
+{
+    return map.can_place_markers() && map.model.closed.iter().any(|area| return area.danger >= Danger::Police);
+}
+
+/// Let routes into the closed areas, or keep them out again. The route that is there
+/// keeps its stops, and those in closed areas come into it or leave it.
+pub(super) fn turn_through_closed(panel: &mut MapPanelState) -> Option<MapAction>
+{
+    panel.through_closed = !panel.through_closed;
+    return panel.route.as_ref().map(|route| return MapAction::TravelBy(route.travel(), route.order()));
 }
 
 /// What the colours of these areas mean, for the legend.
