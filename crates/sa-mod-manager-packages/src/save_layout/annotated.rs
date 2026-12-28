@@ -197,7 +197,8 @@ impl BitRange
     }
 }
 
-/// One resolved array: the base offset, count and stride of its elements.
+/// One resolved array: the base offset, count and stride of its elements. The
+/// stride is 0 where a byte holds several of them.
 #[derive(Clone, Debug, Serialize)]
 pub struct AnnotatedArray
 {

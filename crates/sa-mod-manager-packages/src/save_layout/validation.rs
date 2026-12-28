@@ -7,6 +7,7 @@ mod add;
 mod overlap;
 use self::add::{AddScope, collect_field_types, validate_location_add, validate_when};
 use self::overlap::{ElementSpan, bit_mask, validate_element_overlaps};
+use super::packed_bits::validate_packed;
 use super::presets::validate_presets;
 use super::transfer::validate_transfers;
 use super::schema::{
@@ -672,6 +673,10 @@ fn validate_array(
     validate_location_add(format, &array.at, &scope, &context)?;
     validate_when(format, array.when.as_ref(), &scope, &context)?;
     refuse_edit_when(format, array.element.edit.as_ref(), &context)?;
+    if array.packed
+    {
+        validate_packed(format, array)?;
+    }
     let element_width = validate_element(format, array)?;
     if let Some(stride) = array.stride
     {

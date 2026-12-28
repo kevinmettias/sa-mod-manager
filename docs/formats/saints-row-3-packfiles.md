@@ -58,7 +58,9 @@ it (2,645).*
 
 *Observed on all 2,645 entries of the 981 archives inside `interface.vpp_pc`.*
 
-- Packed entries are stored one after another in index order, with no padding.
+- Packed entries are stored one after another in index order, with no padding. In
+  `misc_tables.vpp_pc` (flags `0x4801`) each one starts at the next multiple of 4,096 bytes
+  in the Remastered, and of 2,048 bytes in the original, which packs with zlib.
   The offset in the row does not say where they are.
 - Each one is a 16-byte header, then one LZ4 block:
 

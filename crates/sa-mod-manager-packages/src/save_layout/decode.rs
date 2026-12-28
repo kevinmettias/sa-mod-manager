@@ -8,6 +8,7 @@ use super::schema::{EditSchema, ElementSchema, FieldSchema, Number};
 
 /// The attributes shared by top-level fields, scalar array elements and
 /// struct element fields.
+#[derive(Clone)]
 pub(super) struct ValueAttributes
 {
     kind: FieldType,
@@ -74,6 +75,12 @@ pub(super) fn attributes_from_element(element: &ElementSchema, kind: FieldType) 
 
 impl ValueAttributes
 {
+    /// The same value in `bit_count` bits of its byte, the lowest of them at `bit_offset`.
+    pub(super) fn at_bits(&self, bit_offset: u8, bit_count: u8) -> Self
+    {
+        return Self { bit_offset, bit_count: Some(bit_count), ..self.clone() };
+    }
+
     /// Take the edit away in a save where `field` does not hold what it asks for.
     pub(super) fn close_edit(&mut self, field: &str)
     {

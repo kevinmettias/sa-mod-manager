@@ -1,6 +1,7 @@
 use super::*;
 use super::annotated::{AnnotatedField, ByteRange, Confidence, Endian, FieldType};
 
+mod packed_bits;
 mod shared_bits;
 
 const BASIC_LAYOUT: &str = r#"

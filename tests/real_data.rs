@@ -209,12 +209,17 @@ impl Checked<'_>
     }
 
     /// The values a player looks for are there, and what stands for a name in
-    /// the save has one.
+    /// the save has one. A package need not name any.
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn assert_values_have_names(&self)
     {
         let (save, game) = (self.save.display().to_string(), self.game_root.display().to_string());
-        let read = self.scratch.command(self.game_root, &["saves", "values", &save, "--game", &game]);
+        let read = match self.scratch.try_command(self.game_root, &["saves", "values", &save, "--game", &game])
+        {
+            Ok(read) => read,
+            Err(error) if error.contains("names no values") => return eprintln!("{save}: {error}"),
+            Err(error) => panic!("the values of {save}: {error}"),
+        };
         let values = read["groups"].as_array().expect("groups").iter().flat_map(|group| return group["values"].as_array().expect("values"));
         let fields: Vec<&Value> = values.flat_map(|value| return value["fields"].as_array().expect("fields")).collect();
         assert!(fields.len() > 10, "{save}: only {} values", fields.len());
@@ -628,6 +633,20 @@ fn saints_row_3_saves_verify_and_show_a_checklist()
 {
     check_saves("SR3", |name| return name.ends_with(".sr3s_pc"), |save| {
         save.assert_checksum();
-        assert!(!save.categories().is_empty(), "{}", save.save.display());
+        for (category, total) in [
+            ("activities", 56), ("collectibles", 80), ("homies", 18), ("assassinations", 36), ("vehicle-thefts", 30),
+            ("challenges", 41), ("upgrades", 118),
+        ]
+        {
+            assert_eq!(save.count(category, "total"), total, "{}: {category}", save.save.display());
+            assert_eq!(save.count(category, "unknown"), 0, "{}: {category}", save.save.display());
+        }
+        // The save counts the targets of each list and the vehicles of each shop itself.
+        for (category, array, counter) in
+            [("assassinations", "assassinations", "done"), ("vehicle-thefts", "vehicle_thefts", "delivered")]
+        {
+            let counted: i64 = save.elements(array, counter).into_iter().sum();
+            assert_eq!(i64::try_from(save.count(category, "done")), Ok(counted), "{}: {category}", save.save.display());
+        }
     });
 }

@@ -8,6 +8,7 @@ mod decode;
 mod encode;
 mod field_patterns;
 mod interpreter;
+mod packed_bits;
 mod presets;
 mod schema;
 mod shown;

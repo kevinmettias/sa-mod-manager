@@ -1,0 +1,248 @@
+# What the achievements of the store ask for, so that a locked one can say how far the
+# save is with it. The requirements are those of achievements.xtbl in the game.
+#
+# The original (app 55230) has 83 and the Remastered (app 978300) 79 of them. The ids are the
+# English names, and some differ in a capital letter or a stroke, so both spellings stand here.
+
+# Lists that are finished.
+
+[[achievement]]
+id = "Shake and Bake"
+items = [{ of = "challenges/*", needed = 1 }]
+what = "challenge"
+
+[[achievement]]
+id = "Shake And Bake"
+items = [{ of = "challenges/*", needed = 1 }]
+what = "challenge"
+
+[[achievement]]
+id = "You're My Hero!"
+items = ["challenges/*"]
+
+[[achievement]]
+id = "Getting the Goods"
+items = [{ of = "collectibles/*", needed = 20 }]
+what = "collectibles"
+
+[[achievement]]
+id = "Getting The Goods"
+items = [{ of = "collectibles/*", needed = 20 }]
+what = "collectibles"
+
+[[achievement]]
+id = "Life of the Party"
+items = ["collectibles/*"]
+
+[[achievement]]
+id = "Everything is Permitted"
+items = ["assassinations/*"]
+
+[[achievement]]
+id = "Everything Is Permitted"
+items = ["assassinations/*"]
+
+[[achievement]]
+id = "Hi-Jack It"
+items = ["vehicle-thefts/*"]
+
+[[achievement]]
+id = "Gellin' Like Magellan"
+items = ["challenges/hoods"]
+
+[[achievement]]
+id = "Flash the Pan"
+items = ["challenges/gang-operations"]
+
+[[achievement]]
+id = "Flash The Pan"
+items = ["challenges/gang-operations"]
+
+[[achievement]]
+id = "A Better Person"
+items = [{ of = "upgrades/*", needed = 1 }]
+what = "upgrade"
+
+[[achievement]]
+id = "Once Bitten... Braaaaaaains"
+items = ["homies/zombie-attack"]
+
+# All activities of one kind.
+
+[[achievement]]
+id = "Ouch."
+items = ["activities/if-*"]
+
+[[achievement]]
+id = "Tune In, Drop Off"
+items = ["activities/dt-*"]
+
+[[achievement]]
+id = "And Boom Goes the Dynamite"
+items = ["activities/ha-*"]
+
+[[achievement]]
+id = "And Boom Goes The Dynamite"
+items = ["activities/ha-*"]
+
+[[achievement]]
+id = "Fence Killa 2011"
+items = ["activities/mh-*"]
+
+[[achievement]]
+id = "Your Backseat Smells Funny"
+items = ["activities/es-*"]
+
+[[achievement]]
+id = "Double Dose of Pimping"
+items = ["activities/sn-*"]
+
+[[achievement]]
+id = "Porkchop Sandwiches"
+items = ["activities/tb-*"]
+
+[[achievement]]
+id = "Go Into the Light"
+items = ["activities/ga-*"]
+
+[[achievement]]
+id = "Go Into The Light"
+items = ["activities/ga-*"]
+
+[[achievement]]
+id = "Tank You Very Much"
+items = ["activities/tm-*"]
+
+[[achievement]]
+id = "Have A Reality Climax"
+items = ["activities/rm-*"]
+
+[[achievement]]
+id = "Crew of Two"
+fields = [{ of = "activity[*].coop", sum = 56 }]
+what = "activities played together"
+
+# Figures that the game counts.
+
+[[achievement]]
+id = "Haters Gonna Hate"
+fields = [{ of = "statistics.gang_members_killed", sum = 1000 }]
+what = "gang members killed"
+
+[[achievement]]
+id = "Who Loves Ya Baby"
+fields = [{ of = "statistics.brutes_killed", sum = 50 }]
+what = "brutes killed"
+
+[[achievement]]
+id = "Love Hate Relationship"
+fields = [{ of = ["statistics.compliments", "statistics.gang_members_taunted"], sum = 50 }]
+what = "taunts and compliments"
+
+[[achievement]]
+id = "Love/Hate Relationship"
+fields = [{ of = ["statistics.compliments", "statistics.gang_members_taunted"], sum = 50 }]
+what = "taunts and compliments"
+
+[[achievement]]
+id = "Third and 30"
+fields = [{ of = "clock.elapsed_seconds", sum = 108000 }]
+what = "seconds played"
+
+[[achievement]]
+id = "Third And 30"
+fields = [{ of = "clock.elapsed_seconds", sum = 108000 }]
+what = "seconds played"
+
+[[untied]]
+ids = [
+    "Dead Presidents",
+    "The Welcome Wagon",
+    "Opulence, You Has It",
+    "We're Takin' Over",
+    "Tower Defense",
+    "Kuh, Boom.",
+    "Gotta Break Em In",
+    "I Heart Nyte Blayde",
+    "kill-deckers.exe",
+    "Titanic Effort",
+    "Murderbrawl 31",
+    "Mr. Fury Would Be Proud",
+    "Gangstas...  In Space!",
+    "Partners in Crime",
+]
+why = "the save keeps the missions without their names"
+
+[[untied]]
+ids = [
+    "Hanging With Mr. Pierce",
+    "Mourning Stars",
+    "Hack the Planet",
+    "You're the Best...",
+    "Bright Lights, Big City",
+]
+why = "which stores, strongholds and hoods of a district are still to be taken has not been found in the save"
+
+[[untied]]
+ids = [
+    "Ow My Balls!",
+    "Gender Equality",
+    "Bo-Duke-En",
+    "The American Dream",
+    "Bromance in the Row",
+]
+why = "the game counts it, and does not write the count into the save"
+
+[[untied]]
+ids = [
+    "Stay Classy Steelport",
+]
+why = "two kinds of kills are counted for it, and which figures of the save they are is not proven"
+
+[[untied]]
+ids = [
+    "Cowboy Up",
+    "Pimped Out Pad",
+]
+why = "what a weapon or a stronghold has been given is in the save, and has not been read yet"
+
+[[untied]]
+ids = [
+    "Jumped In",
+]
+why = "it belongs to the sharing of characters online"
+
+[[untied]]
+ids = [
+    "Cooked To Perfection",
+    "Get Off My Back",
+    "Stick the Landing",
+    "Cat on a Hot Tin Roof",
+    "Flame On",
+    "Feeding Time",
+    "Murder in the Jungle",
+    "Storm the Yarn",
+    "C-C-C-Combo breaker",
+    "Genki Bowl Champ",
+    "No Stuntman Required",
+    "Blowing the Budget",
+    "Cameramen Down",
+    "Xenaphobe",
+    "Lights! Camera! Action!",
+    "Pew Pew Pew!",
+    "Man Power!",
+    "Shoot that Green Stuff",
+    "MDK3000",
+    "A-Lister",
+    "BAMF!",
+    "Public Enemy No. 1",
+    "Here's Johnny",
+    "Eye of the Bee-Holder",
+    "Sting Operation",
+    "Tour de Farce",
+    "Supaa-Excellent!",
+    "Send in the Clones",
+    "The Johnnyguard",
+    "My Pet, Monster",
+]
+why = "it is done in one go in a mission or activity of an expansion, and the save does not tell"

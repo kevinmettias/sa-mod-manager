@@ -77,6 +77,17 @@ fn the_game_of_a_folder_is_the_app_that_steam_installed_there()
 }
 
 #[test]
+fn the_folder_of_an_app_is_where_its_game_lies_below_the_one_of_steam()
+{
+    let made_up = MadeUp::new("steam-play-folder");
+    assert_eq!(made_up.files.folder_of_game(APP), None, "no package knows a game in an empty folder");
+    made_up.write("steam/steamapps/common/Made Up/Inside/gta_sa.exe", "exe");
+    assert_eq!(made_up.files.folder_of_game(APP), Some(made_up.game().join("Inside")));
+    assert_eq!(made_up.files.folder_of_game("4712"), None);
+    remove_fixture_tree(&made_up.root);
+}
+
+#[test]
 fn each_look_adds_what_changed_and_the_record_stays()
 {
     let made_up = MadeUp::new("steam-play-history");

@@ -129,7 +129,7 @@ fn what_the_bundled_packages_ask_of_a_save_is_in_its_layout()
         let progress = parse_progress(&checklist).expect("the checklist parses");
         let ties = parse_achievements(&achievements, &progress).unwrap_or_else(|err| panic!("{}: {err}", record.id));
         let layout = read("save-layout.toml").expect("a checklist comes with a layout");
-        let paths: Vec<&str> = layout.lines().filter_map(|line| return line.trim().strip_prefix("path = \"")?.split('"').next()).collect();
+        let paths = paths_of(&layout.parse().expect("the layout is TOML"));
         for pattern in ties.names_of_values()
         {
             assert!(paths.iter().any(|path| return matches_pattern(pattern, path)), "{}: no save has `{pattern}`", record.id);
@@ -137,6 +137,28 @@ fn what_the_bundled_packages_ask_of_a_save_is_in_its_layout()
         checked = checked.saturating_add(1);
     }
     assert!(checked > 0, "no package says anything about achievements");
+}
+
+/// The paths a layout gives to what it reads, where the first element of an
+/// array of records stands for them all.
+fn paths_of(layout: &toml::Value) -> Vec<String>
+{
+    let of_table = |table: &toml::value::Table| -> Vec<String> {
+        let own = table.get("path").and_then(toml::Value::as_str);
+        let record = table.get("element").and_then(|element| return element.get("fields")).map(paths_of).unwrap_or_default();
+        if let Some(own) = own.filter(|_| return !record.is_empty())
+        {
+            return record.into_iter().map(|field| return format!("{own}[0].{field}")).collect();
+        }
+        let below = table.values().flat_map(paths_of);
+        return own.map(str::to_string).into_iter().chain(below).collect();
+    };
+    return match layout
+    {
+        toml::Value::Table(table) => of_table(table),
+        toml::Value::Array(entries) => entries.iter().flat_map(paths_of).collect(),
+        _ => Vec::new(),
+    };
 }
 
 #[test]
@@ -161,4 +183,23 @@ fn data_that_cannot_be_meant_is_refused()
         let refused = parse_achievements(text, &progress).expect_err("it is refused").to_string();
         assert!(refused.contains(reason), "`{text}` gives `{refused}`");
     }
+}
+
+#[test]
+fn an_edition_has_the_achievements_of_the_package_that_keeps_its_checklist()
+{
+    let tied_ids = |package: &str| -> Option<Vec<String>> {
+        let ties = load_achievement_ties(package, Path::new("no-such-game")).expect("the shipped packages are read")?;
+        return Some(ties.tied_ids().map(str::to_string).collect());
+    };
+    let packages = platform_packages().expect("the bundled packages");
+    let has_own = |id: &str| return packages.records().iter().any(|record| return record.id == id && record.directory.join("achievements.toml").is_file());
+    let mut editions = 0usize;
+    for record in packages.records().iter().filter(|record| return !has_own(&record.id))
+    {
+        let keeper = record.dependency_ids().into_iter().find(|id| return has_own(id));
+        assert_eq!(tied_ids(&record.id), keeper.as_deref().and_then(tied_ids), "{}", record.id);
+        editions = editions.saturating_add(usize::from(keeper.is_some()));
+    }
+    assert!(editions > 1, "{editions} editions share the package that keeps their checklist");
 }

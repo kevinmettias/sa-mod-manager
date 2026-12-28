@@ -1,0 +1,366 @@
+# What the upgrades of the phone cost, from unlockables.xtbl. HomieSlot1 is free in the original.
+
+sign = "$"
+
+[[purse]]
+field = "player.money"
+
+[[price]]
+items = ["upgrades/Vehicle_delivery"]
+costs = 1000
+
+[[price]]
+items = ["upgrades/Damage_Bullet_1"]
+costs = 1500
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Pistol_1"]
+costs = 1750
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_SMG_1", "upgrades/Notoriety_Mstar_1"]
+costs = 2000
+
+[[price]]
+items = ["upgrades/Damage_Vehicle_1"]
+costs = 2500
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Grenades_1"]
+costs = 2750
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Shotgun_1"]
+costs = 3000
+
+[[price]]
+items = ["upgrades/HomieSlot1"]
+costs = 3500
+
+[[price]]
+items = ["upgrades/Pickpocket"]
+costs = 3750
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Rifle_1"]
+costs = 4000
+
+[[price]]
+items = ["upgrades/Faster_Homey_Revive_1"]
+costs = 4250
+
+[[price]]
+items = ["upgrades/Health_Regen_1", "upgrades/Muscles_1"]
+costs = 4500
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Pistol_2"]
+costs = 5000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_SMG_2"]
+costs = 5250
+
+[[price]]
+items = ["upgrades/Player_Health_1", "upgrades/Special_Homie_Health_1", "upgrades/Sprint_1"]
+costs = 5500
+
+[[price]]
+items = ["upgrades/Notoriety_Mstar_2"]
+costs = 6000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Explo_1"]
+costs = 6500
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Grenades_2", "upgrades/Homie_Saints_Backup"]
+costs = 7000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Shotgun_2"]
+costs = 7250
+
+[[price]]
+items = ["upgrades/Damage_Fire_1"]
+costs = 7500
+
+[[price]]
+items = ["upgrades/Gang_Weapons_SMG"]
+costs = 7750
+
+[[price]]
+items = ["upgrades/Damage_Bullet_2", "upgrades/Notoriety_Deckers_1", "upgrades/Cash_for_Respect_1"]
+costs = 8000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Rifle_2", "upgrades/Dual_Wield_Pistols", "upgrades/Faster_Reload_1"]
+costs = 8500
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Special_1", "upgrades/Damage_Vehicle_2"]
+costs = 9000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Pistol_3"]
+costs = 9250
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_SMG_3"]
+costs = 9500
+
+[[price]]
+items = ["upgrades/DBNO_Extra_Time_1"]
+costs = 9750
+
+[[price]]
+items = ["upgrades/Notoriety_Mstar_3"]
+costs = 10000
+
+[[price]]
+items = ["upgrades/Wipe_Notoriety_Homie_Gang"]
+costs = 10250
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Explo_2", "upgrades/Damage_Explosive_1"]
+costs = 10500
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Grenades_3"]
+costs = 10750
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Shotgun_3"]
+costs = 11000
+
+[[price]]
+items = ["upgrades/Faster_Homey_Revive_2"]
+costs = 11250
+
+[[price]]
+items = ["upgrades/Muscles_2"]
+costs = 11750
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Special_2", "upgrades/HomieSlot2", "upgrades/Notoriety_Deckers_2"]
+costs = 12000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Rifle_3"]
+costs = 12250
+
+[[price]]
+items = ["upgrades/Player_Health_2"]
+costs = 12500
+
+[[price]]
+items = ["upgrades/Notoriety_Luchadores_1"]
+costs = 13000
+
+[[price]]
+items = ["upgrades/Damage_Fire_2", "upgrades/Notoriety_Cops_1"]
+costs = 14000
+
+[[price]]
+items = ["upgrades/Gang_Weapons_Shotgun", "upgrades/Special_Homie_Health_2"]
+costs = 14250
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Explo_3", "upgrades/Faster_Reload_2", "upgrades/Homie_Health_1"]
+costs = 14500
+
+[[price]]
+items = ["upgrades/Damage_Bullet_3"]
+costs = 14750
+
+[[price]]
+items = ["upgrades/Notoriety_Deckers_3"]
+costs = 15000
+
+[[price]]
+items = ["upgrades/Damage_Vehicle_3"]
+costs = 15500
+
+[[price]]
+items = ["upgrades/DBNO_Extra_Time_2"]
+costs = 15750
+
+[[price]]
+items = ["upgrades/Damage_Fall_1", "upgrades/Notoriety_Luchadores_2"]
+costs = 16000
+
+[[price]]
+items = ["upgrades/Upgrade_Ammo_Pool_Special_3", "upgrades/Wipe_Notoriety_Homie_Police"]
+costs = 16500
+
+[[price]]
+items = ["upgrades/Damage_Explosive_2"]
+costs = 17000
+
+[[price]]
+items = ["upgrades/Damage_Fire_3", "upgrades/Faster_Homey_Revive_3"]
+costs = 17250
+
+[[price]]
+items = ["upgrades/Muscles_3"]
+costs = 17750
+
+[[price]]
+items = ["upgrades/Health_Regen_2", "upgrades/Notoriety_Luchadores_3", "upgrades/Sprint_2"]
+costs = 18000
+
+[[price]]
+items = ["upgrades/Player_Health_3"]
+costs = 18500
+
+[[price]]
+items = ["upgrades/Homie_Heli"]
+costs = 18750
+
+[[price]]
+items = ["upgrades/Damage_Fall_2", "upgrades/Special_Homie_Health_3"]
+costs = 19000
+
+[[price]]
+items = ["upgrades/Homie_Tank"]
+costs = 19500
+
+[[price]]
+items = ["upgrades/Faster_Reload_3", "upgrades/Notoriety_Cops_2"]
+costs = 20000
+
+[[price]]
+items = ["upgrades/Homie_Health_2"]
+costs = 20500
+
+[[price]]
+items = ["upgrades/DBNO_Extra_Time_3"]
+costs = 21750
+
+[[price]]
+items = ["upgrades/Damage_Explosive_3"]
+costs = 22000
+
+[[price]]
+items = ["upgrades/Player_Health_4"]
+costs = 22750
+
+[[price]]
+items = ["upgrades/Gang_Weapons_Rifle", "upgrades/Notoriety_Cops_3"]
+costs = 23000
+
+[[price]]
+items = ["upgrades/Homie_VTOL"]
+costs = 23500
+
+[[price]]
+items = ["upgrades/Damage_Fall_3", "upgrades/Cash_for_Respect_2"]
+costs = 24000
+
+[[price]]
+items = ["upgrades/Homie_Health_3"]
+costs = 24250
+
+[[price]]
+items = ["upgrades/HomieSlot3"]
+costs = 28000
+
+[[price]]
+items = ["upgrades/Health_Regen_3"]
+costs = 32500
+
+[[price]]
+items = ["upgrades/Cash_for_Respect_3"]
+costs = 36000
+
+[[price]]
+items = ["upgrades/Auto_Complete_City_Takeover_District_2"]
+costs = 40500
+
+[[price]]
+items = ["upgrades/Sprint_3"]
+costs = 42000
+
+[[price]]
+items = ["upgrades/Health_Regen_4"]
+costs = 42500
+
+[[price]]
+items = ["upgrades/Damage_Explosive_No_Ragdoll"]
+costs = 45000
+
+[[price]]
+items = ["upgrades/Collectible_Finder", "upgrades/No_Reloads_Pistol"]
+costs = 49500
+
+[[price]]
+items = ["upgrades/No_Reloads_Shotgun", "upgrades/No_Reloads_SMG"]
+costs = 50500
+
+[[price]]
+items = ["upgrades/No_Reloads_Rifle"]
+costs = 51500
+
+[[price]]
+items = ["upgrades/Dual_Wield_SMGs"]
+costs = 54500
+
+[[price]]
+items = ["upgrades/AllCarsHaveNitrous"]
+costs = 56500
+
+[[price]]
+items = ["upgrades/Sprint_4"]
+costs = 59500
+
+[[price]]
+items = ["upgrades/Unlimited_Sprint"]
+costs = 69500
+
+[[price]]
+items = ["upgrades/Damage_Fire_4"]
+costs = 74500
+
+[[price]]
+items = ["upgrades/Damage_Explosive_4"]
+costs = 75000
+
+[[price]]
+items = ["upgrades/Damage_Bullet_4"]
+costs = 75500
+
+[[price]]
+items = ["upgrades/Damage_Fall_4"]
+costs = 76000
+
+[[price]]
+items = ["upgrades/Damage_Vehicle_4"]
+costs = 76500
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_Explosives"]
+costs = 77000
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_Grenades"]
+costs = 77500
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_Pistol"]
+costs = 78000
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_Rifle"]
+costs = 78500
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_Shotgun"]
+costs = 79000
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_SMG"]
+costs = 79500
+
+[[price]]
+items = ["upgrades/Unlimited_Ammo_Special"]
+costs = 80000

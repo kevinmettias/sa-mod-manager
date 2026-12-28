@@ -306,6 +306,9 @@ pub(super) struct ArraySchema
     pub(super) at: LocationSchema,
     pub(super) count: CountSchema,
     pub(super) stride: Option<usize>,
+    /// The elements are bits that follow one another without a gap.
+    #[serde(default)]
+    pub(super) packed: bool,
     pub(super) element: ElementSchema,
 }
 

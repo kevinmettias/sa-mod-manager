@@ -34,7 +34,7 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 | Saints Row 2 | cash, respect, style, clock, weapons and ammunition, abilities, stores, homies, unlocks, and the records of tags, stunts, races, hitman lists, chop shops and cribs | 19 categories, 829 items, the 90 stores for sale among them; diversion levels, the best rating of each trick and the counts of the console trophies come from `profile.dat` beside the save | 2048 × 2048, 720 items; the 76 diversion levels, the tricks and the trophies have no place, and 7 items of Gentlemen of the Row have one only while its files are in the game folder |
 | GTA IV | money, displayed money, health, armor and their maximums, the rounds of each weapon the player has, the hour of the day, how much each friend likes the player and thinks of him, vigilante levels | 21 categories, 545 items for the base game; 16 and 219 for The Lost and Damned; 16 and 260 for The Ballad of Gay Tony; the items that count for the game are complete exactly when it says 100%, and helicopter tours, bridges, feats and booty calls are extra | 6144 × 6144; 536, 208 and 254 of those items |
 | GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour; and the records of missions, strangers, medals, collectibles, hobbies and random events | 35 categories, 891 items in the Enhanced save and 884 in the Legacy one, gold medals and extra content included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
-| Saints Row: The Third | cash | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
+| Saints Row: The Third, Remastered | cash | 7 categories, 379 items | 2048 × 2048, no transform and no markers |
 
 Except for GTA V, the marker counts are items whose place the installed game's files give.
 Work to do is placed where it starts, a territory in its middle. The map also plans a route
@@ -858,7 +858,7 @@ the game, save, compare.
 | OD5 | Editing the Saints Row 2 percentage | Closed: the game recomputes it and never reads it back, so the field stays read-only |
 | OD6 | The Saints Row 2 map transform | Closed: taken from the game's own code ([packfiles page](../formats/saints-row-2-packfiles.md)) |
 | OD7 | GTA San Andreas saves commands | Its built-in reader and editor stay; its layout does not set `route` |
-| OD8 | Saints Row: The Third | Kept and tested; no further work until the owner asks |
+| OD8 | Saints Row: The Third | Kept and tested. Checklist and achievements extended when the owner asked for "each game" on 2026-12-27; the rest waits until the owner asks |
 | OD9 | SteamDB and Steam Hunters | Links only: SteamDB forbids programs to read it, and Steam Hunters offers programs nothing. Everything else comes from the files of the Steam client and, when asked for, from Steam's open pages, which are told the number of the game and nothing else |
 | OD10 | The games' icons | Read from the installed game each time and never committed |
 | OD11 | Changing a save | Never by accident: a save is protected until the user says otherwise, and only "Apply to save" writes, after a review and with a backup |

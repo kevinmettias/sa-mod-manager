@@ -1,0 +1,486 @@
+# When something can be done and what it takes. The missions are not in the checklist, as the
+# save does not name them, so what opens with one says so in words.
+
+# The save holds the level less one.
+
+[[story_event]]
+id = "respect-2"
+name = "Respect level 2"
+state = { field = "player.respect_level_minus_one", at_least = 1 }
+
+[[story_event]]
+id = "respect-3"
+name = "Respect level 3"
+state = { field = "player.respect_level_minus_one", at_least = 2 }
+
+[[story_event]]
+id = "respect-4"
+name = "Respect level 4"
+state = { field = "player.respect_level_minus_one", at_least = 3 }
+
+[[story_event]]
+id = "respect-5"
+name = "Respect level 5"
+state = { field = "player.respect_level_minus_one", at_least = 4 }
+
+[[story_event]]
+id = "respect-6"
+name = "Respect level 6"
+state = { field = "player.respect_level_minus_one", at_least = 5 }
+
+[[story_event]]
+id = "respect-7"
+name = "Respect level 7"
+state = { field = "player.respect_level_minus_one", at_least = 6 }
+
+[[story_event]]
+id = "respect-8"
+name = "Respect level 8"
+state = { field = "player.respect_level_minus_one", at_least = 7 }
+
+[[story_event]]
+id = "respect-9"
+name = "Respect level 9"
+state = { field = "player.respect_level_minus_one", at_least = 8 }
+
+[[story_event]]
+id = "respect-10"
+name = "Respect level 10"
+state = { field = "player.respect_level_minus_one", at_least = 9 }
+
+[[story_event]]
+id = "respect-11"
+name = "Respect level 11"
+state = { field = "player.respect_level_minus_one", at_least = 10 }
+
+[[story_event]]
+id = "respect-12"
+name = "Respect level 12"
+state = { field = "player.respect_level_minus_one", at_least = 11 }
+
+[[story_event]]
+id = "respect-13"
+name = "Respect level 13"
+state = { field = "player.respect_level_minus_one", at_least = 12 }
+
+[[story_event]]
+id = "respect-14"
+name = "Respect level 14"
+state = { field = "player.respect_level_minus_one", at_least = 13 }
+
+[[story_event]]
+id = "respect-15"
+name = "Respect level 15"
+state = { field = "player.respect_level_minus_one", at_least = 14 }
+
+[[story_event]]
+id = "respect-16"
+name = "Respect level 16"
+state = { field = "player.respect_level_minus_one", at_least = 15 }
+
+[[story_event]]
+id = "respect-17"
+name = "Respect level 17"
+state = { field = "player.respect_level_minus_one", at_least = 16 }
+
+[[story_event]]
+id = "respect-18"
+name = "Respect level 18"
+state = { field = "player.respect_level_minus_one", at_least = 17 }
+
+[[story_event]]
+id = "respect-19"
+name = "Respect level 19"
+state = { field = "player.respect_level_minus_one", at_least = 18 }
+
+[[story_event]]
+id = "respect-20"
+name = "Respect level 20"
+state = { field = "player.respect_level_minus_one", at_least = 19 }
+
+[[story_event]]
+id = "respect-21"
+name = "Respect level 21"
+state = { field = "player.respect_level_minus_one", at_least = 20 }
+
+[[story_event]]
+id = "respect-22"
+name = "Respect level 22"
+state = { field = "player.respect_level_minus_one", at_least = 21 }
+
+[[story_event]]
+id = "respect-23"
+name = "Respect level 23"
+state = { field = "player.respect_level_minus_one", at_least = 22 }
+
+[[story_event]]
+id = "respect-24"
+name = "Respect level 24"
+state = { field = "player.respect_level_minus_one", at_least = 23 }
+
+[[story_event]]
+id = "respect-25"
+name = "Respect level 25"
+state = { field = "player.respect_level_minus_one", at_least = 24 }
+
+[[story_event]]
+id = "respect-26"
+name = "Respect level 26"
+state = { field = "player.respect_level_minus_one", at_least = 25 }
+
+[[story_event]]
+id = "respect-27"
+name = "Respect level 27"
+state = { field = "player.respect_level_minus_one", at_least = 26 }
+
+[[story_event]]
+id = "respect-28"
+name = "Respect level 28"
+state = { field = "player.respect_level_minus_one", at_least = 27 }
+
+[[story_event]]
+id = "respect-29"
+name = "Respect level 29"
+state = { field = "player.respect_level_minus_one", at_least = 28 }
+
+[[story_event]]
+id = "respect-31"
+name = "Respect level 31"
+state = { field = "player.respect_level_minus_one", at_least = 30 }
+
+[[story_event]]
+id = "respect-32"
+name = "Respect level 32"
+state = { field = "player.respect_level_minus_one", at_least = 31 }
+
+[[story_event]]
+id = "respect-33"
+name = "Respect level 33"
+state = { field = "player.respect_level_minus_one", at_least = 32 }
+
+[[story_event]]
+id = "respect-35"
+name = "Respect level 35"
+state = { field = "player.respect_level_minus_one", at_least = 34 }
+
+[[story_event]]
+id = "respect-36"
+name = "Respect level 36"
+state = { field = "player.respect_level_minus_one", at_least = 35 }
+
+[[story_event]]
+id = "respect-37"
+name = "Respect level 37"
+state = { field = "player.respect_level_minus_one", at_least = 36 }
+
+[[story_event]]
+id = "respect-38"
+name = "Respect level 38"
+state = { field = "player.respect_level_minus_one", at_least = 37 }
+
+[[story_event]]
+id = "respect-39"
+name = "Respect level 39"
+state = { field = "player.respect_level_minus_one", at_least = 38 }
+
+[[story_event]]
+id = "respect-40"
+name = "Respect level 40"
+state = { field = "player.respect_level_minus_one", at_least = 39 }
+
+[[story_event]]
+id = "respect-41"
+name = "Respect level 41"
+state = { field = "player.respect_level_minus_one", at_least = 40 }
+
+[[story_event]]
+id = "respect-42"
+name = "Respect level 42"
+state = { field = "player.respect_level_minus_one", at_least = 41 }
+
+[[story_event]]
+id = "respect-43"
+name = "Respect level 43"
+state = { field = "player.respect_level_minus_one", at_least = 42 }
+
+[[story_event]]
+id = "respect-44"
+name = "Respect level 44"
+state = { field = "player.respect_level_minus_one", at_least = 43 }
+
+[[story_event]]
+id = "respect-45"
+name = "Respect level 45"
+state = { field = "player.respect_level_minus_one", at_least = 44 }
+
+[[story_event]]
+id = "respect-46"
+name = "Respect level 46"
+state = { field = "player.respect_level_minus_one", at_least = 45 }
+
+[[story_event]]
+id = "respect-47"
+name = "Respect level 47"
+state = { field = "player.respect_level_minus_one", at_least = 46 }
+
+[[story_event]]
+id = "respect-48"
+name = "Respect level 48"
+state = { field = "player.respect_level_minus_one", at_least = 47 }
+
+[[story_event]]
+id = "respect-49"
+name = "Respect level 49"
+state = { field = "player.respect_level_minus_one", at_least = 48 }
+
+[[story_event]]
+id = "respect-50"
+name = "Respect level 50"
+state = { field = "player.respect_level_minus_one", at_least = 49 }
+
+[[available]]
+items = ["activities/*"]
+place = "At its icon on the map"
+note = "Opens in the course of the story."
+
+[[available]]
+items = ["collectibles/*"]
+note = "The upgrade \"Collectible finder\" shows them on the map."
+
+[[available]]
+items = ["assassinations/*"]
+call = "The phone says where the target is and how to draw the target out"
+
+[[available]]
+items = ["vehicle-thefts/*"]
+call = "The phone shows the vehicle, and where to bring it"
+
+[[available]]
+items = ["challenges/*"]
+note = "It counts from when the phone lists it."
+
+[[available]]
+items = ["homies/pierce", "homies/shaundi", "homies/angel", "homies/kinzie", "homies/zimos", "homies/oleg", "homies/viola", "homies/josh", "homies/nyte-blayde", "homies/zombie-gat"]
+note = "Comes with a mission of the story."
+
+[[available]]
+items = ["homies/zombie-attack"]
+note = "The mission \"Zombie Attack\" ends with the choice between the two."
+
+[[available]]
+items = ["homies/vehicle-delivery"]
+after = ["upgrades/Vehicle_delivery"]
+
+[[available]]
+items = ["homies/saints-backup"]
+after = ["upgrades/Homie_Saints_Backup"]
+
+[[available]]
+items = ["homies/tank"]
+after = ["upgrades/Homie_Tank"]
+
+[[available]]
+items = ["homies/helicopter"]
+after = ["upgrades/Homie_Heli"]
+
+[[available]]
+items = ["homies/vtol"]
+after = ["upgrades/Homie_VTOL"]
+
+[[available]]
+items = ["homies/police-forgiveness"]
+after = ["upgrades/Wipe_Notoriety_Homie_Police"]
+
+[[available]]
+items = ["homies/gang-forgiveness"]
+after = ["upgrades/Wipe_Notoriety_Homie_Gang"]
+
+# From which respect level on the phone sells an upgrade: respect_levels.xtbl.
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Pistol_1", "upgrades/Damage_Bullet_1", "upgrades/HomieSlot1", "upgrades/Vehicle_delivery", "upgrades/Notoriety_Mstar_1", "upgrades/Sprint_1"]
+after = ["event/respect-2"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Grenades_1", "upgrades/Upgrade_Ammo_Pool_SMG_1", "upgrades/Damage_Vehicle_1", "upgrades/Dual_Wield_Pistols", "upgrades/Health_Regen_1"]
+after = ["event/respect-3"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Shotgun_1", "upgrades/Pickpocket"]
+after = ["event/respect-4"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Rifle_1", "upgrades/Muscles_1", "upgrades/Faster_Homey_Revive_1", "upgrades/Cash_for_Respect_1"]
+after = ["event/respect-5"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Pistol_2", "upgrades/Upgrade_Ammo_Pool_SMG_2", "upgrades/HomieSlot2", "upgrades/Player_Health_1", "upgrades/Notoriety_Mstar_2"]
+after = ["event/respect-6"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Explo_1", "upgrades/Special_Homie_Health_1", "upgrades/Homie_Saints_Backup", "upgrades/Sprint_2"]
+after = ["event/respect-7"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Grenades_2", "upgrades/Upgrade_Ammo_Pool_Shotgun_2", "upgrades/Damage_Fire_1", "upgrades/Gang_Weapons_SMG", "upgrades/Notoriety_Deckers_1"]
+after = ["event/respect-8"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Rifle_2", "upgrades/Upgrade_Ammo_Pool_Special_1", "upgrades/Damage_Bullet_2", "upgrades/Faster_Reload_1", "upgrades/Health_Regen_2"]
+after = ["event/respect-9"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Pistol_3", "upgrades/Upgrade_Ammo_Pool_SMG_3", "upgrades/Damage_Vehicle_2", "upgrades/Notoriety_Mstar_3"]
+after = ["event/respect-10"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Explo_2", "upgrades/DBNO_Extra_Time_1", "upgrades/Wipe_Notoriety_Homie_Gang"]
+after = ["event/respect-11"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Grenades_3", "upgrades/Upgrade_Ammo_Pool_Shotgun_3", "upgrades/Damage_Explosive_1", "upgrades/Notoriety_Deckers_2"]
+after = ["event/respect-12"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Special_2", "upgrades/Muscles_2", "upgrades/Faster_Homey_Revive_2"]
+after = ["event/respect-13"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Rifle_3", "upgrades/Player_Health_2", "upgrades/Notoriety_Luchadores_1", "upgrades/Cash_for_Respect_2"]
+after = ["event/respect-14"]
+
+[[available]]
+items = ["upgrades/Notoriety_Cops_1", "upgrades/Sprint_3"]
+after = ["event/respect-15"]
+
+[[available]]
+items = ["upgrades/Damage_Fire_2", "upgrades/HomieSlot3", "upgrades/Special_Homie_Health_2", "upgrades/Notoriety_Deckers_3"]
+after = ["event/respect-16"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Explo_3", "upgrades/Damage_Bullet_3", "upgrades/Homie_Health_1", "upgrades/Gang_Weapons_Shotgun"]
+after = ["event/respect-17"]
+
+[[available]]
+items = ["upgrades/Damage_Vehicle_3", "upgrades/Faster_Reload_2", "upgrades/Health_Regen_3", "upgrades/Notoriety_Luchadores_2"]
+after = ["event/respect-18"]
+
+[[available]]
+items = ["upgrades/Upgrade_Ammo_Pool_Special_3", "upgrades/Damage_Fall_1", "upgrades/DBNO_Extra_Time_2"]
+after = ["event/respect-19"]
+
+[[available]]
+items = ["upgrades/Collectible_Finder", "upgrades/Wipe_Notoriety_Homie_Police"]
+after = ["event/respect-20"]
+
+[[available]]
+items = ["upgrades/Damage_Explosive_2", "upgrades/Dual_Wield_SMGs", "upgrades/Faster_Homey_Revive_3"]
+after = ["event/respect-21"]
+
+[[available]]
+items = ["upgrades/Muscles_3", "upgrades/Notoriety_Luchadores_3"]
+after = ["event/respect-22"]
+
+[[available]]
+items = ["upgrades/Cash_for_Respect_3"]
+after = ["event/respect-23"]
+
+[[available]]
+items = ["upgrades/Player_Health_3", "upgrades/Homie_Heli"]
+after = ["event/respect-24"]
+
+[[available]]
+items = ["upgrades/Special_Homie_Health_3", "upgrades/Notoriety_Cops_2"]
+after = ["event/respect-25"]
+
+[[available]]
+items = ["upgrades/Homie_Tank", "upgrades/AllCarsHaveNitrous"]
+after = ["event/respect-26"]
+
+[[available]]
+items = ["upgrades/Damage_Fire_3", "upgrades/Faster_Reload_3"]
+after = ["event/respect-27"]
+
+[[available]]
+items = ["upgrades/Auto_Complete_City_Takeover_District_2", "upgrades/Homie_Health_2"]
+after = ["event/respect-28"]
+
+[[available]]
+items = ["upgrades/Health_Regen_4", "upgrades/Sprint_4"]
+after = ["event/respect-29"]
+
+[[available]]
+items = ["upgrades/Damage_Fall_2", "upgrades/Damage_Explosive_No_Ragdoll"]
+after = ["event/respect-31"]
+
+[[available]]
+items = ["upgrades/DBNO_Extra_Time_3"]
+after = ["event/respect-32"]
+
+[[available]]
+items = ["upgrades/Damage_Explosive_3"]
+after = ["event/respect-33"]
+
+[[available]]
+items = ["upgrades/Notoriety_Cops_3"]
+after = ["event/respect-35"]
+
+[[available]]
+items = ["upgrades/Player_Health_4"]
+after = ["event/respect-36"]
+
+[[available]]
+items = ["upgrades/Gang_Weapons_Rifle"]
+after = ["event/respect-37"]
+
+[[available]]
+items = ["upgrades/Unlimited_Sprint"]
+after = ["event/respect-38"]
+
+[[available]]
+items = ["upgrades/Homie_VTOL"]
+after = ["event/respect-39"]
+
+[[available]]
+items = ["upgrades/Damage_Fall_3"]
+after = ["event/respect-40"]
+
+[[available]]
+items = ["upgrades/Homie_Health_3"]
+after = ["event/respect-41"]
+
+[[available]]
+items = ["upgrades/No_Reloads_Pistol"]
+after = ["event/respect-42"]
+
+[[available]]
+items = ["upgrades/No_Reloads_SMG"]
+after = ["event/respect-43"]
+
+[[available]]
+items = ["upgrades/No_Reloads_Shotgun"]
+after = ["event/respect-44"]
+
+[[available]]
+items = ["upgrades/No_Reloads_Rifle"]
+after = ["event/respect-45"]
+
+[[available]]
+items = ["upgrades/Damage_Fire_4"]
+after = ["event/respect-46"]
+
+[[available]]
+items = ["upgrades/Damage_Explosive_4"]
+after = ["event/respect-47"]
+
+[[available]]
+items = ["upgrades/Damage_Bullet_4"]
+after = ["event/respect-48"]
+
+[[available]]
+items = ["upgrades/Damage_Fall_4"]
+after = ["event/respect-49"]
+
+[[available]]
+items = ["upgrades/Unlimited_Ammo_Explosives", "upgrades/Unlimited_Ammo_Grenades", "upgrades/Unlimited_Ammo_Pistol", "upgrades/Unlimited_Ammo_Rifle", "upgrades/Unlimited_Ammo_Shotgun", "upgrades/Unlimited_Ammo_SMG", "upgrades/Unlimited_Ammo_Special", "upgrades/Damage_Vehicle_4"]
+after = ["event/respect-50"]

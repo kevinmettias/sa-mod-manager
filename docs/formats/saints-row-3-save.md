@@ -58,18 +58,117 @@ the package does not claim its fields.
   four bytes padding. *Observed.*
 - `11156` (`0x2b94`): `60` activity records × 12 bytes — `u32` name hash,
   `u32` completed, `u8` single-player completed, `u8` co-op completed, two
-  filler bytes. *Source: Corrodias Sr3SaveFile constants; observed.*
+  filler bytes. *Source: Corrodias Sr3SaveFile constants; observed.* 56 of them
+  are activities; see [Names of the records](#names-of-the-records).
 - `11928`: activity discovery bitfield (8 bytes). *Source: Corrodias.*
 - `12856`: 32 gang-operation discovery handles × 8 bytes. *Source: Corrodias.*
 - `14320`: 128 mission records × 16 bytes — `u64` handle, `u64` status
   bitfield. *Source: Corrodias.*
 - `17204`: 28 homie records × 8 bytes — `u32` name hash, `u32` status
   (`1` = gained in observed saves). `91796`: 16 DLC homie records of the same
-  shape. *Source: Corrodias; observed.*
+  shape. *Source: Corrodias; observed.* The first 24 are used. No name in the
+  tables has a hash found in the DLC block, so it does not start or repeat as
+  that source says, and nothing is read from it.
+- `0x2ea0`: hitman lists, `0x2f14`: vehicle thefts, `0x2f50`: challenges,
+  `0x3098`: survival, `0x3340`: statistics, `0x4428`: upgrades. All are below.
 - `19056`: player money in cents (`2478549` = `$24,785.49` observed).
   *Source: Corrodias Sr3SaveFile `OFFSET_FOR_MONEY`; observed.*
 - `0x900..0x2b54`: avatar appearance and customization blob (8788 bytes).
   *Source: Corrodias.*
+
+## Names of the records
+
+A record is told by the hash of its name in the tables of the game: CRC-32 of the
+name in lower case, initial value `0`, no final xor, as in Saints Row 2. The tables
+are in `misc_tables.vpp_pc`; both editions name the same records and ask for the same
+numbers, but for `HomieSlot1`, which is free in the original. *Confidence: every record
+below was read in two progressed saves of the Remastered (97 and 98 %) and a new game.
+A save of the original has not been read.*
+
+- **Activities.** `_A_<kind>_<district>_<number>`: ten kinds, 56 names. The other four
+  records are `Angel's Casino`, `Zombie Area`, `daedelus_area` and `steel_mill_area`.
+  They are areas of missions and stay `0` at 98 %.
+- **Homies.** 24 names of `homies.xtbl`. `taxi` and `emergency` stay `0`. `mayor_tate`,
+  `swat_team` and the mayor's favor are one end of the mission "Zombie Attack", and
+  `zombie_horde` the other, so no save has both. `angel` and `angel-masked` are the
+  same person.
+
+## Assassinations
+
+`0x2ea0`: `u32` `7`, the number of lists. From `0x2ea4`, seven records of 16 bytes:
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `0x0` | `u32` | targets of the list: 7, 7, 7, 4, 4, 4, 3 |
+| `0x4` | `u32` | how many are dead |
+| `0x8` | `u8[8]` | one for each target, in the order of `sr3_city_hitman.xtbl`: `7` dead, `4` can be met, `0` and `2` wait for the list |
+
+*Confidence: verified: the count agrees with the sevens in all lists of both saves.*
+
+## Vehicle thefts
+
+`0x2f14`: five records of 12 bytes: `u32` hash of the shop (`chop01` to `chop05`), `u32`
+vehicles delivered, `u32` bits. Bits 0 to 5 are the vehicles in the order of
+`sr3_city_chop_shop.xtbl`, and bit 8 is set once the list is open. *Confidence: verified:
+the count agrees with the bits in both saves.*
+
+## Challenges
+
+`0x2f50`: 41 records of 8 bytes: `f32` how much was done, `u32` status, `1` open and `3`
+done. The game stops counting at the goal. Records 0 to 25 and 36 to 40 are in the order
+of `sr3_city_challenges.xtbl`. Records 26 to 35 are in the order in which the program
+registers them: near misses, bail-out damage, money for vehicle mods, human shields,
+two wheels, multi-kills, base jumps, kills without a weapon, STAG commandos, stoppies.
+*Confidence: verified: in both saves a record is done exactly when its number is at the
+goal of its name, for all 41.*
+
+`0x3098`: 26 records of 16 bytes for survival: `u64` handle, `u32` value, `u32` state whose
+low byte is `2` when it is done. No table has the handles, so the records have no names;
+challenge 39 counts them. The same holds for the 32 gang operations at `12856` and
+challenge 38.
+
+## Statistics
+
+`0x3340`: 149 records of 8 bytes: the value, `u32` or `f32`, and a `u32` that is `0`, or the
+number of the statistic for a share of hits. The order is that of the list of names in the
+program, without those that the game computes from something else. The package reads four:
+
+| Offset | Statistic | How it was checked |
+|---|---|---|
+| `0x3360` | compliments paid | the same number as challenge 36 |
+| `0x3380` | gang members taunted | the same number as challenge 16; with civilians and police it is the sum of all taunts |
+| `0x34f0` | gang members killed | three below the sum of the three gangs behind it, in both saves |
+| `0x3568` | brutes killed | between people run over and mascots; 55 with challenge 0 done at 30 |
+
+Other places that challenges confirm: `0x3488` hijacked vehicles, `0x34c0` boats destroyed,
+`0x35f0` distance of big air, `0x37c0` distance through the windshield.
+
+Seven statistics of that list are not in the save: time played as a man and as a woman,
+money gambled, testicular assaults, taunts and compliments together, "Dukes" hijacks and
+customized cars. The values at `0x3590` and `0x3598` stand where kills with the bat and hits
+with the jar would fit, which is not proven.
+
+## Upgrades
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `0x4428` | `u32[283]` | hash of the name in `unlockables.xtbl` |
+| `0x49a0` | 283 bits, room for 352 | bought or given, lowest bit first, in the order of the names |
+| `0x49cc` | 283 bits, room for 352 | on sale or given |
+
+The order of the names is not that of the table of the original, so a bit is found through
+the name at its place. 124 upgrades have a price. For 118 of them `respect_levels.xtbl` has
+the level from which they are sold; the other six are never on sale. *Confidence: verified:
+at respect level 50 all 118 are on sale and none of the six, at level 48 all but the nine of
+levels 49 and 50, and each upgrade that was bought is on sale.*
+
+## What the save does not tell
+
+- Which missions its 128 records are: they have handles and no names.
+- How many aerial stunts and jumps there are. The save counts those that were done, and no
+  table has the total.
+- Which stores, strongholds and hoods of a district are still to be taken. That has not been
+  found, and is not proven to be missing.
 
 ## Checksum
 

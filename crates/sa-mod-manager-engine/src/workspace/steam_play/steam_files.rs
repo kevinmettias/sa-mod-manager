@@ -2,7 +2,7 @@
 //! and which app the game in a folder is.
 
 use sa_mod_manager_steam::app::{SteamPlaces, read_app};
-use crate::prelude::{AppError, Path, PathBuf};
+use crate::prelude::{AppError, Path, PathBuf, discover_installs};
 use crate::workspace::instances::load_instances;
 use crate::workspace::steam::{collect_steam_library_roots, collect_steam_status, steam_client_roots};
 use crate::workspace::steam_intercept::active_steam_account;
@@ -60,6 +60,14 @@ impl SteamFiles
     {
         return read_app(app_id, &self.places());
     }
+
+    /// Where the game lies that Steam installed as this app. That can be a
+    /// folder in the one that Steam made for it.
+    pub(super) fn folder_of_game(&self, app_id: &str) -> Option<PathBuf>
+    {
+        let installed = self.read(app_id).install?.folder;
+        return discover_installs(&[installed]).into_iter().next().map(|game| return PathBuf::from(game.root));
+    }
 }
 
 /// The number of the app that is installed in a folder, and the library it lies
@@ -70,9 +78,11 @@ pub fn app_of_folder(game_root: &Path) -> Option<(String, PathBuf)>
     return status.app_id.zip(status.library.map(PathBuf::from));
 }
 
-/// The folder of a registered game that is the app of this number.
+/// The folder of the game that is the app of this number: a registered one, or
+/// else the one that Steam installed.
 pub fn folder_of_app(app_id: &str) -> Option<PathBuf>
 {
     let roots = load_instances().into_iter().map(|instance| return PathBuf::from(instance.root));
-    return roots.filter(|root| return root.is_dir()).find(|root| return app_of_folder(root).is_some_and(|(known, _)| return known == app_id));
+    let registered = roots.filter(|root| return root.is_dir()).find(|root| return app_of_folder(root).is_some_and(|(known, _)| return known == app_id));
+    return registered.or_else(|| return SteamFiles::find(None).ok()?.folder_of_game(app_id));
 }

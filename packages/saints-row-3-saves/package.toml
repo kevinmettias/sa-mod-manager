@@ -1,6 +1,6 @@
 id = "saints-row-3-saves"
 version = "0.1.0"
-contract = "1.0"
+contract = "1.1"
 adapter = "saints-row-3-saves"
-capabilities = ["saves", "codecs", "save-layout", "progress", "world-map"]
+capabilities = ["saves", "codecs", "save-layout", "progress", "story", "prices", "achievements", "world-map"]
 depends = []

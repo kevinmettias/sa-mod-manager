@@ -290,17 +290,28 @@ pub(crate) fn check_achievements(achievements: &str, checklist: &str) -> Result<
 }
 
 /// What a package says about the achievements of its game, without a save;
-/// nothing when there is no such package, or it says nothing about them.
+/// nothing when there is no such package, or it says nothing about them. Editions
+/// of a game that share their saves have the checklist in a package of its own, so
+/// the packages it depends on are asked after it.
 pub fn load_achievement_ties(package_id: &str, install_root: &Path) -> Result<Option<AchievementTies>, AppError>
 {
     let packages = platform_packages()
         .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
-    let Some(record) = packages.records().iter().find(|record| return record.id == package_id) else
+    let named = |id: &str| return packages.records().iter().find(|record| return record.id == id);
+    let Some(own) = named(package_id) else
     {
         return Ok(None);
     };
-    let progress = read_progress(record, &packages.codecs_of(&record.id), install_root)?;
-    return Ok(progress.and_then(|progress| return progress.achievements));
+    let shared = own.dependency_ids();
+    for record in std::iter::once(own).chain(shared.iter().filter_map(|id| return named(id)))
+    {
+        let progress = read_progress(record, &packages.codecs_of(&record.id), install_root)?;
+        if let Some(ties) = progress.and_then(|progress| return progress.achievements)
+        {
+            return Ok(Some(ties));
+        }
+    }
+    return Ok(None);
 }
 
 /// The checklist of the package that an interpreted save was read with, as it

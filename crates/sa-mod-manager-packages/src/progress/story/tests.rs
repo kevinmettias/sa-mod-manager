@@ -519,11 +519,13 @@ fn a_story_that_waits_names_the_mission_that_opens_next()
 }
 
 /// Do everything a save offers, all that is no mission first and then one
-/// mission after another, until it offers nothing. Returns what is left.
+/// mission after another. When it offers nothing, the next event happens: a
+/// level is reached by playing and is no item. Returns what is left after that.
 fn left_after_playing(progress: &ProgressLayout, story: &Story) -> Vec<String>
 {
     let missions: std::collections::BTreeSet<&String> = story.parts.iter().flat_map(|part| return &part.items).collect();
-    let events = story.events.iter().map(|event| return (event.key.clone(), Some(false))).collect();
+    let mut events: EventStates = story.events.iter().map(|event| return (event.key.clone(), Some(false))).collect();
+    let mut to_happen = story.events.iter().map(|event| return event.key.clone());
     let mut done = std::collections::BTreeSet::new();
     loop
     {
@@ -545,7 +547,13 @@ fn left_after_playing(progress: &ProgressLayout, story: &Story) -> Vec<String>
         let (next, beside): (Vec<String>, Vec<String>) = open.into_iter().partition(|key| return missions.contains(key));
         if beside.is_empty() && next.is_empty()
         {
-            return standing.items().map(|(key, item)| return format!("{key}: {:?}", item.availability)).collect();
+            let left: Vec<String> = standing.items().map(|(key, item)| return format!("{key}: {:?}", item.availability)).collect();
+            match to_happen.next().filter(|_| return !left.is_empty())
+            {
+                Some(event) => events.insert(event, Some(true)),
+                None => return left,
+            };
+            continue;
         }
         done.extend(if beside.is_empty() { next.into_iter().take(1).collect() } else { beside });
     }

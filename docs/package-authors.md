@@ -145,7 +145,7 @@ do without:
 
 | Contract | Added |
 |---|---|
-| `1.1` | `run_in_window` in the `[game]` table of [`game.toml`](#gametoml) |
+| `1.1` | `run_in_window` in the `[game]` table of [`game.toml`](#gametoml); `packed` of an `[[format.array]]` in `save-layout.toml` |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -1610,6 +1610,7 @@ A value with `confidence = "inferred"` is never edited, whatever `edit` says, an
 | `count` | see below | **required** | |
 | `element` | table | **required** | `{ type = "u8" }` for single values, or `{ fields = [ … ] }` for records. In a record `at` is a number, counted from the start of the element. |
 | `stride` | number | the size of the element | From one element to the next. **Required** when the element has no fixed size. |
+| `packed` | true/false | false | For an element of `type = "bits"`: one element follows the other bit by bit, from the lowest bit of the first byte on, as games keep a flag for each entry of a list. `bit_count` is 1 if left out, or 2 or 4; `stride`, `length` and `bit_offset` have no place beside it. |
 
 `count` is one of these:
 
@@ -2191,7 +2192,8 @@ Capability `achievements`. What of the checklist, and of the save beside it, the
 for. It needs a `progress.toml`. With it `steam achievements` and the window say how far the save is with one that
 is still locked, "12 of 50 stunt jumps", and name what is left where the save says which. One that no save can
 tell says why. The number of the app does not stand here: it is read from the folder the game is installed in, so
-two editions of a game with the same achievements share the file.
+two editions of a game with the same achievements share the file. Editions that share their saves
+can keep it, with the checklist, in a package that the package of each edition depends on.
 
 Every achievement stands in the file once, in an `[[achievement]]` or among the `ids` of an `[[untied]]`. An
 unknown field is an error in this file, and so is an item that the checklist does not have. A game with several

@@ -274,6 +274,16 @@ pub struct PackageRecord
 
 impl PackageRecord
 {
+    /// The packages it depends on, in the order in which it names them.
+    pub(crate) fn dependency_ids(&self) -> Vec<String>
+    {
+        return match &self.outcome
+        {
+            PackageOutcome::Loaded(package) => dependency_ids(&package.depends),
+            PackageOutcome::Rejected { .. } | PackageOutcome::Skew { .. } => Vec::new(),
+        };
+    }
+
     /// What is wrong with a file of the package that is read after it is loaded. Such a file is
     /// read whole or not at all: leaving out a condition of a checklist or of an edit would make
     /// it say something else.

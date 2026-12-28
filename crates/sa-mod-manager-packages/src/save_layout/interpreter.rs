@@ -10,6 +10,7 @@ use super::context::{LayoutContext, format_error};
 use super::decode::{
     DecodedScalar, ValueAttributes, attributes_from_element, attributes_from_field, decode_scalar,
 };
+use super::packed_bits::PackedBits;
 use super::schema::{ArraySchema, CountSchema, FieldSchema, FormatSchema, LocationSchema};
 
 struct Interpretation
@@ -145,11 +146,12 @@ fn interpret_array(
     let context = format!("array `{}`", array.path);
     let base = layout.resolve(&array.at, &context, Some(&output.integers))?;
     let count = resolve_count(layout, array, base, &output.integers)?;
-    let (stride, struct_fields) = element_layout(layout, array)?;
+    let packed = PackedBits::of(array);
+    let (stride, struct_fields) = if packed.is_some() { (0, None) } else { element_layout(layout, array)? };
     if count > 0
     {
-        let total = count
-            .checked_mul(stride)
+        let span = packed.map_or_else(|| return count.checked_mul(stride), |packed| return packed.bytes_for(count));
+        let total = span
             .and_then(|span| base.checked_add(span))
             .ok_or_else(|| format_error(&layout.format.id, &format!("{context}: array extent overflows")))?;
         if total > layout.logical_len
@@ -157,8 +159,8 @@ fn interpret_array(
             return Err(format_error(
                 &layout.format.id,
                 &format!(
-                    "{context}: {count} element(s) of {stride} byte(s) at {:#x} run past the {:#x}-byte save",
-                    base, layout.logical_len
+                    "{context}: {count} element(s) at {base:#x}, up to {total:#x}, run past the {:#x}-byte save",
+                    layout.logical_len
                 ),
             ));
         }
@@ -175,6 +177,7 @@ fn interpret_array(
         base,
         count,
         stride,
+        packed,
     };
     if let Some(struct_fields) = struct_fields
     {
@@ -198,10 +201,20 @@ struct ArrayResolved<'a>
     base: usize,
     count: usize,
     stride: usize,
+    packed: Option<PackedBits>,
 }
 
 impl ArrayResolved<'_>
 {
+    /// Where an element of a packed array lies: its byte, and its lowest bit there.
+    fn packed_place(&self, packed: PackedBits, index: usize, context: &str) -> Result<(usize, u8), AppError>
+    {
+        return packed
+            .place(index)
+            .and_then(|(byte, bit)| return Some((self.base.checked_add(byte)?, bit)))
+            .ok_or_else(|| format_error(&self.layout.format.id, &format!("{context}: element offset overflows")));
+    }
+
     fn element_offset(&self, index: usize, context: &str) -> Result<usize, AppError>
     {
         return index
@@ -250,9 +263,16 @@ impl ArrayResolved<'_>
         let context = format!("array `{}`", self.array.path);
         for index in 0..self.count
         {
-            let offset = self.element_offset(index, &context)?;
             let path = format!("{}[{index}]", self.array.path);
-            let decoded = decode_scalar(self.layout, &path, offset, attributes)?;
+            let decoded = if let Some(packed) = self.packed
+            {
+                let (offset, bit) = self.packed_place(packed, index, &context)?;
+                decode_scalar(self.layout, &path, offset, &attributes.at_bits(bit, packed.each()))?
+            }
+            else
+            {
+                decode_scalar(self.layout, &path, self.element_offset(index, &context)?, attributes)?
+            };
             output.record(path, decoded);
         }
         return Ok(());
