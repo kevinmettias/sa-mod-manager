@@ -719,6 +719,23 @@ fn facts_are_told_apart_and_a_risk_only_while_it_lasts()
 }
 
 #[test]
+fn an_item_waits_for_the_mission_right_before_it_and_not_for_what_that_one_asks_for()
+{
+    let told = |after: &str, done: &[&str]| {
+        let story = STORY.replace("after = [\"missions/third\", { of = [\"tags/*\"], done = 2 }]", after);
+        let standing = standing_of(&story, done, Some(false));
+        let last = standing.of("missions", "last").expect("not done");
+        let names = last.when_rows().first().map(|row| return row.names.join(", "));
+        return (last.hint().expect("it waits"), names.expect("it says for what"));
+    };
+    let right_before = ("after “The Bridge”".to_string(), "The Bridge".to_string());
+    assert_eq!(told("after = [\"missions/first\", \"missions/bridge\"]", &[]), right_before);
+    assert_eq!(told("after = [\"missions/bridge\", \"missions/second\"]", &["missions/first"]), right_before);
+    let apart = told("after = [\"dates/ann\", \"missions/bridge\"]", &["missions/first"]);
+    assert_eq!(apart, ("after “The Bridge” and 1 more".to_string(), "The Bridge, Ann".to_string()), "neither asks for the other");
+}
+
+#[test]
 fn it_is_known_who_gives_an_item_even_when_it_is_done()
 {
     let standing = standing_of(&told_story(), &["missions/first"], Some(false));

@@ -571,15 +571,23 @@ impl<'a> StoryReading<'a>
         };
     }
 
-    /// The names of what still has to be done before a window opens.
+    /// The names of what still has to be done before a window opens, first what is
+    /// the furthest away. What another need asks for anyway is left out: the one
+    /// mission right before says it all.
     fn missing_in_words(&self, window: &'a Window) -> Vec<String>
     {
-        let mut after: Vec<String> = window
+        let unmet: Vec<(&'a Need, Way<'a>)> = window
             .after
             .iter()
             .filter(|need| return self.is_met(need) != Some(true))
-            .flat_map(|need| return self.need_in_words(need))
+            .map(|need| return (need, self.way_to_need(need).unwrap_or_default()))
             .collect();
+        let is_asked_for = |need: &'a Need, way: &Way<'a>| {
+            return unmet.iter().any(|(_, other)| return other.length() > way.length() && self.is_on_the_way(need, other));
+        };
+        let mut told: Vec<&(&'a Need, Way<'a>)> = unmet.iter().filter(|(need, way)| return !is_asked_for(need, way)).collect();
+        told.sort_by_key(|(_, way)| return std::cmp::Reverse(way.length()));
+        let mut after: Vec<String> = told.into_iter().flat_map(|(need, _)| return self.need_in_words(need)).collect();
         if !window.after_any.iter().any(|need| return self.is_met(need) == Some(true))
         {
             let any: Vec<String> =
@@ -590,6 +598,13 @@ impl<'a> StoryReading<'a>
             }
         }
         return after;
+    }
+
+    /// Whether nobody can go this way without doing all that the need asks for.
+    fn is_on_the_way(&self, need: &'a Need, way: &Way<'a>) -> bool
+    {
+        let tally = self.tally(need);
+        return tally.left_counted == 0 && !tally.left.is_empty() && tally.left.iter().all(|key| return way.musts.contains(key));
     }
 
     /// Why a window can no longer open: the first need that cannot be met.
