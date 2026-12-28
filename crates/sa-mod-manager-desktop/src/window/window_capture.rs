@@ -148,6 +148,12 @@ fn apply_view(
             ui.completion.search = value.to_string();
             ui.content.search = value.to_string();
         }
+        // What the Play page tells once somebody asked for its two checks.
+        "checks" if value == "true" =>
+        {
+            ui.check_preflight();
+            ui.preview_run_plan();
+        }
         // The files of the Content page below their mods, those that several
         // mods bring, and those of one kind.
         "by-mod" => ui.content.order = if value == "true" { FileOrder::Mods } else { FileOrder::Folders },
@@ -505,6 +511,7 @@ impl ManagerWindow
         }
         let is_busy = self.task.is_some()
             || self.health_check.is_running()
+            || self.crash_watch.is_running()
             || (self.tab == UiTab::Import && self.import.is_working())
             || self.content.scan.is_running()
             || self.save_titles.is_loading()

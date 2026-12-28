@@ -1,60 +1,62 @@
 //! Previewing a run plan, creating and checking the baseline, and the profile preflight.
 
 use super::super::super::window::ManagerWindow;
-use super::{RunPlan, human_bytes, BaselineDiff, PreflightOutcome, collect_run_plan, acquire_run_lock, create_baseline, diff_baseline, preflight_profile, ForceMode};
+use super::{BaselineDiff, collect_run_plan, acquire_run_lock, create_baseline, diff_baseline, preflight_profile, ForceMode};
 
 pub(in crate::actions) const PATH_LIST_LIMIT: usize = 10;
 
-impl ManagerWindow
+/// Whether a letter next to an id makes it a part of a longer one.
+fn goes_on(letter: Option<char>) -> bool
 {
+    return letter.is_some_and(|letter| return letter.is_alphanumeric() || letter == '_' || letter == '-');
+}
 
-    /// Summarize the files a run would copy and what it would overwrite.
-    pub(in crate::actions) fn show_run_plan(&mut self, plan: &RunPlan)
+/// What a check told, with the title of each mod for its id. A command keeps the id: it
+/// stands between backticks.
+fn with_titles(told: &str, names: &[[String; 2]]) -> String
+{
+    let parts = told.split('`').enumerate().map(|(index, part)| {
+        let mut words = part.to_string();
+        if index % 2 == 1
+        {
+            return words;
+        }
+        for [id, title] in names
+        {
+            let found: Vec<usize> = words.match_indices(id.as_str()).map(|(at, _)| return at).collect();
+            for at in found.into_iter().rev()
+            {
+                let Some((before, rest)) = words.split_at_checked(at) else
+                {
+                    continue;
+                };
+                let Some(after) = rest.strip_prefix(id.as_str()) else
+                {
+                    continue;
+                };
+                if !goes_on(before.chars().next_back()) && !goes_on(after.chars().next())
+                {
+                    words = format!("{before}{title}{after}");
+                }
+            }
+        }
+        return words;
+    });
+    return parts.collect::<Vec<String>>().join("`");
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_check_names_the_mods_by_their_titles_but_keeps_the_commands()
     {
-        let mut text = format!(
-            "{} file(s), {} across {} root(s)",
-            plan.files.total,
-            human_bytes(plan.total_bytes),
-            plan.roots.len()
-        );
-        if !plan.overwrites.is_empty()
-        {
-            text.push_str(&format!(
-                "\n{} destination(s) are overwritten by later load order",
-                plan.overwrites.len()
-            ));
-        }
-        if !plan.missing_sources.is_empty()
-        {
-            text.push_str(&format!(
-                "\n{} missing source(s)",
-                plan.missing_sources.len()
-            ));
-        }
-        if plan.files.skipped > 0 || plan.files.suppressed > 0
-        {
-            text.push_str(&format!(
-                "\nnot copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
-                plan.files.skipped, plan.files.suppressed
-            ));
-        }
-        if plan.files.already_present > 0
-        {
-            text.push_str(&format!(
-                "\nalready in place: {} file(s) from adopted identity root(s)",
-                plan.files.already_present
-            ));
-        }
-        if !plan.option_choices.is_empty()
-        {
-            text.push_str(&format!(
-                "\n{} mod(s) offer option groups; their content is included only when chosen at import",
-                plan.option_choices.len()
-            ));
-        }
-        self.last_error = None;
-        self.summaries.run_plan = Some(text);
-
+        let names = [["birds-v1.2".to_string(), "Birds".to_string()], ["birds".to_string(), "Old Birds".to_string()]];
+        let told = with_titles("birds-v1.2 needs birds; `mod info birds` tells more of birds-too", &names);
+        assert_eq!(told, "Birds needs Old Birds; `mod info birds` tells more of birds-too");
+        assert_eq!(with_titles("nothing to name", &names), "nothing to name");
     }
 }
 
@@ -87,55 +89,17 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
-    /// Summarize a profile preflight for the health panel.
-    pub(in crate::actions) fn show_preflight(&mut self, profile: &str, outcome: &PreflightOutcome)
-    {
-        let blocked = outcome.is_blocked();
-        let mut text = if outcome.blockers.is_empty()
-        {
-            if outcome.warnings.is_empty()
-            {
-                format!("preflight clear for `{profile}`")
-            }
-            else
-            {
-                format!(
-                    "preflight clear for `{profile}` ({} warning(s))",
-                    outcome.warnings.len()
-                )
-            }
-        }
-        else
-        {
-            format!("{} blocker(s) for `{profile}`", outcome.blockers.len())
-        };
-        for blocker in &outcome.blockers
-        {
-            text.push_str("\n- ");
-            text.push_str(blocker);
-        }
-        for warning in &outcome.warnings
-        {
-            text.push_str("\nwarning: ");
-            text.push_str(warning);
-        }
-        self.last_error = None;
-        self.preflight_blocked = blocked;
-        self.summaries.preflight = Some(text);
-
-    }
-}
-
-impl ManagerWindow
-{
-
     pub(crate) fn preview_run_plan(&mut self)
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         match collect_run_plan(&game_root, &profile)
         {
-            Ok(plan)=> self.show_run_plan(&plan),
+            Ok(plan) =>
+            {
+                self.last_error = None;
+                self.summaries.run_plan = Some(plan);
+            }
             Err(err) => self.record_error(err),
         }
     }
@@ -190,10 +154,20 @@ impl ManagerWindow
         let profile = self.selected_profile.clone();
         match preflight_profile(&game_root, &profile, ForceMode::Unforced)
         {
-            Ok(outcome)=> self.show_preflight(&profile, &outcome),
+            Ok(mut outcome) =>
+            {
+                self.last_error = None;
+                let mut names: Vec<[String; 2]> = self.state.mods.iter().map(|item| return [item.config.id.clone(), self.title_of_mod(&item.config.id)]).collect();
+                // The longest first: an id can be the start of another one.
+                names.sort_by_key(|[id, _]| return std::cmp::Reverse(id.len()));
+                for told in outcome.blockers.iter_mut().chain(&mut outcome.warnings)
+                {
+                    *told = with_titles(told, &names);
+                }
+                self.summaries.preflight = Some(outcome);
+            }
             Err(err) => {
                 self.summaries.preflight = None;
-                self.preflight_blocked = false;
                 self.record_error(err);
             }
         }

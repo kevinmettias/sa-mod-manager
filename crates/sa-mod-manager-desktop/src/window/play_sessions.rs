@@ -99,7 +99,16 @@ impl ManagerWindow
     /// Every time the game was played, the oldest first: the runs of the manager, and
     /// what only Steam's record has. A game whose files stay in place has no runs, and
     /// one that was started by hand has none either. Its profile is empty then.
+    /// A run that ended with a crash says so, whatever its program told.
     pub(crate) fn every_run(&self) -> Vec<PlayedRun>
+    {
+        let mut runs = self.runs_on_record();
+        super::crash_watch::tell_crashes(&mut runs, &self.crash_watch.shown());
+        return runs;
+    }
+
+    /// The same as the manager and Steam wrote them down.
+    pub(super) fn runs_on_record(&self) -> Vec<PlayedRun>
     {
         let mut runs = self.runs_until_now();
         let plays = self.steam.shown.iter().flat_map(|game| return game.history.plays());

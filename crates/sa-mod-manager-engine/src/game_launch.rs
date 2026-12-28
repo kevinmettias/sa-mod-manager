@@ -9,6 +9,7 @@ mod launcher_exit;
 mod hang_capture;
 mod crash_dumps;
 mod crash_report;
+mod crash_history;
 mod focus_watch;
 mod play_signal;
 mod program_memory;
@@ -29,6 +30,7 @@ pub use self::crash_dumps::{
 };
 pub(crate) use self::crash_dumps::expand_environment;
 pub use self::crash_report::{CrashSummary, crash_in_words, report_crash_since};
+pub use self::crash_history::{CrashFiles, CrashedIn, RecordedCrash, recorded_crashes};
 pub use self::focus_watch::watch_game_focus;
 pub use self::program_memory::RunningGame;
 pub use self::front_window::{is_behind_front_window, is_install_minimized};

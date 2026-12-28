@@ -10,7 +10,8 @@ use super::telemetry_tab::run_chart::{run_chart, whole_time};
 use super::super::window::ManagerWindow;
 use super::{CowStatus, human_bytes, LAUNCH_ARGS_FIELD_WIDTH, BTreeSet, WIDE_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, list_profile_patches, COMPACT_FIELD_WIDTH, PresetDifference, PresetValueAt, ANALYSIS_NOTES_MAX_HEIGHT, DeploymentMode, vfs_provider_status};
 
-mod environment;
+mod before_play;
+mod isolated_copy;
 mod skipped_files;
 mod ignore_files;
 mod file_winners;
@@ -21,6 +22,7 @@ mod launch_options;
 mod vfs_launch;
 mod executables;
 mod overwrite_files;
+mod last_crash;
 
 /// How many rules there are, or what they are for while there is none.
 fn rules_in_words(count: usize, none: &str) -> String
@@ -41,6 +43,7 @@ impl ManagerWindow
         let top = ui.cursor().top();
         page_head(ui, "Play", "How the selected profile is launched, and which of its files take part", |_| {});
         self.next_step_card(ui, 0.0);
+        self.last_crash_card(ui);
         let has_loader = GameFacts::of(ui.ctx(), &self.inputs.game_root).loader.is_some();
         if !self.pending_runs.is_empty()
         {
@@ -49,8 +52,7 @@ impl ManagerWindow
         page_columns(ui, self, [
             PageColumn::new(1.0, |window, ui| {
                 window.run_panel_launch_options(ui);
-                window.run_panel_checks(ui, has_loader);
-                window.what_is_in_the_folder(ui);
+                window.before_play(ui, has_loader);
             }),
             PageColumn::new(1.0, |window, ui| {
                 card_group(ui, "Files and settings of this profile", |ui| {
@@ -65,10 +67,19 @@ impl ManagerWindow
                     window.run_panel_preset_remix(ui);
                 });
                 card_group(ui, "Other ways to play", |ui| {
-                    window.run_panel_environment_section(ui);
-                    window.run_panel_vfs(ui);
+                    // The way that is chosen has its state with the choice.
+                    let mode = window.deployment_mode();
+                    if mode != DeploymentMode::Environment
+                    {
+                        window.unused_copy(ui);
+                    }
+                    if mode != DeploymentMode::Vfs
+                    {
+                        window.run_panel_vfs(ui);
+                    }
                     window.executables_editor(ui);
                 });
+                window.what_is_in_the_folder(ui);
             }),
         ]);
         let root = self.game_root();

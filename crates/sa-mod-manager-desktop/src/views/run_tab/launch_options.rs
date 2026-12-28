@@ -24,7 +24,7 @@ fn mode_in_words(mode: DeploymentMode) -> [&'static str; 2]
             "The files of the mods are copied into the game folder for the run, and each one is written down so it can be taken out again.",
         ],
         DeploymentMode::Environment => {
-            ["Isolated", "Plays from a copy beside the game. It is built before the first launch, and the game folder is never written to."]
+            ["Isolated", "Plays from a copy of the game, beside it. The game folder itself is never written to."]
         }
         DeploymentMode::Vfs => {
             ["Virtual files", "The mods are laid over the game while it runs, and nothing is copied. Experimental."]
@@ -61,6 +61,13 @@ impl ManagerWindow
                 }
             });
             told(ui, mode_in_words(mode)[1]);
+            match mode
+            {
+                DeploymentMode::Native => {}
+                DeploymentMode::Environment => self.isolated_copy(ui),
+                DeploymentMode::Vfs => self.virtual_files(ui, false),
+            }
+            ui.add_space(4.0);
             option_line(ui, "Saves", |ui| self.launch_save_picker(ui));
             told(ui, "For the next launch. In the game folder, the saves are shared unless a save set is chosen.");
             switch_line(ui, &mut allow_cloud, "Allow a save folder that a cloud service keeps in step").on_hover_text(

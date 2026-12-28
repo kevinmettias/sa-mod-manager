@@ -16,6 +16,7 @@ use crate::theme::{self, colors};
 use crate::workspace::SessionProgress;
 use std::collections::BTreeMap;
 
+mod crash_places;
 mod mods_table;
 pub(super) mod run_chart;
 
@@ -90,6 +91,7 @@ impl ManagerWindow
         let events = self.events_with(&runs);
         let runs: Vec<PlayedRun> = runs.into_iter().map(|run| return self.with_name_of_profile(run)).collect();
         self::run_chart::run_chart(ui, "How long you played", 0.0, &runs, &brought);
+        self.crash_places_card(ui);
         ui.horizontal_wrapped(|ui| {
             search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);

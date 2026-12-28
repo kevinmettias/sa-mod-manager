@@ -15,6 +15,7 @@ mod completion_gate;
 mod compose;
 mod content_identity;
 mod cow;
+mod crash_history;
 mod credentials;
 mod deployment;
 mod declared_dependencies;
@@ -406,6 +407,7 @@ pub use save_session::{
     list_sessions, preflight_save_session, SessionPreflight, recover_save_sessions,
     record_session_game_exit, record_session_game_pid, run_managed_save_session,
 };
+pub use crash_history::{CrashHistory, KnownCrash, ModsChanged, SinceItRanWell, crash_history};
 pub use save_session::{CutOffPlay, SaveSession, cut_off_session, finish_cut_off_play, recover_abandoned_sessions, read_session, SaveSessionRecovery, session_in_play};
 pub use save_sets::{
     FolderHolder, SetSave, NewSaveSetSource, SaveRootSource, branch_save_set, CaptureOptions,
@@ -442,7 +444,7 @@ pub use separators::{Separator, read_separators, write_separators};
 pub use state::init_state;
 pub use state::ensure_state;
 pub use run_plan::{PlanDetail, collect_run_plan_with_identity};
-pub use run_plan::{RunPlan, collect_run_plan, collect_run_plan_including_runtime};
+pub use run_plan::{RunPlan, RunPlanRoot, collect_run_plan, collect_run_plan_including_runtime};
 pub(crate) use rules::priority_constraints;
 pub use provenance::{collect_provenance_report, render_provenance_markdown};
 pub use state_report::{collect_state_report, render_state_report_markdown};

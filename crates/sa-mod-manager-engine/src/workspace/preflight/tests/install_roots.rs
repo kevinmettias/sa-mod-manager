@@ -87,8 +87,8 @@ fn bootstrap_roots_point_at_the_plan_and_install_commands()
     let warning = report
         .warnings
         .iter()
-        .find(|warning| warning.contains("bootstrap root(s)"))
-        .fixture("bootstrap roots are warned about");
+        .find(|warning| warning.contains("brings loader files, which a run does not copy"))
+        .fixture("loader files are warned about");
     assert!(warning.contains("bootstrap-plan p"), "{warning}");
     assert!(warning.contains("bootstrap-install m"), "{warning}");
     fs::remove_dir_all(&root).fixture("remove fixture");

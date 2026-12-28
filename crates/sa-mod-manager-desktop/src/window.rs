@@ -25,6 +25,7 @@ mod saved_spots;
 mod known_saves;
 mod save_source;
 mod panel_load;
+pub(crate) mod crash_watch;
 mod health_check;
 mod completion_panel;
 mod area_part;
@@ -390,12 +391,11 @@ pub(super) struct ManagerWindow
     /// What the last health check of this game found. `None` until one has ended.
     pub(super) doctor: Option<DoctorReport>,
     pub(super) health_check: self::health_check::HealthCheck,
+    pub(super) crash_watch: self::crash_watch::CrashWatch,
     /// The finding that the Health page opens when it is drawn next, by its id.
     pub(super) asked_finding: Option<String>,
     /// Dependency id awaiting a second click before an explicit fetch.
     pub(super) pending_fetch: Option<String>,
-    /// Whether that result blocked the run (drives the summary's colour).
-    pub(super) preflight_blocked: bool,
     /// Last preset diff preview for the Play panel's remix form.
     pub(super) preset_diff: Option<PresetProfileDifference>,
     /// The profile's key=value configs, loaded on request by the remix form.

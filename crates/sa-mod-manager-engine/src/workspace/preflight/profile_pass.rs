@@ -238,12 +238,14 @@ pub fn preflight_profile_verified(
                 .iter()
                 .map(|payload| payload.tool.as_str())
                 .collect();
+            let steps = config.manual_payloads.len();
             outcome.warnings.push(format!(
-                "{} needs {} manual step(s) with {}{} (see `mod info {}`)",
+                "{} has {steps} {} to do by hand with {}{}. Its details show {}, and so does `mod info {}`",
                 config.id,
-                config.manual_payloads.len(),
+                if steps == 1 { "step" } else { "steps" },
                 tools.into_iter().collect::<Vec<_>>().join(", "),
                 manual_step_alternative_note(&config),
+                if steps == 1 { "it" } else { "them" },
                 config.id
             ));
         }
@@ -282,7 +284,7 @@ pub fn preflight_profile_verified(
         if bootstrap_roots > 0
         {
             outcome.warnings.push(format!(
-                "{} has {bootstrap_roots} bootstrap root(s); runs skip them. `bootstrap-plan {profile_name}` lists the files and `bootstrap-install {}` installs a provider reversibly",
+                "{} brings loader files, which a run does not copy ({bootstrap_roots} of its folders). They can be put into the game folder, and taken out again, on the Health page or with `bootstrap-install {}`; `bootstrap-plan {profile_name}` lists them",
                 config.id,
                 config.id
             ));

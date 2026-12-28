@@ -36,6 +36,7 @@ mod search_field;
 mod found_words;
 mod switch;
 mod compact_text;
+mod crash_words;
 mod profile_lifecycle;
 mod profile_compare;
 mod profile_launch_args;
@@ -102,6 +103,10 @@ impl ManagerWindow
         else
         {
             self.know_health(ui.ctx());
+        }
+        if matches!(self.tab, UiTab::Home | UiTab::Run | UiTab::Telemetry)
+        {
+            self.watch_crashes(ui.ctx());
         }
         self.watch_game(ui.ctx());
         self.watch_steam(ui.ctx());

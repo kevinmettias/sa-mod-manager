@@ -5,7 +5,7 @@ mod report;
 
 pub use sa_mod_manager_foundation::atomic::{copy_file_atomic, write_bytes_atomic, write_text_atomic};
 pub use sa_mod_manager_foundation::byte_sizes::human_bytes;
-pub use sa_mod_manager_foundation::datetime::{human_datetime, local_datetime, local_day};
+pub use sa_mod_manager_foundation::datetime::{human_datetime, local_datetime, local_day, unix_of_utc};
 pub use sa_mod_manager_foundation::escape::{command_word, escape_value, unix_now};
 pub use sa_mod_manager_foundation::escape::{json_escape, unescape_value};
 pub use files::{has_extension_equal_to, find_seven_zip, list_matching};

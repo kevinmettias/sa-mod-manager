@@ -58,8 +58,8 @@ fn manual_step_warning_names_alternatives_and_option_steps()
     let warning = report
         .warnings
         .iter()
-        .find(|warning| warning.contains("manual step(s)"))
-        .expect("manual steps are warned about");
+        .find(|warning| warning.contains("to do by hand with"))
+        .expect("steps to do by hand are warned about");
     assert!(warning.contains("alternative installers"), "{warning}");
     assert!(warning.contains("option-folder steps"), "{warning}");
     fs::remove_dir_all(&root).expect("remove fixture");

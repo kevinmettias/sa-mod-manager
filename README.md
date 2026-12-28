@@ -1020,6 +1020,19 @@ that is far longer than all others is drawn cut off, with its length over it.
 Over the bar of a run stands how much it brought on the checklist, as far as its saves
 are still there.
 
+Below the runs stand the crashes that Windows has in its Application log, some months
+back: a line for each place in a file where the game crashed, with a dot for each time. So
+a crash that comes back is told from one that was only once. A line names whose file it
+was (the game's, a mod's, a part of Windows, a driver, or another program that had put
+itself into the game) and leads to the report and the memory dump, where one was kept. A
+run that a crash ended is shown as such, also when a launcher had started the game and its
+exit code told nothing.
+
+After a crash the Play page says the same of the last run: where it was, whether it
+crashed there before, and which mods were switched on or off since the last run with this
+profile that went well. The mods of a run are noted when it is started from Steam through
+the manager.
+
 Telemetry is refreshed with the rest of the UI state. It does not send data anywhere
 or require a background service.
 

@@ -2,7 +2,7 @@
 
 use super::{Serialize, CowManifest, Path, AppError, read_manifest, profile_manifest_hash, has_environment_hold, environment_root};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct CowStatus
 {
     pub profile: String,

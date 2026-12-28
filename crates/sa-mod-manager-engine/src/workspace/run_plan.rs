@@ -46,7 +46,7 @@ impl RunPlanPlacement
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct RunPlan
 {
     pub profile: String,

@@ -11,7 +11,7 @@ impl ManagerWindow
 {
 
     /// Show the environment verification summary.
-    pub(in crate::actions) fn show_environment_verified(&mut self, report: &CowVerifyReport)
+    pub(in crate::actions) fn show_environment_verified(&mut self, report: CowVerifyReport)
     {
         let summary = if report.ok
         {
@@ -25,8 +25,7 @@ impl ManagerWindow
                 report.changed.len()
             )
         };
-        self.status = summary.clone();
-        self.summaries.environment_verify = Some(summary);
+        self.status = summary;
         self.last_error = if report.ok
         {
             None
@@ -35,6 +34,7 @@ impl ManagerWindow
         {
             Some("the environment does not match its manifest; rebuild it".to_string())
         };
+        self.summaries.environment_verify = Some(report);
 
     }
 }
@@ -178,7 +178,7 @@ impl ManagerWindow
     {
         match result
         {
-            Ok(report)=> self.show_environment_verified(&report),
+            Ok(report) => self.show_environment_verified(report),
             Err(err) => self.record_error(err),
         }
     }

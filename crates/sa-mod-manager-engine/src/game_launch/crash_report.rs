@@ -7,7 +7,7 @@
 use crate::prelude::{Path, PathBuf, log_debug, log_warn, state_directory, unix_now};
 use std::time::UNIX_EPOCH;
 
-mod event_log;
+pub(super) mod event_log;
 mod minidump;
 
 /// How many crash reports a game's log folder keeps.
@@ -176,7 +176,7 @@ fn crash_from_dumps(programs: &[String], started_unix: u64) -> Option<CrashFacts
 }
 
 /// `program.exe.1234.dmp`, Windows' name for a crash dump, as its parts.
-fn dump_name_parts(name: &str) -> Option<(String, u32)>
+pub(super) fn dump_name_parts(name: &str) -> Option<(String, u32)>
 {
     let stem = name.strip_suffix(".dmp").or_else(|| name.strip_suffix(".DMP"))?;
     let (program, pid) = stem.rsplit_once('.')?;
@@ -218,7 +218,7 @@ const STOPPED_RESPONDING: u32 = 0xCFFF_FFFF;
 const UNNAMED_EXCEPTION: &str = "an exception";
 
 /// The name of an exception code, for the codes a crashed game ends with.
-fn exception_name(code: u32) -> &'static str
+pub(super) fn exception_name(code: u32) -> &'static str
 {
     return match code
     {

@@ -139,5 +139,30 @@ fn days_from_civil(date: &CivilDate) -> Option<i64>
         .checked_sub(CIVIL_EPOCH_OFFSET_DAYS);
 }
 
+/// The Unix time of a date in UTC as Windows and web services write it, such as
+/// `2026-12-28T17:21:39.6495952Z`. Parts of a second are left off.
+pub fn unix_of_utc(text: &str) -> Option<u64>
+{
+    let (day, time) = text.trim().split_once('T')?;
+    let mut parts = day.split('-');
+    let year: i64 = parts.next()?.parse().ok()?;
+    let month: u32 = parts.next()?.parse().ok()?;
+    let day: u32 = parts.next()?.parse().ok()?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day)
+    {
+        return None;
+    }
+    let mut parts = time.trim_end_matches('Z').split(':');
+    let hour: u64 = parts.next()?.parse().ok()?;
+    let minute: u64 = parts.next()?.parse().ok()?;
+    let second: u64 = parts.next()?.split('.').next()?.parse().ok()?;
+    let days = u64::try_from(days_from_civil(&CivilDate { year, month, day })?).ok()?;
+    return days
+        .checked_mul(SECONDS_PER_DAY)?
+        .checked_add(hour.checked_mul(SECONDS_PER_HOUR)?)?
+        .checked_add(minute.checked_mul(SECONDS_PER_MINUTE)?)?
+        .checked_add(second);
+}
+
 #[cfg(test)]
 mod tests;
