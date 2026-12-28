@@ -3,7 +3,7 @@
 use crate::actions::{ProfileRootTargetEdit, ProfileRootToggle};
 use crate::workspace::ProfileRootEnabledState;
 use eframe::egui;
-use super::super::page_parts::text_field;
+use super::super::page_parts::{counted, text_field};
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -38,9 +38,9 @@ impl ManagerWindow
                 continue;
             }
             egui::CollapsingHeader::new(format!(
-                "{} — {} roots",
+                "{} — {}",
                 entry.id,
-                item.config.install_roots.len()
+                counted(item.config.install_roots.len(), "root", "roots")
             ))
             .id_salt(format!("root_overrides_{}", entry.id))
             .show(ui, |ui| {

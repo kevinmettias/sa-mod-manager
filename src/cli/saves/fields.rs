@@ -280,14 +280,31 @@ fn last_of_each(
 /// game whose package describes its saves field by field has none.
 pub(super) fn refuse_layout_save(command: &str, path: &Path, game: Option<&Path>) -> Result<(), AppError>
 {
+    return refuse_layout(path, game, |package| {
+        return format!(
+            "`saves {command}` cannot change the saves of package `{package}`; change single fields with `saves patch` and checklist items with `saves mark`"
+        );
+    });
+}
+
+/// The same for `dump`, which lists the blocks that only such a codec knows.
+pub(super) fn refuse_layout_dump(path: &Path, game: Option<&Path>) -> Result<(), AppError>
+{
+    return refuse_layout(path, game, |package| {
+        return format!(
+            "package `{package}` describes its saves field by field, so there are no blocks to dump; `saves layout` prints every field, and \
+             `saves values` what a player looks for"
+        );
+    });
+}
+
+fn refuse_layout(path: &Path, game: Option<&Path>, told: impl FnOnce(&str) -> String) -> Result<(), AppError>
+{
     let bytes = fs::read(path).map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
     return match resolve_save_command_route(path, &bytes, game)?
     {
         SaveCommandRoute::PackageReader => Ok(()),
-        SaveCommandRoute::Interpreter(route) => Err(AppError::Usage(format!(
-            "`saves {command}` cannot change the saves of package `{}`; change single fields with `saves patch` and checklist items with `saves mark`",
-            route.package.id
-        ))),
+        SaveCommandRoute::Interpreter(route) => Err(AppError::Usage(told(&route.package.id))),
     };
 }
 

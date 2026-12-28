@@ -263,13 +263,13 @@ fn place_from(text: &str) -> Result<[f64; 2], AppError>
         .ok_or_else(|| return AppError::CommandLine(format!("--from needs a place as X,Y, not `{text}`")));
 }
 
-/// How many markers of a category have a world position.
+/// How many markers of a category have a world position, of those that count.
 fn placed_markers(model: &WorldMapModel, category: &str) -> usize
 {
     return model
         .markers
         .iter()
-        .filter(|marker| marker.category == category && marker.world.is_some())
+        .filter(|marker| marker.category == category && marker.world.is_some() && !marker.is_left_out)
         .count();
 }
 

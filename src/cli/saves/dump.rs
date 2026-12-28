@@ -1,6 +1,7 @@
 //! `saves dump`: print a save file's blocks, as fields or hex.
 
 use crate::workspace::shown_save_value;
+use super::fields::refuse_layout_dump;
 use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, read_save, print_json_report, dump_save};
 
 pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -44,6 +45,7 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
         }
     }
     let path = path.ok_or_else(|| usage_error("saves dump needs a save file"))?;
+    refuse_layout_dump(&path, game.as_deref())?;
     if let Some(number) = block
     {
         let save = read_save(&path, game.as_deref())?;
