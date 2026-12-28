@@ -16,7 +16,7 @@ use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
 use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::SavePlace;
 use super::asked_save::AskedSave;
-use super::{default_game_root_path, usage_error};
+use super::{GAME_FLAG, default_game_root_path, game_flag_value, usage_error};
 
 /// What the command line asks for.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -24,6 +24,8 @@ struct ProgressArguments
 {
     /// The save to read; the one the active profile goes on from without it.
     save: Option<PathBuf>,
+    /// The game to look at, instead of the one last used.
+    game: Option<PathBuf>,
     json: bool,
     /// Only what the game's own 100% needs.
     counted: bool,
@@ -70,7 +72,7 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
     let packages = platform_packages()
         .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
     let _run = packages.hold_for_run();
-    let install_root = default_game_root_path();
+    let install_root = arguments.game.clone().unwrap_or_else(default_game_root_path);
     if arguments.games
     {
         return self::games::print_games(&arguments.roots, &install_root, arguments.json);
@@ -119,6 +121,7 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             "--skills" => parsed.skills = true,
             "--now" => parsed.now = true,
             "--games" => parsed.games = true,
+            GAME_FLAG => parsed.game = Some(game_flag_value(arguments.next())?),
             "--roots" =>
             {
                 let roots = arguments.next().ok_or_else(|| return usage_error("--roots needs a path-separated list"))?;
@@ -145,7 +148,7 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
     }
     let narrows = parsed.counted || parsed.export.is_some() || parsed.now;
     let asks_more = narrows || parsed.story || parsed.skills || parsed.history;
-    if parsed.games && (asks_more || parsed.save.is_some())
+    if parsed.games && (asks_more || parsed.save.is_some() || parsed.game.is_some())
     {
         return Err(usage_error("--games goes with --roots and --json alone"));
     }
@@ -220,6 +223,9 @@ mod tests
         assert_eq!(parse(&["--games", "--roots", "games"]).expect("a folder").roots, [PathBuf::from("games")]);
         assert!(parse(&["--roots", "games"]).is_err(), "only every game is looked for in folders");
         assert!(parse(&["--games", "save.b"]).is_err() && parse(&["--games", "--now"]).is_err());
+        let other = parse(&["--story", "--game", "games/other"]).expect("a game that is not the last one used");
+        assert_eq!(other.game.as_deref(), Some(Path::new("games/other")));
+        assert!(parse(&["--game"]).is_err() && parse(&["--games", "--game", "games/other"]).is_err());
     }
 
     #[test]

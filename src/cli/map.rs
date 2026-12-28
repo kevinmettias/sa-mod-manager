@@ -9,7 +9,7 @@ use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::other_installs_with;
 use super::asked_save::AskedSave;
 use super::progress::story_of;
-use super::{default_game_root_path, print_json_report, usage_error};
+use super::{GAME_FLAG, default_game_root_path, game_flag_value, print_json_report, usage_error};
 
 mod picture;
 mod regions;
@@ -19,6 +19,8 @@ mod route;
 struct MapArguments
 {
     save: Option<PathBuf>,
+    /// The game to look at, instead of the one last used.
+    game: Option<PathBuf>,
     marker: Option<String>,
     search: Option<String>,
     only_missing: bool,
@@ -62,7 +64,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let arguments = parse_map_arguments(arguments)?;
     let opening = arguments.window();
-    let install_root = default_game_root_path();
+    let install_root = arguments.game.clone().unwrap_or_else(default_game_root_path);
     let save = AskedSave::read(arguments.save.as_deref(), &install_root)?;
     let beside = |name: &str| return save.beside(name);
     let codec_root = codec_game_root(&install_root);
@@ -273,6 +275,7 @@ fn placed_markers(model: &WorldMapModel, category: &str) -> usize
 fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
 {
     let mut save: Option<PathBuf> = None;
+    let mut game = None;
     let mut marker: Option<String> = None;
     let mut search: Option<String> = None;
     let mut only_missing = false;
@@ -298,6 +301,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             "--only-missing" => only_missing = true,
             "--now" => now = true,
             "--open" => open = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--marker" =>
             {
                 let Some(value) = iter.next() else
@@ -422,6 +426,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         return Err(usage_error("--route lists the way here; it goes with neither --open nor --marker"));
     }
     return Ok(MapArguments {
+        game,
         save,
         marker,
         search,
@@ -616,6 +621,9 @@ mod tests
         let save = opening.save.expect("the save goes to the window");
         assert!(save.is_absolute() && save.ends_with("save.b"), "{}", save.display());
         assert_eq!(opening.marker.as_deref(), Some("gta-sa:tags:tag-001"));
+
+        let other = parse_map_arguments(args(&["--game", "games/other", "--regions"])).expect("another game");
+        assert_eq!(other.game.as_deref(), Some(Path::new("games/other")));
 
         let newest = parse_map_arguments(args(&["--open"])).expect("map arguments parse");
         assert_eq!(newest.window(), crate::ui::MapOpening::default());
