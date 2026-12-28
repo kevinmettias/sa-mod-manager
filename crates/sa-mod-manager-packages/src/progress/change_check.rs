@@ -5,6 +5,7 @@
 
 use crate::save_layout::annotated::AnnotatedLayout;
 use crate::prelude::*;
+use sa_mod_manager_foundation::sentences::as_sentence;
 use super::changes::{ChangedItem, Evaluated, changed_items};
 use super::early::Early;
 use super::field_rules::FieldsThenAndNow;
@@ -503,16 +504,6 @@ fn missed_by_in_words(by: &MissedBy) -> String
         MissedBy::Lost(name) if name.is_empty() => "what it needs can no longer be done".to_string(),
         MissedBy::Lost(name) => format!("it needs “{name}”, which can no longer be done"),
     };
-}
-
-/// A reason of a package as a sentence of its own.
-fn as_sentence(reason: &str) -> String
-{
-    let reason = reason.trim();
-    let mut letters = reason.chars();
-    let first: String = letters.next().map(|first| return first.to_uppercase().collect()).unwrap_or_default();
-    let end = if reason.ends_with(['.', '!', '?']) { "" } else { "." };
-    return format!("{first}{}{end}", letters.as_str());
 }
 
 /// `“One”, “Two” and 3 more`.

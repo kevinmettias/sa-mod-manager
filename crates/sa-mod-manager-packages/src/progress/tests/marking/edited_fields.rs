@@ -210,7 +210,9 @@ fn a_number_goes_no_further_than_the_item_does()
 {
     let save = Save::new();
     assert_eq!(taken_along(&save, |save| save.shown[0] = 150), left("Friends: Ann", "`shown[0]` goes from 0 to 100"));
-    assert_eq!(taken_along(&save, |save| save.script[0] = LEFT_FOR_GOOD), left("Friends: Ann", "she has left for good"));
+    let other_number = left("Friends: Ann", "`script[0]` goes from 0 to 100, and any other number says: she has left for good");
+    assert_eq!(taken_along(&save, |save| save.script[0] = LEFT_FOR_GOOD), other_number);
+    assert_eq!(taken_along(&save, |save| save.script[0] = 150), other_number);
     assert_eq!(taken_along(&save, |save| save.shown[1] = 50), left("Friends: Ben", "you have not met him yet"));
 }
 

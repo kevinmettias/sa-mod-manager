@@ -10,6 +10,7 @@ pub use sa_mod_manager_foundation::escape::{command_word, escape_value, unix_now
 pub use sa_mod_manager_foundation::escape::{json_escape, unescape_value};
 pub use files::{has_extension_equal_to, find_seven_zip, list_matching};
 pub use sa_mod_manager_foundation::names::{file_name, normalize_path, absolute_path};
+pub use sa_mod_manager_foundation::sentences::as_sentence;
 pub use sa_mod_manager_foundation::names::{
     is_documentation_folder_name, is_drive_segment, is_change_log_name, is_legal_document_name,
     is_parenthesized_name, is_readme_name, is_reference_folder_name, is_superseded_folder_name,

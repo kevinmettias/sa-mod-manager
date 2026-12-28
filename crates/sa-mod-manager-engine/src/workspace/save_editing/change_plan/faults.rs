@@ -4,6 +4,7 @@
 use crate::adapter_codecs::own_words;
 use crate::capabilities::progress::{ChangeFinding, FindingLevel, ItemMark};
 use crate::prelude::{AppError, BTreeMap};
+use crate::reporting::as_sentence;
 use super::{ChangePlan, ChangeRequest, against_the_save};
 
 /// One change the user asked for.
@@ -104,9 +105,7 @@ fn item_names(request: &ChangeRequest<'_>) -> BTreeMap<String, String>
 fn reason_below(name: &str, reason: &str) -> String
 {
     let reason = reason.strip_prefix(name).and_then(|rest| return rest.strip_prefix(" cannot be marked: ")).unwrap_or(reason);
-    let mut letters = reason.trim_end_matches('.').chars();
-    let first: String = letters.next().map(|first| return first.to_uppercase().collect()).unwrap_or_default();
-    return format!("{first}{}.", letters.as_str());
+    return as_sentence(reason);
 }
 
 /// The plan of a request of which something cannot be made; `whole` is why.

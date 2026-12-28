@@ -172,10 +172,6 @@ impl SaSaveFile
                 "additive checksum is {checksum:#010x}, the file stores {stored:#010x}; the save is edited or not a PC save"
             ));
         }
-        else
-        {
-            notes.push("additive checksum matches".to_string());
-        }
         return Ok(Self {
             bytes,
             blocks,

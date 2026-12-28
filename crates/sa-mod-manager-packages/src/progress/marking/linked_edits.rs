@@ -279,7 +279,10 @@ impl MarkPlanner<'_>
         if let (Some(numbers), Some(second)) = (number.numbers, self.fields.value(&number.second))
             && let Some(meaning) = numbers.other_meaning(second)
         {
-            return Err(meaning.to_string());
+            // Whoever typed it may have meant a number of the item.
+            let is_typed = self.typed.contains(number.second.as_str());
+            let range = || return format!("`{}` goes {}, and any other number says: {meaning}", number.second, numbers.in_words());
+            return Err(if is_typed { range() } else { meaning.to_string() });
         }
         self.check_need(number.rule)?;
         if let Some(numbers) = number.numbers.filter(|numbers| return numbers.other_meaning(&value).is_some())

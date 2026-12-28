@@ -93,6 +93,12 @@ impl ResolvedField
         };
     }
 
+    /// What to say to somebody who gave this field something else than a number it holds.
+    fn needs_whole(&self, least: impl std::fmt::Display, most: impl std::fmt::Display, text: &str) -> AppError
+    {
+        return AppError::Usage(format!("{} takes whole numbers from {least} to {most}, and not `{text}`", self.address));
+    }
+
     /// Parse and write a value; returns the previous display text.
     pub fn write(&self, bytes: &mut [u8], text: &str) -> Result<String, AppError>
     {
@@ -108,37 +114,27 @@ impl ResolvedField
         {
             FieldKind::U8 =>
             {
-                let value = text.parse::<u8>().map_err(|err| {
-                    AppError::Usage(format!("{} needs a u8: {err}", self.address))
-                })?;
+                let value = text.parse::<u8>().map_err(|_| return self.needs_whole(u8::MIN, u8::MAX, text))?;
                 slot.copy_from_slice(&[value]);
             }
             FieldKind::U16 =>
             {
-                let value = text.parse::<u16>().map_err(|err| {
-                    AppError::Usage(format!("{} needs a u16: {err}", self.address))
-                })?;
+                let value = text.parse::<u16>().map_err(|_| return self.needs_whole(u16::MIN, u16::MAX, text))?;
                 slot.copy_from_slice(&value.to_le_bytes());
             }
             FieldKind::U32 =>
             {
-                let value = text.parse::<u32>().map_err(|err| {
-                    AppError::Usage(format!("{} needs a u32: {err}", self.address))
-                })?;
+                let value = text.parse::<u32>().map_err(|_| return self.needs_whole(u32::MIN, u32::MAX, text))?;
                 slot.copy_from_slice(&value.to_le_bytes());
             }
             FieldKind::I32 =>
             {
-                let value = text.parse::<i32>().map_err(|err| {
-                    AppError::Usage(format!("{} needs an i32: {err}", self.address))
-                })?;
+                let value = text.parse::<i32>().map_err(|_| return self.needs_whole(i32::MIN, i32::MAX, text))?;
                 slot.copy_from_slice(&value.to_le_bytes());
             }
             FieldKind::F32 =>
             {
-                let value = text.parse::<f32>().map_err(|err| {
-                    AppError::Usage(format!("{} needs a number: {err}", self.address))
-                })?;
+                let value = text.parse::<f32>().map_err(|_| return AppError::Usage(format!("{} needs a number, and not `{text}`", self.address)))?;
                 if !value.is_finite()
                 {
                     return Err(AppError::Usage(format!("{} needs a finite number", self.address)));

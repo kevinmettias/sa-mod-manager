@@ -94,6 +94,16 @@ fn edited(edits: &[(&str, &str)]) -> Result<SaSaveFile, String>
 }
 
 #[test]
+fn a_value_that_a_field_cannot_hold_is_told_with_what_it_takes()
+{
+    let refused = |address: &str, value: &str| return edited(&[(address, value)]).expect_err("it does not fit");
+    let money = refused("player_info.money", "999999999999");
+    assert!(money.contains("player_info.money takes whole numbers from -2147483648 to 2147483647, and not `999999999999`"), "{money}");
+    let hour = refused("header.hour", "-1");
+    assert!(hour.contains("header.hour takes whole numbers from 0 to 255"), "{hour}");
+}
+
+#[test]
 fn a_script_thread_is_one_that_the_script_block_holds()
 {
     let threads = 2usize;

@@ -9,6 +9,7 @@ pub mod datetime;
 pub mod escape;
 pub mod names;
 pub mod package_path;
+pub mod sentences;
 pub mod state;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;

@@ -58,8 +58,8 @@ fn parse_stored_integer(field: &AnnotatedField, input: &str) -> Result<i64, AppE
 {
     if let Some(scale) = field.scale
     {
-        let parsed = input.trim().parse::<f64>().map_err(|err| {
-            AppError::Usage(format!("field `{}` needs a number: {err}", field.path))
+        let parsed = input.trim().parse::<f64>().map_err(|_| {
+            AppError::Usage(format!("field `{}` needs a number, and not `{}`", field.path, input.trim()))
         })?;
         if !parsed.is_finite()
         {
@@ -172,8 +172,8 @@ fn encode_float_field(
     input: &str,
 ) -> Result<Vec<u8>, AppError>
 {
-    let parsed = input.trim().parse::<f64>().map_err(|err| {
-        AppError::Usage(format!("field `{}` needs a number: {err}", field.path))
+    let parsed = input.trim().parse::<f64>().map_err(|_| {
+        AppError::Usage(format!("field `{}` needs a number, and not `{}`", field.path, input.trim()))
     })?;
     if !parsed.is_finite()
     {
