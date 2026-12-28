@@ -41,7 +41,8 @@ pub(super) const ENCRYPTED_AT: usize = 0x2c;
 const COUNTERS_AT: usize = 0x30;
 /// Where the game's own counters end.
 pub(super) const COUNTERS_END: usize = 0x7c;
-/// Where the uncovered squares of the map begin, and how many there are.
+/// Where the uncovered squares of the map begin, how many there are, and how many whole
+/// ones the uncovered parts make up.
 #[cfg(test)]
 pub(super) const UNCOVERED_AT: usize = 0x80;
 const SECTION_COUNTS_AT: usize = 0x90;
@@ -170,10 +171,11 @@ fn write_numbers(numbers: &mut Vec<u8>, progress: &Progress, origin: usize)
         put_i32(numbers, counter.unwrap_or(NOT_RECORDED));
     }
     put_i32(numbers, progress.played.unwrap_or(NOT_RECORDED));
-    let squares = progress.uncovered.and_then(|squares| return Some((relative_offset(squares.at, origin)?, count_u32(squares.count))));
-    let (squares_at, square_count) = squares.unwrap_or((0, 0));
+    let squares = progress.uncovered.and_then(|squares| return Some((relative_offset(squares.at, origin)?, count_u32(squares.count), squares.whole)));
+    let (squares_at, square_count, whole_squares) = squares.unwrap_or((0, 0, 0));
     put_i32(numbers, squares_at);
     put_u32(numbers, square_count);
+    put_u32(numbers, whole_squares);
 }
 
 fn write_sections(sections: &mut Sections, progress: &Progress)

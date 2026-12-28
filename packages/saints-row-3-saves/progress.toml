@@ -288,16 +288,40 @@ item = [
 id = "cribs"
 name = "Cribs and strongholds"
 item = [
-    { id = "shaundis-loft", name = "Shaundi's Loft", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8AF45D }, field = "unlocked", equals = 1 } },
-    { id = "saints-hq", name = "Saints HQ", state = { array = "crib", where = { field = "handle_low", equals = 0x0E998295 }, field = "unlocked", equals = 1 } },
-    { id = "angels-gym", name = "Angel's Gym", state = { array = "crib", where = { field = "handle_low", equals = 0x0DBE7DC3 }, field = "unlocked", equals = 1 } },
-    { id = "kinzies-warehouse", name = "Kinzie's Warehouse", state = { array = "crib", where = { field = "handle_low", equals = 0x0E80FE1C }, field = "unlocked", equals = 1 } },
-    { id = "zimos-pad", name = "Zimos' Pad", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8B78B2 }, field = "unlocked", equals = 1 } },
-    { id = "safeword", name = "Safeword", state = { array = "crib", where = { field = "handle_low", equals = 0x03A45BBD }, field = "unlocked", equals = 1 } },
-    { id = "burns-hill-reactors", name = "Burns Hill Reactors", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8D45FF }, field = "unlocked", equals = 1 } },
-    { id = "three-count", name = "3 Count", state = { array = "crib", where = { field = "handle_low", equals = 0x013A0292 }, field = "unlocked", equals = 1 } },
-    { id = "dt-boat-dock", name = "Rondini's Boat Dock", state = { array = "crib", where = { field = "handle_low", equals = 0x0E0084EA }, field = "unlocked", equals = 1 } },
-    { id = "ne-airplane-hangar", name = "Airplane Hangar", state = { array = "crib", where = { field = "handle_low", equals = 0x0E03AD1E }, field = "unlocked", equals = 1 } },
+    { id = "shaundis-loft", name = "Shaundi's Loft", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8AF45D }, field = "level", at_least = 1 } },
+    { id = "saints-hq", name = "Saints HQ", state = { array = "crib", where = { field = "handle_low", equals = 0x0E998295 }, field = "level", at_least = 1 } },
+    { id = "angels-gym", name = "Angel's Gym", state = { array = "crib", where = { field = "handle_low", equals = 0x0DBE7DC3 }, field = "level", at_least = 1 } },
+    { id = "kinzies-warehouse", name = "Kinzie's Warehouse", state = { array = "crib", where = { field = "handle_low", equals = 0x0E80FE1C }, field = "level", at_least = 1 } },
+    { id = "zimos-pad", name = "Zimos' Pad", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8B78B2 }, field = "level", at_least = 1 } },
+    { id = "safeword", name = "Safeword", state = { array = "crib", where = { field = "handle_low", equals = 0x03A45BBD }, field = "level", at_least = 1 } },
+    { id = "burns-hill-reactors", name = "Burns Hill Reactors", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8D45FF }, field = "level", at_least = 1 } },
+    { id = "three-count", name = "3 Count", state = { array = "crib", where = { field = "handle_low", equals = 0x013A0292 }, field = "level", at_least = 1 } },
+    { id = "dt-boat-dock", name = "Rondini's Boat Dock", state = { array = "crib", where = { field = "handle_low", equals = 0x0E0084EA }, field = "level", at_least = 1 } },
+    { id = "ne-airplane-hangar", name = "Airplane Hangar", state = { array = "crib", where = { field = "handle_low", equals = 0x0E03AD1E }, field = "level", at_least = 1 } },
+]
+
+# Each stronghold can be done up twice, at its own computer. Safeword costs $20,000 and then $40,000.
+[[category]]
+id = "stronghold-upgrades"
+name = "Strongholds done up"
+item = [
+    { id = "safeword-1", name = "Safeword, first upgrade", state = { array = "crib", where = { field = "handle_low", equals = 0x03A45BBD }, field = "level", at_least = 2 } },
+    { id = "safeword-2", name = "Safeword, second upgrade", state = { array = "crib", where = { field = "handle_low", equals = 0x03A45BBD }, field = "level", at_least = 3 } },
+    { id = "burns-hill-reactors-1", name = "Burns Hill Reactors, first upgrade", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8D45FF }, field = "level", at_least = 2 } },
+    { id = "burns-hill-reactors-2", name = "Burns Hill Reactors, second upgrade", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8D45FF }, field = "level", at_least = 3 } },
+    { id = "three-count-1", name = "3 Count, first upgrade", state = { array = "crib", where = { field = "handle_low", equals = 0x013A0292 }, field = "level", at_least = 2 } },
+    { id = "three-count-2", name = "3 Count, second upgrade", state = { array = "crib", where = { field = "handle_low", equals = 0x013A0292 }, field = "level", at_least = 3 } },
+]
+
+# "The Belgian Problem" ends with a choice, and each side has a reward of its own: money for the
+# tower that stays, respect for the one that falls. One playthrough brings one of them, so they weigh nothing.
+[[category]]
+id = "tower"
+name = "The Syndicate tower"
+weight = 0
+item = [
+    { id = "kept", name = "The tower was kept", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0x13007154 }, equals = 1 } },
+    { id = "blown-up", name = "The tower was blown up", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0xB5FFA4E1 }, equals = 1 } },
 ]
 
 # The challenge "Explore all 18 hoods" counts them and does not say which one is missing.
@@ -859,6 +883,12 @@ item = [
     { id = "special-drone", name = "Reaper Drone", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x7994319C] }, equals = 7 } },
     { id = "special-rcvehiclegun", name = "RC Possessor", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x1F6BEBAE] }, equals = 7 } },
     { id = "special-sniperrifle", name = "McManus 2015", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC54E0699] }, equals = 7 } },
+    # The bat has one upgrade. The grenades have three.
+    { id = "melee-baseball-bat", name = "Baseball bat", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x31F11B9C] }, equals = 1 } },
+    { id = "grenade-grenade", name = "Grenades", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xF78C3CCF] }, equals = 7 } },
+    { id = "grenade-electric", name = "Electric grenades", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xDECCDDE8] }, equals = 7 } },
+    { id = "grenade-flashbang", name = "Flashbangs", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x519A6525] }, equals = 7 } },
+    { id = "grenade-molotov", name = "Molotovs", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24BF8E5E] }, equals = 7 } },
 ]
 
 # Expansion. The original can lack it, and then the save has no records of it.
@@ -900,4 +930,22 @@ item = [
     { id = "m01", name = "Weird Science", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0BB50791 }, field = "status_low", bit = 6 }, optional = true },
     { id = "m02", name = "Tour de Farce", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0B9D41E4 }, field = "status_low", bit = 6 }, optional = true },
     { id = "m03", name = "Send in the Clones", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0B865001 }, field = "status_low", bit = 6 }, optional = true },
+]
+
+# What achievements ask for that the game counts for all saves together. No save has these figures,
+# and they are not of this playthrough alone, so they weigh nothing.
+[[category]]
+id = "all-saves"
+name = "Counted over all saves"
+weight = 0
+companion = "sr3DEF_PROFILE"
+mark = { never = "The game keeps it in sr3DEF_PROFILE, one file for all saves, and writes that file anew whenever it saves.", by_hand = "note" }
+item = [
+    { id = "time-played", name = "Play for 30 hours", state = { field = "statistics.time_played", at_least = 108000 }, amount = { called = "seconds" } },
+    { id = "time-male", name = "Play for 2 hours as a man", state = { field = "statistics.time_played_male", at_least = 7200 }, amount = { called = "seconds" } },
+    { id = "time-female", name = "Play for 2 hours as a woman", state = { field = "statistics.time_played_female", at_least = 7200 }, amount = { called = "seconds" } },
+    { id = "time-coop", name = "Play for 5 hours together with somebody else", state = { field = "statistics.coop_time_played", at_least = 18000 }, amount = { called = "seconds" } },
+    { id = "dukes-hijacks", name = "Enter 50 vehicles through the window", state = { field = "statistics.dukes_hijacks", at_least = 50 }, amount = { called = "vehicles" } },
+    { id = "gang-taunts", name = "Taunt or compliment 50 gang members", state = { field = "statistics.gang_members_taunted_or_complimented", at_least = 50 }, amount = { called = "gang members" } },
+    { id = "testicular-assault", name = "Testicular assault", state = { field = "statistics.testicular_assaults", at_least = 1 } },
 ]

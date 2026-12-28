@@ -2150,6 +2150,16 @@ confidence = "verified"
 source = "docs/formats/gta-v-save.md"
 
 [[format.field]]
+path = "map.uncovered_whole_squares"
+at = { anchor = "table", plus = 0x88 }
+type = "u32"
+when = { field = "map.uncovered_squares", equals = 16384 }
+category = "map"
+description = "How many whole squares the uncovered parts of the map make up, of 16384."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
 path = "map.uncovered"
 at = { anchor = "table", add = [{ field = "map.uncovered_at", mul = 1 }] }
 type = "bytes"

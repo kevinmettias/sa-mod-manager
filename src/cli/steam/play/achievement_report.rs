@@ -6,7 +6,9 @@ use std::cmp::Reverse;
 use super::{Listed, grouped, play_time, share_of_players};
 use crate::prelude::Path;
 use crate::reporting::local_datetime;
-use crate::workspace::steam_play::{Achievement, PlaySession, SavedAchievement, SavedAchievements, SteamGame, achievements_in_saves};
+use crate::workspace::steam_play::{
+    Achievement, LeftForAchievement, PlaySession, SavedAchievement, SavedAchievements, SteamGame, achievements_in_saves,
+};
 
 /// How many of the things that are left are named.
 const NAMED: usize = 5;
@@ -141,7 +143,7 @@ fn what_the_save_says(saved: &SavedAchievement) -> Vec<String>
     let mut lines = Vec::new();
     if !standing.left.is_empty()
     {
-        let names: Vec<&str> = standing.left.iter().take(NAMED).map(|left| return left.name.as_str()).collect();
+        let names: Vec<String> = standing.left.iter().take(NAMED).map(LeftForAchievement::in_words).collect();
         let more = standing.left.len().saturating_sub(names.len());
         let more = if more > 0 { format!(", and {more} more") } else { String::new() };
         lines.push(format!("      left: {}{more}", names.join(", ")));

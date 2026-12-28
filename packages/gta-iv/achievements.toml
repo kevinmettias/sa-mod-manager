@@ -231,7 +231,7 @@ why = "it is one feat, and the game gives it at that moment without a note in th
 
 [[untied]]
 ids = ["E2FREEFALL"]
-why = "the save has the longest free fall, but how long it has to be is said nowhere"
+why = "it takes more than 760 metres of free fall before the parachute opens, in one jump. The game measures that fall at that moment and does not keep it in the save"
 
 [[untied]]
 ids = ["STREETLIGHTSDOWN"]

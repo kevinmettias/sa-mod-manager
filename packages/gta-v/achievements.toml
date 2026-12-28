@@ -149,9 +149,14 @@ what = "flights"
 ids = ["ACH21", "ACH22", "ACH26", "ACH28"]
 why = "the game gives it the moment it happens and notes nothing in the save"
 
-[[untied]]
-ids = ["ACH50"]
-why = "the game asks for 97.5 % of the map; the save has the uncovered squares, but not which of them count"
+# San Andreas Sightseer. Its script asks for GET_MINIMAP_FOW_DISCOVERY_RATIO of at least 0.975: 97.5 %
+# of the 128 by 128 squares are 15975. That the ratio is taken over all of them, the sea with them, is
+# a conclusion from the guides and not proven, so the figure can differ a little from the game's own.
+[[achievement]]
+id = "ACH50"
+fields = [{ of = "map.uncovered_whole_squares", sum = 15975 }]
+what = "squares of the map uncovered"
+also = "97.5 % of the map, the sea with it. The game measures it by itself, so its figure can differ a little"
 
 [[untied]]
 ids = ["ACH51"]

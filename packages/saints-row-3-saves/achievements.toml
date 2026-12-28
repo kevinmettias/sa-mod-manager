@@ -136,23 +136,52 @@ what = "brutes killed"
 
 [[achievement]]
 id = "Love Hate Relationship"
-fields = [{ of = ["statistics.compliments", "statistics.gang_members_taunted"], sum = 50 }]
-what = "taunts and compliments"
+items = ["all-saves/gang-taunts"]
 
 [[achievement]]
 id = "Love/Hate Relationship"
-fields = [{ of = ["statistics.compliments", "statistics.gang_members_taunted"], sum = 50 }]
-what = "taunts and compliments"
+items = ["all-saves/gang-taunts"]
 
 [[achievement]]
 id = "Third and 30"
-fields = [{ of = "clock.elapsed_seconds", sum = 108000 }]
-what = "seconds played"
+items = ["all-saves/time-played"]
 
 [[achievement]]
 id = "Third And 30"
-fields = [{ of = "clock.elapsed_seconds", sum = 108000 }]
-what = "seconds played"
+items = ["all-saves/time-played"]
+
+[[achievement]]
+id = "The American Dream"
+fields = [{ of = "statistics.cars_customized", sum = 10 }]
+what = "vehicles customized"
+
+# The jar has no figure for its kills: the game asks for its hits.
+
+[[achievement]]
+id = "Stay Classy Steelport"
+fields = [{ of = ["statistics.dildo_bat_kills", "statistics.fart_in_a_jar_hits"], each = 25 }]
+what = "gang members each with the Penetrator and the jar"
+
+# What the game counts for all saves together, in the player profile beside them.
+
+[[achievement]]
+id = "Bo-Duke-En"
+items = ["all-saves/dukes-hijacks"]
+
+[[achievement]]
+id = "Gender Equality"
+items = ["all-saves/time-male", "all-saves/time-female"]
+what = "times of 2 hours"
+
+[[achievement]]
+id = "Bromance in the Row"
+items = ["all-saves/time-coop"]
+
+[[achievement]]
+id = "Ow My Balls!"
+items = ["all-saves/testicular-assault"]
+fields = [{ of = "statistics.nut_shot_total_nut_shots", sum = 1 }]
+what = "of each"
 
 # Missions.
 
@@ -193,6 +222,20 @@ id = "Gangstas...  In Space!"
 items = ["missions/m24"]
 
 [[achievement]]
+id = "Titanic Effort"
+items = ["missions/m17"]
+
+# The two ends of "The Belgian Problem".
+
+[[achievement]]
+id = "Tower Defense"
+items = ["tower/kept"]
+
+[[achievement]]
+id = "Kuh, Boom."
+items = ["tower/blown-up"]
+
+[[achievement]]
 id = "We're Takin' Over"
 items = ["crew-missions/mm-p-06"]
 
@@ -224,13 +267,19 @@ id = "Bright Lights, Big City"
 items = ["stores/*", "activities/*", "gang-operations/*", "cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
 what = "places taken over"
 
-# One weapon of each slot.
+# One stronghold with both upgrades.
+
+[[achievement]]
+id = "Pimped Out Pad"
+items = [{ of = "stronghold-upgrades/*-2", needed = 1 }]
+what = "stronghold"
+
+# One weapon of each slot. The grenades are a slot of their own, and so is what is held to hit with.
 
 [[achievement]]
 id = "Cowboy Up"
-items = [{ of = "weapon-upgrades/pistol-*", needed = 1 }, { of = "weapon-upgrades/smg-*", needed = 1 }, { of = "weapon-upgrades/shotgun-*", needed = 1 }, { of = "weapon-upgrades/rifle-*", needed = 1 }, { of = "weapon-upgrades/explosive-*", needed = 1 }, { of = "weapon-upgrades/special-*", needed = 1 }]
+items = [{ of = "weapon-upgrades/melee-*", needed = 1 }, { of = "weapon-upgrades/pistol-*", needed = 1 }, { of = "weapon-upgrades/smg-*", needed = 1 }, { of = "weapon-upgrades/shotgun-*", needed = 1 }, { of = "weapon-upgrades/rifle-*", needed = 1 }, { of = "weapon-upgrades/explosive-*", needed = 1 }, { of = "weapon-upgrades/special-*", needed = 1 }, { of = "weapon-upgrades/grenade-*", needed = 1 }]
 what = "slots with a fully upgraded weapon"
-also = "Grenades and the baseball bat have upgrades too, and it is not known whether they count as slots"
 
 # The expansions.
 
@@ -263,36 +312,6 @@ what = "missions"
 id = "My Pet, Monster"
 items = ["trouble-with-clones/*"]
 what = "missions"
-
-[[untied]]
-ids = [
-    "Tower Defense",
-    "Kuh, Boom.",
-    "Titanic Effort",
-]
-why = "the save tells which missions are done, but not which one ends an act, nor which end was chosen"
-
-[[untied]]
-ids = [
-    "Ow My Balls!",
-    "Gender Equality",
-    "Bo-Duke-En",
-    "The American Dream",
-    "Bromance in the Row",
-]
-why = "the game counts it, and does not write the count into the save"
-
-[[untied]]
-ids = [
-    "Stay Classy Steelport",
-]
-why = "two kinds of kills are counted for it, and which figures of the save they are is not proven"
-
-[[untied]]
-ids = [
-    "Pimped Out Pad",
-]
-why = "what a stronghold has been given is in the save, and has not been read yet"
 
 [[untied]]
 ids = [
@@ -333,4 +352,4 @@ why = "it is done in one go in a mission or activity of an expansion, and the sa
 ids = [
     "Partners in Crime",
 ]
-why = "it is for playing the missions with somebody else, and where the save tells that is not known"
+why = "the save marks each mission that was finished with somebody else, but how many of them it takes is in no table of the game"

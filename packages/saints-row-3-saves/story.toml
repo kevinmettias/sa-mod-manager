@@ -327,6 +327,7 @@ after = ["missions/m11"]
 [[available]]
 items = ["missions/m13"]
 after = ["missions/m12"]
+risk = "Keep Josh at the end, and he and Nyte Blayde can be called from then on. Handing him to Cyrus brings a city district instead"
 
 [[available]]
 items = ["missions/m14"]
@@ -592,6 +593,41 @@ items = ["cribs/three-count"]
 after = ["missions/sh04"]
 
 [[available]]
+items = ["stronghold-upgrades/safeword-1"]
+after = ["cribs/safeword"]
+place = "At the computer of the stronghold"
+
+[[available]]
+items = ["stronghold-upgrades/safeword-2"]
+after = ["stronghold-upgrades/safeword-1"]
+place = "At the computer of the stronghold"
+
+[[available]]
+items = ["stronghold-upgrades/burns-hill-reactors-1"]
+after = ["cribs/burns-hill-reactors"]
+place = "At the computer of the stronghold"
+
+[[available]]
+items = ["stronghold-upgrades/burns-hill-reactors-2"]
+after = ["stronghold-upgrades/burns-hill-reactors-1"]
+place = "At the computer of the stronghold"
+
+[[available]]
+items = ["stronghold-upgrades/three-count-1"]
+after = ["cribs/three-count"]
+place = "At the computer of the stronghold"
+
+[[available]]
+items = ["stronghold-upgrades/three-count-2"]
+after = ["stronghold-upgrades/three-count-1"]
+place = "At the computer of the stronghold"
+
+[[available]]
+items = ["tower/kept", "tower/blown-up"]
+after = ["missions/m06"]
+note = "The mission \"The Belgian Problem\" ends with the choice between the two. It opens again afterwards, for the other end."
+
+[[available]]
 items = ["cribs/saints-hq"]
 note = "Comes with a mission of the story."
 
@@ -614,6 +650,10 @@ note = "A ramp somewhere in the hood; it takes a car or a motorcycle."
 [[available]]
 items = ["barnstorming/*"]
 note = "A narrow place in the hood to fly through."
+
+[[available]]
+items = ["all-saves/*"]
+note = "The game counts it over all of your saves together."
 
 [[available]]
 items = ["weapon-upgrades/*"]
@@ -710,6 +750,7 @@ after = ["missions/m10"]
 [[available]]
 items = ["homies/josh", "homies/nyte-blayde"]
 after = ["missions/m13"]
+note = "They come only if you keep Josh at the end of \"STAG Party\"."
 
 [[available]]
 items = ["homies/zombie-gat"]

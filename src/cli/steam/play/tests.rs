@@ -62,7 +62,7 @@ fn made_up() -> SteamGame
 fn saved() -> SavedAchievements
 {
     let standing = |id: &str, done: u64, needed: u64| {
-        let left = vec![LeftForAchievement { key: "jumps/one".to_string(), name: "Jump 1".to_string() }];
+        let left = vec![LeftForAchievement { key: "jumps/one".to_string(), name: "Jump 1".to_string(), steps: None }];
         return AchievementStanding { id: id.to_string(), done, needed, unknown: 0, what: "jumps".to_string(), left, also: None };
     };
     let mut saved = SavedAchievements::default();

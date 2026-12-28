@@ -387,9 +387,14 @@ Not in the save: three strikes in a row, five rolls, ten explosions, ten counter
 an outrun wanted level of four stars and a taxi ride between islands.
 
 Statistic 84 is the longest wheelie in metres: `GTAIV.exe` (Complete Edition, at `0x5CF034`) gives "Wheelie
-Rider", which asks for 500 feet, once it is at least 152.0. Statistic 89 is the longest free fall. The program
-compares it with nothing, and "Adrenaline Junkie" only asks for "the longest possible time", so nothing is read
-from it.
+Rider", which asks for 500 feet, once it is at least 152.0.
+
+"Adrenaline Junkie" of The Ballad of Gay Tony asks for more than 760 metres of free fall in one jump: the script
+`parachute_player` takes the height at which the parachute opens from the one at which the fall began, and gives
+the achievement (62) when the difference is above 760.0. It writes that difference nowhere. Statistic 89, called
+the longest free fall, is not it: it is 27.27 in a save with all fifteen base jumps done and 334.31 in another.
+Statistic 208 is the lowest height at which the parachute was opened. *Confidence: verified in the script; the save
+cannot tell how far a player is.*
 
 ### Random characters
 

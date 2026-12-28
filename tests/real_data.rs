@@ -375,8 +375,10 @@ impl Checked<'_>
         let without = shown.iter().filter(|marker| return !marker["world"].is_array()).count();
         let with = shown.len() - without;
         assert!(with >= placed, "{save}: {with} items have a place, not {placed}: {}", map["notes"]);
-        // The user's own map file can add layers that leave out some of their items.
-        if !self.game_root.join(".sa-mod-manager/map/map.toml").is_file()
+        // The user's own map file can add layers that leave out some of their items, and it
+        // may be the file of another install of the same game.
+        let borrowed = map["notes"].to_string().contains("the map file of your other install");
+        if !borrowed && !self.game_root.join(".sa-mod-manager/map/map.toml").is_file()
         {
             assert!(without <= unplaced, "{save}: {without} markers have no place: {}", map["notes"]);
         }
@@ -637,7 +639,7 @@ fn saints_row_3_saves_verify_and_show_a_checklist()
             ("missions", 29), ("crew-missions", 23), ("activities", 56), ("stores", 64), ("gang-operations", 32),
             ("survivals", 26), ("cribs", 10), ("hoods", 18), ("collectibles", 80), ("stunt-jumps", 63),
             ("barnstorming", 50), ("homies", 28), ("assassinations", 36), ("vehicle-thefts", 30), ("challenges", 41),
-            ("upgrades", 118), ("weapon-upgrades", 17), ("genki-bowl", 14), ("gangstas-in-space", 3),
+            ("upgrades", 118), ("weapon-upgrades", 22), ("stronghold-upgrades", 6), ("tower", 2), ("genki-bowl", 14), ("gangstas-in-space", 3),
             ("trouble-with-clones", 3),
         ]
         {
@@ -661,10 +663,16 @@ fn saints_row_3_saves_verify_and_show_a_checklist()
             let listed = u32::try_from(save.count(category, "done")).map(f64::from);
             assert_eq!(listed, Ok(save.number(counter)), "{}: {category}", save.save.display());
         }
+        // A challenge stops counting when it is done, and the statistic goes on.
+        for (statistic, challenge) in [("compliments", 36), ("gang_members_taunted", 16)]
+        {
+            let counted = save.number(&format!("challenges[{challenge}].count"));
+            assert!(save.number(&format!("statistics.{statistic}")) >= counted, "{}: {statistic}", save.save.display());
+        }
         // A block of the city belongs to the Saints once what stands on it is done; on two of them
         // that is a crib which is for sale, and they are the first two of their list.
         let blocks: i64 = save.elements("city_block", "taken").into_iter().sum();
-        let bought: i64 = save.elements("crib", "unlocked").into_iter().take(2).sum();
+        let bought: i64 = save.elements("crib", "level").into_iter().take(2).sum();
         let taken: u64 = ["stores", "activities", "gang-operations"].iter().map(|id| return save.count(id, "done")).sum();
         assert_eq!(i64::try_from(taken).map(|taken| return taken.saturating_add(bought)), Ok(blocks), "{}", save.save.display());
     });

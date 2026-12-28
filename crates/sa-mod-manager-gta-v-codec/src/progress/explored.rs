@@ -11,6 +11,8 @@ const BLOCK_BITS: u32 = 12;
 const BLOCK_MASK: u32 = (1 << BLOCK_BITS) - 1;
 /// From the pointer of an array to the number of its elements.
 const COUNT_AT: usize = 8;
+/// The byte of a square that is uncovered as a whole.
+const WHOLE_SQUARE: u32 = 255;
 
 /// The squares, one byte each, where they stand in the decrypted body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +20,8 @@ pub(crate) struct UncoveredSquares
 {
     pub(crate) at: usize,
     pub(crate) count: usize,
+    /// How many whole squares the uncovered parts make up together, rounded down.
+    pub(crate) whole: u32,
 }
 
 impl UncoveredSquares
@@ -43,6 +47,9 @@ impl UncoveredSquares
         {
             return None;
         }
-        return Some(Self { at: offset.checked_add(within)?, count });
+        let at = offset.checked_add(within)?;
+        let squares = container.body().get(at..at.checked_add(count)?)?;
+        let sum = squares.iter().map(|square| return u32::from(*square)).sum::<u32>();
+        return Some(Self { at, count, whole: sum / WHOLE_SQUARE });
     }
 }

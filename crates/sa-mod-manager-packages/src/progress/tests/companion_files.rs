@@ -1,6 +1,7 @@
 //! Categories read from a file beside the save.
 
 use super::searched_elements::searched_save;
+use crate::progress::achievements::{LeftForAchievement, parse_achievements};
 use crate::progress::steps::ItemSteps;
 use super::*;
 
@@ -33,6 +34,18 @@ items = { count = 1, id_format = "{}" }
 state = { field = "found_count" }
 "#;
 
+const COMPANION_ACHIEVEMENTS: &str = r#"
+[[achievement]]
+id = "TWO_LEVELS"
+items = ["levels/two"]
+what = "goal"
+
+[[achievement]]
+id = "BOTH"
+items = ["levels/*"]
+what = "ranks"
+"#;
+
 fn companion_report(beside: &companions::ReadBeside<'_>) -> ProgressReport
 {
     let annotated = searched_save(&[9]);
@@ -58,6 +71,23 @@ fn progress_reads_a_category_from_a_file_beside_the_save()
     assert_eq!(category_named(&report, "own").item_states, vec![Some(true)]);
     let told = report.steps.get("levels/two").and_then(ItemSteps::in_words);
     assert_eq!(told.as_deref(), Some("1 of 2 levels"), "how far it is comes from the same file");
+
+    let progress = parse_progress(COMPANION_PROGRESS).expect("companion progress parses");
+    let ties = parse_achievements(COMPANION_ACHIEVEMENTS, &progress).expect("the achievements parse");
+    let standings: Vec<_> = ties
+        .in_save(&progress, &searched_save(&[9]), &report)
+        .into_iter()
+        .map(|one| {
+            let left = one.left.iter().map(LeftForAchievement::in_words).collect::<Vec<_>>().join(", ");
+            return (one.done, one.needed, one.what, left);
+        })
+        .collect();
+    let expected = [
+        (1, 2, "levels", "Two"),
+        (1, 2, "ranks", "Two (1 of 2 levels)"),
+    ]
+    .map(|(done, needed, what, left)| return (done, needed, what.to_string(), left.to_string()));
+    assert_eq!(standings, expected, "a counted item says how far it is, alone and among others");
 
     let unread = |beside: &companions::ReadBeside<'_>, reason: &str| {
         let report = companion_report(beside);

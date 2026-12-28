@@ -365,6 +365,7 @@ marker.
 | 0x30 | 19 counters, in the order of `COUNTERS` in `progress/items.rs` |
 | 0x7c | how long the story was played, in seconds, -1 when not recorded |
 | 0x80, 0x84 | where the uncovered squares of the map start (from the marker's end, negative) and how many there are, 0 when not recorded |
+| 0x88 | how many whole squares the uncovered parts make up, rounded down |
 | 0x90 | 28 item counts, one a section, the last at 0xfc |
 | 0x100 | the sections |
 
@@ -1080,6 +1081,15 @@ done lie on open squares.* That these four belong to the covered map is *inferre
 from this fit; other bounds near them would fit those places as well.
 
 A square counts as seen from 128 on, which is a choice of the package.
+
+"San Andreas Sightseer" (`ACH50`) is given by the script `achievement_controller` once
+`GET_MINIMAP_FOW_DISCOVERY_RATIO` is 0.975 or more
+([decompiled scripts](https://github.com/calamity-inc/GTA-V-Decompiled-Scripts),
+[completion and autosave](https://github.com/Goodvibes74/gta5-under-the-hood/blob/HEAD/docs/core/completion-and-autosave.md)).
+The checklist measures the same from the array: the sum of all squares, where 255 is a whole one,
+against 97.5 % of the 16384, which is 15975. *Confidence: verified for the 0.975; inferred that the ratio is
+taken over the whole array: guides say that the sea counts, and how the program works the
+ratio out has not been seen.*
 
 ### Names of the districts
 

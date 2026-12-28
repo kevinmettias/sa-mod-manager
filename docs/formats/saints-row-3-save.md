@@ -130,23 +130,32 @@ Both agree in all three saves; only one survival is won in the later two.
 ## Statistics
 
 `0x3340`: 149 records of 8 bytes: the value, `u32` or `f32`, and a `u32` that is `0`, or the
-number of the statistic for a share of hits. The order is that of the list of names in the
-program, without those that the game computes from something else. The package reads four:
+number of the statistic for a share of hits. They are the statistics 68 to 216 of the program, one
+after the other: the loop at `0x1402eb960` of `SRTTR.exe` reads them. The names are in a list
+of the program, each with its number *behind* it, and both editions have the same 217. The kind of
+value is that of `stats.xtbl`. The package has all of them.
 
 | Offset | Statistic | How it was checked |
 |---|---|---|
 | `0x3360` | compliments paid | the same number as challenge 36 |
 | `0x3380` | gang members taunted | the same number as challenge 16; with civilians and police it is the sum of all taunts |
+| `0x3390` | cars customized | went from 9 to 10 between two saves, and "The American Dream" was unlocked in the time between them |
 | `0x34f0` | gang members killed | three below the sum of the three gangs behind it, in both saves |
 | `0x3568` | brutes killed | between people run over and mascots; 55 with challenge 0 done at 30 |
+| `0x3590`, `0x3598` | kills with the bat, hits with the jar | by their place alone |
+| `0x35a8` | nut shots | by its place alone |
 
-Other places that challenges confirm: `0x3488` hijacked vehicles, `0x34c0` boats destroyed,
-`0x35f0` distance of big air, `0x37c0` distance through the windshield.
+*Confidence: verified for the order: other places that challenges confirm are `0x3488` hijacked
+vehicles, `0x34c0` boats destroyed, `0x35f0` distance of big air and `0x37c0` distance through the
+windshield, and the kinds of value fit all three saves.*
 
-Seven statistics of that list are not in the save: time played as a man and as a woman,
-money gambled, testicular assaults, taunts and compliments together, "Dukes" hijacks and
-customized cars. The values at `0x3590` and `0x3598` stand where kills with the bat and hits
-with the jar would fit, which is not proven.
+- What the game calls "hit pct" is a number of hits, to be held against the shots before it. The
+  number of the statistic behind the value marks such a record.
+- Challenges confirm the units: metres for big air, two wheels, wheelies, stoppies, the windshield
+  and the oncoming lane, seconds for streaking and vehicle surfing.
+- Statistics 0 to 67 are not in the save. The program works some of them out, such as the missions
+  that were finished, and keeps the others in [the player profile](#the-player-profile): time played,
+  time as a man and as a woman, testicular assaults, taunts and compliments, "Dukes" hijacks.
 
 ## Upgrades
 
@@ -178,7 +187,7 @@ of `0` in an older save therefore means "not yet".
 |---|---|---|---|
 | `14320` | 128 × 16, 113 used | handle, `u32` status | 53 missions and 60 activities |
 | `0x3098` | 26 × 16 | handle, `u32`, `u8` state, `2` once won, `u8` open | survivals |
-| `0x4e68` | 10 × 24 | handle, `u32` locked, `u32` unlocked, `u32` stronghold of a gang | cribs and strongholds |
+| `0x4e68` | 10 × 24 | handle, `u32` locked, `u32` level, `u32` look | cribs and strongholds |
 | `0xff18` | 113 × 16 | handle, `u32` state, `2` once done | 63 stunt jumps (`jump collection`) and 50 `barnstorming`; their count is at `0xff10` |
 | `0x112a8` | 33 × 16 | handle, `u32` flags | hoods: 18 on land, 15 of water and of the cyberspace; bit 0 is set once explored |
 | `0x11670` | 154 × 16 | handle, `u32` taken | blocks of the city takeover |
@@ -187,6 +196,14 @@ of `0` in an older save therefore means "not yet".
   once, and stays when the mission can be played again. Bit 7 is set for what is played as a
   mission. In a new game only the first mission has bit 0. *Confidence: verified for bit 6:
   in the two later saves the missions with it are those whose achievements the account has.*
+  Bit 4: was finished together with somebody else. The program counts "coop - missions and
+  strongholds completed" by it (`0x14027fac0`), where it asks for bit 2 or 3 to count the missions
+  that are done, and it copies the status into the save as it is (`0x140283310`). *Confidence:
+  documented by the program; no save with such a mission was at hand.*
+- **Levels of a stronghold.** `0`: not yours. `1`: yours. `2` and `3`: with its first and second upgrade.
+  The look is the level that is on show, `0` for a crib. "Pimped Out Pad" is given once a
+  stronghold reaches level 3 (`0x140212563`). *Confidence: documented by the program; verified for 0
+  and 1.*
 - **Names and order.** The object has the text key of the title, and a list of the missions
   that have to come first. `MM_K_02` has the title of `MM_K_03` and the other way round.
   `mm_m1_5` has no title. `m23` and `m24` are the two ends of `m22`, which opens again
@@ -215,8 +232,11 @@ names are hashed with their capitals as they are written. *Confidence: verified 
 the magazine, which the save has too: the police shotgun holds 12 with the value 3 and 14 with the
 value 7, as `weapon_upgrades.xtbl` says for levels 3 and 4.*
 
-The 17 weapons with four levels are listed. The baseball bat and the grenades have upgrades of another
-kind, and no save with one of them was at hand.
+17 weapons, the electric grenade, the grenade, the flashbang and the molotov have four levels, and the
+baseball bat has two. "Cowboy Up" (`0x1403e98c0`) wants one weapon with all of its upgrades in each of
+eight slots: melee, pistol, SMG, shotgun, rifle, explosive, special and grenade. *Confidence: the
+names of the bat and the grenades are those of `items_inventory.xtbl`, as for the others; no
+save with one of them upgraded was at hand.*
 
 ## Expansions
 
@@ -230,12 +250,57 @@ kind, and no save with one of them was at hand.
 its record and the homie Kwilanna changed, and the account has the achievement.* The original is also
 sold without expansions; a save without these records has no items for them.
 
-## What the save does not tell
+## Choices of the story
 
-- Which mission ends an act, and which end the first act had. The achievement "Titanic Effort" was
-  unlocked in the hours of `mm_m16_5`, `m17` and `m18`.
-- Whether a mission was played with somebody else.
-- What the upgrades of a stronghold are. That has not been read, and is not proven to be missing.
+`0x12030` is a byte with a bit for each choice (written at `0x1402a7549`):
+
+| Bit | Choice | Mission |
+|---|---|---|
+| 3 | the Syndicate tower was blown up | "The Belgian Problem" (`m06`) |
+| 4 | Killbane was killed | "Three Way" (`m22`) |
+| 5 | Killbane was unmasked | "Murderbrawl XXXI" (`m21`) |
+
+The tower has a reward for either side as well: `Cash_Bonus_Modifier` for the one that stays and
+`Respect_Bonus_Modifier` for the one that falls. The script of the mission takes the other one off
+the list of rewards. Both are among the [upgrades](#upgrades), and the checklist goes by them, because a mission that is
+played again writes the byte anew. *Confidence: verified for the tower that stays: the owner's saves
+have the reward and the account has "Tower Defense".*
+
+Handing Josh to Cyrus at the end of "STAG Party" (`m13`) takes Josh and Nyte Blayde off the
+rewards, and keeping him takes off a district of the city.
+
+## The player profile
+
+`sr3DEF_PROFILE` stands beside the saves and is one file for all of them. Little endian. It begins
+with the statistics of every save together: a byte with the length, then the value, for each
+statistic that is written, in the order of their numbers. The length is 4 but for "unique vehicles
+owned" at `0x64`, which the program writes empty (`0x1402ed860`).
+
+| Offset | Value | |
+|---|---|---|
+| `0x01` | `f32` | time played, in seconds |
+| `0x75` | `f32` | time played together with somebody else, in seconds |
+| `0x8E`, `0x93` | `f32` | time played as a man and as a woman, in seconds |
+| `0x9D` | `u32` | testicular assaults |
+| `0xA2` | `u32` | gang members taunted or complimented |
+| `0xA7` | `u32` | "Dukes" hijacks |
+
+*Confidence: verified: man and woman together are the time played, but for 47 seconds in 26 hours, and the
+values agree with what the account has: 381 hijacks with "Bo-Duke-En" unlocked, and "Gender Equality",
+"Ow My Balls!", "Love/Hate Relationship" and "Third and 30" locked at 385 seconds, 0, 1 and 95,761
+seconds.*
+
+The achievements for these go by the profile and not by a save. The manager reads it and does not
+change it, nor put it into a save set: restoring an older one would take the counts of the other saves back.
+
+## What the achievements ask for
+
+`achievements.xtbl` has the figures, and a list at `0x140dcde00` of `SRTTR.exe` the missions: "Titanic Effort" is
+`m17`, "My Name Is Cyrus Temple". "Love/Hate Relationship" counts gang members only, so compliments to
+others do not help.
+
+"Partners in Crime", which only the original has, asks for all missions together with somebody else. The
+save marks them, but how many of them it takes is in no table.
 
 ## Checksum
 

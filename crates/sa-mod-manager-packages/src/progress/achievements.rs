@@ -9,6 +9,7 @@ use crate::save_layout::annotated::{AnnotatedField, AnnotatedLayout};
 use super::item_patterns::matches_pattern;
 use super::report::{CategoryProgress, ProgressReport};
 use super::schema::{ProgressCategory, ProgressLayout};
+use super::steps::ItemSteps;
 use super::story::item_key;
 
 pub use self::schema::parse_achievements;
@@ -86,6 +87,23 @@ pub struct LeftForAchievement
     /// The item as `category/item`, or the path of the value in the save.
     pub key: String,
     pub name: String,
+    /// How far the item is, where it takes more than one step. Of a value, whose name
+    /// says what it is, they are not called anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps: Option<ItemSteps>,
+}
+
+impl LeftForAchievement
+{
+    /// The name, and how far it is: `Win the bets (3 of 10 bets)`.
+    pub fn in_words(&self) -> String
+    {
+        return match self.steps.as_ref().and_then(ItemSteps::in_words)
+        {
+            Some(steps) => format!("{} ({})", self.name, steps.trim_end()),
+            None => self.name.clone(),
+        };
+    }
 }
 
 /// How far a save is with one achievement.
@@ -121,6 +139,27 @@ impl AchievementStanding
     pub fn is_met(&self) -> bool
     {
         return self.done >= self.needed;
+    }
+
+    /// What takes one item that is counted is as far as that item: 3 of 10 bets
+    /// says more than 0 of 1. A time and a share stay with the item, which has words for them.
+    fn counted_by_its_only_item(mut self) -> Self
+    {
+        if self.needed != 1 || self.unknown > 0
+        {
+            return self;
+        }
+        if let [only] = self.left.as_mut_slice()
+            && let Some(steps) = only.steps.take_if(|steps| {
+                let has_own_words = steps.called.is_empty() || steps.is_time() || steps.is_percent();
+                return steps.done < steps.count && !has_own_words;
+            })
+        {
+            self.done = as_count(steps.done);
+            self.needed = as_count(steps.count);
+            self.what = steps.called;
+        }
+        return self;
     }
 }
 
@@ -186,7 +225,12 @@ impl AchievementTies
                 return report.categories.iter().find(|shown| return shown.id == category.id).map(|shown| return (category, shown));
             })
             .collect();
-        let save = CheckedSave { lists, fields: &annotated.fields, game_percent: report.game_percent.as_ref().and_then(percent_of) };
+        let save = CheckedSave {
+            lists,
+            steps: &report.steps,
+            fields: &annotated.fields,
+            game_percent: report.game_percent.as_ref().and_then(percent_of),
+        };
         return self.ties.iter().filter_map(|tie| return tie.in_save(&save)).collect();
     }
 }
@@ -196,6 +240,8 @@ struct CheckedSave<'a>
 {
     /// Each category of the checklist that applies to the save, with its result.
     lists: Vec<(&'a ProgressCategory, &'a CategoryProgress)>,
+    /// How far the items are that take more than one step.
+    steps: &'a BTreeMap<String, ItemSteps>,
     fields: &'a [AnnotatedField],
     game_percent: Option<u64>,
 }
@@ -218,15 +264,21 @@ impl AchievementTie
             Some(what) => what.clone(),
             None => self.category_name(save)?,
         };
-        return Some(AchievementStanding {
+        let mut left = all.left;
+        for item in left.iter_mut().filter(|item| return item.steps.is_none())
+        {
+            item.steps = save.steps.get(&item.key).cloned();
+        }
+        let standing = AchievementStanding {
             id: self.id.clone(),
             done: all.done,
             needed: all.needed,
             unknown: all.unknown,
             what,
-            left: all.left,
+            left,
             also: self.also.clone(),
-        });
+        };
+        return Some(standing.counted_by_its_only_item());
     }
 
     /// The name of the one category that the achievement is about, as it is
@@ -321,7 +373,7 @@ fn add_category(reached: &mut Reached, category: &ProgressCategory, shown: &Cate
         reached.unknown = reached.unknown.saturating_add(as_count(shown.unknown));
         reached.needed = reached.needed.saturating_add(as_count(shown.total));
         reached.left.extend(shown.missing_items.iter().map(|item| {
-            return LeftForAchievement { key: item_key(&category.id, &item.id), name: item.name.clone() };
+            return LeftForAchievement { key: item_key(&category.id, &item.id), name: item.name.clone(), steps: None };
         }));
         return;
     }
@@ -337,7 +389,11 @@ fn add_category(reached: &mut Reached, category: &ProgressCategory, shown: &Cate
         match shown.item_states.get(index).copied().flatten().filter(|_| return !is_mere_count)
         {
             Some(true) => reached.done = reached.done.saturating_add(1),
-            Some(false) => reached.left.push(LeftForAchievement { key: item_key(&category.id, &item.id), name: item.name.clone() }),
+            Some(false) =>
+            {
+                let key = item_key(&category.id, &item.id);
+                reached.left.push(LeftForAchievement { key, name: item.name.clone(), steps: None });
+            }
             None => reached.unknown = reached.unknown.saturating_add(1),
         }
     }
@@ -352,11 +408,22 @@ fn values_in_save(patterns: &Patterns, at_least: f64, fields: &[AnnotatedField])
         match field.value.as_f64()
         {
             Some(value) if value >= at_least => reached.done = reached.done.saturating_add(1),
-            Some(_) => reached.left.push(LeftForAchievement { key: field.path.clone(), name: name_of_value(patterns, field) }),
+            Some(value) =>
+            {
+                let name = name_of_value(patterns, field);
+                reached.left.push(LeftForAchievement { key: field.path.clone(), name, steps: steps_of_value(value, at_least) });
+            }
             None => reached.unknown = reached.unknown.saturating_add(1),
         }
     }
     return Some(reached).filter(|reached| return reached.needed > 0);
+}
+
+/// How far a value is that has to be so high. Its name says what it is.
+fn steps_of_value(value: f64, at_least: f64) -> Option<ItemSteps>
+{
+    let [done, count] = [value, at_least].map(|figure| return usize::try_from(whole(figure)).ok());
+    return Some(ItemSteps { called: String::new(), done: done?, count: count?, next: None });
 }
 
 fn sum_in_save(patterns: &Patterns, needed: u64, fields: &[AnnotatedField]) -> Option<Reached>

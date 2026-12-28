@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::package_store::platform_packages;
-use crate::progress::achievements::{AchievementStanding, parse_achievements};
+use crate::progress::achievements::{AchievementStanding, LeftForAchievement, parse_achievements};
 use crate::progress::item_patterns::matches_pattern;
 
 const ACHIEVEMENTS: &str = r#"
@@ -97,6 +97,7 @@ fn what_is_left_is_named_where_the_save_says_it()
     {
         let named = standings().into_iter().find(|one| return one.id == id).expect("the save tells of it").left;
         assert_eq!(named.first().map(|left| return left.name.as_str()), Some("Snapshots"), "{id}");
+        assert_eq!(named.first().map(LeftForAchievement::in_words).as_deref(), Some("Snapshots (3 of 5)"), "{id}");
     }
     let both = standings().into_iter().find(|one| return one.id == "SOME_OF_BOTH").expect("the save tells of it");
     assert_eq!(both.also.as_deref(), Some("a dance"));

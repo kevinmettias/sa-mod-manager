@@ -7,7 +7,7 @@ use super::super::compact_text::as_sentence;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::{lasting, when};
 use super::super::progress_marks::progress_bar;
-use crate::capabilities::progress::AchievementStanding;
+use crate::capabilities::progress::{AchievementStanding, LeftForAchievement};
 use crate::theme::{self, colors};
 use crate::workspace::steam_play::SteamHistory;
 
@@ -198,7 +198,7 @@ fn left_in_words(standing: &AchievementStanding) -> String
     let wanted = standing.needed.saturating_sub(standing.done);
     let is_a_choice = standing.unknown == 0 && u64::try_from(standing.left.len()).is_ok_and(|left| return left > wanted);
     let start = if is_a_choice { format!("Any {wanted} of") } else { "Left".to_string() };
-    let named: Vec<&str> = standing.left.iter().take(NAMED_LEFT).map(|left| return left.name.as_str()).collect();
+    let named: Vec<String> = standing.left.iter().take(NAMED_LEFT).map(LeftForAchievement::in_words).collect();
     let more = standing.left.len().saturating_sub(NAMED_LEFT);
     let more = if more == 0 { String::new() } else { format!(" and {more} more") };
     return format!("{start}: {}{more}", named.join(", "));
@@ -252,12 +252,11 @@ fn percent_in_words(percent: f64) -> String
 mod tests
 {
     use super::*;
-    use crate::capabilities::progress::LeftForAchievement;
     use crate::workspace::steam_play::Achievement;
 
     fn standing(left: &[&str]) -> AchievementStanding
     {
-        let left = left.iter().map(|key| return LeftForAchievement { key: (*key).to_string(), name: key.to_uppercase() });
+        let left = left.iter().map(|key| return LeftForAchievement { key: (*key).to_string(), name: key.to_uppercase(), steps: None });
         return AchievementStanding { id: "a".to_string(), done: 1, needed: 6, unknown: 0, what: "jumps".to_string(), left: left.collect(), also: None };
     }
 

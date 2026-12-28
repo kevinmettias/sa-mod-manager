@@ -322,13 +322,13 @@ impl ItemSteps
         return Some(if self.is_percent() { format!("{done}%") } else { format!("{done} of {count}") });
     }
 
-    fn is_percent(&self) -> bool
+    pub(super) fn is_percent(&self) -> bool
     {
         return self.called == "%";
     }
 
     /// Nobody can read so many seconds, so they are told in hours and minutes.
-    fn is_time(&self) -> bool
+    pub(super) fn is_time(&self) -> bool
     {
         return self.called == "seconds";
     }
