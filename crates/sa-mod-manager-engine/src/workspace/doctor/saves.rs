@@ -1,5 +1,6 @@
 //! Findings about save data: save sets and their revisions, bound sets, interrupted save sessions and the save folder.
 
+use super::in_words::counted;
 use super::{Path, Finding, load_profile_for_edit, Severity, fs, read_capped, MAX_CONTROL_FILE_BYTES, safe_name, read_active_profile, resolve_save_policy, SavePolicyOverrides, FindingDraft, scan_saves_for_rules};
 
 /// A profile bound to a set whose active revision is machine state would fail
@@ -57,17 +58,16 @@ pub(super) fn collect_bound_save_set_findings(
         id: "saves.bound-machine-state".to_string(),
         severity: Severity::Warning,
         category: "saves".to_string(),
-        title: "The bound save set cannot be played".to_string(),
+        title: "The save set of this profile has no saves to play with".to_string(),
         detail: format!(
-            "profile `{profile_name}` binds `{set}`, whose active revision `{active}` was captured \
-             by `{}` and does not represent save files. Make a save-file/runtime revision active \
-             or bind another set before launching",
+            "The profile {profile_name} is played with the save set {set}. Its active revision {active} was \
+             captured by {}, which keeps no save files.",
             descriptor.kind
         ),
         evidence: vec![set, active.to_string()],
         suppressed: false,
         install_from: None,
-        suggested_fix: Some("saves set bind".to_string()),
+        suggested_fix: Some("Make another revision active, or bind another set: \"Save sets and sessions\" on the Health page, or `saves set bind`.".to_string()),
     });
 }
 
@@ -147,17 +147,15 @@ pub(super) fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Fin
             id: "saves.linked-artifact-missing".to_string(),
             severity: Severity::Warning,
             category: "saves".to_string(),
-            title: "Linked experiment artifacts are missing".to_string(),
+            title: "Files linked to an earlier save are missing".to_string(),
             detail: format!(
-                "{} artifact(s) linked to save revisions no longer exist at their recorded \
-                 path; experiment provenance cannot be verified. Re-link the artifact or \
-                 restore it where its owning tool keeps it",
-                missing_artifacts.len()
+                "{} gone from the recorded place, so nobody can check where those saves came from.",
+                counted(missing_artifacts.len(), "linked file is", "linked files are")
             ),
             evidence: missing_artifacts,
             suppressed: false,
             install_from: None,
-            suggested_fix: Some("saves set link".to_string()),
+            suggested_fix: Some("Put the file back, or link it again with `saves set link`.".to_string()),
         });
     }
     if damaged.is_empty()
@@ -168,16 +166,15 @@ pub(super) fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Fin
         id: "saves.objects-missing".to_string(),
         severity: Severity::Warning,
         category: "saves".to_string(),
-        title: "Save history files are missing from storage".to_string(),
+        title: "Some earlier saves cannot be brought back".to_string(),
         detail: format!(
-            "{} save file(s) in history have no stored object and no legacy copy; restoring those \
-             revisions will refuse. Re-capture the set from live saves or keep a current backup",
-            damaged.len()
+            "{} gone from where the earlier saves are kept.",
+            counted(damaged.len(), "save file is", "save files are")
         ),
         evidence: damaged,
         suppressed: false,
         install_from: None,
-        suggested_fix: Some("saves set capture".to_string()),
+        suggested_fix: Some("Keep the saves you have now: \"Save sets and sessions\" on the Health page, or `saves set capture`.".to_string()),
     });
 }
 
@@ -266,19 +263,17 @@ pub(super) fn collect_save_session_findings(game_root: &Path, findings: &mut Vec
         id: "saves.interrupted".to_string(),
         severity: Severity::Warning,
         category: "saves".to_string(),
-        title: "An interrupted managed save session was found".to_string(),
+        title: "A play session was cut off before its saves were kept".to_string(),
         detail: format!(
-            "session {} (set {}, state {}) did not finish; run `saves session recover` to capture the progress made in the game and restore the previous live saves",
-            session.session_id, session.save_set, session.state
+            "It was played with the save set {}. What you did in the game is still in its save folder, and the saves that were there before are kept aside.",
+            session.save_set
         ),
-        evidence: session
-            .roots
-            .iter()
-            .map(|root| root.path.clone())
+        evidence: std::iter::once(format!("session {} ({})", session.session_id, session.state))
+            .chain(session.roots.iter().map(|root| root.path.clone()))
             .collect(),
         suppressed: false,
         install_from: None,
-        suggested_fix: Some("saves session recover".to_string()),
+        suggested_fix: Some("\"Recover interrupted session\" under \"Save sets and sessions\" on the Health page, or `saves session recover`, keeps that progress and puts the earlier saves back.".to_string()),
     });
 }
 
@@ -296,9 +291,10 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
             "saves",
             "saves.lookup-failed",
             Severity::Warning,
-            "Save folder could not be looked up",
+            "The save folder could not be looked up",
         )
-        .detail(format!("{reason}. A launch that protects the saves is refused until this is fixed; setting `save_root` in the config names the folder without asking."))
+        .detail(format!("{reason}. Until this is put right, a launch that protects the saves is refused."))
+        .fix("Name the folder yourself with `save_root` in the config.")
         .push(findings);
         return;
     }
@@ -310,9 +306,10 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
                 "saves",
                 "saves.unresolved",
                 Severity::Warning,
-                "Save folder could not be found",
+                "The save folder could not be found",
             )
-            .detail("The adapter could not locate this game's save directory, so save snapshots cannot be taken. Set `save_root` in the config or pass `--save-root`.")
+            .detail("Without it no copies of your saves can be kept.")
+            .fix("Name the folder yourself with `save_root` in the config, or with `--save-root`.")
             .push(findings);
         }
         return;
@@ -327,7 +324,7 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
                 "saves",
                 "saves.unreadable",
                 Severity::Warning,
-                "Saves could not be listed",
+                "The saves could not be listed",
             )
             .detail(format!("{}: {error}", root.display()))
             .push(findings);
@@ -340,7 +337,7 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
             "saves",
             "saves.empty",
             Severity::Info,
-            "Save folder found but no saves yet",
+            "There are no saves yet",
         )
         .detail(root.display().to_string())
         .push(findings);

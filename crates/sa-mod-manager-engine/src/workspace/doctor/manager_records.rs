@@ -1,6 +1,8 @@
 //! Findings about records the manager keeps: version history, bootstrap installs, trash batches, state backups and in-place packages.
 
 use super::{Path, Finding, state_directory, fs, read_capped, MAX_CONTROL_FILE_BYTES, Severity, collect_bootstrap_installs, EVIDENCE_LIMIT, read_active_profile, collect_local_packages, FindingDraft};
+use super::in_words::counted;
+use crate::reporting::local_datetime;
 
 /// A version-history index entry whose snapshot directory is gone cannot be
 /// rolled back to. Pruning reconciles these, but doctor should say so before a
@@ -53,16 +55,16 @@ pub(super) fn collect_version_history_findings(game_root: &Path, findings: &mut 
         id: "updates.version-history-damaged".to_string(),
         severity: Severity::Warning,
         category: "updates".to_string(),
-        title: "Captured versions are missing their snapshots".to_string(),
+        title: "Earlier versions of mods are missing".to_string(),
         detail: format!(
-            "{} version history entr(ies) name a snapshot directory that is gone; rolling back to \
-             them would fail. `update gc` reconciles the index",
-            damaged.len()
+            "The files of {} are gone, so you cannot go back to {}.",
+            counted(damaged.len(), "earlier version", "earlier versions"),
+            if damaged.len() == 1 { "it" } else { "them" }
         ),
         evidence: damaged,
         suppressed: false,
         install_from: None,
-        suggested_fix: Some("update gc".to_string()),
+        suggested_fix: Some("Take them off the list with `update gc`.".to_string()),
     });
 }
 
@@ -78,11 +80,8 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
                 id: "bootstrap-install-incomplete".to_string(),
                 severity: Severity::Warning,
                 category: "runtime".to_string(),
-                title: "Bootstrap operation was interrupted".to_string(),
-                detail: format!(
-                    "bootstrap install `{}` never finished installing or uninstalling; the files it records are still recoverable.",
-                    install.mod_id
-                ),
+                title: format!("The loader files of {} are only partly in place", install.mod_id),
+                detail: "Putting them into the game folder, or taking them out again, was interrupted. What was there before is kept.".to_string(),
                 evidence: install
                     .files
                     .iter()
@@ -93,7 +92,7 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
                 suppressed: false,
                 install_from: None,
                 suggested_fix: Some(format!(
-                    "Run `bootstrap-uninstall {}` to restore the originals it recorded, then install again",
+                    "Bring back what was there before, and then install them again: \"Loader files in the game folder\" on the Health page, or `bootstrap-uninstall {}`.",
                     install.mod_id
                 )),
             });
@@ -108,11 +107,8 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
             id: "bootstrap-install-drift".to_string(),
             severity: Severity::Warning,
             category: "runtime".to_string(),
-            title: "Bootstrap-installed files changed or missing".to_string(),
-            detail: format!(
-                "bootstrap install `{}` has {drifted} file(s) changed or missing since it was installed; uninstall will refuse until they are addressed.",
-                install.mod_id
-            ),
+            title: format!("{} changed or missing", counted(drifted, &format!("loader file of {} is", install.mod_id), &format!("loader files of {} are", install.mod_id))),
+            detail: "They were put into the game folder and are no longer as they were then. Until that is put right they cannot be taken out again.".to_string(),
             evidence: install
                 .files
                 .iter()
@@ -123,7 +119,7 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
             suppressed: false,
             install_from: None,
             suggested_fix: Some(format!(
-                "Reinstall with `bootstrap-install {}` or restore the files and run `bootstrap-uninstall {}`",
+                "Install them again with `bootstrap-install {}`, or put the files back as they were and take them out with `bootstrap-uninstall {}`.",
                 install.mod_id, install.mod_id
             )),
         });
@@ -144,11 +140,10 @@ pub(super) fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Findin
             id: "trash-batch-incomplete".to_string(),
             severity: Severity::Warning,
             category: "trash".to_string(),
-            title: "A trash batch was interrupted".to_string(),
+            title: "Moving files to the trash was interrupted".to_string(),
             detail: format!(
-                "trash batch `{}` records {} path(s) whose move or restore did not finish; emptying the trash will not touch it.",
-                batch.name,
-                batch.entries.len()
+                "{}, and the trash may have the only copy. Emptying the trash leaves that alone.",
+                counted(batch.entries.len(), "file or folder may not be where it belongs", "files or folders may not be where they belong")
             ),
             evidence: batch
                 .entries
@@ -159,7 +154,7 @@ pub(super) fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Findin
             suppressed: false,
             install_from: None,
             suggested_fix: Some(format!(
-                "Run `trash restore {}` to move the recorded paths back",
+                "Bring them back: \"Trash\" on the Health page, or `trash restore {}`.",
                 batch.name
             )),
         });
@@ -181,24 +176,23 @@ pub(super) fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec
         .filter(|backup| backup.in_progress || backup.error.is_some())
         .take(EVIDENCE_LIMIT)
     {
-        let detail = backup
-            .error
-            .clone()
-            .unwrap_or_else(|| "the snapshot did not finish writing".to_string());
+        let which = if backup.created_unix == 0 { "It".to_string() } else { format!("The one of {}", local_datetime(backup.created_unix)) };
+        let problem = match &backup.error
+        {
+            Some(error) => format!("cannot be read ({error})"),
+            None => "was not finished".to_string(),
+        };
         findings.push(Finding {
             id: "state-backup-incomplete".to_string(),
             severity: Severity::Warning,
             category: "backup".to_string(),
-            title: "A control-state snapshot is incomplete".to_string(),
-            detail: format!(
-                "state backup `{}` is not restorable: {detail}",
-                backup.id
-            ),
+            title: "A backup of the manager's records cannot be used".to_string(),
+            detail: format!("{which} {problem}. Your mods and profiles are as they were, and other backups are not affected."),
             evidence: vec![backup.id.clone()],
             suppressed: false,
             install_from: None,
             suggested_fix: Some(
-                "Choose another snapshot with `backup list`, or create a fresh one with `backup create`"
+                "Make a new one: \"State backups\" on the Health page, or `backup create`."
                     .to_string(),
             ),
         });

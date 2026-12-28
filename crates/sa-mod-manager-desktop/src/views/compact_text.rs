@@ -1,6 +1,7 @@
 //! Short text for small places: reasons as sentences and clipped cells.
 
-use eframe::egui;
+use eframe::egui::{self, FontId, TextFormat, text::LayoutJob};
+use crate::theme::{self, colors};
 pub(super) use crate::capabilities::world_map::measures::distance_in_words;
 
 /// A reason as a sentence of its own, without the backticks that a terminal shows
@@ -8,6 +9,30 @@ pub(super) use crate::capabilities::world_map::measures::distance_in_words;
 pub(super) fn as_sentence(reason: &str) -> String
 {
     return sa_mod_manager_engine::reporting::as_sentence(&reason.replace('`', ""));
+}
+
+/// The same words without the backticks around the names of commands and files, for
+/// places that show only one kind of letters.
+pub(super) fn plainly(text: &str) -> String
+{
+    return text.replace('`', "");
+}
+
+/// Words with what stands between backticks set like something to type.
+pub(super) fn with_commands(ui: &egui::Ui, text: &str) -> egui::text::LayoutJob
+{
+    let colors = colors(ui);
+    let words = TextFormat::simple(FontId::proportional(theme::BODY_SIZE), colors.text);
+    let command = TextFormat { background: colors.hovered, ..TextFormat::simple(FontId::monospace(theme::SMALL_SIZE), colors.text) };
+    let mut job = LayoutJob::default();
+    let parts: Vec<&str> = text.split('`').collect();
+    // An odd one out begins a command that never ends, so it is no command.
+    let is_paired = parts.len() % 2 == 1;
+    for (index, part) in parts.into_iter().enumerate()
+    {
+        job.append(part, 0.0, if is_paired && index % 2 == 1 { command.clone() } else { words.clone() });
+    }
+    return job;
 }
 
 /// Shorten `text` to at most `max` characters with an ellipsis, so long free-text
@@ -124,6 +149,20 @@ pub(super) fn is_named_after(name: &str, person: &str) -> bool
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn what_can_be_typed_is_set_apart()
+    {
+        egui::__run_test_ui(|ui| {
+            let job = with_commands(ui, "Make one: `backup create`.");
+            assert_eq!(job.text, "Make one: backup create.");
+            let fonts: Vec<bool> = job.sections.iter().map(|part| return part.format.font_id.family == egui::FontFamily::Monospace).collect();
+            assert_eq!(fonts, [false, true, false]);
+            let odd = with_commands(ui, "It`s one alone");
+            assert!(odd.sections.iter().all(|part| return part.format.font_id.family == egui::FontFamily::Proportional));
+        });
+        assert_eq!(plainly("Run `recover`."), "Run recover.");
+    }
 
     #[test]
     fn a_name_that_begins_with_the_giver_tells_who_it_is()

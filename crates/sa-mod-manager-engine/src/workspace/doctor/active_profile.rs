@@ -48,13 +48,10 @@ pub(super) fn collect_profile_source_findings(game_root: &Path, findings: &mut V
                     "profile",
                     "profile.missing_source",
                     Severity::Warning,
-                    &format!(
-                        "{}: install root `{}` source is missing",
-                        config.id, root.source
-                    ),
+                    &format!("Files of {} are missing: {}", config.id, root.source),
                 )
-                .detail(source.display().to_string())
-                .fix("Re-import the package or restore its library from trash.")
+                .detail(format!("This profile copies from {}, which is not there.", source.display()))
+                .fix("Import the mod again, or bring its files back: \"Trash\" on the Health page, or `trash list`.")
                 .push(findings);
             }
         }
@@ -68,7 +65,7 @@ pub(super) fn collect_profile_source_findings(game_root: &Path, findings: &mut V
 pub(super) fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let profile = read_active_profile(game_root);
-    let fix = "Clear or correct the winner (`profile-unwinner`, or the Play panel's Per-file winners).";
+    let fix = "Clear or correct the rule: \"Per-file winners\" on the Play page, or `profile-unwinner`.";
     if let Ok(problems) = super::super::compat::winner_override_problems(game_root, &profile)
     {
         for (index, problem) in problems.into_iter().enumerate()
@@ -80,8 +77,8 @@ pub(super) fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Findi
                 &problem,
             )
             .detail(format!(
-                "Per-file winners in profile `{profile}` decide which of a destination's \
-                 providers copies it; two patterns naming different providers copy nothing."
+                "The per-file winners of the profile {profile} say which mod provides a file that several \
+                 mods bring. Where two rules name different mods, neither is copied."
             ))
             .fix(fix)
             .push(findings);
@@ -98,8 +95,8 @@ pub(super) fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Findi
                 &rule,
             )
             .detail(format!(
-                "A winner decides only among a destination's providers; this pattern in \
-                 profile `{profile}` names a mod that provides none of its files."
+                "This rule of the profile {profile} names a mod that has none of the files it is about, \
+                 so it does nothing."
             ))
             .fix(fix)
             .push(findings);
@@ -124,9 +121,9 @@ pub(super) fn collect_step_choice_findings(game_root: &Path, findings: &mut Vec<
             &problem,
         )
         .detail(format!(
-            "External-tool decisions in profile `{profile}` record which mod's package to apply for a              shared game file; a decision that no longer matches a shared target does nothing."
+            "The profile {profile} records whose change is made to a game file that several mods change. This choice fits no such file any more, so it does nothing."
         ))
-        .fix("Re-record it with `step-choice`, or clear it with `step-unchoice`.")
+        .fix("Choose again with `step-choice`, or clear the choice with `step-unchoice`.")
         .push(findings);
     }
 }
@@ -165,14 +162,14 @@ pub(super) fn collect_launch_target_findings(
                 "launch",
                 "launch.target",
                 Severity::Error,
-                "The profile's launch target has no executable",
+                "The program that this profile starts is not there",
             )
             .detail(format!(
-                "variant: {}; launcher: {}",
-                variant.as_deref().unwrap_or("(install default)"),
-                launcher.as_deref().unwrap_or("(variant default)")
+                "Variant of the game: {}. Launcher: {}.",
+                variant.as_deref().unwrap_or("as installed"),
+                launcher.as_deref().unwrap_or("the one of the variant")
             ))
-            .fix("Set a variant/launcher this install provides (`profile-variant`, `profile-launcher`).")
+            .fix("Choose a variant and a launcher that this game folder has (`profile-variant`, `profile-launcher`).")
             .push(findings);
         }
         Err(err) => {
@@ -180,10 +177,10 @@ pub(super) fn collect_launch_target_findings(
                 "launch",
                 "launch.target",
                 Severity::Error,
-                "The profile's launch target cannot be resolved",
+                "The program that this profile starts could not be found",
             )
             .detail(err.to_string())
-            .fix("Set a variant/launcher this install provides (`profile-variant`, `profile-launcher`).")
+            .fix("Choose a variant and a launcher that this game folder has (`profile-variant`, `profile-launcher`).")
             .push(findings);
         }
     }

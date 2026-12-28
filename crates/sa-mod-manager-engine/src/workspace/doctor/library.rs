@@ -37,15 +37,15 @@ pub(super) fn collect_library_findings(game_root: &Path, findings: &mut Vec<Find
         if drift.is_drifted()
         {
             // A source gone with no import record has nothing to mismatch.
-            let problem = if drift.source_missing { "source is missing" } else { "no longer matches import.json" };
+            let problem = if drift.source_missing { "are gone" } else { "changed since the import" };
             FindingDraft::new(
                 "library",
                 &format!("library.{}.drift", drift.mod_id),
                 Severity::Warning,
-                &format!("{} library {problem}", drift.mod_id),
+                &format!("The files of {} in the library {problem}", drift.mod_id),
             )
             .detail(drift.summary())
-            .fix("Re-import the package, or restore the library from trash.")
+            .fix("Import the mod again, or bring its files back: \"Trash\" on the Health page, or `trash list`.")
             .push(findings);
         }
     }
@@ -90,7 +90,7 @@ pub(super) fn report_unreferenced_library_folders(
             several => format!("The library has no record of {} of its folders", several.len()),
         },
     )
-    .detail("A failed import can leave content here; nothing deploys it. Re-import the package to use it, or remove the folder.")
+    .detail("An import that failed can leave files behind, and no profile uses them. Import the mod again to use it, or remove the folder.")
     .evidence(incomplete.iter().take(EVIDENCE_LIMIT).cloned().collect())
     .push(findings);
 }
@@ -131,8 +131,8 @@ pub(super) fn report_unreadable_state_files(game_root: &Path, mut unreadable: Ve
         Severity::Warning,
         &if unreadable.len() == 1 { "A profile or mod file cannot be read".to_string() } else { format!("{} profile or mod files cannot be read", unreadable.len()) },
     )
-    .detail("A file that does not parse breaks every command that reads it.")
-    .fix("Restore it with `trash list` / `backup list`, or repair the JSON by hand.")
+    .detail("Whatever reads such a file fails until it is whole again.")
+    .fix("Bring back an earlier copy (`backup list`, `trash list`), or repair the JSON by hand.")
     .evidence(unreadable.iter().take(EVIDENCE_LIMIT).cloned().collect())
     .push(findings);
 }

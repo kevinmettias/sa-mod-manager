@@ -1,5 +1,6 @@
 //! Findings for environment-mode profiles: their built tree, their save session and their local Special K wrapper.
 
+use super::in_words::how_it_ended;
 use super::{state_directory, FindingDraft, human_bytes, Path, Finding, load_profile_for_edit, profile_deployment, DeploymentMode, environment_status, Severity, SaveSession, list_sessions, DoctorReport, fs, UNIX_EPOCH, PathBuf, read_active_profile};
 
 /// Environment-mode profiles are diagnosed before Play tries to use the
@@ -31,13 +32,13 @@ pub(super) fn collect_environment_deployment_findings(
             id: "environment.missing".to_string(),
             severity: Severity::Warning,
             category: "environment".to_string(),
-            title: "Environment mode is selected but no environment is built".to_string(),
-            detail: "Play builds one on the next launch, or run `environment build`"
+            title: "The isolated copy of the game is not built yet".to_string(),
+            detail: "This profile is played from a copy beside the game. Play builds it before the first launch."
                 .to_string(),
             evidence: vec![status.environment_root],
             suppressed: false,
             install_from: None,
-            suggested_fix: Some("environment build".to_string()),
+            suggested_fix: Some(format!("Press Play, or build it now: \"Isolated environment\" on the Play page, or `environment build {profile_name}`.")),
         });
         return;
     }
@@ -47,20 +48,20 @@ pub(super) fn collect_environment_deployment_findings(
             id: "environment.stale".to_string(),
             severity: Severity::Warning,
             category: "environment".to_string(),
-            title: "The environment is stale".to_string(),
+            title: "The isolated copy of the game is out of date".to_string(),
             detail: if status.game_version_changed
             {
-                "the installed game version changed since the environment was built; rebuild before launching"
+                "The game has another version than when the copy was built."
             }
             else
             {
-                "the profile changed since the environment was built; rebuild before launching"
+                "The profile changed after the copy was built."
             }
             .to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
             install_from: None,
-            suggested_fix: Some("environment rebuild".to_string()),
+            suggested_fix: Some(format!("Rebuild it before you play: \"Isolated environment\" on the Play page, or `environment rebuild {profile_name}`.")),
         });
     }
     if !status.write_isolated
@@ -69,12 +70,12 @@ pub(super) fn collect_environment_deployment_findings(
             id: "environment.hardlinked".to_string(),
             severity: Severity::Info,
             category: "environment".to_string(),
-            title: "The environment shares the game's large assets with the install".to_string(),
-            detail: "the game's large read-only assets (archives, models, audio) are hardlinked to the install rather than copied; files the game writes are copies. `environment rebuild --copy` makes a full copy".to_string(),
+            title: "The isolated copy shares its large files with the game".to_string(),
+            detail: "Archives, models and sounds are the same files on the disk as those of the game, which saves room. Files that the game writes are copies of their own.".to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
             install_from: None,
-            suggested_fix: Some("environment rebuild".to_string()),
+            suggested_fix: Some(format!("`environment rebuild {profile_name} --copy` makes one that shares nothing.")),
         });
     }
     if status
@@ -86,13 +87,13 @@ pub(super) fn collect_environment_deployment_findings(
             id: "environment.recipe-missing".to_string(),
             severity: Severity::Info,
             category: "environment".to_string(),
-            title: "The environment has no recipe digest".to_string(),
-            detail: "an older build recorded no reproducibility digest; rebuild to record one"
+            title: "The isolated copy was built by an older version of the manager".to_string(),
+            detail: "It has no record of what it was made of, so it cannot be compared with another one."
                 .to_string(),
             evidence: vec![status.environment_root],
             suppressed: false,
             install_from: None,
-            suggested_fix: Some("environment rebuild".to_string()),
+            suggested_fix: Some(format!("Rebuild it when you have the time: \"Isolated environment\" on the Play page, or `environment rebuild {profile_name}`.")),
         });
     }
 }
@@ -137,18 +138,15 @@ pub(super) fn report_environment_session_as_last_run(report: &mut DoctorReport)
         category: "run".to_string(),
         title: if succeeded
         {
-            "Last environment session exited successfully"
+            "The last run ended well"
         }
         else
         {
-            "Last environment session exited with an error"
+            "The last run ended with an error"
         }
         .to_string(),
-        detail: format!(
-            "{} state={} exit={:?}",
-            session.session_id, session.state, session.game.exit_code
-        ),
-        evidence: vec![session.session_id.clone()],
+        detail: how_it_ended(session.game.exit_code),
+        evidence: vec![format!("session {} ({})", session.session_id, session.state)],
         suppressed: false,
         install_from: None,
         suggested_fix: if succeeded
@@ -157,7 +155,7 @@ pub(super) fn report_environment_session_as_last_run(report: &mut DoctorReport)
         }
         else
         {
-            Some("Run `last-run` for the session notes and log tails.".to_string())
+            Some("The Telemetry page lists every run, and `last-run` shows the notes of this one and the end of its logs.".to_string())
         },
     });
 }
@@ -257,15 +255,15 @@ pub(super) fn collect_orphaned_environment_findings(game_root: &Path, findings: 
             "environment",
             &format!("environment.{name}.orphaned"),
             Severity::Warning,
-            &format!("environment `{name}` has no profile"),
+            &format!("The isolated copy {name} has no profile any more"),
         )
         .detail(format!(
-            "deployments/{name} holds a built environment ({}) whose profile no longer exists; nothing launches, rebuilds or cleans it up.",
+            "It takes {} on the disk, and nothing plays it, rebuilds it or cleans it up.",
             human_bytes(bytes)
         ))
         .evidence(vec![path.display().to_string()])
         .fix(format!(
-            "Run `environment delete {name} --yes` to move it to the trash, or restore its profile (`backup list`, `trash list`)."
+            "Move it to the trash with `environment delete {name} --yes`, or bring its profile back (`backup list`, `trash list`)."
         ))
         .push(findings);
     }

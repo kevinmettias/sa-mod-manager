@@ -1,5 +1,7 @@
 //! The last run: its journal findings and the `last-run` printout with log tails.
 
+use super::in_words::how_it_ended;
+use crate::reporting::local_datetime;
 use super::{Path, AppError, collect_doctor_report, human_datetime, is_environment_session_newer, RUN_RESULT_SUCCESS, PathBuf, OsStr, fs, RunOutcome, Finding, state_directory, interrupted_install, FindingDraft, Severity, read_run_outcome_for_journal, read_capped, MAX_CONTROL_FILE_BYTES, RUN_RESULT_LAUNCH_FAILED, read_text_any_encoding_capped};
 
 /// Print the last run with the two log tails, without requiring the full doctor.
@@ -144,11 +146,11 @@ pub(super) fn collect_run_findings(
             "install",
             "install.interrupted",
             Severity::Error,
-            "An install was interrupted",
+            "An install was cut off",
         )
-        .detail(format!("Transaction {} left an install lock.", lock.txid))
-        .evidence(vec![lock.journal.display().to_string()])
-        .fix("Run `recover` to roll it back.")
+        .detail("Its files may be only partly in the game folder. What it replaced is kept.")
+        .evidence(vec![format!("install {}", lock.txid), lock.journal.display().to_string()])
+        .fix("Take it back with `recover`.")
         .push(findings);
     }
     let journal = latest_journal(&state.join("journals"));
@@ -185,19 +187,18 @@ pub(super) fn collect_run_findings(
             {
                 Severity::Warning
             };
-            FindingDraft::new("run", "run.last_failed", severity, "Last run failed")
-                .detail(format!(
-                    "{} result={} exit={:?}",
-                    outcome.txid, outcome.result, outcome.exit_code
-                ))
-                .evidence(vec![journal_text.clone()])
+            let is_started = outcome.result != RUN_RESULT_LAUNCH_FAILED;
+            let title = if is_started { "The last run ended with an error" } else { "The game could not be started" };
+            FindingDraft::new("run", "run.last_failed", severity, title)
+                .detail(if is_started { how_it_ended(outcome.exit_code.map(i64::from)) } else { "The last time you pressed Play, it did not begin to run.".to_string() })
+                .evidence(vec![format!("run {} ({})", outcome.txid, outcome.result), journal_text.clone()])
                 .fix(if cleaned_up
                 {
-                    "Run `last-run` for log tails; the run is already cleaned up."
+                    "`last-run` shows the end of its logs. Its files are already out of the game folder."
                 }
                 else
                 {
-                    "Run `last-run` for log tails, then `cleanup-run` to restore the pre-run state."
+                    "`last-run` shows the end of its logs. Then take its files out of the game folder: \"Files of earlier runs\" on the Play page, or `cleanup-run`."
                 })
                 .push(findings);
         }
@@ -212,19 +213,17 @@ pub(super) fn collect_run_findings(
                             .and_then(|value| value.trim().parse::<u64>().ok())
                     })
                 })
-                .map(|created| format!(" (prepared {})", human_datetime(created)))
+                .map(|created| format!(" on {}", local_datetime(created)))
                 .unwrap_or_default();
             FindingDraft::new(
                 "run",
                 "run.pending_cleanup",
                 Severity::Info,
-                "A materialized run is pending cleanup",
+                "Files of a run are still in the game folder",
             )
-            .detail(format!(
-                "The journal has no recorded launch outcome{prepared}."
-            ))
+            .detail(format!("They were put there for playing{prepared}, and it is not known whether the game was played."))
             .evidence(vec![journal_text.clone()])
-            .fix("Clean up with `cleanup-run <journal>` when finished playing.")
+            .fix("When you have finished playing, take them out: \"Files of earlier runs\" on the Play page, or `cleanup-run <journal>`.")
             .push(findings);
         }
     }

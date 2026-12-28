@@ -6,6 +6,7 @@ use super::super::super::state::UiTab;
 use super::super::super::widgets::selected_profile_entries;
 use super::super::super::window::ManagerWindow;
 use super::super::cards::{card, heading};
+use super::super::compact_text::plainly;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::{findings_to_mend, needs_of_later_mods};
 use crate::prelude::{Finding, Severity};
@@ -50,8 +51,7 @@ impl Notice
     fn of(finding: &Finding) -> Self
     {
         let weight = if finding.severity == Severity::Error { NoticeWeight::Error } else { NoticeWeight::Warning };
-        let about = finding.detail.clone();
-        return Self { about, finding: Some(finding.id.clone()), ..Self::new(finding.title.clone(), UiTab::Health, weight) };
+        return Self { about: plainly(&finding.detail), finding: Some(finding.id.clone()), ..Self::new(plainly(&finding.title), UiTab::Health, weight) };
     }
 }
 

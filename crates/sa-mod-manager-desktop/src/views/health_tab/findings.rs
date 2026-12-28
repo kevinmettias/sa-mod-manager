@@ -4,10 +4,11 @@ use eframe::egui;
 use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::chips::{choice, toggle};
+use super::super::compact_text::{plainly, with_commands};
 use super::super::icons::{ICON_SIDE, Icon};
 use super::super::page_parts::{FoldCommand, fold_card, told};
 use crate::prelude::{Finding, Severity};
-use crate::theme::colors;
+use crate::theme::{self, colors};
 
 /// The severities, the worst first, each with the word for several of them.
 const SEVERITIES: [(Severity, &str); 3] = [(Severity::Error, "Errors"), (Severity::Warning, "Warnings"), (Severity::Info, "Notes")];
@@ -107,18 +108,21 @@ fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key:
         return format!("Put what is missing into the game folder, from {source}. You are asked first, and it can be taken out again.");
     });
     let command = about.as_deref().map(|about| return FoldCommand { icon: Icon::Import, label: "Install…", about, is_asked: &mut is_asked_for });
-    fold_card(icon, &finding.title, &finding.detail).keyed(key).colored(color).commanded(command).asked_for(is_open).told_inside().show(ui, |ui| {
-        ui.add(egui::Label::new(&finding.detail).wrap());
-        for evidence in finding.evidence.iter().filter(|evidence| return !finding.detail.contains(evidence.as_str()))
-        {
-            ui.add(egui::Label::new(egui::RichText::new(evidence).monospace()).wrap());
-        }
+    let [title, about] = [&finding.title, &finding.detail].map(|text| return plainly(text));
+    fold_card(icon, &title, &about).keyed(key).colored(color).commanded(command).asked_for(is_open).told_inside().show(ui, |ui| {
+        ui.add(egui::Label::new(with_commands(ui, &finding.detail)).wrap());
         if let Some(fix) = &finding.suggested_fix
         {
             ui.horizontal_top(|ui| {
                 Icon::Check.show(ui, ICON_SIDE, colors.accent);
-                ui.add(egui::Label::new(fix).wrap());
+                ui.add(egui::Label::new(with_commands(ui, fix)).wrap());
             });
+        }
+        // Names of files and numbers, for whoever looks closer.
+        for evidence in finding.evidence.iter().filter(|evidence| return !finding.detail.contains(evidence.as_str()))
+        {
+            let evidence = egui::RichText::new(evidence).monospace().size(theme::SMALL_SIZE).color(colors.muted);
+            ui.add(egui::Label::new(evidence).wrap());
         }
     });
     return is_asked_for;
