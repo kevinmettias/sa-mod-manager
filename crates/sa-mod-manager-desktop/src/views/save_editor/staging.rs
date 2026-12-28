@@ -3,8 +3,8 @@
 use super::super::super::window::{ManagerWindow, SaveEditorLoaded, SaveEditorRow, StagedEdits};
 use super::save_bar::changes;
 use super::value_check::value_problem;
-use super::{FieldKind, preset_edits, resolve};
-use crate::capabilities::save_layout::{FittedPreset, PresetText, WantedValue};
+use super::{FieldKind, fit_codec_preset, resolve};
+use crate::capabilities::save_layout::{FittedPreset, PresetText};
 use crate::prelude::{AppError, PluginSave};
 
 impl ManagerWindow
@@ -135,7 +135,7 @@ fn preset_steps(
         Some(save) if edits.iter().any(|(address, _)| return preset.sets(address)) =>
         {
             let working = with_staged(save, edits).map_err(|error| return error.to_string())?;
-            builtin_preset(&working, save, preset.text.clone()).map_err(|error| return error.to_string())?
+            fit_codec_preset(&working, save, preset.text.clone()).map_err(|error| return error.to_string())?
         }
         _ => preset.clone(),
     };
@@ -197,26 +197,13 @@ pub(super) fn builtin_presets(save: &PluginSave, notes: &mut Vec<String>) -> Res
     {
         let text = PresetText { name: in_words(&info.name), id: info.name, description: info.description };
         let name = text.id.clone();
-        match builtin_preset(save, save, text)
+        match fit_codec_preset(save, save, text)
         {
             Ok(preset) => fitted.push(preset),
             Err(error) => notes.push(format!("preset {name} cannot be used: {error}")),
         }
     }
     return Ok(fitted);
-}
-
-/// What the preset `text` wants, asked of one state of a save: `working` has the
-/// staged edits, and `saved` is the file.
-fn builtin_preset(working: &PluginSave, saved: &PluginSave, text: PresetText) -> Result<FittedPreset, AppError>
-{
-    let mut wanted = Vec::new();
-    for (address, value) in preset_edits(working, &text.id)?
-    {
-        let held = resolve(saved, &address).ok().and_then(|field| return field.read(&saved.bytes));
-        wanted.push(WantedValue { is_held: held.as_ref() == Some(&value), address, value, is_least: false, is_unproven: false });
-    }
-    return Ok(FittedPreset::new(text, wanted));
 }
 
 /// The save as it would be with the staged edits, to ask the reader about. It is
@@ -320,10 +307,13 @@ mod tests
         let root = fixture_root("editor-limits");
         let (ui, _) = editor_on_sample(&root);
         let loaded = ui.save_editor.loaded.as_ref().expect("the save is open");
-        let problem = |value: &str| return value_problem(loaded, "player.0.wanted_level", value);
-        assert_eq!(problem("6"), None);
-        assert!(problem("7").is_some_and(|told| return told.contains("maximum 6")), "{:?}", problem("7"));
-        assert!(problem("many").is_some());
+        let stars = |value: &str| return value_problem(loaded, "player.0.wanted_level", value);
+        assert_eq!(stars("6"), None);
+        // The sheet leaves it out, because the game works it out from another field.
+        assert!(stars("7").is_some_and(|told| return told.contains("player.0.wanted_level takes at most 6")), "{:?}", stars("7"));
+        assert!(stars("many").is_some());
+        let health = value_problem(loaded, "player.0.health", "10001");
+        assert!(health.as_ref().is_some_and(|told| return told.contains("Health takes at most 10000")), "{health:?}");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 

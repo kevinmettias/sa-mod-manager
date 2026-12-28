@@ -51,7 +51,9 @@ pub(super) fn handle_save_mark_command(arguments: Vec<String>) -> Result<(), App
             {
                 if path.is_some()
                 {
-                    return Err(usage_error("saves mark takes one save file"));
+                    return Err(usage_error(&format!(
+                        "saves mark takes one save file, and `{other}` is a second one; each item needs a --done or --not-done of its own"
+                    )));
                 }
                 path = Some(PathBuf::from(other));
             }

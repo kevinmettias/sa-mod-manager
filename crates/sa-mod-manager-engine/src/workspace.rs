@@ -393,8 +393,8 @@ pub use runtime_bridge::{
 pub use save_facts::shown as shown_save_value;
 pub use save_inspect::{inspect_save_file, open_save_document};
 pub use plugin_saves::{
-    CopyPlan, CopyRequest, SaveCodec, dump_save, edit_save, enumerate, plan_copy, preset_edits, read_save, read_save_with,
-    resolve,
+    CopyPlan, CopyRequest, SaveCodec, dump_save, edit_save, enumerate, fit_codec_preset, plan_copy, preset_edits, read_save,
+    read_save_with, resolve,
 };
 pub use plugin_saves::{FieldEntry, FieldKind, PresetInfo, PluginSave};
 pub use save_session::{

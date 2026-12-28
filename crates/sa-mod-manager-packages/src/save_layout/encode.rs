@@ -142,10 +142,10 @@ fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64, input: &s
         if value.total_cmp(&bound) == std::cmp::Ordering::Less
         {
             return Err(AppError::Usage(format!(
-                "field `{}` value {} is below the edit minimum {}",
+                "field `{}` takes at least {}, and {} is less",
                 field.path,
-                input.trim(),
-                field.shown_bound(min)
+                field.shown_bound(min),
+                input.trim()
             )));
         }
     }
@@ -155,10 +155,10 @@ fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64, input: &s
         if value.total_cmp(&bound) == std::cmp::Ordering::Greater
         {
             return Err(AppError::Usage(format!(
-                "field `{}` value {} is above the edit maximum {}",
+                "field `{}` takes at most {}, and {} is more",
                 field.path,
-                input.trim(),
-                field.shown_bound(max)
+                field.shown_bound(max),
+                input.trim()
             )));
         }
     }
@@ -377,7 +377,7 @@ mod tests
         let field = bits_field(1, 2, 1);
         for (edit, input, reason) in [
             (&open, "4", "too few"),
-            (&bounds(2), "3", "above the edit maximum"),
+            (&bounds(2), "3", "takes at most 2, and 3 is more"),
             (&open, "-1", "whole number"),
             (&open, "true", "whole number"),
         ]

@@ -67,11 +67,10 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
         }
     }
     let path = path.ok_or_else(|| usage_error("saves edit needs a save file"))?;
-    let output = output.ok_or_else(|| {
-        usage_error(
-            "saves edit needs --output <new-file>; the original save is never modified",
-        )
-    })?;
+    if output.is_none() && !checks.is_dry_run
+    {
+        return Err(usage_error("saves edit needs --output <new-file>; the original save is never modified"));
+    }
     if edits.is_empty()
     {
         return Err(usage_error("saves edit needs at least one --set FIELD=VALUE"));
@@ -84,10 +83,10 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
         document.set(field, value)?;
     }
     let findings = document.findings()?;
-    if checks.is_dry_run
+    let Some(output) = output.filter(|_| return !checks.is_dry_run) else
     {
         return look_at(&path, &document.changes(), &findings, json);
-    }
+    };
     checks.require(&findings)?;
     let report = document.write_derived(&output, &checks.consent())?;
     if json

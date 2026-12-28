@@ -39,7 +39,7 @@ pub const PRESETS: [PresetInfo; 10] = [
     },
     PresetInfo {
         name: "health-armor",
-        description: "bring every player's health up to 200 and armor up to 100",
+        description: "fill up every player's health and armor, as far as the bars of this save go",
     },
     PresetInfo {
         name: "weapons-loadout",
@@ -110,7 +110,8 @@ pub fn preset_list() -> &'static [PresetInfo]
     return &PRESETS;
 }
 
-/// Expand one preset into explicit `(address, value)` edits for this save.
+/// Expand one preset into explicit `(address, value)` edits for this save. One
+/// that finds nothing left to do, such as a collection that is complete, has none.
 pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String)>, AppError>
 {
     let edits = match name
@@ -123,11 +124,16 @@ pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String
             edits.push((format!("player.{which}.chaos"), "0".to_string()));
             return Ok(());
         })?,
-        "health-armor" => player_edits(save, |which, edits| {
-            edits.push(at_least(save, format!("player.{which}.health"), 200)?);
-            edits.push(at_least(save, format!("player.{which}.armor"), 100)?);
-            return Ok(());
-        })?,
+        "health-armor" =>
+        {
+            // The missions of the paramedic and the vigilante make the bars longer.
+            let (health, armor) = (read_number(save, "player_info.max_health")?, read_number(save, "player_info.max_armor")?);
+            player_edits(save, |which, edits| {
+                edits.push(at_least(save, format!("player.{which}.health"), health)?);
+                edits.push(at_least(save, format!("player.{which}.armor"), armor)?);
+                return Ok(());
+            })?
+        }
         "weapons-loadout" => player_edits(save, |which, edits| {
             for (slot, weapon, ammo) in WEAPON_LOADOUT
             {
@@ -153,12 +159,6 @@ pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String
             )));
         }
     };
-    if edits.is_empty()
-    {
-        return Err(AppError::Usage(format!(
-            "preset `{name}` has no fields to write in this save"
-        )));
-    }
     return Ok(edits);
 }
 
@@ -217,6 +217,12 @@ fn read_field(save: &SaSaveFile, address: &str) -> Result<String, AppError>
     return resolve(save, address)?
         .read(&save.bytes)
         .ok_or_else(|| return AppError::Usage(format!("`{address}` cannot be read from this save")));
+}
+
+fn read_number(save: &SaSaveFile, address: &str) -> Result<u32, AppError>
+{
+    let held = read_field(save, address)?;
+    return held.parse().map_err(|_| return AppError::Usage(format!("`{address}` holds `{held}`, which is no number")));
 }
 
 fn collection_edits(save: &SaSaveFile, collection: &Collection) -> Result<Vec<(String, String)>, AppError>

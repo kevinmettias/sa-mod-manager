@@ -3,7 +3,7 @@
 use crate::capabilities::package_store::{PackageOutcome, platform_packages};
 use crate::capabilities::save_layout::{FittedPreset, PresetChange, PresetText, UNPROVEN, parse_save_layout};
 use crate::capabilities::AnnotatedLayout;
-use crate::prelude::{AppError, Path, PathBuf, PluginSave, SaveCodec, Serialize, fs, preset_edits};
+use crate::prelude::{AppError, Path, PathBuf, PluginSave, SaveCodec, Serialize, enumerate, fit_codec_preset, fs, preset_edits};
 use crate::workspace::PresetInfo;
 use super::fields::{PatchWanted, patch_save};
 use crate::workspace::save_editing::route::{SaveCommandRoute, SaveRoute, resolve_save_command_route};
@@ -162,15 +162,14 @@ fn print_presets(presets: &[ListedPreset], json: bool) -> Result<(), AppError>
     return Ok(());
 }
 
-/// The presets that find something to set in one save.
+/// The presets that fit one save, and how much each of them would change in it.
 fn presets_of_save(path: &Path, game: Option<&Path>) -> Result<Vec<ListedPreset>, AppError>
 {
     let bytes = fs::read(path)
         .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
     let SaveCommandRoute::Interpreter(route) = resolve_save_command_route(path, &bytes, game)? else
     {
-        let presets = SaveCodec::for_save(path, game)?.presets()?;
-        return Ok(presets.into_iter().map(ListedPreset::from).collect());
+        return presets_of_codec(&PluginSave::parse(SaveCodec::for_save(path, game)?, bytes)?);
     };
     let fitted = route.presets_for(&route.interpret(&bytes)?)?;
     return Ok(fitted
@@ -184,6 +183,25 @@ fn presets_of_save(path: &Path, game: Option<&Path>) -> Result<Vec<ListedPreset>
             };
         })
         .collect());
+}
+
+/// The presets that the game's own save codec brings, for one save.
+fn presets_of_codec(save: &PluginSave) -> Result<Vec<ListedPreset>, AppError>
+{
+    // Once listed, the fields are found without asking the codec for each.
+    let _ = enumerate(save)?;
+    let mut listed = Vec::new();
+    for preset in save.codec.presets()?
+    {
+        let text = PresetText { id: preset.name.clone(), name: preset.name.clone(), description: preset.description.clone() };
+        match fit_codec_preset(save, save, text)
+        {
+            Ok(fitted) => listed.push(ListedPreset { changes: Some(fitted.changes(|_| return None).len()), ..ListedPreset::from(preset) }),
+            // The others can still be used.
+            Err(err) => eprintln!("preset {} cannot be used: {err}", preset.name),
+        }
+    }
+    return Ok(listed);
 }
 
 /// Every preset of one game, or of all games that are supported here.

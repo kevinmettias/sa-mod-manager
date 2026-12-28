@@ -5,7 +5,7 @@ use super::super::window::ManagerWindow;
 use super::super::window::{
     ComparedSave, FieldDifference, RawTreeLine, ReviewFrom, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace, WaitingSave,
 };
-use super::{BTreeMap, FieldKind, PathBuf, resolve, preset_edits, AppError, enumerate};
+use super::{BTreeMap, FieldKind, PathBuf, resolve, fit_codec_preset, AppError, enumerate};
 use crate::prelude::{PluginSave, SaveCodec, unix_now};
 use crate::capabilities::raw_view::{RawFieldNode, RawView};
 use std::path::Path;

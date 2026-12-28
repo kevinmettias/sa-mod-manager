@@ -76,7 +76,8 @@ pub fn plan_marks(
         };
         planner.mark(category, item, done).map_err(|reason| {
             let name = category.items.get(item).map_or("", |item| return item.name.as_str());
-            return AppError::Usage(format!("{}: {name} cannot be marked: {reason}", category.name));
+            let what = if done { "marked" } else { "taken back" };
+            return AppError::Usage(format!("{}: {name} cannot be {what}: {reason}", category.name));
         })?;
     }
     if let Some((name, reason)) = planner.finish_groups(&groups, &finished).into_iter().next()

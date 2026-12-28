@@ -93,6 +93,8 @@ fn a_preset_never_takes_away_what_the_player_has()
     let held = [
         ("player.0.armor", "150"),
         ("player.0.health", "40"),
+        ("player_info.max_health", "176"),
+        ("player_info.max_armor", "100"),
         ("player.0.weapon.2.type", "22"),
         ("player.0.weapon.2.ammo", "9999"),
         ("player.0.weapon.5.type", "30"),
@@ -109,7 +111,7 @@ fn a_preset_never_takes_away_what_the_player_has()
     }
     for (address, value) in [
         ("player.0.armor", "150"),
-        ("player.0.health", "200"),
+        ("player.0.health", "176"),
         ("player.0.weapon.2.type", "22"),
         ("player.0.weapon.2.ammo", "9999"),
         ("player.0.weapon.5.type", "30"),
@@ -155,8 +157,7 @@ fn presets_expand_to_explicit_writes_and_apply()
     apply_edits(&mut edited, &wanted).fixture("apply wanted");
     let taken = preset_edits(&edited, "horseshoes-complete").fixture("horseshoes");
     apply_edits(&mut edited, &taken).fixture("apply horseshoes");
-    let error = preset_edits(&edited, "horseshoes-complete").expect_err("none is left");
-    assert!(error.to_string().contains("no fields to write"), "{error}");
+    assert_eq!(preset_edits(&edited, "horseshoes-complete").fixture("a complete collection"), Vec::new());
     assert!(edited.checksum_ok());
     assert_eq!(resolve(&edited, "tags.0").ok().and_then(|f| f.read(&edited.bytes)), Some("0".to_string()));
     assert_eq!(resolve(&edited, "player_info.money").ok().and_then(|f| f.read(&edited.bytes)), Some("999999999".to_string()));

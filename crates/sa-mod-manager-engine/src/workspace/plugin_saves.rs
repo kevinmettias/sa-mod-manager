@@ -7,6 +7,7 @@ use crate::capabilities::{PluginOperation, PluginScope, operation_plugins, requi
 use crate::prelude::*;
 use super::save_facts::SaveFacts;
 use crate::capabilities::progress::ChangeFinding;
+use crate::capabilities::save_layout::{FittedPreset, PresetText, WantedValue};
 use super::save_editing::change_plan::{ChangePlan, ChangeRequest, Consent, check_edited_save, require_agreement};
 use super::save_editing::codec_edit::{SettledEdit, settle_codec_edit};
 use super::save_editing::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions};
@@ -491,6 +492,20 @@ pub fn preset_edits(save: &PluginSave, name: &str) -> Result<Vec<(String, String
     return answer_field(&response, "edits");
 }
 
+/// What the codec's preset `text` wants, asked of one state of a save: `working` has
+/// the edits made so far, and `saved` is the file. List the fields of `saved` first:
+/// the codec is asked for each one that is not known yet.
+pub fn fit_codec_preset(working: &PluginSave, saved: &PluginSave, text: PresetText) -> Result<FittedPreset, AppError>
+{
+    let mut wanted = Vec::new();
+    for (address, value) in preset_edits(working, &text.id)?
+    {
+        let held = resolve(saved, &address).ok().and_then(|field| return field.read(&saved.bytes));
+        wanted.push(WantedValue { is_held: held.as_ref() == Some(&value), address, value, is_least: false, is_unproven: false });
+    }
+    return Ok(FittedPreset::new(text, wanted));
+}
+
 /// Read a save with the codec of `game`, or of the game the file belongs to.
 pub fn read_save(path: &Path, game: Option<&Path>) -> Result<PluginSave, AppError>
 {
@@ -580,14 +595,16 @@ pub(super) fn apply_codec_edits(
     }))?;
     let changes: Vec<EditChange> = answer_field(&response, "changes")?;
     let SettledEdit { bytes, moved, mut notes } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
-    let changes = changes.into_iter().map(|change| {
-        return LayoutEditChange { address: change.address, old: change.old, new: change.new };
-    });
-    let changes = changes.chain(moved).collect();
+    let mut changes: Vec<LayoutEditChange> = changes
+        .into_iter()
+        .map(|change| return LayoutEditChange { address: change.address, old: change.old, new: change.new })
+        .collect();
     notes.extend(codec.verify(&bytes)?);
     let route = load_route(source, opened.bytes, codec.game.as_deref()).ok().flatten();
     let package = route.as_ref().map(|route| return route.package.id.as_str());
-    let reason = edit_reason(package, edits.iter().map(|(address, _)| return address.as_str()));
+    let changed = changes.iter().filter(|change| return change.is_another_value());
+    let reason = edit_reason(package, changed.map(|change| return change.address.as_str()));
+    changes.extend(moved);
     return Ok(AppliedLayout { bytes, changes, renames: Vec::new(), notes, followed: Vec::new(), reason });
 }
 
@@ -698,6 +715,36 @@ mod tests
     }
 
     #[test]
+    fn a_preset_of_a_codec_tells_what_is_left_and_writes_nothing_when_that_is_nothing()
+    {
+        let root = std::env::temp_dir().join(format!("sa-mod-manager-codec-preset-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("create fixture root");
+        let (source, richer) = (root.join("GTASAsf1.b"), root.join("GTASAsf2.b"));
+        fs::write(&source, sample_save_for_editing()).expect("write source save");
+        let left = |save: &PluginSave, name: &str| {
+            let text = PresetText { id: name.to_string(), name: name.to_string(), description: String::new() };
+            return fit_codec_preset(save, save, text).expect("the preset fits").changes(|_| return None).len();
+        };
+        let options = |output: Option<&Path>| {
+            let output = output.map(Path::to_path_buf);
+            return LayoutPatchOptions { output, backup_dir: Some(root.join("backups")), ..LayoutPatchOptions::default() };
+        };
+        let save = read_save(&source, None).expect("read the save");
+        assert!(left(&save, "money-rich") > 0 && left(&save, "horseshoes-complete") > 0);
+        let rich = preset_edits(&save, "money-rich").expect("the preset has edits");
+        edit_save(&save.codec, save.opened(&source), &rich, &options(Some(&richer))).expect("write what the preset wants");
+
+        let done = read_save(&richer, None).expect("read the richer save");
+        assert_eq!(left(&done, "money-rich"), 0);
+        let rich = preset_edits(&done, "money-rich").expect("the preset still names its field");
+        let refused = edit_save(&done.codec, done.opened(&richer), &rich, &options(None)).expect_err("the save has it already");
+        assert!(refused.to_string().contains("holds all of it already"), "{refused}");
+        assert_eq!(fs::read(&richer).expect("read the file again"), done.bytes);
+        assert!(!root.join("backups").exists(), "no backup of a save that nobody changed");
+        fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
     fn an_edit_keeps_to_the_limits_of_the_package_and_moves_the_totals_of_the_save()
     {
         let root = std::env::temp_dir().join(format!("sa-mod-manager-codec-edit-{}", std::process::id()));
@@ -710,10 +757,15 @@ mod tests
             let edits: Vec<(String, String)> = edits.iter().map(|(at, value)| return ((*at).to_string(), (*value).to_string())).collect();
             return edit_save(&save.codec, save.opened(&source), &edits, &to_file(&output));
         };
-        for (address, value) in [("player.0.wanted_level", "200"), ("player.0.health", "-5"), ("header.hour", "99")]
+        let beyond = [
+            ("player.0.wanted_level", "200", "takes at most 6, and 200 is more"),
+            ("player.0.health", "-5", "takes at least"),
+            ("header.hour", "99", "takes at most 23, and 99 is more"),
+        ];
+        for (address, value, why) in beyond
         {
             let refused = edit(&[(address, value)]).expect_err("a value beyond the limit").to_string();
-            assert!(refused.contains("the edit m"), "{address}: {refused}");
+            assert!(refused.contains(why), "{address}: {refused}");
             assert!(!output.exists(), "{address} was refused, so nothing is written");
         }
         let report = edit(&[("stunt_jump.1.completed", "true"), ("player.0.wanted_level", "2")]).expect("an edit within the limits");
@@ -722,6 +774,14 @@ mod tests
         assert_eq!((total.old.as_str(), total.new.as_str()), ("0", "2"));
         assert!(report.checksum_ok && read_save(&output, None).expect("read the edited save").checksum_ok());
         fs::remove_file(&output).expect("make room for the next edit");
+        // The save has room for more health than the longest bar shows.
+        for (health, is_told) in [("176", false), ("250", true)]
+        {
+            let report = edit(&[("player.0.health", health)]).expect("the save can hold it");
+            let told = report.findings.iter().find(|finding| return finding.why.iter().any(|why| return why.contains("from 1 to 176")));
+            assert_eq!(told.map(|finding| return finding.what.as_str()), is_told.then_some("Health"), "{health}: {:?}", report.findings);
+            fs::remove_file(&output).expect("make room for the next edit");
+        }
         fs::write(&source, sample_save_with_districts()).expect("write a save with districts");
         let save = read_save(&source, None).expect("parse the save with districts");
         let edits = [("zone.pop.166.gang.1".to_string(), "90".to_string())];

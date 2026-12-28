@@ -5326,3 +5326,25 @@ What is left is Phase 6 of `xvpe-migration-plan.md`, a repository for each game:
 waits for Phase 5 and for repositories that only the owner can create. Archives
 that Grand Theft Auto IV and V and the Saints Row games ship are mostly encrypted
 or packed as one block; their packages refuse those.
+
+### 2026-12-28 — save editor: changes that change nothing, and slow reviews
+
+Found by running every preset, every category of the checklists and values at the
+edges on copies of real saves of San Andreas, GTA IV, GTA V and Saints Row 2.
+
+- An edit, a preset or `--set` that asks for what the save says already is refused
+  and writes nothing. It used to write the same file again, with a backup and an
+  edit to take back.
+- `saves preset --list <save>` says for San Andreas too how much each preset still
+  changes, and a complete collection is no error any more.
+- The health preset of San Andreas fills the bar this save has. It wrote 200, and
+  the longest bar is 176.
+- One change that cannot be made is found on the decoded bytes. The save was packed
+  once for each guess before, which takes a second each time in GTA V.
+- A value the save can hold but the game never gives is told with the limits of
+  `save-editor.toml`. Limits are told by the name of the value.
+- "Take all" of the comparison takes a list of named values of any length.
+
+Known and left: taking back San Andreas territories leaves the gang strength of the
+zones as the mark set it, and taking back the stunt jumps of GTA IV and GTA V leaves
+them found. The checklist and the percentage are as before in both cases.

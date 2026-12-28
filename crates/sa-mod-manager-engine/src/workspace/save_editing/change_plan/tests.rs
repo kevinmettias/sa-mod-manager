@@ -186,6 +186,32 @@ fn what_cannot_be_marked_is_told_by_its_name_and_its_reason()
 }
 
 #[test]
+fn an_edit_to_the_value_that_is_there_is_not_written_and_not_told()
+{
+    let save = PlayedSave::copied("the-same");
+    let held = |address: &str| {
+        let annotated = save.route.interpret(&save.bytes).expect("the save is read");
+        let field = annotated.fields.iter().find(|field| return field.path == address).expect("the field is there");
+        return crate::workspace::save_editing::display::display_field(field);
+    };
+    let options = || return LayoutPatchOptions { backup_dir: Some(save.folder.join("backups")), ..LayoutPatchOptions::default() };
+    let cash = held("player.cash");
+    let same = owned(&[("player.cash", &cash)]);
+    let request = save.request(&same, &[]);
+    let refused = ChangePlan::of(&request).expect("it can be made").write(&request, &options()).expect_err("there is nothing to write");
+    assert!(refused.to_string().contains("holds all of it already"), "{refused}");
+    assert!(save.is_untouched());
+
+    // Beside a value that does change, it is not told either.
+    let style = held("player.style_points");
+    let both = owned(&[("player.style_points", &style), ("player.cash", "4242.00")]);
+    let plan = ChangePlan::of(&save.request(&both, &[])).expect("it can be made");
+    let told: Vec<&str> = plan.fields.iter().map(|change| return change.address.as_str()).collect();
+    assert!(told.contains(&"player.cash") && !told.contains(&"player.style_points"), "{told:?}");
+    plan.require_a_change().expect("the cash changes");
+}
+
+#[test]
 fn a_rule_between_two_fields_is_told_at_the_field_that_was_edited()
 {
     let save = PlayedSave::copied("rule");

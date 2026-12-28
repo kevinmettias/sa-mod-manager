@@ -87,7 +87,7 @@ mod prelude
         list_sessions, recover_save_sessions, list_save_sets, ProfileDiffReport, collect_profile_diff,
         render_profile_diff, create_save_set, capture_save_set, diff_save_revisions, CaptureOptions,
         CaptureRequest, SaveSetDiff, SaveSetIndex, ImportSaveRevision, default_vault_name, inspect_archive,
-        inspect_save_file, import_save_revision, enumerate, resolve, preset_edits, FieldKind,
+        inspect_save_file, import_save_revision, enumerate, resolve, fit_codec_preset, FieldKind,
         PluginSave, SaveCodec, link_save_artifact, unlink_save_artifact, SaveArtifactKey,
         SaveArtifactLink, SaveRevisionTarget, profile_save_set, set_profile_save_set, NewSaveSetSource,
         SaveRootSource, BeginSaveSession, read_save_set_index, is_save_set_present, set_mod_game_compatibility,

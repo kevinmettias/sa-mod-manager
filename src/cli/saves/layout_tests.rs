@@ -319,7 +319,7 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
         },
     };
     let error = edit_layout_save(&too_much_request).expect_err("cash above the edit maximum is refused");
-    assert!(error.to_string().contains("maximum"), "{error}");
+    assert!(error.to_string().contains("takes at most 20000000.00, and 30000000 is more"), "{error}");
     assert_eq!(fs::read(&refused_source).expect("read refused source"), original);
 
     let derived = root.join("derived.bbsave");
@@ -488,8 +488,8 @@ fn sr2_save_layout_moves_the_saves_own_total_with_the_stunts_it_counts()
     };
     let both = patch(&[("triggers.records[3].done", "1"), ("triggers.records[4].done", "1")]);
     assert_eq!(both.get(TOTAL).map(String::as_str), Some("9"), "{both:?}");
-    let same = patch(&[("triggers.records[3].done", "0")]);
-    assert_eq!(same.get(TOTAL), None, "nothing was found: {same:?}");
+    let same = patch(&[("triggers.records[3].done", "0"), ("player.cash", "5")]);
+    assert_eq!(same.len(), 1, "nothing was found, and only the cash changes: {same:?}");
     let other = patch(&[("player.cash", "5")]);
     assert_eq!(other.len(), 1, "{other:?}");
     fs::remove_dir_all(&root).expect("remove test root");

@@ -11,7 +11,7 @@ use crate::workspace::save_write::OpenedSave;
 
 
 
-use super::edit::{LayoutEditReport, LayoutPatchOptions, LayoutPatchRequest, check_layout_edit, edit_layout_save, shortened};
+use super::edit::{LayoutEditReport, LayoutPatchOptions, LayoutPatchRequest, SaveToChange, edit_layout_save, shortened};
 use super::route::{SaveRoute, load_route, unread_save_error};
 
 /// The items to mark in one save.
@@ -70,8 +70,7 @@ pub fn marks_that_fit(opened: &OpenedSave<'_>, route: &SaveRoute, wanted: Wanted
 /// the attempt shows it: a codec keeps rules that no field of the save tells.
 struct MarksThatFit<'s>
 {
-    opened: &'s OpenedSave<'s>,
-    route: &'s SaveRoute,
+    save: SaveToChange<'s>,
     marks: Vec<ItemMark>,
     refused: Vec<(ItemMark, String)>,
 }
@@ -80,7 +79,7 @@ impl<'s> MarksThatFit<'s>
 {
     fn choose(opened: &'s OpenedSave<'s>, route: &'s SaveRoute, wanted: WantedMarks<'_>) -> Result<Self, AppError>
     {
-        let mut chosen = Self { opened, route, marks: wanted.required.to_vec(), refused: wanted.left.to_vec() };
+        let mut chosen = Self { save: SaveToChange::read(route, opened)?, marks: wanted.required.to_vec(), refused: wanted.left.to_vec() };
         if wanted.fitting.is_empty()
         {
             return Ok(chosen);
@@ -104,7 +103,7 @@ impl<'s> MarksThatFit<'s>
 
     fn attempt(&self) -> Result<(), AppError>
     {
-        return check_layout_edit(self.route, self.opened, &self.marks);
+        return self.save.apply(&[], &self.marks).map(drop);
     }
 
     /// Add as many of the marks as fit with the ones before, halving what is

@@ -221,10 +221,10 @@ fn a_preset_for_what_cannot_be_edited_is_refused()
 fn a_preset_with_a_value_the_field_does_not_take_is_refused()
 {
     for (set, reason) in [
-        ("{ field = \"player.health\", to = 201 }", "above the edit maximum 200"),
-        ("{ field = \"player.cash\", to = 20001 }", "above the edit maximum"),
-        ("{ field = \"player.health\", at_least = -1 }", "below the edit minimum 0"),
-        ("{ field = \"player.*\", to = 250 }", "above the edit maximum 200"),
+        ("{ field = \"player.health\", to = 201 }", "takes at most 200"),
+        ("{ field = \"player.cash\", to = 20001 }", "takes at most"),
+        ("{ field = \"player.health\", at_least = -1 }", "takes at least 0"),
+        ("{ field = \"player.*\", to = 250 }", "takes at most 200"),
         ("{ field = \"player.health\", to = 1.5 }", "needs an integer"),
         ("{ field = \"player.health\", to = true }", "needs an integer"),
         ("{ field = \"player.health\", to = \"most\" }", "`to` is a number, true, false or \"max\""),

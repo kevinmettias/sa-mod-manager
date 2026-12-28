@@ -474,19 +474,21 @@ fields until the next write.
 - `saves copy <source> <target> --output <new> --block N | --address PREFIX` —
   copy whole blocks (rebuilding the layout and echo padding when a variable
   block changes length) or named-field prefixes onto another save.
-- `saves preset <file> <name>` — state presets; `saves preset --list [file]` names them.
+- `saves preset <file> <name>` — state presets; `saves preset --list [file]` names them, and says for a
+  file how many fields each would change in it.
   Other games have theirs in their package. GTA San Andreas has built-in ones (`tags-complete`,
   `tags-clear`, `money-rich`, `wanted-clear`, `health-armor`, `weapons-loadout`,
   `stunt-jumps-complete`, `snapshots-complete`, `horseshoes-complete`, `oysters-complete`), each expanded to explicit field writes.
   `weapons-loadout` puts a weapon in the empty slots from 1 to 8 and fills up the
   ammunition of the weapons already there. It leaves the camera, gift, parachute
-  and detonator slots as they are. No preset lowers what the player has, except
+  and detonator slots as they are. `health-armor` fills the bars as far as they go in that save, which is
+  further after the missions of the paramedic and the vigilante. No preset lowers what the player has, except
   the ones that say they clear something.
 
-Every command that writes a save refuses in three cases, and then writes
+Every command that writes a save refuses in four cases, and then writes
 nothing: the save does not match its own checksum (writing it would sign the
 damage as good), the file changed after it was read (the game saved meanwhile),
-or the output file already exists.
+the output file already exists, or the save holds all of it already.
 
 The Saves tab's **Save editor** window (or **Edit** on a slot row) loads a save
 on a page with the values most people look for, by name, and into a searchable, block-filtered field tree

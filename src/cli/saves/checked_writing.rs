@@ -228,7 +228,9 @@ pub(super) fn change_save(request: &ChangeRequest<'_>, checks: &WriteChecks, to:
 {
     if checks.is_dry_run
     {
-        return Ok(Outcome::Looked(Preview::of(request.opened.place(), ChangePlan::for_review(request)?)));
+        let plan = ChangePlan::for_review(request)?;
+        plan.require_a_change()?;
+        return Ok(Outcome::Looked(Preview::of(request.opened.place(), plan)));
     }
     let plan = ChangePlan::of(request)?;
     checks.require(&plan.findings)?;

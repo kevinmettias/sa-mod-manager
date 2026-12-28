@@ -367,7 +367,8 @@ fn a_record_is_found_by_its_value_and_a_stored_handle_by_its_element()
     assert_eq!(written(&[mark("hoods:hood-1", false)]), Ok(vec!["records[0].owner=2".into()]));
     assert_eq!(written(&[mark("photos:photo-1", true)]), Ok(vec!["pickup[0].kind=0".into()]));
     assert_eq!(written(&[mark("won:8", true)]), Ok(vec!["records[0].owner=5".into()]));
-    assert!(refusal("won:9", false).contains("does not say how"));
+    let refused = refusal("won:9", false);
+    assert!(refused.contains("cannot be taken back: ") && refused.contains("does not say how"), "{refused}");
     assert!(refusal("photos:photo-2", false).contains("something else"));
     assert!(refusal("hoods:hood-4", true).contains("no record"));
 }
@@ -375,7 +376,7 @@ fn a_record_is_found_by_its_value_and_a_stored_handle_by_its_element()
 #[test]
 fn an_item_the_save_cannot_take_is_refused_with_the_reason()
 {
-    assert!(refusal("flags:never", true).contains("the game decides it"));
+    assert!(refusal("flags:never", true).contains("cannot be marked: the game decides it"));
     assert!(refusal("flags:locked", true).contains("not edited"));
     assert!(refusal("flags:high", true).contains("level 2 comes first"));
     assert!(refusal("beside:beside-1", true).contains("profile.dat"));

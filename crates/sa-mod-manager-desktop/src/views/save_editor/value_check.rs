@@ -4,6 +4,7 @@
 use super::super::super::window::{EditReview, SaveEditorLoaded, SaveEditorRow, StagedEdits};
 use super::{FieldKind, resolve};
 use crate::capabilities::save_layout::{UNPROVEN, encode_field_value};
+use crate::prelude::AppError;
 
 /// How many field names a line shows before it counts the rest.
 const NAMED_FIELDS: usize = 4;
@@ -56,7 +57,7 @@ pub(super) fn value_problem(loaded: &SaveEditorLoaded, address: &str, value: &st
         let field = loaded.positions.get(address).and_then(|index| return package.annotated.fields.get(*index))?;
         let edit = field.edit.as_ref()?;
         let encoded = encode_field_value(field, edit, package.annotated.endian, value, &field.raw_bytes);
-        return encoded.err().map(|error| return error.to_string());
+        return encoded.err().map(|error| return by_name(loaded, row, &field.path, &error));
     }
     return builtin_problem(loaded, row, value).or_else(|| return limit_problem(loaded, row, value));
 }
@@ -66,13 +67,19 @@ fn limit_problem(loaded: &SaveEditorLoaded, row: &SaveEditorRow, value: &str) ->
 {
     let field = row.limited.as_ref()?;
     let encoded = encode_field_value(field, field.edit.as_ref()?, loaded.raw.annotated.endian, value, &field.raw_bytes);
-    return encoded.err().map(|error| return error.to_string());
+    return encoded.err().map(|error| return by_name(loaded, row, &field.path, &error));
+}
+
+/// The reason with the name the window has for the field, and not its `path`.
+fn by_name(loaded: &SaveEditorLoaded, row: &SaveEditorRow, path: &str, error: &AppError) -> String
+{
+    return error.to_string().replace(&format!("field `{path}`"), &loaded.called(&row.address));
 }
 
 /// The built-in reader's own fields are bounded by their type alone.
 fn builtin_problem(loaded: &SaveEditorLoaded, row: &SaveEditorRow, value: &str) -> Option<String>
 {
-    let needs = |what: &str| return Some(format!("{} takes {what}", row.address));
+    let needs = |what: &str| return Some(format!("{} takes {what}", loaded.called(&row.address)));
     let largest = match row.kind
     {
         FieldKind::Bool => return if matches!(value, "true" | "false" | "1" | "0") { None } else { needs("true or false") },

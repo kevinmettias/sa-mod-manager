@@ -10,11 +10,13 @@ use crate::capabilities::progress::{
     AskedChanges, ChangeFinding, ChangedItem, EditedField, FindingLevel, ItemMark, check_changes,
 };
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout};
-use crate::prelude::{AppError, Path, PathBuf};
+use crate::capabilities::save_sheet::{SaveSheet, sheet_of_package};
+use crate::prelude::{AppError, BTreeMap, Path, PathBuf};
 use crate::workspace::plugin_saves::{SaveCodec, apply_codec_edits};
 use crate::workspace::save_write::OpenedSave;
 use self::byte_check::{BytePlace, stray_changes};
 use super::beside::keep_beside;
+use super::display::display_field;
 use super::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions, apply_layout_edits, renamed_destination};
 use super::route::SaveRoute;
 use super::running_session::refuse_running_game;
@@ -39,7 +41,7 @@ pub struct ChangeRequest<'a>
 }
 
 /// A change worked out in memory, with everything there is to say about it.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ChangePlan
 {
     /// Every field that changes, those that go along with others as well.
@@ -86,8 +88,20 @@ impl ChangePlan
         let edited = request.apply(request.edits, request.marks)?;
         let mut plan = Self { fields: edited.changes.clone(), items: Vec::new(), findings: Vec::new(), notes: edited.notes.clone(), edited: None };
         plan.check(request, &edited)?;
+        plan.fields.retain(LayoutEditChange::is_another_value);
         plan.edited = Some(edited);
         return Ok(plan);
+    }
+
+    /// Refuse a change after which the save says what it said before: a backup and a
+    /// new date of the file would be all that comes of it.
+    pub fn require_a_change(&self) -> Result<(), AppError>
+    {
+        if self.edited.is_some() && self.fields.is_empty()
+        {
+            return Err(AppError::Usage("the save holds all of it already; nothing was written".to_string()));
+        }
+        return Ok(());
     }
 
     /// Work the change out for somebody to look at: what cannot be made is told as
@@ -123,6 +137,7 @@ impl ChangePlan
         {
             self.findings.push(against_the_save("The edited save does not come out the same when it is saved once more.".to_string()));
         }
+        self.findings.extend(values_beyond_the_game(route, &edited.changes, &after));
         if let Some(progress) = route.progress_of(&before)?
         {
             let edits = request.edited_fields(&places, &after);
@@ -144,6 +159,7 @@ impl ChangePlan
     pub fn write(self, request: &ChangeRequest<'_>, options: &LayoutPatchOptions) -> Result<LayoutEditReport, AppError>
     {
         require_agreement(&self.findings, &options.consent)?;
+        self.require_a_change()?;
         let Self { fields, findings, notes, edited: Some(edited), .. } = self else
         {
             return Err(AppError::Usage("the change cannot be made, so nothing was written".to_string()));
@@ -227,6 +243,37 @@ pub fn check_edited_save(route: Option<&SaveRoute>, before: &[u8], after: &[u8])
         findings.extend(check_changes(&progress, &before, &after, AskedChanges::default()).findings);
     }
     return Ok(findings);
+}
+
+/// The new values that the save can hold and the game itself never gives, by the limits
+/// the package names for what a player looks for.
+fn values_beyond_the_game(route: &SaveRoute, changes: &[LayoutEditChange], after: &AnnotatedLayout) -> Vec<ChangeFinding>
+{
+    let Some(sheet) = sheet_of_save(route, after) else
+    {
+        return Vec::new();
+    };
+    let beyond = |change: &LayoutEditChange| {
+        let [least, most] = sheet.limits_of(&change.address)?;
+        let value = change.new.parse::<f64>().ok()?;
+        return (value < least || value > most).then(|| {
+            return ChangeFinding {
+                level: FindingLevel::Note,
+                id: change.address.clone(),
+                what: sheet.called(&change.address).unwrap_or_else(|| return change.address.clone()),
+                why: vec![format!("The game itself keeps it from {least} to {most}, and may not keep {}.", change.new)],
+            };
+        });
+    };
+    return changes.iter().filter(|change| return change.is_another_value()).filter_map(beyond).collect();
+}
+
+/// The values the package names, as far as this save has them.
+fn sheet_of_save(route: &SaveRoute, annotated: &AnnotatedLayout) -> Option<SaveSheet>
+{
+    let sheet = sheet_of_package(&route.package.id).ok().flatten()?;
+    let fields: BTreeMap<&str, &AnnotatedField> = annotated.fields.iter().map(|field| return (field.path.as_str(), field)).collect();
+    return Some(sheet.of_save(|address| return fields.get(address).map(|field| return display_field(field))));
 }
 
 fn not_whole(doubt: &str) -> ChangeFinding

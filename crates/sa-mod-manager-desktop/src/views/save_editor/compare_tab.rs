@@ -25,9 +25,15 @@ const SEARCH_WIDTH: f32 = 260.0;
 
 const TAKE_WIDTH: f32 = 82.0;
 
-/// The longest list that "Take all" takes over without a search or a group: two
-/// playthroughs differ in thousands of fields, and half of each is neither.
+/// The longest list of fields that "Take all" takes over without a search or a group:
+/// two playthroughs differ in thousands of fields, and half of each is neither. The
+/// values with a name stand for themselves, so any number of them can be taken.
 const TAKEN_UNSEARCHED: usize = 50;
+
+fn can_take_all(open: usize, is_by_name: bool, is_narrowed: bool) -> bool
+{
+    return open > 0 && (is_by_name || is_narrowed || open <= TAKEN_UNSEARCHED);
+}
 
 pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
 {
@@ -77,7 +83,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
         let title = if listed == total { fields } else { format!("{fields}, {listed} shown") };
         ui.label(theme::strong(ui, title, theme::BODY_SIZE));
         let is_narrowed = !comparison.search.trim().is_empty() || (!comparison.is_by_name() && comparison.block_filter.is_some());
-        let can_take_all = open > 0 && (is_narrowed || open <= TAKEN_UNSEARCHED);
+        let can_take_all = can_take_all(open, comparison.is_by_name(), is_narrowed);
         let take_all = ui.add_enabled_ui(can_take_all, |ui| return labeled_button(ui, Icon::Import, &take_all_label(open), Weight::Plain));
         if take_all
             .inner
@@ -350,6 +356,14 @@ mod tests
         std::fs::copy(root.join("GTASAsf2.b"), &before).expect("write the other save again");
         compare_until(&mut ui, |comparison| return comparison.other().is_some() && comparison.differences().is_empty());
         std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_long_list_is_taken_as_a_whole_only_when_its_values_have_names()
+    {
+        assert!(can_take_all(55, true, false));
+        assert!(!can_take_all(55, false, false) && can_take_all(55, false, true) && can_take_all(TAKEN_UNSEARCHED, false, false));
+        assert!(!can_take_all(0, true, true), "there is nothing to take");
     }
 
     #[test]

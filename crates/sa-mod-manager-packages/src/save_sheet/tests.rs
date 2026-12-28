@@ -48,6 +48,7 @@ fn a_sheet_names_fields_and_their_values()
     assert_eq!(names.get("player.shown_money"), None, "it goes with another field");
     let called = ["player.money", "player.shown_money", "weapon.2.ammo", "weather"].map(|address| return sheet.called(address));
     assert_eq!(called, [Some("Money".to_string()), Some("Money".to_string()), Some("Pistols (Ammo)".to_string()), None]);
+    assert_eq!(sheet.called("weapon[2].ammo").as_deref(), Some("Pistols (Ammo)"), "a save can write the place in a list the other way");
     let weather = sheet.groups.first().and_then(|group| return group.values.get(1)).and_then(|value| return value.present().next());
     let names = weather.and_then(|field| return field.names.clone()).expect("names of the weather");
     assert_eq!((names.name_of("8"), names.name_of("9")), (Some("Rain"), None));

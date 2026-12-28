@@ -1,8 +1,8 @@
 //! Safe edits for package-driven save layouts: bounded field writes, checksum
 //! recomputation, verified backups and file-name updates.
 
-use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds, Endian};
-use crate::capabilities::progress::{ChangeFinding, ItemMark, MarkOutcome, check_marks, plan_marks};
+use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Confidence, EditBounds, Endian};
+use crate::capabilities::progress::{ChangeFinding, ItemMark, MarkOutcome, ProgressLayout, check_marks, plan_marks};
 use crate::prelude::{AppError, BTreeMap, Path, PathBuf, Serialize};
 use crate::workspace::SetSave;
 use crate::workspace::save_write::{OpenedSave, damaged_save_error, edit_reason};
@@ -19,6 +19,16 @@ pub struct LayoutEditChange
     pub address: String,
     pub old: String,
     pub new: String,
+}
+
+impl LayoutEditChange
+{
+    /// Whether the save says something else than before. An edit may ask for the
+    /// value that is there already.
+    pub(crate) fn is_another_value(&self) -> bool
+    {
+        return self.old != self.new;
+    }
 }
 
 /// The report of a layout-driven patch, mirroring the GTA SA patch report.
@@ -108,12 +118,6 @@ impl LayoutPatchRequest<'_>
     }
 }
 
-/// Whether the edit can be made; nothing is written.
-pub(crate) fn check_layout_edit(route: &SaveRoute, opened: &OpenedSave<'_>, marks: &[ItemMark]) -> Result<(), AppError>
-{
-    return apply_layout_edits(route, opened, &[], marks).map(drop);
-}
-
 pub(super) fn renamed_destination(destination: &Path, renames: &[FieldRename]) -> Result<PathBuf, AppError>
 {
     if renames.is_empty()
@@ -196,8 +200,194 @@ pub(super) fn write_field(
     return Ok(());
 }
 
-/// Edit the fields and mark the items in memory; the result reads back and has a
-/// checksum that fits it.
+/// A save that changes are tried on. It is read once, and each set of changes
+/// starts from it.
+pub(super) struct SaveToChange<'r>
+{
+    route: &'r SaveRoute,
+    annotated: AnnotatedLayout,
+    /// The decoded bytes, in which the fields lie at their offsets.
+    decoded: Vec<u8>,
+    progress: Option<ProgressLayout>,
+}
+
+/// The decoded bytes with the changes made. No file is put around them yet, which
+/// is what takes long where the game packs or encrypts its saves.
+pub(super) struct ChangedBytes
+{
+    bytes: Vec<u8>,
+    /// The fields that were written, with the value each had before.
+    previous: Vec<(String, String)>,
+    notes: Vec<String>,
+}
+
+type FieldsByPath<'s> = BTreeMap<&'s str, &'s AnnotatedField>;
+
+impl<'r> SaveToChange<'r>
+{
+    pub(super) fn read(route: &'r SaveRoute, opened: &OpenedSave<'_>) -> Result<Self, AppError>
+    {
+        let annotated = route.interpret(opened.bytes)?;
+        if annotated.doubt().is_some()
+        {
+            return Err(damaged_save_error(opened.path));
+        }
+        let decoded = route.decode_bytes(opened.bytes)?;
+        let progress = route.progress_of(&annotated)?;
+        return Ok(Self { route, annotated, decoded, progress });
+    }
+
+    fn fields_by_path(&self) -> FieldsByPath<'_>
+    {
+        let mut by_path = FieldsByPath::new();
+        for field in &self.annotated.fields
+        {
+            by_path.entry(field.path.as_str()).or_insert(field);
+        }
+        return by_path;
+    }
+
+    /// Write one edit into `bytes` and return the value the save has now.
+    fn set(&self, bytes: &mut [u8], by_path: &FieldsByPath<'_>, (path, input): &(String, String)) -> Result<String, AppError>
+    {
+        let field = by_path
+            .get(path.as_str())
+            .ok_or_else(|| return AppError::Usage(format!("unknown save field `{path}`")))?;
+        let edit = check_editable(field)?;
+        write_field(bytes, field, &edit, self.annotated.endian, input)?;
+        return Ok(display_field(field));
+    }
+
+    /// Why each of the edits cannot be made, where the reason is the edit itself.
+    pub(super) fn faults_of(&self, edits: &[(String, String)]) -> Vec<Option<AppError>>
+    {
+        let by_path = self.fields_by_path();
+        let mut bytes = self.decoded.clone();
+        return edits.iter().map(|edit| return self.set(&mut bytes, &by_path, edit).err()).collect();
+    }
+
+    /// Edit the fields and mark the items in the decoded bytes.
+    pub(super) fn change(&self, edits: &[(String, String)], marks: &[ItemMark]) -> Result<ChangedBytes, AppError>
+    {
+        let by_path = self.fields_by_path();
+        let mut bytes = self.decoded.clone();
+        let mut previous = Vec::new();
+        for edit in edits
+        {
+            previous.push((edit.0.clone(), self.set(&mut bytes, &by_path, edit)?));
+        }
+        if !marks.is_empty()
+        {
+            let progress = self.progress.as_ref().ok_or_else(|| {
+                return AppError::Usage(format!("package `{}` has no checklist", self.route.package.id));
+            })?;
+            for write in plan_marks(progress, &self.annotated, marks)?
+            {
+                let field = by_path
+                    .get(write.path.as_str())
+                    .ok_or_else(|| return AppError::Usage(format!("unknown save field `{}`", write.path)))?;
+                let edit = if write.is_declared { any_value() } else { check_editable(field)? };
+                write_field(&mut bytes, field, &edit, self.annotated.endian, &write.value)?;
+                previous.push((write.path, display_field(field)));
+            }
+            if previous.is_empty()
+            {
+                return Err(AppError::Usage("the save already says so; nothing was written".to_string()));
+            }
+        }
+        let mut notes = Vec::new();
+        if let Some(progress) = &self.progress
+        {
+            let along = take_along(self.route, progress, &self.annotated, &mut bytes, !edits.is_empty())?;
+            notes.extend(along.notes);
+            for change in along.written
+            {
+                if let Some(field) = by_path.get(change.address.as_str())
+                    && !previous.iter().any(|(written, _)| return *written == change.address)
+                {
+                    previous.push((change.address, display_field(field)));
+                }
+            }
+        }
+        return Ok(ChangedBytes { bytes, previous, notes });
+    }
+
+    /// Edit the fields and mark the items in memory; the result reads back and has a
+    /// checksum that fits it.
+    pub(super) fn apply(&self, edits: &[(String, String)], marks: &[ItemMark]) -> Result<AppliedLayout, AppError>
+    {
+        let ChangedBytes { mut bytes, previous, mut notes } = self.change(edits, marks)?;
+        if self.annotated.checksum.is_some()
+        {
+            let _ = self.route.write_checksum(&mut bytes)?;
+        }
+        let bytes = self.route.encode_bytes(bytes)?;
+        let final_layout = self.route.interpret(&bytes)?;
+        if let Some(checksum) = &final_layout.checksum
+        {
+            if !checksum.verified
+            {
+                return Err(AppError::Tool(
+                    "the edited save failed its checksum verification".to_string(),
+                ));
+            }
+        }
+        let outcome = match &self.progress
+        {
+            Some(progress) if !marks.is_empty() => check_marks(progress, &self.annotated, &final_layout, marks)?,
+            _ => MarkOutcome::default(),
+        };
+        let mut changes = Vec::new();
+        let mut renames = Vec::new();
+        for (path, old) in previous
+        {
+            let Some(field) = final_layout.fields.iter().find(|field| field.path == path) else
+            {
+                return Err(AppError::Tool(format!(
+                    "edited field `{path}` did not survive the round trip"
+                )));
+            };
+            let new = display_field(field);
+            if field.in_file_name && old != new
+            {
+                renames.push(FieldRename {
+                    path: path.clone(),
+                    old: old.clone(),
+                    new: new.clone(),
+                });
+            }
+            changes.push(LayoutEditChange {
+                address: path,
+                old,
+                new,
+            });
+        }
+        let reason = match marks
+        {
+            [] =>
+            {
+                let changed = changes.iter().filter(|change| return change.is_another_value()).map(|change| return change.address.as_str());
+                let asked = |address: &&str| return edits.iter().any(|(edited, _)| return edited == address);
+                edit_reason(Some(&self.route.package.id), changed.filter(asked))
+            }
+            marks => marks_reason(marks),
+        };
+        if marks.iter().any(|mark| return mark.done)
+        {
+            notes.extend(self.progress.as_ref().and_then(|progress| return progress.mark_note.clone()));
+        }
+        return Ok(AppliedLayout {
+            bytes,
+            changes,
+            renames,
+            notes,
+            followed: followed_notes(&outcome),
+            reason,
+        });
+    }
+}
+
+/// As [`SaveToChange::apply`], for one set of changes.
 pub(super) fn apply_layout_edits(
     route: &SaveRoute,
     opened: &OpenedSave<'_>,
@@ -205,125 +395,7 @@ pub(super) fn apply_layout_edits(
     marks: &[ItemMark],
 ) -> Result<AppliedLayout, AppError>
 {
-    let original = opened.bytes;
-    let annotated = route.interpret(original)?;
-    if annotated.doubt().is_some()
-    {
-        return Err(damaged_save_error(opened.path));
-    }
-    let mut by_path: BTreeMap<&str, &AnnotatedField> = BTreeMap::new();
-    for field in &annotated.fields
-    {
-        by_path.entry(field.path.as_str()).or_insert(field);
-    }
-    let any = any_value();
-    // Fields lie at offsets in the decoded bytes.
-    let mut bytes = route.decode_bytes(original)?;
-    let mut previous = Vec::new();
-    for (path, input) in edits
-    {
-        let field = by_path
-            .get(path.as_str())
-            .ok_or_else(|| return AppError::Usage(format!("unknown save field `{path}`")))?;
-        let edit = check_editable(field)?;
-        write_field(&mut bytes, field, &edit, annotated.endian, input)?;
-        previous.push((path.clone(), display_field(field)));
-    }
-    let progress = route.progress_of(&annotated)?;
-    if !marks.is_empty()
-    {
-        let progress = progress.as_ref().ok_or_else(|| {
-            return AppError::Usage(format!("package `{}` has no checklist", route.package.id));
-        })?;
-        for write in plan_marks(progress, &annotated, marks)?
-        {
-            let field = by_path
-                .get(write.path.as_str())
-                .ok_or_else(|| return AppError::Usage(format!("unknown save field `{}`", write.path)))?;
-            let edit = if write.is_declared { any.clone() } else { check_editable(field)? };
-            write_field(&mut bytes, field, &edit, annotated.endian, &write.value)?;
-            previous.push((write.path, display_field(field)));
-        }
-        if previous.is_empty()
-        {
-            return Err(AppError::Usage("the save already says so; nothing was written".to_string()));
-        }
-    }
-    let mut notes = Vec::new();
-    if let Some(progress) = &progress
-    {
-        let along = take_along(route, progress, &annotated, &mut bytes, !edits.is_empty())?;
-        notes.extend(along.notes);
-        for change in along.written
-        {
-            if let Some(field) = by_path.get(change.address.as_str())
-                && !previous.iter().any(|(written, _)| return *written == change.address)
-            {
-                previous.push((change.address, display_field(field)));
-            }
-        }
-    }
-    if annotated.checksum.is_some()
-    {
-        let _ = route.write_checksum(&mut bytes)?;
-    }
-    let bytes = route.encode_bytes(bytes)?;
-    let final_layout = route.interpret(&bytes)?;
-    if let Some(checksum) = &final_layout.checksum
-    {
-        if !checksum.verified
-        {
-            return Err(AppError::Tool(
-                "the edited save failed its checksum verification".to_string(),
-            ));
-        }
-    }
-    let outcome = match &progress
-    {
-        Some(progress) if !marks.is_empty() => check_marks(progress, &annotated, &final_layout, marks)?,
-        _ => MarkOutcome::default(),
-    };
-    let mut changes = Vec::new();
-    let mut renames = Vec::new();
-    for (path, old) in previous
-    {
-        let Some(field) = final_layout.fields.iter().find(|field| field.path == path) else
-        {
-            return Err(AppError::Tool(format!(
-                "edited field `{path}` did not survive the round trip"
-            )));
-        };
-        let new = display_field(field);
-        if field.in_file_name && old != new
-        {
-            renames.push(FieldRename {
-                path: path.clone(),
-                old: old.clone(),
-                new: new.clone(),
-            });
-        }
-        changes.push(LayoutEditChange {
-            address: path,
-            old,
-            new,
-        });
-    }
-    if marks.iter().any(|mark| return mark.done)
-    {
-        notes.extend(progress.and_then(|progress| return progress.mark_note));
-    }
-    return Ok(AppliedLayout {
-        bytes,
-        changes,
-        renames,
-        notes,
-        followed: followed_notes(&outcome),
-        reason: match marks
-        {
-            [] => edit_reason(Some(&route.package.id), edits.iter().map(|(address, _)| return address.as_str())),
-            marks => marks_reason(marks),
-        },
-    });
+    return SaveToChange::read(route, opened)?.apply(edits, marks);
 }
 
 

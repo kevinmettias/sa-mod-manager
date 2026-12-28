@@ -5,7 +5,8 @@ use crate::adapter_codecs::own_words;
 use crate::capabilities::progress::{ChangeFinding, FindingLevel, ItemMark};
 use crate::prelude::{AppError, BTreeMap};
 use crate::reporting::as_sentence;
-use super::{ChangePlan, ChangeRequest, against_the_save};
+use super::super::edit::SaveToChange;
+use super::{ChangePlan, ChangeRequest, against_the_save, sheet_of_save};
 
 /// One change the user asked for.
 #[derive(Clone)]
@@ -31,22 +32,83 @@ impl Asked
 struct Sorting<'r, 'a>
 {
     request: &'r ChangeRequest<'a>,
+    /// The save to try the changes on, where its layout is all that they need.
+    save: Option<&'r SaveToChange<'r>>,
+    /// Whether an attempt makes the whole file, which takes a second where the game
+    /// packs its saves.
+    is_to_the_file: bool,
     good: Vec<Asked>,
     bad: Vec<(Asked, String)>,
 }
 
-impl Sorting<'_, '_>
+impl<'r, 'a> Sorting<'r, 'a>
 {
+    /// Sort what was asked for. Nothing is sorted when the save itself stands in the
+    /// way of every change, which is told once.
+    fn of(request: &'r ChangeRequest<'a>, save: Option<&'r SaveToChange<'r>>, is_to_the_file: bool, asked: &[Asked]) -> Self
+    {
+        let mut sorting = Self { request, save, is_to_the_file, good: Vec::new(), bad: Vec::new() };
+        if request.route.is_none() || sorting.attempt().is_ok()
+        {
+            let sound = sorting.set_aside_faulty_edits(asked);
+            sorting.add(&sound);
+        }
+        return sorting;
+    }
+
     fn attempt(&self) -> Result<(), AppError>
     {
         let (edits, marks) = apart(&self.good);
-        return self.request.apply(&edits, &marks).map(drop);
+        return match self.save
+        {
+            Some(save) if self.is_to_the_file => save.apply(&edits, &marks).map(drop),
+            Some(save) => save.change(&edits, &marks).map(drop),
+            None => self.request.apply(&edits, &marks).map(drop),
+        };
+    }
+
+    /// Put the edits that are wrong whatever goes with them among the bad ones, and
+    /// return the rest.
+    fn set_aside_faulty_edits(&mut self, asked: &[Asked]) -> Vec<Asked>
+    {
+        let Some(save) = self.save else
+        {
+            return asked.to_vec();
+        };
+        let mut faults = save.faults_of(&apart(asked).0).into_iter();
+        let mut sound = Vec::new();
+        for change in asked
+        {
+            let fault = if matches!(change, Asked::Edit(_)) { faults.next().flatten() } else { None };
+            match fault
+            {
+                Some(error) => self.bad.push((change.clone(), own_words(&error))),
+                None => sound.push(change.clone()),
+            }
+        }
+        return sound;
+    }
+
+    /// The plan of the changes that can be made; `None` when they cannot be made
+    /// together after all.
+    fn plan_of_good(&self) -> Option<ChangePlan>
+    {
+        if self.good.is_empty()
+        {
+            return Some(ChangePlan::default());
+        }
+        let (edits, marks) = apart(&self.good);
+        return ChangePlan::of(&ChangeRequest { edits: &edits, marks: &marks, ..*self.request }).ok();
     }
 
     /// Add as many as can be made with the ones before, halving what is refused
     /// until those at fault are found.
     fn add(&mut self, changes: &[Asked])
     {
+        if changes.is_empty()
+        {
+            return;
+        }
         let before = self.good.len();
         self.good.extend_from_slice(changes);
         let Err(error) = self.attempt() else
@@ -79,16 +141,25 @@ fn apart(changes: &[Asked]) -> (Vec<(String, String)>, Vec<ItemMark>)
     return (edits, marks);
 }
 
-/// What the checklist calls the items to mark, by the ids of their changes.
-fn item_names(request: &ChangeRequest<'_>) -> BTreeMap<String, String>
+/// What the package calls the values to set and the items to mark, by the ids of
+/// their changes.
+fn names_of(request: &ChangeRequest<'_>) -> BTreeMap<String, String>
 {
     let mut names = BTreeMap::new();
-    let Some(route) = request.route.filter(|_| return !request.marks.is_empty()) else
+    let Some((route, annotated)) = request.route.and_then(|route| return Some((route, route.interpret(request.opened.bytes).ok()?))) else
     {
         return names;
     };
-    let progress = route.interpret(request.opened.bytes).and_then(|annotated| return route.progress_of(&annotated));
-    let categories = progress.ok().flatten().map(|progress| return progress.categories).unwrap_or_default();
+    if let Some(sheet) = sheet_of_save(route, &annotated)
+    {
+        let edited = request.edits.iter().filter_map(|(address, _)| return Some((address.clone(), sheet.called(address)?)));
+        names.extend(edited);
+    }
+    if request.marks.is_empty()
+    {
+        return names;
+    }
+    let categories = route.progress_of(&annotated).ok().flatten().map(|progress| return progress.categories).unwrap_or_default();
     for mark in request.marks
     {
         let category = categories.iter().find(|category| return category.id == mark.category);
@@ -104,8 +175,15 @@ fn item_names(request: &ChangeRequest<'_>) -> BTreeMap<String, String>
 /// Why a change cannot be made, as a sentence below its name.
 fn reason_below(name: &str, reason: &str) -> String
 {
-    let reason = reason.strip_prefix(name).and_then(|rest| return rest.strip_prefix(" cannot be marked: ")).unwrap_or(reason);
-    return as_sentence(reason);
+    let of_item = reason.strip_prefix(name).and_then(|rest| {
+        return rest.strip_prefix(" cannot be marked: ").or_else(|| return rest.strip_prefix(" cannot be taken back: "));
+    });
+    // "field `player.cash` takes at most ...": the name above says which one.
+    let of_limit = || {
+        let (_, rest) = reason.strip_prefix("field `")?.split_once("` ")?;
+        return Some(rest).filter(|rest| return rest.starts_with("takes at "));
+    };
+    return as_sentence(of_item.or_else(of_limit).unwrap_or(reason));
 }
 
 /// The plan of a request of which something cannot be made; `whole` is why.
@@ -118,19 +196,20 @@ pub(super) fn plan_without_faults(request: &ChangeRequest<'_>, whole: &AppError)
         .map(Asked::Edit)
         .chain(request.marks.iter().cloned().map(Asked::Mark))
         .collect();
-    let mut sorting = Sorting { request, good: Vec::new(), bad: Vec::new() };
-    // What stands in the way of every change is told once.
-    let is_the_save_itself = request.route.is_some() && sorting.attempt().is_err();
-    if !is_the_save_itself
+    // The game's own codec edits its fields in the file and not in decoded bytes.
+    let is_by_layout = request.codec.is_none() || request.edits.is_empty();
+    let save = request.route.filter(|_| return is_by_layout).and_then(|route| return SaveToChange::read(route, &request.opened).ok());
+    let mut sorting = Sorting::of(request, save.as_ref(), false, &asked);
+    let mut plan = sorting.plan_of_good();
+    if plan.is_none() && save.is_some()
     {
-        sorting.add(&asked);
+        // What is wrong shows only in the finished file.
+        sorting = Sorting::of(request, save.as_ref(), true, &asked);
+        plan = sorting.plan_of_good();
     }
-    let (edits, marks) = apart(&sorting.good);
-    let rest = ChangeRequest { edits: &edits, marks: &marks, ..*request };
-    let mut plan = ChangePlan::of(&rest)
-        .unwrap_or_else(|_| return ChangePlan { fields: Vec::new(), items: Vec::new(), findings: Vec::new(), notes: Vec::new(), edited: None });
+    let mut plan = plan.unwrap_or_default();
     plan.edited = None;
-    let names = item_names(request);
+    let names = names_of(request);
     let mut stops: Vec<ChangeFinding> = sorting
         .bad
         .iter()

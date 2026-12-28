@@ -217,8 +217,18 @@ impl SaveSheet
     #[must_use]
     pub fn value_at(&self, address: &str) -> Option<&SheetValue>
     {
+        let other = other_spelling(address);
         let mut values = self.groups.iter().flat_map(|group| return &group.values);
-        return values.find(|value| return value.fields.iter().flatten().any(|field| return field.address == address));
+        return values.find(|value| return value.present().any(|field| return field.address == address || field.address == other));
+    }
+
+    /// From the least to the most that makes sense in the game for a field.
+    #[must_use]
+    pub fn limits_of(&self, address: &str) -> Option<[f64; 2]>
+    {
+        let other = other_spelling(address);
+        let mut fields = self.groups.iter().flat_map(|group| return &group.values).flat_map(SheetValue::present);
+        return fields.find(|field| return field.address == address || field.address == other)?.limits;
     }
 
     /// The fields the game keeps the same as the one that `is_it` finds.
@@ -233,12 +243,14 @@ impl SaveSheet
     #[must_use]
     pub fn called(&self, address: &str) -> Option<String>
     {
+        let other = other_spelling(address);
+        let is_it = |own: &str| return own == address || own == other;
         for group in &self.groups
         {
             for value in &group.values
             {
                 let place = value.fields.iter().position(|field| {
-                    return field.as_ref().is_some_and(|field| return field.address == address || field.also.iter().any(|also| return also == address));
+                    return field.as_ref().is_some_and(|field| return is_it(&field.address) || field.also.iter().any(|also| return is_it(also)));
                 });
                 if let Some(place) = place
                 {
