@@ -1,17 +1,21 @@
 //! The game's own marks on this map: which of its icons stands for which item,
 //! and their pictures from the installed game.
 
+mod icon_drawing;
+
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use crate::progress::{item_key, matches_pattern};
 use super::MapImage;
+use icon_drawing::PartSchema;
+pub use icon_drawing::IconDrawing;
 
 /// The pictures of the icons, by the names the game gives them, as large as the
 /// game has them and with straight alpha.
 pub type Icons = BTreeMap<String, MapImage>;
 
 /// Which icon of the game stands for what.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct IconsSpec
 {
     /// The codec that reads them from the installed game.
@@ -23,6 +27,8 @@ pub struct IconsSpec
     /// By the name of the one who gives something.
     pub people: BTreeMap<String, String>,
     pub items: Vec<ItemIcon>,
+    /// Icons drawn anew, by the names of the small ones that they stand for.
+    pub drawings: BTreeMap<String, IconDrawing>,
 }
 
 /// An icon that some items have of their own.
@@ -47,17 +53,26 @@ pub(super) struct IconsSchema
     people: BTreeMap<String, String>,
     #[serde(default)]
     items: Vec<ItemIcon>,
+    #[serde(default)]
+    drawings: BTreeMap<String, Vec<PartSchema>>,
 }
 
 pub(super) fn parse_icons(schema: IconsSchema) -> Result<IconsSpec, AppError>
 {
     let wrong = |reason: String| return AppError::Usage(format!("world-map.toml icons {reason}"));
+    let mut drawings = BTreeMap::new();
+    for (name, parts) in schema.drawings
+    {
+        let drawing = IconDrawing::of(parts).map_err(|reason| return wrong(format!("draw `{name}` with {reason}")))?;
+        drawings.insert(name, drawing);
+    }
     let icons = IconsSpec {
         codec: schema.codec,
         player: schema.player,
         categories: schema.categories,
         people: schema.people,
         items: schema.items,
+        drawings,
     };
     if icons.codec.is_empty()
     {
@@ -71,6 +86,10 @@ pub(super) fn parse_icons(schema: IconsSchema) -> Result<IconsSpec, AppError>
     {
         return Err(wrong(format!("have `{}` for no items", item.icon)));
     }
+    if let Some(name) = icons.drawings.keys().find(|name| return !icons.names().contains(name.as_str()))
+    {
+        return Err(wrong(format!("draw `{name}`, which stands for nothing")));
+    }
     return Ok(icons);
 }
 
@@ -82,6 +101,19 @@ impl IconsSpec
         let of_items = self.items.iter().map(|item| return &item.icon);
         let all = self.player.iter().chain(self.categories.values()).chain(self.people.values()).chain(of_items);
         return all.map(String::as_str).collect();
+    }
+
+    /// The icons of the game, with the drawing in the place of each small one that has one.
+    fn drawn_anew(&self, mut icons: Icons) -> Icons
+    {
+        for (name, picture) in icons.iter_mut().filter(|(_, picture)| return IconDrawing::stands_for(picture))
+        {
+            if let Some(drawing) = self.drawings.get(name)
+            {
+                *picture = drawing.picture();
+            }
+        }
+        return icons;
     }
 
     /// The icon of an item: its own, that of the one who gives it or that of its
@@ -123,12 +155,13 @@ impl IconsSpec
 }
 
 /// Read the icons a map uses from the game at `install_root`. One the game does not
-/// have is left out.
+/// have is left out, and a small one that the package has drawn anew is that drawing.
 pub fn read_icons(spec: &IconsSpec, codecs: &CodecSet, install_root: &Path) -> Result<Icons, AppError>
 {
     let names: Vec<&str> = spec.names().into_iter().collect();
     let icons = codecs.map_icons(&spec.codec, install_root, Some(&names))?;
-    return icons.ok_or_else(|| return AppError::Usage(format!("codec `{}` gives none for this install", spec.codec)));
+    let icons = icons.ok_or_else(|| return AppError::Usage(format!("codec `{}` gives none for this install", spec.codec)))?;
+    return Ok(spec.drawn_anew(icons));
 }
 
 /// What to tell about the icons that the package names and the game does not have.

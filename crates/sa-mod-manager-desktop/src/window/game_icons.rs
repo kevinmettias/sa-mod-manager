@@ -22,7 +22,7 @@ type NamedIcons = BTreeMap<String, MapImage>;
 type ReadIcons = fn(&IconSource) -> Result<NamedIcons, String>;
 
 /// Which icons a package names for its game, and where they are read from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct IconSource
 {
     package_id: String,

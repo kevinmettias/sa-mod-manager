@@ -129,3 +129,21 @@ fn the_installed_games_have_every_icon_the_packages_name()
         assert_eq!(missing_icons(&spec, &icons), None, "{package}");
     }
 }
+
+#[test]
+fn a_drawing_stands_in_for_the_small_icon_and_leaves_a_large_one()
+{
+    let table = "codec = \"demo.icons\"\ncategories = { shops = \"cart\", jobs = \"flag\" }\n";
+    let drawings = "[icons.drawings]\ncart = [{ color = \"#102030\", path = \"M 4 4 H 12 V 12 H 4 Z\" }]\n";
+    let spec = icons(&format!("{table}{drawings}")).expect("the icons parse");
+    let small = spec.drawn_anew(pictures(&["cart", "flag"]));
+    assert_eq!(["cart", "flag"].map(|name| return small.get(name).map(|icon| return icon.width > 100)), [Some(true), Some(false)]);
+    let large = MapImage { width: 64, height: 64, rgba: vec![255; 64 * 64 * 4] };
+    let modded = spec.drawn_anew(Icons::from([("cart".to_string(), large)]));
+    assert_eq!(modded.get("cart").map(|icon| return icon.width), Some(64), "a mod's own is seen");
+
+    let strange = icons(&format!("{table}{}", drawings.replace("cart", "horse"))).expect_err("nothing has it");
+    assert!(strange.to_string().contains("draw `horse`, which stands for nothing"), "{strange}");
+    let wrong = icons(&format!("{table}{}", drawings.replace("M 4", "L 4"))).expect_err("no path");
+    assert!(wrong.to_string().contains("draw `cart` with the path"), "{wrong}");
+}

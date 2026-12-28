@@ -7,8 +7,9 @@ pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 0);
 
 /// What a package's data files are written against.
 ///
-/// 1.1 added `run_in_window` to the `[game]` table of `game.toml`.
-pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 1);
+/// 1.1 added `run_in_window` to the `[game]` table of `game.toml`, and 1.2 `drawings` to
+/// the `[icons]` of `world-map.toml`.
+pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Stage

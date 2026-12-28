@@ -139,13 +139,14 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.1`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.2`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
 | Contract | Added |
 |---|---|
 | `1.1` | `run_in_window` in the `[game]` table of [`game.toml`](#gametoml); `packed` of an `[[format.array]]` in `save-layout.toml` |
+| `1.2` | `drawings` in the `[icons]` table of [`world-map.toml`](#world-maptoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2301,6 +2302,7 @@ An unknown field is an error in this file.
 | `[icons] categories` | table from category id to icon | none | The mark for the items of a category. |
 | `[icons] people` | table from name to icon | none | The mark of somebody who gives missions, by the `name` of the `[[person]]` in `story.toml`. |
 | `[icons] items` | list of `{ icon, items }` | none | The mark of some items: `items` has patterns as in `story.toml`, such as `"missions/lark_*"`. The first entry that fits counts. |
+| `[icons.drawings]` | table from icon to a list of parts | none | An icon drawn anew, for a game whose own are so small that they are blurred. It is shown while the picture in the game has at most 24 pixels a side, so a mod with large ones is seen. A part is `{ color = "#d02030", path = "M 3 3 H 13 V 13 H 3 Z" }` on a square of 16 by 16, `x` to the right and `y` down; `path` is written as in SVG with `M`, `L`, `H`, `V`, `Q`, `C` and `Z`. With `width` it is a line, with `round = true` one with round ends and corners. Each part lies over the ones before it, and all get a black rim. |
 
 ```toml
 # world-map.toml

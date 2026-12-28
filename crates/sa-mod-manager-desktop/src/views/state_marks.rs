@@ -322,7 +322,7 @@ const LATER_ICON_SHARE: f32 = 1.75;
 const LATER_ICON_BADGE: f32 = 1.2;
 
 /// The longer side of a game's icon against the height of its tile.
-const TILE_ICON_SHARE: f32 = 0.84;
+const TILE_ICON_SHARE: f32 = 0.76;
 
 /// What a category looks like everywhere: its colour, and the icon of the game, the
 /// symbol that the package gives it or a shape of its own.
@@ -361,7 +361,7 @@ impl<'a> CategoryLook<'a>
     {
         if let Some(icon) = self.game_icon(painter)
         {
-            paint_tile(painter, area, theme::mixed(DARK_GROUND, self.color, 0.4));
+            paint_tile(painter, area, theme::mixed(DARK_GROUND, self.color, 0.58));
             icon.paint(painter, area.center(), area.height() * TILE_ICON_SHARE, false);
             return;
         }

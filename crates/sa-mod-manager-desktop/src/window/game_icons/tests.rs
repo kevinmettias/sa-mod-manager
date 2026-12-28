@@ -164,6 +164,7 @@ fn source_of(package_id: &str) -> Arc<IconSource>
         categories: BTreeMap::from([("shops".to_owned(), "a_shop".to_owned())]),
         people: BTreeMap::from([("Ann".to_owned(), "a_red_one".to_owned())]),
         items: Vec::new(),
+        drawings: BTreeMap::new(),
     };
     return IconSource::of(package_id, Path::new("made-up"), Some(&spec)).expect("a package with icons");
 }

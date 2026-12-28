@@ -267,7 +267,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   the up to three categories with the most left, and is gray for all others. Point at a category in the
   list, and its places come out on the map while the rest steps back. What is done is a small green dot, soft from afar and with a tick close up.
   The marks are the icons of the game's own map, such as the one of the person who gives a mission. They are
-  read from your installed game and redrawn sharp, and the checklist and the search show the same ones.
+  read from your installed game and redrawn sharp, and the checklist and the search show the same ones. Those of San
+  Andreas have only 16 pixels a side, so the manager has its own drawings of them, unless a mod brings larger ones.
   "Icons of the game" under the eye at the right edge changes them for plain symbols. The eye also turns the
   bubbles and the names of the districts off, dims the picture, and explains the signs.
   The map of GTA V is drawn from the shapes that the game draws its own radar from, so roads and buildings
