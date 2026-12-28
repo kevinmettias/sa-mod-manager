@@ -520,7 +520,7 @@ mod tests
         let next = |panel: &MapPanelState| return panel.route.as_ref().and_then(|route| return route.next_stop().cloned()).expect("a stop");
         let (first, camera) = (next(&panel), panel.camera.center);
         let [x, y] = first.world;
-        let mut go_to = |panel: &mut MapPanelState, world: [f64; 2]| {
+        let go_to = |panel: &mut MapPanelState, world: [f64; 2]| {
             panel.pose_player(world, None);
             panel.follow_player(&context, Some(Path::new("X:/game")));
         };

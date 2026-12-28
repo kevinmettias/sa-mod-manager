@@ -90,19 +90,21 @@ impl MapRoute
     /// next one. Returns whether there was one.
     fn go_on_from_stops(&mut self, place: [f64; 2]) -> bool
     {
-        // Two stops can be so close that whoever is at one is at the other as well. One
-        // that lies farther on is not there yet: the way may only lead past it.
+        // Of stops that lie side by side the player is at the nearest. One that lies farther
+        // on does not count yet: the way may only lead past it.
         let mut last = self.next_stop().map(|stop| return stop.world);
         let side_by_side = self.way_ahead().map(|(_, stop)| return stop.world).take_while(|world| {
             return last.replace(*world).is_some_and(|last| return distance(last, *world) < LEFT_STOP);
         });
-        let at_now: Vec<PlaceBits> =
-            side_by_side.filter(|world| return distance(place, *world) <= AT_STOP).map(|world| return world.map(f64::to_bits)).collect();
+        let near = side_by_side.map(|world| return (distance(place, world), world)).filter(|(away, _)| return *away <= AT_STOP);
+        let at_now = near.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, world)| return world.map(f64::to_bits));
         self.guidance.been_at.extend(at_now);
         let mut goes_on = false;
         while let Some(world) = self.next_stop().map(|stop| return stop.world)
         {
-            let has_left = distance(place, world) >= LEFT_STOP && self.guidance.been_at.contains(&world.map(f64::to_bits));
+            let stop = world.map(f64::to_bits);
+            let is_gone = distance(place, world) >= LEFT_STOP || at_now.is_some_and(|at_now| return at_now != stop);
+            let has_left = is_gone && self.guidance.been_at.contains(&stop);
             let Some(next) = self.neighbour(true).filter(|_| return has_left) else
             {
                 break;
@@ -156,12 +158,18 @@ mod tests
     /// A route from the origin to three places in a row, a hundred apart.
     fn route(model: &WorldMapModel) -> MapRoute
     {
-        let marker = |item: &str, x: f64| -> MapMarker {
+        return route_over(model, &[("one", 100.0), ("two", 200.0), ("three", 300.0)]);
+    }
+
+    /// A route from the origin to places so far to the right.
+    fn route_over(model: &WorldMapModel, places: &[(&str, f64)]) -> MapRoute
+    {
+        let marker = |(item, x): &(&str, f64)| -> MapMarker {
             let mut marker = model.markers.first().expect("the sample has markers").clone();
-            (marker.item_id, marker.world, marker.state) = (item.to_string(), Some([x, 0.0]), MarkerState::Missing);
+            (marker.item_id, marker.world, marker.state) = ((*item).to_string(), Some([*x, 0.0]), MarkerState::Missing);
             return marker;
         };
-        let markers = [marker("one", 100.0), marker("two", 200.0), marker("three", 300.0)];
+        let markers: Vec<MapMarker> = places.iter().map(marker).collect();
         return MapRoute::plan(model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("there is a way");
     }
 
@@ -224,25 +232,34 @@ mod tests
         assert_eq!(route.next_index(), 1);
     }
 
+    fn two_side_by_side(model: &WorldMapModel) -> MapRoute
+    {
+        return route_over(model, &[("one", 100.0), ("beside", 120.0), ("three", 300.0)]);
+    }
+
     #[test]
-    fn stops_side_by_side_are_visited_together()
+    fn stops_side_by_side_are_visited_one_after_the_other()
     {
         let map = sample_map();
-        let marker = |item: &str, x: f64| -> MapMarker {
-            let mut marker = map.model.markers.first().expect("the sample has markers").clone();
-            (marker.item_id, marker.world, marker.state) = (item.to_string(), Some([x, 0.0]), MarkerState::Missing);
-            return marker;
+        let mut route = two_side_by_side(&map.model);
+        let mut next_at = |x: f64| {
+            route.lead_from(&map.model, Some([x, 0.0]));
+            return route.next_index();
         };
-        let markers = [marker("one", 100.0), marker("beside", 120.0), marker("three", 300.0)];
-        let mut route = MapRoute::plan(&map.model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("there is a way");
-        for x in [80.0, 110.0, 150.0]
-        {
-            assert!(!route.lead_from(&map.model, Some([x, 0.0])));
-        }
-        assert!(route.lead_from(&map.model, Some([165.0, 0.0])));
-        assert_eq!(route.next_index(), 1, "they may still be at the second");
-        assert!(route.lead_from(&map.model, Some([185.0, 0.0])));
-        assert_eq!(route.next_index(), 2);
+        assert_eq!([80.0, 105.0, 115.0, 165.0, 185.0].map(&mut next_at), [0, 0, 1, 1, 2]);
+    }
+
+    #[test]
+    fn whoever_comes_to_the_second_of_two_stops_first_still_has_the_first_before_them()
+    {
+        let map = sample_map();
+        let mut route = two_side_by_side(&map.model);
+        let mut next_at = |x: f64| {
+            route.lead_from(&map.model, Some([x, 0.0]));
+            return route.next_index();
+        };
+        assert_eq!([140.0, 120.0, 185.0].map(&mut next_at), [0, 0, 0], "they were at the second alone");
+        assert_eq!([120.0, 100.0, 35.0].map(&mut next_at), [0, 0, 2], "and then at both");
     }
 
     #[test]
