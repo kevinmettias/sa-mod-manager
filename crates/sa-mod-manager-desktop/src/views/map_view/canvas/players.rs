@@ -56,20 +56,22 @@ impl<'m> PlayerMarks<'m>
             .rev()
             .filter_map(|player| return Some((player, on_screen(live.map_or(player.world, |live| return live.world))?)))
             .collect();
-        let rings = dots.iter().map(|(_, point)| return ring_around(*point));
-        let mut room = Room { canvas: painter.clip_rect(), marks: covered.iter().copied().chain(rings).collect(), names: Vec::new() };
+        let mut names: Vec<Rect> = Vec::new();
         let has_names = map.model.players.len() > 1;
         let mut marks = Vec::new();
-        for (player, point) in dots
+        for &(player, point) in &dots
         {
             let name = player.name.as_deref().filter(|_| return has_names).and_then(|name| {
                 let font = theme::strong_font(&painter.ctx().style(), theme::SMALL_SIZE);
                 let letters = painter.layout_no_wrap(name.to_string(), font, PLATE_TEXT);
                 let size = vec2(letters.size().x + 12.0, letters.size().y + 5.0);
+                // Their own ring may lie under the name, that of another one may not.
+                let rings = dots.iter().filter(|(_, other)| return *other != point).map(|(_, other)| return ring_around(*other));
+                let room = Room { canvas: painter.clip_rect(), marks: covered.iter().copied().chain(rings).collect(), names: &names };
                 let place = room.freest(places_around(point, size))?;
                 return Some((place, letters));
             });
-            room.names.extend(name.iter().map(|(place, _)| return *place));
+            names.extend(name.iter().map(|(place, _)| return *place));
             let facing = live.and_then(|live| {
                 let ([x, y], [across, along]) = (live.world, live.forward?);
                 let ahead = on_screen([x + across * AHEAD, y + along * AHEAD])?;
@@ -182,6 +184,8 @@ fn ring_around(point: Pos2) -> Rect
 /// How far out a name stands the first time, and where it is looked for after that.
 const NEAR: f32 = RING - 4.0;
 const FURTHER: f32 = RING + 14.0;
+/// How far from the middle of the dot a name begins that lies over the ring.
+const TUCKED: f32 = PLAYER_MARK + 5.0;
 
 /// What covering a whole name of another player is worth, against as much of a marker, and
 /// what one step down the list of places is.
@@ -189,15 +193,15 @@ const OVER_A_NAME: f32 = 6.0;
 const A_STEP: f32 = 0.01;
 
 /// What lies where a name could stand.
-struct Room
+struct Room<'n>
 {
     canvas: Rect,
     marks: Vec<Rect>,
     /// The names of the players who have one already.
-    names: Vec<Rect>,
+    names: &'n [Rect],
 }
 
-impl Room
+impl Room<'_>
 {
     /// The place that hides the least, of equal ones the first, and none where the name
     /// would be cut off: then the player is as good as out of sight.
@@ -205,23 +209,25 @@ impl Room
     {
         let whole = places.filter(|place| return self.canvas.contains_rect(*place));
         let costs = whole.zip(std::iter::successors(Some(0.0), |step: &f32| return Some(step + A_STEP))).map(|(place, step)| {
-            return (place, covered_share(place, &self.marks) + covered_share(place, &self.names) * OVER_A_NAME + step);
+            return (place, covered_share(place, &self.marks) + covered_share(place, self.names) * OVER_A_NAME + step);
         });
         return costs.min_by(|(_, one), (_, other)| return one.total_cmp(other)).map(|(place, _)| return place);
     }
 }
 
 /// Where the name of a player can stand: on one of the four sides, at a corner between two
-/// of them, and then the same further out.
+/// of them, beside the dot and over its ring, and then all around further out.
 fn places_around(point: Pos2, size: Vec2) -> impl Iterator<Item = Rect>
 {
-    return [NEAR, FURTHER].into_iter().flat_map(move |far| {
+    let at = move |way: Vec2| return Rect::from_center_size(pos2(point.x + way.x, point.y + way.y), size);
+    let around = move |far: f32| {
         // At a corner the ring goes back, and the name with it.
         let (aside, along) = (far * 0.72 + size.x / 2.0, far * 0.72 + size.y / 2.0);
         let corners = [vec2(aside, -along), vec2(aside, along), vec2(-aside, -along), vec2(-aside, along)];
-        let corners = corners.map(|way| return Rect::from_center_size(pos2(point.x + way.x, point.y + way.y), size));
-        return name_places(point, far, size).into_iter().chain(corners);
-    });
+        return name_places(point, far, size).into_iter().chain(corners.map(at));
+    };
+    let tucked = TUCKED + size.x / 2.0;
+    return around(NEAR).chain([at(vec2(tucked, 0.0)), at(vec2(-tucked, 0.0))]).chain(around(FURTHER));
 }
 
 /// Where the player is, in words: `Niko saved here, in Hove Beach`.
@@ -263,9 +269,9 @@ mod tests
     const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 300.0) };
     const SIZE: Vec2 = vec2(60.0, 18.0);
 
-    fn room(marks: &[Rect], names: &[Rect]) -> Room
+    fn room<'n>(marks: &[Rect], names: &'n [Rect]) -> Room<'n>
     {
-        return Room { canvas: CANVAS, marks: marks.to_vec(), names: names.to_vec() };
+        return Room { canvas: CANVAS, marks: marks.to_vec(), names };
     }
 
     #[test]
@@ -281,6 +287,21 @@ mod tests
         let sides = [below, above, right, left];
         let aside = stands(&room(&sides, &[]));
         assert!(covered_share(aside, &sides) < 0.2, "{aside:?}");
+    }
+
+    #[test]
+    fn a_name_comes_close_to_the_dot_before_it_covers_a_marker()
+    {
+        // Markers on every side leave the width of the name between them and the dot, but not
+        // that of the ring too.
+        let point = pos2(200.0, 150.0);
+        let free = Rect::from_center_size(point, vec2((TUCKED + SIZE.x + 1.0) * 2.0, 400.0));
+        let marks = [Rect::from_min_max(pos2(0.0, 0.0), pos2(free.left(), 300.0)), Rect::from_min_max(pos2(free.right(), 0.0), pos2(400.0, 300.0))];
+        let above_and_below = [pos2(200.0, 90.0), pos2(200.0, 210.0)].map(|middle| return Rect::from_center_size(middle, vec2(150.0, 88.0)));
+        let marks: Vec<Rect> = marks.into_iter().chain(above_and_below).collect();
+        let name = room(&marks, &[]).freest(places_around(point, SIZE)).expect("a place");
+        assert!(covered_share(name, &marks) <= 0.0, "{name:?} covers a marker");
+        assert!(!name.intersects(Rect::from_center_size(point, Vec2::splat((PLAYER_MARK + 2.0) * 2.0))), "{name:?} covers the dot");
     }
 
     #[test]

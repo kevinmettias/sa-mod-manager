@@ -723,18 +723,35 @@ fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bu
     }
     let (others, few_waiting) = crowds(away, WAITING_REACH, apart);
     bubbles.extend(others);
-    for bubble in &mut bubbles
+    let mut single: Vec<Spot> = few.into_iter().chain(few_waiting).chain(quiet).collect();
+    // One that takes something in grows, and has to make room again. Each round leaves
+    // fewer marks, so there is a last one.
+    loop
     {
-        for player in players
+        let marks = (bubbles.len(), single.len());
+        for bubble in &mut bubbles
         {
-            bubble.middle = beside(bubble.middle, *player, bubble_radius(bubble) + PLAYER_ROOM, size);
+            for player in players
+            {
+                bubble.middle = beside(bubble.middle, *player, bubble_radius(bubble) + PLAYER_ROOM, size);
+            }
+        }
+        bubbles = without_overlap(bubbles, apart);
+        single = left_beside(&mut bubbles, single, apart);
+        if marks == (bubbles.len(), single.len())
+        {
+            return (single, bubbles);
         }
     }
-    let mut bubbles = without_overlap(bubbles, apart);
+}
+
+/// Give to each bubble the places that it would cover, which leave it where it is. The
+/// others stay by themselves.
+fn left_beside(bubbles: &mut [Bubble], places: Vec<Spot>, apart: impl Fn(Pos2, Pos2) -> f32) -> Vec<Spot>
+{
     let mut single = Vec::new();
-    for spot in few.into_iter().chain(few_waiting).chain(quiet)
+    for spot in places
     {
-        // What a bubble would cover belongs to it, and leaves it where it is.
         let over = bubbles.iter_mut().filter(|_| return !spot.is_faded);
         match over.into_iter().find(|bubble| return apart(bubble.middle, spot.at) <= bubble_radius(bubble) + COVERED)
         {
@@ -742,7 +759,7 @@ fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bu
             None => single.push(spot),
         }
     }
-    return (single, bubbles);
+    return single;
 }
 
 /// `middle` moved away from `mark` until it is as far from it as `room` on a
@@ -950,6 +967,40 @@ mod tests
             let bubble = bubbles.first().expect("one bubble");
             let far = (bubble.middle - player).length() * PLACED.width();
             assert!(far + 0.01 >= bubble_radius(bubble) + PLAYER_ROOM, "{player:?}: {far}");
+        }
+    }
+
+    /// A bubble that takes in what it covers grows, and has to make room again.
+    #[test]
+    fn grown_bubbles_cover_neither_the_player_nor_a_place_nor_each_other()
+    {
+        const PLACES: u16 = 200;
+        let size = vec2(700.0, 700.0);
+        let apart = |one: Pos2, other: Pos2| return vec2((one.x - other.x) * size.x, (one.y - other.y) * size.y).length();
+        for round in 0_u8..40
+        {
+            // Places all over the picture, others each time. Of each three, two have to wait: a
+            // bubble of these wakes, and is larger at once, when it takes in the third.
+            let mut state = u32::from(round).wrapping_mul(7919).wrapping_add(1);
+            let mut next = || {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                return f32::from(u16::try_from(state >> 16).unwrap_or(0)) / 65_536.0;
+            };
+            let scattered = (0_u16..PLACES).map(|index| {
+                return Spot { is_waiting: index % 3 != 0, ..spot(usize::from(index), next(), next()) };
+            });
+            let player = pos2(0.5, 0.5);
+            let (single, bubbles) = grouped(scattered.collect(), size, &[player]);
+            let count: usize = bubbles.iter().map(|bubble| return bubble.spots.len()).sum();
+            assert_eq!(single.len() + count, usize::from(PLACES), "no place is lost");
+            for (index, bubble) in bubbles.iter().enumerate()
+            {
+                let radius = bubble_radius(bubble);
+                assert!(apart(bubble.middle, player) + 0.01 >= radius + PLAYER_ROOM, "{round}: a bubble lies on the player");
+                assert!(single.iter().all(|spot| return apart(bubble.middle, spot.at) > radius), "{round}: a bubble covers a place");
+                let others = bubbles.iter().skip(index + 1);
+                assert!(others.into_iter().all(|other| return apart(bubble.middle, other.middle) >= radius + bubble_radius(other)), "{round}: two bubbles");
+            }
         }
     }
 
