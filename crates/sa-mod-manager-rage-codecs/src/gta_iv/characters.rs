@@ -1,9 +1,9 @@
-//! Where the random characters are met.
+//! Where the random characters are met, and where Niko's girlfriends live.
 
 use crate::{CodecError, FileSource};
 
 use super::item_places::{Choice, ItemPlaces, chosen};
-use super::script_places::{Point, first_character};
+use super::script_places::{Point, first_character, record_points_by_case};
 use super::scripts::Scripts;
 use super::world_tables::WorldTables;
 
@@ -35,6 +35,18 @@ const GAY_TONY_CHARACTERS: [Character; 3] = [
     ("daisie", &["daisy1"]),
     ("margot", &["margot1", "margot2"]),
 ];
+
+/// Where the car stands in front of each girlfriend's home, a few steps from where she
+/// is picked up. The scripts of all five have the same list of these places, by the
+/// number that `main.sco` has for each.
+pub fn girlfriends<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    const SCRIPT: &str = "dating_michelle.sco";
+    const GIRLFRIENDS: usize = 5;
+    let homes = record_points_by_case(&scripts.script(SCRIPT)?, GIRLFRIENDS)
+        .ok_or_else(|| return CodecError::new(format!("`{SCRIPT}` does not describe {GIRLFRIENDS} places")))?;
+    return Ok(ItemPlaces::Listed(homes));
+}
 
 /// The place of every meeting, by the number the save has for it.
 fn meetings(

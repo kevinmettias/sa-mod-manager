@@ -863,6 +863,7 @@ its own `script.img`; the cipher and its key are the base game's.
 | Minigames, friend activities | `main.sco` | the first place with the activity's map icon, in the script's order; QUB3D the last inside place `puzzle.sco` knows, where the machine stands; boating and helicopter rides the first place their scripts mark |
 | Exotic Exports | `roman10m.sco` | the one place where all ten are delivered: where a car stands is drawn |
 | Assassinations | `bell3m.sco` | the place of each target |
+| Girlfriends | `dating_michelle.sco` | in front of the home of each: where the car stands when she is brought home, 2 to 7 m from where she is picked up. The scripts of all five have the same list. While a mission waits at the house of Kate's family, she is picked up elsewhere |
 | Drug deliveries | `jacob3m.sco` | the place of each job |
 | Car thefts | `main.sco` | Stevie's garage, for all 30 |
 | Random characters | the script of each meeting | where the script of the next meeting creates the character. The word at 0x1c of the character's record says which one that is |
@@ -892,8 +893,8 @@ The 25 gang wars and the 25 drug wars are only counted: the save does not say wh
 was won. Their items stand at the ten places in turn.
 
 No place at all: the special abilities of friends (a phone call, wherever the player
-is), the friendships (the friend says on the phone where he waits), the girlfriends (they
-wait at home, which no codec reads yet) and the weapons for wars won.
+is), the friendships (the friend says on the phone where he waits) and the weapons for
+wars won.
 
 *Observed on the Complete Edition install, 2026-12-26.* What holds it up:
 

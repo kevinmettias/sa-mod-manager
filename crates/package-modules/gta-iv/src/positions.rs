@@ -29,6 +29,7 @@ const BASE_READERS: &[(&str, Reader)] = &[
     ("friend-activity", activities::friend_activities),
     ("random-character", characters::random_characters),
     ("random-character-met", characters::random_characters_met),
+    ("girlfriend", characters::girlfriends),
     ("drug-delivery", odd_jobs::drug_deliveries),
     ("car-theft", odd_jobs::car_thefts),
     ("stunt-jump", script_positions::stunt_jumps),

@@ -213,7 +213,7 @@ impl ManagerWindow
             SavePlace::File(path) => path.display().to_string(),
             SavePlace::InSet(_) => String::new(),
         };
-        let opened = format!("opened {}", place.describe());
+        let opened = format!("opened {}", place.in_short());
         match load_save_editor(place, shown, &self.game_root())
         {
             Ok(loaded) =>

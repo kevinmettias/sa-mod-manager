@@ -27,6 +27,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("assassinations", 9, odd_jobs::assassinations),
             ("friends", 19, activities::friend_activities),
             ("meetings", 22, characters::random_characters_met),
+            ("girlfriends", 5, characters::girlfriends),
             ("cab jobs", 11, cab_jobs::cab_jobs),
             ("drug deliveries", 10, odd_jobs::drug_deliveries),
             ("car thefts", 30, odd_jobs::car_thefts),

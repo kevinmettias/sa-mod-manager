@@ -203,6 +203,12 @@ impl MapMarker
         return self.world.is_some() && region_name(self.region.as_deref()) == name;
     }
 
+    /// Who gives it to the player, unless its own name says so already.
+    pub fn giver(&self) -> Option<&str>
+    {
+        return self.person.as_deref().filter(|person| return *person != self.item_name);
+    }
+
     /// Whether its time in the story has not come or is over.
     pub fn is_shut(&self) -> bool
     {

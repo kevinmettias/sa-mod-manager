@@ -2,7 +2,7 @@
 
 use super::activities::{friend_activities, minigames, triathlons};
 use super::cab_jobs::cab_jobs;
-use super::characters::{gay_tony_characters, random_characters};
+use super::characters::{gay_tony_characters, girlfriends, random_characters};
 use super::odd_jobs::{assassinations, base_jumps, bike_thefts, exotic_exports, gang_wars, races};
 use super::story_missions::{gay_tony_missions, story_missions};
 use super::*;
@@ -291,6 +291,22 @@ fn base_jumps_are_the_records_a_function_fills_by_number()
 
     let expected = (0..15).map(|jump| return [f64::from(jump), -5.5]).collect();
     assert_eq!(places, Ok(ItemPlaces::Listed(expected)));
+}
+
+#[test]
+fn a_girlfriend_lives_where_the_list_of_homes_has_her_number()
+{
+    let (homes, _) = script().function(2, |body| {
+        let cases = (0..5).map(|girl| {
+            let home = script().point([girl as f32, 7.5]);
+            return (girl, home.store_point(|code| return code.op(54, &[]).op(49, &[]).small(0).op(1, &[])));
+        });
+        return body.op(55, &[]).op(49, &[]).op(49, &[]).switch(cases);
+    });
+
+    let places = read(Edition::Base, vec![("dating_michelle.sco", homes)], girlfriends);
+
+    assert_eq!(places, Ok(ItemPlaces::Listed((0..5).map(|girl| return [f64::from(girl), 7.5]).collect())));
 }
 
 #[test]

@@ -1240,7 +1240,7 @@ call = "Ring Kate and ask her out"
 [[available]]
 items = ["girlfriends/girlfriend-alex"]
 after = ["story_missions/mission-41", "story_missions/mission-33"]
-place = "An internet cafe: her ad on craplist.net, women seeking men"
+place = "At her home. You meet her first in an internet cafe, through her ad on craplist.net, women seeking men"
 hours = ["6:00", "2:00"]
 call = "After her email, ring Alex and ask her out"
 reward = "Above 60%, after a night with her: half price in clothes shops for a day"
@@ -1248,7 +1248,7 @@ reward = "Above 60%, after a night with her: half price in clothes shops for a d
 [[available]]
 items = ["girlfriends/girlfriend-kiki"]
 after = ["story_missions/mission-41", "story_missions/mission-33"]
-place = "An internet cafe: LawChick on love-meet.net"
+place = "At her home. You meet her first in an internet cafe: LawChick on love-meet.net"
 hours = ["6:00", "2:00"]
 call = "After her email, ring Kiki and ask her out"
 reward = "Above 60%, after a night with her: she gets you rid of wanted stars"
@@ -1256,7 +1256,7 @@ reward = "Above 60%, after a night with her: she gets you rid of wanted stars"
 [[available]]
 items = ["girlfriends/girlfriend-carmen"]
 after = ["story_missions/mission-41"]
-place = "An internet cafe: SoBoHoe on love-meet.net"
+place = "At her home. You meet her first in an internet cafe: SoBoHoe on love-meet.net"
 hours = ["13:00", "6:00"]
 call = "After her email, ring Carmen and ask her out"
 reward = "Above 60% after a night with her, or above 90%: she fills your health by phone"

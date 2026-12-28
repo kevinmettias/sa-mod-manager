@@ -204,7 +204,7 @@ fn card_rows(
     }
     ui.horizontal(|ui| {
         standing_badge(ui, marker);
-        if let Some(person) = &marker.person
+        if let Some(person) = marker.giver()
         {
             ui.label(theme::muted(ui, "from"));
             ui.label(theme::strong(ui, person, theme::BODY_SIZE));
@@ -327,8 +327,17 @@ fn card_rows(
 /// The chip that says how an item stands.
 pub(super) fn standing_badge(ui: &mut egui::Ui, marker: &MapMarker)
 {
-    let word = if is_known_to_be_open(marker) { "can be done now" } else { Standing::of(marker).word() };
-    badge(ui, word, standing_ink(ui, marker));
+    badge(ui, &standing_words(marker), standing_ink(ui, marker));
+}
+
+fn standing_words(marker: &MapMarker) -> String
+{
+    if !is_known_to_be_open(marker)
+    {
+        return Standing::of(marker).word().to_string();
+    }
+    let hour = marker.standing.as_ref().and_then(|standing| return standing.closed_until());
+    return hour.map_or_else(|| return "can be done now".to_string(), |hour| return format!("can be done from {hour}"));
 }
 
 /// The colour of that chip. What can be done now has the accent, as its count in the

@@ -275,13 +275,18 @@ impl ItemSteps
     }
 
     /// `2 of 3 meetings, the third from day 11, 14:03`. Nothing for a single
-    /// step: whether it is done is all there is to say.
+    /// step: whether it is done is all there is to say. Nothing for 0% either, as it
+    /// stands at everything that was never tried.
     #[must_use]
     pub fn in_words(&self) -> Option<String>
     {
-        if self.count < 2
+        if self.count < 2 || (self.is_percent() && self.done == 0)
         {
             return None;
+        }
+        if self.is_percent() && self.count == 100
+        {
+            return self.in_brief();
         }
         let which = nth(self.number());
         let next = match &self.next

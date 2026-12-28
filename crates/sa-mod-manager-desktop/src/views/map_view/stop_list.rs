@@ -223,7 +223,7 @@ fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> Ve
     let others = (others > 0).then(|| return format!("{others} more here"));
     let words = marker.map(|marker| {
         let area = marker.area.as_deref().filter(|area| return !marker.item_name.contains(area));
-        return [marker.person.as_deref(), area, Some(map.category_name(&marker.category))];
+        return [marker.giver(), area, Some(map.category_name(&marker.category))];
     });
     let words = words.into_iter().flatten().flatten();
     return others.into_iter().chain(words.map(str::to_string)).collect();

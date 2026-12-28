@@ -72,8 +72,7 @@ position = ["player.coords.x", "player.coords.y"]
 # Every category with a place in the world has a layer. These have none:
 # `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
 # the player is; an evening that raises `friendships` begins with a call too, and
-# only then does the friend say where he waits; `girlfriends` wait at home, and no
-# codec reads yet where that is; and the weapons of
+# only then does the friend say where he waits; and the weapons of
 # `tlad_war_weapons` and `tbogt_war_weapons` come by themselves.
 # Where one thing can be done at several places, its marker is at the first;
 # the section named above says which place each layer shows.
@@ -111,6 +110,11 @@ chosen_by = "step"
 category = "random_characters_met"
 position = { codec = "gta-iv.random-character-met-positions" }
 chosen_by = "step"
+
+# Each waits in front of her home.
+[[layer]]
+category = "girlfriends"
+position = { codec = "gta-iv.girlfriend-positions" }
 
 [[layer]]
 category = "drug_deliveries"
@@ -250,6 +254,7 @@ races = "radar_raceflag"
 assassinations = "radar_assassin"
 random_characters = "radar_male"
 random_characters_met = "radar_male"
+girlfriends = "radar_girlfriend"
 car_thefts = "radar_car"
 drug_deliveries = "radar_littlejacob"
 tlad_gang_wars = "tlad/radar_gangwar"
@@ -432,6 +437,7 @@ items = ["tbogt_minigames/tbogt-cage_fighting"]
 
 # The character that stands for each category on a marker that is large enough.
 [symbols]
+girlfriends = "❤"
 story_missions = "🎬"
 races = "🏁"
 minigames = "🎳"

@@ -343,6 +343,19 @@ fn what_can_be_begun_at_several_places_stands_at_the_one_nearest_to_the_player()
 }
 
 #[test]
+fn somebody_who_is_on_the_checklist_herself_is_not_given_by_herself()
+{
+    let (annotated, progress, _) = read(&[0, 0, 0, 0]);
+    let report = evaluate_progress(&progress, &annotated, &Default::default());
+    let mut marker = markers(&progress, &report).swap_remove(0);
+    assert_eq!(marker.giver(), None, "nobody gives it");
+    marker.person = Some("Someone else".to_string());
+    assert_eq!(marker.giver(), Some("Someone else"));
+    marker.person = Some(marker.item_name.clone());
+    assert_eq!(marker.giver(), None);
+}
+
+#[test]
 fn a_marker_says_whether_the_whole_game_still_needs_it()
 {
     let needed = |checklist: &str, bytes: &[u8; 4]| -> Vec<Option<bool>> {

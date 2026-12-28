@@ -98,8 +98,8 @@ fn an_item_tells_how_much_of_its_amount_the_save_has()
     assert_eq!(told(7, 1240.9), [
         "So far: 7 of 10 wars won. Where: Town.",
         "So far: 7 of 20 wars won. Where: Town.",
-        "So far: 80 of 100%. Where: Town.",
-        "So far: 80 of 100%. Where: Town.",
+        "So far: 80%. Where: Town.",
+        "So far: 80%. Where: Town.",
         "So far: 1,240 of 10,000 dollars of loot. Where: Town.",
     ]);
     assert_eq!(told(-1, 20_000.0).last().map(String::as_str), Some("Where: Town."), "more than it takes is no amount");
@@ -110,7 +110,7 @@ fn an_amount_can_wait_for_a_condition()
 {
     let friend = |loot: f32| return told_of("jobs", "friend", 7, loot);
     assert_eq!(friend(1999.0), "Where: Town.", "nobody was met yet");
-    assert_eq!(friend(2000.0), "So far: 7 of 100%. Where: Town.");
+    assert_eq!(friend(2000.0), "So far: 7%. Where: Town.");
 }
 
 #[test]
@@ -120,6 +120,15 @@ fn a_line_with_little_room_has_the_figure_alone()
     assert_eq!(brief("%", 12).as_deref(), Some("12%"));
     assert_eq!(brief("dollars of loot", 1240).as_deref(), Some("1,240 of 10,000"));
     assert_eq!(brief("%", 0), None, "nothing to tell yet");
+}
+
+#[test]
+fn a_percentage_is_told_with_its_goal_only_when_that_is_not_the_whole()
+{
+    let words = |done: usize, count: usize| return ItemSteps { called: "%".to_string(), done, count, next: None }.in_words();
+    assert_eq!(words(88, 100).as_deref(), Some("88%"));
+    assert_eq!(words(60, 75).as_deref(), Some("60 of 75%"));
+    assert_eq!(words(0, 100), None, "it was never tried");
 }
 
 #[test]

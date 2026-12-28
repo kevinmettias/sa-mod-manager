@@ -193,8 +193,14 @@ impl ItemStanding
     /// When it opens, for something that is closed at the hour at which the save goes on.
     fn opening_hour(&self) -> Option<String>
     {
+        return self.closed_until().map(|hour| return format!("opens at {hour}"));
+    }
+
+    /// The hour of the day it waits for, when the save goes on outside of its hours.
+    pub fn closed_until(&self) -> Option<String>
+    {
         let hours = self.facts.hours.as_ref().filter(|hours| return hours.is_closed())?;
-        return Some(format!("opens at {}", hours.from));
+        return Some(hours.from.to_string());
     }
 
     /// Whether nothing has to be earned for it first: neither money nor a skill.

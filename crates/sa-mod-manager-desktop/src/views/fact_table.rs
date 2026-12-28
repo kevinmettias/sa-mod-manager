@@ -7,6 +7,8 @@ use crate::capabilities::progress::{Availability, FactKind, ItemStanding, WhenRo
 
 /// The room of the words before the facts.
 const LABEL_WIDTH: f32 = 82.0;
+/// Between them and the facts.
+const LABEL_GAP: f32 = 6.0;
 
 const ROW_GAP: f32 = 5.0;
 
@@ -58,11 +60,13 @@ pub(super) fn row(ui: &mut egui::Ui, label: &str, draw: impl FnOnce(&mut egui::U
 {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        ui.allocate_ui_with_layout(egui::vec2(LABEL_WIDTH, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_width(LABEL_WIDTH);
+        ui.allocate_ui_with_layout(egui::vec2(LABEL_WIDTH - LABEL_GAP, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            // A long one goes on below itself, and never up to the value.
+            ui.set_width(LABEL_WIDTH - LABEL_GAP);
             let ink = colors(ui).faint;
             ui.label(egui::RichText::new(label).size(theme::SMALL_SIZE).color(ink));
         });
+        ui.add_space(LABEL_GAP);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
             draw(ui);

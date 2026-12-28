@@ -168,7 +168,7 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     let ink = if is_faded { colors.faint } else if standing == Standing::Done { colors.muted } else { colors.text };
     let name = shortened_line(ui, &marker.item_name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
-    let words = [marker.person.as_deref(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
+    let words = [marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
     let place: Vec<&str> = words.into_iter().flatten().collect();
     let below = row.center().y + 2.0;
     let mut start = left;
