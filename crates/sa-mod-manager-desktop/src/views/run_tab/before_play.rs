@@ -138,10 +138,10 @@ impl ManagerWindow
         figure_tiles(
             ui,
             &[
-                Figure { name: "Files", value: thousands(plan.files.total), color: None },
-                Figure { name: "Size", value: human_bytes(plan.total_bytes), color: None },
-                Figure { name: "From mods", value: thousands(each.len()), color: None },
-                Figure { name: "In several mods", value: thousands(plan.overwrites.len()), color: None },
+                Figure::new("Files", thousands(plan.files.total)),
+                Figure::new("Size", human_bytes(plan.total_bytes)),
+                Figure::new("From mods", thousands(each.len())),
+                Figure::new("In several mods", thousands(plan.overwrites.len())),
             ],
         );
         if !plan.missing_sources.is_empty()

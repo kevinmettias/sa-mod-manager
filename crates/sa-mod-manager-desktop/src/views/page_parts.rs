@@ -4,6 +4,8 @@
 use eframe::egui::{self, Align, Color32, CornerRadius, Layout, Margin, Rect, Response, Sense, Stroke, StrokeKind, pos2, vec2};
 use super::cards::{card, card_frame, heading, overline, paint_fold_mark};
 use super::chips::badge;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::mod_tile::cut;
 use crate::theme::{self, colors};
@@ -44,24 +46,24 @@ pub(super) fn nothing_here(ui: &mut egui::Ui, title: &str, advice: &str)
 
 /// The name of a page and what it is for, with its commands at the right. The
 /// command drawn first stands furthest to the right.
-pub(super) fn page_head(ui: &mut egui::Ui, title: &str, told: &str, commands: impl FnOnce(&mut egui::Ui))
+pub(super) fn page_head<'a>(ui: &mut egui::Ui, title: impl Into<Said<'a>>, told: &str, commands: impl FnOnce(&mut egui::Ui))
 {
+    let title = title.into();
     let (words, response) = with_commands(ui, HEAD_HEIGHT, commands);
-    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, title));
-    paint_words(ui, words, [title, told], theme::TITLE_SIZE);
-    if !told.is_empty()
-    {
-        response.on_hover_text(told);
-    }
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, title.name()));
+    paint_words(ui, words, [title.name(), told], theme::TITLE_SIZE);
+    response.titled(title.now(told));
     ui.add_space(4.0);
 }
 
 /// A card with its heading.
-pub(super) fn titled_card<Drawn>(ui: &mut egui::Ui, icon: Icon, title: &str, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Drawn
+pub(super) fn titled_card<'a, Drawn>(ui: &mut egui::Ui, icon: Icon, title: impl Into<Said<'a>>, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Drawn
 {
     return card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        low_line(ui, HEADING_HEIGHT, |ui| heading(ui, icon, title));
+        low_line(ui, HEADING_HEIGHT, |ui| {
+            heading(ui, icon, title);
+        });
         return draw(ui);
     });
 }
@@ -81,7 +83,7 @@ fn low_line(ui: &mut egui::Ui, height: f32, draw: impl FnOnce(&mut egui::Ui))
 }
 
 /// Cards that belong together, under a heading of their own.
-pub(super) fn card_group(ui: &mut egui::Ui, title: &str, draw: impl FnOnce(&mut egui::Ui))
+pub(super) fn card_group<'a>(ui: &mut egui::Ui, title: impl Into<Said<'a>>, draw: impl FnOnce(&mut egui::Ui))
 {
     ui.add_space(4.0);
     overline(ui, title);
@@ -113,17 +115,19 @@ pub(super) fn told(ui: &mut egui::Ui, text: &str)
 }
 
 /// Words in a column of `width`, at its left side.
-pub(super) fn left_label(ui: &mut egui::Ui, text: &str, width: f32)
+pub(super) fn left_label<'a>(ui: &mut egui::Ui, said: impl Into<Said<'a>>, width: f32) -> Response
 {
+    let said = said.into();
     let color = colors(ui).muted;
-    let words = cut(ui, text, egui::FontId::proportional(theme::SMALL_SIZE), color, width);
+    let words = cut(ui, said.name(), egui::FontId::proportional(theme::SMALL_SIZE), color, width);
     let (area, response) = ui.allocate_exact_size(vec2(width, words.size().y), Sense::hover());
-    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, said.name()));
     ui.painter().galley(area.min, words, color);
+    return response.titled(said);
 }
 
 /// A fact with its name before it. What does not fit is told on hovering.
-pub(super) fn fact_line(ui: &mut egui::Ui, name: &str, value: &str)
+pub(super) fn fact_line<'a>(ui: &mut egui::Ui, name: impl Into<Said<'a>>, value: &str)
 {
     low_line(ui, FACT_HEIGHT, |ui| {
         left_label(ui, name, FACT_NAME);
@@ -135,9 +139,9 @@ pub(super) fn fact_line(ui: &mut egui::Ui, name: &str, value: &str)
 pub(super) struct FoldCard<'a>
 {
     icon: Icon,
-    title: &'a str,
+    title: Said<'a>,
     told: &'a str,
-    key: &'a str,
+    key: Option<&'a str>,
     color: Option<Color32>,
     is_asked_for: bool,
     /// What is told of it is the beginning of what it holds.
@@ -145,9 +149,9 @@ pub(super) struct FoldCard<'a>
 }
 
 /// `title` says what the card holds and `told` what it is for or how it stands.
-pub(super) fn fold_card<'a>(icon: Icon, title: &'a str, told: &'a str) -> FoldCard<'a>
+pub(super) fn fold_card<'a>(icon: Icon, title: impl Into<Said<'a>>, told: &'a str) -> FoldCard<'a>
 {
-    return FoldCard { icon, title, told, key: title, color: None, is_asked_for: false, is_told_inside: false };
+    return FoldCard { icon, title: title.into(), told, key: None, color: None, is_asked_for: false, is_told_inside: false };
 }
 
 impl<'a> FoldCard<'a>
@@ -155,7 +159,7 @@ impl<'a> FoldCard<'a>
     /// Remember whether it is open under `key`, for a title that changes.
     pub(super) fn keyed(mut self, key: &'a str) -> Self
     {
-        self.key = key;
+        self.key = Some(key);
         return self;
     }
 
@@ -181,7 +185,7 @@ impl<'a> FoldCard<'a>
 
     pub(super) fn show<Drawn>(mut self, ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Option<Drawn>
     {
-        let id = ui.make_persistent_id(("fold_card", self.key));
+        let id = ui.make_persistent_id(("fold_card", self.key.unwrap_or(self.title.name())));
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
         if self.is_asked_for
         {
@@ -223,7 +227,7 @@ impl<'a> FoldCard<'a>
     fn head(&mut self, ui: &mut egui::Ui, is_open: bool, openness: f32) -> Response
     {
         let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), FOLD_HEIGHT), Sense::click());
-        response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, self.title));
+        response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, self.title.name()));
         let colors = colors(ui);
         let is_near = response.hovered() || response.has_focus();
         if is_near
@@ -244,8 +248,9 @@ impl<'a> FoldCard<'a>
         paint_fold_mark(ui.painter(), mark_at, openness, if is_near { colors.text } else { colors.muted });
         let words = Rect::from_min_max(pos2(area.left() + TILE_ROOM, area.top()), pos2(area.right() - 40.0, area.bottom()));
         let told = if is_open && self.is_told_inside { "" } else { self.told };
-        paint_words(ui, words, [self.title, told], theme::BODY_SIZE);
-        return response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        paint_words(ui, words, [self.title.name(), told], theme::BODY_SIZE);
+        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        return response.titled(self.title.clone().now(self.told));
     }
 }
 
@@ -346,10 +351,10 @@ pub(super) fn kept_line(ui: &mut egui::Ui, text: &str, warning: Option<[&str; 2]
     frame.show(ui, |ui| {
         let line = vec2(ui.available_width(), ICON_BUTTON_SIDE);
         ui.allocate_ui_with_layout(line, Layout::right_to_left(Align::Center), |ui| {
-            is_removed = icon_button(ui, Icon::Remove, "Remove").clicked();
+            is_removed = icon_button(ui, Icon::Remove, hints::window::REMOVE_LINE.named("Remove").now(text)).clicked();
             if let Some([word, reason]) = warning
             {
-                badge(ui, word, colors.warning).on_hover_text(reason);
+                badge(ui, word, colors.warning).explained(Said::from(word).refused(reason));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.add(egui::Label::new(egui::RichText::new(text).monospace()).truncate());
@@ -413,7 +418,7 @@ impl LongList
 /// A figure on a tile of its own.
 pub(super) struct Figure<'a>
 {
-    pub(super) name: &'a str,
+    pub(super) name: Said<'a>,
     pub(super) value: String,
     /// For a figure that wants to be looked at.
     pub(super) color: Option<Color32>,
@@ -421,9 +426,9 @@ pub(super) struct Figure<'a>
 
 impl<'a> Figure<'a>
 {
-    pub(super) fn new(name: &'a str, value: impl std::fmt::Display) -> Self
+    pub(super) fn new(name: impl Into<Said<'a>>, value: impl std::fmt::Display) -> Self
     {
-        return Self { name, value: value.to_string(), color: None };
+        return Self { name: name.into(), value: value.to_string(), color: None };
     }
 
     /// Give it `color` while `is_wanted`.
@@ -470,18 +475,19 @@ pub(super) fn figure_tiles(ui: &mut egui::Ui, figures: &[Figure<'_>])
 fn figure_tile(ui: &mut egui::Ui, figure: &Figure<'_>, width: f32)
 {
     let (area, response) = ui.allocate_exact_size(vec2(width, FIGURE_HEIGHT), Sense::hover());
-    let spoken = format!("{}: {}", figure.name, figure.value);
+    let spoken = format!("{}: {}", figure.name.name(), figure.value);
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &spoken));
     let colors = colors(ui);
     ui.painter().rect(area, CornerRadius::same(theme::CARD_CORNER), colors.surface, Stroke::new(1.0_f32, colors.line), StrokeKind::Inside);
     let words = Rect::from_min_max(pos2(area.left() + 12.0, area.top()), pos2(area.right() - 10.0, area.bottom()));
-    let name = cut(ui, figure.name, egui::FontId::proportional(theme::SMALL_SIZE), colors.muted, words.width());
+    let name = cut(ui, figure.name.name(), egui::FontId::proportional(theme::SMALL_SIZE), colors.muted, words.width());
     let ink = figure.color.unwrap_or(colors.text);
     let value = cut(ui, &figure.value, theme::strong_font(ui.style(), theme::TITLE_SIZE), ink, words.width());
     let top = words.center().y - (name.size().y + value.size().y) / 2.0;
     let below = top + name.size().y;
     ui.painter().galley(pos2(words.left(), top), name, colors.muted);
     ui.painter().galley(pos2(words.left(), below), value, ink);
+    response.titled(figure.name.clone());
 }
 
 /// A line of `height` with commands at its right end. Gives the room that is

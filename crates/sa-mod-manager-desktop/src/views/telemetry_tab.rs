@@ -93,7 +93,7 @@ impl ManagerWindow
         self::run_chart::run_chart(ui, "How long you played", 0.0, &runs, &brought);
         self.crash_places_card(ui);
         ui.horizontal_wrapped(|ui| {
-            search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
+            search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, "Search the telemetry");
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
             for (kind, words, _) in KINDS
             {

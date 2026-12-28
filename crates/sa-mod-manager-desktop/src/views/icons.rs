@@ -2,6 +2,7 @@
 //! need no font. Each is described on a square of 24 by 24.
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Shape, Stroke, Vec2, pos2, vec2};
+use super::hint::{Explained, Said};
 use super::super::theme::{self, colors};
 
 const GRID: f32 = 24.0;
@@ -109,6 +110,8 @@ pub(crate) enum Icon
     Bytes,
     /// A chip with its legs.
     Memory,
+    /// A question mark, for what explains.
+    Help,
 }
 
 impl Icon
@@ -226,6 +229,11 @@ impl Icon
                     [8.0, 18.5], [15.0, 18.5], [17.8, 17.0], [17.8, 13.8], [15.0, 12.0], [9.0, 12.0], [6.2, 10.2], [6.2, 7.0],
                     [9.0, 5.5], [16.0, 5.5],
                 ]),
+            ],
+            Icon::Help => &[
+                Ring(12.0, 12.0, 9.0),
+                Path(&[[9.3, 9.6], [9.8, 8.1], [11.1, 7.2], [12.7, 7.2], [14.1, 8.1], [14.6, 9.6], [14.0, 11.1], [12.6, 12.2], [12.0, 13.2], [12.0, 13.9]]),
+                Dot(12.0, 16.8, 1.1),
             ],
             Icon::Clock => &[Ring(12.0, 12.0, 9.0), Path(&[[12.0, 6.8], [12.0, 12.0], [15.6, 14.2]])],
             Icon::Dumbbell => &[
@@ -450,20 +458,21 @@ pub(super) fn arc(middle: Pos2, radius: f32, from: f32, to: f32) -> Vec<Pos2>
         .collect();
 }
 
-/// A square button that is only an icon. `name` is its hint, and what a screen
-/// reader says.
-pub(super) fn icon_button(ui: &mut egui::Ui, icon: Icon, name: &str) -> egui::Response
+/// A square button that is only an icon, with the hint that explains it. The name of
+/// the hint is what a screen reader says.
+pub(super) fn icon_button<'a>(ui: &mut egui::Ui, icon: Icon, said: impl Into<Said<'a>>) -> egui::Response
 {
-    return icon_toggle(ui, icon, name, false);
+    return icon_toggle(ui, icon, said, false);
 }
 
 /// The same, drawn as chosen while `is_on`.
-pub(super) fn icon_toggle(ui: &mut egui::Ui, icon: Icon, name: &str, is_on: bool) -> egui::Response
+pub(super) fn icon_toggle<'a>(ui: &mut egui::Ui, icon: Icon, said: impl Into<Said<'a>>, is_on: bool) -> egui::Response
 {
+    let said = said.into();
     let (cell, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_SIDE), egui::Sense::click());
     let colors = colors(ui);
     let is_enabled = ui.is_enabled();
-    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Button, is_enabled, is_on, name));
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Button, is_enabled, is_on, said.name()));
     let (fill, color) = if is_on
     {
         (colors.chosen, colors.accent)
@@ -482,7 +491,7 @@ pub(super) fn icon_toggle(ui: &mut egui::Ui, icon: Icon, name: &str, is_on: bool
     };
     ui.painter().rect_filled(cell, CornerRadius::same(theme::CONTROL_CORNER), fill);
     icon.paint(ui.painter(), cell.center(), ICON_SIDE, color);
-    return response.on_hover_text(name).on_disabled_hover_text(name);
+    return response.explained(said);
 }
 
 /// How much a button wants to be seen.
@@ -527,14 +536,14 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 60] = [
+    const ALL: [Icon; 61] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
-        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory, Icon::Help,
     ];
 
     #[test]

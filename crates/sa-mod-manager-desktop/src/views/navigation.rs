@@ -4,6 +4,8 @@
 use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, pos2, vec2};
 use super::cards::overline;
 use super::game_facts::GameFacts;
+use super::hint::{Explained, Hint};
+use super::hints;
 use super::scan_findings::warnings_of_loader;
 use super::icons::Icon;
 use super::progress_marks::whole_percent;
@@ -20,10 +22,10 @@ const ITEM_HEIGHT: f32 = 34.0;
 const ICON_SIDE: f32 = 18.0;
 
 /// The pages that belong together, under the word over them.
-const GROUPS: [(&str, &[UiTab]); 3] = [
-    ("Mods", &[UiTab::Content, UiTab::Mods, UiTab::Import, UiTab::Loader]),
-    ("Play", &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map, UiTab::Steam]),
-    ("Manage", &[UiTab::Home, UiTab::Health, UiTab::Telemetry, UiTab::Bytes, UiTab::Memory, UiTab::Game]),
+const GROUPS: [(&Hint, &[UiTab]); 3] = [
+    (&hints::window::GROUP_MODS, &[UiTab::Content, UiTab::Mods, UiTab::Import, UiTab::Loader]),
+    (&hints::window::GROUP_PLAY, &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map, UiTab::Steam]),
+    (&hints::window::GROUP_MANAGE, &[UiTab::Home, UiTab::Health, UiTab::Telemetry, UiTab::Bytes, UiTab::Memory, UiTab::Game]),
 ];
 
 /// The icon and the name of a page.
@@ -46,6 +48,29 @@ pub(super) fn page_look(tab: UiTab) -> (Icon, &'static str)
         UiTab::Game => (Icon::Game, "Games"),
         UiTab::Bytes => (Icon::Bytes, "Bytes"),
         UiTab::Memory => (Icon::Memory, "Memory"),
+    };
+}
+
+/// What a page is for.
+fn page_hint(tab: UiTab) -> &'static Hint
+{
+    return match tab
+    {
+        UiTab::Home | UiTab::Profiles => &hints::window::PAGE_OVERVIEW,
+        UiTab::Mods => &hints::window::PAGE_LIBRARY,
+        UiTab::Content => &hints::window::PAGE_CONTENT,
+        UiTab::Loader => &hints::window::PAGE_LOADER,
+        UiTab::Import => &hints::window::PAGE_IMPORT,
+        UiTab::Run => &hints::window::PAGE_PLAY,
+        UiTab::Telemetry => &hints::window::PAGE_TELEMETRY,
+        UiTab::Health => &hints::window::PAGE_HEALTH,
+        UiTab::Saves => &hints::window::PAGE_SAVES,
+        UiTab::Completion => &hints::window::PAGE_COMPLETION,
+        UiTab::Map => &hints::window::PAGE_MAP,
+        UiTab::Steam => &hints::window::PAGE_STEAM,
+        UiTab::Game => &hints::window::PAGE_GAMES,
+        UiTab::Bytes => &hints::window::PAGE_BYTES,
+        UiTab::Memory => &hints::window::PAGE_MEMORY,
     };
 }
 
@@ -148,22 +173,8 @@ impl ManagerWindow
             let text = ui.fonts(|fonts| return fonts.layout_job(job));
             painter.galley(pos2(left, cell.center().y - text.size().y / 2.0), text, ink);
         }
-        let response = match (shortcut_of(tab), &badge)
-        {
-            (Some(keys), _) if is_wide => response.on_hover_text(keys),
-            (keys, badge) if !is_wide => response.on_hover_ui(|ui| {
-                ui.strong(name);
-                if let Some(badge) = badge
-                {
-                    ui.colored_label(badge.color, &badge.text);
-                }
-                if let Some(keys) = keys
-                {
-                    ui.weak(keys);
-                }
-            }),
-            _ => response,
-        };
+        let figure = badge.map(|badge| return badge.text).unwrap_or_default();
+        let response = response.explained(page_hint(tab).named(name).now(figure).keyed(shortcut_of(tab).unwrap_or_default()));
         if response.clicked()
         {
             self.tab = tab;

@@ -5,6 +5,7 @@ use eframe::egui::{self, Key, Modifiers, Vec2, vec2};
 use super::super::page_parts::{page_head, picker};
 use super::super::super::window::{ManagerWindow, ModStatusFilter};
 use super::super::chips::{choice, counted_row, toggle};
+use super::super::hint::Said;
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::search_field::search_field;
 use super::ProfileModEntry;
@@ -124,7 +125,7 @@ impl ManagerWindow
     {
         let width = (ui.available_width() - 545.0).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
         let hint = "Name, author, summary or id. Ctrl+F searches, Escape shows everything again";
-        let field = search_field(ui, &mut self.filters.mod_text, width, ["Search mods", hint]);
+        let field = search_field(ui, &mut self.filters.mod_text, width, Said::from("Search mods").now(hint));
         if ui.input_mut(|input| return input.consume_key(Modifiers::COMMAND, Key::F))
         {
             field.request_focus();

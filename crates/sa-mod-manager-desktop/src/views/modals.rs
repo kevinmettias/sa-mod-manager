@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::cards::fold;
+use super::hint::Explained;
+use super::hints::window as hints;
 use super::super::window::ManagerWindow;
 use super::{DETAIL_ROW_GAP, human_bytes, write_update_plan};
 
@@ -29,11 +31,11 @@ impl ManagerWindow
             ui.label(message);
             ui.add_space(DETAIL_ROW_GAP);
             ui.horizontal(|ui| {
-                if ui.button(confirm_label).clicked()
+                if ui.button(&confirm_label).explained(hints::CONFIRM.named(&confirm_label)).clicked()
                 {
                     confirmed = Some(true);
                 }
-                if ui.button("Cancel").clicked()
+                if ui.button("Cancel").explained(&hints::CANCEL).clicked()
                 {
                     confirmed = Some(false);
                 }
@@ -87,11 +89,11 @@ impl ManagerWindow
                 });
             ui.add_space(DETAIL_ROW_GAP);
             ui.horizontal(|ui| {
-                if ui.button("Preserve and launch").clicked()
+                if ui.button("Preserve and launch").explained(&hints::KEEP_AND_LAUNCH).clicked()
                 {
                     decided = Some(true);
                 }
-                if ui.button("Cancel").clicked()
+                if ui.button("Cancel").explained(&hints::CANCEL).clicked()
                 {
                     decided = Some(false);
                 }
@@ -141,15 +143,15 @@ impl ManagerWindow
             );
             ui.add_space(DETAIL_ROW_GAP);
             ui.horizontal(|ui| {
-                if ui.button("Inherit live saves").clicked()
+                if ui.button("Inherit live saves").explained(&hints::INHERIT_SAVES).clicked()
                 {
                     decision = Some(true);
                 }
-                if ui.button("Start empty").clicked()
+                if ui.button("Start empty").explained(&hints::START_EMPTY).clicked()
                 {
                     decision = Some(false);
                 }
-                if ui.button("Cancel").clicked()
+                if ui.button("Cancel").explained(&hints::CANCEL).clicked()
                 {
                     cancel = true;
                 }
@@ -214,7 +216,7 @@ impl ManagerWindow
                     for item in plan.items.iter_mut()
                     {
                         ui.horizontal(|ui| {
-                            ui.checkbox(&mut item.include, "");
+                            ui.checkbox(&mut item.include, "").explained(hints::INCLUDE_UPDATE.now(item.mod_id.as_str()));
                             ui.monospace(item.mod_id.as_str());
                             match &item.from_version
                             {
@@ -242,7 +244,7 @@ impl ManagerWindow
                             {
                                 if ui
                                     .small_button("page")
-                                    .on_hover_text(url.as_str())
+                                    .explained(hints::UPDATE_PAGE.now(url.as_str()))
                                     .clicked()
                                 {
                                     ui.ctx()
@@ -262,18 +264,21 @@ impl ManagerWindow
                         {
                             ui.weak(line);
                         }
-                    });
+                    })
+                    .header_response
+                    .explained(&hints::SKIPPED_UPDATES);
             }
             ui.add_space(DETAIL_ROW_GAP);
             ui.horizontal(|ui| {
                 let any = plan.items.iter().any(|item| item.include);
                 if ui
                     .add_enabled(any, egui::Button::new("Apply updates"))
+                    .explained(hints::APPLY_UPDATES.refused(if any { "" } else { "No update is chosen above" }))
                     .clicked()
                 {
                     decided = Some(true);
                 }
-                if ui.button("Cancel").clicked()
+                if ui.button("Cancel").explained(&hints::CANCEL).clicked()
                 {
                     decided = Some(false);
                 }

@@ -368,6 +368,8 @@ pub(super) struct ManagerWindow
     pub(super) completion_gate: Option<CompletionGateReport>,
     pub(super) task: Option<BackgroundTask>,
     pub(super) dark_mode: bool,
+    /// Hints say only what a thing is called and how it stands.
+    pub(super) short_hints: bool,
     /// Text inputs for the profile lifecycle actions (copy/rename destinations)
     /// and the launch-args editor, mirroring the CLI's profile verbs in the UI.
 

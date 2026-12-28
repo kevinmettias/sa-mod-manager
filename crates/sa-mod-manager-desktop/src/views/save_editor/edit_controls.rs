@@ -28,7 +28,7 @@ pub(in crate::views) fn save_editor_controls(ui: &mut egui::Ui, editor: &mut Sav
         return;
     };
     ui.horizontal(|ui| {
-        search_field(ui, &mut editor.search, SEARCH_WIDTH, ["Search fields", "Part of a name or of what it means. Escape empties it"]);
+        search_field(ui, &mut editor.search, SEARCH_WIDTH, "Search fields");
         group_choice(ui, "save_editor_block_filter", &loaded.groups, &mut editor.block_filter);
         ui.add_space(4.0);
         // The built-in editor can write every field it lists.
@@ -132,7 +132,7 @@ pub(in crate::views) fn save_editor_preset(
         SaveEditorTab::Named =>
         {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                return search_field(ui, named_search, SEARCH_WIDTH, ["Search this page", "Part of a name, such as a weapon. Escape empties it"]);
+                return search_field(ui, named_search, SEARCH_WIDTH, "Search this page");
             });
         }
         _ => {}

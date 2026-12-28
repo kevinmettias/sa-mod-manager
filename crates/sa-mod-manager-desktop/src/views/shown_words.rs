@@ -39,6 +39,18 @@ pub(super) fn shown_words(mut draw: impl FnMut(&Context)) -> String
     return texts.into_iter().map(|(text, _)| return text).collect::<Vec<_>>().join("\n");
 }
 
+/// Every word that is shown once the pointer has rested on these words for a while.
+pub(super) fn pointed_words(mut draw: impl FnMut(&Context), words: &str) -> String
+{
+    let context = Context::default();
+    let before = texts(&context, &mut draw);
+    let found = before.iter().rev().find(|(text, _)| return text == words);
+    let (_, area) = found.unwrap_or_else(|| panic!("nothing says {words:?} in {before:?}"));
+    let _ = context.run(input(vec![Event::PointerMoved(area.center())]), |context| draw(context));
+    context.style_mut(|style| style.interaction.tooltip_delay = 0.0);
+    return texts(&context, &mut draw).into_iter().map(|(text, _)| return text).collect::<Vec<_>>().join("\n");
+}
+
 /// Click on the last thing that shows exactly these words.
 pub(super) fn press(mut draw: impl FnMut(&Context), words: &str)
 {

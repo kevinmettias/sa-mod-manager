@@ -8,27 +8,30 @@ use eframe::egui::{self, Color32, ColorImage, FullOutput, ViewportCommand, Viewp
 use eframe::egui_wgpu::{RenderState, ScreenDescriptor};
 use eframe::{App, wgpu};
 use crate::graphics::{sparing_graphics, ways_to_draw};
-use super::{Duration, Instant};
+use crate::views::hint::log;
+use super::{Duration, Instant, PathBuf};
 
 /// Between two frames at most, as on a screen that shows sixty of them a second.
 const FRAME_TIME: Duration = Duration::from_millis(16);
 
 /// How the picture is laid out: width and height in points, and pixels to a point.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Sheet
 {
     pub(super) size: [f32; 2],
     pub(super) scale: f32,
+    /// The file for a list of what is in the picture without an explanation.
+    pub(super) unexplained: Option<PathBuf>,
 }
 
 impl Sheet
 {
-    fn area(self) -> egui::Rect
+    fn area(&self) -> egui::Rect
     {
         return egui::Rect::from_min_size(egui::Pos2::ZERO, self.size.into());
     }
 
-    fn pixels(self) -> [u32; 2]
+    fn pixels(&self) -> [u32; 2]
     {
         // cast: allow a picture is a few thousand pixels wide, and a negative side is none
         return self.size.map(|side| return (side * self.scale).round().max(1.0) as u32);
@@ -39,9 +42,13 @@ impl Sheet
 /// window, it gets one of what it would show there.
 pub(super) fn run_without_window(application: &mut dyn App, sheet: Sheet) -> Result<(), String>
 {
-    let graphics = Graphics::start(sheet)?;
+    let graphics = Graphics::start(&sheet)?;
     let context = egui::Context::default();
     crate::theme::install(&context);
+    if sheet.unexplained.is_some()
+    {
+        log::keep(&context);
+    }
     // The one way to a frame without a window; the drawing library's own tests use it.
     let mut frame = eframe::Frame::_new_kittest();
     let started = Instant::now();
@@ -72,6 +79,11 @@ pub(super) fn run_without_window(application: &mut dyn App, sheet: Sheet) -> Res
         {
             if let ViewportCommand::Screenshot(user_data) = command
             {
+                if let Some(list) = &sheet.unexplained
+                {
+                    let told = log::unexplained(&context, &output.shapes);
+                    std::fs::write(list, told).map_err(|err| return format!("write {}: {err}", list.display()))?;
+                }
                 let ground = application.clear_color(&context.style().visuals);
                 let image = Arc::new(graphics.picture(&context, &output, ground)?);
                 events.push(egui::Event::Screenshot { viewport_id: ViewportId::ROOT, user_data: user_data.clone(), image });
@@ -95,7 +107,7 @@ struct Graphics
 
 impl Graphics
 {
-    fn start(sheet: Sheet) -> Result<Self, String>
+    fn start(sheet: &Sheet) -> Result<Self, String>
     {
         let start = |backends: wgpu::Backends| {
             let setup = sparing_graphics(backends);
@@ -262,7 +274,7 @@ mod tests
     #[test]
     fn a_picture_has_as_many_pixels_as_its_scale_says()
     {
-        assert_eq!(Sheet { size: [1700.0, 945.0], scale: 2.0 }.pixels(), [3400, 1890]);
-        assert_eq!(Sheet { size: [333.0, 100.0], scale: 1.5 }.pixels(), [500, 150]);
+        assert_eq!(Sheet { size: [1700.0, 945.0], scale: 2.0, unexplained: None }.pixels(), [3400, 1890]);
+        assert_eq!(Sheet { size: [333.0, 100.0], scale: 1.5, unexplained: None }.pixels(), [500, 150]);
     }
 }

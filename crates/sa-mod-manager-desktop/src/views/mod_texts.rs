@@ -19,7 +19,7 @@ pub(super) fn mod_texts(ui: &mut egui::Ui, all: &[(&str, &str)])
         }
         [(name, text)] =>
         {
-            titled_card(ui, Icon::Text, name, |ui| written(ui, text));
+            titled_card(ui, Icon::Text, *name, |ui| written(ui, text));
         }
         many =>
         {

@@ -45,7 +45,7 @@ impl ManagerWindow
         }
         // The field draws its margin outside of the width it is given.
         let width = ui.available_width() - SEARCH_MARGIN;
-        search_field(ui, &mut self.library.search, width, ["Search the library", "Name, author, summary or id"]);
+        search_field(ui, &mut self.library.search, width, "Search the library");
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             let side = &mut self.library.side;

@@ -47,7 +47,7 @@ impl ManagerWindow
             };
             let mut is_folder_wanted = false;
             ui.horizontal(|ui| {
-                search_field(ui, &mut details.file_search, SEARCH_WIDTH, ["Search files", "Part of a name or of a folder. Escape empties it"]);
+                search_field(ui, &mut details.file_search, SEARCH_WIDTH, "Search files");
                 let needle = details.file_search.trim().to_lowercase();
                 let listed = files_with(&details.files, &needle).filter(|file| return details.file_choice.takes(file));
                 let count = listed.clone().count();

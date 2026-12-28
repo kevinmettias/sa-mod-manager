@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, CornerRadius, Margin, Shape, Stroke, pos2};
 use super::super::theme::{self, colors};
+use super::hint::{Explained, Said};
 use super::icons::{ICON_SIDE, Icon};
 
 /// The room between two cards.
@@ -36,12 +37,14 @@ pub(super) fn floating_frame(ui: &egui::Ui) -> egui::Frame
     return card_frame(ui).shadow(ui.visuals().popup_shadow);
 }
 
-/// The heading of a card or a list, with its icon.
-pub(super) fn heading(ui: &mut egui::Ui, icon: Icon, text: &str)
+/// The heading of a card or a list, with its icon and what explains it.
+pub(super) fn heading<'a>(ui: &mut egui::Ui, icon: Icon, said: impl Into<Said<'a>>) -> egui::Response
 {
+    let said = said.into();
     let color = colors(ui).accent;
-    icon.show(ui, ICON_SIDE, color);
-    ui.label(theme::strong(ui, text, theme::SUBTITLE_SIZE));
+    let sign = icon.show(ui, ICON_SIDE, color);
+    let words = ui.label(theme::strong(ui, said.name(), theme::SUBTITLE_SIZE));
+    return sign.union(words).titled(said);
 }
 
 /// What folds in under its title until somebody wants to see it.
@@ -68,10 +71,12 @@ pub(super) fn paint_fold_mark(painter: &egui::Painter, middle: egui::Pos2, openn
     painter.add(Shape::line(points.to_vec(), Stroke::new(1.6_f32, color)));
 }
 
-/// A small heading over a part of a panel.
-pub(super) fn overline(ui: &mut egui::Ui, text: &str)
+/// A small heading over a part of a panel, with what explains it.
+pub(super) fn overline<'a>(ui: &mut egui::Ui, said: impl Into<Said<'a>>) -> egui::Response
 {
+    let said = said.into();
     let color = colors(ui).faint;
     let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
-    ui.label(egui::RichText::new(text.to_uppercase()).font(font).color(color).extra_letter_spacing(0.6));
+    let words = ui.label(egui::RichText::new(said.name().to_uppercase()).font(font).color(color).extra_letter_spacing(0.6));
+    return words.titled(said);
 }

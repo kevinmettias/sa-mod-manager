@@ -70,7 +70,7 @@ pub(super) fn downloads_card(ui: &mut egui::Ui, tray: &mut ImportTray, asks: &mu
         if packages.len() >= WITH_SEARCH
         {
             let width = ui.available_width() - SEARCH_MARGINS;
-            search_field(ui, &mut tray.downloads.search, width, ["Find a download", "The name of a mod or of its file"]);
+            search_field(ui, &mut tray.downloads.search, width, "Find a download");
         }
         let words = tray.downloads.search.trim().to_lowercase();
         let is_found = |package: &&DownloadedPackage| {

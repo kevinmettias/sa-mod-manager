@@ -193,6 +193,7 @@ impl ManagerWindow
             completion_gate: None,
             task: None,
             dark_mode: preferences.dark_mode,
+            short_hints: preferences.short_hints,
             profile_panel: ProfilePanelState {
                 root_target_edits: BTreeMap::new(),
                 configs: None,

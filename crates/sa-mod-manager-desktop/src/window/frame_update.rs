@@ -174,6 +174,7 @@ impl ManagerWindow
             profile: self.selected_profile.to_owned(),
             tab: tab.as_key().to_string(),
             dark_mode: self.dark_mode,
+            short_hints: self.short_hints,
             width,
             height,
             beside_game: self.beside_game.look,
@@ -197,6 +198,7 @@ impl eframe::App for ManagerWindow
     {
         give_back_unshown(frame);
         crate::theme::apply(context, self.dark_mode);
+        crate::views::hint::say_names_only(context, self.short_hints);
         self.handle_shortcuts(context);
         self.poll_task();
         self.poll_managed_launch();

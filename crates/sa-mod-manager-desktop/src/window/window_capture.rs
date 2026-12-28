@@ -63,6 +63,8 @@ pub(super) struct WindowCapture
     opens_route_menu: bool,
     /// The menu of the games is to be opened, which takes a click.
     opens_game_menu: bool,
+    /// What the page shows without an explanation is written down too.
+    lists_unexplained: bool,
     /// Pixels to a point.
     scale: f32,
     settled: u32,
@@ -103,6 +105,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         is_early: false,
         opens_route_menu: false,
         opens_game_menu: false,
+        lists_unexplained: false,
         scale: USUAL_SCALE,
         settled: 0,
         is_requested: false,
@@ -115,7 +118,8 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
     {
         apply_view(&mut application, &mut capture, key, value)?;
     }
-    let sheet = Sheet { size, scale: capture.scale };
+    let unexplained = capture.lists_unexplained.then(|| return capture.output.with_extension("hints.txt"));
+    let sheet = Sheet { size, scale: capture.scale, unexplained };
     application.capture = Some(capture);
     run_without_window(&mut application, sheet).map_err(AppError::Tool)?;
     let written = outcome.lock().unwrap_or_else(PoisonError::into_inner).take();
@@ -418,6 +422,9 @@ fn apply_view(
             }
         }
         "light" => ui.dark_mode = value != "true",
+        "short-hints" => ui.short_hints = value == "true",
+        // Beside the picture, in a file of its own.
+        "unexplained" => capture.lists_unexplained = value == "true",
         "find" =>
         {
             ui.open_finder();

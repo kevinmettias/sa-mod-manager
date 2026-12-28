@@ -31,6 +31,9 @@ pub(super) struct UiPreferences
     pub(super) tab: String,
     #[serde(default = "is_default_dark_mode")]
     pub(super) dark_mode: bool,
+    /// Hints say only what a thing is called and how it stands.
+    #[serde(default)]
+    pub(super) short_hints: bool,
     #[serde(default = "default_width")]
     pub(super) width: f32,
     #[serde(default = "default_height")]
@@ -83,6 +86,7 @@ impl Default for UiPreferences
             profile: String::new(),
             tab: String::new(),
             dark_mode: is_default_dark_mode(),
+            short_hints: false,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
             beside_game: BesideGameLook::default(),
@@ -153,11 +157,12 @@ impl UiPreferences
     pub(super) fn signature(&self) -> String
     {
         return format!(
-            "{}|{}|{}|{}|{}x{}|{:?}|{:?}|{:?}",
+            "{}|{}|{}|{}|{}|{}x{}|{:?}|{:?}|{:?}",
             self.game_root,
             self.profile,
             self.tab,
             self.dark_mode,
+            self.short_hints,
             self.width.round(),
             self.height.round(),
             self.beside_game,

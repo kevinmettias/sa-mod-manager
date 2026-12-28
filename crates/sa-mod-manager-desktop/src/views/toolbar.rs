@@ -4,7 +4,9 @@
 use eframe::egui::{self, Margin, RichText, vec2};
 use crate::views::page_parts::picker;
 use super::game_facts::GameFacts;
-use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::hint::{Explained, Said};
+use super::hints;
+use super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::theme::{self, colors};
 use super::super::window::{GAME_MENU, ManagerWindow, ROW_HEIGHT, TypedFolder};
 
@@ -66,13 +68,13 @@ impl ManagerWindow
             ui.separator();
             self.folder_field(ui);
             ui.horizontal(|ui| {
-                if labeled_button(ui, Icon::Folder, "Browse\u{2026}", Weight::Plain).on_hover_text("Pick the game folder").clicked()
+                if labeled_button(ui, Icon::Folder, "Browse\u{2026}", Weight::Plain).explained(&hints::window::BROWSE_GAME).clicked()
                 {
                     self.browse_game_folder();
                     ui.close_menu();
                 }
                 if labeled_button(ui, Icon::Plus, "Initialize", Weight::Plain)
-                    .on_hover_text("Create the .sa-mod-manager state folders in the game directory")
+                    .explained(&hints::window::INITIALIZE)
                     .clicked()
                 {
                     self.initialize_state();
@@ -82,15 +84,15 @@ impl ManagerWindow
             if !facts.variants.is_empty()
             {
                 ui.separator();
-                ui.label(theme::muted(ui, "Variant that is launched"));
+                ui.label(theme::muted(ui, "Variant that is launched")).explained(&hints::window::VARIANT);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.selectable_label(self.inputs.variant.is_empty(), "The install's default").clicked()
+                    if ui.selectable_label(self.inputs.variant.is_empty(), "The install's default").explained(hints::window::VARIANT.named("The install's default")).clicked()
                     {
                         self.inputs.variant.clear();
                     }
                     for (name, id) in &facts.variants
                     {
-                        if ui.selectable_label(self.inputs.variant == *id, name).on_hover_text(id).clicked()
+                        if ui.selectable_label(self.inputs.variant == *id, name).explained(hints::window::VARIANT.named(name).now(id)).clicked()
                         {
                             self.inputs.variant = id.clone();
                         }
@@ -109,15 +111,15 @@ impl ManagerWindow
                 self.shelf.find(ui.ctx(), &open);
             }
         }
-        menu.response.on_hover_text(self.inputs.game_root.trim());
+        menu.response.explained(hints::window::GAME.named(facts.name.as_str()).now(self.inputs.game_root.trim()));
     }
 
     /// The open game's folder, and another one when it is typed or pasted here.
     fn folder_field(&mut self, ui: &mut egui::Ui)
     {
-        ui.label(theme::muted(ui, "Game folder"));
+        ui.label(theme::muted(ui, "Game folder")).explained(&hints::window::GAME_FOLDER);
         let mut text = self.inputs.typed_folder.text.clone().unwrap_or_else(|| return self.inputs.game_root.clone());
-        let field = ui.add(egui::TextEdit::singleline(&mut text).desired_width(GAME_ROOT_FIELD_WIDTH));
+        let field = ui.add(egui::TextEdit::singleline(&mut text).desired_width(GAME_ROOT_FIELD_WIDTH)).explained(&hints::window::GAME_FOLDER);
         if field.changed()
         {
             let is_another = text.trim() != self.inputs.game_root.trim();
@@ -128,7 +130,7 @@ impl ManagerWindow
             return;
         }
         let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
-        let button = labeled_button(ui, Icon::ChevronRight, "Open this folder", Weight::Main);
+        let button = labeled_button(ui, Icon::ChevronRight, "Open this folder", Weight::Main).explained(&hints::window::OPEN_FOLDER);
         if (button.clicked() || is_entered) && self.open_typed_folder()
         {
             ui.close_menu();
@@ -141,17 +143,15 @@ impl ManagerWindow
 
     fn profile_menu(&mut self, ui: &mut egui::Ui)
     {
-        let title = bar_title(ui, "Profile", &self.profile_label(&self.selected_profile));
-        ui.menu_button(title, |ui| {
+        let open = self.profile_label(&self.selected_profile);
+        let title = bar_title(ui, "Profile", &open);
+        let menu = ui.menu_button(title, |ui| {
             ui.set_width(PROFILE_MENU_WIDTH);
             for profile in self.state.profiles.clone()
             {
                 let line = ui.selectable_label(self.selected_profile == profile, self.profile_choice_label(&profile));
-                let line = match self.profile_description(&profile)
-                {
-                    Some(description) => line.on_hover_text(description),
-                    None => line,
-                };
+                let description = self.profile_description(&profile).unwrap_or_default();
+                let line = line.explained(hints::window::PROFILE.named(self.profile_label(&profile)).now(description));
                 if line.clicked()
                 {
                     if self.selected_profile != profile
@@ -166,10 +166,11 @@ impl ManagerWindow
             ui.label(theme::muted(ui, "New profile"));
             ui.horizontal(|ui| {
                 let field = egui::TextEdit::singleline(&mut self.inputs.profiles.new).hint_text("Name");
-                let field = ui.add_sized([NEW_PROFILE_FIELD_WIDTH, ROW_HEIGHT], field);
+                let field = ui.add_sized([NEW_PROFILE_FIELD_WIDTH, ROW_HEIGHT], field).explained(&hints::window::NEW_PROFILE);
                 let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
                 let is_named = !self.inputs.profiles.new.trim().is_empty();
                 let create = ui.add_enabled_ui(is_named, |ui| return labeled_button(ui, Icon::Plus, "Create", Weight::Plain)).inner;
+                let create = create.explained(hints::window::CREATE_PROFILE.refused(if is_named { "" } else { "The profile has no name yet" }));
                 if is_named && (create.clicked() || is_entered)
                 {
                     self.create_profile();
@@ -177,6 +178,7 @@ impl ManagerWindow
                 }
             });
         });
+        menu.response.explained(hints::window::PROFILE.named(open));
     }
 
     /// What is started and the button that starts it. Target 0 is the current
@@ -191,16 +193,21 @@ impl ManagerWindow
         let is_playing = is_profile && self.is_game_running();
         let (text, hint) = match (is_profile, self.steam_launcher())
         {
-            _ if is_playing => ("Playing", ""),
-            (true, Some(steam)) if steam.stays_open() => ("Play through Steam", "Make this profile active and let Steam launch it. This window stays open."),
-            (true, Some(_)) => ("Play through Steam", "Make this profile active, close the manager, and let Steam launch it"),
-            (true, None) => ("Play", "Start the game with this profile"),
-            (false, _) => ("Run tool", "Start the chosen tool"),
+            _ if is_playing => ("Playing", Said::from(&hints::window::PLAY)),
+            (true, Some(steam)) if steam.stays_open() => ("Play through Steam", hints::window::PLAY_STEAM.now("This window stays open")),
+            (true, Some(_)) => ("Play through Steam", hints::window::PLAY_STEAM.now("This window closes when Steam starts the game")),
+            (true, None) => ("Play", Said::from(&hints::window::PLAY)),
+            (false, _) => ("Run tool", hints::window::RUN_TOOL.now(selected.clone())),
         };
         let is_idle = !self.is_busy() && !is_playing;
-        let why_not = if is_playing { "The game runs. It can be started again once it has closed" } else { "A background task is running" };
+        let why_not = match (is_idle, is_playing)
+        {
+            (true, _) => "",
+            (false, true) => "The game runs. It can be started again once it has closed",
+            (false, false) => "Something else is still being done. The line at the bottom says what",
+        };
         let button = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, Icon::Play, text, Weight::Main)).inner;
-        if button.on_hover_text(hint).on_disabled_hover_text(why_not).clicked()
+        if button.explained(hint.refused(why_not)).clicked()
         {
             self.run_selected_target(ui.ctx());
         }
@@ -221,25 +228,29 @@ impl ManagerWindow
                 }
             })
             .response
-            .on_hover_text("What the button beside it starts");
+            .explained(&hints::window::RUN_TARGET);
     }
 
     fn look_and_reload(&mut self, ui: &mut egui::Ui)
     {
         ui.add_space(4.0);
-        if icon_button(ui, Icon::Reload, "Read the profiles, the mods and the state from disk again (Ctrl+R)").clicked()
+        if icon_button(ui, Icon::Reload, &hints::window::READ_AGAIN).clicked()
         {
             self.refresh();
         }
-        let small = "Small window beside the game, with the map around you and what is near (Ctrl+B)";
-        if icon_button(ui, Icon::SmallWindow, small).clicked()
+        if icon_button(ui, Icon::SmallWindow, &hints::window::SMALL_WINDOW).clicked()
         {
             self.go_beside_game(ui.ctx());
         }
-        let (icon, name) = if self.dark_mode { (Icon::Sun, "Light appearance") } else { (Icon::Moon, "Dark appearance") };
-        if icon_button(ui, icon, name).clicked()
+        let (icon, look) = if self.dark_mode { (Icon::Sun, &hints::window::LIGHT) } else { (Icon::Moon, &hints::window::DARK) };
+        if icon_button(ui, icon, look).clicked()
         {
             self.dark_mode = !self.dark_mode;
+        }
+        let said = if self.short_hints { "Short: the name, the keys and how it stands" } else { "Whole: what it is, what it is good for and when to use it" };
+        if icon_toggle(ui, Icon::Help, hints::window::HINTS.now(said), !self.short_hints).clicked()
+        {
+            self.short_hints = !self.short_hints;
         }
     }
 
@@ -250,13 +261,13 @@ impl ManagerWindow
             return;
         };
         let warning = colors(ui).warning;
-        if ui.button("Clean finished").on_hover_text(&summary).clicked()
+        if ui.button("Clean finished").explained(hints::window::CLEAN_FINISHED.now(&summary)).clicked()
         {
             self.request_cleanup_finished();
         }
         let count = self.pending_runs.len();
         let text = if count == 1 { "1 run to clean up".to_string() } else { format!("{count} runs to clean up") };
-        ui.colored_label(warning, text).on_hover_text(summary);
+        ui.colored_label(warning, text).explained(hints::window::RUNS_LEFT.now(summary));
         Icon::Warning.show(ui, 16.0, warning);
     }
 }
@@ -265,11 +276,12 @@ impl ManagerWindow
 fn program_mark(ui: &mut egui::Ui)
 {
     let colors = colors(ui);
-    let (cell, _) = ui.allocate_exact_size(egui::Vec2::splat(sa_mod_manager_logo::SIDE), egui::Sense::hover());
+    let (cell, sign) = ui.allocate_exact_size(egui::Vec2::splat(sa_mod_manager_logo::SIDE), egui::Sense::hover());
+    sign.explained(&hints::window::PROGRAM);
     paint_program_mark(ui.painter(), cell, colors);
     if ui.ctx().screen_rect().width() >= LEAST_FOR_TITLE
     {
-        ui.label(theme::strong(ui, "SA Mod Manager", theme::SUBTITLE_SIZE));
+        ui.label(theme::strong(ui, "SA Mod Manager", theme::SUBTITLE_SIZE)).explained(&hints::window::PROGRAM);
     }
     ui.add_space(10.0);
 }

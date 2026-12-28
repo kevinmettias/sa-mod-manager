@@ -62,7 +62,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
     }
     ui.horizontal(|ui| {
         let hint = if comparison.is_by_name() { "Search values" } else { "Search fields" };
-        search_field(ui, &mut comparison.search, SEARCH_WIDTH, [hint, "Part of a name or of what it means. Escape empties it"]);
+        search_field(ui, &mut comparison.search, SEARCH_WIDTH, hint);
         if !comparison.is_by_name()
         {
             group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);

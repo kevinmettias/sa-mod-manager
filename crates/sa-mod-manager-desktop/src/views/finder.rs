@@ -643,7 +643,7 @@ fn foot(ui: &mut egui::Ui)
 }
 
 /// The name of a key on a small plate that ends at `right`.
-fn key_cap(ui: &egui::Ui, right: egui::Pos2, key: &str) -> Rect
+pub(super) fn key_cap(ui: &egui::Ui, right: egui::Pos2, key: &str) -> Rect
 {
     let colors = colors(ui);
     let text = ui.painter().layout_no_wrap(key.to_string(), theme::strong_font(ui.style(), theme::TINY_SIZE), colors.muted);

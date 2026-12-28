@@ -145,7 +145,7 @@ impl ManagerWindow
             progress_bar(ui, ui.available_width(), share_of(has, all.len()));
             ui.horizontal_wrapped(|ui| {
                 let steam = &mut self.steam;
-                search_field(ui, &mut steam.search, SEARCH_WIDTH, ["Search the achievements", "Search the achievements"]);
+                search_field(ui, &mut steam.search, SEARCH_WIDTH, "Search the achievements");
                 choice(ui, &mut steam.filter, AwardFilter::All, "All", Some(all.len()));
                 choice(ui, &mut steam.filter, AwardFilter::ToGet, "To get", Some(all.len().saturating_sub(has)));
                 choice(ui, &mut steam.filter, AwardFilter::Unlocked, "Unlocked", Some(has));

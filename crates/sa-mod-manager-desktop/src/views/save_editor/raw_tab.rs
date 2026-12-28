@@ -78,7 +78,7 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
         is_byte_clicked: false,
     };
     ui.horizontal(|ui| {
-        search_field(ui, &mut editor.raw_search, SEARCH_WIDTH, ["Search the bytes", "A name, a value, or bytes as hexadecimal digits. Escape empties it"]);
+        search_field(ui, &mut editor.raw_search, SEARCH_WIDTH, "Search the bytes");
         for (title, lines) in [("Regions", &loaded.regions), ("What the reader says", &loaded.notes)]
         {
             if !lines.is_empty()

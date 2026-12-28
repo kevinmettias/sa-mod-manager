@@ -206,7 +206,7 @@ impl ManagerWindow
             let room = ui.available_width() - beside;
             // Where the rest leaves it too little, it takes a line of its own.
             let width = if room < NARROWEST_SEARCH { ui.available_width() - SEARCH_MARGINS } else { room.min(SEARCH_WIDTH) };
-            search_field(ui, &mut self.content.search, width, ["Search the files", "File, folder or mod"]);
+            search_field(ui, &mut self.content.search, width, "Search the files");
             if has_tree
             {
                 let order = &mut self.content.order;

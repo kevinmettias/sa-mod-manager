@@ -5,6 +5,8 @@ use crate::prelude::{ContentIndex, RuntimeCapability};
 use super::super::state::UiTab;
 use super::super::window::{LoaderLadder, ManagerWindow};
 use super::super::theme::colors;
+use super::hint::{Explained, Said};
+use super::hints::window as hints;
 use super::icons::Icon;
 use super::page_parts::counted;
 use super::overview_tab::{WorkflowStatus, enabled_profile_count, readiness_label, run_status};
@@ -16,10 +18,10 @@ pub(super) const PROGRESS_BAR_WIDTH: f32 = 120.0;
 
 /// Words of the bar that open the page where more of it stands. Tells whether
 /// they were clicked.
-fn leads_on(ui: &mut egui::Ui, text: impl Into<String>, color: Color32, hint: &str) -> bool
+fn leads_on<'a>(ui: &mut egui::Ui, text: impl Into<String>, color: Color32, said: impl Into<Said<'a>>) -> bool
 {
     let link = ui.link(RichText::new(text).color(color)).on_hover_cursor(egui::CursorIcon::PointingHand);
-    return link.on_hover_text(hint).clicked();
+    return link.explained(said).clicked();
 }
 
 impl ManagerWindow
@@ -27,7 +29,7 @@ impl ManagerWindow
     fn task_progress(&self, ui: &mut egui::Ui, label: &str)
     {
         ui.add(egui::Spinner::new());
-        ui.strong(format!("{label}…"));
+        ui.strong(format!("{label}…")).explained(hints::WORK_DONE_NOW.named(label));
         if let Some(slot) = &self.update.progress
             && let Ok(guard) = slot.lock()
             && let Some(progress) = guard.as_ref()
@@ -65,11 +67,12 @@ impl ManagerWindow
         }
         else
         {
-            let (spot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+            let (spot, light) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+            light.explained(hints::READINESS.named(readiness_label(self)));
             ui.painter().circle_filled(spot.center(), 4.0, spot_color);
         }
         let ink = if is_running { colors.done } else { colors.text };
-        if leads_on(ui, readiness_label(self), ink, "The Overview tells what to do next")
+        if leads_on(ui, readiness_label(self), ink, hints::READINESS.named(readiness_label(self)))
         {
             self.tab = UiTab::Home;
         }
@@ -80,7 +83,7 @@ impl ManagerWindow
             1 => "1 mod on".to_string(),
             on => format!("{on} mods on"),
         };
-        if leads_on(ui, words, colors.text, "Choose the mods of this profile")
+        if leads_on(ui, &words, colors.text, hints::MODS_ON.named(&words))
         {
             self.tab = UiTab::Mods;
         }
@@ -102,7 +105,7 @@ impl ManagerWindow
             {
                 let loader = self.content_categories().loader_folders().label().to_string();
                 let words = counted(in_folders, "shared file", "shared files");
-                if leads_on(ui, words, colors(ui).warning, &format!("Files that several folders of {loader} have. Its page shows which of them wins"))
+                if leads_on(ui, &words, colors(ui).warning, hints::SHARED_IN_FOLDERS.named(&words).now(format!("In the folders of {loader}")))
                 {
                     self.tab = UiTab::Loader;
                 }
@@ -110,13 +113,13 @@ impl ManagerWindow
             }
             0 =>
             {
-                ui.weak("No shared files");
+                ui.weak("No shared files").explained(&hints::NOTHING_SHARED);
                 return;
             }
             1 => "1 shared file".to_string(),
             count => format!("{count} shared files"),
         };
-        if leads_on(ui, words, colors(ui).warning, "Files that several mods bring. The Content page shows which mod wins")
+        if leads_on(ui, &words, colors(ui).warning, hints::SHARED_FILES.named(&words))
         {
             self.content.category = None;
             self.content.conflicts_only = true;
@@ -137,7 +140,8 @@ impl ManagerWindow
         {
             ui.separator();
             let label = name_of(RuntimeCapability::FolderPriorities, "Loader");
-            if leads_on(ui, format!("{label}: {words}"), warning, &format!("{label} wrote this down when the game last ran. Its page shows it"))
+            let words = format!("{label}: {words}");
+            if leads_on(ui, &words, warning, hints::LOADER_REPORTS.named(&words))
             {
                 self.tab = UiTab::Loader;
             }
@@ -147,7 +151,8 @@ impl ManagerWindow
         {
             ui.separator();
             let label = name_of(RuntimeCapability::ScriptInventory, "Scripts");
-            if leads_on(ui, format!("{label}: {issues} to look at"), warning, &format!("Something is wrong with {label}. The Content page shows what"))
+            let words = format!("{label}: {issues} to look at");
+            if leads_on(ui, &words, warning, hints::SCRIPT_REPORTS.named(&words))
             {
                 self.show_script_issues();
             }
@@ -170,7 +175,8 @@ impl ManagerWindow
             {
                 ui.separator();
                 Icon::Warning.show(ui, 14.0, colors.warning);
-                if leads_on(ui, format!("{pending} to clean"), colors.warning, "Files of a finished run are still in the game's folder. The Play page takes them out")
+                let words = format!("{pending} to clean");
+                if leads_on(ui, &words, colors.warning, hints::TO_CLEAN.named(&words))
                 {
                     self.tab = UiTab::Run;
                 }
@@ -182,7 +188,7 @@ impl ManagerWindow
             {
                 ui.separator();
                 // Last and cut short, so that a long one takes no room from the rest.
-                ui.add(egui::Label::new(egui::RichText::new(&self.status).color(colors.muted)).truncate()).on_hover_text(&self.status);
+                ui.add(egui::Label::new(egui::RichText::new(&self.status).color(colors.muted)).truncate()).explained(hints::LAST_MESSAGE.now(&self.status));
             }
         });
     }
