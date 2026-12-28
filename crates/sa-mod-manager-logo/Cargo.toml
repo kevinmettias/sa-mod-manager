@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-logo"
+version = "0.1.0"
+edition = "2024"
+description = "The logo of the program, as pixels and as the resources of a Windows program file"
+
+[lints]
+workspace = true

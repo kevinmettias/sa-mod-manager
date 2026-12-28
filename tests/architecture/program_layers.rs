@@ -45,10 +45,19 @@ const LAYERS: [Layer; 6] = [
             "sa-mod-manager-steam",
         ],
     },
-    Layer { manifest: "crates/sa-mod-manager-desktop/Cargo.toml", may_use: &["sa-mod-manager-engine"] },
+    Layer {
+        manifest: "crates/sa-mod-manager-desktop/Cargo.toml",
+        may_use: &["sa-mod-manager-engine", "sa-mod-manager-logo"],
+    },
     Layer {
         manifest: "Cargo.toml",
-        may_use: &["sa-mod-manager-desktop", "sa-mod-manager-engine", "sa-mod-manager-foundation", "sa-mod-manager-packages"],
+        may_use: &[
+            "sa-mod-manager-desktop",
+            "sa-mod-manager-engine",
+            "sa-mod-manager-foundation",
+            "sa-mod-manager-logo",
+            "sa-mod-manager-packages",
+        ],
     },
 ];
 

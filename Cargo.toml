@@ -14,6 +14,7 @@ members = [
     "crates/sa-mod-manager-gta-sa-codec",
     "crates/sa-mod-manager-volition-codecs",
     "crates/sa-mod-manager-rage-codecs",
+    "crates/sa-mod-manager-logo",
     "crates/sa-mod-manager-map-drawing",
     "crates/sa-mod-manager-road-network",
     "crates/sa-mod-manager-plugin-contract",
@@ -89,6 +90,9 @@ serde_json = "1"
 sa-mod-manager-desktop = { path = "crates/sa-mod-manager-desktop" }
 sa-mod-manager-engine = { path = "crates/sa-mod-manager-engine" }
 sa-mod-manager-foundation = { path = "crates/sa-mod-manager-foundation" }
+
+[build-dependencies]
+sa-mod-manager-logo = { path = "crates/sa-mod-manager-logo" }
 
 [dev-dependencies]
 toml = "0.8"

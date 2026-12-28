@@ -63,6 +63,7 @@ mod open_game;
 mod game_watch;
 mod cut_off_play;
 mod play_sessions;
+mod program_icon;
 mod display_labels;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, TypedFolder, UiInputs};
@@ -125,6 +126,7 @@ pub(super) use self::game_runs::{ActiveRun, PendingRunRecord, PendingRunStatus};
 pub(super) use self::readme_proposal::{ReadmeProposal, ReadmeProposalState};
 pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry, PlayedRun, export_telemetry_summary};
 use self::telemetry::load_telemetry_summary;
+pub(crate) use self::program_icon::with_program_icon;
 
 /// A window size is a width and a height.
 const WINDOW_DIMENSIONS: usize = 2;
@@ -172,7 +174,9 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
     let window_size = preferences.window_size();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size(window_size).with_min_inner_size(self::beside_game::LEAST_WHOLE),
+        viewport: with_program_icon(egui::ViewportBuilder::default())
+            .with_inner_size(window_size)
+            .with_min_inner_size(self::beside_game::LEAST_WHOLE),
         // Use the wgpu backend (Vulkan on Windows) instead of glow/OpenGL:
         // OpenGL context creation aborts the process on some Windows driver
         // setups, whereas wgpu is far more broadly compatible.

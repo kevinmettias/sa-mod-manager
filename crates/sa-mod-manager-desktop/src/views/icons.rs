@@ -119,9 +119,10 @@ impl Icon
                 Path(&[[10.0, 20.0], [10.0, 14.0], [14.0, 14.0], [14.0, 20.0]]),
             ],
             Icon::Content => &[
-                Loop(&[[12.0, 3.0], [21.0, 7.7], [12.0, 12.4], [3.0, 7.7]]),
-                Path(&[[3.0, 12.2], [12.0, 16.9], [21.0, 12.2]]),
-                Path(&[[3.0, 16.5], [12.0, 21.2], [21.0, 16.5]]),
+                // The sign of the program has the same lines.
+                Loop(sa_mod_manager_logo::UPPER),
+                Path(sa_mod_manager_logo::MIDDLE),
+                Path(sa_mod_manager_logo::LOWER),
             ],
             Icon::Sliders => &[
                 Path(&[[4.0, 6.0], [20.0, 6.0]]),

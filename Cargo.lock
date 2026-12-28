@@ -2674,6 +2674,7 @@ dependencies = [
  "sa-mod-manager-file-system",
  "sa-mod-manager-foundation",
  "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-logo",
  "sa-mod-manager-module-builder",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
@@ -2730,6 +2731,7 @@ dependencies = [
  "sa-mod-manager-engine",
  "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-logo",
  "serde",
  "serde_json",
 ]
@@ -2836,6 +2838,10 @@ dependencies = [
  "sa-mod-manager-road-network",
  "sha2",
 ]
+
+[[package]]
+name = "sa-mod-manager-logo"
+version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-map-drawing"

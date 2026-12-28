@@ -1,6 +1,7 @@
 //! What the launch windows share with the manager window: its light or dark palette, the wgpu renderer, and a small centered window kept above the game.
 
 use eframe::egui;
+use super::super::window::with_program_icon;
 
 /// Whether the player can resize a launch window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +30,7 @@ pub(super) enum Emphasis
 pub(super) fn launch_window_options(title: &str, size: egui::Vec2, resizing: Resizing) -> eframe::NativeOptions
 {
     return eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: with_program_icon(egui::ViewportBuilder::default())
             .with_title(title)
             .with_inner_size(size)
             .with_min_inner_size(size)

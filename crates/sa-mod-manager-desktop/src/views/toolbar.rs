@@ -265,9 +265,9 @@ impl ManagerWindow
 fn program_mark(ui: &mut egui::Ui)
 {
     let colors = colors(ui);
-    let (cell, _) = ui.allocate_exact_size(egui::Vec2::splat(28.0), egui::Sense::hover());
+    let (cell, _) = ui.allocate_exact_size(egui::Vec2::splat(sa_mod_manager_logo::SIDE), egui::Sense::hover());
     ui.painter().rect_filled(cell, egui::CornerRadius::same(8), colors.accent);
-    Icon::Content.paint(ui.painter(), cell.center(), 18.0, colors.on_accent);
+    Icon::Content.paint(ui.painter(), cell.center(), sa_mod_manager_logo::LAYERS_SIDE, colors.on_accent);
     if ui.ctx().screen_rect().width() >= LEAST_FOR_TITLE
     {
         ui.label(theme::strong(ui, "SA Mod Manager", theme::SUBTITLE_SIZE));
