@@ -140,6 +140,12 @@ impl ShownMap
         return Some(camera.slid_over(canvas, picture, self.land));
     }
 
+    /// The part of the picture that has land, 0 to 1 on both axes.
+    pub(crate) fn land(&self) -> egui::Rect
+    {
+        return self.land;
+    }
+
     pub(crate) fn picture_size(&self) -> Option<egui::Vec2>
     {
         let [width, height] = self.picture.as_ref()?.size();
@@ -517,6 +523,8 @@ pub(crate) struct MapPanelState
     pub(crate) ungrouped: bool,
     /// The names of the districts are not written on the map.
     pub(crate) names_hidden: bool,
+    /// Close up there is no small map of everything in the corner.
+    pub(crate) small_map_hidden: bool,
     /// The picture is drawn dimmed, not in the game's own colours.
     pub(crate) dimmed: bool,
     /// The symbols of the manager stand on the markers, not the icons of the game.

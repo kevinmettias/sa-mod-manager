@@ -33,6 +33,9 @@ pub(crate) struct GameView
     ungrouped: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     names_hidden: bool,
+    /// There is no small map when one is close up.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    small_map_hidden: bool,
     /// The picture is dimmed, not in the game's own colours.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     dimmed: bool,
@@ -243,6 +246,7 @@ impl ManagerWindow
             list_folded: map.list_folded,
             ungrouped: map.ungrouped,
             names_hidden: map.names_hidden,
+            small_map_hidden: map.small_map_hidden,
             dimmed: map.dimmed,
             icons_hidden: map.icons_hidden,
             closed_hidden: map.closed_hidden,
@@ -275,6 +279,7 @@ impl ManagerWindow
         self.map_panel.list_folded = view.list_folded;
         self.map_panel.ungrouped = view.ungrouped;
         self.map_panel.names_hidden = view.names_hidden;
+        self.map_panel.small_map_hidden = view.small_map_hidden;
         self.map_panel.dimmed = view.dimmed;
         self.map_panel.icons_hidden = view.icons_hidden;
         self.map_panel.closed_hidden = view.closed_hidden;

@@ -20,15 +20,16 @@ use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
+use super::small_map::SmallMap;
 use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
-use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
+use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 
 mod place_note;
 mod players;
 use self::place_note::place_note;
-pub(super) use self::players::{PLAYER_MARK, PlayerMarks, player_text};
+pub(super) use self::players::{PLAYER_COLOR, PLAYER_MARK, PlayerMarks, player_text};
 
 /// Zoom per point the wheel scrolls.
 const WHEEL_ZOOM: f32 = 0.0025;
@@ -88,11 +89,13 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     let controls = ControlPlates::on(canvas, map);
     let windows = WindowsOverMap::of(ui.ctx(), panel, map);
+    let small = SmallMap::of(ui, panel, map, (canvas, placed), &windows);
     // Away from the gangs' ground their numbers would only cover the map.
     let turf = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden);
     let turf_presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), turf.is_some() && is_turf_in_view(&map.turf, placed, canvas));
     let legend = turf.filter(|_| return turf_presence > 0.0).zip(windows.floor(canvas));
-    let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, |height| return windows.seen_beside_card(canvas, height)));
+    let seen_at = |height: egui::Rangef| return SmallMap::seen_beside(small.as_ref(), windows.seen_beside_card(canvas, height), height);
+    let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
     let top_note = TopNote::of(panel, map, canvas, &windows);
     let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
@@ -102,7 +105,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let players = PlayerMarks::lay_out(&painter, map, placed, &obstacles.marks);
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
-    obstacles.plates.extend(windows.all());
+    obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));
     obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
     // Who gives a mission is named first: the name of a district finds room beside it.
     let people = PersonNames::lay_out(&painter, &marks, map, &obstacles);
@@ -238,7 +241,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     if let Some(place) = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)))
     {
-        place_note(&painter, panel, map, canvas, place, legend.as_ref().map(|legend| return legend.plate));
+        place_note(&painter, panel, map, canvas, place, [small.as_ref().map(SmallMap::plate), legend.as_ref().map(|legend| return legend.plate)]);
     }
     if let Some((point, text)) = player
     {
@@ -261,6 +264,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         action = Some(clicked);
     }
     fold_button(ui, panel, &controls);
+    if let Some(small) = small
+    {
+        small.show(ui, panel, map, look, canvas);
+    }
     return action;
 }
 
@@ -379,15 +386,30 @@ fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Respon
         panel.camera.zoom_about(canvas, picture, pointer, ZOOM_STEP);
         return;
     }
-    let (scrolled, pinched) = ui.input(|input| return (input.smooth_scroll_delta.y, input.zoom_delta()));
-    let factor = (scrolled * WHEEL_ZOOM).exp() * pinched;
-    if (factor - 1.0).abs() > f32::EPSILON
+    if let Some(factor) = wheel_factor(ui)
     {
         panel.glide.by_hand(&mut panel.camera, |camera| camera.zoom_about(canvas, picture, pointer, factor));
     }
 }
 
+/// How much closer the wheel or two fingers ask to go, while they are moved.
+pub(super) fn wheel_factor(ui: &egui::Ui) -> Option<f32>
+{
+    let (scrolled, pinched) = ui.input(|input| return (input.smooth_scroll_delta.y, input.zoom_delta()));
+    let factor = (scrolled * WHEEL_ZOOM).exp() * pinched;
+    return ((factor - 1.0).abs() > f32::EPSILON).then_some(factor);
+}
+
 pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<MapPicture>, look: MapLook, placed: Rect)
+{
+    panel.textures.begin(picture, look);
+    paint_tiles(painter, &mut panel.textures, picture, placed);
+    panel.textures.finish();
+}
+
+/// Paint what of the picture the painter reaches. A second, small picture in the same
+/// frame needs only this.
+pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, picture: &Arc<MapPicture>, placed: Rect)
 {
     let context = painter.ctx();
     let sharpness = context.pixels_per_point();
@@ -419,15 +441,14 @@ pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, pic
     // A frame has only so much time for new tiles: the middle gets sharp first.
     let middle = painter.clip_rect().center();
     in_sight.sort_by(|(one, _), (other, _)| return one.center().distance_sq(middle).total_cmp(&other.center().distance_sq(middle)));
-    panel.textures.begin(picture, look);
     for (area, [column, row]) in in_sight
     {
-        if let Some((texture, part)) = panel.textures.part(context, picture, (level, column, row))
+        if let Some((texture, part)) = textures.part(context, picture, (level, column, row))
         {
             painter.image(texture, area, part, Color32::WHITE);
         }
     }
-    if panel.textures.finish()
+    if textures.is_waiting()
     {
         context.request_repaint();
     }
@@ -435,7 +456,7 @@ pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, pic
 
 /// Where a place on the screen lies in the picture: (0, 0) is its top left
 /// corner and (1, 1) its bottom right one.
-fn picture_point(placed: Rect, screen: Pos2) -> Pos2
+pub(super) fn picture_point(placed: Rect, screen: Pos2) -> Pos2
 {
     return pos2(
         (screen.x - placed.left()) / placed.width(),

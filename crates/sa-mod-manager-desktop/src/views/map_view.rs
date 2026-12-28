@@ -42,6 +42,7 @@ mod pointed;
 mod place;
 mod route_line;
 mod sidebar;
+mod small_map;
 mod stop_list;
 mod view_controls;
 

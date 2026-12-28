@@ -154,7 +154,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   how long what is left takes in both orders; on a narrow map the sliders in the bar open it. A place that
   its card would cover moves aside. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The button in the corner of the map folds the list away. Closer than the game's own
-  picture goes, the map is redrawn along its edges, so roads and coasts stay smooth.
+  picture goes, the map is redrawn along its edges, so roads and coasts stay smooth. Close up, a small map in the
+  corner shows which part of the whole you see, with where you saved, the planned route and what your filters
+  still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done. In GTA V a third one leaves only what one
   of the characters can do.

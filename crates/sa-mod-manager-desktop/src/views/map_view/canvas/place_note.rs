@@ -41,8 +41,9 @@ struct Line
     words: egui::text::LayoutJob,
 }
 
-/// `legend` is the plate at the foot of the map, which this one leaves free.
-pub(super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, place: [f64; 2], legend: Option<Rect>)
+/// It stands between the small map and the legend at the foot of the map, where those
+/// are.
+pub(super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, place: [f64; 2], [small_map, legend]: [Option<Rect>; 2])
 {
     let style = painter.ctx().style();
     let small = |text: String| return egui::text::LayoutJob::simple(text, FontId::proportional(theme::SMALL_SIZE), PLATE_TEXT, f32::INFINITY);
@@ -54,13 +55,14 @@ pub(super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &S
         let text = if effect.is_empty() { label_of(area) } else { format!("{}: {effect}", label_of(area)) };
         return Line { mark: Some(Mark::Warning(closed_color(area))), words: small(text) };
     }));
-    draw_lines(painter, pos2(canvas.left() + OVERLAY_MARGIN, canvas.bottom() - OVERLAY_MARGIN), widest_beside(canvas, legend), lines);
+    let left = small_map.map_or(canvas.left(), |plate| return plate.right()) + OVERLAY_MARGIN;
+    draw_lines(painter, pos2(left, canvas.bottom() - OVERLAY_MARGIN), widest_between(left, canvas, legend), lines);
 }
 
-fn widest_beside(canvas: Rect, legend: Option<Rect>) -> f32
+fn widest_between(left: f32, canvas: Rect, legend: Option<Rect>) -> f32
 {
     let end = legend.map_or(canvas.right(), |legend| return legend.left());
-    return (end - canvas.left() - OVERLAY_MARGIN * 2.0).clamp(NARROWEST, WIDEST);
+    return (end - left - OVERLAY_MARGIN).clamp(NARROWEST, WIDEST);
 }
 
 /// `Ganton   2495, -1687`, or the numbers alone where nothing has a name.
@@ -141,7 +143,7 @@ mod tests
     fn a_long_line_breaks_before_the_legend_and_the_plate_grows_upwards()
     {
         let legend = Rect::from_min_max(pos2(319.0, 680.0), pos2(835.0, 708.0));
-        let widest = widest_beside(CANVAS, Some(legend));
+        let widest = widest_between(CANVAS.left() + OVERLAY_MARGIN, CANVAS, Some(legend));
         let long = (Some(Mark::Warning(Color32::RED)), "San Fierro is closed until \u{201c}The Green Sabre\u{201d}: 4 wanted stars at once, roads barred");
         let (short, tall) = (plate_of(widest, &[(None, "Ganton")]), plate_of(widest, &[(None, "Ganton"), long]));
         assert!(tall.right() < legend.left(), "{tall:?} reaches the legend");
@@ -153,7 +155,7 @@ mod tests
     #[test]
     fn a_map_without_room_beside_the_legend_still_has_a_plate()
     {
-        assert_eq!(widest_beside(CANVAS, Some(Rect::from_min_max(pos2(70.0, 680.0), pos2(900.0, 708.0)))), NARROWEST);
-        assert_eq!(widest_beside(CANVAS, None), WIDEST);
+        assert_eq!(widest_between(CANVAS.left() + OVERLAY_MARGIN, CANVAS, Some(Rect::from_min_max(pos2(70.0, 680.0), pos2(900.0, 708.0)))), NARROWEST);
+        assert_eq!(widest_between(CANVAS.left() + OVERLAY_MARGIN, CANVAS, None), WIDEST);
     }
 }

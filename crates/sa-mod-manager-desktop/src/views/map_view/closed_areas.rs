@@ -117,7 +117,7 @@ fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Colo
 /// How much of its colour a part keeps, by its size on the canvas.
 fn left_of_tint(part: Rect, canvas: Rect) -> f32
 {
-    let times = part.size().min_elem() / canvas.size().min_elem().max(1.0);
+    let times = part.area().max(0.0).sqrt() / canvas.size().min_elem().max(1.0);
     return egui::remap_clamp(times, MAKES_ROOM, 1.0..=LEFT_UP_CLOSE);
 }
 
@@ -275,7 +275,7 @@ mod tests
     fn the_colour_makes_room_for_the_streets_up_close()
     {
         let canvas = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 600.0));
-        let left = |times: f32| return left_of_tint(Rect::from_center_size(canvas.center(), vec2(5000.0, 600.0 * times)), canvas);
+        let left = |times: f32| return left_of_tint(Rect::from_center_size(canvas.center(), vec2(300.0 * times, 1200.0 * times)), canvas);
         assert!((left(0.8) - 1.0).abs() < 0.001, "all of it fits on the canvas");
         assert!(left(1.5) < left(1.2) && left(1.2) < 1.0);
         assert!((left(4.0) - LEFT_UP_CLOSE).abs() < 0.001);

@@ -218,14 +218,15 @@ impl MapTextures
         return id;
     }
 
-    /// End the frame: with too many tiles uploaded, drop those not drawn in it.
+    /// End the frame: with too many tiles uploaded, drop those not drawn in it nor in
+    /// the one before, which may have gone on with a small picture after its end.
     /// Says whether another frame is needed for tiles that had to wait.
     pub(crate) fn finish(&mut self) -> bool
     {
         if self.tiles.len() > MOST_TILES
         {
             let frame = self.frame;
-            self.tiles.retain(|_, tile| return tile.last_drawn == frame);
+            self.tiles.retain(|_, tile| return frame.wrapping_sub(tile.last_drawn) <= 1);
         }
         return self.is_waiting;
     }

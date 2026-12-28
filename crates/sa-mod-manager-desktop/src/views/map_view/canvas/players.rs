@@ -14,7 +14,7 @@ use crate::capabilities::world_map::PlayerPlace;
 pub(in super::super) const PLAYER_MARK: f32 = 9.0;
 const RING: f32 = 20.0;
 const PLAYER_REACH: f32 = 4.0;
-const PLAYER_COLOR: Color32 = Color32::from_rgb(40, 120, 235);
+pub(in super::super) const PLAYER_COLOR: Color32 = Color32::from_rgb(40, 120, 235);
 
 struct PlayerMark<'m>
 {

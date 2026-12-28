@@ -246,6 +246,10 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
                         .on_disabled_hover_text("The package of this game names none");
                 });
                 panel.icons_hidden = map.icons.is_some() && !has_icons;
+                let mut has_small_map = !panel.small_map_hidden;
+                switch_line(ui, &mut has_small_map, "Small map when zoomed in")
+                    .on_hover_text("Key: O. It shows which part of the whole map you see. Click or drag in it to go somewhere else");
+                panel.small_map_hidden = !has_small_map;
                 switch_line(ui, &mut panel.dimmed, "Dim the picture").on_hover_text("Duller colours, so markers and names stand out");
                 ui.add_space(6.0);
                 overline(ui, "Markers");

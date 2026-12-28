@@ -120,7 +120,7 @@ fn first_part(points: &[Pos2], part: f32) -> Vec<Pos2>
     return drawn;
 }
 
-fn points_of(map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Pos2>
+pub(super) fn points_of(map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Pos2>
 {
     let places = leg.line.iter().filter_map(|world| return map.place_of(*world));
     return places.map(|point| return placed.lerp_inside(point.to_vec2())).collect();

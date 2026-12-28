@@ -96,6 +96,7 @@ pub(super) use self::map_panel::tests::sample_map;
 pub(super) use self::map_camera::MapCamera;
 pub(super) use self::map_look::MapLook;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
+pub(super) use self::map_textures::MapTextures;
 pub(super) use self::map_pins::PinBoard;
 pub(super) use self::map_route::{MapRoute, RouteStop, StopOnWay, StopStanding};
 pub(super) use self::remembered_views::GameView;
