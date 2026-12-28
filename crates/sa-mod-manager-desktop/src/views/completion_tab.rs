@@ -11,6 +11,7 @@ pub(super) use self::group_cards::goal_star;
 pub(super) use self::time_left::TimeLeft;
 use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
+use self::bunch::{ListRow, bunched};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{HeadOf, ListHead};
 use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick};
@@ -39,6 +40,7 @@ use crate::capabilities::world_map::regions::ELSEWHERE;
 use crate::workspace::{SaveHistory, SessionProgress};
 
 mod beside_game;
+mod bunch;
 mod card_sections;
 mod controls;
 mod districts;
@@ -144,7 +146,7 @@ impl LandBelow
 /// The items in columns, under the headings that say when they can be done.
 ///
 /// Returns the category and the item of what is in sight as well.
-fn item_columns<'c>(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'c>>)>) -> (Option<ChecklistAction>, HashSet<(&'c str, &'c str)>)
+fn item_columns<'c>(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>) -> (Option<ChecklistAction>, HashSet<(&'c str, &'c str)>)
 {
     let mut action = None;
     let mut in_sight = HashSet::new();
@@ -162,7 +164,7 @@ fn item_columns<'c>(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'c>>
         {
             ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
         }
-        cells.iter_mut().for_each(|cell| cell.width = width);
+        cells.iter_mut().for_each(|cell| cell.set_width(width));
         // Down each column, as a list is read.
         let rows = cells.len().div_ceil(columns);
         for row in 0..rows
@@ -175,7 +177,8 @@ fn item_columns<'c>(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'c>>
             });
             if ui.is_rect_visible(line.response.rect)
             {
-                in_sight.extend(cells.iter().skip(row).step_by(rows).map(|cell| return (cell.item.category_id.as_str(), cell.item.id.as_str())));
+                let items = cells.iter().skip(row).step_by(rows).flat_map(ListRow::items);
+                in_sight.extend(items.map(|item| return (item.category_id.as_str(), item.id.as_str())));
             }
         }
     }
@@ -944,7 +947,13 @@ impl ManagerWindow
             ui.add_space(4.0);
             let places: Vec<MarkerKey> = drawn.iter().map(|(item, _)| return *item).filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
             let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
-            let sections = self.sections_with_cells(checklist, group, &drawn, tells_distance);
+            // What a search finds is shown one by one.
+            let is_bunched = group.is_by_distance() && self.completion.search.trim().is_empty();
+            let sections = self.sections_with_cells(checklist, group, &drawn, tells_distance).into_iter().map(|(section, cells)| {
+                let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
+                return (section, rows);
+            });
+            let sections: Vec<(Section, Vec<ListRow<'_>>)> = sections.collect();
             let names = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.width_of_name(ui)).fold(0.0, f32::max);
             let plate = ui.available_rect_before_wrap();
             let map_width = maps.as_ref().and_then(|maps| return maps.width_beside((plate.width(), names), &places));
@@ -1005,6 +1014,7 @@ impl ManagerWindow
                     is_reason_told: section.is_reason_told,
                     distance: tells_distance.then(|| return distance.unwrap_or_default()),
                     is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
+                    below: None,
                 };
             });
             let cells = cells.collect();

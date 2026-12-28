@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
+use super::bunch::name_below;
 use super::listing::ListedItem;
 use super::item_row::{about_item, facts_of_item, has_hint};
 use super::sections::{When, when_of};
@@ -12,20 +13,20 @@ use super::super::super::theme::{self, colors};
 use crate::capabilities::progress::ItemStanding;
 use crate::capabilities::world_map::MarkerState;
 
-const ITEM_ROW_HEIGHT: f32 = 25.0;
+pub(super) const ITEM_ROW_HEIGHT: f32 = 25.0;
 
 /// The icon of the item, or the mark of its category.
-const TILE_SIDE: f32 = 20.0;
+pub(super) const TILE_SIDE: f32 = 20.0;
 
 /// The room for how far an item is, in a column of its own: `12.3 km`. It stands
 /// before the name, for behind it the next column of items would be nearer.
-const DISTANCE_WIDTH: f32 = 46.0;
+pub(super) const DISTANCE_WIDTH: f32 = 46.0;
 
 /// Between the name and each of the words behind it.
-const PIECE_GAP: f32 = 8.0;
+pub(super) const PIECE_GAP: f32 = 8.0;
 
 /// The room of the box before the name.
-const BOX_ROOM: f32 = 18.0;
+pub(super) const BOX_ROOM: f32 = 18.0;
 
 /// How the item can be marked.
 #[derive(Clone, Copy)]
@@ -79,6 +80,19 @@ pub(super) struct ItemCell<'a>
     pub(super) distance: Option<String>,
     /// The pointer is on its place, on the map beside the list.
     pub(super) is_lit: bool,
+    /// It stands below the row of its spot, which has this title and says what they share.
+    pub(super) below: Option<&'a str>,
+}
+
+/// The icon of an item: hollow when it comes later and green when it is done, as on the cards.
+pub(super) fn paint_tile_of(ui: &egui::Ui, area: egui::Rect, look: CategoryLook<'_>, item: &ListedItem)
+{
+    match when_of(item.state, item.standing.as_ref())
+    {
+        When::Now | When::Unsaid => look.paint_tile(ui.painter(), area),
+        When::Later | When::Missed => look.paint_later_tile(ui, area),
+        When::Done => look.paint_done_tile(ui, area),
+    }
 }
 
 impl ItemCell<'_>
@@ -113,6 +127,10 @@ impl ItemCell<'_>
             {
                 self.tile(ui, look);
             }
+            else if self.below.is_some()
+            {
+                ui.allocate_exact_size(egui::Vec2::splat(TILE_SIDE), egui::Sense::hover());
+            }
             let room = ui.available_width();
             let name = ui.allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui, room))).inner;
             let (standing, worth) = (self.item.standing.as_ref(), self.item.worth.as_ref());
@@ -138,24 +156,19 @@ impl ItemCell<'_>
         return action;
     }
 
-    /// Its icon: hollow when it comes later and green when it is done, as on the cards.
+    /// Its icon, with who gives it or what it belongs to.
     fn tile(&self, ui: &mut egui::Ui, look: CategoryLook<'_>)
     {
         let (area, response) = ui.allocate_exact_size(egui::Vec2::splat(TILE_SIDE), egui::Sense::hover());
-        match when_of(self.item.state, self.item.standing.as_ref())
-        {
-            When::Now | When::Unsaid => look.paint_tile(ui.painter(), area),
-            When::Later | When::Missed => look.paint_later_tile(ui, area),
-            When::Done => look.paint_done_tile(ui, area),
-        }
+        paint_tile_of(ui, area, look, self.item);
         response.on_hover_text(self.item.person.as_ref().filter(|_| return !self.is_mixed).unwrap_or(&self.item.category));
     }
 
     /// Whether something stands before the icon and the name. The icon tells the state as
     /// well, so with one the room is free where nothing can be marked.
-    fn has_sign(&self) -> bool
+    pub(super) fn has_sign(&self) -> bool
     {
-        return self.has_boxes || self.look.is_none();
+        return self.has_boxes || (self.look.is_none() && self.below.is_none());
     }
 
     /// What stands in front of the name: a box to click, or what the save says.
@@ -222,7 +235,7 @@ impl ItemCell<'_>
     fn width_with(&self, ui: &egui::Ui, pieces: &[Piece]) -> f32
     {
         let gap = ui.spacing().item_spacing.x;
-        let tile = self.look.map_or(0.0, |_| return TILE_SIDE + gap);
+        let tile = if self.look.is_some() || self.below.is_some() { TILE_SIDE + gap } else { 0.0 };
         let distance = self.distance.as_ref().map_or(0.0, |_| return DISTANCE_WIDTH + gap);
         let sign = if self.has_sign() { BOX_ROOM + gap } else { 0.0 };
         let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, pieces)).size().x);
@@ -244,7 +257,8 @@ impl ItemCell<'_>
         let colors = colors(ui);
         let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
         let is_done = self.item.state == MarkerState::Done;
-        let mut pieces = vec![Piece::new(&self.item.name, &font, if is_done { colors.muted } else { colors.text })];
+        let name = self.below.map_or(self.item.name.as_str(), |title| return name_below(&self.item.name, title));
+        let mut pieces = vec![Piece::new(name, &font, if is_done { colors.muted } else { colors.text })];
         let cost = self.item.standing.as_ref().filter(|_| return !is_done).and_then(ItemStanding::cost_beside_the_hint);
         let so_far = self.item.standing.as_ref().filter(|_| return !is_done).and_then(|standing| return standing.so_far_in_brief());
         pieces.extend(so_far.map(|so_far| return Piece::new(so_far, &quiet, colors.accent)));
@@ -260,6 +274,10 @@ impl ItemCell<'_>
             pieces.push(if cost.is_some() { Piece::new(when, &quiet, color) } else { Piece::new(whole, &quiet, color).or_shorter(when) });
         }
         pieces.extend(cost.map(|cost| return Piece::new(cost, &quiet, colors.muted)));
+        if self.below.is_some()
+        {
+            return pieces;
+        }
         if self.is_mixed && !says_its_category(self.item)
         {
             let category = &self.item.category;
@@ -400,7 +418,7 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");

@@ -159,6 +159,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   Beside an open list stands a map of just what it lists, where the window is wide enough, and it stays in view while you
   scroll. Point at a name and its place gets a ring; point at a place and its name lights up. A click on it opens the map there.
   In a long list the places of the rows in sight have their icons and the rest are dots, and a list by distance takes its map along as you scroll.
+  Several things of one kind at the same spot, like the cars that a garage wants, are one row there, which opens.
   The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
   one opens the map there. It shows the ground that you are on: a place far beyond the others comes into view when you point at its row. The checklist has the same picture under its cards where they leave room for it. While
   you search, and under "Ending" and "Missed", it shows where the listed items are. An item you point at lights up on it.
