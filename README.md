@@ -100,6 +100,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
    district, or from where you saved outwards, and what changed since the save before. `progress` also
    says how much each category adds to the game's own percentage and which step adds the most now.
    Where a list mixes categories, and in "Next up", each item tells what it adds, such as "+0.95%".
+   Categories the story has not opened yet stand below the others in lower cards, the next to open first.
    "Region" is a table of what is done in each city and county, category by category, and of how much of
    the game's percentage is left there, which the cards of districts and people tell too; the box beside the
    search lists and counts one region alone, so you see when Los Santos has no tag left. A click on a

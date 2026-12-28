@@ -28,6 +28,9 @@ pub(super) struct Narrowed<'a>
     pub(super) goals: &'a BTreeSet<String>,
 }
 
+/// From this width on, the button for a route stands in the heading.
+const ROUTE_ABOVE: f32 = 460.0;
+
 /// The nearest item of one kind.
 struct NextItem<'a>
 {
@@ -96,6 +99,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
+        let is_route_above = ui.available_width() >= ROUTE_ABOVE;
         ui.horizontal(|ui| {
             heading(ui, Icon::Locate, "Next up");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -103,6 +107,10 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
                 if whole_list.clicked()
                 {
                     action = Some(ChecklistAction::ListNearest);
+                }
+                if is_route_above && route_button(ui)
+                {
+                    action = Some(ChecklistAction::PlanRoute);
                 }
             });
         });
@@ -136,14 +144,23 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
                 action.get_or_insert(ChecklistAction::Point(MarkerKey { category, item }));
             }
         }
-        ui.add_space(4.0);
-        let route = labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain);
-        if route.on_hover_text("Open the map with a way through them. What needs more money or skill than you have stays out of it").clicked()
+        if !is_route_above
         {
-            action = Some(ChecklistAction::PlanRoute);
+            ui.add_space(4.0);
+            if route_button(ui)
+            {
+                action = Some(ChecklistAction::PlanRoute);
+            }
         }
     });
     return action;
+}
+
+/// Whether a way through what is next was asked for.
+fn route_button(ui: &mut egui::Ui) -> bool
+{
+    let route = labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain);
+    return route.on_hover_text("Open the map with a way through them. What needs more money or skill than you have stays out of it").clicked();
 }
 
 /// One kind with its nearest item.

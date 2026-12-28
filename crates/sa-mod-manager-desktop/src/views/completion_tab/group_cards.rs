@@ -15,6 +15,10 @@ use super::super::super::theme::{self, colors};
 const CARD_HEIGHT: f32 = 78.0;
 const PADDING: f32 = 13.0;
 const TILE_SIDE: f32 = 36.0;
+
+/// A card of something that waits: without a bar, and with a smaller tile.
+const LOW_HEIGHT: f32 = 54.0;
+const LOW_TILE: f32 = 30.0;
 const CARD_BAR: f32 = 5.0;
 
 /// The tile before the name of a list that has no card.
@@ -275,13 +279,16 @@ pub(super) struct CardState
     pub(super) is_open: bool,
     /// The heading over the cards says that they are extra content.
     pub(super) is_extra_told: bool,
+    /// It waits below others that can be done, and takes less room.
+    pub(super) is_low: bool,
 }
 
 /// One group, and what a click on it asks for.
 pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> Option<CardClick>
 {
-    let CardState { figure, is_open, is_extra_told } = state;
-    let (card, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), egui::Sense::click());
+    let CardState { figure, is_open, is_extra_told, is_low } = state;
+    let (height, tile_side) = if is_low { (LOW_HEIGHT, LOW_TILE) } else { (CARD_HEIGHT, TILE_SIDE) };
+    let (card, response) = ui.allocate_exact_size(vec2(width, height), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, &group.name);
     });
@@ -303,12 +310,14 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let painter = ui.painter().clone();
     painter.rect(card, CornerRadius::same(theme::CARD_CORNER), fill, edge, egui::StrokeKind::Inside);
 
-    let tile = Rect::from_min_size(pos2(card.left() + PADDING, card.top() + PADDING), Vec2::splat(TILE_SIDE));
+    // The middle of the tile is that of the two lines, on a low card as on any other.
+    let above = if is_low { (LOW_HEIGHT - LOW_TILE) / 2.0 } else { PADDING };
+    let tile = Rect::from_min_size(pos2(card.left() + PADDING, card.top() + above), Vec2::splat(tile_side));
     paint_sign(ui, tile, sign);
     let is_star_clicked = group.category.is_some() && goal_star(ui, &response, tile, group.is_goal);
 
-    let first_line = card.top() + PADDING + 9.0;
-    let second_line = first_line + 20.0;
+    let first_line = tile.center().y - 9.0;
+    let second_line = first_line + if is_low { 19.0 } else { 20.0 };
     let arrow = pos2(card.right() - PADDING - 5.0, first_line);
     let turned = if is_open { Icon::ChevronUp } else { Icon::ChevronDown };
     turned.paint(&painter, arrow, 14.0, if is_open { colors.accent } else { colors.faint });
@@ -393,7 +402,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         pos2(card.left() + PADDING, card.bottom() - PADDING - CARD_BAR),
         pos2(card.right() - PADDING, card.bottom() - PADDING),
     );
-    paint_bar(&painter, bar, share_of(group.done, group.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
+    if !is_low
+    {
+        paint_bar(&painter, bar, share_of(group.done, group.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
+    }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = response.on_hover_ui(|ui| {
         ui.strong(&group.name);
@@ -474,7 +486,7 @@ mod tests
                 let mut clicked = None;
                 let _ = context.run(egui::RawInput { events, ..Default::default() }, |context| {
                     egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
-                        let state = CardState { figure: None, is_open: false, is_extra_told: false };
+                        let state = CardState { figure: None, is_open: false, is_extra_told: false, is_low: false };
                         clicked = group_card(ui, 400.0, group, &GroupSign::Icon(Icon::Flag), state);
                     });
                 });

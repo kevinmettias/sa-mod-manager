@@ -966,6 +966,7 @@ mod tests
 {
     use super::*;
     use super::super::card_sections::{CardSection, Together, card_sections};
+    use super::super::super::super::window::CardOrder;
     use crate::capabilities::progress::{Ending, Facts, MissedBy, PartState, Waiting};
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
@@ -1352,7 +1353,7 @@ mod tests
             return names.into_iter().find(|name| return *name == name_of(place)).unwrap_or(NO_AREA);
         });
         let told = |columns: usize, together: Together| {
-            let sections = card_sections(groups.iter().collect(), columns, together);
+            let sections = card_sections(groups.iter().collect(), columns, together, CardOrder::Game);
             let in_words = |section: &CardSection<'_>| {
                 let cards = section.groups.iter().map(|group| return group.name.clone()).collect::<Vec<_>>().join(", ");
                 return section.head.as_ref().map_or_else(|| return cards.clone(), |head| return format!("{}: {cards}", head.text()));

@@ -68,6 +68,9 @@ const NEXT_WIDTH: f32 = 390.0;
 const MOST_KINDS: usize = 9;
 const FEW_KINDS: usize = 5;
 
+/// The same on a narrow page, such as beside the game, where the list is below them.
+const KINDS_ABOVE_THE_LIST: usize = 3;
+
 /// What stands beside the checklist.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PageShape
@@ -403,6 +406,8 @@ impl ManagerWindow
             {
                 action = self::summary::summary(ui, checklist, past.sessions, &since).map(ChecklistAction::ListRegion);
                 ui.add_space(CARD_GAP);
+                action = next_card(ui, checklist, narrowed, KINDS_ABOVE_THE_LIST).or(action.take());
+                ui.add_space(CARD_GAP);
             }
             match &listed
             {
@@ -614,7 +619,7 @@ impl ManagerWindow
         let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
-        let together = Together::of(self.completion.grouping, checklist.data.progress.tells_needed());
+        let together = Together::of(self.completion.grouping, filter, checklist.data.progress.tells_needed());
         let order = if together == Together::AsTheyAre { CardOrder::Game } else { self.completion.order };
         put_in_order(&mut shown, order);
         let figure_of = |group: &ItemGroup| {
@@ -626,7 +631,7 @@ impl ManagerWindow
                 _ => None,
             };
         };
-        for section in card_sections(shown, columns, together)
+        for section in card_sections(shown, columns, together, order)
         {
             if let Some(head) = section.head
             {
@@ -638,13 +643,14 @@ impl ManagerWindow
                     action = Some(ChecklistAction::ShowCategoriesOnMap(on_map));
                 }
             }
-            let is_extra_told = section.head == Some(CardHead::Extra);
+            let is_extra_told = section.head.is_some_and(CardHead::is_extra);
+            let is_low = section.head.is_some_and(CardHead::is_later);
             for row in section.groups.chunks(columns)
             {
                 let cards = ui.horizontal(|ui| {
                     for group in row
                     {
-                        let state = CardState { figure: figure_of(group), is_open: is_open(group), is_extra_told };
+                        let state = CardState { figure: figure_of(group), is_open: is_open(group), is_extra_told, is_low };
                         match group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                         {
                             Some(CardClick::Toggle) => action = Some(ChecklistAction::Toggle(group.key.clone())),
@@ -809,6 +815,7 @@ fn card_section_head(ui: &mut egui::Ui, head: CardHead, count: usize, has_map_bu
         CardHead::Goals => (Icon::StarFilled, theme::colors(ui).accent),
         CardHead::Needed => (Icon::Flag, theme::colors(ui).accent),
         CardHead::Extra => (Icon::Plus, theme::colors(ui).muted),
+        CardHead::NeededLater | CardHead::ExtraLater => sign_of_standing(ui, When::Later),
     };
     let mut is_map_wanted = false;
     head_line(ui, sign, head.text(), count, |ui| {
@@ -889,7 +896,7 @@ fn cards(
 ) -> Option<ChecklistAction>
 {
     let mut action = None;
-    if shape != PageShape::TwoSides
+    if shape == PageShape::OneSide
     {
         action = next_card(ui, checklist, narrowed, FEW_KINDS);
     }

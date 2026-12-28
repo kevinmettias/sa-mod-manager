@@ -1,9 +1,9 @@
 //! The cards of the checklist put together. Categories stand by whether the
-//! game's own 100% needs them; many districts or people by what is left there:
-//! first where something can be done now, then what waits. What is complete
-//! stands last.
+//! game's own 100% needs them, and districts or people by what is left there. In
+//! both, what has to wait for the story stands behind what can be gone on with,
+//! and what is complete stands last.
 
-use super::super::super::window::{CardOrder, ChecklistGrouping};
+use super::super::super::window::{CardOrder, ChecklistFilter, ChecklistGrouping};
 use super::listing::{ItemGroup, ListedItem};
 use super::sections::{When, when_of};
 use crate::capabilities::progress::Availability;
@@ -14,6 +14,10 @@ const ROWS_WITHOUT_HEADINGS: usize = 3;
 /// The same for categories, whose cards do not tell at a glance what they are for.
 const ROWS_OF_CATEGORIES_WITHOUT_HEADINGS: usize = 1;
 
+/// Fewer categories that wait stay among the others: a heading for each would take
+/// more room than it saves.
+const LEAST_THAT_WAIT: usize = 3;
+
 /// By what the cards are put together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Together
@@ -22,17 +26,24 @@ pub(super) enum Together
     AsTheyAre,
     /// By what can be done there.
     ByStanding,
-    /// By whether the game's own 100% needs them, where the package says that.
-    ByNeed { is_told: bool },
+    /// By whether the game's own 100% needs them, where the package says that, and
+    /// by whether they wait, unless the list is of what is done.
+    ByNeed { is_told: bool, parts_waiting: bool },
+}
+
+/// Nothing of it can be done now, and something will open. What was missed never does.
+fn waits(group: &ItemGroup) -> bool
+{
+    return group.open.now == 0 && group.items.iter().any(|item| return when_of(item.state, item.standing.as_ref()) == When::Later);
 }
 
 impl Together
 {
-    pub(super) fn of(grouping: ChecklistGrouping, tells_needed: bool) -> Self
+    pub(super) fn of(grouping: ChecklistGrouping, filter: ChecklistFilter, tells_needed: bool) -> Self
     {
         return match grouping
         {
-            ChecklistGrouping::Category => Self::ByNeed { is_told: tells_needed },
+            ChecklistGrouping::Category => Self::ByNeed { is_told: tells_needed, parts_waiting: filter != ChecklistFilter::Done },
             ChecklistGrouping::Area | ChecklistGrouping::Region | ChecklistGrouping::Person => Self::ByStanding,
             ChecklistGrouping::Nearest | ChecklistGrouping::Story => Self::AsTheyAre,
         };
@@ -51,9 +62,15 @@ impl Together
             }),
             Self::ByNeed { .. } if group.is_complete() => CardHead::Standing(When::Done),
             Self::ByNeed { .. } if group.is_goal => CardHead::Goals,
-            Self::ByNeed { is_told: false } => CardHead::Standing(When::Unsaid),
-            Self::ByNeed { .. } if group.is_extra => CardHead::Extra,
-            Self::ByNeed { .. } => CardHead::Needed,
+            Self::ByNeed { is_told, parts_waiting } => match (parts_waiting && waits(group), is_told, group.is_extra)
+            {
+                (true, false, _) => CardHead::Standing(When::Later),
+                (false, false, _) => CardHead::Standing(When::Unsaid),
+                (true, true, false) => CardHead::NeededLater,
+                (false, true, false) => CardHead::Needed,
+                (true, true, true) => CardHead::ExtraLater,
+                (false, true, true) => CardHead::Extra,
+            },
         };
     }
 }
@@ -66,19 +83,47 @@ pub(super) enum CardHead
     /// What the player goes for, until it is complete.
     Goals,
     Needed,
+    /// The same, and nothing of it can be done yet.
+    NeededLater,
     Extra,
+    ExtraLater,
     Standing(When),
 }
 
 impl CardHead
 {
+    /// Nothing under it can be done yet. Those cards are low, to leave the room to
+    /// what the player can go on with.
+    pub(super) fn is_later(self) -> bool
+    {
+        return matches!(self, Self::NeededLater | Self::ExtraLater | Self::Standing(When::Later));
+    }
+
+    /// The heading over the same cards without a word of when they open.
+    fn with_the_others(self) -> Self
+    {
+        return match self
+        {
+            Self::NeededLater => Self::Needed,
+            Self::ExtraLater => Self::Extra,
+            other => other,
+        };
+    }
+
+    pub(super) fn is_extra(self) -> bool
+    {
+        return matches!(self, Self::Extra | Self::ExtraLater);
+    }
+
     pub(super) fn text(self) -> &'static str
     {
         return match self
         {
             Self::Goals => "Your goals",
             Self::Needed => "Needed for 100%",
+            Self::NeededLater => "Needed for 100%, opens later",
             Self::Extra => "Extra content, not needed for 100%",
+            Self::ExtraLater => "Extra content, opens later",
             Self::Standing(When::Now) => "Something to do now",
             Self::Standing(When::Later) => "Nothing to do yet",
             Self::Standing(When::Unsaid | When::Missed) => "Something left",
@@ -212,24 +257,35 @@ pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
 }
 
 /// The cards in their sections, each in the order it had. Goals stand first also
-/// where the cards need no headings.
-pub(super) fn card_sections<'a>(mut groups: Vec<&'a ItemGroup>, columns: usize, together: Together) -> Vec<CardSection<'a>>
+/// where the cards need no headings. In the order of the game, what waits stands by
+/// how soon it opens.
+pub(super) fn card_sections<'a>(mut groups: Vec<&'a ItemGroup>, columns: usize, together: Together, order: CardOrder) -> Vec<CardSection<'a>>
 {
     let rows = match together
     {
         Together::ByNeed { .. } => ROWS_OF_CATEGORIES_WITHOUT_HEADINGS,
         Together::ByStanding | Together::AsTheyAre => ROWS_WITHOUT_HEADINGS,
     };
-    let mut found: Vec<CardHead> = groups.iter().map(|group| return together.head_of(group)).collect();
+    let heads: Vec<CardHead> = groups.iter().map(|group| return together.head_of(group)).collect();
+    let is_worth_it = |head: CardHead| return heads.iter().filter(|other| return **other == head).count() >= LEAST_THAT_WAIT;
+    let head_of = |group: &ItemGroup| {
+        let head = together.head_of(group);
+        return if is_worth_it(head) { head } else { head.with_the_others() };
+    };
+    let mut found: Vec<CardHead> = groups.iter().map(|group| return head_of(group)).collect();
     found.sort_unstable();
     found.dedup();
     if found.len() < 2 || groups.len() <= columns.saturating_mul(rows)
     {
-        groups.sort_by_key(|group| return together.head_of(group) != CardHead::Goals);
+        groups.sort_by_key(|group| return head_of(group) != CardHead::Goals);
         return vec![CardSection { head: None, groups }];
     }
     let section = |head: CardHead| {
-        let those = groups.iter().copied().filter(|group| return together.head_of(group) == head).collect();
+        let mut those: Vec<&ItemGroup> = groups.iter().copied().filter(|group| return head_of(group) == head).collect();
+        if head.is_later() && order == CardOrder::Game
+        {
+            those.sort_by_cached_key(|group| return Opening::of(group).map_or(usize::MAX, |opening| return opening.away));
+        }
         return CardSection { head: Some(head), groups: those };
     };
     return found.into_iter().map(section).collect();
@@ -277,7 +333,7 @@ mod tests
             let cards = section.groups.iter().map(|group| return group.name.as_str()).collect::<Vec<_>>().join(", ");
             return section.head.map_or(cards.clone(), |head| return format!("{}: {cards}", head.text()));
         };
-        return card_sections(shown, columns, Together::ByNeed { is_told }).into_iter().map(in_words).collect();
+        return card_sections(shown, columns, Together::ByNeed { is_told, parts_waiting: true }, order).into_iter().map(in_words).collect();
     }
 
     fn item(distance: Option<f64>, availability: Availability) -> ListedItem
@@ -302,7 +358,7 @@ mod tests
     #[test]
     fn only_the_parts_of_the_story_keep_their_own_order()
     {
-        let is_ordered = |grouping: ChecklistGrouping| return Together::of(grouping, true) != Together::AsTheyAre;
+        let is_ordered = |grouping: ChecklistGrouping| return Together::of(grouping, ChecklistFilter::ToDo, true) != Together::AsTheyAre;
         assert!([ChecklistGrouping::Category, ChecklistGrouping::Area, ChecklistGrouping::Region, ChecklistGrouping::Person].into_iter().all(is_ordered));
         assert!(!is_ordered(ChecklistGrouping::Story));
     }
@@ -323,6 +379,32 @@ mod tests
         assert_eq!(told(&groups, 9, CardOrder::Game, true), ["Jumps, Tags, Races, Gyms"], "one row needs no headings");
         assert_eq!(told(&groups, 2, CardOrder::Game, true), ["Your goals: Jumps, Tags", "Needed for 100%: Races", "Complete: Gyms"]);
         assert_eq!(told(&groups, 2, CardOrder::Name, false), ["Your goals: Jumps, Tags", "Something left: Races", "Complete: Gyms"]);
+    }
+
+    #[test]
+    fn categories_that_wait_stand_apart_where_they_are_several()
+    {
+        let waiting = |name: &str, done: usize, is_extra: bool, away: usize| {
+            let after = vec!["The Bridge".to_string(); away];
+            let mut waits = group(name, (done, 9), is_extra, 0);
+            waits.items = vec![item(None, Availability::Later(Waiting { after, away, ..Waiting::default() }))];
+            return waits;
+        };
+        let mut lost = group("Lost", (0, 9), false, 0);
+        lost.items = vec![item(None, Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) })];
+        let groups = [lost, waiting("Desert", 0, false, 30), group("Races", (1, 4), false, 1), waiting("Assets", 1, false, 3), waiting("Schools", 0, false, 15), waiting("Girls", 0, true, 2)];
+        assert_eq!(
+            told(&groups, 2, CardOrder::Game, true),
+            ["Needed for 100%: Lost, Races", "Needed for 100%, opens later: Assets, Schools, Desert", "Extra content, not needed for 100%: Girls"],
+            "the first to open stands first, and a single one stays where it was"
+        );
+        assert_eq!(
+            told(&groups, 2, CardOrder::Name, true).get(1).map(String::as_str),
+            Some("Needed for 100%, opens later: Assets, Desert, Schools"),
+            "an order that was asked for holds"
+        );
+        let done = Together::of(ChecklistGrouping::Category, ChecklistFilter::Done, true);
+        assert_eq!(card_sections(groups.iter().collect(), 2, done, CardOrder::Game).len(), 2, "what is done waits for nothing");
     }
 
     #[test]
