@@ -55,7 +55,7 @@ pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: 
 
 /// The other way round: light up the row of what the pointer is on, on the map. Who looks
 /// at the map sees it from the corner of the eye, so it has an edge as well.
-pub(super) fn light_row(ui: &egui::Ui, row: Rect)
+pub(in super::super) fn light_row(ui: &egui::Ui, row: Rect)
 {
     let colors = colors(ui);
     let edge = Stroke::new(1.0_f32, colors.accent.gamma_multiply(0.7));

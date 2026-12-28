@@ -3,6 +3,7 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
+use std::collections::BTreeSet;
 use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Foldable, Offered, ViewSettings, controls};
@@ -12,6 +13,7 @@ use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{Explained, HeadOf, ListHead};
+use self::list_map::{GAP, LEAST_HEIGHT, ListMaps, MapClick};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::route_card::PlannedWay;
@@ -19,7 +21,7 @@ pub(crate) use self::route_wish::open_route_menu;
 use self::route_wish::RouteWish;
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
-use self::sections::{SectionHead, When, sections_by_distance, sections_of};
+use self::sections::{Section, SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
 use super::super::theme;
 use super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
@@ -47,6 +49,7 @@ mod item_cell;
 mod item_row;
 mod last_card;
 mod list_head;
+mod list_map;
 mod listing;
 mod next_card;
 mod opened_list;
@@ -109,6 +112,9 @@ impl PageShape
 const ITEM_COLUMN_WIDTH: f32 = 330.0;
 const ITEM_COLUMN_GAP: f32 = 12.0;
 
+/// Names that are all short have narrower columns, but none narrower than this.
+const LEAST_ITEM_COLUMN: f32 = 170.0;
+
 /// A map under a list that ends long before the page does.
 struct LandBelow
 {
@@ -130,6 +136,18 @@ impl LandBelow
         let places = places();
         return (!places.is_empty()).then_some(Self { room, places });
     }
+}
+
+/// The map with what a list names: a district, what somebody gives, or else its categories.
+fn map_of(group: &ItemGroup) -> ChecklistAction
+{
+    if let Some(part) = group.on_the_map()
+    {
+        return ChecklistAction::ShowPartOnMap(part);
+    }
+    let with_place = group.items.iter().filter(|item| return item.place.is_some());
+    let categories: BTreeSet<String> = with_place.map(|item| return item.category_id.clone()).collect();
+    return ChecklistAction::ShowCategoriesOnMap(categories.into_iter().collect());
 }
 
 /// The places of what is listed, for a map to mark; none for what has no known one.
@@ -328,6 +346,11 @@ impl ManagerWindow
             });
             self.save_marks_bar(ui);
         });
+        // The lists that are open have a map beside them.
+        if !self.completion.expanded.is_empty() || self.completion.grouping == ChecklistGrouping::Nearest
+        {
+            self.follow_map(ui.ctx());
+        }
         ui.add_space(4.0);
         if let Some(error) = self.completion.error.clone()
         {
@@ -380,9 +403,10 @@ impl ManagerWindow
         let stands_by_region = has_cards && grouping == Some(ChecklistGrouping::Area) && offered.has_wide_regions && region.is_none();
         let regions = (stands_by_region && shown_groups > FEW_DISTRICTS).then(|| return tallies.regions());
         let mut action = None;
-        // The list borrows the whole panel, so these two are out of it meanwhile.
+        // The list borrows the whole panel, so these are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);
         let mut chart = std::mem::take(&mut self.completion.history);
+        let mut textures = std::mem::take(&mut self.map_panel.textures);
         let shape = PageShape::of(ui.available_width());
         let narrowed = Narrowed {
             counted_only,
@@ -439,6 +463,7 @@ impl ManagerWindow
             (true, false) => Foldable::Groups,
             (true, true) => Foldable::GroupsAndRegions,
         };
+        let mut maps = ListMaps::new(&self.map_panel, &mut textures);
         let clicked = controls(ui, settings, &offered, &counts, foldable);
         ui.add_space(4.0);
         let area = egui::ScrollArea::vertical().id_salt("completion_scroll").auto_shrink([false, false]);
@@ -469,7 +494,7 @@ impl ManagerWindow
                         };
                         ui.add_space(4.0);
                     }
-                    action = self.checklist_groups(ui, checklist, listed, (asked, regions.as_deref())).or(action.take());
+                    action = self.checklist_groups(ui, checklist, listed, (asked, regions.as_deref()), &mut maps).or(action.take());
                 }
                 None =>
                 {
@@ -488,15 +513,24 @@ impl ManagerWindow
                 }
             });
         (self.completion.since, self.completion.history) = (since, chart);
+        let maps = maps.finish();
+        if self.completion.lit_place != maps.pointed
+        {
+            self.completion.lit_place = maps.pointed;
+            ui.ctx().request_repaint();
+        }
         // The map shows what stands above it: the handful that is listed, or else what is next.
         let has_handful = asked.is_handful() && !has_table;
         let below = LandBelow::of(&list, || {
             return match &listed
             {
+                // One map says enough.
+                _ if maps.has_any => Vec::new(),
                 Some((_, groups)) if has_handful => places_listed(groups),
                 _ => nearest_of_each_kind(checklist, narrowed, MOST_KINDS),
             };
         });
+        self.map_panel.textures = textures;
         let title = self.title_of_way().or(has_handful.then_some("Where they are"));
         // The card of the route gives way to what is searched for on a narrow page.
         let has_stops_beside = shape != PageShape::Stacked || !asked.is_searching;
@@ -664,6 +698,7 @@ impl ManagerWindow
         checklist: &Checklist,
         groups: &[ItemGroup],
         (asked, regions): (Asked, Option<&[&str]>),
+        maps: &mut ListMaps<'_>,
     ) -> Option<ChecklistAction>
     {
         let mut action = None;
@@ -679,7 +714,9 @@ impl ManagerWindow
         }
         if !asked.has_cards(shown.len())
         {
-            return self.lists_alone(ui, checklist, &shown).or(action);
+            // A handful has its map below, for all of its lists.
+            let beside = (shown.len() == 1 && !asked.is_handful()).then_some(maps);
+            return self.lists_alone(ui, checklist, &shown, beside).or(action);
         }
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
@@ -689,7 +726,7 @@ impl ManagerWindow
         let row = CardRow { columns, width, order, is_extra_told: false, is_low: false };
         if let Some(regions) = regions
         {
-            return self.cards_by_region(ui, checklist, &shown, (row, regions)).or(action);
+            return self.cards_by_region(ui, checklist, &shown, (row, regions), maps).or(action);
         }
         for section in card_sections(shown, columns, together, order)
         {
@@ -705,7 +742,7 @@ impl ManagerWindow
             }
             let is_extra_told = section.head.is_some_and(CardHead::is_extra);
             let is_low = section.head.is_some_and(CardHead::is_later);
-            action = self.card_rows(ui, checklist, &section.groups, CardRow { is_extra_told, is_low, ..row }).or(action);
+            action = self.card_rows(ui, checklist, &section.groups, CardRow { is_extra_told, is_low, ..row }, maps).or(action);
         }
         return action;
     }
@@ -717,6 +754,7 @@ impl ManagerWindow
         checklist: &Checklist,
         districts: &[&ItemGroup],
         (row, names): (CardRow, &[&str]),
+        maps: &mut ListMaps<'_>,
     ) -> Option<ChecklistAction>
     {
         let mut action = None;
@@ -732,20 +770,20 @@ impl ManagerWindow
             action = clicked.or(action);
             if is_open
             {
-                action = self.card_rows(ui, checklist, &region.ready, row).or(action);
-                action = self.card_rows(ui, checklist, &region.waiting, CardRow { is_low: true, ..row }).or(action);
+                action = self.card_rows(ui, checklist, &region.ready, row, maps).or(action);
+                action = self.card_rows(ui, checklist, &region.waiting, CardRow { is_low: true, ..row }, maps).or(action);
             }
         }
         if !complete.is_empty()
         {
             card_section_head(ui, CardHead::Standing(When::Done), complete.len(), false);
-            action = self.card_rows(ui, checklist, &complete, row).or(action);
+            action = self.card_rows(ui, checklist, &complete, row, maps).or(action);
         }
         return action;
     }
 
     /// Cards beside and below each other, with the lists of the open ones.
-    fn card_rows(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[&ItemGroup], look: CardRow) -> Option<ChecklistAction>
+    fn card_rows(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[&ItemGroup], look: CardRow, maps: &mut ListMaps<'_>) -> Option<ChecklistAction>
     {
         let mut action = None;
         let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
@@ -767,7 +805,7 @@ impl ManagerWindow
             for group in row.iter().filter(|group| return is_open(group))
             {
                 let top = ui.cursor().top();
-                if let Some(clicked) = self.group_items(ui, checklist, group, ListHead::BelowItsCard)
+                if let Some(clicked) = self.group_items(ui, checklist, group, ListHead::BelowItsCard, Some(maps))
                 {
                     action = Some(clicked);
                 }
@@ -781,7 +819,7 @@ impl ManagerWindow
     }
 
     /// The lists of these groups below each other, without cards.
-    fn lists_alone(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[&ItemGroup]) -> Option<ChecklistAction>
+    fn lists_alone(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[&ItemGroup], mut maps: Option<&mut ListMaps<'_>>) -> Option<ChecklistAction>
     {
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
         let mut action = None;
@@ -789,7 +827,7 @@ impl ManagerWindow
         for group in groups
         {
             let top = ui.cursor().top();
-            action = self.group_items(ui, checklist, group, ListHead::Alone(&mut explained)).or(action);
+            action = self.group_items(ui, checklist, group, ListHead::Alone(&mut explained), maps.as_deref_mut()).or(action);
             if self.completion.just_opened.as_ref() == Some(&group.key)
             {
                 bring_into_view(ui, egui::Rangef::point(top), egui::Rangef::new(top, ui.min_rect().bottom()));
@@ -798,8 +836,9 @@ impl ManagerWindow
         return action;
     }
 
-    /// The items of an open group, on a plate as wide as the page.
-    fn group_items(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup, head: ListHead<'_>) -> Option<ChecklistAction>
+    /// The items of an open group, on a plate as wide as the page, with a map of them
+    /// where that has room.
+    fn group_items(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup, head: ListHead<'_>, maps: Option<&mut ListMaps<'_>>) -> Option<ChecklistAction>
     {
         let mut action = None;
         let drawn: Vec<(&ListedItem, Marking<'_>)> = group
@@ -832,53 +871,94 @@ impl ManagerWindow
                 return;
             }
             ui.add_space(4.0);
-            let (columns, width) = columns_in(ui.available_width(), ITEM_COLUMN_WIDTH, ITEM_COLUMN_GAP);
-            ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
-            // Of all items, so that a heading counts also those that are not drawn.
-            let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
-            let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
-            for section in &sections
+            let places: Vec<MarkerKey> = drawn.iter().map(|(item, _)| return *item).filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
+            let plate = ui.available_rect_before_wrap();
+            let map_width = maps.as_ref().and_then(|maps| return maps.width_beside(plate.width(), &places));
+            let width = map_width.map_or(plate.width(), |map| return plate.width() - map - GAP);
+            let list = ui.allocate_ui(vec2(width, 0.0), |ui| {
+                ui.set_width(width);
+                return self.item_columns(ui, checklist, group, &drawn);
+            });
+            action = list.inner.or(action.take());
+            if let (Some(maps), Some(width)) = (maps, map_width)
             {
-                if let Some(head) = &section.head
+                let list = list.response.rect;
+                ui.add_space((LEAST_HEIGHT - list.height()).max(0.0));
+                let column = Rect::from_min_size(egui::pos2(plate.right() - width, list.top()), vec2(width, list.height().max(LEAST_HEIGHT)));
+                let pointed = match &action
                 {
-                    section_head(ui, head, section.items.len());
-                }
-                let told: Vec<&(&ListedItem, Marking<'_>)> = section.items.iter().filter_map(|index| return drawn.get(*index)).collect();
-                if told.is_empty()
+                    Some(ChecklistAction::Point(key)) => Some(key.clone()),
+                    _ => None,
+                };
+                action = match maps.show(ui, column, (&group.key, &places), pointed.as_ref())
                 {
-                    ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
-                }
-                // Down each column, as a list is read.
-                let rows = told.len().div_ceil(columns);
-                for row in 0..rows
-                {
-                    ui.horizontal(|ui| {
-                        for (item, marking) in told.iter().skip(row).step_by(rows)
-                        {
-                            let is_mapped = checklist.mapped.contains(&item.category_id);
-                            // What has no place keeps the column free, so that the names stand below each other.
-                            let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
-                            let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
-                            let cell = ItemCell {
-                                item,
-                                width,
-                                is_mapped,
-                                look: category.filter(|_| return group.category.is_none()).map(|index| return look_of(checklist, index, &item.category_id)),
-                                marking: *marking,
-                                is_reason_told: section.is_reason_told,
-                                distance: tells_distance.then(|| return distance.unwrap_or_default()),
-                            };
-                            if let Some(clicked) = cell.show(ui)
-                            {
-                                action = Some(clicked);
-                            }
-                        }
-                    });
-                }
+                    Some(MapClick::Place(MarkerKey { category, item })) => Some(ChecklistAction::ShowOnMap { category, item }),
+                    Some(MapClick::Ground) => Some(map_of(group)),
+                    None => action.take(),
+                };
             }
         });
         return action;
     }
+
+    /// The items in columns, under the headings that say when they can be done.
+    fn item_columns(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup, drawn: &[(&ListedItem, Marking<'_>)]) -> Option<ChecklistAction>
+    {
+        let mut action = None;
+        // Of all items, so that a heading counts also those that are not drawn.
+        let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
+        let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
+        let lit = self.completion.lit_place.as_ref();
+        let cells_of = |section: &Section| -> Vec<ItemCell<'_>> {
+            let items = section.items.iter().filter_map(|index| return drawn.get(*index));
+            let cells = items.map(|(item, marking)| {
+                // What has no place keeps the column free, so that the names stand below each other.
+                let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
+                let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
+                return ItemCell {
+                    item,
+                    width: 0.0,
+                    is_mapped: checklist.mapped.contains(&item.category_id),
+                    look: category.filter(|_| return group.category.is_none()).map(|index| return look_of(checklist, index, &item.category_id)),
+                    marking: *marking,
+                    is_reason_told: section.is_reason_told,
+                    distance: tells_distance.then(|| return distance.unwrap_or_default()),
+                    is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
+                };
+            });
+            return cells.collect();
+        };
+        let told: Vec<Vec<ItemCell<'_>>> = sections.iter().map(cells_of).collect();
+        // Short names stand in more columns, all with the same edges.
+        let widest = told.iter().flatten().map(|cell| return cell.whole_width(ui)).fold(0.0, f32::max);
+        let (columns, width) = columns_in(ui.available_width(), widest.clamp(LEAST_ITEM_COLUMN, ITEM_COLUMN_WIDTH), ITEM_COLUMN_GAP);
+        ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
+        for (section, mut cells) in sections.iter().zip(told)
+        {
+            if let Some(head) = &section.head
+            {
+                section_head(ui, head, section.items.len());
+            }
+            if cells.is_empty()
+            {
+                ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
+            }
+            cells.iter_mut().for_each(|cell| cell.width = width);
+            // Down each column, as a list is read.
+            let rows = cells.len().div_ceil(columns);
+            for row in 0..rows
+            {
+                ui.horizontal(|ui| {
+                    for cell in cells.iter().skip(row).step_by(rows)
+                    {
+                        action = cell.show(ui).or(action.take());
+                    }
+                });
+            }
+        }
+        return action;
+    }
+
 
     fn marking<'a>(&self, checklist: &'a Checklist, category: &str, item: &str, state: MarkerState) -> Marking<'a>
     {

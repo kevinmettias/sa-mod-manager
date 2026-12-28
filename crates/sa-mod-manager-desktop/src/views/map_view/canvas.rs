@@ -524,13 +524,19 @@ pub(super) fn wheel_factor(ui: &egui::Ui) -> Option<f32>
 
 pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<MapPicture>, look: MapLook, placed: Rect)
 {
-    panel.textures.begin(picture, look);
-    if painter.ctx().style().animation_time <= 0.0
-    {
-        panel.textures.skip_fade();
-    }
+    begin_tiles(painter.ctx(), &mut panel.textures, picture, look);
     paint_tiles(painter, &mut panel.textures, picture, placed);
     panel.textures.finish();
+}
+
+/// Before the first picture of a frame, whether one of it is painted or several.
+pub(super) fn begin_tiles(context: &egui::Context, textures: &mut MapTextures, picture: &Arc<MapPicture>, look: MapLook)
+{
+    textures.begin(picture, look);
+    if context.style().animation_time <= 0.0
+    {
+        textures.skip_fade();
+    }
 }
 
 /// Paint what of the picture the painter reaches. A second, small picture in the same

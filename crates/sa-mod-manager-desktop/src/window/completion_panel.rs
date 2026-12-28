@@ -359,6 +359,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) folded: BTreeSet<String>,
     /// The one that was opened last, until its list was brought into view.
     pub(crate) just_opened: Option<String>,
+    /// The place the pointer is on, on the map beside a list: its row is lit.
+    pub(crate) lit_place: Option<super::MarkerKey>,
     load: PanelLoad<Checklist>,
     /// How many reads of a save have ended.
     pub(crate) reads: u64,

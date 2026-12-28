@@ -6,6 +6,7 @@ use super::listing::ListedItem;
 use super::item_row::{facts_of_item, has_hint};
 use super::sections::{When, when_of};
 use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
+use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
 use crate::capabilities::progress::ItemStanding;
@@ -22,6 +23,12 @@ const MARK_BUTTONS_WIDTH: f32 = 130.0;
 /// The room for how far an item is, in a column of its own: `12.3 km`. It stands
 /// before the name, for behind it the next column of items would be nearer.
 const DISTANCE_WIDTH: f32 = 46.0;
+
+/// Between the name and each of the words behind it.
+const PIECE_GAP: f32 = 8.0;
+
+/// The room of the box before the name.
+const BOX_ROOM: f32 = 18.0;
 
 /// How the item can be marked.
 #[derive(Clone, Copy)]
@@ -69,6 +76,8 @@ pub(super) struct ItemCell<'a>
     pub(super) is_reason_told: bool,
     /// How far it is, in a list that stands by the distance.
     pub(super) distance: Option<String>,
+    /// The pointer is on its place, on the map beside the list.
+    pub(super) is_lit: bool,
 }
 
 impl ItemCell<'_>
@@ -80,11 +89,16 @@ impl ItemCell<'_>
         ui.allocate_ui_with_layout(vec2(self.width, ITEM_ROW_HEIGHT), layout, |ui| {
             ui.set_min_width(self.width);
             let row = egui::Rect::from_min_size(ui.max_rect().min, vec2(self.width, ITEM_ROW_HEIGHT));
+            if self.is_lit
+            {
+                light_row(ui, row.expand2(vec2(4.0, 0.0)));
+            }
             if ui.rect_contains_pointer(row)
             {
                 ui.painter().rect_filled(row.expand2(vec2(4.0, 0.0)), egui::CornerRadius::same(5), colors(ui).hovered);
+                action = self.is_mapped.then(|| return ChecklistAction::Point(self.item.key()));
             }
-            action = self.tick_box(ui);
+            action = self.tick_box(ui).or(action.take());
             let taken = match self.marking
             {
                 Marking::ByHand(_) => MARK_BUTTONS_WIDTH,
@@ -112,10 +126,6 @@ impl ItemCell<'_>
                 false => name,
             };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
-            if self.is_mapped && name.hovered()
-            {
-                action.get_or_insert(ChecklistAction::Point(self.item.key()));
-            }
             if self.is_mapped && name.clicked()
             {
                 action = Some(self.show_on_map());
@@ -195,7 +205,26 @@ impl ItemCell<'_>
         return (can_mark && shown.clicked()).then(|| return self.want(state != MarkerState::Done));
     }
 
+    /// What the item takes when nothing of its line is left out.
+    pub(super) fn whole_width(&self, ui: &egui::Ui) -> f32
+    {
+        let gap = ui.spacing().item_spacing.x;
+        let tile = self.look.map_or(0.0, |_| return TILE_SIDE + gap);
+        let distance = self.distance.as_ref().map_or(0.0, |_| return DISTANCE_WIDTH + gap);
+        let buttons = if matches!(self.marking, Marking::ByHand(_)) { MARK_BUTTONS_WIDTH } else { 0.0 };
+        let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, &self.pieces(ui))).size().x);
+        // The name has a point less than the room there is.
+        return BOX_ROOM + gap + tile + distance + line.ceil() + 2.0 + buttons;
+    }
+
     fn label(&self, ui: &egui::Ui, room: f32) -> egui::Label
+    {
+        let text = ui.fonts(|fonts| return line_of_pieces(fonts, room - 1.0, PIECE_GAP, &self.pieces(ui)));
+        return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
+    }
+
+    /// The name and what stands behind it, what matters most first.
+    fn pieces(&self, ui: &egui::Ui) -> Vec<Piece>
     {
         let style = ui.style();
         let font = egui::TextStyle::Body.resolve(style);
@@ -236,8 +265,7 @@ impl ItemCell<'_>
         {
             pieces.push(Piece::new(&self.item.hint, &quiet, colors.faint));
         }
-        let text = ui.fonts(|fonts| return line_of_pieces(fonts, room - 1.0, 8.0, &pieces));
-        return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
+        return pieces;
     }
 
     fn menu(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>

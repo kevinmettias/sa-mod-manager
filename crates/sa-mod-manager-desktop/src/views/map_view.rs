@@ -59,6 +59,8 @@ mod useful_spots;
 mod view_controls;
 mod way_sign;
 
+pub(super) use self::pointed::light_row;
+
 use self::canvas::map_canvas;
 use self::changes_card::changes_card;
 use self::marker_card::{CardFacts, OnRoute, marker_card};

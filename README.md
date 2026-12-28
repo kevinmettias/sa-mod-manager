@@ -148,6 +148,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files. It opens with the land as large as the window has room for; "0" goes back to that.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
+  Beside an open list stands a map of just what it lists, where the window is wide enough, and it stays in view while you
+  scroll. Point at a name and its place gets a ring; point at a place and its name lights up. A click on it opens the map there.
   The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
   one opens the map there. The checklist has the same picture under its cards where they leave room for it. While
   you search, and under "Ending" and "Missed", it shows where the listed items are. An item you point at lights up on it.
