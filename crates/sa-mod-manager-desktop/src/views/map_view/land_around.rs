@@ -136,18 +136,47 @@ fn next_marks<'m>(map: &'m ShownMap, route: &MapRoute) -> Vec<&'m MapMarker>
     return route.way_ahead().take(STOPS_SHOWN).filter_map(|(_, stop)| return map.marker(stop.first_item()?)).collect();
 }
 
+/// So many places are seen around the player in any case, and one that is this many times
+/// as far away as the one before it is not: for its sake the others would lie on a heap.
+const LEAST_NEAR: usize = 3;
+const FAR_JUMP: f32 = 1.8;
+
+/// The places that lie around `player` on a picture of `size`, without those far beyond
+/// the others.
+fn near_ones(player: Pos2, mut places: Vec<Pos2>, size: egui::Vec2) -> Vec<Pos2>
+{
+    let longest = size.max_elem().max(1.0);
+    let far = |place: &Pos2| return vec2((place.x - player.x) * size.x, (place.y - player.y) * size.y).length() / longest;
+    places.sort_by(|one, other| return far(one).total_cmp(&far(other)));
+    let cut = (LEAST_NEAR..places.len()).find(|index| {
+        let at = |index: usize| return places.get(index).map(far);
+        // Close to the player everything is near, whatever lies between.
+        let jump = at(index.saturating_sub(1)).map(|before| return before.max(LEAST_PART / 2.0) * FAR_JUMP);
+        return jump.zip(at(*index)).is_some_and(|(jump, next)| return next > jump);
+    });
+    places.truncate(cut.unwrap_or(places.len()));
+    return places;
+}
+
 /// The places on the picture that have to be seen: the player, and the whole way to the
-/// next stop, or without a route all the places of the list.
+/// next stop, or without a route the places of the list. Around the player these are the
+/// ones that lie near, and the one that is pointed at.
 fn to_be_seen(land: &Land<'_>, markers: &[&MapMarker]) -> Vec<Pos2>
 {
-    let Land { map, route, has_player, .. } = *land;
-    let players = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).take(usize::from(has_player));
+    let Land { map, route, has_player, pointed, .. } = *land;
+    let player = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).next().filter(|_| return has_player);
     let way = route.and_then(MapRoute::next_leg).map(|leg| return leg.line.iter().filter_map(|world| return map.place_of(*world)));
-    return match way
+    if let Some(way) = way
     {
-        Some(way) => players.chain(way).collect(),
-        None => players.chain(markers.iter().filter_map(|marker| return map.place(marker))).collect(),
+        return player.into_iter().chain(way).collect();
+    }
+    let places: Vec<Pos2> = markers.iter().filter_map(|marker| return map.place(marker)).collect();
+    let Some((player, size)) = player.zip(map.picture_size()) else
+    {
+        return places;
     };
+    let asked = markers.iter().filter(|marker| return pointed.is_some_and(|key| return key.is(marker))).filter_map(|marker| return map.place(marker));
+    return std::iter::once(player).chain(asked).chain(near_ones(player, places, size)).collect();
 }
 
 /// Where the name of a mark stands: beside it, or where nothing else is.
@@ -430,6 +459,22 @@ mod tests
         let single = part_around(&[pos2(0.5, 0.5)]).expect("one place");
         assert!((single.width() - LEAST_PART).abs() < 1.0e-6 && single.center().distance(pos2(0.5, 0.5)) < 1.0e-6);
         assert_eq!(part_around(&[]), None);
+    }
+
+    #[test]
+    fn a_place_far_beyond_the_others_does_not_heap_them_up()
+    {
+        let (player, size) = (pos2(0.5, 0.5), vec2(1000.0, 1000.0));
+        let around = |far: &[f32]| -> usize {
+            // One after the other to the right and to the left.
+            let places = far.iter().enumerate().map(|(index, far)| return pos2(if index % 2 == 0 { 0.5 + far } else { 0.5 - far }, 0.5));
+            return near_ones(player, places.collect(), size).len();
+        };
+        assert_eq!(around(&[0.36, 0.02, 0.10, 0.12, 0.35]), 3, "the two far ones are left to the map");
+        assert_eq!(around(&[0.02, 0.10, 0.15, 0.22, 0.35]), 5, "each is only a little further than the one before");
+        assert_eq!(around(&[0.02, 0.30, 0.35]), 3, "of three every one is shown");
+        assert_eq!(around(&[0.001, 0.002, 0.01, 0.05]), 4, "all of them are near");
+        assert_eq!(around(&[]), 0);
     }
 
     #[test]
