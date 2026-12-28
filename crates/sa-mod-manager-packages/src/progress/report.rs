@@ -197,7 +197,13 @@ pub(super) fn evaluate_with_companions(
         (category_fraction_sum / category_weight_sum) * 100.0
     };
     let game_percent = game_percent(progress, &fields);
-    let steps = progress.steps_in(&fields);
+    let steps = progress.steps_in(|category| {
+        return match category.companion.as_deref()
+        {
+            Some(name) => beside.get(name),
+            None => Some(&fields),
+        };
+    });
     let mut story = progress
         .story
         .as_ref()

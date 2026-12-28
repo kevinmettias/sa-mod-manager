@@ -25,19 +25,21 @@ pub struct StartPlaces
 pub struct StartTable
 {
     pub file: &'static str,
-    /// The element that holds one entry, with its `Name`.
+    /// The element that holds one entry.
     pub row: &'static str,
+    /// The element in it that the checklist's id comes from.
+    pub name: &'static str,
     /// The element in it that names the start point.
     pub start: &'static str,
 }
 
 /// Every group of start places a position codec reads
 /// (`docs/formats/saints-row-2-packfiles.md`).
-pub const START_PLACES: [StartPlaces; 6] = [
+pub const START_PLACES: [StartPlaces; 7] = [
     StartPlaces {
         codec_id: "saints-row-2.mission-positions",
         navpoints: &["mission_start_sr2_city.cts", "sr2_city.cts"],
-        table: Some(StartTable { file: "sr2_city_missions.xtbl", row: "Mission", start: "StartNav" }),
+        table: Some(StartTable { file: "sr2_city_missions.xtbl", row: "Mission", name: "Name", start: "StartNav" }),
         name_prefix: "",
         second_id_prefix: None,
     },
@@ -51,7 +53,7 @@ pub const START_PLACES: [StartPlaces; 6] = [
     StartPlaces {
         codec_id: "saints-row-2.hitman-positions",
         navpoints: &["hitman_sr2_city.cts"],
-        table: Some(StartTable { file: "hitman_sr2_city.xtbl", row: "Hitman", start: "Start_Location" }),
+        table: Some(StartTable { file: "hitman_sr2_city.xtbl", row: "Hitman", name: "Name", start: "Start_Location" }),
         name_prefix: "hitman_sr2_city_",
         second_id_prefix: None,
     },
@@ -61,6 +63,7 @@ pub const START_PLACES: [StartPlaces; 6] = [
         table: Some(StartTable {
             file: "sr2_city_chop_diversion.xtbl",
             row: "Chop_Shop",
+            name: "Name",
             start: "Start_Location",
         }),
         name_prefix: "",
@@ -69,15 +72,29 @@ pub const START_PLACES: [StartPlaces; 6] = [
     StartPlaces {
         codec_id: "saints-row-2.race-positions",
         navpoints: &["diversion_start_sr2_city.cts"],
-        table: Some(StartTable { file: "racing_sr2_city.xtbl", row: "Racing", start: "Start_Location" }),
+        table: Some(StartTable { file: "racing_sr2_city.xtbl", row: "Racing", name: "Name", start: "Start_Location" }),
         name_prefix: "",
         second_id_prefix: Some("gold-"),
     },
     StartPlaces {
         codec_id: "saints-row-2.crib-positions",
         navpoints: &["cribs_sr2_city.cts"],
-        table: Some(StartTable { file: "cribs.xtbl", row: "Cribs", start: "CribIcon" }),
+        table: Some(StartTable { file: "cribs.xtbl", row: "Cribs", name: "Name", start: "CribIcon" }),
         name_prefix: "",
+        second_id_prefix: None,
+    },
+    // A store goes by the sign beside its door where it is bought: that name is short,
+    // has no spaces, and no two stores share it.
+    StartPlaces {
+        codec_id: "saints-row-2.store-positions",
+        navpoints: &["shops_sr2_city.cts"],
+        table: Some(StartTable {
+            file: "shops_sr2_city.xtbl",
+            row: "Shop",
+            name: "Ownership_Trigger",
+            start: "Ownership_Trigger",
+        }),
+        name_prefix: "shops_sr2_city_$",
         second_id_prefix: None,
     },
 ];
@@ -129,7 +146,7 @@ fn start_names(table: &[u8], columns: &StartTable) -> Vec<(String, String)>
     return text
         .split(&format!("<{}>", columns.row))
         .skip(1)
-        .filter_map(|row| return Some((element(row, "Name")?, element(row, columns.start)?)))
+        .filter_map(|row| return Some((element(row, columns.name)?, element(row, columns.start)?)))
         .collect();
 }
 
@@ -172,6 +189,17 @@ $Navpoint:\t\"activity_start_sr2_city_crowd\"\r\n$Pos:\t<7.0 5.0 8.0>\r\n";
 <Racing><Name>boat</Name><Start_Location>not_there</Start_Location></Racing></Table></root>";
         let races = places("saints-row-2.race-positions").parse(&[POINTS.as_bytes().to_vec()], Some(table.as_bytes()));
         assert_eq!(found(&races), [("bike", [-3.0, 4.0]), ("gold-bike", [-3.0, 4.0])]);
+    }
+
+    #[test]
+    fn a_store_goes_by_the_sign_where_it_is_bought()
+    {
+        let signs = "$Navpoint:\t\"shops_sr2_city_$RL_liq_front\"\r\n$Pos:\t<1.0 5.0 2.0>\r\n\r\n\
+$Navpoint:\t\"shops_sr2_city_$RL_liq_own\"\r\n$Pos:\t<3.0 5.0 4.0>\r\n";
+        let table = "<root><Table><Shop><Name>RL Liquor</Name><Ownership_Trigger>shops_sr2_city_$RL_liq_own\
+</Ownership_Trigger></Shop><Shop><Name>Not for sale</Name></Shop></Table></root>";
+        let stores = places("saints-row-2.store-positions").parse(&[signs.as_bytes().to_vec()], Some(table.as_bytes()));
+        assert_eq!(found(&stores), [("RL_liq_own", [3.0, 4.0])]);
     }
 
     #[test]

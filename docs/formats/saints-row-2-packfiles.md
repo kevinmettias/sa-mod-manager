@@ -294,6 +294,10 @@ entry, which is a `$Navpoint` in a `.cts` file. All of it is in `common.vpp_pc`.
 | Chop shops | `saints-row-2.chop-shop-positions` | `sr2_city_chop_diversion.xtbl`: `Chop_Shop`, `Start_Location` | `sr2_city.cts` |
 | Races | `saints-row-2.race-positions` | `racing_sr2_city.xtbl`: `Racing`, `Start_Location` | `diversion_start_sr2_city.cts` |
 | Cribs | `saints-row-2.crib-positions` | `cribs.xtbl`: `Cribs`, `CribIcon` | `cribs_sr2_city.cts` |
+| Stores | `saints-row-2.store-positions` | `shops_sr2_city.xtbl`: `Shop`, `Ownership_Trigger` | `shops_sr2_city.cts` |
+
+A store goes by its start point, not by its `Name`, which has spaces: `shops_sr2_city_$AP_liq_own`
+is `AP_liq_own`.
 
 A stunt jump has no landing in the files: its trigger is a box around the ramp, and
 `stunt_jumping_diversion.xtbl` holds only what distance, height and turns pay.

@@ -15,7 +15,7 @@ const DISTRICTS: &[u8] = b"<root><Table><District><Name>Port</Name><DisplayName>
 const RACES: &[u8] = b"<root><Table><Racing><Name>bike</Name><Start_Location>start</Start_Location></Racing></Table></root>";
 const RACE_START: &[u8] = b"$Navpoint:\t\"start\"\r\n$Pos:\t<4.0 -90.0 6.0>\r\n";
 /// Files the module reads as well, with nothing in them here.
-const PLACEMENT_FILES: [&str; 10] = [
+const PLACEMENT_FILES: [&str; 11] = [
     "cds_sr2_city.cts",
     "tagging_spots.cts",
     "stunt_jumps.cts",
@@ -26,9 +26,15 @@ const PLACEMENT_FILES: [&str; 10] = [
     "activity_start_sr2_city.cts",
     "hitman_sr2_city.cts",
     "cribs_sr2_city.cts",
+    "shops_sr2_city.cts",
 ];
-const TABLES: [&str; 4] =
-    ["sr2_city_missions.xtbl", "hitman_sr2_city.xtbl", "sr2_city_chop_diversion.xtbl", "cribs.xtbl"];
+const TABLES: [&str; 5] = [
+    "sr2_city_missions.xtbl",
+    "hitman_sr2_city.xtbl",
+    "sr2_city_chop_diversion.xtbl",
+    "cribs.xtbl",
+    "shops_sr2_city.xtbl",
+];
 
 fn le_word(number: usize) -> [u8; 4]
 {

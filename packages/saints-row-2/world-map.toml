@@ -139,6 +139,11 @@ position = { codec = "saints-row-2.activity-positions" }
 category = "cribs"
 position = { codec = "saints-row-2.crib-positions" }
 
+# A store is marked by the sign beside its door, where it is bought.
+[[layer]]
+category = "stores"
+position = { codec = "saints-row-2.store-positions" }
+
 # A diversion can be begun anywhere. It is marked where the game itself puts the
 # vehicle or the thing it needs, and has no mark when that is nowhere for sure.
 [[layer]]
@@ -173,10 +178,12 @@ race_golds = "map_start_racing"
 missions = "ui_menu_map_filters_missions"
 strongholds = "ui_menu_map_filters_strongholds"
 activities = "ui_menu_map_filters_activities"
+stores = "ui_menu_map_filters_stores"
 # These are not on the game's map of the city. The spray can is from its map for
 # several players, the star and the lily from its other screens.
 tags = "map_mp_tag_neutral"
 diversion_levels = "ui_hud_diversion_star_gold"
+tricks = "ui_hud_diversion_star_gold"
 levels = "ui_menu_respect_ico"
 
 # A mission has the sign of the gang it is about, which `sr2_city_missions.xtbl` tells.
@@ -259,6 +266,75 @@ items = ["optional_activities/demoderby_sp"]
 icon = "map_start_taxi"
 items = ["diversion_levels/taxi-*"]
 
+# A store has the sign of what it sells. Which store has which is inferred from the names.
+[[icons.items]]
+icon = "map_store_gun"
+items = [
+    "stores/AP_gun_own", "stores/MU_brass_own", "stores/DK_gun_own", "stores/DT_gun_own",
+    "stores/MA_brass_own", "stores/MA_gun_own", "stores/BAR_brass_own", "stores/SU_gun_own",
+    "stores/DT_brass_own",
+]
+
+[[icons.items]]
+icon = "map_store_food"
+items = [
+    "stores/AP_fb_own", "stores/BAR_fb_own", "stores/SU_fb_own", "stores/MAR_phuc_own",
+    "stores/MU_fb_own", "stores/tMA_phuc_own", "stores/MA_apollo_own", "stores/tAIR_hard_own",
+    "stores/MA_freckle_own", "stores/MA_gyros_own", "stores/SU_gyros_own", "stores/MAR_hard_own",
+    "stores/UN_hard_own", "stores/DK_apollo_own", "stores/CT_phuc_own", "stores/MU_hard_own",
+    "stores/AP_apollo_own", "stores/DT_apollo_own",
+]
+
+[[icons.items]]
+icon = "map_store_liqour"
+items = [
+    "stores/AP_liq_own", "stores/TY_liq_own", "stores/RL_liq_own", "stores/RL_liq2_own",
+    "stores/HER_liq_own", "stores/DK_liq_own",
+]
+
+[[icons.items]]
+icon = "map_store_mechanic"
+items = [
+    "stores/CT_rim_own", "stores/SU_rim_own", "stores/TY_semi_own", "stores/AR_rim_own",
+    "stores/DK_rim_own", "stores/DK_rim2_own",
+]
+
+[[icons.items]]
+icon = "map_store_music"
+items = [
+    "stores/BAR_music_own", "stores/UN_music_own", "stores/SX_music_own", "stores/AP_music_own",
+]
+
+[[icons.items]]
+icon = "map_store_surgeon"
+items = ["stores/SX_plas_own", "stores/HER_plas_own", "stores/DT_plas_own"]
+
+[[icons.items]]
+icon = "map_store_tattoo"
+items = [
+    "stores/AP_tat_own", "stores/RL_tattoo_own", "stores/DK_tat_own", "stores/DT_tat_own",
+]
+
+[[icons.items]]
+icon = "map_store_jewelry"
+items = [
+    "stores/BAR_ice_own", "stores/SU_ice_own", "stores/PJ_bling_own", "stores/HER_ice_own",
+    "stores/AIR_ice_own",
+]
+
+[[icons.items]]
+icon = "map_store_cardealer_high"
+items = ["stores/AR_car_own", "stores/SU_car_own", "stores/MU_car_own"]
+
+[[icons.items]]
+icon = "map_store_clothing_mid"
+items = [
+    "stores/BAR_slop_own", "stores/SU_rag_own", "stores/SX_rag_own", "stores/RL_rag_own",
+    "stores/MAR_branded_own", "stores/DT_branded_own", "stores/MA_lace_own", "stores/MA_nobody_own",
+    "stores/MA_pretend_own", "stores/HER_imp_own", "stores/BAR_slop2_own", "stores/AR_rag_own",
+    "stores/AIR_brand_own", "stores/RL_Slop_own",
+]
+
 # The character that stands for each category on a marker that is large enough.
 [symbols]
 cds = "💿"
@@ -273,8 +349,11 @@ hitman = "🎯"
 chop_shops = "🔧"
 races = "🏁"
 cribs = "🏠"
+stores = "🛒"
 territories = "🚩"
 explored_hoods = "👣"
 diversion_levels = "⭐"
+tricks = "🌟"
+trophies = "🏆"
 race_golds = "🏅"
 optional_activities = "🎲"

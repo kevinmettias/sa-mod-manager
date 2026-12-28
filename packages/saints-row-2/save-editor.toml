@@ -14,8 +14,8 @@
 # of Gentlemen of the Row have other homies at the same place. So each
 # record is called by the hash it holds, and by its number when that is not known.
 #
-# Cribs that are owned, hoods, tags, races and the like are on the checklist. The stores
-# owned are left out: there are 98, and the preset "All stores owned" sets them.
+# Cribs and stores that are owned, hoods, tags, races and the like are on the checklist. The
+# preset "All stores owned" sets the eight stores as well that the player cannot buy.
 
 # The order of cribs.xtbl.
 [[names]]

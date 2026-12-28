@@ -1,4 +1,5 @@
-# What the cribs cost, from cribs.xtbl. The other cribs come with a mission.
+# What the cribs and the stores cost, from cribs.xtbl and shop_names.xtbl. The other cribs
+# come with a mission.
 
 sign = "$"
 
@@ -51,3 +52,47 @@ only_if = { array = "cribs.records", where = { field = "name_hash", equals = 0xA
 items = ["cribs/AI_Hangar"]
 costs = 70000
 only_if = { array = "cribs.records", where = { field = "name_hash", equals = 0xA180728A }, field = "name_hash", equals = 0xA180728A }
+
+[[price]]
+items = [
+    "stores/AP_liq_own", "stores/BAR_slop_own", "stores/TY_liq_own", "stores/RL_liq_own",
+    "stores/RL_liq2_own", "stores/HER_liq_own", "stores/DK_liq_own", "stores/BAR_slop2_own",
+    "stores/RL_Slop_own",
+]
+costs = 2500
+
+[[price]]
+items = [
+    "stores/AP_fb_own", "stores/AP_gun_own", "stores/AP_tat_own", "stores/AR_car_own",
+    "stores/BAR_bar_own", "stores/BAR_fb_own", "stores/BAR_music_own", "stores/CT_rim_own",
+    "stores/UN_music_own", "stores/SU_rag_own", "stores/SU_rim_own", "stores/SX_gas_own",
+    "stores/SX_gas2_own", "stores/SX_rag_own", "stores/SX_plas_own", "stores/SU_bike_own",
+    "stores/SU_boat_own", "stores/SU_car_own", "stores/SU_fb_own", "stores/PJ_bling_own",
+    "stores/RL_rag_own", "stores/RL_tattoo_own", "stores/MAR_gas_own", "stores/MAR_boat_own",
+    "stores/MAR_phuc_own", "stores/MU_car_own", "stores/MU_fb_own", "stores/HER_plas_own",
+    "stores/DK_gun_own", "stores/DK_tat_own", "stores/DT_gun_own", "stores/DT_tat_own",
+    "stores/tMA_phuc_own", "stores/MA_apollo_own", "stores/tAIR_hard_own", "stores/MA_nobody_own",
+    "stores/MA_gun_own", "stores/MA_freckle_own", "stores/MA_gyros_own", "stores/SU_gyros_own",
+    "stores/TY_semi_own", "stores/MAR_hard_own", "stores/UN_hard_own", "stores/AR_rim_own",
+    "stores/DK_apollo_own", "stores/CV_gift_own", "stores/CT_phuc_own", "stores/AP_gas_own",
+    "stores/UN_gift_own", "stores/UN_gas_own", "stores/SX_music_own", "stores/HER_bar_own",
+    "stores/SU_bar_own", "stores/AP_music_own", "stores/DK_rim_own", "stores/DK_rim2_own",
+    "stores/SU_gun_own", "stores/TY_gas_own", "stores/AIR_bar_own", "stores/AR_rag_own",
+    "stores/DT_plas_own", "stores/MU_gift_own", "stores/MU_hard_own", "stores/AR_bike_own",
+    "stores/AP_apollo_own", "stores/DT_apollo_own", "stores/MU_bike_own",
+]
+costs = 5000
+
+[[price]]
+items = [
+    "stores/MU_brass_own", "stores/MAR_branded_own", "stores/DT_branded_own", "stores/MA_brass_own",
+    "stores/BAR_brass_own", "stores/AIR_brand_own", "stores/DT_brass_own",
+]
+costs = 8000
+
+[[price]]
+items = [
+    "stores/BAR_ice_own", "stores/SU_ice_own", "stores/HER_ice_own", "stores/MA_lace_own",
+    "stores/MA_pretend_own", "stores/HER_imp_own", "stores/AIR_ice_own",
+]
+costs = 10000

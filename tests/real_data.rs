@@ -471,14 +471,14 @@ fn saints_row_2_checklists_agree_with_the_games_own_figures()
         save.assert_checksum();
         save.assert_game_percent(save.number("progress.percent_complete"), 0.0);
         save.assert_gains_add_up(1.0);
-        for (category, total) in [("cds", 50), ("tags", 50), ("missions", 44), ("strongholds", 14)]
+        for (category, total) in [("cds", 50), ("tags", 50), ("missions", 44), ("strongholds", 14), ("stores", 90)]
         {
             assert_eq!(save.count(category, "total"), total, "{category}");
             assert_eq!(save.count(category, "unknown"), 0, "{category}");
         }
         // What Gentlemen of the Row adds has a place while the mod is deployed.
         // Seven diversions of four levels each and an activity belong to no place.
-        save.assert_map(2048, 720, 29);
+        save.assert_map(2048, 810, 29);
     });
 }
 

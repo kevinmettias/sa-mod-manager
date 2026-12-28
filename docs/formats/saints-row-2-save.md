@@ -258,6 +258,15 @@ records are read only.
   and counts the chains again (`0x694CFA`, `0x9F60C0`); "stores owned"
   (statistic 32) is counted too. *Verified:* 8 to 49 bits over the saves, each new
   one in a hood already taken.
+- **Which can be bought.** A store is for sale once its hood is the Saints', by the
+  border around the sign at its door (`Ownership_Trigger`). Eight of the 98 are in
+  Harrowgate, Mission Beach and Stilwater Nuclear, which no mission hands over, so
+  they never are. *Verified* for the three saves of the owner: all 26 owned bits are
+  of stores in a hood the Saints hold. *Documented:* the wiki counts 90 stores and
+  says the same of the Saints Row district. The checklist lists those 90.
+- **The five of Gentlemen of the Row** (bits 98 to 102) are not on the checklist. In a
+  save of the stock game the bits are 0 as well, so it could not say whether a store is
+  not bought or not there.
 - **Weapons in the crib.** The bit is set when a weapon is bought, picked up or won
   (`0x7B2410`, `0x932D72`, `0x6BC049`), and the crib's list is every weapon that has
   it (`0x7B1C49`). GOTR puts other weapons at positions 16, 34, 56, 57, 59, 61 and 63.
@@ -557,6 +566,44 @@ safes, demolition derby options and seen FUZZ crimes, but no level of these.
 
 The totals are the `Level` entries of the diversion's own table (`ambulance.xtbl`
 and so on). The owner's profile holds 10 for ambulance and 5 for taxi.
+
+**The best rating of each trick** is an i32 from 0 to 9: one to three stars of bronze,
+then of silver, then of gold. *Verified* for the offsets, which follow from the list
+above, and for 9 as three gold stars, which is what `achievements.xtbl` asks for in
+"Surf's Up". *Inferred:* that 1 to 3 are bronze and 4 to 6 silver.
+
+| Id | File offset | Trick | Id | File offset | Trick |
+|---|---|---|---|---|---|
+| 161 | 0x27C | driveby | 219 | 0x36E | big air |
+| 172 | 0x286 | barnstorming | 227 | 0x396 | burnout |
+| 180 | 0x2AE | base jumping | 230 | 0x3A5 | two wheels |
+| 187 | 0x2D1 | taunting | 233 | 0x3B4 | stoppie |
+| 200 | 0x30F | gang kill | 236 | 0x3C3 | wheelie |
+| 202 | 0x319 | multi kill | 239 | 0x3D2 | wrong way |
+| 204 | 0x323 | one-hit kill | 242 | 0x3E1 | near miss |
+| 206 | 0x32D | melee kill | 245 | 0x3F4 | drifting |
+| 208 | 0x337 | throwing | 248 | 0x403 | driver bailout |
+| 211 | 0x346 | head shot | 251 | 0x412 | hydraulics |
+| 213 | 0x350 | nut shot | 254 | 0x421 | windshield cannon |
+| 215 | 0x35A | slice 'n dice | 257 | 0x430 | vehicle surfing |
+| 217 | 0x364 | gang car | 261 | 0x444 | roadkill |
+
+**What the console trophies count.** The PC game has no trophies, but the statistics are
+kept, and `achievements.xtbl` in `common.vpp_pc` names the statistic and the number of
+each. These are the ones that no other part of the checklist covers:
+
+| Id | File offset | Type | Statistic | Trophy | Takes |
+|---|---|---|---|---|---|
+| 0 | 0x5 | f32, s | time played | Still Addicted to tha Row | 180,000 |
+| 185 | 0x2C7 | i32 | mugging - people mugged | Stilwater Welcoming Committee | 50 |
+| 209 | 0x33C | f32, m | throwing - longest distance | Going the Distance | 30 |
+| 280 | 0x485 | f32 | gambling - total money gambled | I'm Not Addicted | 500,000 |
+| 281 | 0x48A | i32 | nut shot - total nut shots | Aww Nuts! | 100 |
+| 282 | 0x48F | i32 | taunting - total gang members taunted | Trash Talker | 50 |
+| 283 | 0x494 | i32 | human shield - total shields taken | Love Thy Neighbor | 50 |
+
+"Soprano" (sing along to the radio) and "Romero's Hero" (the zombie game) have no
+statistic in that table, so no file shows whether they are done.
 
 ## What opens when
 

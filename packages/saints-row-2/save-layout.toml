@@ -1302,3 +1302,293 @@ category = "progress"
 description = "Ho-ing levels completed, of 10."
 confidence = "verified"
 source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.drive_by"
+at = 0x27C
+type = "i32"
+category = "progress"
+description = "Drive-by: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.barnstorming"
+at = 0x286
+type = "i32"
+category = "progress"
+description = "Barnstorming: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.base_jumping"
+at = 0x2AE
+type = "i32"
+category = "progress"
+description = "Base jumping: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.taunting"
+at = 0x2D1
+type = "i32"
+category = "progress"
+description = "Taunting: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.gang_kill"
+at = 0x30F
+type = "i32"
+category = "progress"
+description = "Gang kill: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.multi_kill"
+at = 0x319
+type = "i32"
+category = "progress"
+description = "Multi kill: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.one_hit_kill"
+at = 0x323
+type = "i32"
+category = "progress"
+description = "One-hit kill: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.melee_kill"
+at = 0x32D
+type = "i32"
+category = "progress"
+description = "Melee kill: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.throwing"
+at = 0x337
+type = "i32"
+category = "progress"
+description = "Throwing: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.head_shot"
+at = 0x346
+type = "i32"
+category = "progress"
+description = "Head shot: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.nut_shot"
+at = 0x350
+type = "i32"
+category = "progress"
+description = "Nut shot: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.slice_n_dice"
+at = 0x35A
+type = "i32"
+category = "progress"
+description = "Slice 'n dice: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.gang_car"
+at = 0x364
+type = "i32"
+category = "progress"
+description = "Gang car: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.big_air"
+at = 0x36E
+type = "i32"
+category = "progress"
+description = "Big air: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.burnout"
+at = 0x396
+type = "i32"
+category = "progress"
+description = "Burnout: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.two_wheels"
+at = 0x3A5
+type = "i32"
+category = "progress"
+description = "Two wheels: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.stoppie"
+at = 0x3B4
+type = "i32"
+category = "progress"
+description = "Stoppie: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.wheelie"
+at = 0x3C3
+type = "i32"
+category = "progress"
+description = "Wheelie: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.wrong_way"
+at = 0x3D2
+type = "i32"
+category = "progress"
+description = "Wrong way: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.near_miss"
+at = 0x3E1
+type = "i32"
+category = "progress"
+description = "Near miss: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.drifting"
+at = 0x3F4
+type = "i32"
+category = "progress"
+description = "Drifting: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.driver_bailout"
+at = 0x403
+type = "i32"
+category = "progress"
+description = "Driver bailout: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.hydraulics"
+at = 0x412
+type = "i32"
+category = "progress"
+description = "Hydraulics: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.windshield_cannon"
+at = 0x421
+type = "i32"
+category = "progress"
+description = "Windshield cannon: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.vehicle_surfing"
+at = 0x430
+type = "i32"
+category = "progress"
+description = "Vehicle surfing: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "tricks.roadkill"
+at = 0x444
+type = "i32"
+category = "progress"
+description = "Roadkill: best rating, of 9."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.people_mugged"
+at = 0x2C7
+type = "i32"
+category = "statistics"
+description = "Mugging: people mugged."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.money_gambled"
+at = 0x485
+type = "f32"
+unit = "USD"
+category = "statistics"
+description = "Gambling: all the money staked."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.nut_shots"
+at = 0x48A
+type = "i32"
+category = "statistics"
+description = "Nut shots of all playthroughs."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.gang_members_taunted"
+at = 0x48F
+type = "i32"
+category = "statistics"
+description = "Taunting: gang members taunted."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.longest_throw"
+at = 0x33C
+type = "f32"
+unit = "m"
+category = "statistics"
+description = "Throwing: the longest distance."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.human_shields"
+at = 0x494
+type = "i32"
+category = "statistics"
+description = "Human shields taken."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"

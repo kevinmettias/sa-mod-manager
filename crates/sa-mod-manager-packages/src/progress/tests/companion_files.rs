@@ -1,6 +1,7 @@
 //! Categories read from a file beside the save.
 
 use super::searched_elements::searched_save;
+use crate::progress::steps::ItemSteps;
 use super::*;
 
 const COMPANION_LAYOUT: &str = r#"
@@ -22,7 +23,7 @@ name = "Levels"
 companion = "side.dat"
 item = [
     { id = "one", name = "One", state = { field = "levels", at_least = 1 } },
-    { id = "two", name = "Two", state = { field = "levels", at_least = 2 } },
+    { id = "two", name = "Two", state = { field = "levels", at_least = 2 }, amount = { called = "levels" } },
 ]
 
 [[category]]
@@ -55,12 +56,15 @@ fn progress_reads_a_category_from_a_file_beside_the_save()
     });
     assert_eq!(category_named(&report, "levels").item_states, vec![Some(true), Some(false)]);
     assert_eq!(category_named(&report, "own").item_states, vec![Some(true)]);
+    let told = report.steps.get("levels/two").and_then(ItemSteps::in_words);
+    assert_eq!(told.as_deref(), Some("1 of 2 levels"), "how far it is comes from the same file");
 
     let unread = |beside: &companions::ReadBeside<'_>, reason: &str| {
         let report = companion_report(beside);
         let levels = category_named(&report, "levels");
         assert_eq!((levels.done, levels.missing, levels.unknown), (0, 0, 2));
         assert_eq!(levels.unknown_reason.as_deref(), Some(reason));
+        assert_eq!(report.steps.get("levels/two").map(ItemSteps::number), None);
         assert_eq!(category_named(&report, "own").done, 1, "the save itself is still read");
     };
     unread(&|_| return Ok(None), "there is no `side.dat` beside this save");

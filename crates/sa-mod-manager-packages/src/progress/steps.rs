@@ -4,7 +4,7 @@
 use crate::prelude::*;
 use super::prices::amount;
 use super::save_fields::SaveFields;
-use super::schema::ProgressLayout;
+use super::schema::{ProgressCategory, ProgressLayout};
 use super::story::item_key;
 use crate::save_layout::AnnotatedLayout;
 
@@ -368,18 +368,28 @@ fn nth(number: usize) -> String
 
 impl ProgressLayout
 {
-    /// How far every item with steps or an amount is, by its key.
+    /// How far every item with steps or an amount is, by its key. A category that reads
+    /// a file beside the save has none here.
     #[must_use]
     pub fn item_steps(&self, annotated: &AnnotatedLayout) -> BTreeMap<String, ItemSteps>
     {
-        return self.steps_in(&SaveFields::new(annotated, &BTreeSet::new()));
+        let fields = SaveFields::new(annotated, &BTreeSet::new());
+        return self.steps_in(|category| return category.companion.is_none().then_some(&fields));
     }
 
-    pub(super) fn steps_in(&self, fields: &SaveFields<'_>) -> BTreeMap<String, ItemSteps>
+    /// The same with `fields_of` for the file each category is read from, if it could be.
+    pub(super) fn steps_in<'fields, 'save: 'fields>(
+        &self,
+        fields_of: impl Fn(&ProgressCategory) -> Option<&'fields SaveFields<'save>>,
+    ) -> BTreeMap<String, ItemSteps>
     {
         let mut found = BTreeMap::new();
         for category in &self.categories
         {
+            let Some(fields) = fields_of(category) else
+            {
+                continue;
+            };
             for (index, steps) in &category.steps
             {
                 if let (Some(item), Some(steps)) = (category.items.get(*index), steps.read(fields))

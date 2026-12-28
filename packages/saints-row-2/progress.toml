@@ -708,6 +708,107 @@ item = [
     { id = "Ultor_Phillips", name = "Phillips Building", state = { array = "cribs.records", where = { field = "name_hash", equals = 0xF6470B52 }, field = "locked", equals = 0 }, optional = true },
 ]
 
+# The stores the player can buy, in the order of shops_sr2_city.xtbl, each called by its
+# chain and the hood it is in. That table has eight more, in Harrowgate, Mission Beach and
+# Stilwater Nuclear: no mission hands those hoods to the Saints, so nobody can buy there.
+[[category]]
+id = "stores"
+name = "Stores owned"
+mark = { done = 1, undone = 0 }
+early = { level = "note" }
+item = [
+    { id = "AP_liq_own", name = "Brown Baggers (Sommerset)", state = { field = "stores.owned[0].ap_liquor", equals = 1 } },
+    { id = "AP_fb_own", name = "Freckle Bitch's (Sommerset)", state = { field = "stores.owned[0].ap_freckle_bitchs", equals = 1 } },
+    { id = "AP_gun_own", name = "Friendly Fire (Sommerset)", state = { field = "stores.owned[0].ap_gun", equals = 1 } },
+    { id = "AP_tat_own", name = "Rusty's Needle (Little Shanghai)", state = { field = "stores.owned[0].ap_tattoo", equals = 1 } },
+    { id = "AR_car_own", name = "Foreign Power (Ultor Dome)", state = { field = "stores.owned[0].ar_car_dealer", equals = 1 } },
+    { id = "BAR_bar_own", name = "Night club (Encanto)", state = { field = "stores.owned[0].bar_bar", equals = 1 } },
+    { id = "BAR_fb_own", name = "Freckle Bitch's (Cecil Park)", state = { field = "stores.owned[0].bar_freckle_bitch", equals = 1 } },
+    { id = "BAR_music_own", name = "Scratch That (Southern Cross)", state = { field = "stores.owned[0].bar_music", equals = 1 } },
+    { id = "BAR_ice_own", name = "On Thin Ice (Imperial Square)", state = { field = "stores.owned[0].bar_on_thin_ice", equals = 1 } },
+    { id = "BAR_slop_own", name = "Sloppy Seconds (Encanto)", state = { field = "stores.owned[0].bar_sloppy_seconds", equals = 1 } },
+    { id = "CT_rim_own", name = "Rim Jobs (Little Shanghai)", state = { field = "stores.owned[0].ct_rim", equals = 1 } },
+    { id = "UN_music_own", name = "Scratch That (Frat Row)", state = { field = "stores.owned[0].un_music", equals = 1 } },
+    { id = "TY_liq_own", name = "Brown Baggers (Copperton)", state = { field = "stores.owned[0].ty_liquor", equals = 1 } },
+    { id = "SU_ice_own", name = "On Thin Ice (Tidal Spring)", state = { field = "stores.owned[0].su_on_thin_ice", equals = 1 } },
+    { id = "SU_rag_own", name = "On the Rag (Misty Lane)", state = { field = "stores.owned[0].su_on_the_rag", equals = 1 } },
+    { id = "SU_rim_own", name = "Rim Jobs (Misty Lane)", state = { field = "stores.owned[0].su_rim_jobs", equals = 1 } },
+    { id = "SX_gas_own", name = "Gas station (Quinbecca)", state = { field = "stores.owned[0].sx_gas_1", equals = 1 } },
+    { id = "SX_gas2_own", name = "Gas station (New Hennequet)", state = { field = "stores.owned[0].sx_gas_2", equals = 1 } },
+    { id = "SX_rag_own", name = "On the Rag (Quinbecca)", state = { field = "stores.owned[0].sx_on_the_rag", equals = 1 } },
+    { id = "SX_plas_own", name = "Image as Designed (Quinbecca)", state = { field = "stores.owned[0].sx_plastic_surgeon", equals = 1 } },
+    { id = "SU_bike_own", name = "Cycles (Misty Lane)", state = { field = "stores.owned[0].su_bike_dealer", equals = 1 } },
+    { id = "SU_boat_own", name = "Ship It (Misty Lane)", state = { field = "stores.owned[0].su_boat_dealer", equals = 1 } },
+    { id = "SU_car_own", name = "Foreign Power (Misty Lane)", state = { field = "stores.owned[0].su_car_dealer", equals = 1 } },
+    { id = "SU_fb_own", name = "Freckle Bitch's (Misty Lane)", state = { field = "stores.owned[0].su_freckle_bitchs", equals = 1 } },
+    { id = "MU_brass_own", name = "Brass Knuckles (Amberbrook)", state = { field = "stores.owned[0].mu_brass", equals = 1 } },
+    { id = "PJ_bling_own", name = "Bling Bling (Shivington)", state = { field = "stores.owned[0].pj_bling", equals = 1 } },
+    { id = "RL_liq_own", name = "Brown Baggers (Rebadeaux)", state = { field = "stores.owned[0].rl_liquor", equals = 1 } },
+    { id = "RL_liq2_own", name = "Brown Baggers (Shivington)", state = { field = "stores.owned[0].rl_liquor_2", equals = 1 } },
+    { id = "RL_rag_own", name = "On the Rag (Prawn Court)", state = { field = "stores.owned[0].rl_on_the_rag", equals = 1 } },
+    { id = "RL_tattoo_own", name = "Rusty's Needle (Bavogian Plaza)", state = { field = "stores.owned[0].rl_tattoo", equals = 1 } },
+    { id = "MAR_branded_own", name = "Branded (Stilwater Boardwalk)", state = { field = "stores.owned[0].mar_branded", equals = 1 } },
+    { id = "MAR_gas_own", name = "Gas station (Centennial Beach)", state = { field = "stores.owned[0].mar_gas_station", equals = 1 } },
+    { id = "MAR_boat_own", name = "Ship It (Stilwater Boardwalk)", state = { field = "stores.owned[0].mar_jetski_dealer", equals = 1 } },
+    { id = "MAR_phuc_own", name = "Phuc Mi Phuc Yue (Centennial Beach)", state = { field = "stores.owned[0].mar_phuc", equals = 1 } },
+    { id = "MU_car_own", name = "Foreign Power (Humbolt Park)", state = { field = "stores.owned[0].mu_car_dealer", equals = 1 } },
+    { id = "MU_fb_own", name = "Freckle Bitch's (Amberbrook)", state = { field = "stores.owned[0].mu_freckle_bitchs", equals = 1 } },
+    { id = "HER_liq_own", name = "Brown Baggers (Tidal Spring)", state = { field = "stores.owned[0].her_liquor", equals = 1 } },
+    { id = "HER_ice_own", name = "On Thin Ice (Nob Hill)", state = { field = "stores.owned[0].her_on_thin_ice", equals = 1 } },
+    { id = "HER_plas_own", name = "Image as Designed (Tidal Spring)", state = { field = "stores.owned[0].her_plastic_surgeon", equals = 1 } },
+    { id = "DK_gun_own", name = "Friendly Fire (Poseidon Alley)", state = { field = "stores.owned[0].dk_gun", equals = 1 } },
+    { id = "DK_liq_own", name = "Brown Baggers (Poseidon Alley)", state = { field = "stores.owned[0].dk_liquor", equals = 1 } },
+    { id = "DK_tat_own", name = "Rusty's Needle (Stoughton)", state = { field = "stores.owned[0].dk_tattoo", equals = 1 } },
+    { id = "DT_branded_own", name = "Branded (Filmore)", state = { field = "stores.owned[0].dt_branded", equals = 1 } },
+    { id = "DT_gun_own", name = "Friendly Fire (Adept Way)", state = { field = "stores.owned[0].dt_gun", equals = 1 } },
+    { id = "DT_tat_own", name = "Rusty's Needle (Filmore)", state = { field = "stores.owned[0].dt_tattoo", equals = 1 } },
+    { id = "tMA_phuc_own", name = "Phuc Mi Phuc Yue (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_phuc", equals = 1 } },
+    { id = "MA_apollo_own", name = "Apollo's (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_apollo", equals = 1 } },
+    { id = "tAIR_hard_own", name = "Charred Hard Burgers (Wardill Airport)", state = { field = "stores.owned[0].air_charred_hard", equals = 1 } },
+    { id = "MA_lace_own", name = "Leather & Lace (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_lace", equals = 1 } },
+    { id = "MA_brass_own", name = "Brass Knuckles (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_brass", equals = 1 } },
+    { id = "MA_nobody_own", name = "Nobody Loves Me (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_nobody", equals = 1 } },
+    { id = "MA_gun_own", name = "Friendly Fire (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_gun", equals = 1 } },
+    { id = "MA_pretend_own", name = "Let's Pretend (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_pretend", equals = 1 } },
+    { id = "MA_freckle_own", name = "Freckle Bitch's (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_freckle", equals = 1 } },
+    { id = "MA_gyros_own", name = "Company of Gyros (Rounds Square Shopping Center)", state = { field = "stores.owned[0].ma_gyro", equals = 1 } },
+    { id = "HER_imp_own", name = "Impressions (Nob Hill)", state = { field = "stores.owned[0].her_impressions", equals = 1 } },
+    { id = "SU_gyros_own", name = "Company of Gyros (Tidal Spring)", state = { field = "stores.owned[0].su_gyro", equals = 1 } },
+    { id = "TY_semi_own", name = "Semi Broken (Copperton)", state = { field = "stores.owned[0].ty_semi_broken", equals = 1 } },
+    { id = "MAR_hard_own", name = "Charred Hard Burgers (Stilwater Boardwalk)", state = { field = "stores.owned[0].mar_charred_hard", equals = 1 } },
+    { id = "UN_hard_own", name = "Charred Hard Burgers (Stilwater University)", state = { field = "stores.owned[0].un_charred_hard", equals = 1 } },
+    { id = "AR_rim_own", name = "Rim Jobs (Ultor Dome)", state = { field = "stores.owned[0].ar_rim_jobs", equals = 1 } },
+    { id = "DK_apollo_own", name = "Apollo's (Fox Drive)", state = { field = "stores.owned[0].dk_apollo", equals = 1 } },
+    { id = "CV_gift_own", name = "Spelunker's (Black Bottom)", state = { field = "stores.owned[0].cv_gift", equals = 1 } },
+    { id = "CT_phuc_own", name = "Phuc Mi Phuc Yue (Little Shanghai)", state = { field = "stores.owned[0].ct_phuc", equals = 1 } },
+    { id = "BAR_slop2_own", name = "Sloppy Seconds (Cecil Park)", state = { field = "stores.owned[0].bar_sloppy_seconds_south", equals = 1 } },
+    { id = "BAR_brass_own", name = "Brass Knuckles (Ezpata)", state = { field = "stores.owned[0].ty_gun", equals = 1 } },
+    { id = "AP_gas_own", name = "Gas station (Sommerset)", state = { field = "stores.owned[0].ap_gas", equals = 1 } },
+    { id = "UN_gift_own", name = "Stilwater U. Gift Shoppe (Stilwater University)", state = { field = "stores.owned[0].un_gift", equals = 1 } },
+    { id = "UN_gas_own", name = "Gas station (Frat Row)", state = { field = "stores.owned[0].un_gas", equals = 1 } },
+    { id = "SX_music_own", name = "Scratch That (Quinbecca)", state = { field = "stores.owned[0].sx_music", equals = 1 } },
+    { id = "HER_bar_own", name = "Night club (Nob Hill)", state = { field = "stores.owned[0].her_bar", equals = 1 } },
+    { id = "SU_bar_own", name = "Night club (Misty Lane)", state = { field = "stores.owned[0].su_bar", equals = 1 } },
+    { id = "AP_music_own", name = "Scratch That (Sommerset)", state = { field = "stores.owned[0].ap_music", equals = 1 } },
+    { id = "DK_rim_own", name = "Rim Jobs (Southern Cross)", state = { field = "stores.owned[0].dk_rim_jobs", equals = 1 } },
+    { id = "DK_rim2_own", name = "Rim Jobs (Black Bottom)", state = { field = "stores.owned[0].dk_rim_jobs_east", equals = 1 } },
+    { id = "SU_gun_own", name = "Friendly Fire (Misty Lane)", state = { field = "stores.owned[0].su_gun", equals = 1 } },
+    { id = "TY_gas_own", name = "Gas station (Copperton)", state = { field = "stores.owned[0].ty_gas", equals = 1 } },
+    { id = "AIR_ice_own", name = "On Thin Ice (Huntersfield)", state = { field = "stores.owned[0].air_on_thin_ice", equals = 1 } },
+    { id = "AIR_bar_own", name = "Night club (Huntersfield)", state = { field = "stores.owned[0].air_bar", equals = 1 } },
+    { id = "AR_rag_own", name = "On the Rag (Sunsinger)", state = { field = "stores.owned[0].ar_on_the_rag", equals = 1 } },
+    { id = "DT_plas_own", name = "Image as Designed (Union Square)", state = { field = "stores.owned[0].dt_plastic_surgeon", equals = 1 } },
+    { id = "AIR_brand_own", name = "Branded (Wardill Airport)", state = { field = "stores.owned[0].air_branded", equals = 1 } },
+    { id = "DT_brass_own", name = "Brass Knuckles (Filmore)", state = { field = "stores.owned[0].dt_brass", equals = 1 } },
+    { id = "MU_gift_own", name = "Buy Jove (Amberbrook)", state = { field = "stores.owned[0].mu_gift_shop", equals = 1 } },
+    { id = "MU_hard_own", name = "Charred Hard Burgers (Humbolt Park)", state = { field = "stores.owned[0].mu_charred_hard", equals = 1 } },
+    { id = "RL_Slop_own", name = "Sloppy Seconds (Sunnyvale Gardens)", state = { field = "stores.owned[0].rl_sloppy_seconds", equals = 1 } },
+    { id = "AR_bike_own", name = "Cycles (Ultor Dome)", state = { field = "stores.owned[0].ar_bike_dealer", equals = 1 } },
+    { id = "AP_apollo_own", name = "Apollo's (Sommerset)", state = { field = "stores.owned[0].ap_apollo", equals = 1 } },
+    { id = "DT_apollo_own", name = "Apollo's (Filmore)", state = { field = "stores.owned[0].dt_apollo", equals = 1 } },
+    { id = "MU_bike_own", name = "Cycles (Amberbrook)", state = { field = "stores.owned[0].mu_bike_dealer", equals = 1 } },
+]
+
 # The 45 hoods that a mission or stronghold hands to the Saints, done while the
 # Saints own them. The seven land hoods no mission lists are left out: whether
 # the Saints ever get them is not proven.
@@ -910,6 +1011,60 @@ item = [
     { id = "ho-ing-8", name = "Ho-ing, level 8", state = { field = "diversions.ho_ing_levels", at_least = 8 } },
     { id = "ho-ing-9", name = "Ho-ing, level 9", state = { field = "diversions.ho_ing_levels", at_least = 9 } },
     { id = "ho-ing-10", name = "Ho-ing, level 10", state = { field = "diversions.ho_ing_levels", at_least = 10 } },
+]
+
+# The best rating of each trick: three bronze stars, three silver and three gold make
+# nine. The trophy Surf's Up asks for the nine of vehicle surfing.
+[[category]]
+id = "tricks"
+name = "Tricks with three gold stars"
+companion = "profile.dat"
+mark = { never = "The game keeps it in profile.dat, one file for all saves, and writes that file anew whenever it saves.", by_hand = "note" }
+item = [
+    { id = "drive-by", name = "Drive-by", state = { field = "tricks.drive_by", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "barnstorming", name = "Barnstorming", state = { field = "tricks.barnstorming", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "base-jumping", name = "Base jumping", state = { field = "tricks.base_jumping", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "taunting", name = "Taunting", state = { field = "tricks.taunting", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "gang-kill", name = "Gang kill", state = { field = "tricks.gang_kill", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "multi-kill", name = "Multi kill", state = { field = "tricks.multi_kill", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "one-hit-kill", name = "One-hit kill", state = { field = "tricks.one_hit_kill", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "melee-kill", name = "Melee kill", state = { field = "tricks.melee_kill", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "throwing", name = "Throwing", state = { field = "tricks.throwing", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "head-shot", name = "Head shot", state = { field = "tricks.head_shot", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "nut-shot", name = "Nut shot", state = { field = "tricks.nut_shot", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "slice-n-dice", name = "Slice 'n dice", state = { field = "tricks.slice_n_dice", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "gang-car", name = "Gang car", state = { field = "tricks.gang_car", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "big-air", name = "Big air", state = { field = "tricks.big_air", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "burnout", name = "Burnout", state = { field = "tricks.burnout", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "two-wheels", name = "Two wheels", state = { field = "tricks.two_wheels", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "stoppie", name = "Stoppie", state = { field = "tricks.stoppie", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "wheelie", name = "Wheelie", state = { field = "tricks.wheelie", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "wrong-way", name = "Wrong way", state = { field = "tricks.wrong_way", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "near-miss", name = "Near miss", state = { field = "tricks.near_miss", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "drifting", name = "Drifting", state = { field = "tricks.drifting", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "driver-bailout", name = "Driver bailout", state = { field = "tricks.driver_bailout", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "hydraulics", name = "Hydraulics", state = { field = "tricks.hydraulics", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "windshield-cannon", name = "Windshield cannon", state = { field = "tricks.windshield_cannon", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "vehicle-surfing", name = "Vehicle surfing", state = { field = "tricks.vehicle_surfing", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+    { id = "roadkill", name = "Roadkill", state = { field = "tricks.roadkill", at_least = 9 }, amount = { called = "stars, bronze to gold" } },
+]
+
+# What trophies of the console editions ask for, where no other category has it. The PC
+# game has no trophies, but it counts these, and its achievements.xtbl still says how
+# many of each it takes.
+[[category]]
+id = "trophies"
+name = "Trophies of the console editions"
+companion = "profile.dat"
+mark = { never = "The game keeps it in profile.dat, one file for all saves, and writes that file anew whenever it saves.", by_hand = "note" }
+item = [
+    { id = "welcoming-committee", name = "Stilwater Welcoming Committee: mug 50 people", state = { field = "statistics.people_mugged", at_least = 50 }, amount = { called = "people mugged" } },
+    { id = "not-addicted", name = "I'm Not Addicted!: gamble $500,000", state = { field = "statistics.money_gambled", at_least = 500000 }, amount = { called = "dollars gambled" } },
+    { id = "nut-shots", name = "Aww Nuts!: 100 nut shots", state = { field = "statistics.nut_shots", at_least = 100 }, amount = { called = "nut shots" } },
+    { id = "trash-talker", name = "Trash Talker: taunt 50 gang members", state = { field = "statistics.gang_members_taunted", at_least = 50 }, amount = { called = "gang members taunted" } },
+    { id = "going-the-distance", name = "Going the Distance: throw someone 30 meters", state = { field = "statistics.longest_throw", at_least = 30 }, amount = { called = "meters" } },
+    { id = "human-shields", name = "Love Thy Neighbor: take 50 human shields", state = { field = "statistics.human_shields", at_least = 50 }, amount = { called = "human shields" } },
+    { id = "still-addicted", name = "Still Addicted to tha Row: play for 50 hours", state = { field = "statistics.time_played", at_least = 180000 }, amount = { called = "seconds" } },
 ]
 
 # The rest is full success and extra content that the game's percentage leaves out.

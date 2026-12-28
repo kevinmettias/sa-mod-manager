@@ -1601,6 +1601,299 @@ place = "Under Mount Claflin: by a lift behind the waterfall on the mountain, or
 items = ["explored_hoods/sr2_ul_mall01"]
 place = "Under the streets, where the stronghold Rounds Square Shopping Center is"
 
+# --- Stores: open for sale once the hood they are in is the Saints' ---
+
+[[available]]
+items = ["stores/SX_gas2_own"]
+after = ["territories/sr2_ro_subexpansion01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/SX_rag_own", "stores/SX_plas_own", "stores/SX_music_own"]
+after = ["territories/sr2_ro_subexpansion02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/SX_gas_own"]
+after = ["territories/sr2_ro_subexpansion02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = [
+    "stores/SU_rag_own", "stores/SU_rim_own", "stores/SU_bike_own", "stores/SU_boat_own",
+    "stores/SU_car_own", "stores/SU_fb_own", "stores/SU_gun_own",
+]
+after = ["territories/sr2_ro_suburbs01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/SU_bar_own"]
+after = ["territories/sr2_ro_suburbs01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/SU_ice_own", "stores/HER_liq_own", "stores/HER_plas_own"]
+after = ["territories/sr2_ro_suburbs02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/SU_gyros_own"]
+after = ["territories/sr2_ro_suburbs02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DT_branded_own", "stores/DT_tat_own"]
+after = ["territories/sr2_ro_downtown01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DT_brass_own", "stores/DT_apollo_own"]
+after = ["territories/sr2_ro_downtown01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/HER_ice_own", "stores/HER_imp_own"]
+after = ["territories/sr2_ro_highend01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/HER_bar_own"]
+after = ["territories/sr2_ro_highend01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MAR_branded_own", "stores/MAR_boat_own"]
+after = ["territories/sr2_ro_hotelmarina01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MAR_hard_own"]
+after = ["territories/sr2_ro_hotelmarina01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MAR_gas_own", "stores/MAR_phuc_own"]
+after = ["territories/sr2_ro_hotelmarina03"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MU_car_own"]
+after = ["territories/sr2_ro_museum01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MU_hard_own"]
+after = ["territories/sr2_ro_museum01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MU_fb_own", "stores/MU_bike_own"]
+after = ["territories/sr2_ro_museum02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MU_brass_own", "stores/MU_gift_own"]
+after = ["territories/sr2_ro_museum02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DT_plas_own"]
+after = ["territories/sr2_ro_downtown02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DT_gun_own"]
+after = ["territories/sr2_ro_downtown03"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/UN_music_own"]
+after = ["territories/sr2_ss_university01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/UN_gas_own"]
+after = ["territories/sr2_ss_university01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/UN_hard_own", "stores/UN_gift_own"]
+after = ["territories/sr2_ss_university02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AR_car_own", "stores/AR_rim_own", "stores/AR_bike_own"]
+after = ["territories/sr2_ss_arena02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AR_rag_own"]
+after = ["territories/sr2_ss_arena03"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = [
+    "stores/AP_liq_own", "stores/AP_fb_own", "stores/AP_gun_own", "stores/AP_music_own",
+]
+after = ["territories/sr2_br_apartments01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AP_gas_own", "stores/AP_apollo_own"]
+after = ["territories/sr2_br_apartments01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/RL_Slop_own"]
+after = ["territories/sr2_ss_projects01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/RL_liq2_own"]
+after = ["territories/sr2_ss_projects02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/PJ_bling_own"]
+after = ["territories/sr2_ss_projects02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AP_tat_own", "stores/CT_rim_own"]
+after = ["territories/sr2_br_chinatown01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/CT_phuc_own"]
+after = ["territories/sr2_br_chinatown01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/BAR_ice_own"]
+after = ["territories/sr2_br_chinatown02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/BAR_fb_own", "stores/BAR_slop2_own"]
+after = ["territories/sr2_br_barrio01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AIR_ice_own"]
+after = ["territories/sr2_br_airport01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AIR_bar_own"]
+after = ["territories/sr2_br_airport01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/AIR_brand_own"]
+after = ["territories/sr2_br_airport02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/tAIR_hard_own"]
+after = ["territories/sr2_br_airport02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/RL_liq_own"]
+after = ["territories/sr2_ro_redlight01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/RL_tattoo_own"]
+after = ["territories/sr2_ss_redlight02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/RL_rag_own"]
+after = ["territories/sr2_ss_redlight03"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/TY_liq_own"]
+after = ["territories/sr2_br_truckyard01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/TY_semi_own", "stores/TY_gas_own"]
+after = ["territories/sr2_br_truckyard01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/BAR_slop_own"]
+after = ["territories/sr2_br_barrio02"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/BAR_bar_own"]
+after = ["territories/sr2_br_barrio02"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/BAR_brass_own"]
+after = ["territories/sr2_br_barrio03"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/BAR_music_own", "stores/DK_rim_own"]
+after = ["territories/sr2_br_barrio04"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DK_rim2_own"]
+after = ["territories/sr2_ss_factory03"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/CV_gift_own"]
+after = ["territories/sr2_ss_factory03"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DK_gun_own", "stores/DK_liq_own"]
+after = ["territories/sr2_br_docks01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DK_tat_own"]
+after = ["territories/sr2_br_docks03"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/DK_apollo_own"]
+after = ["territories/sr2_br_docks04"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = ["stores/MA_gun_own", "stores/MA_freckle_own"]
+after = ["territories/sr2_ul_mall01"]
+reward = "Cash for your crib, and its goods 10% cheaper, or 20% once the whole chain is yours"
+
+[[available]]
+items = [
+    "stores/tMA_phuc_own", "stores/MA_apollo_own", "stores/MA_lace_own", "stores/MA_brass_own",
+    "stores/MA_nobody_own", "stores/MA_pretend_own", "stores/MA_gyros_own",
+]
+after = ["territories/sr2_ul_mall01"]
+reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole chain is yours"
+
+# --- Tricks and trophies. The game keeps these once for all saves, as it does the diversion levels. ---
+
+[[available]]
+items = ["tricks/*"]
+after = ["missions/tss02"]
+place = "Anywhere"
+note = "The stars show when you do it: one to three of bronze, then silver, then gold."
+
+[[available]]
+items = ["trophies/*"]
+after = ["missions/tss02"]
+note = "It counts in every playthrough. The PC game gives no trophy for it."
+
 # --- Respect and style: `skills.toml` says how to raise them ---
 
 [[available]]
