@@ -20,6 +20,11 @@ const YELLOW: Color32 = Color32::from_rgb(238, 203, 66);
 /// How much of the colour lies over the map: little, as at the start of a story
 /// most of the map is closed. The edge says it in full.
 const TINT: f32 = 0.14;
+/// Who has come closer than the whole of a part wants to see its streets. From where it
+/// is so many times as large as the canvas its colour makes room for them, and where it
+/// is so many times, this much is left; a word over the map still says that it is closed.
+const MAKES_ROOM: std::ops::RangeInclusive<f32> = 0.9..=2.2;
+const LEFT_UP_CLOSE: f32 = 0.25;
 const EDGE: f32 = 0.9;
 /// The colour grows stronger towards the edge from so far inside, and from no more
 /// than this share of a small part.
@@ -102,11 +107,18 @@ fn on_screen(placed: Rect, part: Rect) -> Rect
 
 fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Color32)
 {
-    tint_part(painter, part, placed, color.gamma_multiply(TINT));
+    tint_part(painter, part, placed, color.gamma_multiply(TINT * left_of_tint(on_screen(placed, part.bounds), painter.clip_rect())));
     let line = on_canvas(&part.corners, placed);
     let width = GLOW_WIDTH.min(on_screen(placed, part.bounds).size().min_elem() * MOST_OF_PART);
     painter.add(glow(&line, true, width, color.gamma_multiply(GLOW)));
     painter.add(closed_line(&line, Stroke::new(1.5_f32, color.gamma_multiply(EDGE))));
+}
+
+/// How much of its colour a part keeps, by its size on the canvas.
+fn left_of_tint(part: Rect, canvas: Rect) -> f32
+{
+    let times = part.size().min_elem() / canvas.size().min_elem().max(1.0);
+    return egui::remap_clamp(times, MAKES_ROOM, 1.0..=LEFT_UP_CLOSE);
 }
 
 /// How far a word steps aside from marks that would cover it, in quarters of
@@ -258,6 +270,16 @@ mod tests
 {
     use super::*;
     use crate::capabilities::world_map::Opening;
+
+    #[test]
+    fn the_colour_makes_room_for_the_streets_up_close()
+    {
+        let canvas = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 600.0));
+        let left = |times: f32| return left_of_tint(Rect::from_center_size(canvas.center(), vec2(5000.0, 600.0 * times)), canvas);
+        assert!((left(0.8) - 1.0).abs() < 0.001, "all of it fits on the canvas");
+        assert!(left(1.5) < left(1.2) && left(1.2) < 1.0);
+        assert!((left(4.0) - LEFT_UP_CLOSE).abs() < 0.001);
+    }
 
     #[test]
     fn an_area_says_what_it_is_and_until_when()
