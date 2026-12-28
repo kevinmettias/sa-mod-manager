@@ -203,9 +203,9 @@ pub(super) fn counted_row(ui: &mut egui::Ui, name: &str, count: Option<usize>, i
 }
 
 /// One name with a word on it at the right.
-pub(super) fn noted_row(ui: &mut egui::Ui, name: &str, note: &str) -> egui::Response
+pub(super) fn noted_row(ui: &mut egui::Ui, name: &str, note: &str, is_picked: bool) -> egui::Response
 {
-    return figured_row(ui, name, Some((note.to_string(), false)), false);
+    return figured_row(ui, name, Some((note.to_string(), false)), is_picked);
 }
 
 /// One name with figures at the right, and whether they say that all is done.

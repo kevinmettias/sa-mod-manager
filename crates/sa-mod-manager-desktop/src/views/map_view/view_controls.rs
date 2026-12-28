@@ -212,7 +212,7 @@ fn go_to_player(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
             for (index, player) in players.iter().enumerate()
             {
                 let name = player.name.as_deref().unwrap_or(if player.is_start { "Where the game goes on" } else { "Where you saved" });
-                if noted_row(ui, name, player.area.as_deref().unwrap_or_default()).on_hover_text(player_text(player)).clicked()
+                if noted_row(ui, name, player.area.as_deref().unwrap_or_default(), false).on_hover_text(player_text(player)).clicked()
                 {
                     chosen = Some(MapAction::GoToPlayer(index));
                 }

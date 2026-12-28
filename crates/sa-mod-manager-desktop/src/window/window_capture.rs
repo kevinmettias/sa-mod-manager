@@ -4,7 +4,7 @@
 
 use eframe::egui;
 use super::{
-    AppError, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
+    AppError, CardMenu, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
 use super::{ModDetailsTab, resolve_initial_game_root};
@@ -221,6 +221,15 @@ fn apply_view(
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
         "people" => ui.map_panel.people_wanted = value == "true",
+        "card-menu" =>
+        {
+            ui.map_panel.card_menu_wanted = Some(match value
+            {
+                "hiding" => CardMenu::Hiding,
+                "more" => CardMenu::More,
+                _ => return Err(AppError::Usage(format!("`{value}` is no menu of a card: hiding or more"))),
+            });
+        }
         "names" => ui.map_panel.names_hidden = value != "true",
         "grouped" => ui.map_panel.ungrouped = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",

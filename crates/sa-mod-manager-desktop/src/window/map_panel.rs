@@ -142,6 +142,24 @@ pub(crate) struct ShownMap
     saved_players: Option<Vec<PlayerPlace>>,
 }
 
+/// The menus on the card of a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CardMenu
+{
+    /// How the place is drawn on the map.
+    Hiding,
+    /// What is seldom asked for.
+    More,
+}
+
+impl CardMenu
+{
+    pub(crate) fn id(self) -> egui::Id
+    {
+        return egui::Id::new(("map_card_menu", self == Self::More));
+    }
+}
+
 impl ShownMap
 {
     /// This part of the picture with the land around it, no closer than
@@ -587,6 +605,8 @@ pub(crate) struct MapPanelState
     pub(crate) options_wanted: bool,
     /// Open the menu of those whom the player can go to with the next frame.
     pub(crate) people_wanted: bool,
+    /// Open this menu of the card of the selected place.
+    pub(crate) card_menu_wanted: Option<CardMenu>,
     pub(crate) calibrating: bool,
     /// The user's own pins and notes.
     pub(crate) pins: PinBoard,

@@ -92,3 +92,40 @@ fn a_note_that_is_emptied_keeps_its_field_and_the_keyboard()
     assert_eq!(written.as_deref(), Some("new"));
     assert_eq!(context.memory(|memory| return memory.focused()), Some(field));
 }
+
+#[test]
+fn all_that_can_be_done_with_an_item_fits_in_one_line_of_the_card()
+{
+    let mut map = sample_map();
+    map.model.players = vec![PlayerPlace { name: None, world: [1.0, 1.0], area: None, is_start: false, is_home: false, is_played: true, is_live: false }];
+    let mut marker = map.model.markers.first().expect("a marker").clone();
+    marker.state = MarkerState::Missing;
+    assert!(can_be_gone_to(&map, &marker) && marker.world.is_some());
+    let place = Place::alone(&map, &marker);
+    let card = CardFacts {
+        game_root: Path::new("X:/game"),
+        wanted: None,
+        refused: None,
+        by_hand: None,
+        note: "",
+        edition: 1,
+        hiding: None,
+        is_alone: true,
+        on_route: OnRoute::NoRoute,
+    };
+    let context = egui::Context::default();
+    // The first frame does not know yet how large the letters are.
+    for _ in 0..2
+    {
+        let _ = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, |ui| {
+                let shown = ui.scope(|ui| {
+                    ui.set_width(CARD_WIDTH);
+                    tools(ui, &map, &marker, &place, &card);
+                });
+                let size = shown.response.rect.size();
+                assert!(size.x <= CARD_WIDTH + 0.5 && size.y < 48.0, "{size:?}");
+            });
+        });
+    }
+}

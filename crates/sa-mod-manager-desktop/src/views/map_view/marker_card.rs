@@ -173,7 +173,7 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { game_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route } = *card;
+    let CardFacts { wanted, refused, by_hand, note, edition, is_alone, on_route, .. } = *card;
     let mut action = None;
     let whole = Place::of(map, marker);
     let beside = whole.items.len().saturating_sub(1);
@@ -236,11 +236,10 @@ fn card_rows(
     match (marker.world, &marker.area)
     {
         (Some([x, y]), Some(area)) => row(ui, "District", |ui| {
-            if ui.link(area).on_hover_text("Show its boundary on the map").clicked()
+            if ui.link(area).on_hover_text(format!("Show its boundary on the map. The place is at {x:.0}, {y:.0}")).clicked()
             {
                 action = Some(MapAction::Outline(area.clone()));
             }
-            value(ui, &format!("({x:.0}, {y:.0})"), quiet);
         }),
         (Some([x, y]), None) => row(ui, "Position", |ui| value(ui, &format!("{x:.0}, {y:.0}"), quiet)),
         (None, _) => row(ui, "Position", |ui| value(ui, "The game's files give none.", quiet)),
@@ -251,8 +250,8 @@ fn card_rows(
         let length = distance_in_words(distance(start, end), map.model.layout.routes.is_in_metres);
         let length = length.map(|length| return format!("{length} from there, ")).unwrap_or_default();
         let [x, y] = end;
-        let place = map.model.district_at(end).map(|name| return format!("in {name} ")).unwrap_or_else(|| return "at ".to_string());
-        row(ui, "Ends", |ui| value(ui, &format!("{length}{place}({x:.0}, {y:.0})"), quiet));
+        let place = map.model.district_at(end).map_or_else(|| return format!("at {x:.0}, {y:.0}"), |name| return format!("in {name}"));
+        row(ui, "Ends", |ui| value(ui, &format!("{length}{place}"), quiet));
     }
     for (_, useful) in serving(map, marker)
     {
@@ -264,18 +263,7 @@ fn card_rows(
     }
     // What is told ends here, and what can be done with it begins.
     ui.add_space(6.0);
-    if on_route != OnRoute::Next && can_be_gone_to(map, marker)
-    {
-        let hint = match on_route
-        {
-            OnRoute::Elsewhere => "Go there first, and on with the route from there",
-            _ => "Show the way from where the game goes on",
-        };
-        if labeled_button(ui, Icon::Locate, "Take me there", Weight::Main).on_hover_text(hint).clicked()
-        {
-            action = Some(MapAction::GoThere(MarkerKey::of(marker)));
-        }
-    }
+    action = tools(ui, map, marker, &place, card).or(action.take());
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {
@@ -299,27 +287,6 @@ fn card_rows(
     else if let Some(clicked) = mark_in_save(ui, map, marker, (wanted, refused))
     {
         action = Some(clicked);
-    }
-    ui.horizontal_wrapped(|ui| {
-        if let Some(world) = marker.world.filter(|_| return map.can_place_markers())
-            && labeled_button(ui, Icon::Route, "Start a route here", Weight::Plain)
-                .on_hover_text("From here through every shown marker that is missing")
-                .clicked()
-        {
-            action = Some(MapAction::PlanRoute(Some(world)));
-        }
-        if icon_button(ui, Icon::Edit, "Find it in the save editor").clicked()
-        {
-            action = Some(MapAction::EditSelected);
-        }
-        if icon_button(ui, Icon::Copy, "Copy the command that opens the map on this marker").clicked()
-        {
-            ui.ctx().copy_text(marker_command(game_root, map, marker));
-        }
-    });
-    if marker.world.is_some()
-    {
-        action = hiding_choice(ui, marker, &place, hiding).or(action);
     }
     if let Some(written) = note_field(ui, marker, note, edition)
     {
@@ -384,64 +351,14 @@ fn unfolded(ui: &mut egui::Ui, marker: &MapMarker) -> bool
     return false;
 }
 
-/// How the item is drawn on the map: as it is, faded, or not at all. At a place
-/// with several items all of them can be hidden at once.
-fn hiding_choice(ui: &mut egui::Ui, marker: &MapMarker, place: &Place<'_>, hiding: Option<Hiding>) -> Option<MapAction>
+/// Why the item cannot be marked in the save, if it cannot.
+fn refusal<'r>(map: &'r ShownMap, marker: &MapMarker, refused: Option<&'static str>) -> Option<&'r str>
 {
-    let id = egui::Id::new("map_hide_whole_place");
-    let mut is_whole = place.is_shared() && ui.data(|data| return data.get_temp::<bool>(id)).unwrap_or(false);
-    let mut chosen = hiding;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        ui.label(theme::muted(ui, "On the map"));
-        choice(ui, &mut chosen, None, "Shown", None);
-        choice(ui, &mut chosen, Some(Hiding::Faded), "Faded", None).on_hover_text("It can be seen through, and still be clicked (H)");
-        choice(ui, &mut chosen, Some(Hiding::Invisible), "Invisible", None)
-            .on_hover_text("It is not drawn. The list Hidden brings it back (Shift+H)");
-    });
-    if place.is_shared()
-    {
-        let text = format!("All {} items at this place", place.items.len());
-        if ui.checkbox(&mut is_whole, text).on_hover_text("Hide or show everything here together").changed()
-        {
-            ui.data_mut(|data| data.insert_temp(id, is_whole));
-        }
-    }
-    if chosen == hiding
-    {
-        return None;
-    }
-    let keys = if is_whole { place.items.iter().map(|(_, item)| return MarkerKey::of(item)).collect() } else { vec![MarkerKey::of(marker)] };
-    return Some(MapAction::Hide(keys, chosen));
+    let unmarkable = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()));
+    return unmarkable.map(String::as_str).or(refused);
 }
 
-/// The user's note on the item, or the button that starts one. Returns the
-/// note when it was changed.
-fn note_field(ui: &mut egui::Ui, marker: &MapMarker, note: &str, edition: u32) -> Option<String>
-{
-    let id = egui::Id::new(("map_item_note", edition, &marker.category, &marker.item_id));
-    let is_open = !note.is_empty() || ui.data(|data| return data.get_temp::<bool>(id)).unwrap_or(false);
-    if !is_open
-    {
-        if labeled_button(ui, Icon::Edit, "Add a note", Weight::Plain).clicked()
-        {
-            ui.data_mut(|data| data.insert_temp(id, true));
-            ui.memory_mut(|memory| memory.request_focus(id.with("text")));
-        }
-        return None;
-    }
-    // It stays open while the text in it is replaced.
-    ui.data_mut(|data| data.insert_temp(id, true));
-    let mut written = note.to_string();
-    let field = egui::TextEdit::multiline(&mut written)
-        .id(id.with("text"))
-        .desired_rows(2)
-        .desired_width(f32::INFINITY)
-        .hint_text("Your note");
-    return ui.add(field).changed().then_some(written);
-}
-
-/// The button that marks the item in the save, or why there is none.
+/// The button that marks the item in the save, where that can be done.
 fn mark_in_save(
     ui: &mut egui::Ui,
     map: &ShownMap,
@@ -449,13 +366,8 @@ fn mark_in_save(
     (wanted, refused): (Option<bool>, Option<&'static str>),
 ) -> Option<MapAction>
 {
-    let unmarkable = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()));
-    if let Some(reason) = unmarkable.map(String::as_str).or(refused)
+    if refusal(map, marker, refused).is_some()
     {
-        row(ui, "Save", |ui| {
-            let text = egui::RichText::new("Cannot be marked in it").size(theme::SMALL_SIZE + 0.5).color(colors(ui).muted);
-            ui.label(text).on_hover_text(format!("It cannot be marked in the save: {reason}."));
-        });
         return None;
     }
     if let Some(done) = wanted
@@ -575,6 +487,9 @@ fn quoted(text: &str) -> String
     }
     return format!("\"{text}\"");
 }
+
+mod tools;
+use self::tools::{note_field, tools};
 
 #[cfg(test)]
 mod tests;

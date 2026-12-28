@@ -150,6 +150,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files. It opens with the land as large as the window has room for; "0" goes back to that.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
+  A box before a name marks it in the save, or, where the save does not record it, for yourself: done, not done, and no
+  mark in turn. What cannot be marked has no box; a mission shows the icon of the one who gives it, as on the map.
   Beside an open list stands a map of just what it lists, where the window is wide enough, and it stays in view while you
   scroll. Point at a name and its place gets a ring; point at a place and its name lights up. A click on it opens the map there.
   The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
@@ -177,7 +179,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   how long what is left takes in both orders; on a narrow map the sliders in the bar open it. A place that
   its card would cover moves aside. "Worth" on a card says what the item adds to the game's own percentage, where the
   package knows that, and with how many others. Right-click the map to set a pin of your own or to start a route there; a marker's
-  card also takes a note. The button in the corner of the map folds the list away. Closer than the game's own
+  card also takes a note. Its small buttons start a route there, change the note and fade or hide the place, and the last
+  one has what is seldom asked for: the save editor, the position, and why something cannot be marked in the save. The button in the corner of the map folds the list away. Closer than the game's own
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth. Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
   still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.

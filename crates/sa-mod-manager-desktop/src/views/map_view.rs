@@ -293,6 +293,10 @@ impl ManagerWindow
                 let on_route = OnRoute::of(&self.map_panel, marker);
                 let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route };
                 let ground = WindowsOverMap::of(ui.ctx(), &self.map_panel, &map).ground_of_card(canvas);
+                if let Some(menu) = self.map_panel.card_menu_wanted.take()
+                {
+                    ui.memory_mut(|memory| memory.open_popup(menu.id()));
+                }
                 action = marker_card(ui, ground, &map, marker, &facts).or(action.take());
             }
             action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
