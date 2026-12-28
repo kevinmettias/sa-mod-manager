@@ -224,6 +224,8 @@ fn apply(own: OwnMapFile, path: &Path, layout: &mut WorldMapLayout) -> Result<()
     if let Some((file, area)) = picture
     {
         layout.image = ImageSource::OwnerFile(Some(file));
+        // They would cover it.
+        layout.drawing = None;
         // Calibration pairs name pixels of the package's picture.
         layout.transform.calibration.clear();
         layout.transform.image_y_down = true;

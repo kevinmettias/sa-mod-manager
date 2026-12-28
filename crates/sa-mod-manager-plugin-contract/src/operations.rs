@@ -18,6 +18,14 @@ pub enum CodecOperation
     /// `rgba_ptr` in the module's memory. `rgba_hex` in place of the two is
     /// accepted, and suits small images only.
     MapImage,
+    /// `{"drawing": {"ptr", "len"} | null}`: the game's map as coloured triangles in
+    /// the coordinates of the positions, for a game that draws it from shapes. They
+    /// are `len` bytes at `ptr` in the module's memory, as `MapDrawing::to_bytes`
+    /// writes them: the number of corners, then each corner's x and y and its red,
+    /// green and blue with one byte to fill up, then three corner numbers for each
+    /// triangle, all of four bytes with the lowest first. A later triangle lies over
+    /// an earlier one.
+    MapDrawing,
     /// `names?` -> `{"icons": [{"name", "width", "height", "rgba_ptr",
     /// "rgba_len"}, ...] | null}`: the marks the game puts on its own map, by
     /// the names it gives their textures, in lower case. The pixels are as
@@ -51,10 +59,11 @@ pub enum CodecOperation
 impl CodecOperation
 {
     /// Every operation.
-    pub const ALL: [CodecOperation; 9] = [
+    pub const ALL: [CodecOperation; 10] = [
         CodecOperation::ItemNames,
         CodecOperation::SourceIdentity,
         CodecOperation::MapImage,
+        CodecOperation::MapDrawing,
         CodecOperation::MapIcons,
         CodecOperation::DecryptSave,
         CodecOperation::EncryptSave,
@@ -72,6 +81,7 @@ impl CodecOperation
             CodecOperation::ItemNames => "item_names",
             CodecOperation::SourceIdentity => "source_identity",
             CodecOperation::MapImage => "map_image",
+            CodecOperation::MapDrawing => "map_drawing",
             CodecOperation::MapIcons => "map_icons",
             CodecOperation::DecryptSave => "decrypt_save",
             CodecOperation::EncryptSave => "encrypt_save",

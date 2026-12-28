@@ -9,6 +9,7 @@
 mod sandbox;
 
 use crate::package_store::{CodecSpec, ExternalPluginSpec, LoadedPackage, PackageSet};
+use crate::world_map::drawing::MapDrawing;
 use crate::world_map::icons::Icons;
 use crate::world_map::roads::Road;
 use crate::world_map::{MapImage, MarkerPosition, NamedArea};
@@ -108,6 +109,13 @@ impl CodecSet
         let codec = self.require(codec_id, CodecOperation::MapImage, install_root)?;
         let image = codec.map_image(grid, name).map_err(sandbox::failure)?;
         return Ok(image.map(sandbox::picture));
+    }
+
+    /// The game's map as shapes, in the coordinates of the game.
+    pub fn map_drawing(&self, codec_id: &str, install_root: &Path) -> Result<Option<MapDrawing>, AppError>
+    {
+        let codec = self.require(codec_id, CodecOperation::MapDrawing, install_root)?;
+        return codec.map_drawing().map_err(sandbox::failure);
     }
 
     /// The marks the game puts on its own map: those of `names` that it has, or

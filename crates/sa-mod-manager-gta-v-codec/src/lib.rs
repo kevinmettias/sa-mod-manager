@@ -22,7 +22,7 @@ use self::jooat::{jooat_digest, jooat_update};
 pub use self::progress::TABLE_MARKER;
 pub use self::title::{is_save_name, written_at};
 use self::progress::append_progress_table;
-pub use self::world_map::{MAP_ARCHIVE, MapIcon, MapImage, read_map_icons, read_map_image};
+pub use self::world_map::{DRAWING_ARCHIVE, MAP_ARCHIVE, MapIcon, MapImage, read_map_drawing, read_map_icons, read_map_image};
 
 pub const HEADER_SIZE: usize = 0x108;
 pub const TITLE_END: usize = 0x104;

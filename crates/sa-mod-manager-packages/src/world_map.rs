@@ -8,6 +8,7 @@ mod areas;
 mod at_once;
 mod boundary;
 mod closed;
+pub mod drawing;
 mod explored;
 pub mod icons;
 pub mod measures;

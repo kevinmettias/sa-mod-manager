@@ -9,10 +9,12 @@
 mod map_icons;
 mod pixels;
 mod resource;
+mod vector_tiles;
 
 use std::ops::ControlFlow;
 
 pub use self::map_icons::{MapIcon, read_map_icons};
+pub use self::vector_tiles::{DRAWING_ARCHIVE, read_map_drawing};
 use self::pixels::{RGBA_BYTES, decode_blocks};
 use self::resource::{BLOCK_BYTES, TextureData, read_texture, starts_deflate_stream};
 use crate::CodecError;
@@ -42,6 +44,7 @@ pub struct MapImage
 /// The archive as the caller lets the codec read it.
 pub(crate) struct Archive<'a>
 {
+    name: &'static str,
     size: u64,
     read: &'a mut dyn FnMut(u64, usize) -> Option<Vec<u8>>,
 }
@@ -53,7 +56,7 @@ impl Archive<'_>
     {
         let left = usize::try_from(self.size.saturating_sub(offset)).unwrap_or(usize::MAX);
         return (self.read)(offset, length.min(left)).ok_or_else(|| {
-            return CodecError::usage(format!("could not read `{MAP_ARCHIVE}` at {offset:#x}"));
+            return CodecError::usage(format!("could not read `{}` at {offset:#x}", self.name));
         });
     }
 
@@ -119,6 +122,7 @@ pub fn read_map_image(
 ) -> Result<MapImage, CodecError>
 {
     let mut archive = Archive {
+        name: MAP_ARCHIVE,
         size: archive_size,
         read,
     };

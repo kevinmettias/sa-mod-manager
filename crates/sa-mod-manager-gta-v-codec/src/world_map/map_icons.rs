@@ -43,7 +43,7 @@ pub fn read_map_icons(
     names: Option<&[String]>,
 ) -> Result<Vec<MapIcon>, CodecError>
 {
-    let sheet = Sheet::find(&mut Archive { size: archive_size, read })?;
+    let sheet = Sheet::find(&mut Archive { name: MAP_ARCHIVE, size: archive_size, read })?;
     let icon = |name: String| -> Option<MapIcon>
     {
         let mark = Mark::from_name(&name)?;

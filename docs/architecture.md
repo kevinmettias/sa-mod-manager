@@ -29,6 +29,10 @@ Crates for one format or one game (`sa-mod-manager-gta-sa-save`,
 `sa-mod-manager-volition-codecs`, ...) are compiled into the modules under
 `crates/package-modules`. No layer above depends on them, except in tests.
 
+`sa-mod-manager-map-drawing` holds a map made of coloured triangles and paints any
+part of it at any size. The modules, the sandbox, the packages and the window all
+speak of the same drawing, so it depends on nothing.
+
 Inside the engine:
 
 | Module | What it does |

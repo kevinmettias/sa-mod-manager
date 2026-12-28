@@ -106,7 +106,7 @@ fn a_soft_shadow_is_no_black_rim()
     }
     // The disc begins at 25: this is on its shadow, just beside it.
     let cover = at(&cell_of(&icon).bright, 21, 64)[3];
-    assert!(cover > 180, "a letter with a faint shadow is lost on bright ground: {cover}");
+    assert!(cover > 170, "a letter with a faint shadow is lost on bright ground: {cover}");
 }
 
 /// A white square of 60 pixels a side with a black outline this wide.

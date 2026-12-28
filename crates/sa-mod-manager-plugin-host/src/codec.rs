@@ -1,7 +1,8 @@
 //! Asking a codec about the game's own files, and refusing an answer that is
 //! not what the operation promises.
 
-use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_icons, map_image, module_error};
+use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_drawing, map_icons, map_image, module_error};
+use sa_mod_manager_map_drawing::MapDrawing;
 use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -200,6 +201,17 @@ impl Codec<'_>
         let run = self.ask(CodecOperation::MapImage, Fields { grid, name, ..Fields::default() })?;
         return map_image::decode_response(&run.text, Some(run.memory()))
             .map_err(|reason| return self.invalid(CodecOperation::MapImage, reason));
+    }
+
+    /// The game's map as shapes.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn map_drawing(&self) -> Result<Option<MapDrawing>, PluginError>
+    {
+        let run = self.ask(CodecOperation::MapDrawing, Fields::default())?;
+        return map_drawing::decode_response(&run.text, run.memory()).map_err(|reason| return self.invalid(CodecOperation::MapDrawing, reason));
     }
 
     /// The marks the game puts on its map, by the names of their textures: those

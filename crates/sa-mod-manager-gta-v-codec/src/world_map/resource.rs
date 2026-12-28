@@ -314,7 +314,7 @@ fn blocks_along(pixels: usize) -> Option<usize>
 }
 
 /// The offset held by the 64-bit system pointer at `at`.
-fn system_offset(bytes: &[u8], at: usize) -> Option<usize>
+pub(super) fn system_offset(bytes: &[u8], at: usize) -> Option<usize>
 {
     let pointer = read_u32_le(bytes, at)?;
     if pointer >> 28 != SYSTEM_SEGMENT || read_u32_le(bytes, at.checked_add(4)?)? != 0
@@ -325,7 +325,7 @@ fn system_offset(bytes: &[u8], at: usize) -> Option<usize>
 }
 
 /// The first `limit` bytes of a stream, fewer when it ends or breaks earlier.
-fn inflate_prefix(packed: &[u8], limit: usize) -> Vec<u8>
+pub(super) fn inflate_prefix(packed: &[u8], limit: usize) -> Vec<u8>
 {
     return match decompress_to_vec_with_limit(packed, limit)
     {

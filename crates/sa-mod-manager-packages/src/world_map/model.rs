@@ -12,6 +12,7 @@ use super::areas::{DistrictPlace, Districts};
 use super::at_once::{answer_of, each_of};
 use super::boundary::AreaGround;
 use super::closed::{ClosedArea, Opening, closed_in};
+use super::drawing::{MapDrawing, load_drawing, placed_on};
 use super::explored::{Explored, ExploredSpec, explored_in};
 use super::icons::{Icons, missing_icons, read_icons};
 use super::tally::{Tally, leaves_some_open, tallies};
@@ -249,6 +250,8 @@ pub struct WorldMapModel
     /// Where the player has been, in a game that hides the rest of its map.
     pub explored: Option<Explored>,
     pub image: Option<MapImage>,
+    /// The same map as shapes, in the pixels of the image.
+    pub drawing: Option<MapDrawing>,
     pub image_source_identity: Option<String>,
     /// The game's own marks, by the names of their textures. A marker that has
     /// none is drawn with the symbol of its category.
@@ -532,10 +535,11 @@ pub fn load_world_map_model(
     let ground = Grounded { markers: &markers, landmarks: &landmarks };
     let players = player_places(&world_map.players, &annotated, &progress, &ground);
     let unmarkable = unmarkable_items(&progress, &annotated);
-    let (image, image_source_identity) = picture.transpose().map(Option::unwrap_or_default).unwrap_or_else(|reason| {
+    let LoadedPicture { image, identity: image_source_identity, drawing, note } = picture.transpose().map(Option::unwrap_or_default).unwrap_or_else(|reason| {
         notes.push(format!("No map picture: {}", own_words(&reason)));
-        return (None, None);
+        return LoadedPicture::default();
     });
+    notes.extend(note);
     let size = request.held_picture.or_else(|| return image.as_ref().map(|image| return [image.width, image.height]));
     if let Some(size) = size
     {
@@ -559,6 +563,7 @@ pub fn load_world_map_model(
         territories: None,
         explored: None,
         image,
+        drawing,
         image_source_identity,
         icons: Arc::new(icons),
     };
@@ -632,9 +637,19 @@ fn load_icons(context: &MarkerContext<'_>) -> Result<Icons, AppError>
     return spec.map_or_else(|| return Ok(Icons::new()), |spec| return read_icons(spec, context.codecs, context.install_root));
 }
 
-/// The map picture and the identity of the files it comes from.
-fn load_picture(context: &MarkerContext<'_>)
--> Result<(Option<MapImage>, Option<String>), AppError>
+/// The picture of the map as it was read.
+#[derive(Default)]
+struct LoadedPicture
+{
+    image: Option<MapImage>,
+    /// The identity of the files it comes from.
+    identity: Option<String>,
+    drawing: Option<MapDrawing>,
+    /// Why there are no shapes, where there should be some.
+    note: Option<String>,
+}
+
+fn load_picture(context: &MarkerContext<'_>) -> Result<LoadedPicture, AppError>
 {
     let (codec, grid, name) = match &context.layout.image
     {
@@ -642,7 +657,7 @@ fn load_picture(context: &MarkerContext<'_>)
         ImageSource::OwnerFile(Some(path)) =>
         {
             let (image, identity) = super::own_files::load_own_picture(path)?;
-            return Ok((Some(image), Some(identity)));
+            return Ok(LoadedPicture { image: Some(image), identity: Some(identity), ..LoadedPicture::default() });
         }
         ImageSource::OwnerFile(None) =>
         {
@@ -652,12 +667,24 @@ fn load_picture(context: &MarkerContext<'_>)
         }
     };
     let name = name.as_deref();
-    let Some(image) = context.codecs.map_image(codec, context.install_root, *grid, name)? else
+    let source = context.layout.drawing.as_ref();
+    let (image, shapes) = std::thread::scope(|scope| {
+        let shapes = source.map(|source| return scope.spawn(|| return load_drawing(source, context.codecs, context.install_root)));
+        return (context.codecs.map_image(codec, context.install_root, *grid, name), shapes.map(answer_of));
+    });
+    let Some(image) = image? else
     {
         return Err(AppError::Usage(format!("codec `{codec}` gives none for this install")));
     };
     let identity = context.codecs.source_identity(codec, context.install_root, *grid, name)?;
-    return Ok((Some(image), identity));
+    let size = [image.width, image.height];
+    let drawing = shapes.zip(source).map(|(shapes, source)| return shapes.and_then(|shapes| return placed_on(shapes, source, size)));
+    let (drawing, note) = match drawing.transpose()
+    {
+        Ok(drawing) => (drawing, None),
+        Err(reason) => (None, Some(format!("The map is not as sharp from close by as the game has it: {}", own_words(&reason)))),
+    };
+    return Ok(LoadedPicture { image: Some(image), identity, drawing, note });
 }
 
 /// One marker for every checklist item that has a layer. A layer whose

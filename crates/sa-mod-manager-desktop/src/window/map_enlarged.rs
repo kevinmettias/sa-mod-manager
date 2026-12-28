@@ -125,7 +125,7 @@ impl Patch
         let mut areas = vec![area.grown(steep_edges::margin(scale))];
         for _ in 1..times
         {
-            areas.extend(areas.last().map(|area| return area.looked_at()));
+            areas.extend(areas.last().map(|area| return area.grown(1).looked_at()));
         }
         let outlined = areas.pop().unwrap_or(area);
         let twice = outlined.grown(smooth_outlines::MARGIN);
@@ -133,7 +133,7 @@ impl Patch
         let (mut patch, clearness) = own.doubled(twice).smoothed(outlined);
         while let Some(area) = areas.pop()
         {
-            patch = patch.doubled(area);
+            patch = patch.doubled(area.grown(1)).settled(area);
         }
         return patch.steepened(area, scale, &clearness);
     }
@@ -144,18 +144,26 @@ impl Patch
         return self.colors.get(self.place(column, row)).copied().unwrap_or_default();
     }
 
-    /// One channel at a place between the pixels.
-    fn value_at(&self, [across, down]: [f32; 2], channel: usize) -> f32
+    /// The colour at a place between the pixels.
+    fn color_at(&self, [across, down]: [f32; 2]) -> [f32; CHANNELS]
     {
         let (left, top) = (across.floor(), down.floor());
         let (beside, below) = (across - left, down - top);
         // cast: allow a place lies on a picture, whose sides an i32 holds
         let (column, row) = (left as i32, top as i32);
-        let value = |column: i32, row: i32| return self.color(column, row).get(channel).copied().unwrap_or(0.0);
         let (next, under) = (column.saturating_add(1), row.saturating_add(1));
-        let upper = value(column, row) * (1.0 - beside) + value(next, row) * beside;
-        let lower = value(column, under) * (1.0 - beside) + value(next, under) * beside;
-        return upper * (1.0 - below) + lower * below;
+        let corners = [
+            (self.color(column, row), (1.0 - beside) * (1.0 - below)),
+            (self.color(next, row), beside * (1.0 - below)),
+            (self.color(column, under), (1.0 - beside) * below),
+            (self.color(next, under), beside * below),
+        ];
+        let mut mean = [0.0_f32; CHANNELS];
+        for (color, share) in corners
+        {
+            mean.iter_mut().zip(color).for_each(|(total, channel)| *total += channel * share);
+        }
+        return mean;
     }
 
     /// The same picture at twice its size, in one part. The patch has to hold what
@@ -175,6 +183,30 @@ impl Patch
             }
         }
         return Self { area, whole, colors };
+    }
+
+    /// Without the faint stripes of one pixel that doubling twice leaves along an
+    /// edge, which drawing it steep would turn into the teeth of a comb.
+    fn settled(&self, area: PixelArea) -> Self
+    {
+        let mut colors = Vec::with_capacity(count(area));
+        for row in steps(area.top, area.height)
+        {
+            for column in steps(area.left, area.width)
+            {
+                let mut mean = [0.0_f32; CHANNELS];
+                for (down, share_down) in [(-1, 0.25), (0, 0.5), (1, 0.25)]
+                {
+                    for (across, share) in [(-1, 0.25), (0, 0.5), (1, 0.25)]
+                    {
+                        let color = self.color(column.saturating_add(across), row.saturating_add(down));
+                        mean.iter_mut().zip(color).for_each(|(total, channel)| *total += channel * share * share_down);
+                    }
+                }
+                colors.push(mean);
+            }
+        }
+        return Self { area, whole: self.whole, colors };
     }
 
     pub(super) fn image(&self) -> ColorImage

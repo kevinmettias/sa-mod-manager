@@ -2831,8 +2831,13 @@ name = "sa-mod-manager-gta-v-codec"
 version = "0.1.0"
 dependencies = [
  "miniz_oxide",
+ "sa-mod-manager-map-drawing",
  "sha2",
 ]
+
+[[package]]
+name = "sa-mod-manager-map-drawing"
+version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-modloader-ini"
@@ -2967,6 +2972,7 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "sa-mod-manager-foundation",
  "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-map-drawing",
  "sa-mod-manager-plugin-contract",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-volition-codecs",
@@ -2985,6 +2991,7 @@ name = "sa-mod-manager-plugin-host"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-map-drawing",
  "sa-mod-manager-plugin-contract",
  "serde",
  "serde_json",
@@ -3066,6 +3073,7 @@ dependencies = [
  "sa-mod-manager-archive-plan",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
+ "sa-mod-manager-map-drawing",
  "sa-mod-manager-plugin-contract",
  "sa-mod-manager-rage-codecs",
  "sa-mod-manager-road-network",

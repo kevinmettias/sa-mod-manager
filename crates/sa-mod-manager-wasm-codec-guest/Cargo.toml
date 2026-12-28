@@ -16,6 +16,7 @@ workspace = true
 sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
+sa-mod-manager-map-drawing = { path = "../sa-mod-manager-map-drawing" }
 sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
 sa-mod-manager-rage-codecs = { path = "../sa-mod-manager-rage-codecs", optional = true }
 sa-mod-manager-road-network = { path = "../sa-mod-manager-road-network" }

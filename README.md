@@ -180,6 +180,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   read from your installed game and redrawn sharp, and the checklist and the search show the same ones.
   "Icons of the game" under the eye at the right edge changes them for plain symbols. The eye also turns the
   bubbles and the names of the districts off, dims the picture, and explains the signs.
+  The map of GTA V is drawn from the shapes that the game draws its own radar from, so roads and buildings
+  are sharp at every zoom, and it can be looked at from three times as close as the maps made of pixels.
 
 The checklist and the map of each game open the way you left them.
 

@@ -2180,6 +2180,7 @@ An unknown field is an error in this file.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `[image] source` | table | **required** | `{ codec = "skylark.map", name = "worldmap" }` asks a codec for the picture. Instead of `name`, `grid = [8, 8]` asks for a picture of 8 by 8 tiles. `{ owner_file = true }`: the user supplies one. |
+| `[image] drawing` | table | none | `{ codec = "skylark.shapes" }` names a codec that gives the same map as coloured triangles with [`map_drawing`](#codec-operations), for a game that draws its map from shapes. They are painted over the picture and are sharp at every zoom. It needs a `[transform]`. When they cannot be read, the picture is shown alone and the map says why. |
 | `[transform] image_y_down` | true/false | **required** | The second axis of the picture runs down. |
 | `[transform] world_min`, `world_max` | `[x, y]` | – | The corners of the picture in the game world. Both or neither. |
 | `[transform] calibration` | list of `{ world = [x, y], pixel = [x, y] }` | – | At least two points that are known in both, instead of the corners. |
@@ -2510,6 +2511,7 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 |---|---|---|---|
 | `source_identity` | whether the picture of the map has to be read again | `grid?`: `[columns, rows]`, `name?` | `{"identity": string or null}`. Any text that changes when the source files do. |
 | `map_image` | the picture in `world-map.toml` | `grid?`, `name?` | `{"image": {"width", "height", "rgba_ptr", "rgba_len"}}` or `{"image": null}`. The two last fields say where in the module's memory the pixels are, 4 bytes each: red, green, blue, alpha. For a small picture `rgba_hex`, the pixels in hexadecimal, can stand in their place. |
+| `map_drawing` | `[image] drawing` in `world-map.toml` | | `{"drawing": {"ptr", "len"}}` or `{"drawing": null}`: the map as coloured triangles in the coordinates of the positions, as `len` bytes at `ptr` in the module's memory. First the number of corners; then for each corner its x and y as `f32` and its red, green and blue with one byte to fill up; then three corner numbers for each triangle, up to the end. All numbers have four bytes, the lowest first. A later triangle lies over an earlier one. In Rust, `drawing_response` of the guest crate writes it. |
 | `map_icons` | `[icons]` in `world-map.toml` | `names?`: the ones that are wanted | `{"icons": [{"name", "width", "height", "rgba_ptr", "rgba_len"}, …]}` or `{"icons": null}`. The pixels are handed over as in `map_image`, with an alpha that the colours are not multiplied by. A name is in lower case and comes once. Give each picture as large as the game has it, cut to its own box when it lies on a sheet. Without `names`, give all marks of the map; a wanted name that the game does not have is left out. At most 2,048 icons of up to 512 pixels a side, together 64 MiB of pixels. |
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |

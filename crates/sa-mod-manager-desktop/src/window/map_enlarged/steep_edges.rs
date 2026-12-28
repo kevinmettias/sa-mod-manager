@@ -10,20 +10,29 @@ use super::{CHANNELS, Patch, PixelArea, count, steps};
 
 /// How far the ends of an edge are looked for on either side, in pixels of the
 /// picture that is enlarged, and in how many steps for each of them.
-const REACH: f32 = 2.0;
+const REACH: f32 = 1.5;
 const STEPS_A_PIXEL: f32 = 4.0;
 
 /// An edge up to the first width, in the same pixels, is drawn steep. From the
 /// second on it is a shade that goes over slowly, and stays one.
-const EDGE_WIDTH: f32 = 3.2;
-const SHADE_WIDTH: f32 = 3.9;
+const EDGE_WIDTH: f32 = 2.4;
+const SHADE_WIDTH: f32 = 2.9;
 
 /// Brightness changes less than this over a pixel on even ground.
 const LEAST_SLOPE: f32 = 1.2;
-/// The two ends of an edge differ by more than this.
-const LEAST_CONTRAST: f32 = 9.0;
-/// A step along the way that brings less than this has come to the end of it.
+/// Two colours that differ by less than the first are left as they are, and those
+/// that differ by the second or more are an edge.
+const LEAST_CONTRAST: f32 = 6.0;
+const FULL_CONTRAST: f32 = 14.0;
+/// A pixel where the colour changes by less than the first share of what it changes
+/// by at the steepest place lies beside the edge, or between two of them, and keeps
+/// its colour. One with the second share or more is a part of it.
+const BESIDE: f32 = 0.08;
+const PART_OF_IT: f32 = 0.25;
+/// A step along the way that brings less than this comes near to the end of it.
 const LEVEL: f32 = 0.6;
+/// Where so little of the way is left to go, nobody sees the rest.
+const LEAST_GOING: f32 = 0.02;
 
 /// How much of an edge's width, from end to end, one new pixel takes of it.
 const STEEPNESS: f32 = 0.6;
@@ -45,11 +54,19 @@ struct Way
     toward: [f32; 2],
 }
 
-/// One end of an edge: its colour, and how far away it is.
+/// One end of an edge: its colour, what the first step on the way to it brought, and
+/// the most that a step did, as the mean of two: one step alone may be a stair.
 struct End
 {
     color: [f32; CHANNELS],
-    away: f32,
+    first: f32,
+    steepest: f32,
+}
+
+/// How far apart the places are at which an edge is looked at.
+fn step_length(scale: f32) -> f32
+{
+    return (scale / STEPS_A_PIXEL).max(0.5);
 }
 
 /// How much wider than the drawn part a patch `scale` times enlarged has to be on
@@ -96,20 +113,26 @@ impl Patch
         let (low, high) = (self.end(from, &way, -1.0, size), self.end(from, &way, 1.0, size));
         let value = |color: &[f32; CHANNELS]| return color.get(way.channel).copied().unwrap_or(0.0);
         let contrast = value(&high.color) - value(&low.color);
-        if contrast < LEAST_CONTRAST
+        let seen = ((contrast - LEAST_CONTRAST) / (FULL_CONTRAST - LEAST_CONTRAST)).clamp(0.0, 1.0);
+        // As wide as it would be if it were as steep everywhere as it is at the most.
+        let first = f32::midpoint(low.first, high.first);
+        let steepest = low.steepest.max(high.steepest).max(first).max(f32::EPSILON);
+        let width = contrast / steepest * step_length(size);
+        let within = ((first / steepest - BESIDE) / (PART_OF_IT - BESIDE)).clamp(0.0, 1.0);
+        let narrow = ((SHADE_WIDTH - width / size) / (SHADE_WIDTH - EDGE_WIDTH)).clamp(0.0, 1.0);
+        let strength = seen * within * narrow;
+        if strength <= 0.0
         {
             return own;
         }
-        let width = low.away + high.away;
-        let shade = ((width / size - EDGE_WIDTH) / (SHADE_WIDTH - EDGE_WIDTH)).clamp(0.0, 1.0);
-        let steep = 1.0 + ((width * STEEPNESS).max(1.0) - 1.0) * (1.0 - shade);
+        let steep = 1.0 + ((width * STEEPNESS).max(1.0) - 1.0) * strength;
         let part = (0.5 + ((value(&own) - value(&low.color)) / contrast - 0.5) * steep).clamp(0.0, 1.0);
         let mut color = own;
         for ((channel, low), high) in color.iter_mut().zip(low.color).zip(high.color)
         {
             let drawn = low + (high - low) * part;
             // A shade keeps its own colours, which need not lie between its ends.
-            *channel = drawn + (*channel - drawn) * shade;
+            *channel += (drawn - *channel) * strength;
         }
         return color;
     }
@@ -138,27 +161,35 @@ impl Patch
     }
 
     /// Walk from a pixel along the way, or against it, while the colour goes on
-    /// changing.
+    /// changing. The walk gets slower as the ground gets even and does not stop at
+    /// once: where one pixel went a step further than the next one, their colours
+    /// would differ, and the edge between them would have teeth.
     fn end(&self, from: [f32; 2], way: &Way, sign: f32, scale: f32) -> End
     {
-        let step = (scale / STEPS_A_PIXEL).max(0.5);
-        let place = |away: f32| return [from[0] + way.toward[0] * sign * away, from[1] + way.toward[1] * sign * away];
-        let mut away = 0.0_f32;
-        let mut last = self.value_at(from, way.channel);
-        while away + step <= REACH * scale
+        let step = step_length(scale);
+        let value = |color: &[f32; CHANNELS]| return color.get(way.channel).copied().unwrap_or(0.0);
+        let mut last = self.color_at(from);
+        let mut end = End { color: last, first: 0.0, steepest: 0.0 };
+        let (mut going, mut away, mut before) = (1.0_f32, step, None);
+        while away <= REACH * scale && going > LEAST_GOING
         {
-            let next = self.value_at(place(away + step), way.channel);
-            let gained = (next - last) * sign;
-            if gained < LEVEL
+            let next = self.color_at([from[0] + way.toward[0] * sign * away, from[1] + way.toward[1] * sign * away]);
+            let gained = (value(&next) - value(&last)) * sign;
+            // What turns back belongs to something else.
+            going *= (gained / LEVEL).clamp(0.0, 1.0);
+            match before
             {
-                // The ground there is even; what turns back belongs to something else.
-                away += if gained > -LEVEL { step } else { 0.0 };
-                break;
+                None => end.first = gained,
+                Some(before) => end.steepest = end.steepest.max(f32::midpoint(before, gained * going)),
             }
-            (away, last) = (away + step, next);
+            before = Some(gained * going);
+            for ((channel, next), last) in end.color.iter_mut().zip(next).zip(last)
+            {
+                *channel += (next - last) * going;
+            }
+            (last, away) = (next, away + step);
         }
-        let at = place(away);
-        return End { color: std::array::from_fn(|channel| return self.value_at(at, channel)), away };
+        return end;
     }
 }
 
@@ -203,6 +234,43 @@ mod tests
             let light = row.iter().filter(|shade| return **shade > 110).count();
             assert!(light.abs_diff(6 * 2_usize.pow(steps)) <= 1, "{steps}: {light} light pixels");
         }
+    }
+
+    /// Texture compression leaves other faint shades beside an edge in every row. The
+    /// edge between a house and a street has to stay a smooth line all the same.
+    #[test]
+    fn an_edge_beside_uneven_ground_has_no_teeth()
+    {
+        // A pixel of an enlarged picture that sticks out of the one above and below it.
+        let teeth = |large: &ColorImage| {
+            let shade = |at: usize| return large.pixels.get(at).map_or(0, |pixel| return i32::from(pixel.r()));
+            let inner = large.width()..large.pixels.len().saturating_sub(large.width());
+            return inner.filter(|at| {
+                let [above, own, below] = [at - large.width(), *at, at + large.width()].map(shade);
+                return own - above.max(below) > 8 || above.min(below) - own > 8;
+            }).count();
+        };
+        let mut all = 0;
+        for turn in 0..8_usize
+        {
+            let pixels = (0..24_usize).flat_map(|row| {
+                return (0..24_usize).map(move |column| {
+                    // The house gets darker towards its wall, here sooner and there later.
+                    let faint = (row / 4 * 5 + turn).rem_euclid(8);
+                    let shade = match column
+                    {
+                        0..=11 => 150 - column.saturating_sub(4) * faint,
+                        12 => 70 + faint * 4,
+                        _ => 24_usize.saturating_sub(column) * faint / 8,
+                    };
+                    return Color32::from_gray(u8::try_from(shade).unwrap_or(u8::MAX));
+                });
+            });
+            let large = enlarged(&ColorImage { size: [24, 24], pixels: pixels.collect() }, 3);
+            all += teeth(&large);
+        }
+        // Ten times as many come when the walk to the end of an edge stops at once.
+        assert!(all <= 8, "{all} teeth");
     }
 
     #[test]

@@ -14,6 +14,7 @@ members = [
     "crates/sa-mod-manager-gta-sa-codec",
     "crates/sa-mod-manager-volition-codecs",
     "crates/sa-mod-manager-rage-codecs",
+    "crates/sa-mod-manager-map-drawing",
     "crates/sa-mod-manager-road-network",
     "crates/sa-mod-manager-plugin-contract",
     "crates/sa-mod-manager-plugin-host",
@@ -109,6 +110,10 @@ inherits = "release"
 lto = true
 codegen-units = 1
 strip = true
+
+# The map is painted from its shapes while somebody looks at it.
+[profile.dev.package.sa-mod-manager-map-drawing]
+opt-level = 2
 
 [profile.dev.package.wasmi]
 opt-level = 2

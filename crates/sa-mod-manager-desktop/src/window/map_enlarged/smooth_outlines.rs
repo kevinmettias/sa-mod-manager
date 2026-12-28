@@ -124,9 +124,9 @@ impl Patch
                     break;
                 }
                 let weight = (-0.5 * away * away).exp() * (clearness - LEAST_CLEAR) / (1.0 - LEAST_CLEAR);
-                for (channel, total) in sum.iter_mut().enumerate()
+                for (total, channel) in sum.iter_mut().zip(self.color_at(at))
                 {
-                    *total += self.value_at(at, channel) * weight;
+                    *total += channel * weight;
                 }
                 weights += weight;
                 let is_onward = next.along[0] * along[0] + next.along[1] * along[1] >= 0.0;

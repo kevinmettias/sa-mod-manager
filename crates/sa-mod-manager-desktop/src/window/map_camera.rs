@@ -10,7 +10,8 @@ const WHOLE_MAP: f32 = 1.0;
 /// How far out the wheel can go.
 const FARTHEST: f32 = 0.5;
 
-/// Screen points one picture pixel may cover at the closest zoom.
+/// Screen points one picture pixel may cover at the closest zoom, until the picture
+/// says how closely it can be looked at.
 const CLOSEST_PIXEL: f32 = 8.0;
 
 /// The share of the canvas that a part shown as a whole takes, so that nothing
@@ -32,6 +33,8 @@ pub(crate) struct MapCamera
     pub(crate) zoom: f32,
     /// The picture point in the middle of the canvas, 0 to 1 on both axes.
     pub(crate) center: Pos2,
+    /// Screen points one picture pixel may cover at the closest zoom.
+    pub(crate) closest_pixel: f32,
 }
 
 impl Default for MapCamera
@@ -41,6 +44,7 @@ impl Default for MapCamera
         return Self {
             zoom: WHOLE_MAP,
             center: MIDDLE,
+            closest_pixel: CLOSEST_PIXEL,
         };
     }
 }
@@ -67,7 +71,7 @@ impl MapCamera
     pub(crate) fn zoom_about(&mut self, canvas: Rect, picture: Vec2, pointer: Pos2, factor: f32)
     {
         let before = self.placed(canvas, picture);
-        let closest = (CLOSEST_PIXEL / fit_scale(canvas, picture)).max(WHOLE_MAP);
+        let closest = (self.closest_pixel / fit_scale(canvas, picture)).max(WHOLE_MAP);
         let held = pos2(
             (pointer.x - before.min.x) / before.width(),
             (pointer.y - before.min.y) / before.height(),
@@ -113,7 +117,7 @@ impl MapCamera
         {
             return Self::default();
         }
-        return Self { zoom, center: land.center().clamp(pos2(0.0, 0.0), pos2(1.0, 1.0)) };
+        return Self { zoom, center: land.center().clamp(pos2(0.0, 0.0), pos2(1.0, 1.0)), ..Self::default() };
     }
 
     /// The same view slid over the land, as far as there is some beside it: the
@@ -130,7 +134,7 @@ impl MapCamera
             along(self.center.x, canvas.width() / whole.x, land.x_range()),
             along(self.center.y, canvas.height() / whole.y, land.y_range()),
         );
-        return Self { zoom: self.zoom, center };
+        return Self { center, ..self };
     }
 
     /// The middle of the canvas always stays on the picture, so the map cannot
@@ -167,7 +171,7 @@ impl Glide
                 let part = 1.0 - (-GLIDE_SPEED * seconds).exp();
                 // Every doubling of the zoom takes as long as the one before.
                 let zoom = shown.zoom * (wanted.zoom / shown.zoom).powf(part);
-                let next = MapCamera { zoom, center: shown.center.lerp(wanted.center, part) };
+                let next = MapCamera { zoom, center: shown.center.lerp(wanted.center, part), ..wanted };
                 if has_arrived(next, wanted) { wanted } else { next }
             }
             _ => wanted,
@@ -265,14 +269,14 @@ mod tests
     {
         let land = Rect::from_min_max(pos2(0.1, 0.1), pos2(0.9, 0.9));
         let harbour = pos2(0.88, 0.5);
-        let at_harbour = MapCamera { zoom: 6.0, center: harbour };
+        let at_harbour = MapCamera { zoom: 6.0, center: harbour, ..MapCamera::default() };
         let slid = at_harbour.slid_over(CANVAS, PICTURE, land);
         let placed = slid.placed(CANVAS, PICTURE);
         let shore = placed.lerp_inside(vec2(land.max.x, 0.5)).x;
         assert!(CANVAS.right() - shore < CANVAS.width() * 0.04, "the shore is at {shore}, next to the edge of the canvas");
         assert!(CANVAS.contains(placed.lerp_inside(harbour.to_vec2())));
         assert!((slid.zoom - at_harbour.zoom).abs() < 0.001 && (slid.center.y - 0.5).abs() < 0.001);
-        let inland = MapCamera { zoom: 6.0, center: MIDDLE };
+        let inland = MapCamera { zoom: 6.0, ..MapCamera::default() };
         assert_eq!(inland.slid_over(CANVAS, PICTURE, land), inland);
     }
 
@@ -336,14 +340,14 @@ mod tests
         let mut glide = Glide::default();
         let start = MapCamera::default();
         assert_eq!(glide.follow(start, 0.016), start, "the first look needs no way");
-        let mut wanted = MapCamera { zoom: 4.0, center: pos2(0.9, 0.1) };
+        let mut wanted = MapCamera { zoom: 4.0, center: pos2(0.9, 0.1), ..MapCamera::default() };
         let first = glide.follow(wanted, 0.016);
         assert!(first.zoom > 1.0 && first.zoom < 2.0, "{first:?}");
         assert!(glide.is_moving(wanted));
         glide.by_hand(&mut wanted, |camera| camera.drag(CANVAS, PICTURE, vec2(5.0, 0.0)));
         assert!((wanted.zoom - first.zoom).abs() < 0.001, "it stops where it is");
         assert!(!glide.is_moving(wanted));
-        let far = MapCamera { zoom: 4.0, center: pos2(0.9, 0.1) };
+        let far = MapCamera { zoom: 4.0, center: pos2(0.9, 0.1), ..MapCamera::default() };
         let mut frames = 0;
         while glide.follow(far, 0.016) != far
         {
@@ -360,6 +364,10 @@ mod tests
         camera.zoom_about(CANVAS, PICTURE, CANVAS.center(), 1.0e9);
         let pixel = camera.placed(CANVAS, PICTURE).width() / PICTURE.x;
         assert!((pixel - CLOSEST_PIXEL).abs() < 0.01, "{pixel}");
+        camera.closest_pixel = 24.0;
+        camera.zoom_about(CANVAS, PICTURE, CANVAS.center(), 1.0e9);
+        let pixel = camera.placed(CANVAS, PICTURE).width() / PICTURE.x;
+        assert!((pixel - 24.0).abs() < 0.01, "a map of shapes is looked at from closer: {pixel}");
         camera.zoom_about(CANVAS, PICTURE, CANVAS.center(), 1.0e-9);
         assert!((camera.zoom - FARTHEST).abs() < 0.001);
 

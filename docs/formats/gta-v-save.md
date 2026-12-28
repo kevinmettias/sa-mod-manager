@@ -903,6 +903,43 @@ Builder).* As a check that is not a fit, all 59 underwater pickup coordinates in
 `ambient_sonar.c` and `ambient_diving.c` fall on water under these bounds; moving
 the map by 300 units in any direction leaves 43 to 52.
 
+### The map as shapes
+
+Close by, the game does not draw its radar from the tiles above but from meshes. They
+are in `x64e.rpf`, among the first files of the archive (0x166600 to 0x2fee00 in the
+Legacy install, 0x166e00 to 0x300a00 in the Enhanced one): 65 resources whose dictionaries
+hold 405 drawables with the names `minimap_<row>_<column>.#dd`, 161,600 corners and
+145,308 triangles. Both installs hold the same ones. *Confidence: verified.* *Source:
+both owner installs, read as below; the outline agrees with that of a public drawing of
+the radar to the last digit.*
+
+A resource starts as a texture does, and has only a system segment. A list is a pointer
+with a u16 count 8 bytes after it, and leads to that many pointers.
+
+| Where | Offset | Field |
+| --- | --- | --- |
+| dictionary | 0x20, 0x28 | the hashes of the names, and their count |
+| | 0x30 | list of the drawables |
+| drawable | 0x50 | pointer to the list of the models |
+| | 0xa8 | pointer to the name |
+| model | 0x08 | list of the geometries |
+| geometry | 0x38 | pointer to the index buffer |
+| | 0x58 | u32 count of the indices |
+| | 0x60, 0x70 | u16 count of the corners, u16 bytes of one: 16 |
+| | 0x78 | pointer to the corners |
+| index buffer | 0x10 (Legacy), 0x18 (Enhanced) | pointer to the indices, u16 each, three for a triangle |
+
+A corner is x, y and height as f32 and four bytes of red, green, blue and alpha. **x and y
+are the coordinates of the world**, so no bounds are needed. The height says what lies over
+what: -12 the sea, 0 the land, 6 buildings and yards, 12 the roads; the file does not keep
+that order. Where a road goes into a tunnel its corners have different colours, and it goes
+over from the one to the other. The sea of the meshes ends some way off the coast; beyond it
+is only what the tiles show.
+
+`read_map_drawing` in `sa-mod-manager-gta-v-codec` reads the first few megabytes of the archive
+and returns the triangles from the lowest to the highest. `sa-mod-manager-map-drawing` paints
+any part of them at any size.
+
 ### The characters' places
 
 `PP_INFO_STRUCT.LAST_KNOWN_XCOORD.SPn_LAST_KNOWN_XCOORD`, with the same for `YCOORD` and
@@ -1005,7 +1042,8 @@ in no file either; the package lists them by name, with its source (`packages/gt
 
 ### Package data for the map
 
-`packages/gta-v/world-map.toml` names the codec `gta-v.map-tiles` and these bounds.
+`packages/gta-v/world-map.toml` names the codec `gta-v.map-tiles`, the codec
+`gta-v.map-shapes` for the shapes over it, and these bounds.
 It has no marker layer, and its `no_markers` line tells the user why. Its three
 `[[player]]` tables show the characters. Its `[icons]` name a mark for the items, which
 show on a map file of the user's own and in the lists.

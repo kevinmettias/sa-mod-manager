@@ -4,8 +4,11 @@
 
 no_markers = "GTA V keeps the places of its collectibles in encrypted scripts, and the installed game does not hold the key to them. A map file of your own can supply them."
 
+# The radar is there twice: as tiles of pixels, and as the shapes that the game draws
+# close by, which are sharp at every zoom.
 [image]
 source = { codec = "gta-v.map-tiles" }
+drawing = { codec = "gta-v.map-shapes" }
 
 [transform]
 world_min = [-4140.0, -5100.0]

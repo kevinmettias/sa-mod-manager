@@ -45,7 +45,7 @@ pub(super) fn write_picture(model: &WorldMapModel, request: &PictureRequest, is_
         return Err(AppError::Usage(format!("there is no picture of this game's map{}{reasons}", if reasons.is_empty() { "" } else { ": " })));
     };
     let output: &Path = &request.output;
-    let [width, height] = crate::ui::write_map_picture(image, output, request.longest)?;
+    let [width, height] = crate::ui::write_map_picture(image, model.drawing.clone(), output, request.longest)?;
     if is_json
     {
         return print_json_report(&serde_json::json!({

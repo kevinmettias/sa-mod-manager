@@ -27,6 +27,7 @@ const LAYERS: [Layer; 6] = [
         may_use: &[
             "sa-mod-manager-content-identity",
             "sa-mod-manager-foundation",
+            "sa-mod-manager-map-drawing",
             "sa-mod-manager-plugin-contract",
             "sa-mod-manager-plugin-host",
         ],

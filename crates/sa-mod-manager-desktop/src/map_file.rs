@@ -10,6 +10,7 @@ use std::sync::Arc;
 use eframe::egui;
 
 use crate::capabilities::world_map::MapImage;
+use crate::capabilities::world_map::drawing::MapDrawing;
 use crate::prelude::AppError;
 use crate::window::{ManagerWindow, MapPicture, ShownMap, TaskResult};
 
@@ -25,13 +26,13 @@ const SHORTEST_SIDE: usize = 256;
 ///
 /// # Errors
 /// When the size is out of reach, the file exists or it cannot be written.
-pub fn write_map_picture(image: &MapImage, output: &Path, longest: Option<usize>) -> Result<[u32; 2], AppError>
+pub fn write_map_picture(image: &MapImage, drawing: Option<MapDrawing>, output: &Path, longest: Option<usize>) -> Result<[u32; 2], AppError>
 {
     if output.exists()
     {
         return Err(AppError::Usage(format!("{} exists already; name a new file", output.display())));
     }
-    let Some(picture) = MapPicture::build(image) else
+    let Some(picture) = MapPicture::build_drawn(image, drawing) else
     {
         return Err(AppError::Usage("the picture of this map has no pixels".to_string()));
     };
@@ -123,18 +124,18 @@ mod tests
         fs::create_dir_all(&folder).expect("a folder");
         let map = MapImage { width: 300, height: 200, rgba: [40, 90, 60, 255].repeat(300 * 200) };
         let file = folder.join("map.png");
-        assert_eq!(write_map_picture(&map, &file, Some(600)).expect("written"), [600, 400]);
+        assert_eq!(write_map_picture(&map, None, &file, Some(600)).expect("written"), [600, 400]);
         let read = image::open(&file).expect("a picture").to_rgba8();
         assert_eq!(read.dimensions(), (600, 400));
         assert_eq!(read.get_pixel(599, 399).0, [40, 90, 60, 255]);
 
-        let refused = |file: &Path, longest: usize| return write_map_picture(&map, file, Some(longest)).expect_err("refused").to_string();
+        let refused = |file: &Path, longest: usize| return write_map_picture(&map, None, file, Some(longest)).expect_err("refused").to_string();
         assert!(refused(&file, 600).contains("exists already"));
         assert!(refused(&folder.join("map.jpg"), 600).contains(".png"));
         assert!(refused(&folder.join("large.png"), 5000).contains("256 to 2400"), "eight times the map and no more");
         assert!(refused(&folder.join("missing").join("map.png"), 600).contains("write "));
 
-        assert_eq!(write_map_picture(&map, &folder.join("usual.png"), None).expect("written"), [2400, 1600], "8K is out of reach for it");
+        assert_eq!(write_map_picture(&map, None, &folder.join("usual.png"), None).expect("written"), [2400, 1600], "8K is out of reach for it");
         fs::remove_file(folder.join("usual.png")).expect("cleaned up");
 
         // Who chose a file in the dialog has agreed to replace it.

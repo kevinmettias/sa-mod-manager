@@ -62,6 +62,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         return None;
     };
     let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);
+    panel.camera.closest_pixel = picture.closest_pixel();
     panel.stay_home(map, canvas, picture_size);
     let mut action = if panel.is_covered { None } else { map_keys(ui, panel, canvas, picture_size) };
     move_camera(ui, panel, &response, canvas, picture_size);

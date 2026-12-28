@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-map-drawing"
+version = "0.1.0"
+edition = "2024"
+description = "A map as coloured triangles, and the painter that turns any part of it into pixels at any size"
+
+[lints]
+workspace = true

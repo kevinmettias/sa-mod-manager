@@ -4,6 +4,7 @@ mod saints_row_3;
 
 use super::*;
 use crate::package_store::{CodecIds, MODULE_CONTRACT};
+use crate::world_map::drawing::Corner;
 use std::path::PathBuf;
 
 fn wat_text(text: &str) -> String
@@ -376,6 +377,27 @@ fn every_structured_answer_of_a_codec_is_read()
     std::fs::remove_dir_all(&map_root).expect("remove map fixture");
     std::fs::remove_dir_all(&item_root).expect("remove item fixture");
     std::fs::remove_dir_all(&marker_root).expect("remove marker fixture");
+}
+
+/// One triangle, as a module leaves it in its memory for the host to read.
+#[test]
+fn the_shapes_of_a_map_come_out_of_the_memory_of_a_module()
+{
+    let corner = |x: f32, y: f32| return Corner { place: [x, y], color: [180, 170, 160] };
+    let drawing = MapDrawing { corners: vec![corner(-50.0, 0.0), corner(50.0, 0.0), corner(0.0, 100.0)], triangles: vec![[0, 1, 2]] };
+    let bytes = drawing.to_bytes();
+    let stored: String = bytes.iter().map(|byte| return format!("\\{byte:02x}")).collect();
+    let answer = format!(r#"{{"drawing":{{"ptr":2048,"len":{}}}}}"#, bytes.len());
+    let module = decode_wat(&answer).replace(r#"(func (export "run")"#, &format!(r#"(data (i32.const 2048) "{stored}") (func (export "run")"#));
+    let path = sandbox_fixture("shapes", &module);
+    let root = path.parent().expect("fixture root").to_path_buf();
+    let without = sandbox_fixture("no-shapes", &decode_wat(r#"{"drawing":null}"#));
+    let without_root = without.parent().expect("fixture root").to_path_buf();
+    let codecs = CodecSet { codecs: vec![codec("seventh.shapes", path), codec("seventh.none", without)] };
+    assert_eq!(codecs.map_drawing("seventh.shapes", Path::new(".")).expect("the shapes"), Some(drawing));
+    assert_eq!(codecs.map_drawing("seventh.none", Path::new(".")).expect("an answer"), None);
+    std::fs::remove_dir_all(&root).expect("remove the fixture");
+    std::fs::remove_dir_all(&without_root).expect("remove the fixture");
 }
 
 #[test]

@@ -40,9 +40,8 @@ pub(super) struct ListedCategory<'m>
     report: &'m CategoryProgress,
     /// How much of it is done, in the chosen region.
     tally: Tally,
-    /// How many of its items the filters look for; none while they let all through.
-    wanted: Option<usize>,
-    /// The count beside its figures, with the word after it.
+    /// The count beside its figures, with the word after it: of what the filters look
+    /// for, or of what can be done now.
     counted: Option<(usize, &'static str)>,
 }
 
@@ -88,7 +87,7 @@ impl<'m> ListedCategories<'m>
                 Some(counts) => counts.get(layer.category.as_str()).map(|count| return (*count, NOW)),
                 None => wanted.filter(|count| return *count > 0).zip(panel.wanted_word()),
             };
-            part.push(ListedCategory { report, tally, wanted, counted });
+            part.push(ListedCategory { report, tally, counted });
         }
         return listed;
     }
@@ -392,7 +391,7 @@ pub(super) mod tests
         let told = |panel: &MapPanelState| {
             let listed = ListedCategories::of(panel, &map);
             let part = |part: &[ListedCategory<'_>]| {
-                return part.iter().map(|category| return (category.report.id.clone(), category.wanted)).collect::<Vec<_>>();
+                return part.iter().map(|category| return (category.report.id.clone(), category.counted.map(|(count, _)| return count))).collect::<Vec<_>>();
             };
             return (part(&listed.fitting), part(&listed.idle));
         };
@@ -400,7 +399,7 @@ pub(super) mod tests
         assert_eq!(told(&panel), (vec![named("tags", None), named("jumps", None)], Vec::new()));
         panel.search = "quarry".to_string();
         panel.hidden_categories.insert("jumps".to_string());
-        assert_eq!(told(&panel), (vec![named("jumps", Some(1))], vec![named("tags", Some(0))]), "a hidden category still counts");
+        assert_eq!(told(&panel), (vec![named("jumps", Some(1))], vec![named("tags", None)]), "a hidden category still counts");
     }
 
     #[test]
@@ -435,7 +434,7 @@ pub(super) mod tests
         let told = |panel: &MapPanelState| {
             let listed = ListedCategories::of(panel, &map);
             let tags = listed.fitting.iter().find(|listed| return listed.report.id == "tags").expect("the tags are listed");
-            return (tags.tally.figures(), tags.wanted);
+            return (tags.tally.figures(), tags.counted.map(|(count, _)| return count));
         };
         assert_eq!(told(&panel), ("1/2".to_string(), None));
         panel.only_missing = true;

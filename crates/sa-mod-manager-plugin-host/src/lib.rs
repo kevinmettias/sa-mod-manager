@@ -19,12 +19,14 @@ mod codec;
 mod compiled_modules;
 mod host_calls;
 mod limits;
+mod map_drawing;
 mod map_icons;
 mod map_image;
 mod module_check;
 mod open_folder;
 
 pub use codec::{Codec, MapImage, MarkerPosition, NamedArea, Road, RoadKind};
+pub use sa_mod_manager_map_drawing::MapDrawing;
 pub use module_check::check_module;
 pub use open_folder::{LaidOver, ReadableFolder};
 

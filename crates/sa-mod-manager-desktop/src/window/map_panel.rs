@@ -182,7 +182,8 @@ impl ShownMap
             Ok(None) => return Err(no_package_reads(&opened.label)),
             Err(err) => return Err(explain_missing_map(request, marks).unwrap_or_else(|| return err.to_string())),
         };
-        let read_picture = model.image.take().as_ref().and_then(MapPicture::build).map(Arc::new);
+        let (image, drawing) = (model.image.take(), model.drawing.take());
+        let read_picture = image.and_then(|image| return MapPicture::build_drawn(&image, drawing)).map(Arc::new);
         let picture = held_picture.or(read_picture);
         let save = opened.label.with_doubt(model.progress.save_doubt);
         return Ok(Self::new(save, model, picture, files_root));

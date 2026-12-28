@@ -89,6 +89,7 @@ pub(crate) fn sample_map() -> ShownMap
         explored: None,
         image: None,
         image_source_identity: Some("picture".to_string()),
+        drawing: None,
         icons: Default::default(),
     };
     let image = MapImage { width: 200, height: 200, rgba: vec![80; 200 * 200 * 4] };

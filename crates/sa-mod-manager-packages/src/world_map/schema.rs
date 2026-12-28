@@ -1,6 +1,7 @@
 //! The `world-map.toml` schema (G9), strictly parsed with no game knowledge.
 
 use crate::prelude::*;
+use super::drawing::DrawingSource;
 use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
 use super::icons::{IconsSchema, IconsSpec, parse_icons};
 use super::roads::Speeds;
@@ -190,6 +191,8 @@ pub struct RoadsSpec
 pub struct WorldMapLayout
 {
     pub image: ImageSource,
+    /// The same map as shapes, for a game that has it so.
+    pub drawing: Option<DrawingSource>,
     pub transform: TransformSpec,
     pub layers: Vec<LayerSpec>,
     /// One character for each checklist category that stands for it on the map.
@@ -345,6 +348,14 @@ struct PlayerItemSchema
 struct ImageSchema
 {
     source: ImageSourceSchema,
+    drawing: Option<DrawingSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawingSchema
+{
+    codec: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -417,6 +428,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         .map_err(|err| AppError::Usage(format!("invalid world-map.toml: {err}")))?;
     let image = parse_image_source(&parsed.image.source)?;
     let transform = parse_transform(&parsed.transform)?;
+    let drawing = parsed.image.drawing.map(|drawing| return parse_drawing(drawing, &transform)).transpose()?;
     let mut layers = Vec::with_capacity(parsed.layers.len());
     let mut categories = BTreeSet::new();
     for schema in &parsed.layers
@@ -460,6 +472,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
     let explored = parsed.explored.map(|explored| return parse_explored(explored, world));
     return Ok(WorldMapLayout {
         image,
+        drawing,
         transform,
         layers,
         symbols: parse_symbols(parsed.symbols)?,
@@ -690,6 +703,20 @@ fn parse_no_markers(reason: Option<String>, without_layers: bool) -> Result<Vec<
                 .to_string(),
         )),
     };
+}
+
+/// The shapes lie on the picture as the package says, so it has to say it.
+fn parse_drawing(schema: DrawingSchema, transform: &TransformSpec) -> Result<DrawingSource, AppError>
+{
+    if schema.codec.is_empty()
+    {
+        return Err(AppError::Usage("world-map.toml drawing codec is empty".to_string()));
+    }
+    if !transform.is_calibrated()
+    {
+        return Err(AppError::Usage("world-map.toml has a `drawing`, which needs the bounds or the pairs of `[transform]`".to_string()));
+    }
+    return Ok(DrawingSource { codec: schema.codec, transform: transform.clone() });
 }
 
 fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppError>

@@ -1,21 +1,32 @@
 //! The map picture in several sizes. Drawing picks the size that matches the
 //! zoom, so a map shown small is averaged down instead of dropping pixels, one
 //! seen from close by is enlarged along its edges, and only the tiles in sight
-//! become textures.
+//! become textures. A game that has its map as shapes gets it painted from these
+//! at every size, and then nothing has to be enlarged.
 
 use eframe::egui::{Color32, ColorImage};
 use super::map_enlarged::{Patch, PixelArea};
 use crate::capabilities::world_map::MapImage;
+use crate::capabilities::world_map::drawing::MapDrawing;
 
+mod drawn;
 mod whole_picture;
 
 /// The side of one square tile, in picture pixels. With its border it is 512, which
 /// fills a block of graphics memory; two more would take a block of twice the size.
 pub(crate) const TILE_SIDE: usize = 510;
 
-/// The levels before the picture's own size: eight times, four times and twice as
-/// large. They are painted tile by tile when somebody looks that closely.
-pub(crate) const ENLARGED_LEVELS: usize = 3;
+/// The levels before the picture's own size, each twice as large as the next: up to
+/// thirty-two times. They are painted tile by tile when somebody looks that closely.
+pub(crate) const ENLARGED_LEVELS: usize = 5;
+
+/// How many of them a picture has that is only pixels. More would show nothing new.
+const ENLARGED_PIXEL_LEVELS: usize = 3;
+
+/// Screen points one picture pixel may cover at the closest zoom, where the map is
+/// only pixels and where it is shapes.
+const CLOSEST_PIXEL: f32 = 8.0;
+const CLOSEST_DRAWN_PIXEL: f32 = 24.0;
 
 /// A picture is a drawing when this share of its pixels looks like those beside
 /// and below them. An aerial view has a texture everywhere.
@@ -60,12 +71,26 @@ pub(crate) struct MapPicture
     rim: Option<Rim>,
     /// It is made of flat colours, whose edges can be drawn steep at every size.
     is_drawing: bool,
+    /// The same map as shapes, in the pixels of the first level.
+    drawing: Option<MapDrawing>,
+    /// The picture as it was without them. It is what is enlarged under them: their
+    /// own blurred pixels would show beside their edges.
+    ground: Option<ColorImage>,
 }
 
 impl MapPicture
 {
-    /// Every size of a decoded image; `None` for one without pixels.
+    /// A map that the game has as pixels only.
+    #[cfg(test)]
     pub(crate) fn build(image: &MapImage) -> Option<Self>
+    {
+        return Self::build_drawn(image, None);
+    }
+
+    /// Every size of a decoded image; `None` for one without pixels. The same map as
+    /// shapes, in the pixels of the image, is painted over it, and the image is left
+    /// where they have nothing, as on the open sea.
+    pub(crate) fn build_drawn(image: &MapImage, drawing: Option<MapDrawing>) -> Option<Self>
     {
         let width = usize::try_from(image.width).ok()?;
         let height = usize::try_from(image.height).ok()?;
@@ -83,7 +108,14 @@ impl MapPicture
                 _ => Color32::TRANSPARENT,
             })
             .collect();
-        let mut levels = vec![ColorImage { size: [width, height], pixels }];
+        let mut first = ColorImage { size: [width, height], pixels };
+        let is_drawing = drawn_share(&first) >= DRAWN_SHARE;
+        let ground = drawing.as_ref().map(|drawing| {
+            let ground = first.clone();
+            drawn::paint_over(&mut first, drawing);
+            return ground;
+        });
+        let mut levels = vec![first];
         while let Some(last) = levels.last()
             && last.width().max(last.height()) > SMALLEST_SIDE
         {
@@ -92,8 +124,7 @@ impl MapPicture
         }
         let edge = levels.last().and_then(edge_color);
         let rim = levels.last().zip(edge).and_then(|(level, edge)| return rim_of(level, edge));
-        let is_drawing = levels.first().is_some_and(|picture| return drawn_share(picture) >= DRAWN_SHARE);
-        return Some(Self { levels, edge, rim, is_drawing });
+        return Some(Self { levels, edge, rim, is_drawing, drawing, ground });
     }
 
     /// The colour that goes on around the picture.
@@ -115,12 +146,24 @@ impl MapPicture
         return self.levels.first().map_or([1, 1], |level| return level.size);
     }
 
+    /// The largest level this picture has something to show on.
+    pub(crate) fn finest(&self) -> usize
+    {
+        return if self.drawing.is_some() { 0 } else { ENLARGED_LEVELS.saturating_sub(ENLARGED_PIXEL_LEVELS) };
+    }
+
+    /// How many screen points one picture pixel may cover at the closest zoom.
+    pub(crate) fn closest_pixel(&self) -> f32
+    {
+        return if self.drawing.is_some() { CLOSEST_DRAWN_PIXEL } else { CLOSEST_PIXEL };
+    }
+
     /// The smallest level that still has a pixel for every pixel on screen,
     /// where `shown` is how many screen pixels one picture pixel covers.
     pub(crate) fn level_for(&self, shown: f32) -> usize
     {
-        let mut level = 0usize;
-        let mut covered = (0..ENLARGED_LEVELS).fold(shown * 2.0, |covered, _| return covered / 2.0);
+        let mut level = self.finest();
+        let mut covered = (level..ENLARGED_LEVELS).fold(shown * 2.0, |covered, _| return covered / 2.0);
         while covered <= 1.0 && level < self.coarsest()
         {
             level = level.saturating_add(1);
@@ -203,7 +246,13 @@ impl MapPicture
     fn enlarged(&self, level: usize, area: PixelArea) -> Option<ColorImage>
     {
         let times = u32::try_from(ENLARGED_LEVELS.checked_sub(level)?).ok()?;
-        return Some(Patch::enlarged(self.levels.first()?, area, times, self.is_drawing).image());
+        let picture = self.ground.as_ref().or_else(|| return self.levels.first())?;
+        let pixels = || return Some(Patch::enlarged(picture, area, times, self.is_drawing).image());
+        let Some(drawing) = &self.drawing else
+        {
+            return pixels();
+        };
+        return drawn::part(drawing, area, times, pixels);
     }
 }
 
@@ -389,10 +438,10 @@ mod tests
         let picture = MapPicture::build(&two_halves(2048, 1024)).expect("a picture");
         assert_eq!(picture.size(), [2048, 1024]);
         assert_eq!(picture.levels.len(), 4);
-        assert_eq!(picture.level_size(0), [16384, 8192]);
-        assert_eq!(picture.level_size(1), [8192, 4096]);
-        assert_eq!(picture.level_size(2), [4096, 2048]);
-        assert_eq!(picture.level_size(3), [2048, 1024]);
+        assert_eq!(picture.level_size(picture.finest()), [16384, 8192]);
+        assert_eq!(picture.level_size(ENLARGED_LEVELS - 2), [8192, 4096]);
+        assert_eq!(picture.level_size(ENLARGED_LEVELS - 1), [4096, 2048]);
+        assert_eq!(picture.level_size(ENLARGED_LEVELS), [2048, 1024]);
         assert_eq!(picture.level_size(picture.coarsest()), [256, 128]);
         let smallest = picture.levels.last().expect("a level");
         assert_eq!(smallest.pixels.first().copied(), Some(Color32::BLACK));
@@ -443,14 +492,14 @@ mod tests
     fn the_level_follows_the_zoom()
     {
         let picture = MapPicture::build(&two_halves(2048, 1024)).expect("a picture");
-        assert_eq!(picture.level_for(9.0), 0, "never above the largest");
-        assert_eq!(picture.level_for(4.5), 0);
-        assert_eq!(picture.level_for(2.5), 1);
-        assert_eq!(picture.level_for(1.2), 2, "magnified: twice the size");
+        assert_eq!(picture.level_for(9.0), picture.finest(), "never above the largest");
+        assert_eq!(picture.level_for(4.5), ENLARGED_LEVELS - 3);
+        assert_eq!(picture.level_for(2.5), ENLARGED_LEVELS - 2);
+        assert_eq!(picture.level_for(1.2), ENLARGED_LEVELS - 1, "magnified: twice the size");
         assert_eq!(picture.level_for(1.0), ENLARGED_LEVELS, "the picture as it is");
         assert_eq!(picture.level_for(0.6), ENLARGED_LEVELS, "a halved picture would be stretched");
-        assert_eq!(picture.level_for(0.5), 4);
-        assert_eq!(picture.level_for(0.01), 6, "never below the smallest");
+        assert_eq!(picture.level_for(0.5), ENLARGED_LEVELS + 1);
+        assert_eq!(picture.level_for(0.01), picture.coarsest(), "never below the smallest");
     }
 
     #[test]
@@ -465,7 +514,7 @@ mod tests
         let (size, _) = picture.tile(ENLARGED_LEVELS, 2, 1).expect("the last tile");
         assert_eq!(size, [1100 - 1020, 700 - 510]);
         assert!(picture.tile(ENLARGED_LEVELS, 3, 0).is_none());
-        assert!(picture.tile(9, 0, 0).is_none());
+        assert!(picture.tile(picture.coarsest() + 1, 0, 0).is_none());
     }
 
     #[test]
@@ -473,16 +522,17 @@ mod tests
     {
         let picture = MapPicture::build(&two_halves(1100, 700)).expect("a picture");
         // The halves meet at 550, which is 4400 on the largest level: in its ninth tile.
-        let (size, tile) = picture.tile(0, 8, 2).expect("a tile");
+        let largest = picture.finest();
+        let (size, tile) = picture.tile(largest, 8, 2).expect("a tile");
         assert_eq!((size, tile.size), ([510, 510], [512, 512]));
         let row: Vec<Color32> = tile.pixels.iter().skip(512 * 100).take(512).copied().collect();
         let meeting = 1 + 4400 - 8 * 510;
-        assert_eq!(row.get(meeting - 6).copied(), Some(Color32::BLACK));
-        assert_eq!(row.get(meeting + 6).copied(), Some(Color32::WHITE));
-        let (size, _) = picture.tile(0, 17, 10).expect("the last tile");
+        assert!(row.get(meeting - 6).is_some_and(|pixel| return pixel.r() < 8), "black before the meeting");
+        assert!(row.get(meeting + 6).is_some_and(|pixel| return pixel.r() > 247), "white behind it");
+        let (size, _) = picture.tile(largest, 17, 10).expect("the last tile");
         assert_eq!(size, [8800 - 17 * 510, 5600 - 10 * 510]);
-        assert!(picture.tile(0, 18, 0).is_none());
-        assert_eq!(picture.tile(1, 0, 0).map(|(size, _)| return size), Some([510, 510]));
+        assert!(picture.tile(largest, 18, 0).is_none());
+        assert_eq!(picture.tile(largest + 1, 0, 0).map(|(size, _)| return size), Some([510, 510]));
     }
 
     #[test]

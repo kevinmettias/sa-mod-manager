@@ -34,7 +34,7 @@ impl MapPicture
     /// The longest side that is still painted and not only stretched.
     pub(crate) fn longest_side(&self) -> usize
     {
-        let [width, height] = self.level_size(0);
+        let [width, height] = self.level_size(self.finest());
         return width.max(height);
     }
 
@@ -82,7 +82,7 @@ impl MapPicture
     fn level_that_fills(&self, size: [usize; 2]) -> usize
     {
         let fills = |level: &usize| return self.level_size(*level).iter().zip(size).all(|(side, wanted)| return *side >= wanted);
-        return (0..=self.coarsest()).rev().find(fills).unwrap_or(0);
+        return (self.finest()..=self.coarsest()).rev().find(fills).unwrap_or(self.finest());
     }
 
     /// Paint some rows of the picture, from `top` on.

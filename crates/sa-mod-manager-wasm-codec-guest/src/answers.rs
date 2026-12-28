@@ -3,6 +3,7 @@
 
 use crate::failure::refuse;
 use crate::host_files::contained_file_sha256;
+use sa_mod_manager_map_drawing::MapDrawing;
 use sa_mod_manager_road_network::Road;
 use serde_json::{Value, json};
 
@@ -60,6 +61,14 @@ pub fn icons_response(icons: Vec<MapIcon>) -> Value
         return fields;
     });
     return json!({ "icons": listed.collect::<Vec<Value>>() });
+}
+
+/// Answer `map_drawing`. The shapes stay in this module's memory, as the pixels of a
+/// picture do.
+pub fn drawing_response(drawing: &MapDrawing) -> Value
+{
+    let packed = u64::from_ne_bytes(leak_to_host(drawing.to_bytes()).to_ne_bytes());
+    return json!({ "drawing": { "ptr": packed >> 32, "len": packed & u64::from(u32::MAX) } });
 }
 
 /// Answer `roads`.
