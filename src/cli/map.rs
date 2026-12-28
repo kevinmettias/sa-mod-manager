@@ -674,6 +674,7 @@ position = { codec = "demo.positions" }
                 skills: Vec::new(),
                 steps: std::collections::BTreeMap::new(),
             },
+            gains: Default::default(),
             markers: vec![MapMarker {
                 package: "gta-sa".to_string(),
                 category: "tags".to_string(),
