@@ -1154,7 +1154,7 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     write(
         "shared-rules",
         "diagnostics.toml",
-        "[[check]]\nid = \"shared-diag\"\nlabel = \"Shared diag\"\npath = \"shared.dll\"\nrequired = false\n\n[[log]]\nid = \"shared-log\"\nlabel = \"Shared log\"\npath = \"shared.log\"\ncontains = \"failed\"\nseverity = \"warning\"\n\n[[runtime_log]]\npath = \"shared.log\"\nlines = 10\n",
+        "[[check]]\nid = \"shared-diag\"\nlabel = \"Shared diag\"\npath = \"shared.dll\"\nrequired = false\n\n[[log]]\nid = \"shared-log\"\nlabel = \"Shared log\"\npath = \"shared.log\"\ncontains = \"failed\"\nseverity = \"warning\"\n\n[[runtime_log]]\npath = \"shared.log\"\nlines = 10\n\n[[expected_line]]\nlog = \"shared.log\"\ncontains = \"plugin declined\"\nwhy = \"the plugin serves another game\"\n",
     );
     write(
         "shared-rules",
@@ -1197,7 +1197,7 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     write(
         "composed-game",
         "diagnostics.toml",
-        "[[check]]\nid = \"own-diag\"\nlabel = \"Own diag\"\npath = \"Composed.exe\"\nrequired = false\n\n[[log]]\nid = \"own-log\"\nlabel = \"Own log\"\npath = \"own.log\"\ncontains = \"failed\"\nseverity = \"warning\"\n\n[[runtime_log]]\npath = \"own.log\"\nlines = 5\n",
+        "[[check]]\nid = \"own-diag\"\nlabel = \"Own diag\"\npath = \"Composed.exe\"\nrequired = false\n\n[[log]]\nid = \"own-log\"\nlabel = \"Own log\"\npath = \"own.log\"\ncontains = \"failed\"\nseverity = \"warning\"\n\n[[runtime_log]]\npath = \"own.log\"\nlines = 5\n\n[[expected_line]]\nlog = \"own.log\"\ncontains = \"too big\"\nwhy = \"a text file too big to read as a readme\"\n",
     );
     write(
         "composed-game",
@@ -1238,6 +1238,12 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     assert_eq!(diagnostics.checks.len(), 2);
     assert_eq!(diagnostics.logs.len(), 2);
     assert_eq!(diagnostics.runtime_logs.len(), 2);
+    let expected: Vec<(&str, &str)> = diagnostics
+        .expected_lines
+        .iter()
+        .map(|line| (line.log.as_str(), line.contains.as_str()))
+        .collect();
+    assert_eq!(expected, vec![("own.log", "too big"), ("shared.log", "plugin declined")]);
     let adopt = resolved.adopt.as_ref().expect("adopt");
     assert_eq!(adopt.style, Some(AdoptStyle::ModsTree));
     assert_eq!(adopt.folders, vec!["mods", "sharedfolder"]);
@@ -2895,6 +2901,34 @@ fn package_store_rejects_duplicate_runtime_log_paths()
             assert!(reason.contains("more than once"), "{reason}");
         }
         outcome => panic!("duplicate runtime log paths must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_refuses_an_expected_log_line_that_does_not_say_why()
+{
+    let root = temp_root("expected-line-without-why");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("expected-line-without-why");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"expected-line-without-why\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"expected-line-game\"\ncapabilities = [\"diagnostics\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("diagnostics.toml"),
+        "[[expected_line]]\nlog = \"loader/loader.log\"\ncontains = \"Failed to startup plugin\"\nwhy = \" \"\n",
+    )
+    .expect("write diagnostics spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "expected-line-without-why")
+    {
+        PackageOutcome::Rejected { reason } => assert!(reason.contains("must say why"), "{reason}"),
+        outcome => panic!("an expected line without a reason must be rejected, got {outcome:?}"),
     }
     fs::remove_dir_all(&root).expect("remove test root");
 }

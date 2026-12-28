@@ -35,9 +35,16 @@ pub(super) fn issues_of_scripts(found: &ScriptDiagnostics) -> usize
     return found.blacklisted_plugins.len().saturating_add(found.fxt_conflicts.len()).saturating_add(found.script_issues.len());
 }
 
-/// What the loader wrote about the last run, line by line. Draws nothing for a
-/// run without warnings.
+/// What the loader wrote about the last run, line by line, and folded below
+/// it the lines it writes on every healthy run. Draws nothing for a run
+/// without either.
 pub(super) fn loader_warnings(ui: &mut egui::Ui, log: &FolderLoaderLogSummary, loader_label: &str)
+{
+    warned_lines(ui, log, loader_label);
+    expected_lines(ui, log, loader_label);
+}
+
+fn warned_lines(ui: &mut egui::Ui, log: &FolderLoaderLogSummary, loader_label: &str)
 {
     let count = warnings_of_loader(log);
     if count == 0
@@ -56,6 +63,25 @@ pub(super) fn loader_warnings(ui: &mut egui::Ui, log: &FolderLoaderLogSummary, l
         {
             let told = if more > 0 { format!("And {more} more in its log.") } else { "Its log goes on.".to_string() };
             ui.label(theme::muted(ui, told));
+        }
+    });
+}
+
+/// The lines the game's package says the loader writes on every healthy run,
+/// folded, each with why, so nobody has to wonder where they went.
+fn expected_lines(ui: &mut egui::Ui, log: &FolderLoaderLogSummary, loader_label: &str)
+{
+    let title = match log.expected.len()
+    {
+        0 => return,
+        1 => format!("1 line {loader_label} writes on every run, which is not a problem"),
+        count => format!("{count} lines {loader_label} writes on every run, which are not a problem"),
+    };
+    super::cards::fold(theme::muted(ui, title)).id_salt("expected-loader-lines").show(ui, |ui| {
+        for expected in &log.expected
+        {
+            ui.add(egui::Label::new(theme::muted(ui, &expected.line)).wrap());
+            ui.add(egui::Label::new(theme::muted(ui, format!("    {}", expected.why))).wrap());
         }
     });
 }

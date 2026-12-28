@@ -29,12 +29,27 @@ pub struct RuntimeLogSpec
     pub lines: usize,
 }
 
+/// A line a loader's log writes on every healthy run, which reads like a
+/// warning but is not one, and why. The manager keeps such a line out of the
+/// warnings it shows after a run and lists it apart with the reason.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ExpectedLogLineSpec
+{
+    /// The log, relative to the game folder, that writes the line.
+    pub log: String,
+    /// Text the line contains.
+    pub contains: String,
+    /// Why the line is expected, in words for the person playing.
+    pub why: String,
+}
+
 /// Health checks and log findings a package declares for its game root;
 /// `doctor` reports missing required checks as errors and optional ones as
 /// warnings, and log matches at the declared severity. `runtime_logs` names
 /// the loader/script-hook logs whose tails `last-run` prints. `provider_files`
 /// names runtime files, as alternatives of each other, that the package's
-/// doctor wants to know an imported provider of.
+/// doctor wants to know an imported provider of. `expected_lines` names the
+/// lines a loader's log writes on every healthy run.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct DiagnosticsSpec
 {
@@ -42,6 +57,7 @@ pub struct DiagnosticsSpec
     pub logs: Vec<DiagnosticsLogSpec>,
     pub runtime_logs: Vec<RuntimeLogSpec>,
     pub provider_files: Vec<Vec<String>>,
+    pub expected_lines: Vec<ExpectedLogLineSpec>,
 }
 
 pub(super) fn merge_diagnostics_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
@@ -86,22 +102,34 @@ pub(super) fn merge_diagnostics_dependencies(resolved: &mut LoadedPackage, depen
                 spec.provider_files.push(names.clone());
             }
         }
+        for line in &diagnostics.expected_lines
+        {
+            if !spec
+                .expected_lines
+                .iter()
+                .any(|known| return known.log == line.log && known.contains == line.contains)
+            {
+                spec.expected_lines.push(line.clone());
+            }
+        }
     }
     resolved.diagnostics = (declared
         || !spec.checks.is_empty()
         || !spec.logs.is_empty()
         || !spec.runtime_logs.is_empty()
-        || !spec.provider_files.is_empty())
+        || !spec.provider_files.is_empty()
+        || !spec.expected_lines.is_empty())
     .then_some(spec);
 }
 
 /// Every field this file may have.
 const FIELDS: &KnownFields = &[
-    ("", &["check", "log", "runtime_log", "provider_file"]),
+    ("", &["check", "log", "runtime_log", "provider_file", "expected_line"]),
     ("check", CHECK_FIELDS),
     ("log", &["id", "label", "path", "contains", "severity"]),
     ("runtime_log", &["path", "lines"]),
     ("provider_file", &["names"]),
+    ("expected_line", &["log", "contains", "why"]),
 ];
 
 pub(super) fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>
@@ -210,10 +238,15 @@ pub(super) fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, Str
         None => Vec::new(),
     };
     let provider_files = provider_files::parse(path, &root)?;
-    if checks.is_empty() && logs.is_empty() && runtime_logs.is_empty() && provider_files.is_empty()
+    let expected_lines = parse_expected_lines(path, &root)?;
+    if checks.is_empty()
+        && logs.is_empty()
+        && runtime_logs.is_empty()
+        && provider_files.is_empty()
+        && expected_lines.is_empty()
     {
         return Err(format!(
-            "{} declares no checks, logs, runtime logs or provider files",
+            "{} declares no checks, logs, runtime logs, provider files or expected lines",
             path.display()
         ));
     }
@@ -222,5 +255,44 @@ pub(super) fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, Str
         logs,
         runtime_logs,
         provider_files,
+        expected_lines,
     });
+}
+
+fn parse_expected_lines(path: &Path, root: &toml::Table) -> Result<Vec<ExpectedLogLineSpec>, String>
+{
+    let Some(entries) = root.get("expected_line").and_then(toml::Value::as_array) else
+    {
+        return Ok(Vec::new());
+    };
+    let mut lines: Vec<ExpectedLogLineSpec> = Vec::with_capacity(entries.len());
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has an expected_line that is not a table", path.display()));
+        };
+        let log = required_text(table, "log")?.replace('\\', "/");
+        validate_relative_destination("expected line log", &log)?;
+        if log.trim_matches('/').is_empty() || log.trim_matches('/') == "."
+        {
+            return Err("expected line log must name a file".to_string());
+        }
+        let contains = required_text(table, "contains")?.to_string();
+        if contains.trim().is_empty()
+        {
+            return Err(format!("expected line for `{log}` has empty `contains`"));
+        }
+        let why = required_text(table, "why")?.trim().to_string();
+        if why.is_empty()
+        {
+            return Err(format!("expected line `{contains}` must say why it is expected"));
+        }
+        if lines.iter().any(|known| return known.log == log && known.contains == contains)
+        {
+            return Err(format!("expected line `{contains}` in `{log}` is declared twice"));
+        }
+        lines.push(ExpectedLogLineSpec { log, contains, why });
+    }
+    return Ok(lines);
 }

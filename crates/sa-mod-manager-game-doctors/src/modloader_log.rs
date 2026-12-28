@@ -104,15 +104,10 @@ impl LogLineRole
 pub fn classify_log_line(line: &str, role: LogLineRole) -> LogClassification
 {
     let is_error = role.is_error();
+    // A line a game's loader writes on every healthy run is that game's
+    // package data (`expected_line` in its diagnostics.toml), set aside where
+    // the log is read, so it never reaches this classification.
     let lower = line.to_ascii_lowercase();
-    if lower.contains("gta3.std.dmaudio")
-    {
-        return LogClassification {
-            severity: Severity::Info,
-            suppressed: true,
-            title: "ModLoader DMAudio plugin is for GTA III/Vice City",
-        };
-    }
     if lower.contains("no handler or callme for file")
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
         && [".wav", ".earshot", ".txt", ".ini", ".png", ".url"]

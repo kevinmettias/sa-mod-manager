@@ -1353,6 +1353,7 @@ Capability `diagnostics`. What `doctor` and `last-run` look at. At least one ent
 | `[[runtime_log]] path` | path | **required** in the table | A log whose end `last-run` shows. |
 | `[[runtime_log]] lines` | 1 to 1000 | 30 | How many lines of it. |
 | `[[provider_file]] names` | list of 1 to 16 names | **required** in the table | Files that do the same job. When none is installed, `doctor` can name an imported mod that has one. |
+| `[[expected_line]] log`, `contains`, `why` | path, string, string | **required** in the table | A line the loader's log writes on every healthy run that reads like a warning. Where the log is read it is set apart from the warnings: `doctor` and the window's warning count leave it out, and the window lists it folded with `why`. |
 
 ```toml
 # diagnostics.toml
@@ -1365,7 +1366,16 @@ contains = "shader cache is damaged"
 [[runtime_log]]
 path = "skylark.log"
 lines = 40
+
+[[expected_line]]
+log = "loader/loader.log"
+contains = "Failed to start plugin \"audio-legacy\""
+why = "The loader's legacy audio plugin serves older games; on Skylark it always declines to start."
 ```
+
+A package's expected lines add to those of the packages it depends on, so a
+loader package can declare what its loader writes for every game, and each game
+what it writes for that game alone.
 
 ### `hazards.toml`
 

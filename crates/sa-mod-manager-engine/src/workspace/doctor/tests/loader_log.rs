@@ -5,15 +5,15 @@ use sa_mod_manager_game_doctors::{LogLineRole, classify_log_line};
 #[test]
 fn known_benign_log_lines_are_suppressed()
 {
-    let dmaudio = classify_log_line(
-        "Warning: Failed to startup plugin \"gta3.std.dmaudio\"",
+    let unhandled = classify_log_line(
+        "No handler or callme for file \"modloader/a/readme.txt\"",
         LogLineRole::Warning,
     );
     assert_eq!(
-        dmaudio.severity,
+        unhandled.severity,
         sa_mod_manager_game_doctors::Severity::Info
     );
-    assert!(dmaudio.suppressed);
+    assert!(unhandled.suppressed);
 
     let rosa = classify_log_line(
         "[ASI] Failed to load module \"simplelimitadjuster_imgfiles.asi\"",

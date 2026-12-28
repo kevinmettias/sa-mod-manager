@@ -41,7 +41,7 @@ pub use self::ini_reading::read_folder_loader_config;
 pub use self::priorities::{
     FolderLoaderPriorities, read_folder_loader_priorities, read_folder_loader_priorities_for_profile,
 };
-pub use self::log_summary::{FolderLoaderLogSummary, read_folder_loader_log};
+pub use self::log_summary::{ExpectedLoaderLine, FolderLoaderLogSummary, read_folder_loader_log};
 #[cfg(test)]
 pub use self::log_summary::parse_folder_loader_log;
 pub use self::sandbox_paths::LoaderFolders;

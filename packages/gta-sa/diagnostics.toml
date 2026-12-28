@@ -14,3 +14,13 @@ lines = 30
 [[runtime_log]]
 path = "crashinfo.log"
 lines = 30
+
+# Lines ModLoader writes on every healthy San Andreas run, kept out of the
+# warnings shown after a run.
+
+# std.dmaudio serves GTA III and Vice City only: its startup returns false
+# unless `gvm.IsIII() || gvm.IsVC()`, so ModLoader unloads it on San Andreas.
+[[expected_line]]
+log = "modloader/modloader.log"
+contains = "Failed to startup plugin \"gta3.std.dmaudio\""
+why = "ModLoader's dmaudio plugin is for GTA III and Vice City; on San Andreas it always declines to start."

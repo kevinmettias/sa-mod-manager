@@ -922,6 +922,16 @@ impl GameContext
         return (!diagnostics.runtime_logs.is_empty()).then(|| diagnostics.runtime_logs.clone());
     }
 
+    /// Lines the package says its loaders' logs write on every healthy run.
+    pub(crate) fn expected_log_lines(&self) -> Vec<crate::capabilities::package_store::ExpectedLogLineSpec>
+    {
+        return self
+            .game_package()
+            .and_then(|package| package.diagnostics.as_ref())
+            .map(|diagnostics| diagnostics.expected_lines.clone())
+            .unwrap_or_default();
+    }
+
     pub(crate) fn launch_spec(&self) -> Option<crate::capabilities::package_store::LaunchSpec>
     {
         return self.game_package()?.launch.clone();

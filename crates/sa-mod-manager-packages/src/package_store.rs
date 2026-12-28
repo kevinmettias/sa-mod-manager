@@ -90,7 +90,7 @@ use self::dependency_resolution::{
     resolve_strategy_declarations,
 };
 use self::deployment::{DeploymentSpec, parse_deployment_spec};
-pub use self::diagnostics::{DiagnosticsSpec, RuntimeLogSpec};
+pub use self::diagnostics::{DiagnosticsSpec, ExpectedLogLineSpec, RuntimeLogSpec};
 use self::diagnostics::{merge_diagnostics_dependencies, parse_diagnostics_spec};
 use self::discovery::{DiscoverySpec, merge_discovery_dependencies, parse_discovery_spec};
 pub use self::game_metadata::GameMetadataSpec;

@@ -1,0 +1,10 @@
+# What ModLoader writes on every healthy run that reads like a warning.
+# The manager keeps these out of the warnings it shows after a run.
+
+# std.data reads every .txt file as a possible readme with data lines, and
+# skips one over 60 KB (`max_readme_size` in its source). A mod's own text
+# file of that size is read by the mod, not by ModLoader.
+[[expected_line]]
+log = "modloader/modloader.log"
+contains = "because it's too big."
+why = "ModLoader reads text files as possible readmes and skips large ones; the mod that ships the file reads it itself."
