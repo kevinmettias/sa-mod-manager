@@ -6,7 +6,7 @@ use super::{ChecklistAction, look_of};
 use super::group_cards::{GroupSign, paint_sign};
 use super::sections::When;
 use super::super::cards::paint_fold_mark;
-use super::super::compact_text::{Piece, fits_in, line_of_pieces, with_its_end};
+use super::super::compact_text::{Piece, fits_in, is_named_after, line_of_pieces, with_its_end};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, MarkerKey};
@@ -173,7 +173,7 @@ impl ItemRow<'_>
         let mut line = egui::text::LayoutJob::default();
         line.append(&words, 0.0, egui::TextFormat::simple(font, colors.text));
         // An item that is named after the person says it once.
-        if let Some(person) = self.person.filter(|person| return *person != self.name)
+        if let Some(person) = self.person.filter(|person| return !is_named_after(self.name, person))
         {
             line.append(person, 8.0, egui::TextFormat::simple(small_font(), colors.muted));
         }

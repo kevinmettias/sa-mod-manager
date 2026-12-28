@@ -116,10 +116,25 @@ pub(super) fn line_of_pieces(fonts: &egui::text::Fonts, room: f32, gap: f32, pie
     return line;
 }
 
+/// Whether the name of an item says who gives it, as in `Roman: Roman's Sorrow`
+/// or where it is named after the person alone.
+pub(super) fn is_named_after(name: &str, person: &str) -> bool
+{
+    return name.strip_prefix(person).is_some_and(|rest| return rest.is_empty() || rest.starts_with(':'));
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_name_that_begins_with_the_giver_tells_who_it_is()
+    {
+        assert!(is_named_after("Roman: Roman's Sorrow", "Roman") && is_named_after("Brian Meech", "Brian Meech"));
+        assert!(!is_named_after("Faustin: Russian Revolution", "Dimitri"));
+        assert!(!is_named_after("Romance", "Roman"), "a word that only begins alike");
+    }
 
     #[test]
     fn a_piece_without_room_is_left_out_whole()

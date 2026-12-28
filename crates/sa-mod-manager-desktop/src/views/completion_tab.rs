@@ -5,8 +5,9 @@
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use self::card_sections::{CardHead, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
-use self::group_cards::{CardState, GroupSign, KindLeft, card_columns, columns_in, group_card, list_tile};
-use self::item_cell::{ItemCell, Marking, items_to_mark};
+use self::group_cards::{CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
+use self::item_cell::{ItemCell, Marking};
+use self::list_head::{Explained, HeadOf, ListHead};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::opened_list::bring_into_view;
@@ -34,6 +35,7 @@ mod group_cards;
 mod history_chart;
 mod item_cell;
 mod item_row;
+mod list_head;
 mod listing;
 mod next_card;
 mod opened_list;
@@ -156,38 +158,6 @@ impl Asked
     fn has_cards(&self, groups: usize) -> bool
     {
         return groups > 1 && !self.is_handful();
-    }
-}
-
-/// How the list of a group stands on the page.
-enum ListHead<'t>
-{
-    /// Below the card that opened it.
-    BelowItsCard,
-    /// Without a card, so that it can not be closed. It explains only what the
-    /// lists above it have not.
-    Alone(&'t mut Explained),
-}
-
-/// What the lists of a page have said about a click on a name and on a box.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Explained
-{
-    names: bool,
-    marking: bool,
-    refusal: bool,
-}
-
-impl Explained
-{
-    /// Whether a list has something new to explain, which is explained then.
-    fn is_new(&mut self, is_mapped: bool, can_mark: bool) -> bool
-    {
-        let before = *self;
-        self.names |= is_mapped;
-        self.marking |= can_mark;
-        self.refusal |= !can_mark;
-        return *self != before;
     }
 }
 
@@ -682,58 +652,8 @@ impl ManagerWindow
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-            ui.horizontal(|ui| {
-                if matches!(head, ListHead::Alone(_))
-                {
-                    let sign = sign_of_list(ui.ctx(), checklist, group);
-                    list_tile(ui, &sign);
-                }
-                ui.label(theme::strong(ui, group.name.as_str(), theme::SUBTITLE_SIZE));
-                let count = group.items.len();
-                let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
-                ui.label(theme::muted(ui, listed));
-                if !group.is_by_distance() && group.can_stand_by_distance()
-                {
-                    ui.add_space(4.0);
-                    let chip = Chip::new("Nearest first", self.completion.nearest_first).icon(Icon::Locate).show(ui);
-                    if chip.on_hover_text("Begin every list with what lies nearest to where you saved, and say how far it is").clicked()
-                    {
-                        action = Some(ChecklistAction::NearestFirst(!self.completion.nearest_first));
-                    }
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if matches!(head, ListHead::BelowItsCard) && icon_button(ui, Icon::Close, "Close this list").clicked()
-                    {
-                        action = Some(ChecklistAction::Toggle(group.key.clone()));
-                    }
-                    let mapped = group.category.and_then(|category| return checklist.report.categories.get(category));
-                    if let Some(category) = mapped.filter(|category| return checklist.mapped.contains(&category.id) && !group.items.is_empty())
-                    {
-                        let button = labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain);
-                        if button.on_hover_text("Open the map with only this category").clicked()
-                        {
-                            action = Some(ChecklistAction::ShowCategoryOnMap(category.id.clone()));
-                        }
-                    }
-                    let is_there = |item: &ListedItem| return checklist.mapped.contains(&item.category_id) && item.place.is_some();
-                    if let Some(part) = group.on_the_map().filter(|_| return group.items.iter().any(is_there))
-                    {
-                        let hint = match &part
-                        {
-                            MapPart::District(_) => "Open the map at this district",
-                            MapPart::Person(_) => "Open the map with only what this person gives",
-                        };
-                        if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text(hint).clicked()
-                        {
-                            action = Some(ChecklistAction::ShowPartOnMap(part));
-                        }
-                    }
-                });
-            });
-            if let Some(category) = group.category
-            {
-                action = category_head(ui, checklist, category, &drawn, head).or(action.take());
-            }
+            let line = HeadOf { checklist, group, listed: &drawn, is_nearest_first: self.completion.nearest_first };
+            action = line.show(ui, head);
             if let Some(note) = &group.note
             {
                 ui.weak(format!("{note}."));
@@ -993,76 +913,6 @@ fn kept_in_width(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui))
     ui.allocate_space(vec2(ui.available_width(), height));
 }
 
-/// What stands above the items of one category.
-fn category_head(
-    ui: &mut egui::Ui,
-    checklist: &Checklist,
-    category: usize,
-    listed: &[(&ListedItem, Marking<'_>)],
-    head: ListHead<'_>,
-) -> Option<ChecklistAction>
-{
-    let report = checklist.report.categories.get(category)?;
-    if let Some(reason) = &report.unknown_reason
-    {
-        ui.weak(format!("Not listed one by one: {reason}."));
-    }
-    if let Some(reason) = &report.not_counted
-    {
-        ui.horizontal(|ui| {
-            Icon::Warning.show(ui, 15.0, theme::colors(ui).warning);
-            ui.label(theme::muted(ui, as_sentence(reason)));
-        });
-    }
-    if let Some(list) = checklist.report.story.as_ref().and_then(|story| return story.shopping_list(&report.id))
-    {
-        ui.label(theme::muted(ui, as_sentence(&list.in_words())));
-    }
-    if listed.is_empty()
-    {
-        return None;
-    }
-    let is_mapped = checklist.mapped.contains(&report.id);
-    let can_mark = listed.iter().any(|(_, marking)| return matches!(marking, Marking::InSave { .. }));
-    let explains = match head
-    {
-        ListHead::BelowItsCard => true,
-        ListHead::Alone(explained) => explained.is_new(is_mapped, can_mark),
-    };
-    let offers = [("Mark all done", true), ("Mark all not done", false)].map(|(text, done)| return (text, done, items_to_mark(listed, done)));
-    if !explains && offers.iter().all(|(_, _, items)| return items.is_empty())
-    {
-        return None;
-    }
-    let mut action = None;
-    ui.horizontal_wrapped(|ui| {
-        if explains
-        {
-            ui.weak(match (is_mapped, can_mark)
-            {
-                (true, true) => "Click a name to see it on the map, or its box to mark it in the save.",
-                (false, true) => "Click a box to mark the item in the save.",
-                (true, false) => "Click a name to see it on the map. A box says why it cannot be marked in the save.",
-                (false, false) => "A box says why the item cannot be marked in the save.",
-            });
-        }
-        for (text, done, items) in offers
-        {
-            let reach = match items.len()
-            {
-                0 => continue,
-                1 => "The 1 item listed here that this would change".to_string(),
-                count => format!("The {count} items listed here that this would change"),
-            };
-            if ui.small_button(text).on_hover_text(reach).clicked()
-            {
-                action = Some(ChecklistAction::WantAll { items, done });
-            }
-        }
-    });
-    return action;
-}
-
 /// Whether the map shows only what is missing, and only what can be done now, to
 /// show what this filter lists. It has no filter for what is done, ends or is
 /// missed, and shows that among the rest of the category.
@@ -1159,15 +1009,6 @@ mod tests
         let is_picked = |filter: ChecklistFilter| return asked(filter, false).is_picked();
         assert!(is_picked(ChecklistFilter::Now) && is_picked(ChecklistFilter::Done), "a card with nothing of it only stands in the way");
         assert!(!is_picked(ChecklistFilter::ToDo) && !is_picked(ChecklistFilter::All));
-    }
-
-    #[test]
-    fn lists_without_cards_explain_a_click_once()
-    {
-        let mut explained = Explained::default();
-        let lists = [(false, true), (true, true), (true, true), (false, true), (true, false), (false, false)];
-        let told = lists.map(|(is_mapped, can_mark)| return explained.is_new(is_mapped, can_mark));
-        assert_eq!(told, [true, true, false, false, true, false], "the names, the boxes, and why a box does nothing");
     }
 
     #[test]

@@ -349,6 +349,43 @@ mod tests
     }
 
     #[test]
+    fn a_click_in_the_menu_puts_the_cards_in_another_order()
+    {
+        let context = egui::Context::default();
+        let mut order = CardOrder::Name;
+        let mut button = egui::Rect::NOTHING;
+        let mut click = |order: &mut CardOrder, at: Option<egui::Pos2>| {
+            for pressed in [true, false]
+            {
+                let events = at.map(|pos| {
+                    let press = egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+                    return vec![egui::Event::PointerMoved(pos), press];
+                });
+                let _ = context.run(egui::RawInput { events: events.unwrap_or_default(), ..Default::default() }, |context| {
+                    egui::CentralPanel::default().show(context, |ui| {
+                        button = ui.scope(|ui| order_menu(ui, order, true)).response.rect;
+                    });
+                });
+            }
+            return button;
+        };
+        let button = click(&mut order, None);
+        click(&mut order, Some(button.center()));
+        assert_eq!(order, CardOrder::Name, "the menu only opens");
+        click(&mut order, None);
+        // Down the menu: past its heading, the first line is the usual order.
+        for step in 5..20_u8
+        {
+            click(&mut order, Some(egui::pos2(button.left() + 24.0, button.bottom() + f32::from(step) * 4.0)));
+            if order != CardOrder::Name
+            {
+                break;
+            }
+        }
+        assert_eq!(order, CardOrder::Game);
+    }
+
+    #[test]
     fn the_keyboard_reaches_the_search_and_empties_it()
     {
         let context = egui::Context::default();

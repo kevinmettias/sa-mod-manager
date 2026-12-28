@@ -4,7 +4,7 @@ use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
 use super::sections::{When, when_of};
-use super::super::compact_text::{Piece, line_of_pieces};
+use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
@@ -219,7 +219,8 @@ impl ItemCell<'_>
             pieces.push(Piece::new(category, &quiet, colors.faint).or_shorter(kind));
         }
         // Who gives it, unless that is one of those who can be played: then they say it.
-        let giver = self.item.person.as_ref().filter(|person| return !self.item.characters.contains(person));
+        let is_told = |person: &String| return self.item.characters.contains(person) || is_named_after(&self.item.name, person);
+        let giver = self.item.person.as_ref().filter(|person| return !is_told(person));
         pieces.extend(giver.map(|person| return Piece::new(person, &quiet, colors.muted)));
         if !self.item.characters.is_empty()
         {
