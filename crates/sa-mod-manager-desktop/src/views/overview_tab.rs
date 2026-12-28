@@ -15,6 +15,7 @@ mod next_step;
 mod play_figures;
 mod progress_card;
 mod state_cards;
+mod step_ground;
 
 use self::state_cards::{LOW_CARD, attention_height};
 
@@ -27,6 +28,9 @@ const SHARE_OF_MAP: f32 = 1.4;
 
 /// What the map takes of a page on which nothing stands beside it.
 const MAP_OF_PAGE: f32 = 0.6;
+
+/// How tall the first card is where the page is wide, which shows the picture of the game.
+const PICTURE_CARD: f32 = 160.0;
 
 /// How many kinds of things to do next are listed, and how many where the page
 /// is tall. The map names no more than these.
@@ -52,29 +56,33 @@ impl ManagerWindow
         let top = ui.cursor().top();
         // The list says anew what the pointer is on.
         self.map_panel.pointed = None;
-        ui.label(theme::strong(ui, "Overview", theme::TITLE_SIZE));
+        // The card with the picture of the game is the heading of this page.
         let page = ui.available_width();
         // What stands beside a card may be as tall as it is; below it, it need not.
         let is_beside = |ui: &egui::Ui| return ui.available_width() < page - CARD_GAP;
         let drawn = Cell::new(0.0_f32);
         let notices = self.notices();
-        columns_from(LEAST_OF_TWO, ui, self, [
-            PageColumn::new(0.6, |window, ui| {
-                let least = if is_beside(ui) { attention_height(notices.len()) } else { 0.0 };
-                drawn.set(height_of(ui, |ui| window.next_step_card(ui, least)));
-            }),
-            PageColumn::new(0.4, |window, ui| window.attention_card(ui, if is_beside(ui) { drawn.get() } else { 0.0 }, &notices)),
-        ]);
+        self.next_step_card(ui, if page >= LEAST_OF_TWO * 2.0 + CARD_GAP { PICTURE_CARD } else { 0.0 });
+        // What needs the user stands above the map, or where all is below each other, first.
+        let attention = |window: &mut Self, ui: &mut egui::Ui, is_here: bool| {
+            if notices.is_empty() || !is_here
+            {
+                return 0.0;
+            }
+            return height_of(ui, |ui| window.attention_card(ui, &notices)) + CARD_GAP;
+        };
         // Measured from the top of the page, so that scrolling changes nothing.
         let height = ui.clip_rect().height();
         let left_over = height - (ui.cursor().top() - top);
         let low_cards = (LOW_CARD + CARD_GAP) * 2.0;
         let is_wide = page >= LEAST_OF_THREE * (2.0 + SHARE_OF_MAP) + CARD_GAP * 2.0 && self.knows_what_is_next();
-        let kinds = if is_wide { kinds_in(left_over - low_cards) } else { KINDS };
+        let needs = if notices.is_empty() { 0.0 } else { attention_height(notices.len()) + CARD_GAP };
+        let kinds = if is_wide { kinds_in(left_over - low_cards - needs) } else { KINDS };
         let places = self.nearest_to_do(kinds);
         let progress = |share: f32| {
             return PageColumn::new(share, |window, ui| {
                 let least = if is_beside(ui) { left_over } else { 0.0 };
+                attention(window, ui, !is_beside(ui));
                 drawn.set(height_of(ui, |ui| window.progress_card(ui, least)));
             });
         };
@@ -87,6 +95,7 @@ impl ManagerWindow
         if is_wide
         {
             let next = PageColumn::new(1.0, |window, ui| {
+                attention(window, ui, is_beside(ui));
                 window.next_up(ui, kinds);
                 window.mods_card(ui);
                 window.game_card(ui);
@@ -96,7 +105,8 @@ impl ManagerWindow
         else
         {
             let state = PageColumn::new(SHARE_OF_MAP, |window, ui| {
-                map_above(window, ui, low_cards);
+                let above = attention(window, ui, is_beside(ui));
+                map_above(window, ui, low_cards + above);
                 window.mods_card(ui);
                 window.game_card(ui);
             });

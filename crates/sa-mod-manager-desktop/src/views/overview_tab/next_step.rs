@@ -1,6 +1,7 @@
 //! The first card of the Overview and of the Play page: the one thing to do
 //! next, with the button that does it.
 
+use std::path::Path;
 use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2, vec2};
 use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
@@ -9,6 +10,7 @@ use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::completion_tab::TimeLeft;
 use super::super::moments::{ago, lasting};
 use super::play_figures::{FIGURES_SIZE, PlayFigures};
+use super::step_ground::StepGround;
 use super::{enabled_profile_count, findings_to_mend, has_cleanable_pending_run};
 use crate::prelude::{Finding, Severity, unix_now};
 use crate::theme::{self, colors};
@@ -18,11 +20,15 @@ const TITLE_SIZE: f32 = 23.0;
 
 /// Above and below what stands on the card.
 const EDGE: i8 = 18;
+const SIDE: i8 = 20;
 
 /// The least room for the words of the card beside how much was played, and what is
 /// between the two.
 const LEAST_WORDS: f32 = 400.0;
 const BEFORE_FIGURES: f32 = 24.0;
+
+/// The room for the drawn name of the game, which stands before the words.
+const NAME_ROOM: Vec2 = vec2(136.0, 92.0);
 
 /// What a button of a step does.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -193,31 +199,43 @@ impl ManagerWindow
     /// What to do next, on a card that is at least so tall.
     pub(in crate::views) fn next_step_card(&mut self, ui: &mut egui::Ui, least: f32)
     {
+        let art = self.art.follow(ui.ctx(), Path::new(&self.inputs.game_root));
         let mut step = next_step(self, &GameFacts::of(ui.ctx(), &self.inputs.game_root).name);
         // A page does not lead to itself.
         step.other = step.other.filter(|button| return button.act != StepAct::Open(self.tab));
         let colors = colors(ui);
         let ink = if step.is_warning { colors.warning } else { colors.accent };
+        let fill = theme::mixed(colors.surface, ink, 0.09);
         let frame = egui::Frame::new()
-            .fill(theme::mixed(colors.surface, ink, 0.09))
+            .fill(fill)
             .stroke(Stroke::new(1.0_f32, theme::mixed(colors.line, ink, 0.35)))
             .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-            .inner_margin(Margin::symmetric(20, EDGE));
+            .inner_margin(Margin::symmetric(SIDE, EDGE));
         let is_wide = ui.available_width() - 40.0 >= LEAST_WORDS + BEFORE_FIGURES + FIGURES_SIZE.x;
         let figures = if is_wide { PlayFigures::of(&self.every_run(), unix_now()) } else { None };
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.set_min_height((least - f32::from(EDGE) * 2.0).max(0.0));
+            let height = (least - f32::from(EDGE) * 2.0).max(0.0);
+            ui.set_min_height(height);
             let whole = ui.max_rect();
-            ui.horizontal(|ui| {
+            let ground = StepGround::begin(ui, art, fill);
+            // What stands on a card with room to spare stands in its middle.
+            let content_height = ui.id().with("content-height");
+            let known = ui.data(|data| return data.get_temp::<f32>(content_height)).unwrap_or(height);
+            ui.add_space(((height - known) / 2.0).max(0.0));
+            let content = ui.horizontal(|ui| {
                 if figures.is_some()
                 {
                     ui.set_max_width(whole.width() - FIGURES_SIZE.x - BEFORE_FIGURES);
                 }
                 ui.spacing_mut().item_spacing = vec2(16.0, 4.0);
-                let (tile, _) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), egui::Sense::hover());
-                ui.painter().rect_filled(tile, CornerRadius::same(theme::CARD_CORNER), theme::mixed(colors.surface, ink, 0.24));
-                step.icon.paint(ui.painter(), tile.center(), TILE_SIDE * 0.5, ink);
+                // A warning is seen by its sign; otherwise the game stands for itself.
+                if whole.width() < LEAST_WORDS + NAME_ROOM.x || step.is_warning || !ground.show_name(ui, NAME_ROOM)
+                {
+                    let (tile, _) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), egui::Sense::hover());
+                    ui.painter().rect_filled(tile, CornerRadius::same(theme::CARD_CORNER), theme::mixed(colors.surface, ink, 0.24));
+                    step.icon.paint(ui.painter(), tile.center(), TILE_SIDE * 0.5, ink);
+                }
                 ui.vertical(|ui| {
                     ui.add(egui::Label::new(theme::strong(ui, step.title, TITLE_SIZE)).wrap());
                     ui.add(egui::Label::new(theme::muted(ui, step.about)).wrap());
@@ -237,13 +255,20 @@ impl ManagerWindow
                         }
                     });
                 });
-            });
+            }).response.rect;
+            if (content.height() - known).abs() > 0.5
+            {
+                ui.data_mut(|data| data.insert_temp(content_height, content.height()));
+                ui.ctx().request_repaint();
+            }
+            let room = egui::Rect::from_min_max(whole.min, egui::pos2(whole.right(), ui.min_rect().bottom()));
+            let figures_from = figures.as_ref().map(|_| return whole.right() - FIGURES_SIZE.x);
+            ground.finish(ui, room.expand2(vec2(f32::from(SIDE), f32::from(EDGE))), content.right(), figures_from);
             if let Some(figures) = figures
             {
                 let sessions = self.play_sessions();
                 let left = self.completion.checklist.as_ref().and_then(|checklist| return TimeLeft::of(&checklist.report, &sessions));
-                let middle = ui.min_rect().center().y;
-                let area = egui::Rect::from_center_size(egui::pos2(whole.right() - FIGURES_SIZE.x / 2.0, middle), FIGURES_SIZE);
+                let area = egui::Rect::from_center_size(egui::pos2(whole.right() - FIGURES_SIZE.x / 2.0, room.center().y), FIGURES_SIZE);
                 if figures.show(ui, area, left.as_ref())
                 {
                     self.tab = UiTab::Telemetry;

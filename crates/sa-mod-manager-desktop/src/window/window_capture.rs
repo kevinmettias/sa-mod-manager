@@ -435,6 +435,7 @@ impl ManagerWindow
             || self.completion.history.is_loading()
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
+            || self.art.is_loading()
             || self.map_panel.is_sharpening()
             || self.map_panel.changes_wanted
             || (self.tab == UiTab::Map && self.map_panel.is_waiting_for_session())

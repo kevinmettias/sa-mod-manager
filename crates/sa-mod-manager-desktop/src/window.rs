@@ -133,7 +133,7 @@ pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry,
 pub(crate) use self::telemetry::load_telemetry_summary;
 use self::opening::{GameRead, OpeningWindow};
 pub(crate) use self::program_icon::with_program_icon;
-pub(crate) use self::game_art::{ArtShelf, GameArt, paint_fade};
+pub(crate) use self::game_art::{ArtShelf, GameArt, fade_shape, paint_fade};
 pub(crate) use self::panel_load::PanelLoad;
 
 /// A window size is a width and a height.
@@ -325,6 +325,8 @@ pub(super) struct ManagerWindow
     pub(super) map_panel: MapPanelState,
     /// The icons of the open game, which the map and the checklist draw.
     pub(super) game_icons: GameIcons,
+    /// The pictures that Steam's library shows of the open game.
+    pub(super) art: ArtShelf,
     /// Which save the Completion and Map panels read.
     pub(super) save_source: SaveSource,
     /// Polls the live save root and object store for settled save writes.

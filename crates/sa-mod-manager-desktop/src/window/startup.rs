@@ -185,6 +185,7 @@ impl ManagerWindow
             steam: SteamPanelState::default(),
             map_panel: MapPanelState::default(),
             game_icons: super::GameIcons::default(),
+            art: super::ArtShelf::default(),
             save_source: SaveSource::default(),
             save_watch: None,
             beat: super::beat::Beat::default(),

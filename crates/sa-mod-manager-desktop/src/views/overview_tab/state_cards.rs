@@ -163,33 +163,17 @@ impl ManagerWindow
         return self.health_notices().into_iter().filter(|notice| return !is_told_below(notice)).chain(others).collect();
     }
 
-    /// What wants to be looked at, on a card that is at least so tall.
-    pub(super) fn attention_card(&mut self, ui: &mut egui::Ui, least: f32, notices: &[Notice])
+    /// What wants to be looked at.
+    pub(super) fn attention_card(&mut self, ui: &mut egui::Ui, notices: &[Notice])
     {
         let unfolded = ui.id().with("all-notices");
         let is_unfolded = ui.data(|data| return data.get_temp(unfolded).unwrap_or(false));
         let told = notices_told(notices.len(), is_unfolded);
         card(ui, |ui| {
-            ui.set_min_height((least - CARD_EDGE).max(0.0));
             let heading_at = ui.cursor().top();
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.horizontal(|ui| heading(ui, Icon::Health, "What needs you"));
             ui.add_space(HEADING - (ui.cursor().top() - heading_at));
-            if self.doctor.is_none() && self.health_check.is_running()
-            {
-                ui.horizontal(|ui| {
-                    ui.add(egui::Spinner::new().size(ICON_SIDE));
-                    ui.label(theme::muted(ui, "Looking at the game, its mods and its saves"));
-                });
-            }
-            else if notices.is_empty()
-            {
-                ui.horizontal(|ui| {
-                    let done = colors(ui).done;
-                    Icon::Check.show(ui, ICON_SIDE, done);
-                    ui.label("Nothing. Everything is as it should be.");
-                });
-            }
             for notice in notices.iter().take(told)
             {
                 if notice_line(ui, notice).clicked()

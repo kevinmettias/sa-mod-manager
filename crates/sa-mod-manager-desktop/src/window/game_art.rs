@@ -65,6 +65,12 @@ impl ArtShelf
         return self.art.clone();
     }
 
+    /// Whether the pictures of a game are being read.
+    pub(crate) fn is_loading(&self) -> bool
+    {
+        return self.load.is_running();
+    }
+
     /// Whether it is known by now which pictures there are.
     pub(crate) fn has_looked(&self) -> bool
     {
@@ -82,32 +88,50 @@ impl GameArt
         return Self { wide: load("game_art_wide", read.wide), name: load("game_art_name", read.name) };
     }
 
+    /// Pictures of one colour, for tests.
+    #[cfg(test)]
+    pub(crate) fn made_up(context: &egui::Context) -> Self
+    {
+        let plain = |size: [usize; 2]| return Some(ColorImage::new(size, Color32::RED));
+        return Self::ready(context, ReadArt { wide: plain([192, 62]), name: plain([30, 20]) });
+    }
+
     /// Fill an area with the wide picture. It is cut where the shapes differ, never drawn
     /// out of shape. Returns whether there is one.
     pub(crate) fn paint_wide(&self, painter: &egui::Painter, area: Rect, corners: CornerRadius, strength: f32) -> bool
     {
-        let Some(picture) = &self.wide else
-        {
-            return false;
-        };
+        let shape = self.wide_shape(area, corners, strength);
+        let is_there = shape.is_some();
+        painter.extend(shape);
+        return is_there;
+    }
+
+    /// The same for what is drawn later than it lies: behind words that are laid out first.
+    pub(crate) fn wide_shape(&self, area: Rect, corners: CornerRadius, strength: f32) -> Option<egui::Shape>
+    {
+        let picture = self.wide.as_ref()?;
         let part = part_shown(picture.size_vec2(), area.size());
         let shape = egui::epaint::RectShape::filled(area, corners, Color32::WHITE.gamma_multiply(strength));
-        painter.add(shape.with_texture(picture.id(), part));
-        return true;
+        return Some(shape.with_texture(picture.id(), part).into());
+    }
+
+    /// How large the name is drawn in this much room.
+    pub(crate) fn name_size(&self, room: Vec2) -> Option<Vec2>
+    {
+        let size = self.name.as_ref()?.size_vec2();
+        let scale = (room.x / size.x).min(room.y / size.y);
+        return Some(vec2(size.x * scale, size.y * scale));
     }
 
     /// Draw the name into an area, as large as it goes, from the lower left corner on.
     /// Returns whether there is one.
     pub(crate) fn paint_name(&self, painter: &egui::Painter, area: Rect, strength: f32) -> bool
     {
-        let Some(picture) = &self.name else
+        let Some((picture, size)) = self.name.as_ref().zip(self.name_size(area.size())) else
         {
             return false;
         };
-        let size = picture.size_vec2();
-        let scale = (area.width() / size.x).min(area.height() / size.y);
-        let (width, height) = (size.x * scale, size.y * scale);
-        let place = Rect::from_min_size(pos2(area.left(), area.bottom() - height), vec2(width, height));
+        let place = Rect::from_min_size(pos2(area.left(), area.bottom() - size.y), size);
         let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         painter.image(picture.id(), place, whole, Color32::WHITE.gamma_multiply(strength));
         return true;
@@ -129,18 +153,38 @@ fn part_shown(picture: Vec2, area: Vec2) -> Rect
     return Rect::from_min_size(pos2(begin(FOCUS.x, across), begin(FOCUS.y, down)), vec2(across, down));
 }
 
+/// In so many steps a colour turns into another. It begins and ends slowly: an even change
+/// has an edge that is seen where it begins.
+const FADE_STEPS: u8 = 16;
+
 /// Let one colour turn into another across an area, from the left or from above.
-pub(crate) fn paint_fade(painter: &egui::Painter, area: Rect, [from, to]: [Color32; 2], is_downward: bool)
+pub(crate) fn paint_fade(painter: &egui::Painter, area: Rect, colors: [Color32; 2], is_downward: bool)
+{
+    painter.add(fade_shape(area, colors, is_downward));
+}
+
+pub(crate) fn fade_shape(area: Rect, [from, to]: [Color32; 2], is_downward: bool) -> egui::Shape
 {
     let mut fade = egui::Mesh::default();
-    let (above, below) = if is_downward { ([from, from], [to, to]) } else { ([from, to], [from, to]) };
-    for (corner, color) in [area.left_top(), area.right_top(), area.left_bottom(), area.right_bottom()].into_iter().zip(above.into_iter().chain(below))
+    for step in 0..=FADE_STEPS
     {
-        fade.colored_vertex(corner, color);
+        let share = f32::from(step) / f32::from(FADE_STEPS);
+        let color = from.lerp_to_gamma(to, share * share * (3.0 - 2.0 * share));
+        let (across, down) = (area.left() + area.width() * share, area.top() + area.height() * share);
+        let ends = if is_downward { [pos2(area.left(), down), pos2(area.right(), down)] } else { [pos2(across, area.top()), pos2(across, area.bottom())] };
+        for end in ends
+        {
+            fade.colored_vertex(end, color);
+        }
+        if step > 0
+        {
+            let first = u32::from(step).saturating_sub(1).saturating_mul(2);
+            let [second, third, fourth] = [1, 2, 3].map(|further| return first.saturating_add(further));
+            fade.add_triangle(first, second, third);
+            fade.add_triangle(third, second, fourth);
+        }
     }
-    fade.add_triangle(0, 1, 2);
-    fade.add_triangle(2, 1, 3);
-    painter.add(fade);
+    return fade.into();
 }
 
 fn read_art(pictures: &[Picture]) -> ReadArt
@@ -201,6 +245,23 @@ mod tests
         }
         let upright = part_shown(picture, vec2(200.0, 400.0));
         assert!(upright.left() < FOCUS.x && upright.right() > FOCUS.x, "what the picture is about stays in it");
+    }
+
+    #[test]
+    fn a_fade_covers_its_area_and_goes_from_one_colour_to_the_other()
+    {
+        let area = Rect::from_min_size(pos2(10.0, 20.0), vec2(100.0, 40.0));
+        for is_downward in [false, true]
+        {
+            let egui::Shape::Mesh(mesh) = fade_shape(area, [Color32::RED, Color32::BLUE], is_downward) else
+            {
+                panic!("a fade is a mesh");
+            };
+            assert!(mesh.is_valid());
+            assert_eq!(mesh.calc_bounds(), area);
+            assert_eq!(mesh.vertices.first().map(|vertex| return vertex.color), Some(Color32::RED));
+            assert_eq!(mesh.vertices.last().map(|vertex| return vertex.color), Some(Color32::BLUE));
+        }
     }
 
     #[test]
