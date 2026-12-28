@@ -132,6 +132,59 @@ fn costs_are_those_of_the_ways()
     }
 }
 
+/// Blocks of streets, some of them highways and lanes, and every fourth one-way.
+fn city(side: usize) -> RoadNetwork
+{
+    let at = |across: usize, along: usize| return [across as f64 * 100.0, along as f64 * 100.0];
+    let number = |across: usize, along: usize| return along * side + across;
+    let mut roads = Vec::new();
+    for along in 0..side
+    {
+        for across in 0..side
+        {
+            for (to_across, to_along) in [(across + 1, along), (across, along + 1)]
+            {
+                if to_across < side && to_along < side
+                {
+                    let kind = [RoadKind::Street, RoadKind::Lane, RoadKind::Highway][(across * 7 + along * 5 + to_along) % 3];
+                    let line = [at(across, along), at(to_across, to_along)];
+                    let one = road([number(across, along), number(to_across, to_along)], kind, &line);
+                    roads.push(Road { is_one_way: roads.len() % 4 == 0, ..one });
+                }
+            }
+        }
+    }
+    return RoadNetwork::new(roads, SPEEDS);
+}
+
+#[test]
+fn a_way_found_without_looking_at_the_whole_city_is_the_cheapest_one()
+{
+    let city = city(9);
+    let places: Vec<[f64; 2]> = (0..24).map(|index| return [f64::from(index * 137 % 800), f64::from(index * 251 % 800)]).collect();
+    let ways = city.ways(Aim::Shortest, &[]);
+    // The table looks at all of it, and a way against the traffic counts more than
+    // its length there.
+    for (from, costs) in places.iter().zip(ways.costs_between(&places))
+    {
+        for (to, cost) in places.iter().zip(costs)
+        {
+            let Some((start, target)) = city.access(*from).zip(city.access(*to)).filter(|(start, target)| return !goes_straight(*from, *to, start, target)) else
+            {
+                continue;
+            };
+            let (whole, near) = (ways.reach(start, None), ways.reach(start, Some(&target)));
+            let on_roads = |reach: &Reach| return ways.last_road(reach, &start, &target).expect("a way").0;
+            assert!(is_near(on_roads(&whole), on_roads(&near)), "{from:?} to {to:?}");
+            assert!(is_near(cost, on_roads(&near) + (start.beside + target.beside) * ways.beside));
+        }
+    }
+    let seen = |reach: &Reach| return reach.costs.iter().filter(|cost| return cost.is_finite()).count();
+    let [start, target] = [[10.0, 0.0], [110.0, 0.0]].map(|place| return city.access(place).expect("a road"));
+    assert_eq!(seen(&ways.reach(start, None)), 81);
+    assert!(seen(&ways.reach(start, Some(&target))) < 30);
+}
+
 #[test]
 fn a_ring_road_is_left_at_its_only_crossing()
 {

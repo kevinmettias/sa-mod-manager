@@ -1,6 +1,7 @@
 //! The roads of a game's world, and the way over them from one place to another.
 
 use super::areas::is_inside;
+use super::at_once::each_of;
 use super::route::distance;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -304,30 +305,23 @@ impl RoadWays<'_>
     #[must_use]
     pub fn costs_between(&self, places: &[[f64; 2]]) -> Vec<Vec<f64>>
     {
-        let accesses: Vec<Option<Access>> = places.iter().map(|place| return self.network.access(*place)).collect();
-        return places
-            .iter()
-            .zip(&accesses)
-            .map(|(from, access)| {
-                let reach = access.map(|access| return self.reach(access));
-                return places
-                    .iter()
-                    .zip(&accesses)
-                    .map(|(to, target)| {
-                        let (Some(start), Some(target), Some(reach)) = (access, target, &reach) else
-                        {
-                            return distance(*from, *to) * self.beside;
-                        };
-                        if goes_straight(*from, *to, start, target)
-                        {
-                            return distance(*from, *to) * self.beside;
-                        }
-                        let on_roads = self.last_road(reach, start, target).map_or(f64::MAX, |(cost, _)| return cost);
-                        return on_roads + (start.beside + target.beside) * self.beside;
-                    })
-                    .collect();
-            })
-            .collect();
+        let entered: Vec<([f64; 2], Option<Access>)> = each_of(places, |place| return (*place, self.network.access(*place)));
+        return each_of(&entered, |(from, access)| {
+            let reach = access.map(|access| return self.reach(access, None));
+            let cost = |(to, target): &([f64; 2], Option<Access>)| {
+                let (Some(start), Some(target), Some(reach)) = (access, target, &reach) else
+                {
+                    return distance(*from, *to) * self.beside;
+                };
+                if goes_straight(*from, *to, start, target)
+                {
+                    return distance(*from, *to) * self.beside;
+                }
+                let on_roads = self.last_road(reach, start, target).map_or(f64::MAX, |(cost, _)| return cost);
+                return on_roads + (start.beside + target.beside) * self.beside;
+            };
+            return entered.iter().map(cost).collect();
+        });
     }
 
     /// The way from one place to another. Straight ahead when the roads are
@@ -341,7 +335,7 @@ impl RoadWays<'_>
         {
             return Leg::straight(from, to, off_road);
         };
-        let reach = self.reach(start);
+        let reach = self.reach(start, Some(&target));
         let Some(parts) = self.parts_between(&reach, &start, &target) else
         {
             return Leg::straight(from, to, off_road);
@@ -373,8 +367,11 @@ impl RoadWays<'_>
         return if to >= from { (to - from) * ahead } else { (from - to) * back };
     }
 
-    fn reach(&self, start: Access) -> Reach
+    /// What it costs to come to each crossing: to all of them, or until the road of
+    /// `target` can be entered from both of its ends.
+    fn reach(&self, start: Access, target: Option<&Access>) -> Reach
     {
+        let mut wanted: Vec<usize> = target.and_then(|target| return self.network.roads.get(target.road)).map(|road| return road.road.ends.to_vec()).unwrap_or_default();
         let crossings = self.network.at_crossing.len();
         let mut reach = Reach { costs: vec![f64::INFINITY; crossings], by: vec![None; crossings] };
         let mut open = BinaryHeap::new();
@@ -398,6 +395,14 @@ impl RoadWays<'_>
             if reach.costs.get(crossing).is_none_or(|known| return cost > *known)
             {
                 continue;
+            }
+            if wanted.contains(&crossing)
+            {
+                wanted.retain(|end| return *end != crossing);
+                if wanted.is_empty()
+                {
+                    break;
+                }
             }
             for road in self.network.at_crossing.get(crossing).into_iter().flatten()
             {
