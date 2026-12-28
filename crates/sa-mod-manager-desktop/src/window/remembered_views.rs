@@ -2,7 +2,7 @@
 //! the list is put together and where the map was looked at. A game opens the
 //! way it was left.
 
-use super::{ChecklistFilter, ChecklistGrouping, ManagerWindow};
+use super::{CardOrder, ChecklistFilter, ChecklistGrouping, ManagerWindow};
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use crate::preferences::UiPreferences;
 use eframe::egui::pos2;
@@ -78,6 +78,9 @@ pub(crate) struct GameView
     /// Only what the game's own 100% needs is listed.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     counted_only: bool,
+    /// Which cards of the checklist stand first, unless they are as the package has them.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    card_order: String,
     /// The lists of the checklist begin with what lies nearest.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     listed_nearest_first: bool,
@@ -256,6 +259,7 @@ impl ManagerWindow
             looked_at: (!map.is_home()).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
+            card_order: self.completion.order.id().to_string(),
             listed_nearest_first: self.completion.nearest_first,
             grouped: grouping_name(self.completion.grouping).to_string(),
             opened: self.completion.expanded.clone(),
@@ -291,6 +295,7 @@ impl ManagerWindow
         }
         self.completion.filter = filter_named(&view.listed);
         self.completion.counted_only = view.counted_only;
+        self.completion.order = CardOrder::from_id(&view.card_order);
         self.completion.nearest_first = view.listed_nearest_first;
         self.completion.grouping = grouping_named(&view.grouped);
         self.completion.expanded = view.opened;

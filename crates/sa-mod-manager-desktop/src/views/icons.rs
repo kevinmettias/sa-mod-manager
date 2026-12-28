@@ -78,6 +78,8 @@ pub(super) enum Icon
     Copy,
     OpenAll,
     CloseAll,
+    /// Which of several things stands first.
+    Order,
     /// Something to read.
     Text,
     /// Something that opens in the browser.
@@ -277,6 +279,7 @@ impl Icon
                 Path(&[[6.0, 3.5], [12.0, 9.0], [18.0, 3.5]]),
                 Path(&[[6.0, 20.5], [12.0, 15.0], [18.0, 20.5]]),
             ],
+            Icon::Order => &[Path(&[[4.0, 6.0], [20.0, 6.0]]), Path(&[[4.0, 12.0], [15.0, 12.0]]), Path(&[[4.0, 18.0], [10.0, 18.0]])],
             Icon::Text => &[
                 Loop(&[[5.0, 3.5], [14.5, 3.5], [19.0, 8.0], [19.0, 20.5], [5.0, 20.5]]),
                 Path(&[[8.5, 11.5], [15.5, 11.5]]),
@@ -440,13 +443,13 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 49] = [
+    const ALL: [Icon; 50] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
-        Icon::CloseAll, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
+        Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
     ];
 
     #[test]

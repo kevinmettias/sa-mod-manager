@@ -1,46 +1,188 @@
-//! The cards of many districts or people put together by what is left there:
-//! first where something can be done now, then what waits, then what is complete.
+//! The cards of the checklist put together. Categories stand by whether the
+//! game's own 100% needs them; many districts or people by what is left there:
+//! first where something can be done now, then what waits. What is complete
+//! stands last.
 
+use super::super::super::window::{CardOrder, ChecklistGrouping};
 use super::listing::ItemGroup;
-use super::sections::{SectionHead, When};
+use super::sections::When;
 
 /// So many rows of cards are taken in at a glance, and need no headings.
 const ROWS_WITHOUT_HEADINGS: usize = 3;
+
+/// The same for categories, whose cards do not tell at a glance what they are for.
+const ROWS_OF_CATEGORIES_WITHOUT_HEADINGS: usize = 1;
+
+/// By what the cards are put together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Together
+{
+    /// The order itself says something, as that of the story does.
+    AsTheyAre,
+    /// By what can be done there.
+    ByStanding,
+    /// By whether the game's own 100% needs them, where the package says that.
+    ByNeed { is_told: bool },
+}
+
+impl Together
+{
+    pub(super) fn of(grouping: ChecklistGrouping, tells_needed: bool) -> Self
+    {
+        return match grouping
+        {
+            ChecklistGrouping::Category => Self::ByNeed { is_told: tells_needed },
+            ChecklistGrouping::Area | ChecklistGrouping::Person => Self::ByStanding,
+            ChecklistGrouping::Region | ChecklistGrouping::Nearest | ChecklistGrouping::Story => Self::AsTheyAre,
+        };
+    }
+
+    /// Under which heading a group belongs.
+    fn head_of(self, group: &ItemGroup) -> CardHead
+    {
+        return match self
+        {
+            Self::AsTheyAre => CardHead::Standing(When::Unsaid),
+            Self::ByStanding => CardHead::Standing(match group.when()
+            {
+                When::Missed => When::Unsaid,
+                when => when,
+            }),
+            Self::ByNeed { .. } if group.total > 0 && group.done >= group.total => CardHead::Standing(When::Done),
+            Self::ByNeed { is_told: false } => CardHead::Standing(When::Unsaid),
+            Self::ByNeed { .. } if group.is_extra => CardHead::Extra,
+            Self::ByNeed { .. } => CardHead::Needed,
+        };
+    }
+}
+
+/// What stands over cards that belong together. What comes first here stands
+/// first on the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum CardHead
+{
+    Needed,
+    Extra,
+    Standing(When),
+}
+
+impl CardHead
+{
+    pub(super) fn text(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Needed => "Needed for 100%",
+            Self::Extra => "Extra content, not needed for 100%",
+            Self::Standing(When::Now) => "Something to do now",
+            Self::Standing(When::Later) => "Nothing to do yet",
+            Self::Standing(When::Unsaid | When::Missed) => "Something left",
+            Self::Standing(When::Done) => "Complete",
+        };
+    }
+}
 
 /// Cards that stand together, and what stands over them.
 pub(super) struct CardSection<'a>
 {
     /// None where the cards are few or all of one kind.
-    pub(super) head: Option<SectionHead>,
+    pub(super) head: Option<CardHead>,
     pub(super) groups: Vec<&'a ItemGroup>,
 }
 
-fn head_of(when: When) -> SectionHead
+/// Put the cards in the order that was asked for. Those that are equal in it
+/// keep the one they had.
+pub(super) fn put_in_order(groups: &mut [&ItemGroup], order: CardOrder)
 {
-    let text = match when
+    match order
     {
-        When::Now => "Something to do now",
-        When::Later => "Nothing to do yet",
-        When::Unsaid | When::Missed => "Something left",
-        When::Done => "Complete",
-    };
-    return SectionHead { when, text: text.to_string() };
+        CardOrder::Game => {}
+        CardOrder::MostNow => groups.sort_by_key(|group| return std::cmp::Reverse(group.open.now)),
+        CardOrder::NearlyDone => groups.sort_by(|one, other| return other.percent.total_cmp(&one.percent)),
+        CardOrder::Name => groups.sort_by_cached_key(|group| return group.name.to_lowercase()),
+    }
 }
 
-/// The cards in their sections, each in the order it had. `is_ordered` tells
-/// that the order itself says something, as that of the story does.
-pub(super) fn card_sections<'a>(groups: Vec<&'a ItemGroup>, columns: usize, is_ordered: bool) -> Vec<CardSection<'a>>
+/// The cards in their sections, each in the order it had.
+pub(super) fn card_sections<'a>(groups: Vec<&'a ItemGroup>, columns: usize, together: Together) -> Vec<CardSection<'a>>
 {
-    let mut found: Vec<When> = groups.iter().map(|group| return group.when()).collect();
+    let rows = match together
+    {
+        Together::ByNeed { .. } => ROWS_OF_CATEGORIES_WITHOUT_HEADINGS,
+        Together::ByStanding | Together::AsTheyAre => ROWS_WITHOUT_HEADINGS,
+    };
+    let mut found: Vec<CardHead> = groups.iter().map(|group| return together.head_of(group)).collect();
     found.sort_unstable();
     found.dedup();
-    if is_ordered || found.len() < 2 || groups.len() <= columns.saturating_mul(ROWS_WITHOUT_HEADINGS)
+    if found.len() < 2 || groups.len() <= columns.saturating_mul(rows)
     {
         return vec![CardSection { head: None, groups }];
     }
-    let section = |when: When| {
-        let together = groups.iter().copied().filter(|group| return group.when() == when).collect();
-        return CardSection { head: Some(head_of(when)), groups: together };
+    let section = |head: CardHead| {
+        let those = groups.iter().copied().filter(|group| return together.head_of(group) == head).collect();
+        return CardSection { head: Some(head), groups: those };
     };
     return found.into_iter().map(section).collect();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::listing::OpenNow;
+
+    fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
+    {
+        let mut open = OpenNow::default();
+        open.now = now;
+        return ItemGroup {
+            key: name.to_lowercase(),
+            name: name.to_string(),
+            done,
+            total,
+            percent: if total == 0 { 0.0 } else { done as f64 * 100.0 / total as f64 },
+            left: String::new(),
+            open,
+            is_extra,
+            category: Some(0),
+            kinds: Vec::new(),
+            listed_kinds: Vec::new(),
+            items: Vec::new(),
+            drawn: usize::MAX,
+            note: None,
+        };
+    }
+
+    fn told(groups: &[ItemGroup], columns: usize, order: CardOrder, is_told: bool) -> Vec<String>
+    {
+        let mut shown: Vec<&ItemGroup> = groups.iter().collect();
+        put_in_order(&mut shown, order);
+        let in_words = |section: CardSection<'_>| {
+            let cards = section.groups.iter().map(|group| return group.name.as_str()).collect::<Vec<_>>().join(", ");
+            return section.head.map_or(cards.clone(), |head| return format!("{}: {cards}", head.text()));
+        };
+        return card_sections(shown, columns, Together::ByNeed { is_told }).into_iter().map(in_words).collect();
+    }
+
+    #[test]
+    fn categories_stand_by_what_the_game_counts_and_the_complete_ones_last()
+    {
+        let groups = [
+            group("Tags", (4, 4), false, 0),
+            group("Jumps", (1, 4), true, 3),
+            group("Missions", (2, 4), false, 1),
+            group("Oysters", (3, 4), false, 0),
+            group("Counted elsewhere", (0, 0), false, 0),
+        ];
+        let usual = ["Needed for 100%: Missions, Oysters, Counted elsewhere", "Extra content, not needed for 100%: Jumps", "Complete: Tags"];
+        assert_eq!(told(&groups, 2, CardOrder::Game, true), usual);
+        let nearly = told(&groups, 2, CardOrder::NearlyDone, true);
+        assert_eq!(nearly.first().map(String::as_str), Some("Needed for 100%: Oysters, Missions, Counted elsewhere"));
+        let now = told(&groups, 2, CardOrder::MostNow, true);
+        assert_eq!(now.first().map(String::as_str), Some("Needed for 100%: Missions, Oysters, Counted elsewhere"));
+        let names = told(&groups, 9, CardOrder::Name, true);
+        assert_eq!(names, ["Counted elsewhere, Jumps, Missions, Oysters, Tags"], "one row needs no headings");
+        let untold = told(&groups, 2, CardOrder::Game, false);
+        assert_eq!(untold, ["Something left: Jumps, Missions, Oysters, Counted elsewhere", "Complete: Tags"], "a package that says nothing of 100%");
+    }
 }

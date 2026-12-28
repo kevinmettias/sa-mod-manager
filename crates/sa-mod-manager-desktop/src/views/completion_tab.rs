@@ -3,9 +3,9 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
-use self::card_sections::card_sections;
+use self::card_sections::{CardHead, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
-use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card, list_tile};
+use self::group_cards::{CardState, GroupSign, KindLeft, card_columns, columns_in, group_card, list_tile};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
@@ -391,6 +391,7 @@ impl ManagerWindow
             search: &mut self.completion.search,
             filter: &mut self.completion.filter,
             grouping: &mut self.completion.grouping,
+            order: &mut self.completion.order,
             counted_only: &mut self.completion.counted_only,
             region: &mut self.completion.region,
             character: &mut self.completion.character,
@@ -587,7 +588,7 @@ impl ManagerWindow
     {
         let mut action = None;
         let Asked { filter, is_searching, found } = asked;
-        let shown: Vec<&ItemGroup> = groups.iter().filter(|group| return asked.shows(group)).collect();
+        let mut shown: Vec<&ItemGroup> = groups.iter().filter(|group| return asked.shows(group)).collect();
         if shown.is_empty() && asked.is_picked()
         {
             ui.weak(if is_searching { nothing_found(filter, found) } else { nothing_listed(filter).to_string() });
@@ -603,20 +604,25 @@ impl ManagerWindow
         let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
-        // Categories have their order in the game, and the parts of the story follow each other.
-        let is_ordered = !matches!(self.completion.grouping, ChecklistGrouping::Area | ChecklistGrouping::Person);
-        for section in card_sections(shown, columns, is_ordered)
+        let together = Together::of(self.completion.grouping, checklist.data.progress.tells_needed());
+        if together != Together::AsTheyAre
         {
-            if let Some(head) = &section.head
+            put_in_order(&mut shown, self.completion.order);
+        }
+        for section in card_sections(shown, columns, together)
+        {
+            if let Some(head) = section.head
             {
-                section_head(ui, head, section.groups.len());
+                card_section_head(ui, head, section.groups.len());
             }
+            let is_extra_told = section.head == Some(CardHead::Extra);
             for row in section.groups.chunks(columns)
             {
                 let cards = ui.horizontal(|ui| {
                     for group in row
                     {
-                        if group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), is_open(group))
+                        let state = CardState { is_open: is_open(group), is_extra_told };
+                        if group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                         {
                             action = Some(ChecklistAction::Toggle(group.key.clone()));
                         }
@@ -814,25 +820,47 @@ impl ManagerWindow
 /// The line over items that can be done at the same time.
 fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
 {
+    let sign = sign_of_standing(ui, head.when);
+    head_line(ui, sign, &head.text, count);
+}
+
+/// What stands over the cards of one section, and how many they are.
+fn card_section_head(ui: &mut egui::Ui, head: CardHead, count: usize)
+{
+    let sign = match head
+    {
+        CardHead::Standing(when) => sign_of_standing(ui, when),
+        CardHead::Needed => (Icon::Flag, theme::colors(ui).accent),
+        CardHead::Extra => (Icon::Plus, theme::colors(ui).muted),
+    };
+    head_line(ui, sign, head.text(), count);
+}
+
+fn sign_of_standing(ui: &egui::Ui, when: When) -> (Icon, egui::Color32)
+{
+    let colors = theme::colors(ui);
+    return match when
+    {
+        When::Now => (Icon::Play, colors.accent),
+        When::Later => (Icon::Clock, colors.muted),
+        When::Unsaid => (Icon::Flag, colors.muted),
+        When::Missed => (Icon::Close, colors.danger),
+        When::Done => (Icon::Check, colors.done),
+    };
+}
+
+fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), text: &str, count: usize)
+{
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 7.0;
-        let colors = theme::colors(ui);
-        let (icon, color) = match head.when
-        {
-            When::Now => (Icon::Play, colors.accent),
-            When::Later => (Icon::Clock, colors.muted),
-            When::Unsaid => (Icon::Flag, colors.muted),
-            When::Missed => (Icon::Close, colors.danger),
-            When::Done => (Icon::Check, colors.done),
-        };
         icon.show(ui, 14.0, color);
         let count = theme::muted(ui, count.to_string());
         // The count keeps its place behind a reason that is cut off.
         let room = ui.available_width() - 40.0;
         ui.scope(|ui| {
             ui.set_max_width(room);
-            ui.add(egui::Label::new(theme::strong(ui, head.text.as_str(), theme::SMALL_SIZE)).truncate()).on_hover_text(&head.text);
+            ui.add(egui::Label::new(theme::strong(ui, text, theme::SMALL_SIZE)).truncate()).on_hover_text(text);
         });
         ui.label(count);
     });

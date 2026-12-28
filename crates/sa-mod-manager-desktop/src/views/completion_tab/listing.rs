@@ -667,7 +667,8 @@ fn part_of_category(index: usize, category: &CategoryProgress, request: &Listing
         return None;
     }
     let group = mixed_group(category.id.clone(), category.name.clone(), request, &there);
-    return Some(ItemGroup { category: Some(index), items: Vec::new(), ..group });
+    let is_extra = there.iter().all(|item| return item.is_needed == Some(false));
+    return Some(ItemGroup { category: Some(index), is_extra, items: Vec::new(), ..group });
 }
 
 /// The items by a name of the place they are at.
@@ -906,7 +907,7 @@ fn enough_in_words(part: &NeededPart) -> String
 mod tests
 {
     use super::*;
-    use super::super::card_sections::{CardSection, card_sections};
+    use super::super::card_sections::{CardSection, Together, card_sections};
     use crate::capabilities::progress::{Ending, Facts, MissedBy, PartState, Waiting};
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
@@ -1287,18 +1288,18 @@ mod tests
         let groups = by_place(&request(ChecklistGrouping::Area, ""), &items, "district", |place| {
             return names.into_iter().find(|name| return *name == name_of(place)).unwrap_or(NO_AREA);
         });
-        let told = |columns: usize, is_ordered: bool| {
-            let sections = card_sections(groups.iter().collect(), columns, is_ordered);
+        let told = |columns: usize, together: Together| {
+            let sections = card_sections(groups.iter().collect(), columns, together);
             let in_words = |section: &CardSection<'_>| {
                 let cards = section.groups.iter().map(|group| return group.name.clone()).collect::<Vec<_>>().join(", ");
-                return section.head.as_ref().map_or_else(|| return cards.clone(), |head| return format!("{}: {cards}", head.text));
+                return section.head.as_ref().map_or_else(|| return cards.clone(), |head| return format!("{}: {cards}", head.text()));
             };
             return sections.iter().map(in_words).collect::<Vec<String>>();
         };
         let as_they_are = format!("Aldea, Bay, Creek, {NO_PLACE}");
-        assert_eq!(told(1, false), ["Something to do now: Creek", "Nothing to do yet: Bay", &format!("Something left: {NO_PLACE}"), "Complete: Aldea"]);
-        assert_eq!(told(1, true), [as_they_are.as_str()], "the story keeps its order");
-        assert_eq!(told(2, false), [as_they_are.as_str()], "two rows are seen at a glance");
+        assert_eq!(told(1, Together::ByStanding), ["Something to do now: Creek", "Nothing to do yet: Bay", &format!("Something left: {NO_PLACE}"), "Complete: Aldea"]);
+        assert_eq!(told(1, Together::AsTheyAre), [as_they_are.as_str()], "the story keeps its order");
+        assert_eq!(told(2, Together::ByStanding), [as_they_are.as_str()], "two rows are seen at a glance");
     }
 
     #[test]

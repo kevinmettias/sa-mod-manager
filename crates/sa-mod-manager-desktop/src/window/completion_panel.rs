@@ -238,6 +238,43 @@ impl ChecklistFilter
     }
 }
 
+/// Which of the checklist's cards stand first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CardOrder
+{
+    /// As the package has them.
+    #[default]
+    Game,
+    /// The most that can be done now.
+    MostNow,
+    /// The nearest to complete.
+    NearlyDone,
+    Name,
+}
+
+impl CardOrder
+{
+    pub(crate) const ALL: [Self; 4] = [Self::Game, Self::MostNow, Self::NearlyDone, Self::Name];
+
+    /// Its name in the file of the preferences.
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Game => "",
+            Self::MostNow => "most-now",
+            Self::NearlyDone => "nearly-done",
+            Self::Name => "name",
+        };
+    }
+
+    /// The order of that name, or the usual one.
+    pub(crate) fn from_id(id: &str) -> Self
+    {
+        return Self::ALL.into_iter().find(|order| return order.id() == id).unwrap_or_default();
+    }
+}
+
 /// How the checklist's items are put together.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ChecklistGrouping
@@ -271,6 +308,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) grouping: ChecklistGrouping,
     /// List only what the game's own 100% needs, where the package says that.
     pub(crate) counted_only: bool,
+    /// Which cards stand first.
+    pub(crate) order: CardOrder,
     /// The lists begin with what lies nearest to where the player saved.
     pub(crate) nearest_first: bool,
     /// List only what lies in this city or county.
@@ -530,6 +569,16 @@ mod tests
         one.mark("bridges", "bridge-02", None).expect("kept");
         assert_eq!(ManualMarks::load(&root).expect("they read back").get("bridges", "bridge-02"), None, "a mark can be taken off again");
         fs::remove_dir_all(&root).expect("remove the fixture");
+    }
+
+    #[test]
+    fn an_order_of_the_cards_is_kept_by_its_name()
+    {
+        for order in CardOrder::ALL
+        {
+            assert_eq!(CardOrder::from_id(order.id()), order);
+        }
+        assert_eq!(CardOrder::from_id("by-weight"), CardOrder::Game, "an order of a later program");
     }
 
     #[test]

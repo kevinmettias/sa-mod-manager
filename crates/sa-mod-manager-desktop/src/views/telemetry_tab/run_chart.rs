@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
 use super::super::icons::Icon;
-use super::super::moments::{day_of, lasting};
+use super::super::moments::{AxisDays, day_of, lasting};
 use super::super::page_parts::titled_card;
 use super::super::local_datetime;
 use super::super::super::window::PlayedRun;
@@ -123,6 +123,7 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
     let step = (ground.width() / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
     let half = (step * BAR_SHARE).min(MOST_BAR) / 2.0;
     let mut day_before = String::new();
+    let mut axis = AxisDays::from_today();
     let mut days_end = f32::NEG_INFINITY;
     let mut left = ground.left() + 4.0;
     for (index, run) in shown.iter().enumerate()
@@ -156,11 +157,12 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
         let day = day_of(run.created_unix);
         if day != day_before
         {
-            let words = painter.layout_no_wrap(day.clone(), font.clone(), colors.muted);
+            let words = painter.layout_no_wrap(axis.label(&day), font.clone(), colors.muted);
             let start = middle - half;
             if start > days_end + DAY_ROOM && start + words.size().x <= ground.right()
             {
                 days_end = start + words.size().x;
+                axis.wrote(&day);
                 painter.galley(pos2(start, ground.bottom() + 5.0), words, colors.muted);
             }
             day_before = day;

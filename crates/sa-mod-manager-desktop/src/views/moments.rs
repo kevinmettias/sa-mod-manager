@@ -51,6 +51,45 @@ pub(super) fn day_of(unix: u64) -> String
     return local_datetime(unix).split(',').next().unwrap_or_default().to_string();
 }
 
+/// The days along the axis of a chart. A year is told only where it is another
+/// than that of the day before it, and at the start than that of today.
+pub(super) struct AxisDays
+{
+    year: String,
+}
+
+impl AxisDays
+{
+    pub(super) fn from_today() -> Self
+    {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| return time.as_secs());
+        return Self::after(&day_of(now));
+    }
+
+    fn after(day: &str) -> Self
+    {
+        return Self { year: year_of(day).to_string() };
+    }
+
+    /// `26 Dec`, for a `day` such as `26 Dec 2026`.
+    pub(super) fn label(&self, day: &str) -> String
+    {
+        let year = year_of(day);
+        return if year == self.year { day.trim_end_matches(year).trim_end().to_string() } else { day.to_string() };
+    }
+
+    /// The label of this day is on the axis.
+    pub(super) fn wrote(&mut self, day: &str)
+    {
+        self.year = year_of(day).to_string();
+    }
+}
+
+fn year_of(day: &str) -> &str
+{
+    return day.rsplit(' ').next().unwrap_or_default();
+}
+
 /// `42s`, `58 min` or `1 h 5 min`, for a length in seconds.
 pub(crate) fn lasting(seconds: u64) -> String
 {
@@ -79,6 +118,20 @@ mod tests
         assert_eq!(lasting(3529), "58 min");
         assert_eq!(lasting(HOUR * 2), "2 h");
         assert_eq!(lasting(HOUR + MINUTE * 5 + 30), "1 h 5 min");
+    }
+
+    #[test]
+    fn the_days_of_a_chart_name_a_year_only_where_it_changes()
+    {
+        let mut days = AxisDays::after("3 Feb 2027");
+        let mut told = Vec::new();
+        for day in ["30 Dec 2026", "31 Dec 2026", "2 Jan 2027", "3 Feb 2027"]
+        {
+            told.push(days.label(day));
+            days.wrote(day);
+        }
+        assert_eq!(told, ["30 Dec 2026", "31 Dec", "2 Jan 2027", "3 Feb"]);
+        assert_eq!(AxisDays::after("3 Feb 2027").label("1 Feb 2027"), "1 Feb");
     }
 
     #[test]

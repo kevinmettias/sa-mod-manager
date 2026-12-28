@@ -69,7 +69,7 @@ pub(super) use self::save_editor::{
     ComparedSave, EditReview, FieldDifference, RawSought, RawTreeLine, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorPackage,
     SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits, WaitingSave,
 };
-pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
+pub(super) use self::completion_panel::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
 #[cfg(test)]
 pub(super) use self::completion_panel::fixture_checklist;
 pub(super) use self::apply_review::{ApplyReview, ReviewFrom, ReviewRow};

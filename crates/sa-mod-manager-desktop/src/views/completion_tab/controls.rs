@@ -2,9 +2,9 @@
 //! the items are put together.
 
 use eframe::egui::{self, Key};
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping};
+use super::super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping};
 use super::super::chips::{Chip, NamePicker, choice};
-use super::super::icons::{Icon, icon_button};
+use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, icon_button};
 use super::super::super::theme::colors;
 use super::listing::{FilterCounts, character_figures, grouping_to_show};
 use crate::capabilities::world_map::regions::Tally;
@@ -21,7 +21,10 @@ const SEARCH_MARGINS: f32 = 76.0;
 /// What the picker of the region and the icons beside the search take.
 const REGION_WIDTH: f32 = 170.0;
 const CHARACTER_WIDTH: f32 = 150.0;
-const ICONS_WIDTH: f32 = 120.0;
+const ICONS_WIDTH: f32 = 156.0;
+
+/// From this width on the search has the room to say all that it looks through.
+const WIDE_SEARCH: f32 = 265.0;
 
 /// What was clicked beside the filters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +41,7 @@ pub(super) struct ViewSettings<'a>
     pub(super) search: &'a mut String,
     pub(super) filter: &'a mut ChecklistFilter,
     pub(super) grouping: &'a mut ChecklistGrouping,
+    pub(super) order: &'a mut CardOrder,
     pub(super) counted_only: &'a mut bool,
     pub(super) region: &'a mut Option<String>,
     pub(super) character: &'a mut Option<String>,
@@ -110,7 +114,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
 {
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
-    let ViewSettings { search, filter, grouping, counted_only, region, character } = view;
+    let ViewSettings { search, filter, grouping, order, counted_only, region, character } = view;
     ui.horizontal(|ui| {
         let region_width = if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH };
         let character_width = if offered.characters.is_empty() { 0.0 } else { CHARACTER_WIDTH };
@@ -137,6 +141,11 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
                 {
                     clicked = Some(click);
                 }
+            }
+            // The parts of the story follow each other, whatever is left of them.
+            if has_cards && *grouping != ChecklistGrouping::Story
+            {
+                order_menu(ui, order, offered.has_story);
             }
         });
     });
@@ -173,6 +182,45 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     return clicked;
 }
 
+/// Which of the cards stand first. The icon is lit up while that is not as usual.
+fn order_menu(ui: &mut egui::Ui, order: &mut CardOrder, has_story: bool)
+{
+    let button = egui::Button::new("").frame(false).min_size(egui::Vec2::splat(ICON_BUTTON_SIDE));
+    let menu = egui::menu::menu_custom_button(ui, button, |ui| {
+        ui.set_min_width(190.0);
+        ui.weak("Which cards stand first");
+        for own in CardOrder::ALL.into_iter().filter(|own| return has_story || *own != CardOrder::MostNow)
+        {
+            if ui.selectable_label(*order == own, order_in_words(own)).clicked()
+            {
+                *order = own;
+                ui.close_menu();
+            }
+        }
+    });
+    let button = menu.response;
+    let colors = colors(ui);
+    let ink = match *order
+    {
+        CardOrder::Game if button.hovered() || button.has_focus() => colors.text,
+        CardOrder::Game => colors.muted,
+        _ => colors.accent,
+    };
+    Icon::Order.paint(ui.painter(), button.rect.center(), ICON_SIDE, ink);
+    button.on_hover_text(format!("Which cards stand first: {}", order_in_words(*order).to_lowercase()));
+}
+
+fn order_in_words(order: CardOrder) -> &'static str
+{
+    return match order
+    {
+        CardOrder::Game => "The usual order",
+        CardOrder::MostNow => "Most to do now",
+        CardOrder::NearlyDone => "Nearest to complete",
+        CardOrder::Name => "By name",
+    };
+}
+
 /// All regions beside each other and one region alone exclude each other: what
 /// was chosen last holds.
 fn keep_apart(before: &(Option<String>, ChecklistGrouping), region: &mut Option<String>, grouping: &mut ChecklistGrouping)
@@ -199,7 +247,7 @@ fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
     let field = egui::TextEdit::singleline(search)
         .desired_width(width)
         .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
-        .hint_text("Search items, categories and districts");
+        .hint_text(if width < WIDE_SEARCH { "Search the checklist" } else { "Search items, categories and districts" });
     let field = ui.add(field).on_hover_text("Ctrl+F searches, Escape shows everything again");
     let ink = colors(ui).muted;
     Icon::Search.paint(ui.painter(), egui::pos2(field.rect.left() - 15.0, field.rect.center().y), 15.0, ink);

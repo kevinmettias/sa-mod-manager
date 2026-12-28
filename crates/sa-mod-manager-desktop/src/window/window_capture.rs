@@ -5,7 +5,7 @@
 
 use eframe::egui;
 use super::{
-    AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
+    AppError, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
 use super::{ModDetailsTab, resolve_initial_game_root};
@@ -234,6 +234,7 @@ fn apply_view(
         }
         "counted" => ui.completion.counted_only = value == "true",
         "nearest-first" => ui.completion.nearest_first = value == "true",
+        "card-order" => ui.completion.order = CardOrder::from_id(value),
         "history" => ui.completion.history.chosen = Some(value == "true"),
         "group" =>
         {

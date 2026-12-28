@@ -201,9 +201,19 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
     return (columns, width);
 }
 
-/// One group. Returns whether it was clicked.
-pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, is_open: bool) -> bool
+/// How a card stands among the others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct CardState
 {
+    pub(super) is_open: bool,
+    /// The heading over the cards says that they are extra content.
+    pub(super) is_extra_told: bool,
+}
+
+/// One group. Returns whether it was clicked.
+pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> bool
+{
+    let CardState { is_open, is_extra_told } = state;
     let (card, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, &group.name);
@@ -271,7 +281,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     }));
     pieces.extend(group.open.ending_in_words().map(|ending| return Piece::new(ending, &strong, theme::ink(ui, colors.warning))));
     pieces.extend(asked_for.map(|words| return Piece::new(words, &small, colors.faint)));
-    pieces.extend(group.is_extra.then(|| return Piece::new(EXTRA_CONTENT, &small, colors.faint).or_shorter(EXTRA_SHORT)));
+    pieces.extend((group.is_extra && !is_extra_told).then(|| return Piece::new(EXTRA_CONTENT, &small, colors.faint).or_shorter(EXTRA_SHORT)));
     let words = ui.fonts(|fonts| {
         let line = line_of_pieces(fonts, words_right - 10.0 - left, WORDS_GAP, &pieces);
         return fonts.layout_job(line);

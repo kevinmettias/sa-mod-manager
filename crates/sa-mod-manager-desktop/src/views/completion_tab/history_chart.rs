@@ -6,7 +6,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos
 use super::super::cards::{card, heading};
 use super::super::local_datetime;
 use super::super::icons::{Icon, icon_button};
-use super::super::moments::day_of;
+use super::super::moments::{AxisDays, day_of};
 use super::super::super::window::{Checklist, HistoryPanelState, SavePlace, SincePanelState};
 use crate::workspace::{HistoryProgress, ProgressAtSave, SaveHistory};
 
@@ -387,6 +387,7 @@ fn axes(ui: &egui::Ui, painter: &egui::Painter, plot: &Plot, progress: &HistoryP
     // Each day once, where its first save is and the day before leaves room.
     let mut free_from = f32::MIN;
     let mut day_before = String::new();
+    let mut axis = AxisDays::from_today();
     for (index, save) in progress.saves.iter().enumerate()
     {
         let day = day_of(save.kept.written_unix);
@@ -395,13 +396,14 @@ fn axes(ui: &egui::Ui, painter: &egui::Painter, plot: &Plot, progress: &HistoryP
             continue;
         }
         day_before.clone_from(&day);
-        let galley = painter.layout_no_wrap(day, font.clone(), color);
+        let galley = painter.layout_no_wrap(axis.label(&day), font.clone(), color);
         let x = (plot.x(index) - galley.size().x / 2.0).clamp(plot.area.left() - AXIS_WIDTH, painter.clip_rect().right() - galley.size().x);
         if x < free_from
         {
             continue;
         }
         free_from = x + galley.size().x + 12.0;
+        axis.wrote(&day);
         painter.vline(plot.x(index), plot.area.bottom()..=plot.area.bottom() + 4.0, faint);
         painter.galley(pos2(x, plot.area.bottom() + 5.0), galley, color);
     }
