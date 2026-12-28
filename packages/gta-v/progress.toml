@@ -746,6 +746,7 @@ item = [
 [[category]]
 id = "skills"
 name = "Skills at the maximum"
+amount = { called = "%" }
 mark = { done = 100, undone = 99 }
 early = { level = "fine" }
 item = [

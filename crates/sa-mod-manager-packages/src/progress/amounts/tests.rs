@@ -1,7 +1,7 @@
 //! What a game counts up to, read from a save made up of three numbers.
 
 use crate::progress::story::parse_story;
-use crate::progress::{ItemSteps, ManualMarks, evaluate_progress, parse_progress};
+use crate::progress::{Evaluated, ItemSteps, ManualMarks, evaluate_progress, moved_items, parse_progress};
 use crate::save_layout::parse_save_layout;
 
 const SAVE: &str = r#"
@@ -127,6 +127,30 @@ fn what_has_not_opened_yet_does_not_say_that_nothing_is_done()
     assert_eq!(twenty(0), "Where: Town.");
     assert_eq!(twenty(3), "So far: 3 of 20 wars won. Where: Town.");
     assert_eq!(told_of("wars", "twenty", 0, 0.0), "So far: 0 of 20 wars won. Where: Town.", "it is open, and followed");
+}
+
+#[test]
+fn two_saves_tell_what_is_further_along_without_being_done()
+{
+    let layout = parse_save_layout(SAVE).expect("the layout is valid");
+    let mut progress = parse_progress(CHECKLIST).expect("the checklist is valid");
+    let story = "[[available]]\nitems = [\"wars/twenty\"]\nafter = [\"wars/ten\"]\n[[available]]\nitems = [\"jobs/*\"]";
+    progress.story = Some(parse_story(story, &progress).expect("the story is valid"));
+    let report = |wars: i32, loot: f32| {
+        let save = [wars.to_le_bytes(), loot.to_le_bytes(), [6, 20, 7, 80]].concat();
+        let annotated = layout.match_file("slot", 12).expect("the format fits").interpret(&save).expect("the save reads");
+        return evaluate_progress(&progress, &annotated, &ManualMarks::default());
+    };
+    let moved = |then: (i32, f32), now: (i32, f32)| {
+        let (then, now) = (report(then.0, then.1), report(now.0, now.1));
+        let moved = moved_items(Evaluated { progress: &progress, report: &then }, Evaluated { progress: &progress, report: &now });
+        return moved.iter().map(|item| return format!("{} {} {}", item.name, item.in_words(), item.has_more())).collect::<Vec<_>>();
+    };
+    assert_eq!(moved((7, 0.0), (7, 0.0)), [""; 0]);
+    let first = ["Ten wars 7 → 8 true", "Burglar 0 → 1,240 true"];
+    assert_eq!(moved((7, 0.0), (8, 1240.0)), first, "the twenty wars come later, and count the same wars");
+    assert_eq!(moved((7, 1240.0), (12, 1240.0)), ["Twenty wars 7 → 12 true"], "ten wars are done, which is told as that");
+    assert_eq!(moved((12, 2000.0), (11, 2000.0)), ["Twenty wars 12 → 11 false", "Friend 12% → 11% false"]);
 }
 
 #[test]

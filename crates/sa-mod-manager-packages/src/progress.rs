@@ -45,7 +45,9 @@ use crate::prelude::{AppError, Path, fs};
 pub use self::achievements::{AchievementStanding, AchievementTies, LeftForAchievement};
 pub use self::campaign::Campaign;
 pub use self::change_check::{AskedChanges, ChangeFinding, CheckedChanges, EditedField, FindingLevel, check_changes};
-pub use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, changed_items, done_on_the_way};
+pub use self::changes::{
+    ChangedItem, ChecklistKind, Evaluated, MovedItem, can_lead_to, changed_items, done_on_the_way, moved_items,
+};
 pub(crate) use self::companions::ReadBeside;
 pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
 pub use self::game_gain::{GameGain, NextGain};

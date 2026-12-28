@@ -14,7 +14,7 @@ use super::super::moments::ago;
 use super::super::page_parts::{LongList, picker};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SinceBefore, SincePanelState};
-use crate::capabilities::progress::{ChangedItem, StoryItem};
+use crate::capabilities::progress::{ChangedItem, MovedItem, StoryItem};
 use crate::workspace::{SaveHistory, SavePlace};
 
 /// How many saves can be chosen here.
@@ -24,6 +24,9 @@ const PICKER_WIDTH: f32 = 108.0;
 
 /// So many categories are shown before somebody asks for the others.
 const FIRST_GROUPS: usize = 5;
+
+/// So many items that are further along are shown before somebody asks for the others.
+const FIRST_MOVED: usize = 6;
 
 /// So many names of one category.
 const FIRST_NAMES: usize = 12;
@@ -199,6 +202,10 @@ pub(super) fn since_card(
             (Turned::Opened, opened(&shown.opened)),
         ]
         {
+            if turn == Turned::Opened
+            {
+                action = moved_rows(ui, checklist, &shown.moved).or(action);
+            }
             action = group_rows(ui, checklist, turn, &groups).or(action);
         }
         return action;
@@ -244,7 +251,8 @@ fn figures(ui: &mut egui::Ui, shown: &SinceBefore)
         ui.spacing_mut().item_spacing.x = 10.0;
         if shown.items.is_empty()
         {
-            ui.label(theme::muted(ui, "Nothing on the checklist changed"));
+            let words = if shown.moved.is_empty() { "Nothing on the checklist changed" } else { "Nothing new is done" };
+            ui.label(theme::muted(ui, words));
         }
         for (turn, count, words) in counts.into_iter().filter(|(_, count, _)| return *count > 0)
         {
@@ -256,6 +264,38 @@ fn figures(ui: &mut egui::Ui, shown: &SinceBefore)
             ui.label(theme::muted(ui, format!("{then}% → {now}%"))).on_hover_text("The game's own percentage, before and after");
         }
     });
+}
+
+/// The items that are further along without being done, or less far, each with how much
+/// of it there was and is.
+fn moved_rows(ui: &mut egui::Ui, checklist: &Checklist, moved: &[MovedItem]) -> Option<ChecklistAction>
+{
+    if moved.is_empty()
+    {
+        return None;
+    }
+    ui.add_space(6.0);
+    let title = if moved.iter().all(MovedItem::has_more) { "Further along" } else { "Further along, or less far" };
+    ui.label(theme::muted(ui, title));
+    let list = LongList::new(ui, "moved", [moved.len(), FIRST_MOVED]);
+    let mut action = None;
+    for item in moved.iter().take(list.shown(ui))
+    {
+        let standing = checklist.report.story.as_ref().and_then(|story| return story.of(&item.category_id, &item.id));
+        let row = ItemRow {
+            sign: sign_of_item(checklist, &item.category_id, &item.id, When::Now),
+            name: &item.name,
+            person: None,
+            below: vec![Piece::new(&item.category, &small_font(), colors(ui).muted)],
+            end: item.in_words(),
+            end_color: if item.has_more() { colors(ui).accent } else { colors(ui).warning },
+            is_open: None,
+        };
+        let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, standing));
+        action = place_asked(&row, checklist, &item.category_id, &item.id).or(action);
+    }
+    list.more_button(ui);
+    return action;
 }
 
 /// The items to which the same happened: a line for each category.
@@ -398,7 +438,15 @@ mod tests
         assert_eq!(gained(&state), None);
         let items = vec![changed("Tags", "1", true), changed("Tags", "2", false)];
         let place = SavePlace::File("before.b".into());
-        let shown = SinceBefore { save: place, written_unix: 1, is_later: false, items, opened: Vec::new(), game_percent: None };
+        let shown = SinceBefore {
+            save: place,
+            written_unix: 1,
+            is_later: false,
+            items,
+            moved: Vec::new(),
+            opened: Vec::new(),
+            game_percent: None,
+        };
         state.shown = Some(shown.clone());
         assert_eq!(gained(&state), Some(1));
         state.shown = Some(SinceBefore { is_later: true, ..shown });

@@ -325,10 +325,20 @@ impl ItemSteps
 
     fn figures(&self) -> [String; 2]
     {
-        return [self.done, self.count].map(|number| {
-            return u64::try_from(number).map_or_else(|_| return number.to_string(), |number| return amount("", number));
-        });
+        return [self.done, self.count].map(grouped);
     }
+
+    /// So many of them by themselves: `1,240`, or `12%`.
+    pub(super) fn figure(&self, number: usize) -> String
+    {
+        return if self.is_percent() { format!("{number}%") } else { grouped(number) };
+    }
+}
+
+/// `1,240`
+fn grouped(number: usize) -> String
+{
+    return u64::try_from(number).map_or_else(|_| return number.to_string(), |number| return amount("", number));
 }
 
 /// `third`, or `number 12` for what has a long word.

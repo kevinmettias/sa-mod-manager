@@ -1,6 +1,6 @@
 //! `progress --history`: how far the player was in each save the profile had.
 
-use crate::capabilities::progress::{ChangedItem, ManualMarks, NeededPart};
+use crate::capabilities::progress::{ChangedItem, ManualMarks, MovedItem, NeededPart};
 use crate::cli::print_json_report;
 use crate::prelude::{AppError, Path};
 use crate::reporting::local_datetime;
@@ -44,6 +44,8 @@ struct PrintedSave<'p>
     game_needs: Option<&'p NeededPart>,
     /// What reads differently from the save before.
     changed: &'p [ChangedItem],
+    /// What is left to do in both, and further along or less far than in the save before.
+    moved: &'p [MovedItem],
 }
 
 #[derive(serde::Serialize)]
@@ -109,6 +111,13 @@ pub(super) fn print_history(
                 println!("    {title}: {names}");
             }
         }
+        for (title, has_more) in [("further along", true), ("less far", false)]
+        {
+            if let Some(names) = moved_names(save, has_more)
+            {
+                println!("    {title}: {names}");
+            }
+        }
     }
     for left_out in &progress.left_out
     {
@@ -136,6 +145,7 @@ fn printed_save(save: &ProgressAtSave) -> PrintedSave<'_>
         total: save.total,
         game_needs: save.needed.as_ref(),
         changed: &save.changed,
+        moved: &save.moved,
     };
 }
 
@@ -165,8 +175,17 @@ const NAMED_ITEMS: usize = 12;
 
 fn changed_names(save: &ProgressAtSave, is_done: bool) -> Option<String>
 {
-    let mut names: Vec<String> =
-        save.changed.iter().filter(|item| return item.is_done == is_done).map(|item| return item.name.clone()).collect();
+    return listed(save.changed.iter().filter(|item| return item.is_done == is_done).map(|item| return item.name.clone()).collect());
+}
+
+fn moved_names(save: &ProgressAtSave, has_more: bool) -> Option<String>
+{
+    let moved = save.moved.iter().filter(|item| return item.has_more() == has_more);
+    return listed(moved.map(|item| return format!("{} {}", item.name, item.in_words())).collect());
+}
+
+fn listed(mut names: Vec<String>) -> Option<String>
+{
     let more = names.len().saturating_sub(NAMED_ITEMS);
     names.truncate(NAMED_ITEMS);
     if more > 0

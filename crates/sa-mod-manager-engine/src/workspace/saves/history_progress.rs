@@ -3,8 +3,8 @@
 
 use crate::capabilities::progress::{
     Campaign,
-    ChangedItem, ChecklistKind, Evaluated, ManualMarks, NeededPart, ProgressLayout, ProgressReport, SaveChecklist,
-    SaveToCheck, StoryStanding, can_lead_to, changed_items, done_on_the_way, load_checklist,
+    ChangedItem, ChecklistKind, Evaluated, ManualMarks, MovedItem, NeededPart, ProgressLayout, ProgressReport, SaveChecklist,
+    SaveToCheck, StoryStanding, can_lead_to, changed_items, done_on_the_way, load_checklist, moved_items,
 };
 use crate::prelude::{AppError, BTreeSet, Path};
 use super::save_history::{HistorySource, KeptSave, SaveHistory, WentBack, is_left_behind};
@@ -262,6 +262,8 @@ pub struct ProgressAtSave
     pub needed: Option<NeededPart>,
     /// What changed since the save before; nothing for the first one.
     pub changed: Vec<ChangedItem>,
+    /// What is further along since the save before, or less far, without being done.
+    pub moved: Vec<MovedItem>,
 }
 
 /// A save that is not part of it, and why.
@@ -353,6 +355,10 @@ impl HistoryProgress
                 changed: before
                     .as_ref()
                     .map(|before| return changed_items(before.evaluated(), reading.evaluated()))
+                    .unwrap_or_default(),
+                moved: before
+                    .as_ref()
+                    .map(|before| return moved_items(before.evaluated(), reading.evaluated()))
                     .unwrap_or_default(),
             });
             before = Some(reading);

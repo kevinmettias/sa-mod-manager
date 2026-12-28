@@ -5,6 +5,8 @@ use crate::prelude::*;
 use super::SaveChecklist;
 use super::report::ProgressReport;
 use super::schema::{ProgressCategory, ProgressItem, ProgressLayout};
+use super::steps::ItemSteps;
+use super::story::item_key;
 
 /// One item that reads differently in two saves.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -16,6 +18,36 @@ pub struct ChangedItem
     pub name: String,
     /// Done in the later save.
     pub is_done: bool,
+}
+
+/// An item that is done in neither save, and of which the later one has more, or less.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MovedItem
+{
+    pub category_id: String,
+    pub category: String,
+    pub id: String,
+    pub name: String,
+    /// How much of it the earlier save had.
+    pub was: usize,
+    /// How far the later save is.
+    pub now: ItemSteps,
+}
+
+impl MovedItem
+{
+    /// `0 → 11`, or `12% → 18%`.
+    #[must_use]
+    pub fn in_words(&self) -> String
+    {
+        return format!("{} → {}", self.now.figure(self.was), self.now.figure(self.now.done));
+    }
+
+    #[must_use]
+    pub fn has_more(&self) -> bool
+    {
+        return self.now.done > self.was;
+    }
 }
 
 /// Which checklist a save has. A game and its episodes share a save format and
@@ -94,6 +126,36 @@ pub fn changed_items(then: Evaluated<'_>, now: Evaluated<'_>) -> Vec<ChangedItem
                 name: changed.item.name.clone(),
                 is_done: changed.is_done,
             };
+        })
+        .collect();
+}
+
+/// The items that are left to do in both saves and are further along in one of them. One
+/// that has not opened yet is not told: its number can be that of what comes before it.
+pub fn moved_items(then: Evaluated<'_>, now: Evaluated<'_>) -> Vec<MovedItem>
+{
+    return compared(then, now)
+        .filter(|item| return !item.was_done && !item.is_done)
+        .filter_map(|both| {
+            let (category, item) = (both.category, both.item);
+            let key = item_key(&category.id, &item.id);
+            let steps = now.report.steps.get(&key)?;
+            let standing = now.report.story.as_ref().and_then(|story| return story.of(&category.id, &item.id));
+            if steps.next.is_none() && standing.is_some_and(|standing| return standing.availability.is_shut())
+            {
+                return None;
+            }
+            let was = then.report.steps.get(&key).map_or(0, |steps| return steps.done);
+            return (was != steps.done).then(|| {
+                return MovedItem {
+                    category_id: category.id.clone(),
+                    category: category.name.clone(),
+                    id: item.id.clone(),
+                    name: item.name.clone(),
+                    was,
+                    now: steps.clone(),
+                };
+            });
         })
         .collect();
 }

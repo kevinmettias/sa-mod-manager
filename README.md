@@ -103,7 +103,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
    search lists and counts one region alone, so you see when Los Santos has no tag left. A click on a
    figure lists what the filter asks for there. Tick an item
   to have it done, or not done, in the save itself. "What changed" lists what you have done since the save
-  before, or since any other you pick, and what you can do now and could not then. "Only what the game counts" hides what its own
+  before, or since any other you pick, what is further along without being done, such as "Taxi driver 0 → 11", and what
+  you can do now and could not then. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
