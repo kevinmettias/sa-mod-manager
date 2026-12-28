@@ -273,6 +273,14 @@ impl Land<'_>
         return MapLook::of(self.panel.dimmed, ui.visuals().dark_mode);
     }
 
+    /// How tall a picture with all of these places is, as a share of its width.
+    pub(in super::super) fn shape(&self, markers: &[&MapMarker]) -> Option<f32>
+    {
+        let picture = self.map.picture_size()?;
+        let part = part_around(&to_be_seen(self, markers))?;
+        return Some(part.height() * picture.y / (part.width() * picture.x));
+    }
+
     /// Before the first of the pictures that one frame draws.
     pub(in super::super) fn begin(&self, ui: &egui::Ui, textures: &mut MapTextures)
     {

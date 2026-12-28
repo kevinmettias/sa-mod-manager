@@ -1,7 +1,7 @@
 //! The line that says what the checklist lists: the search, the filters and how
 //! the items are put together.
 
-use eframe::egui::{self, Key};
+use eframe::egui::{self, Key, vec2};
 use super::super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping};
 use super::super::chips::{Chip, NamePicker, choice};
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, icon_button};
@@ -159,19 +159,31 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
     let ViewSettings { search, filter, grouping, order, counted_only, region, character } = view;
-    ui.horizontal(|ui| {
-        let region_width = if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH };
-        let character_width = if offered.characters.is_empty() { 0.0 } else { CHARACTER_WIDTH };
-        search_field(ui, search, region_width + character_width);
+    let region_width = if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH };
+    let character_width = if offered.characters.is_empty() { 0.0 } else { CHARACTER_WIDTH };
+    let fits = has_room_beside_search(ui.available_width(), region_width + character_width);
+    let mut pickers = |ui: &mut egui::Ui| {
+        let height = ui.spacing().interact_size.y;
         if !offered.regions.is_empty()
         {
             let picker = NamePicker { id: "completion_region", width: REGION_WIDTH - 20.0, any: "Everywhere", before: "" };
-            picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
+            ui.allocate_ui(vec2(REGION_WIDTH - 20.0, height), |ui| {
+                picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
+            });
         }
         if !offered.characters.is_empty()
         {
             let picker = NamePicker { id: "completion_character", width: CHARACTER_WIDTH - 20.0, any: "Any character", before: "" };
-            picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
+            ui.allocate_ui(vec2(CHARACTER_WIDTH - 20.0, height), |ui| {
+                picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
+            });
+        }
+    };
+    ui.horizontal(|ui| {
+        search_field(ui, search, if fits { region_width + character_width } else { 0.0 });
+        if fits
+        {
+            pickers(ui);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let [close, open] = foldable.hints();
@@ -217,6 +229,11 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
                 *counted_only = !*counted_only;
             }
         }
+        // On a narrow page they would lie under the buttons beside the search.
+        if !fits
+        {
+            pickers(ui);
+        }
     });
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
@@ -225,6 +242,12 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     });
     keep_apart(&before, region, grouping);
     return clicked;
+}
+
+/// Whether pickers of this width stand between the search, at its narrowest, and the buttons.
+fn has_room_beside_search(row: f32, pickers: f32) -> bool
+{
+    return NARROWEST_SEARCH + SEARCH_MARGINS + pickers + ICONS_WIDTH <= row;
 }
 
 /// Which of the cards stand first. The icon is lit up while that is not as usual.
@@ -380,6 +403,14 @@ mod tests
         assert_eq!(table, (None, by_region), "the table was asked for in a region");
         let story = after((harbour.clone(), ChecklistGrouping::Category), harbour.clone(), ChecklistGrouping::Story);
         assert_eq!(story, (harbour, ChecklistGrouping::Story));
+    }
+
+    #[test]
+    fn the_pickers_leave_the_line_of_the_search_before_they_lie_under_its_buttons()
+    {
+        assert!(has_room_beside_search(1000.0, REGION_WIDTH + CHARACTER_WIDTH));
+        assert!(!has_room_beside_search(660.0, REGION_WIDTH + CHARACTER_WIDTH), "in a small window of a game with characters");
+        assert!(has_room_beside_search(660.0, REGION_WIDTH));
     }
 
     /// One frame of the search field with these keys pressed.

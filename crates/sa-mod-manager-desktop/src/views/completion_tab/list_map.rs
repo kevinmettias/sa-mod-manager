@@ -21,8 +21,9 @@ pub(super) const GAP: f32 = 18.0;
 /// A shorter list leaves room below itself, for the map to have this height.
 pub(super) const LEAST_HEIGHT: f32 = 260.0;
 
-/// Taller than this share of its width the picture shows more sea than places.
-const MOST_OF_WIDTH: f32 = 1.15;
+/// How tall the map is, as a share of its width: as its places lie, but neither a strip
+/// nor a tower.
+const SHAPES: std::ops::RangeInclusive<f32> = 0.7..=1.15;
 
 /// What stands above a list that was just opened, its card and its head: the whole map is
 /// in sight below them.
@@ -31,10 +32,12 @@ const ABOVE_THE_LIST: f32 = 230.0;
 /// How far from the end of the page the map stays, where the page fades out.
 const CLEAR_OF_FADE: f32 = 32.0;
 
-/// Where the map stands in its column beside the list, with this much of the page in sight.
-fn map_area(column: Rect, seen: Rangef) -> Rect
+/// Where a map of this shape stands in its column beside the list, with this much of the
+/// page in sight.
+fn map_area(column: Rect, shape: f32, seen: Rangef) -> Rect
 {
-    let height = (seen.span() - ABOVE_THE_LIST).min(column.width() * MOST_OF_WIDTH).min(column.height()).max(LEAST_HEIGHT);
+    let wanted = column.width() * shape.clamp(*SHAPES.start(), *SHAPES.end());
+    let height = (seen.span() - ABOVE_THE_LIST).min(wanted).min(column.height()).max(LEAST_HEIGHT);
     let lowest = (column.bottom() - height).max(column.top());
     let top = (seen.min + CLEAR_OF_FADE).clamp(column.top(), lowest);
     return Rect::from_min_size(pos2(column.left(), top), vec2(column.width(), height));
@@ -104,7 +107,11 @@ impl<'a> ListMaps<'a>
     pub(super) fn show(&mut self, ui: &mut egui::Ui, column: Rect, (list, places): (&str, &[MarkerKey]), pointed: Option<&MarkerKey>) -> Option<MapClick>
     {
         self.drawn.has_any = true;
-        let area = map_area(column, ui.clip_rect().y_range());
+        let panel = self.panel;
+        let land = panel.map.as_ref().map(|map| return Land { panel, map, pointed, route: None, has_player: false });
+        let markers = land.as_ref().map(|land| return markers_of(land.map, places)).unwrap_or_default();
+        let shape = land.as_ref().and_then(|land| return land.shape(&markers)).unwrap_or(1.0);
+        let area = map_area(column, shape, ui.clip_rect().y_range());
         let mut ui = ui.new_child(UiBuilder::new().id_salt(("list_map", list)).max_rect(area));
         let response = ui.interact(area, ui.id().with("map"), egui::Sense::click());
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Open the map"));
@@ -112,19 +119,17 @@ impl<'a> ListMaps<'a>
         {
             return None;
         }
-        let panel = self.panel;
-        let Some(map) = &panel.map else
+        let Some(land) = land else
         {
             ui.painter().rect_filled(area, CornerRadius::same(theme::CONTROL_CORNER), colors(&ui).sunken);
             ui.put(Rect::from_center_size(area.center(), Vec2::splat(32.0)), egui::Spinner::new().size(24.0).color(Color32::GRAY));
             return None;
         };
-        let land = Land { panel, map, pointed, route: None, has_player: false };
         if !std::mem::replace(&mut self.is_begun, true)
         {
             land.begin(&ui, self.textures);
         }
-        let under = land.draw(&ui, self.textures, area, &response, &markers_of(map, places));
+        let under = land.draw(&ui, self.textures, area, &response, &markers);
         if under.is_some()
         {
             self.drawn.pointed.clone_from(&under);
@@ -161,11 +166,20 @@ mod tests
     {
         let seen = Rangef::new(100.0, 800.0);
         let column = |top: f32, height: f32| return Rect::from_min_size(pos2(500.0, top), vec2(450.0, height));
+        let map_area = |column: Rect, seen: Rangef| return map_area(column, 2.0, seen);
         let opened = map_area(column(300.0, 2000.0), seen);
         assert_eq!((opened.top(), opened.height()), (300.0, 470.0), "beside the first of the items");
         assert!(opened.bottom() <= seen.max, "and all of it in sight");
         assert_eq!(map_area(column(-600.0, 2000.0), seen).top(), 132.0, "scrolled down, it stays at the top of the page");
         assert_eq!(map_area(column(-1700.0, 2000.0), seen).bottom(), 300.0, "and leaves with the end of the list");
         assert_eq!(map_area(column(300.0, 60.0), seen).height(), LEAST_HEIGHT, "a short list has a map as well");
+    }
+
+    #[test]
+    fn a_map_is_no_taller_than_its_places_need()
+    {
+        let column = Rect::from_min_size(pos2(500.0, 300.0), vec2(450.0, 2000.0));
+        let height = |shape: f32| return map_area(column, shape, Rangef::new(100.0, 1200.0)).height();
+        assert_eq!([height(0.2), height(0.8), height(3.0)], [315.0, 360.0, 517.5]);
     }
 }
