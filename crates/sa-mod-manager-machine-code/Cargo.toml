@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-machine-code"
+version = "0.1.0"
+edition = "2024"
+description = "The instructions of x86 and x64 programs as text, and text as instructions"
+
+[lints]
+workspace = true
+
+[dependencies]
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "encoder", "op_code_info", "instr_info", "intel", "masm"] }

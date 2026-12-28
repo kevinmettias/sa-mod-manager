@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-byte-templates"
+version = "0.1.0"
+edition = "2024"
+description = "Descriptions of binary formats, written in the languages of other byte editors, and the tree of fields they find in a file"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-byte-editing = { path = "../sa-mod-manager-byte-editing" }

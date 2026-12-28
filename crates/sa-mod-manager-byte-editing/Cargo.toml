@@ -1,0 +1,13 @@
+[package]
+name = "sa-mod-manager-byte-editing"
+version = "0.1.0"
+edition = "2024"
+description = "What any bytes hold and how they are changed, whether they come from a file or from a running program"
+
+[lints]
+workspace = true
+
+[dependencies]
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"

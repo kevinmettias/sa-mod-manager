@@ -33,6 +33,16 @@ Crates for one format or one game (`sa-mod-manager-gta-sa-save`,
 part of it at any size. The modules, the sandbox, the packages and the window all
 speak of the same drawing, so it depends on nothing.
 
+Four crates read and change bytes, whatever they belong to, and none of them knows a
+game, a package or a window:
+
+| Crate | What it holds |
+|---|---|
+| `sa-mod-manager-byte-editing` | A document that is changed and changed back, values, searching, checks, comparison, patch files |
+| `sa-mod-manager-byte-templates` | Descriptions of formats in the languages of other byte editors, and the tree of fields they find |
+| `sa-mod-manager-machine-code` | x86 and x64 instructions as text, and text as instructions |
+| `sa-mod-manager-live-memory` | The memory of a running program: finding values, keeping them, changing them |
+
 Inside the engine:
 
 | Module | What it does |
