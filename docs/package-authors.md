@@ -1960,13 +1960,15 @@ any characters: `missions/*` is the whole category.
 | `[[available]] after_any` | list | – | One of these is enough. |
 | `[[available]] until` | list of items and events | – | The first of these that is done closes it. |
 | `[[available]] in_order` | true/false | false | Each item of the list opens after the one before it. |
-| `[[available]] when` | string | – | The hours or days in which it can be done: "From 20:00 to 6:00". |
+| `[[available]] hours` | list of two times | – | From when to when of a day it can be started: `["20:00", "6:00"]`. The second may be earlier than the first; then it goes past midnight. |
+| `[[available]] when` | string | – | When it can be started, where that is no span of hours: "Saturdays and Sundays". Not beside `hours`. |
 | `[[available]] call` | string | – | What the phone has to do with it: "The phone rings before it opens". |
 | `[[available]] place` | string | – | Where it starts, in words. |
 | `[[available]] needs` | list of strings | – | What the player has to have, each by itself: "20% driving skill". |
 | `[[available]] reward` | string | – | What it brings. |
 | `[[available]] risk` | string, or `{ text = "…", until = "category/item" }` | – | What to beware of. With `until` it is no longer shown once that item is done. |
 | `[[available]] note` | string | – | What fits none of these. The user sees all of them as a table, so keep each short. |
+| `[clock] hour`, `minute` | field paths | both **required** in the table | Where a save has the time of the day in the game. With it, what can be done now but not at the hour at which the save goes on says when it opens. |
 | `[[person]] name` | string | **required** | Somebody who gives the player missions. The map and the checklist show, find and group them by this name. |
 | `[[person]] items` | list of items | **required** | What this person gives. An item has one giver at most. |
 | `[[character]] name` | string | **required** | One of several the player can be. The map and the checklist show what each of them can do. |
@@ -2011,7 +2013,12 @@ items = ["relics/*"]
 after = ["missions/first-flight"]
 until = ["event/pilot-gone"]
 place = "The islands, which only the pilot flies to"
+hours = ["9:00", "17:00"]
 needs = ["A pilot's licence"]
+
+[clock]
+hour = "header.hour"
+minute = "header.minute"
 
 [[person]]
 name = "Ann"

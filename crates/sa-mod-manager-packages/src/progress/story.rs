@@ -3,6 +3,7 @@
 //! [`standing`] says what that means for one save.
 
 mod facts;
+mod hours;
 mod reading;
 mod schema;
 mod standing;
@@ -14,8 +15,10 @@ use crate::prelude::*;
 use super::save_fields::SaveFields;
 use super::state::ItemState;
 use self::facts::Risk;
+use self::hours::Clock;
 
 pub use self::facts::{FactKind, Facts, LowSkill};
+pub use self::hours::{Hours, TimeOfDay};
 pub use self::schema::parse_story;
 pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Waiting};
 pub use self::words::{Urgency, WhenRow};
@@ -34,6 +37,8 @@ pub struct Story
     opens_in: BTreeMap<String, usize>,
     people: People,
     characters: Characters,
+    /// Where a save has the time of the day.
+    clock: Option<Clock>,
 }
 
 /// Whom the player can be, and which items only some of them can do.
@@ -113,6 +118,12 @@ impl Story
     pub(super) fn event_states(&self, fields: &SaveFields<'_>) -> EventStates
     {
         return self.events.iter().map(|event| return (event.key.clone(), event.state.evaluate(fields))).collect();
+    }
+
+    /// The time of the day at which a save goes on, where the package says how to read it.
+    pub(super) fn time_in(&self, fields: &SaveFields<'_>) -> Option<TimeOfDay>
+    {
+        return self.clock.as_ref()?.in_save(fields);
     }
 
     /// The states that are read from the save, for the index of its arrays.

@@ -11,6 +11,11 @@
 # side, in any order. The strongholds stand in the parts where the story needs them: four for the last mission
 # of each arc, one of the prologue for the first Ultor mission, one for the last.
 
+# The time of the day at which the save goes on, for what can only be started at some hours.
+[clock]
+hour = "clock.hour"
+minute = "clock.minute"
+
 [[story_part]]
 id = "prologue"
 name = "Prologue"
@@ -1405,7 +1410,7 @@ note = "Pick up the list, then kill a pimp in the Red Light district."
 [[available]]
 items = ["hitman/pr-2"]
 after = ["missions/tss02"]
-when = "22:00 to 4:00"
+hours = ["22:00", "4:00"]
 reward = "One full list: hand grenades. Three: satchel charges. All five: unlimited ammo for rifles from your cribs"
 note = "Pick up the list, then go to the Suburbs cemetery."
 

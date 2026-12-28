@@ -3,6 +3,7 @@
 
 use crate::prelude::*;
 use super::facts::{Facts, Risk};
+use super::hours::{Clock, Hours};
 use super::{Characters, Need, People, Story, StoryEvent, StoryPart, Window, item_key};
 use super::super::item_patterns::matches_pattern;
 use super::super::schema::ProgressLayout;
@@ -22,6 +23,7 @@ struct StoryFile
     people: Vec<PersonSchema>,
     #[serde(default, rename = "character")]
     characters: Vec<CharacterSchema>,
+    clock: Option<Clock>,
 }
 
 /// Who gives the player these items.
@@ -76,6 +78,8 @@ struct WindowSchema
     /// Each of the items opens after the one before it.
     #[serde(default)]
     in_order: bool,
+    /// From when to when of a day, or in words what is no such span.
+    hours: Option<[String; 2]>,
     when: Option<String>,
     call: Option<String>,
     place: Option<String>,
@@ -108,6 +112,7 @@ impl WindowSchema
     fn facts(&self) -> Facts
     {
         return Facts {
+            hours: None,
             when: self.when.clone(),
             call: self.call.clone(),
             place: self.place.clone(),
@@ -200,6 +205,7 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
     story.opens_in = opening_parts(&story);
     story.people = people(&file.people, &references)?;
     story.characters = characters(&file.characters, &references)?;
+    story.clock = file.clock;
     return Ok(story);
 }
 
@@ -251,7 +257,13 @@ fn people(schemas: &[PersonSchema], references: &References) -> Result<People, A
 /// The facts of a window, none of which may be empty.
 fn checked_facts(window: &WindowSchema) -> Result<Facts, AppError>
 {
-    let facts = window.facts();
+    let mut facts = window.facts();
+    if let Some(span) = &window.hours
+    {
+        let hours = Hours::parse(span).filter(|_| return window.when.is_none());
+        let refused = || return invalid(&format!("the `hours` of `{}` are two times like \"9:00\", and stand without a `when`", window.items.join("`, `")));
+        facts.hours = Some(hours.ok_or_else(refused)?);
+    }
     let lone = [&facts.when, &facts.call, &facts.place, &facts.reward, &facts.note];
     if lone.into_iter().flatten().chain(&facts.needs).any(|text| return text.trim().is_empty())
     {

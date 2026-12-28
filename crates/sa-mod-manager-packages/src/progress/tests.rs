@@ -258,6 +258,69 @@ unit = "ms"
 }
 
 #[test]
+fn what_is_closed_at_the_hour_of_the_save_says_when_it_opens()
+{
+    let layout_text = r#"
+[[format]]
+id = "v"
+match = { size = 4 }
+endian = "little"
+
+[[format.field]]
+path = "clock.hour"
+at = 0
+type = "u8"
+
+[[format.field]]
+path = "clock.minute"
+at = 1
+type = "u8"
+
+[[format.field]]
+path = "met"
+at = 2
+type = "u8"
+"#;
+    let progress_text = r#"
+[[category]]
+id = "dates"
+name = "Dates"
+item = [
+    { id = "ann", name = "Ann", state = { field = "met", equals = 1 } },
+    { id = "bea", name = "Bea", state = { field = "met", equals = 2 } },
+]
+"#;
+    let story_text = r#"
+[clock]
+hour = "clock.hour"
+minute = "clock.minute"
+
+[[available]]
+items = ["dates/ann"]
+hours = ["20:00", "6:00"]
+
+[[available]]
+items = ["dates/bea"]
+after = ["dates/ann"]
+hours = ["9:00", "17:00"]
+"#;
+    let mut progress = parse_progress(progress_text).expect("the checklist parses");
+    progress.story = Some(story::parse_story(story_text, &progress).expect("the story parses"));
+    let layout = parse_save_layout(layout_text).expect("the layout parses");
+    let told_at = |hour: u8, date: &str| {
+        let annotated = layout.match_file("save.v", 4).expect("the format matches").interpret(&[hour, 5, 0, 0]).expect("the save is read");
+        let story = evaluate_progress(&progress, &annotated, &ManualMarks::default()).story.expect("the package has a story");
+        let standing = story.of("dates", date).expect("nobody is met yet");
+        return (standing.hint(), standing.facts.in_words());
+    };
+    let told = |hint: Option<&str>, words: &str| return (hint.map(str::to_string), Some(words.to_string()));
+    assert_eq!(told_at(12, "ann"), told(Some("opens at 20:00"), "Time: 20:00 to 6:00, but this save goes on at 12:05."));
+    assert_eq!(told_at(23, "ann"), told(None, "Time: 20:00 to 6:00, and this save goes on at 23:05."));
+    assert_eq!(told_at(77, "ann"), told(None, "Time: 20:00 to 6:00."), "77 is no hour");
+    assert_eq!(told_at(12, "bea").1.as_deref(), Some("Time: 9:00 to 17:00."), "she cannot be met at any hour yet");
+}
+
+#[test]
 fn progress_refuses_duplicate_item_ids()
 {
     let items = vec![

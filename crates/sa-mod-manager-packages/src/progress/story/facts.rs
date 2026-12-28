@@ -5,6 +5,7 @@ use crate::prelude::*;
 use super::super::prices::Price;
 use super::super::skills::time_in_words;
 use super::super::steps::ItemSteps;
+use super::hours::Hours;
 
 /// What a fact is about, in the order in which facts are told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -48,7 +49,10 @@ pub struct Facts
     /// How far the save is with something that is done in steps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<ItemSteps>,
-    /// The hours or days at which it can be started.
+    /// The hours of the day at which it can be started.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hours: Option<Hours>,
+    /// When it can be started, where that is no span of hours.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
     /// Who calls before it opens.
@@ -103,6 +107,12 @@ impl Facts
         return self.note.is_none() && self.rows().is_empty();
     }
 
+    /// The hours or days at which it can be started, without the time of the save.
+    pub fn opening_times(&self) -> Option<String>
+    {
+        return self.hours.as_ref().map(Hours::span).or_else(|| return self.when.clone());
+    }
+
     /// Every fact but the note, in the order to tell them.
     pub fn rows(&self) -> Vec<(FactKind, String)>
     {
@@ -110,7 +120,7 @@ impl Facts
         let training: Vec<String> = self.training.iter().map(LowSkill::in_words).collect();
         let rows = [
             (FactKind::Steps, self.steps.as_ref().and_then(ItemSteps::in_words)),
-            (FactKind::When, self.when.clone()),
+            (FactKind::When, self.hours.as_ref().map(Hours::in_words).or_else(|| return self.when.clone())),
             (FactKind::Call, self.call.clone()),
             (FactKind::Place, self.place.clone()),
             (FactKind::Needs, needs),
@@ -157,6 +167,9 @@ mod tests
             ..Facts::default()
         };
         assert!(!facts.is_empty());
+        assert_eq!(facts.opening_times(), facts.when);
+        let hours = Hours::parse(&["9:00".to_string(), "17:00".to_string()]);
+        assert_eq!(Facts { hours, ..Facts::default() }.opening_times().as_deref(), Some("9:00 to 17:00"));
         assert_eq!(
             facts.rows(),
             [(FactKind::When, "9:00 to 17:00".to_string()), (FactKind::Needs, "a car, some luck".to_string())]

@@ -125,7 +125,7 @@ impl ItemStanding
         {
             Availability::Now { ends: None } => match self.facts.training.as_slice()
             {
-                [] => self.facts.price.as_ref().and_then(Price::missing_in_words),
+                [] => self.facts.price.as_ref().and_then(Price::missing_in_words).or_else(|| return self.opening_hour()),
                 [one] => Some(format!("train {} first", one.name)),
                 [first, rest @ ..] => Some(format!("train {} and {} more first", first.name, rest.len())),
             },
@@ -153,6 +153,13 @@ impl ItemStanding
             _ => None,
         };
         return Some(last.map_or_else(|| return hint.clone(), |last| return format!("{hint}, ends with “{}”", last.name)));
+    }
+
+    /// When it opens, for something that is closed at the hour at which the save goes on.
+    fn opening_hour(&self) -> Option<String>
+    {
+        let hours = self.facts.hours.as_ref().filter(|hours| return hours.is_closed())?;
+        return Some(format!("opens at {}", hours.from));
     }
 
     /// Whether nothing has to be earned for it first: neither money nor a skill.

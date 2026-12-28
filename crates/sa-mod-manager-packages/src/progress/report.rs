@@ -202,6 +202,7 @@ pub(super) fn evaluate_with_companions(
     let skills = progress.skill_standings(&fields, &categories, story.as_ref());
     if let Some(story) = &mut story
     {
+        story.tell_the_time(progress.story.as_ref().and_then(|story| return story.time_in(&fields)));
         story.ask_for_training(&skills);
         story.ask_for_money(progress.prices.as_ref().map(|prices| return prices.in_save(&fields)).unwrap_or_default());
     }

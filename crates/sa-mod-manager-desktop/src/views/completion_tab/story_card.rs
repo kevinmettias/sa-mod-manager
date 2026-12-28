@@ -275,7 +275,8 @@ fn conditions(ui: &egui::Ui, mission: &StoryItem, standing: Option<&ItemStanding
         return Piece::new(hint, &small, color);
     });
     let facts = &standing.facts;
-    let told = facts.when.iter().chain(&facts.needs).chain(&facts.place).map(|fact| return Piece::new(fact, &small, colors.muted));
+    let times = facts.opening_times();
+    let told = times.iter().chain(&facts.needs).chain(&facts.place).map(|fact| return Piece::new(fact, &small, colors.muted));
     let mut pieces: Vec<Piece> = ends.into_iter().chain(told).collect();
     if pieces.is_empty()
     {

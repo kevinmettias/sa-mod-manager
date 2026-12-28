@@ -2,7 +2,7 @@
 //! comes later, and what is missed.
 
 use crate::prelude::*;
-use super::{Characters, EventStates, Facts, People, Story, StoryPart, item_key};
+use super::{Characters, EventStates, Facts, People, Story, StoryPart, TimeOfDay, item_key};
 use super::reading::{CountedCategory, KnownItem, StoryReading};
 use super::super::prices::{Price, ShoppingList};
 use super::super::report::CategoryProgress;
@@ -353,6 +353,19 @@ impl StoryStanding
                 {
                     item.facts.training.push(low);
                 }
+            }
+        }
+    }
+
+    /// Tell at each item with hours of its own, that could be started otherwise, at
+    /// what time the save goes on.
+    pub(in crate::progress) fn tell_the_time(&mut self, time: Option<TimeOfDay>)
+    {
+        for item in self.items.values_mut().filter(|item| return matches!(item.availability, Availability::Now { .. }))
+        {
+            if let Some(hours) = &mut item.facts.hours
+            {
+                hours.save_is_at = time;
             }
         }
     }

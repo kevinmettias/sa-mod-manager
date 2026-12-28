@@ -10,6 +10,11 @@
 #   Caida Libre to Monkey Business: Michael and Trevor may not enter the city.
 #   Bury the Hatchet to Fresh Meat: Michael cannot be played.
 
+# The time of the day at which the save goes on, for what can only be started at some hours.
+[clock]
+hour = "clock.hour"
+minute = "clock.minute"
+
 # ----------------------
 # The parts of the story
 # ----------------------
@@ -971,12 +976,12 @@ after = ["strangers/sc_rc_ton5"]
 items = ["strangers/sc_rc_hao1", "gold-strangers/gold-rc_hao_1"]
 after = ["strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 
 [[available]]
 items = ["strangers/sc_rc_hao1", "gold-strangers/gold-rc_hao_1"]
 after = ["missions/m_trv3"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_hao_1"]
@@ -1041,7 +1046,7 @@ after = ["strangers/sc_rc_ba3"]
 items = ["strangers/sc_rc_ba4"]
 after = ["optional-strangers/rc_barry_3a", "optional-strangers/rc_barry_3c"]
 call = "Barry, about half an hour of playing later"
-when = "8:00 to 20:00"
+hours = ["8:00", "20:00"]
 
 [[available]]
 items = ["strangers/sc_rc_ome1"]
@@ -1090,7 +1095,7 @@ after = ["strangers/sc_rc_ext3", "hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
 [[available]]
 items = ["strangers/sc_rc_fan3", "gold-strangers/gold-rc_fanatic_3"]
 after = ["missions/m_exl2"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_sas1", "gold-strangers/gold-rc_thelastone"]
@@ -1134,25 +1139,25 @@ after = ["optional-strangers/sc_rc_ba1"]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_fanatic_1"]
@@ -1456,7 +1461,7 @@ after = ["optional-strangers/sc_rc_hun2"]
 items = ["optional-jobs/ojhu"]
 after = ["optional-strangers/sc_rc_hun2"]
 until = ["event/trevor-gone"]
-when = "5:00 to 19:00"
+hours = ["5:00", "19:00"]
 place = "The trailer in the Chiliad Mountain State Wilderness"
 
 [[available]]
@@ -1481,7 +1486,7 @@ items = [
 ]
 after = ["optional-strangers/sc_rc_ni1"]
 until = ["missions/m_mar1"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni1a", "gold-strangers/gold-rc_nigel_1a"]
@@ -1495,7 +1500,7 @@ items = [
 ]
 after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
 until = ["event/trevor-gone"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_nigel_1a"]
@@ -1629,7 +1634,7 @@ note = "Only his death brings the medal."
 items = ["optional-strangers/sc_rc_fan2", "gold-strangers/gold-rc_fanatic_2"]
 after = ["missions/m_fam6"]
 until = ["event/trevor-gone"]
-when = "7:00 to 20:00"
+hours = ["7:00", "20:00"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_fanatic_2"]
@@ -1721,7 +1726,7 @@ reward = "Cheaper weapons for each character: 10 % for all bronze medals, 15 % f
 [[available]]
 items = ["hobbies/sc_mg_golf"]
 after = ["missions/m_arm3"]
-when = "6:00 to 18:00"
+hours = ["6:00", "18:00"]
 place = "Los Santos Golf Club"
 
 # The courts are in the city, which neither of the two may enter after Caida Libre. Before Friends Reunited Trevor may:
@@ -1777,7 +1782,7 @@ note = "In an off-road car or truck; you get one if you come without."
 [[available]]
 items = ["hobbies/sc_mg_off3", "first-places/first-off3"]
 after = ["hobbies/sc_mg_off2"]
-when = "20:00 to 3:00"
+hours = ["20:00", "3:00"]
 place = "Davis Quartz, the quarry"
 note = "On a motorcycle or an ATV; you get one if you come without."
 
@@ -1830,7 +1835,7 @@ place = "A Seashark lies in the mouth of the Los Santos River, Cypress Flats"
 items = ["hobbies/sc_mg_srcc"]
 after = ["strangers/sc_rc_hao1"]
 until = ["missions/m_trv1"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "Clinton Avenue, Downtown Vinewood"
 needs = ["$500 to enter"]
 
@@ -1838,21 +1843,21 @@ needs = ["$500 to enter"]
 items = ["hobbies/sc_mg_srls"]
 after = ["strangers/sc_rc_hao1"]
 until = ["missions/m_trv1"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "Forum Drive, Chamberlain Hills"
 needs = ["$100 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srcc"]
 after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "Clinton Avenue, Downtown Vinewood"
 needs = ["$500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srls"]
 after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "Forum Drive, Chamberlain Hills"
 needs = ["$100 to enter"]
 
@@ -1860,14 +1865,14 @@ needs = ["$100 to enter"]
 items = ["hobbies/sc_mg_srap"]
 after = ["hobbies/sc_mg_srcc"]
 until = ["missions/m_trv1"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "By the terminal of Los Santos International Airport"
 needs = ["$1,000 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srap"]
 after = ["hobbies/sc_mg_srcc", "missions/m_trv3"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "By the terminal of Los Santos International Airport"
 needs = ["$1,000 to enter"]
 
@@ -1875,14 +1880,14 @@ needs = ["$1,000 to enter"]
 items = ["hobbies/sc_mg_srfw"]
 after = ["hobbies/sc_mg_srap"]
 until = ["missions/m_trv1"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "La Mesa"
 needs = ["$1,250 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srfw"]
 after = ["hobbies/sc_mg_srap", "missions/m_trv3"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "La Mesa"
 needs = ["$1,250 to enter"]
 
@@ -1890,14 +1895,14 @@ needs = ["$1,250 to enter"]
 items = ["hobbies/sc_mg_srvc"]
 after = ["hobbies/sc_mg_srfw"]
 until = ["missions/m_trv1"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "Invention Court, Vespucci Canals"
 needs = ["A motorcycle", "$1,500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srvc"]
 after = ["hobbies/sc_mg_srfw", "missions/m_trv3"]
-when = "20:00 to 5:00"
+hours = ["20:00", "5:00"]
 place = "Invention Court, Vespucci Canals"
 needs = ["A motorcycle", "$1,500 to enter"]
 
@@ -2375,7 +2380,7 @@ after = [
     "murder-mystery/murder-mystery-drowned", "missions/m_sol3",
 ]
 until = ["event/michael-gone"]
-when = "21:00 to 6:00"
+hours = ["21:00", "6:00"]
 
 [[available]]
 items = ["murder-mystery/murder-mystery-mine"]
@@ -2408,7 +2413,7 @@ place = "Bridge Street, Hawick"
 [[available]]
 items = ["random-events/re7"]
 after = ["strangers/sc_rc_ton1"]
-when = "7:00 to 19:00"
+hours = ["7:00", "19:00"]
 place = "The tour bus stands by the Oriental Theater, Vinewood Boulevard"
 
 [[available]]

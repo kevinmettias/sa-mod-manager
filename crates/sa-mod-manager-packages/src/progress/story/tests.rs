@@ -674,9 +674,20 @@ fn check_shipped_story(set: &crate::package_store::PackageSet, record: &crate::p
 /// The sample story with facts on a date, and the people who give the missions.
 fn told_story() -> String
 {
-    let facts = "when = \"20:00 to 6:00\"\nneeds = [\"a car\"]\nrisk = { text = \"Police\", until = \"missions/second\" }\nnote = \"She moves away.\"";
+    let facts = "hours = [\"20:00\", \"6:00\"]\nneeds = [\"a car\"]\nrisk = { text = \"Police\", until = \"missions/second\" }\nnote = \"She moves away.\"";
     let people = "\n[[person]]\nname = \"Ann\"\nitems = [\"missions/first\", \"dates/ann\"]\n\n[[person]]\nname = \"Tom\"\nitems = [\"missions/last\"]\n";
     return format!("{}{people}", STORY.replace("note = \"She moves away.\"", facts));
+}
+
+#[test]
+fn hours_that_are_no_times_are_refused()
+{
+    let progress = parse_progress(CHECKLIST).expect("the checklist parses");
+    for facts in ["hours = [\"20\", \"6:00\"]", "hours = [\"20:00\", \"6:00\"]\nwhen = \"At night\""]
+    {
+        let story = STORY.replace("note = \"She moves away.\"", facts);
+        assert!(parse_story(&story, &progress).is_err(), "{facts}");
+    }
 }
 
 #[test]
@@ -685,7 +696,7 @@ fn facts_are_told_apart_and_a_risk_only_while_it_lasts()
     let story = told_story();
     let early = standing_of(&story, &["missions/first"], Some(false));
     let ann = early.of("dates", "ann").expect("she is not met yet");
-    assert_eq!(ann.facts.when.as_deref(), Some("20:00 to 6:00"));
+    assert_eq!(ann.facts.hours.as_ref().map(|hours| return hours.is_closed()), Some(false), "nobody asked for the time yet");
     assert_eq!(ann.facts.risk.as_deref(), Some("Police, until “Second”"));
     assert_eq!(ann.advice().as_deref(), Some("Time: 20:00 to 6:00. Needs: a car. Careful: Police, until “Second”. She moves away."));
     let rows = ann.when_rows();
@@ -716,7 +727,7 @@ fn facts_and_people_that_cannot_be_right_are_refused()
     assert!(with("name = \"Tom\"", "name = \"Ann\"").contains("a name of their own"));
     assert!(with("until = \"missions/second\" }", "until = \"missions/none\" }").contains("missions/none"));
     assert!(with("until = \"missions/second\" }", "until = \"missions/*\" }").contains("more than one thing"));
-    assert!(with("when = \"20:00 to 6:00\"", "when = \" \"").contains("is empty"));
+    assert!(with("hours = [\"20:00\", \"6:00\"]", "when = \" \"").contains("is empty"));
 }
 
 #[test]
