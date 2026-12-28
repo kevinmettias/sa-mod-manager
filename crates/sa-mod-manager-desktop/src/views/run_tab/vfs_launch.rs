@@ -43,7 +43,7 @@ impl ManagerWindow
             }
             let writable = isolation || self.vfs_accept_writes;
             // A window the Steam prompt opened launches only through its Play.
-            let launchable_here = writable && self.steam_handoff.is_none();
+            let launchable_here = writable && self.steam_launcher().is_none();
             // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             let launch = ui
@@ -70,7 +70,7 @@ impl ManagerWindow
     /// a game started from this window keeps Steam's session open after it.
     pub(in crate::views) fn steam_play_only(&self, response: egui::Response) -> egui::Response
     {
-        if self.steam_handoff.is_none()
+        if self.steam_launcher().is_none()
         {
             return response;
         }

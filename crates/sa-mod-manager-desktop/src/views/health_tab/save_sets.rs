@@ -239,8 +239,12 @@ impl ManagerWindow
             }
             let active: Vec<&SaveSession> = sessions
                 .iter()
-                .filter(|session| session.state != "finalized")
+                .filter(|session| return session.state != "finalized" && !session.is_in_play())
                 .collect();
+            if let Some(played) = sessions.iter().find(|session| return session.is_in_play())
+            {
+                ui.weak(format!("The game plays on the set {}. Its saves are kept when it closes.", played.save_set));
+            }
             if active.is_empty()
             {
                 ui.weak("No interrupted save session.");

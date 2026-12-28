@@ -104,10 +104,10 @@ fn playing_step(window: &ManagerWindow, game: &str) -> NextStep
     return NextStep {
         icon: Icon::Play,
         title: format!("{game} is running"),
-        about: format!("{started}The checklist and the map follow when you save."),
+        about: format!("{started}This window can stay open beside it. The map and the checklist follow when you save."),
         is_warning: false,
-        button: StepButton::open(Icon::Completion, "Open the checklist", UiTab::Completion),
-        other: Some(StepButton::open(Icon::Map, "Open the map", UiTab::Map)),
+        button: StepButton::open(Icon::Map, "Open the map", UiTab::Map),
+        other: Some(StepButton::open(Icon::Completion, "Open the checklist", UiTab::Completion)),
     };
 }
 
@@ -292,11 +292,11 @@ pub(super) mod tests
         let mut window = window("next-step-running");
         window.game_watch = GameWatch::found(GameNow { profile: Some("Night".to_string()), started_unix: Some(unix_now()) });
         let step = next_step(&window, GAME);
-        assert_eq!((step.title.as_str(), step.button.act), ("Some Game is running", StepAct::Open(UiTab::Completion)));
+        assert_eq!((step.title.as_str(), step.button.act), ("Some Game is running", StepAct::Open(UiTab::Map)));
         assert!(step.about.starts_with("Started ") && step.about.contains(" with Night. "), "{}", step.about);
 
         window.game_watch = GameWatch::found(GameNow::default());
-        assert_eq!(next_step(&window, GAME).about, "The checklist and the map follow when you save.", "nobody knows how it was started");
+        assert_eq!(next_step(&window, GAME).about, "This window can stay open beside it. The map and the checklist follow when you save.", "nobody knows how it was started");
         std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
     }
 

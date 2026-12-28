@@ -57,7 +57,7 @@ impl ManagerWindow
             .save_panel
             .sessions
             .iter()
-            .filter(|session| session.state != "finalized")
+            .filter(|session| return session.state != "finalized" && !session.is_in_play())
             .count();
         if active == 0
         {

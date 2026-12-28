@@ -2,9 +2,10 @@
 
 use eframe::egui;
 use super::super::super::window::{
-    ActiveRun, LaunchSaveSet, ManagerWindow, SteamHandoff,
+    ActiveRun, LaunchSaveSet, ManagerWindow, PlayAsked, SteamHandoff,
     TaskResult,
 };
+use crate::workspace::steam_play::play_through_steam;
 use super::{log_warn, launch_external_tool_from_arguments, PathBuf, DeploymentMode, CowBuildOptions, ForceMode, rebuild_environment_with_options, build_environment_with_options, launch_environment, LaunchWait, set_active_profile, AppError, profile_launch_settings, profile_online_policy, online_launch_gate, profile_variant, profile_launch_executable, game_executable_path_for_launch, acquire_run_lock, Path, BTreeMap, RunLock, materialize_profile_for_run_preflighted_with_force, Activation, remember_pending_run, rollback_journal, resolve_save_policy, SavePolicyOverrides, unix_now, launch_game_executable_with_launcher, GameLaunch, txid_from_journal, forget_pending_run, RunOutcome, RUN_RESULT_LAUNCH_FAILED, MILLISECONDS_PER_SECOND, write_run_outcome, state_directory};
 
 impl ManagerWindow
@@ -51,7 +52,12 @@ impl ManagerWindow
             self.status = "game is already running for this manager session".to_string();
             return;
         }
-        if self.steam_handoff.is_some()
+        if self.is_game_running()
+        {
+            self.status = "the game is running already".to_string();
+            return;
+        }
+        if self.steam_launcher().is_some()
         {
             self.hand_off_play_to_steam(ctx);
             return;
@@ -138,11 +144,11 @@ impl ManagerWindow
     }
 
     /// Play in a window the Steam prompt opened: make the selected profile
-    /// active and close. The prompt then launches the active profile and waits
-    /// for it, so Steam's session ends with the game, not with this window.
+    /// active and have the launcher that Steam ran start it. The launcher waits
+    /// for the game, so Steam's session ends with the game, not with this window.
     pub(in crate::actions) fn hand_off_play_to_steam(&mut self, ctx: &egui::Context)
     {
-        let Some(handoff) = self.steam_handoff.clone() else {
+        let Some(handoff) = self.steam_launcher().cloned() else {
             return;
         };
         let profile = self.selected_profile.clone();
@@ -151,20 +157,30 @@ impl ManagerWindow
             self.record_error(err);
             return;
         }
-        handoff.request_play();
-        self.status = format!("closing so Steam launches `{profile}`");
-        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        match handoff.ask_to_play()
+        {
+            PlayAsked::Starts => self.status = format!("Steam starts `{profile}`; this window stays open"),
+            PlayAsked::ByClosing =>
+            {
+                self.status = format!("closing so Steam launches `{profile}`");
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            PlayAsked::LauncherIsGone => match play_through_steam(&self.game_root())
+            {
+                Ok(()) => self.status = format!("Steam was asked to start the game; `{profile}` is its active profile"),
+                Err(err) => self.record_error(err),
+            },
+        }
     }
 
     /// Mark a window the Steam launch prompt opened, so its Play hands the
     /// profile back to the prompt; see [`crate::UiOpener::SteamPrompt`].
     pub(crate) fn open_for_steam(&mut self, handoff: Option<SteamHandoff>)
     {
-        if handoff.is_some()
+        if let Some(handoff) = &handoff
         {
-            self.status = "opened from Steam: Play makes the selected profile active, closes \
-                           this window, and Steam launches it"
-                .to_string();
+            let then = if handoff.stays_open() { "and Steam launches it; this window stays open" } else { "closes this window, and Steam launches it" };
+            self.status = format!("opened from Steam: Play makes the selected profile active, {then}");
         }
         self.steam_handoff = handoff;
     }

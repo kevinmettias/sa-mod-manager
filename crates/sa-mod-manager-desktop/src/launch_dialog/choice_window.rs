@@ -11,6 +11,8 @@ pub enum LaunchChoice
 {
     /// Launch the active profile.
     Play,
+    /// The same, with the manager's map open beside the game.
+    PlayWithMap,
     /// Open the manager window.
     Manager,
     /// Start Steam's own command, with no mods.
@@ -25,6 +27,7 @@ impl LaunchChoice
         return match self
         {
             Self::Play => "last-profile",
+            Self::PlayWithMap => "last-profile-with-map",
             Self::Manager => "manager",
             Self::NoMods => "no-mods",
         };
@@ -69,8 +72,8 @@ pub fn run_launch_choice(request: LaunchChoiceRequest) -> Result<Option<LaunchCh
 }
 
 const WINDOW_WIDTH: f32 = 460.0;
-const WINDOW_HEIGHT: f32 = 225.0;
-const PENDING_WINDOW_HEIGHT: f32 = 280.0;
+const WINDOW_HEIGHT: f32 = 262.0;
+const PENDING_WINDOW_HEIGHT: f32 = 317.0;
 
 struct ChoiceWindow
 {
@@ -101,6 +104,13 @@ impl ChoiceWindow
             .clicked()
         {
             self.choose(ctx, LaunchChoice::Play);
+        }
+        if ui
+            .add_enabled_ui(can_play, |ui| action_button(ui, "Play, with the map beside the game", Emphasis::Secondary))
+            .inner
+            .clicked()
+        {
+            self.choose(ctx, LaunchChoice::PlayWithMap);
         }
         if action_button(ui, "Open the mod manager", Emphasis::Secondary).clicked()
         {
@@ -162,7 +172,33 @@ mod tests
     fn each_choice_has_the_word_the_shim_reads()
     {
         assert_eq!(LaunchChoice::Play.word(), "last-profile");
+        assert_eq!(LaunchChoice::PlayWithMap.word(), "last-profile-with-map");
         assert_eq!(LaunchChoice::Manager.word(), "manager");
         assert_eq!(LaunchChoice::NoMods.word(), "no-mods");
+    }
+
+    #[test]
+    fn everything_has_room_in_a_window_that_cannot_be_enlarged()
+    {
+        const MARGIN: f32 = 8.0;
+        for (is_run_pending, height) in [(false, WINDOW_HEIGHT), (true, PENDING_WINDOW_HEIGHT)]
+        {
+            let request = LaunchChoiceRequest { game_name: "Some Game".to_string(), profile: Some("Night".to_string()), is_run_pending };
+            let window = ChoiceWindow { request, chosen: Arc::default() };
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(WINDOW_WIDTH, height)));
+            let mut bottom = 0.0;
+            // The first frame has not measured the text yet.
+            let context = egui::Context::default();
+            for _ in 0..2
+            {
+                let _ = context.run(egui::RawInput { screen_rect, ..Default::default() }, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        window.draw(ui, ctx);
+                        bottom = ui.min_rect().bottom();
+                    });
+                });
+            }
+            assert!(bottom <= height - MARGIN && bottom > height - 40.0, "{bottom} of {height}");
+        }
     }
 }

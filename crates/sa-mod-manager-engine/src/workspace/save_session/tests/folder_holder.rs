@@ -307,9 +307,11 @@ fn a_session_another_manager_is_running_is_not_recovered()
     write_session(&root, &record).fixture("hand the session to it");
     let reports = recover_save_sessions(&root).fixture("recover");
     let is_open = active_session(&root).is_some();
+    let is_played = record.is_in_play();
     drop(other.stdin.take());
     other.wait().fixture("the other process ends");
     assert!(is_open, "left to the manager that runs it");
+    assert!(is_played && !record.is_in_play(), "interrupted only once that manager has gone");
     assert!(reports.iter().all(|report| return !report.live_restored && !report.notes.is_empty()));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

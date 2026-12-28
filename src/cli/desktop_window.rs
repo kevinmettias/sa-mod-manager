@@ -14,6 +14,13 @@ pub(super) const STEAM_PROMPT_FLAG: &str = "--steam-prompt";
 /// equal it; "SA" in ASCII, so no error or crash code is mistaken for it.
 pub(super) const STEAM_PROMPT_PLAY_EXIT_CODE: i32 = 0x5341;
 
+/// The launcher that opened the window: it starts the game when Play is pressed
+/// there, and the window stays open.
+const LAUNCHER_FLAG: &str = "--launcher";
+
+/// Open the window on the map.
+const MAP_FLAG: &str = "--map";
+
 /// `ui --screenshot <file.png>`: write what one tab draws to a PNG, off the
 /// screen and without taking the focus.
 const SCREENSHOT_FLAG: &str = "--screenshot";
@@ -31,21 +38,42 @@ pub(super) fn handle_ui_command(arguments: Vec<String>) -> Result<(), AppError>
         let (request, arguments) = capture_request(arguments)?;
         return crate::ui::run_ui_capture(optional_explicit_game_root_from_arguments(arguments)?, request);
     }
-    let opener = if arguments.iter().any(|argument| argument == STEAM_PROMPT_FLAG) {
-        crate::ui::UiOpener::SteamPrompt
-    } else {
-        crate::ui::UiOpener::User
-    };
-    let arguments = arguments
-        .into_iter()
-        .filter(|argument| argument != STEAM_PROMPT_FLAG)
-        .collect();
+    let (opener, map, arguments) = window_request(arguments)?;
     let game_root = optional_explicit_game_root_from_arguments(arguments)?;
-    if crate::ui::run_ui(game_root, opener, None)? == crate::ui::UiClosed::PlayActiveProfile
+    if crate::ui::run_ui(game_root, opener, map)? == crate::ui::UiClosed::PlayActiveProfile
     {
         std::process::exit(STEAM_PROMPT_PLAY_EXIT_CODE);
     }
     return Ok(());
+}
+
+/// Who opens the window and on what, and the arguments that name the game.
+fn window_request(arguments: Vec<String>) -> Result<(crate::ui::UiOpener, Option<crate::ui::MapOpening>, Vec<String>), AppError>
+{
+    let (mut is_from_steam, mut launcher, mut map) = (false, None, None);
+    let mut rest = Vec::new();
+    let mut arguments = arguments.into_iter();
+    while let Some(argument) = arguments.next()
+    {
+        match argument.as_str()
+        {
+            STEAM_PROMPT_FLAG => is_from_steam = true,
+            MAP_FLAG => map = Some(crate::ui::MapOpening::default()),
+            LAUNCHER_FLAG =>
+            {
+                let id = arguments.next().and_then(|id| return id.parse().ok());
+                launcher = Some(id.ok_or_else(|| return usage_error(&format!("{LAUNCHER_FLAG} needs the id of a process")))?);
+            }
+            _ => rest.push(argument),
+        }
+    }
+    let opener = match is_from_steam
+    {
+        true => crate::ui::UiOpener::SteamPrompt { launcher },
+        false if launcher.is_some() => return Err(usage_error(&format!("{LAUNCHER_FLAG} belongs to {STEAM_PROMPT_FLAG}"))),
+        false => crate::ui::UiOpener::User,
+    };
+    return Ok((opener, map, rest));
 }
 
 /// Split the picture's own flags from the arguments that name the game.
@@ -122,6 +150,21 @@ mod tests
             request.view,
             [("zoom".to_string(), "4".to_string()), ("search".to_string(), "a=b".to_string())]
         );
+    }
+
+    #[test]
+    fn a_launcher_opens_the_window_and_stays_its_launcher()
+    {
+        use crate::ui::{MapOpening, UiOpener};
+        let asked = |line: &str| return window_request(words(line)).expect("a complete request");
+        assert_eq!(asked("--game X:/game"), (UiOpener::User, None, words("--game X:/game")));
+        assert_eq!(asked("--game X:/game --steam-prompt"), (UiOpener::SteamPrompt { launcher: None }, None, words("--game X:/game")));
+        let beside_the_game = (UiOpener::SteamPrompt { launcher: Some(42) }, Some(MapOpening::default()), words("--game X:/game"));
+        assert_eq!(asked("--game X:/game --steam-prompt --launcher 42 --map"), beside_the_game);
+        for line in ["--launcher 42", "--steam-prompt --launcher", "--steam-prompt --launcher me"]
+        {
+            assert!(window_request(words(line)).is_err(), "{line}");
+        }
     }
 
     #[test]

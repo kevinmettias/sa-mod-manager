@@ -335,7 +335,7 @@ impl ManagerWindow
         {
             let tool = self.selected_run_target.checked_sub(1).and_then(|index| return self.executables.get(index));
             let name = tool.map_or_else(|| return "Start the game".to_string(), |tool| return format!("Run {}", tool.name));
-            let through = if self.steam_handoff.is_some() { "Through Steam, with" } else { "With" };
+            let through = if self.steam_launcher().is_some() { "Through Steam, with" } else { "With" };
             let told = if tool.is_some() { String::new() } else { format!("{through} the profile {}", self.profile_label(&self.selected_profile)) };
             commands.push(command(Command::StartGame, Icon::Play, &name, told));
         }

@@ -56,6 +56,7 @@ mod action_status;
 mod frame_update;
 mod finder_panel;
 mod save_watch;
+mod steam_handoff;
 mod open_game;
 mod game_watch;
 mod display_labels;
@@ -107,6 +108,7 @@ pub(super) use self::remembered_views::GameView;
 pub(super) use self::save_source::{SaveLabel, SavePlace, SaveSource};
 pub use self::window_capture::{CaptureRequest, run_ui_capture};
 pub(super) use self::save_watch::SaveWatchState;
+pub(super) use self::steam_handoff::{PlayAsked, SteamHandoff};
 pub(super) use self::profile_panel::ProfilePanelState;
 pub(super) use self::panel_summaries::PanelSummaries;
 pub(super) use self::update_panel::UpdatePanelState;
@@ -128,13 +130,13 @@ pub enum UiOpener
 {
     /// Opened by hand: Play starts the game from the window.
     User,
-    /// Opened from the Steam launch prompt to choose what to play. Steam
-    /// counts every process the prompt starts as the game, this window
-    /// included, so a game started from the window left Steam showing the game
-    /// as running after it closed, and Steam's Stop then never finished. Play
-    /// instead makes the selected profile active and closes the window, and the
-    /// prompt launches that profile, so Steam's session ends with the game.
-    SteamPrompt,
+    /// Opened from the Steam launch prompt to choose what to play. A game that
+    /// the window started itself left Steam showing the game as running until
+    /// the window closed. Play instead makes the selected profile active, and
+    /// the launcher that Steam ran starts it, so Steam's session ends with the
+    /// game. The window stays open beside it when the launcher gave its process
+    /// id: then it was started outside of what Steam counts as the game.
+    SteamPrompt { launcher: Option<u32> },
 }
 
 /// What the closed window asks of whoever opened it.
@@ -143,31 +145,8 @@ pub enum UiClosed
 {
     /// Nothing: the window was closed.
     Done,
-    /// Launch the active profile: Play in a window the Steam prompt opened.
+    /// Launch the active profile: Play in a window that had to close for it.
     PlayActiveProfile,
-}
-
-/// Play in a window the Steam prompt opened: set before the window closes,
-/// read by [`run_ui`] after it has.
-#[derive(Clone, Default)]
-pub(super) struct SteamHandoff
-{
-    is_play_requested: std::sync::Arc<std::sync::atomic::AtomicBool>,
-}
-
-impl SteamHandoff
-{
-    pub(super) fn request_play(&self)
-    {
-        // atomic-ordering: allow one flag, set once and read once after the window has closed
-        self.is_play_requested.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    pub(super) fn is_play_requested(&self) -> bool
-    {
-        // atomic-ordering: allow one flag, set once and read once after the window has closed
-        return self.is_play_requested.load(std::sync::atomic::Ordering::SeqCst);
-    }
 }
 
 /// The Map tab as a command asks for it.
@@ -197,7 +176,7 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
     let handoff = match opener
     {
         UiOpener::User => None,
-        UiOpener::SteamPrompt => Some(SteamHandoff::default()),
+        UiOpener::SteamPrompt { launcher } => Some(SteamHandoff::to(launcher, game_root.clone())),
     };
     let window_handoff = handoff.clone();
     let application_factory: eframe::AppCreator<'_> = Box::new(move |creation| {

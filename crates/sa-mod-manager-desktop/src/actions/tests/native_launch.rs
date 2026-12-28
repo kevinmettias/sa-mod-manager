@@ -154,7 +154,7 @@ fn play_in_a_window_the_steam_prompt_opened_hands_the_profile_back_instead_of_la
     crate::workspace::ensure_state(&game_root).fixture("create state");
     crate::workspace::create_profile(&game_root, "racing").fixture("create profile");
     let mut ui = ManagerWindow::new(game_root.clone(), test_preferences());
-    let handoff = crate::window::SteamHandoff::default();
+    let handoff = crate::window::SteamHandoff::to(None, game_root.clone());
     ui.open_for_steam(Some(handoff.clone()));
     ui.selected_profile = "racing".to_string();
     ui.refresh();
@@ -170,5 +170,41 @@ fn play_in_a_window_the_steam_prompt_opened_hands_the_profile_back_instead_of_la
         .get(&egui::ViewportId::ROOT)
         .is_some_and(|viewport| viewport.commands.contains(&egui::ViewportCommand::Close));
     assert!(closes, "the window closes so the prompt can launch");
+    remove_directory_if_exists(&game_root).fixture("remove fixture");
+}
+
+#[test]
+fn another_game_is_not_handed_to_the_launcher_of_the_first()
+{
+    let first = test_root("ui_first_game");
+    let second = test_root("ui_second_game");
+    let mut ui = ManagerWindow::new(first.clone(), test_preferences());
+    ui.open_for_steam(Some(crate::window::SteamHandoff::to(None, first.clone())));
+    assert!(ui.steam_launcher().is_some());
+    ui.inputs.game_root = second.display().to_string();
+    assert!(ui.steam_launcher().is_none(), "its Play would start the first game");
+    ui.inputs.game_root = first.display().to_string().replace("\\", "/");
+    assert!(ui.steam_launcher().is_some());
+    remove_directory_if_exists(&first).fixture("remove fixture");
+    remove_directory_if_exists(&second).fixture("remove fixture");
+}
+
+#[test]
+fn play_is_not_offered_again_while_the_game_runs()
+{
+    use eframe::egui;
+    let game_root = test_root("ui_play_while_playing");
+    crate::workspace::ensure_state(&game_root).fixture("create state");
+    let mut ui = ManagerWindow::new(game_root.clone(), test_preferences());
+    let handoff = crate::window::SteamHandoff::to(None, game_root.clone());
+    ui.open_for_steam(Some(handoff.clone()));
+    ui.game_watch = crate::window::GameWatch::found(crate::window::GameNow::default());
+
+    let output = egui::Context::default().run(egui::RawInput::default(), |ctx| ui.run_selected_target(ctx));
+
+    assert!(!handoff.is_play_requested(), "{}", ui.status);
+    assert!(ui.status.contains("running already"), "{}", ui.status);
+    let commands = output.viewport_output.get(&egui::ViewportId::ROOT).map(|viewport| return viewport.commands.clone()).unwrap_or_default();
+    assert!(!commands.contains(&egui::ViewportCommand::Close), "the window stays");
     remove_directory_if_exists(&game_root).fixture("remove fixture");
 }

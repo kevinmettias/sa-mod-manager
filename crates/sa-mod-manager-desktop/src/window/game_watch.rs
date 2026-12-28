@@ -88,7 +88,9 @@ impl ManagerWindow
 {
     pub(crate) fn is_game_running(&self) -> bool
     {
-        return self.game_child.is_some() || self.game_watch.now().is_some();
+        // The launcher of Steam is busy from Play on until the game's saves are kept.
+        let is_launcher_busy = self.steam_launcher().is_some_and(super::SteamHandoff::is_launcher_busy);
+        return self.game_child.is_some() || self.game_watch.now().is_some() || is_launcher_busy;
     }
 
     pub(crate) fn watch_game(&mut self, context: &egui::Context)

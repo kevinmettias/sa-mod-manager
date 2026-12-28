@@ -13,6 +13,7 @@ pub(super) fn print_plan(
         Some(Choice::NoMods) => "no-mods",
         Some(Choice::Manager) => "manager",
         Some(Choice::LastProfile) => "last",
+        Some(Choice::LastProfileWithMap) => "last-with-map",
         None => "prompt",
     };
     println!("choice: {choice}");

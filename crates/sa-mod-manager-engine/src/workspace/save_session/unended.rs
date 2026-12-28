@@ -4,20 +4,29 @@
 use super::{Path, SaveSession, list_sessions};
 use super::recovery::is_session_abandoned;
 
-fn newest_unended(game_root: &Path, is_cut_off: bool) -> Option<SaveSession>
+impl SaveSession
 {
-    let is_unended = |session: &SaveSession| return !session.is_finalized() && !session.waiting;
-    return list_sessions(game_root).into_iter().find(|session| return is_unended(session) && is_session_abandoned(session) == is_cut_off);
+    fn is_unended(&self) -> bool
+    {
+        return !self.is_finalized() && !self.waiting;
+    }
+
+    /// Its game, or the launch that began it, still runs.
+    #[must_use]
+    pub fn is_in_play(&self) -> bool
+    {
+        return self.is_unended() && !is_session_abandoned(self);
+    }
 }
 
 /// The session whose game, or the launch that began it, still runs.
 pub fn session_in_play(game_root: &Path) -> Option<SaveSession>
 {
-    return newest_unended(game_root, false);
+    return list_sessions(game_root).into_iter().find(SaveSession::is_in_play);
 }
 
 /// The newest session that neither its game nor its launch can end any more.
 pub fn cut_off_session(game_root: &Path) -> Option<SaveSession>
 {
-    return newest_unended(game_root, true);
+    return list_sessions(game_root).into_iter().find(|session| return session.is_unended() && is_session_abandoned(session));
 }

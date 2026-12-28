@@ -159,11 +159,12 @@ impl ManagerWindow
         let is_profile = self.selected_run_target == 0;
         // A second start would only be refused, so the button tells why.
         let is_playing = is_profile && self.is_game_running();
-        let (text, hint) = match (is_profile, self.steam_handoff.is_some())
+        let (text, hint) = match (is_profile, self.steam_launcher())
         {
             _ if is_playing => ("Playing", ""),
-            (true, true) => ("Play through Steam", "Make this profile active, close the manager, and let Steam launch it"),
-            (true, false) => ("Play", "Start the game with this profile"),
+            (true, Some(steam)) if steam.stays_open() => ("Play through Steam", "Make this profile active and let Steam launch it. This window stays open."),
+            (true, Some(_)) => ("Play through Steam", "Make this profile active, close the manager, and let Steam launch it"),
+            (true, None) => ("Play", "Start the game with this profile"),
             (false, _) => ("Run tool", "Start the chosen tool"),
         };
         let is_idle = !self.is_busy() && !is_playing;

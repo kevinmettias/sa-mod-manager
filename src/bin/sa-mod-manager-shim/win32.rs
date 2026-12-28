@@ -110,6 +110,68 @@ pub(super) struct JobExtendedLimitInformation
     pub(super) peak_job_memory_used: usize,
 }
 
+/// `STARTUPINFOW`.
+#[repr(C)]
+pub(super) struct StartupInfo
+{
+    pub(super) size: u32,
+    pub(super) reserved: *mut u16,
+    pub(super) desktop: *mut u16,
+    pub(super) title: *mut u16,
+    pub(super) place_and_size: [u32; 7],
+    pub(super) flags: u32,
+    pub(super) show_window: u16,
+    pub(super) reserved_length: u16,
+    pub(super) reserved_bytes: *mut u8,
+    pub(super) standard_handles: [Handle; 3],
+}
+
+impl Default for StartupInfo
+{
+    fn default() -> Self
+    {
+        let nothing = std::ptr::null_mut;
+        return Self {
+            size: 0,
+            reserved: nothing(),
+            desktop: nothing(),
+            title: nothing(),
+            place_and_size: [0; 7],
+            flags: 0,
+            show_window: 0,
+            reserved_length: 0,
+            reserved_bytes: std::ptr::null_mut(),
+            standard_handles: [std::ptr::null_mut(); 3],
+        };
+    }
+}
+
+/// `STARTUPINFOEXW`.
+#[repr(C)]
+pub(super) struct StartupInfoEx
+{
+    pub(super) info: StartupInfo,
+    pub(super) attributes: *mut std::ffi::c_void,
+}
+
+/// `PROCESS_INFORMATION`.
+#[repr(C)]
+pub(super) struct ProcessInformation
+{
+    pub(super) process: Handle,
+    pub(super) thread: Handle,
+    pub(super) process_id: u32,
+    pub(super) thread_id: u32,
+}
+
+impl Default for ProcessInformation
+{
+    fn default() -> Self
+    {
+        return Self { process: std::ptr::null_mut(), thread: std::ptr::null_mut(), process_id: 0, thread_id: 0 };
+    }
+}
+
 #[link(name = "kernel32")]
 unsafe extern "system"
 {
@@ -126,6 +188,32 @@ unsafe extern "system"
     pub(super) fn CloseHandle(handle: Handle) -> i32;
     pub(super) fn GetLastError() -> u32;
     pub(super) fn GetLocalTime(time: *mut SystemTime);
+    pub(super) fn CreateEventW(attributes: *mut std::ffi::c_void, stays_set: i32, is_set: i32, name: *const u16) -> Handle;
+    pub(super) fn WaitForMultipleObjects(count: u32, handles: *const Handle, wait_for_all: i32, milliseconds: u32) -> u32;
+    pub(super) fn GetExitCodeProcess(process: Handle, code: *mut u32) -> i32;
+    pub(super) fn InitializeProcThreadAttributeList(list: *mut std::ffi::c_void, count: u32, flags: u32, size: *mut usize) -> i32;
+    pub(super) fn UpdateProcThreadAttribute(
+        list: *mut std::ffi::c_void,
+        flags: u32,
+        attribute: usize,
+        value: *mut std::ffi::c_void,
+        size: usize,
+        previous: *mut std::ffi::c_void,
+        returned_size: *mut usize,
+    ) -> i32;
+    pub(super) fn DeleteProcThreadAttributeList(list: *mut std::ffi::c_void);
+    pub(super) fn CreateProcessW(
+        program: *const u16,
+        command: *mut u16,
+        process_attributes: *mut std::ffi::c_void,
+        thread_attributes: *mut std::ffi::c_void,
+        inherits_handles: i32,
+        flags: u32,
+        environment: *mut std::ffi::c_void,
+        folder: *const u16,
+        startup: *const StartupInfo,
+        created: *mut ProcessInformation,
+    ) -> i32;
 }
 
 #[link(name = "user32")]
@@ -152,6 +240,8 @@ unsafe extern "system"
         flags: u32,
     ) -> i32;
     pub(super) fn GetSystemMetrics(index: i32) -> i32;
+    pub(super) fn GetShellWindow() -> Hwnd;
+    pub(super) fn GetWindowThreadProcessId(window: Hwnd, process_id: *mut u32) -> u32;
     pub(super) fn MessageBoxW(
         parent: Hwnd,
         text: *const u16,

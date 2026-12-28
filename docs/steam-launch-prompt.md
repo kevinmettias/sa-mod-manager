@@ -8,8 +8,11 @@ game still launches from the Steam library, but a small shim asks first:
    - environment: managed isolated environment launch;
    - native: `prepare-run --launch` with the journaled rollback;
    - VFS: the configured VFS provider.
-2. **Open the mod manager** — opens `sa-mod-manager ui` at that game root.
-3. **Play without mods** — starts Steam's exact original command for the game.
+2. **Play, with the map beside the game** — the same, and opens the manager's
+   window on the map. The window stays open while you play.
+3. **Open the mod manager** — opens `sa-mod-manager ui` at that game root. Play in
+   that window starts the game, and the window stays open beside it.
+4. **Play without mods** — starts Steam's exact original command for the game.
 
 Enter plays the active profile; Esc closes the prompt without launching.
 
@@ -24,6 +27,25 @@ kill-on-close Job Object, and a managed launch watches the shim (the shim passes
 its process id in `SA_MOD_MANAGER_STOP_WITH_PID`) and ends the game itself once
 the shim has gone. The manager is left out of the job so that it outlives the
 shim and takes the run back out of the game folder.
+
+## The window beside the game
+
+Steam takes every program that the prompt starts for the game, and everything
+those start. A manager window that stayed open would leave the game "running" in
+Steam after it has closed. So the prompt has Windows start the window as a child
+of the desktop, outside of what Steam follows, and gives it its own process id
+(`ui --steam-prompt --launcher <pid>`, with `--map` for the map).
+
+Play in that window makes the chosen profile active and signals the prompt, which
+waits for either Play or the window to close. The prompt then starts the game as
+"Play" does, so Steam's session and its Stop button belong to the game alone.
+While the game runs, the window says so, does not offer Play again, and its map
+and checklist follow each save. After the game the prompt has ended; Play in a
+window that is still open asks Steam to start the game, and the prompt appears
+again. Another game that is chosen in that window starts from the window itself.
+
+When the window cannot be started outside of Steam, it opens as a child of the
+prompt, and closes for Play as it did before.
 
 ## Errors and logs
 

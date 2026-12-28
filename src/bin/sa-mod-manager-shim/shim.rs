@@ -8,6 +8,8 @@ mod manager_state;
 mod dry_run_plan;
 mod vanilla_launch;
 mod manager_window;
+mod outside_steam;
+mod play_signal;
 mod last_profile_launch;
 mod error_dialog;
 mod job_guard;
@@ -28,9 +30,9 @@ use self::resolved_command::{ResolvedCommand, resolve_command};
 use self::manager_state::{has_pending_journal, read_active_profile, profile_display_name};
 use self::dry_run_plan::print_plan;
 use self::vanilla_launch::run_vanilla;
-use self::manager_window::run_manager;
+use self::manager_window::{run_last_profile_with_map, run_manager};
 #[cfg(test)]
-use self::manager_window::{PLAY_ACTIVE_PROFILE_EXIT_CODE, open_manager_window};
+use self::manager_window::{PLAY_ACTIVE_PROFILE_EXIT_CODE, ask_manager_window};
 use self::last_profile_launch::run_last_profile;
 #[cfg(test)]
 use self::last_profile_launch::{launch_active_profile, launch_error_text};
@@ -97,12 +99,13 @@ pub(super) fn run() -> i32
         }
     };
     append_log(&format!("choice: {choice:?}"));
-    let is_noted_by_the_launch = choice == Choice::LastProfile && active_profile.is_some();
+    let is_noted_by_the_launch = matches!(choice, Choice::LastProfile | Choice::LastProfileWithMap) && active_profile.is_some();
     let code = match choice
     {
         Choice::NoMods => run_vanilla(&configuration, &resolved),
         Choice::Manager => run_manager(&configuration),
-        Choice::LastProfile if active_profile.is_none() => run_manager(&configuration),
+        Choice::LastProfile | Choice::LastProfileWithMap if active_profile.is_none() => run_manager(&configuration),
+        Choice::LastProfileWithMap => run_last_profile_with_map(&configuration),
         Choice::LastProfile => run_last_profile(&configuration),
     };
     append_log(&format!("exiting with {code}"));

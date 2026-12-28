@@ -206,13 +206,45 @@ fn manager_calls(configuration: &Configuration) -> Vec<String>
 }
 
 #[test]
+fn play_in_a_window_that_stays_open_launches_the_active_profile()
+{
+    // The stand-in signals the launcher it was given, as the window does, and
+    // goes on for longer than the game takes.
+    let press_play = concat!(
+        "@(echo %*)>>\"%~dp0calls.txt\"\r\n",
+        "@if not \"%~1\"==\"ui\" exit /b 0\r\n",
+        "@powershell -NoProfile -Command \"[Threading.EventWaitHandle]::OpenExisting('Local\\sa-mod-manager-play-%~6').Set() | Out-Null; Start-Sleep 3\"\r\n",
+        "@echo closed>\"%~dp0closed.txt\"\r\n",
+    );
+    let configuration = scripted_manager("stays", press_play);
+
+    assert_eq!(run_manager(&configuration), 0);
+
+    assert!(!configuration.game_root.join("closed.txt").exists(), "the window was still open when the game ended");
+    let calls = manager_calls(&configuration);
+    let [window, launch] = calls.as_slice() else
+    {
+        panic!("expected two manager calls, got {calls:?}");
+    };
+    let own = format!(" --steam-prompt --launcher {}", std::process::id());
+    assert!(window.starts_with("ui --game ") && window.ends_with(&own), "{window}");
+    assert!(launch.starts_with("launch-active --game "), "{launch}");
+    // The stand-in writes into the folder when it closes.
+    let is_closed = || return configuration.game_root.join("closed.txt").exists();
+    let late = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while !is_closed() && std::time::Instant::now() < late
+    {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(is_closed(), "the window goes on after the game");
+    std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+}
+
+#[test]
 fn play_in_the_manager_window_launches_the_active_profile_from_the_prompt()
 {
-    // The prompt opened the window and exited, so a game started from
-    // the window ran under the window: Steam showed the game running
-    // until the window closed, and Steam's Stop on it never finished.
-    // Play now closes the window, and the prompt launches the active
-    // profile itself, as "Last profile" does.
+    // A window that Steam counts as the game has to close for its Play, and the
+    // prompt then launches the active profile itself, as "Last profile" does.
     let configuration = stand_in_manager("play", PLAY_ACTIVE_PROFILE_EXIT_CODE);
 
     assert_eq!(run_manager(&configuration), 0);
@@ -222,7 +254,7 @@ fn play_in_the_manager_window_launches_the_active_profile_from_the_prompt()
         panic!("expected two manager calls, got {calls:?}");
     };
     assert!(
-        window.starts_with("ui --game ") && window.ends_with(" --steam-prompt"),
+        window.starts_with("ui --game ") && window.contains(" --steam-prompt"),
         "the window opens for the prompt: {calls:?}"
     );
     assert!(
@@ -243,7 +275,7 @@ fn a_manager_window_closed_without_play_launches_nothing()
     // A window that fails is reported, never taken for Play.
     let failed = stand_in_manager("failed", 1);
     assert_eq!(
-        open_manager_window(&failed),
+        ask_manager_window(&failed),
         Err("the mod manager window closed with exit code 1".to_string())
     );
     std::fs::remove_dir_all(&failed.game_root).expect("remove fixture");

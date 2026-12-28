@@ -8,6 +8,8 @@ pub(super) enum Choice
     NoMods,
     Manager,
     LastProfile,
+    /// The same, with the manager's map open beside the game.
+    LastProfileWithMap,
 }
 
 pub(super) struct Configuration
@@ -115,6 +117,7 @@ pub(super) fn parse_choice(value: &str) -> Result<Choice, String>
         "no-mods" | "vanilla" => Ok(Choice::NoMods),
         "manager" => Ok(Choice::Manager),
         "last" | "last-profile" => Ok(Choice::LastProfile),
+        "last-with-map" | "last-profile-with-map" => Ok(Choice::LastProfileWithMap),
         other => Err(format!("unknown shim choice `{other}`")),
     };
 }

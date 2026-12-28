@@ -82,7 +82,7 @@ impl ManagerWindow
                 }
                 let launch = ui
                     .add_enabled(
-                        built && self.steam_handoff.is_none(),
+                        built && self.steam_launcher().is_none(),
                         egui::Button::new("Launch isolated"),
                     )
                     .on_hover_text(

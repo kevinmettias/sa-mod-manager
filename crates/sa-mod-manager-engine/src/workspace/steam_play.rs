@@ -33,7 +33,7 @@ pub use sa_mod_manager_steam::web_pages::{WebPage, build_page, web_page, web_pag
 pub use crate::capabilities::progress::{AchievementStanding, AchievementTies, LeftForAchievement};
 pub use self::saved_progress::{SavedAchievement, SavedAchievements, achievements_in_saves};
 pub use self::steam_files::{SteamFiles, app_of_folder, folder_of_app};
-pub use self::web_links::{SteamLink, open_in_browser};
+pub use self::web_links::{SteamLink, open_in_browser, play_through_steam};
 
 /// One game with everything Steam and the manager's own record say about it.
 #[derive(Clone, Debug, Default, Serialize)]
