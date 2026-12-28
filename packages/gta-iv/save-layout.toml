@@ -146,7 +146,7 @@ type = "u32"
 [[format.field]]
 path = "simple_vars.forced_weather"
 at = { anchor = "block", index = 0, plus = 0x54 }
-type = "u32"
+type = "i32"
 
 [[format.field]]
 path = "simple_vars.hour_fraction"
