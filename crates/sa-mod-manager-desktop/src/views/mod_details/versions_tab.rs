@@ -4,7 +4,7 @@ use eframe::egui;
 use super::super::super::window::ManagerWindow;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
-use super::super::page_parts::{ListLine, list_lines, titled_card, told};
+use super::super::page_parts::{ListLine, counted, list_lines, titled_card, told};
 use super::{human_bytes, local_datetime};
 use crate::theme::colors;
 
@@ -32,7 +32,7 @@ impl ManagerWindow
                 for version in versions.iter().rev()
                 {
                     let title = version.release_version.as_ref().map_or_else(|| return "A version without a number".to_string(), |number| return format!("Version {number}"));
-                    let about = format!("Kept {} {}  ·  {} files, {}", ago(version.captured_unix), occasion(&version.reason), version.files, human_bytes(version.bytes));
+                    let about = format!("Kept {} {}  ·  {}, {}", ago(version.captured_unix), occasion(&version.reason), counted(version.files, "file", "files"), human_bytes(version.bytes));
                     let line = ListLine { icon: Icon::Clock, color: colors(ui).muted, title: &title, told: &about, is_chosen: false };
                     let response = line.show(ui, |ui| {
                         let is_clicked = ui.add_enabled_ui(!is_busy, |ui| return labeled_button(ui, Icon::Reload, "Go back to it", Weight::Plain).clicked()).inner;

@@ -5,7 +5,7 @@ use crate::views::switch::switch_line;
 use super::cards::CARD_GAP;
 use super::chips::{badge, toggle};
 use super::icons::{Icon, Weight, labeled_button};
-use super::page_parts::{Figure, LongList, fact_line, figure_tiles, fold_card, left_label, page_head, titled_card, told, text_field};
+use super::page_parts::{Figure, LongList, counted, fact_line, figure_tiles, fold_card, left_label, page_head, titled_card, told, text_field};
 use super::super::window::{
     ROW_HEIGHT,
     ReadmeProposal, ReadmeProposalState, ManagerWindow,
@@ -150,7 +150,7 @@ impl ManagerWindow
                 Some(name) => format!("{name} ({:.0}% sure)", candidate.confidence * PERCENT_SCALE),
                 None => "not in the library".to_string(),
             };
-            fact_line(ui, &candidate.folder, &format!("{matched}  ·  {} files", candidate.files));
+            fact_line(ui, &candidate.folder, &format!("{matched}  ·  {}", counted(candidate.files, "file", "files")));
         }
         ui.horizontal_wrapped(|ui| {
             ui.add_sized(

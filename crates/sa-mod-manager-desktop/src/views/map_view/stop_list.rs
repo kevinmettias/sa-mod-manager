@@ -12,6 +12,7 @@ use super::pointed::light_row;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, length_in_words, time_in_words, way_in_words, way_left};
 use super::super::chips::toggle;
 use super::super::icons::{Icon, icon_button};
+use super::super::page_parts::counted;
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
@@ -39,7 +40,7 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     let mut is_turned = false;
     ui.horizontal(|ui| {
         let left = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished).count();
-        let count = if left == stops.len() { format!("{left} stops") } else { format!("{left} of {} stops left", stops.len()) };
+        let count = if left == stops.len() { counted(left, "stop", "stops") } else { format!("{left} of {} stops left", stops.len()) };
         ui.label(theme::muted(ui, count));
         let mut goes_in = panel.through_closed;
         if route.closed_off() > 0

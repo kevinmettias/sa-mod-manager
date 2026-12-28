@@ -5,6 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use super::super::super::window::UiUpdateBadge;
 use super::super::chips::{badge, badge_width};
 use super::super::icons::Icon;
+use super::super::page_parts::counted;
 use super::{BTreeMap, GameCompatEvaluation, GameCompatStatus, ModContentFlags, ModOverwriteState};
 use crate::model::ContentCategory;
 use crate::theme::{self, colors};
@@ -192,7 +193,7 @@ fn overwrite_flags(colors: &theme::Colors, state: &ModOverwriteState) -> Vec<Fla
     }
     if state.overwrites_others
     {
-        let hint = format!("Replaces {} files of mods above it", state.wins);
+        let hint = format!("Replaces {} of mods above it", counted(state.wins, "file", "files"));
         flags.push(Flag::new(Icon::ChevronUp, state.wins.to_string(), colors.done, hint));
     }
     return flags;

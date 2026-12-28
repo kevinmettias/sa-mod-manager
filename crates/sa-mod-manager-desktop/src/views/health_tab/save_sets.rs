@@ -4,7 +4,7 @@ use eframe::egui;
 use super::super::chips::badge;
 use super::super::icons::{Icon, Weight, labeled_button};
 use crate::theme::colors;
-use super::super::page_parts::{ListLine, fold_card, text_field};
+use super::super::page_parts::{ListLine, counted, fold_card, text_field};
 use super::super::super::window::ManagerWindow;
 use super::{MEDIUM_FIELD_WIDTH, COMPACT_FIELD_WIDTH, SaveSession, read_save_set_index, diff_save_revisions, SaveSetIndex, SaveSetDiff};
 
@@ -96,7 +96,7 @@ impl ManagerWindow
             for set in &sets
             {
                 let is_bound = bound_set.as_deref() == Some(set.name.as_str());
-                let about = format!("{} revisions  ·  goes on from {}", set.revisions, set.active.as_deref().unwrap_or("none"));
+                let about = format!("{}  ·  goes on from {}", counted(set.revisions, "revision", "revisions"), set.active.as_deref().unwrap_or("none"));
                 let color = if is_bound { colors(ui).accent } else { colors(ui).muted };
                 let line = ListLine { icon: Icon::Saves, color, title: &set.name, told: &about, is_chosen: is_bound };
                 line.show(ui, |ui| {

@@ -4,7 +4,7 @@
 use eframe::egui::{self, Align, Layout, Margin};
 use super::super::local_datetime;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{notice, picker, told};
+use super::super::page_parts::{counted, notice, picker, told};
 use super::super::search_field::search_field;
 use super::super::switch::switch_line;
 use super::super::super::window::{
@@ -90,7 +90,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let about = if comparison.is_by_name()
             {
-                format!("{} fields differ in all, counters and places among them", comparison.differences().len())
+                format!("{} in all, counters and places among them", counted(comparison.differences().len(), "field differs", "fields differ"))
             }
             else
             {

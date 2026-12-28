@@ -324,6 +324,12 @@ pub(super) fn thousands(count: usize) -> String
     return told;
 }
 
+/// `1 file` or `1,240 files`: a count with the word that fits it.
+pub(super) fn counted(count: usize, one: &str, several: &str) -> String
+{
+    return if count == 1 { format!("1 {one}") } else { format!("{} {several}", thousands(count)) };
+}
+
 /// Something to know now, on a ground of its colour.
 pub(super) fn notice(ui: &mut egui::Ui, icon: Icon, color: Color32, text: &str) -> Response
 {
