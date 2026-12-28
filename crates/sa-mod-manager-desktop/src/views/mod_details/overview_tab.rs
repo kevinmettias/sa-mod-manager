@@ -36,6 +36,7 @@ impl ManagerWindow
             self.update_card(ui, shown.id(), &update);
         }
         self.about_card(ui, shown);
+        self.brought_card(ui);
         self.standing_card(ui, shown);
         titled_card(ui, Icon::Folder, "Where it is kept", |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;

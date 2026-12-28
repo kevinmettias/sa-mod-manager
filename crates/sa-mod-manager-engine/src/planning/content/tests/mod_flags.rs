@@ -55,6 +55,32 @@ fn a_file_the_loader_reads_counts_as_what_it_is_and_stays_under_the_loader()
 }
 
 #[test]
+fn a_file_no_install_root_takes_stays_in_the_library()
+{
+    let base = env::temp_dir().join(format!("sa-mod-manager-kept-{}-{}", std::process::id(), unix_now()));
+    for file in ["readme.txt", "p/car.txd", "p/sub/engine.ogg", "p/later.bak", "off/other.ogg"]
+    {
+        write_file(&base.join(file), "four");
+    }
+    let kept = IndexedMod {
+        id: "pack".to_string(),
+        skip_files: vec!["*.bak".to_string()],
+        source_root: base.clone(),
+        roots: vec![install_root_fixture(TestInstallRoot { source: "P", target: "loader/pack", kind: "modloader" })],
+    };
+    let files = super::super::files_of_mod(Path::new("no-known-game"), &kept).expect("the folder can be read");
+    let mut told: Vec<(&str, Option<&str>, u64)> =
+        files.iter().map(|file| return (file.path.as_str(), file.kind.as_ref().map(ContentCategory::id), file.bytes)).collect();
+    told.sort_unstable();
+    let expected = [
+        ("off/other.ogg", None, 4), ("p/car.txd", Some("textures"), 4), ("p/later.bak", None, 4),
+        ("p/sub/engine.ogg", Some("audio"), 4), ("readme.txt", None, 4),
+    ];
+    assert_eq!(told, expected);
+    fs::remove_dir_all(&base).expect("the folder of this test goes");
+}
+
+#[test]
 fn per_mod_flags_mark_winner_and_loser_of_a_conflict()
 {
     let base = env::temp_dir().join(format!(

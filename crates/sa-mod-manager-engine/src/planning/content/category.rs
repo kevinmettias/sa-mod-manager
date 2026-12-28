@@ -73,18 +73,29 @@ impl ContentCategories
     // multi-match-resolution: content category file name lookup
     pub fn kind_of(&self, entry: &ContentEntry) -> ContentCategory
     {
+        return self.kind_by_name(&entry.category, &entry.target);
+    }
+
+    /// What the file is that an install root of `kind` puts at `target`, whoever reads it.
+    pub(super) fn kind_at(&self, kind: &str, target: &str) -> ContentCategory
+    {
+        return self.kind_by_name(&self.categorize(kind, target), target);
+    }
+
+    fn kind_by_name(&self, category: &ContentCategory, target: &str) -> ContentCategory
+    {
         let is_of_loader = |category: &ContentCategory| return category.capabilities().contains(&RuntimeCapability::FolderPriorities);
-        if !is_of_loader(&entry.category)
+        if !is_of_loader(category)
         {
-            return entry.category.clone();
+            return category.clone();
         }
-        let lower = entry.target.to_ascii_lowercase();
+        let lower = target.to_ascii_lowercase();
         return self
             .rules
             .iter()
             .filter(|rule| return !rule.fallback && !rule.capabilities.contains(&RuntimeCapability::FolderPriorities))
             .find(|rule| return rule.matches("", &lower))
-            .map_or_else(|| return entry.category.clone(), ContentCategory::of_rule);
+            .map_or_else(|| return category.clone(), ContentCategory::of_rule);
     }
 
     /// The category of a file that an install root of `kind` puts at `target`.

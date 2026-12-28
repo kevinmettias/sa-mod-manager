@@ -35,7 +35,7 @@ pub use build::{ReadmeCopyInstallRoot, build_install_plan_with_id, readme_copy_i
 pub use content::{FolderLoaderConflict, loader_conflicts};
 pub use content::{
     ContentCategories, ContentCategory, ContentEntry, ContentIndex, IndexedMod, LoaderFolders,
-    LoaderRules, ModContentFlags, FolderLoaderLogSummary, FolderLoaderPriorities, SectionRows, ViewerRow,
+    LoaderRules, ModContentFlags, ModFile, files_of_mod, FolderLoaderLogSummary, FolderLoaderPriorities, SectionRows, ViewerRow,
     build_content_index, effective_install_roots, effective_winner, group_entries,
     is_mergeable_game_resource_file, locate_source_for_target, viewer_sections, per_mod_flags,
     read_folder_loader_log, read_folder_loader_priorities, read_folder_loader_config,

@@ -1,5 +1,7 @@
 //! What the sheet of a mod holds: the page it shows, what is typed into it, and what was gathered when it opened.
 
+use crate::model::ContentCategory;
+use crate::prelude::ModFile;
 use super::{PathBuf, BTreeMap, ProviderDifference, ManualStepTarget, ModVersionEntry};
 
 /// The active tab of the per-mod info window (MO2's Mod Info dialog).
@@ -22,6 +24,30 @@ pub(crate) enum ModDetailsTab
     Notes,
 }
 
+/// Which files of the mod are listed.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub(crate) enum FileChoice
+{
+    #[default]
+    All,
+    Of(ContentCategory),
+    /// Those that a run leaves in the library.
+    NotCopied,
+}
+
+impl FileChoice
+{
+    pub(crate) fn takes(&self, file: &ModFile) -> bool
+    {
+        return match self
+        {
+            Self::All => true,
+            Self::Of(kind) => file.kind.as_ref() == Some(kind),
+            Self::NotCopied => file.kind.is_none(),
+        };
+    }
+}
+
 /// A per-mod detail view (MO2's Mod Info dialog): the file list and any readme
 /// text are gathered once when the window opens; conflicts and install roots are
 /// read live from the content index / config each frame.
@@ -40,8 +66,9 @@ pub(crate) struct ModDetailsView
     pub(crate) id: String,
     pub(crate) tab: ModDetailsTab,
     pub(crate) edits: ModDetailsEdits,
-    /// Relative file paths under the mod's library source root.
-    pub(crate) files: Vec<String>,
+    /// The files under the mod's library source root.
+    pub(crate) files: Vec<ModFile>,
+    pub(crate) file_choice: FileChoice,
     /// `(relative path, contents)` for readme-like files found in the mod.
     pub(crate) readmes: Vec<(String, String)>,
     pub(crate) source_root: Option<PathBuf>,
@@ -59,6 +86,6 @@ pub(crate) struct ModDetailsView
     /// Game file targets this mod's external steps declare they write (with
     /// any other mods writing the same), loaded on request from the Steps tab.
     pub(crate) step_targets: Option<Vec<ManualStepTarget>>,
-    /// Captured rollback versions, loaded when the Versions tab is first shown.
+    /// Captured rollback versions. `None` where they cannot be read.
     pub(crate) versions: Option<Vec<ModVersionEntry>>,
 }

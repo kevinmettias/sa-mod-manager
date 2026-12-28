@@ -45,7 +45,7 @@ fn a_version_rollback_on_the_ui_rebuilds_the_environment_it_changes()
     import();
     let built = crate::workspace::build_environment_with_options(&game_root, "default", crate::workspace::CowBuildOptions::default())
         .fixture("build");
-    let deployed = collect_files_recursive(Path::new(&built.environment_root))
+    let deployed = sa_mod_manager_engine::parsing::collect_files_recursive(Path::new(&built.environment_root))
         .fixture("list the environment")
         .into_iter()
         .find(|file| file.file_name().is_some_and(|name| name == "a.dff"))

@@ -92,13 +92,17 @@ pub(super) fn show_faded_in_card<Drawn>(ui: &mut egui::Ui, area: egui::ScrollAre
 fn paint_fade(painter: &egui::Painter, room: Rect, [edge, inner]: [f32; 2], ground: Color32)
 {
     let mut fade = egui::Mesh::default();
-    for (y, color) in [(edge, ground), (inner, Color32::TRANSPARENT)]
+    // A list that ends within a pixel is cut off behind that pixel, so the fade covers it whole.
+    let pixel = (edge - inner).signum() / painter.ctx().pixels_per_point();
+    for (y, color) in [(edge + pixel, ground), (edge, ground), (inner, Color32::TRANSPARENT)]
     {
         fade.colored_vertex(pos2(room.left(), y), color);
         fade.colored_vertex(pos2(room.right(), y), color);
     }
-    fade.add_triangle(0, 1, 2);
-    fade.add_triangle(1, 2, 3);
+    for [one, two, three] in [[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]]
+    {
+        fade.add_triangle(one, two, three);
+    }
     painter.add(fade);
 }
 

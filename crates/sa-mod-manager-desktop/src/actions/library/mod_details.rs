@@ -1,9 +1,11 @@
 //! The per-mod details window: gathering its files and readmes, and validating and saving an edited install root.
 
+use crate::model::ModConfigJson;
+use crate::prelude::{IndexedMod, ModFile, effective_install_roots, files_of_mod, log_warn};
 use super::super::super::window::{
-    ModDetailsEdits, ModDetailsTab, ModDetailsView, ManagerWindow,
+    FileChoice, ModDetailsEdits, ModDetailsTab, ModDetailsView, ManagerWindow,
 };
-use super::{AppError, list_profile_assets, AssetFilter, BTreeMap, collect_manual_step_collisions, Path, ModInstallRootJson, update_mod_config_install_root, collect_files_recursive, is_readme_name, read_capped, MAX_CONTROL_FILE_BYTES, path_from_package_root, normalize_path};
+use super::{AppError, list_profile_assets, AssetFilter, BTreeMap, collect_manual_step_collisions, Path, ModInstallRootJson, update_mod_config_install_root, is_readme_name, read_capped, MAX_CONTROL_FILE_BYTES, path_from_package_root, normalize_path};
 
 pub(in crate::actions) const MAX_MOD_DETAILS_READMES: usize = 12;
 
@@ -41,12 +43,8 @@ impl ManagerWindow
                     .is_dir()
                     .then(|| item.config.package.clone())
             });
-        let files_and_readmes = source_root
-            .as_deref()
-            .map(mod_details_files_and_readmes)
-            .unwrap_or_else(ModDetailsFilesAndReadmes::default);
-        let files = files_and_readmes.files;
-        let readmes = files_and_readmes.readmes;
+        let files = source_root.as_deref().map(|root| return self.files_kept_in(root, &item.config)).unwrap_or_default();
+        let readmes = source_root.as_deref().map(|root| return readmes_among(root, &files)).unwrap_or_default();
         let note_edit = self
             .mod_meta
             .get(mod_id)
@@ -96,6 +94,7 @@ impl ManagerWindow
             },
             versions: None,
             files,
+            file_choice: FileChoice::All,
             readmes,
             source_root,
             new_category: String::new(),
@@ -104,6 +103,26 @@ impl ManagerWindow
             compose_targets,
             conflict_preview: None,
             step_targets: None,
+        });
+        self.load_mod_versions(mod_id);
+    }
+
+    /// The files of a mod, each with what it is where the profile has them put.
+    fn files_kept_in(&self, source_root: &Path, config: &ModConfigJson) -> Vec<ModFile>
+    {
+        let entry = self.state.selected_profile.as_ref().and_then(|profile| {
+            return profile.mods.iter().find(|entry| return entry.id == config.id);
+        });
+        let overrides = entry.map(|entry| return entry.root_overrides.clone()).unwrap_or_default();
+        let kept = IndexedMod {
+            id: config.id.clone(),
+            source_root: source_root.to_path_buf(),
+            roots: effective_install_roots(&config.install_roots, &overrides),
+            skip_files: Vec::new(),
+        };
+        return files_of_mod(&self.game_root(), &kept).unwrap_or_else(|err| {
+            log_warn!("could not list the files of {}: {err}", config.id);
+            return Vec::new();
         });
     }
 }
@@ -147,37 +166,15 @@ impl ManagerWindow
     }
 }
 
-/// Reject an install root before it reaches disk: source and target must be
-/// non-empty relative paths with no `..` escape or drive-letter, the same
-/// containment rule the installer enforces. `kind` comes from a fixed dropdown,
-/// so it needs no check here.
-#[derive(Default)]
-pub(in crate::actions) struct ModDetailsFilesAndReadmes
+/// The texts among the files of a mod that say what it is, with what they say.
+fn readmes_among(root: &Path, files: &[ModFile]) -> Vec<(String, String)>
 {
-    pub(in crate::actions) files: Vec<String>,
-    pub(in crate::actions) readmes: Vec<(String, String)>,
-}
-
-pub(in crate::actions) fn mod_details_files_and_readmes(root: &Path) -> ModDetailsFilesAndReadmes
-{
-    let Ok(paths) = collect_files_recursive(root) else {
-        return ModDetailsFilesAndReadmes {
-            files: Vec::new(),
-            readmes: Vec::new(),
-        };
-    };
-    let mut files = Vec::new();
     let mut readmes = Vec::new();
-    for path in &paths
+    for file in files
     {
-        let Ok(relative) = path.strip_prefix(root) else {
-            continue;
-        };
-        let relative = relative.to_string_lossy().replace('\\', "/");
-        push_mod_details_readme(path, &relative, &mut readmes);
-        files.push(relative);
+        push_mod_details_readme(&root.join(&file.path), &file.path, &mut readmes);
     }
-    return ModDetailsFilesAndReadmes { files, readmes };
+    return readmes;
 }
 
 pub(in crate::actions) fn push_mod_details_readme(path: &Path, relative: &str, readmes: &mut Vec<(String, String)>)
@@ -200,6 +197,10 @@ pub(in crate::actions) fn push_mod_details_readme(path: &Path, relative: &str, r
     }
 }
 
+/// Reject an install root before it reaches disk: source and target must be
+/// non-empty relative paths with no `..` escape or drive-letter, the same
+/// containment rule the installer enforces. `kind` comes from a fixed dropdown,
+/// so it needs no check here.
 pub(in crate::actions) fn validate_install_root(root: &ModInstallRootJson) -> Result<(), AppError>
 {
     validate_install_root_path(InstallRootPathField { label: "source", value: &root.source })?;

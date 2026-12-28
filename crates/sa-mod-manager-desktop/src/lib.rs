@@ -46,11 +46,11 @@ mod prelude
         ProfileRootOverride, ReadmeAction, ReadmeOrderEntry, ReadmeInstruction, ResolvedSavePolicy, RuntimeCapability, SaveBackupMode, SaveRootLookup,
     };
     pub(crate) use sa_mod_manager_engine::parsing::{
-        collect_files_recursive, path_from_package_root, read_mod_config_json, read_profile_json,
+        path_from_package_root, read_mod_config_json, read_profile_json,
         pair_lines_by_key,
     };
     pub(crate) use sa_mod_manager_engine::planning::{
-        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, FolderLoaderLogSummary,
+        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModFile, files_of_mod, FolderLoaderLogSummary,
         FolderLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
         RunOutcome, AnalyzeOptions, analyze_package_with_options, build_content_index,
         effective_install_roots, group_entries, interrupted_install, loader_conflicts, per_mod_flags, read_folder_loader_log, GameFileRewrite,

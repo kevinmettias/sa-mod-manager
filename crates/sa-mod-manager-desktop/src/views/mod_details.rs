@@ -7,7 +7,9 @@ use super::super::window::{ManagerWindow, ModDetailsTab};
 use super::cards::CARD_GAP;
 use super::chips::choice;
 use super::icons::{Icon, Weight, labeled_button};
+use super::scroll_fade::show_faded;
 use super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
+use crate::theme::{CARD_CORNER, colors};
 use super::{
     ANALYSIS_NOTES_MAX_HEIGHT, BTreeSet, ContentEntry, EffectiveDisplay, MOD_COLORS, ManualStepTarget, ProviderDifference,
     ReadmeOrderEntry, compose_command_line, human_bytes, local_datetime, is_documentation_target, key_value_of_line, log_warn,
@@ -15,6 +17,7 @@ use super::{
 };
 
 mod overview_tab;
+mod file_kinds;
 mod files_tab;
 mod versions_tab;
 mod conflicts_tab;
@@ -25,7 +28,8 @@ mod steps_tab;
 mod readme_tab;
 mod notes_tab;
 
-const SHEET_SIZE: egui::Vec2 = vec2(820.0, 640.0);
+/// As tall as this where the window is, so that the Overview of most mods fits.
+const SHEET_SIZE: egui::Vec2 = vec2(820.0, 800.0);
 
 /// The mod a sheet is about, as every part of the sheet needs it.
 pub(super) struct ShownMod
@@ -60,10 +64,6 @@ impl ManagerWindow
             self.mod_info = None;
             return;
         };
-        if tab == ModDetailsTab::Versions && self.mod_info.as_ref().is_some_and(|details| return details.versions.is_none())
-        {
-            self.load_mod_versions(&id);
-        }
         let told = self.standing_of(&shown);
         let sheet = Sheet {
             id: egui::Id::new("mod_details_window"),
@@ -83,11 +83,13 @@ impl ManagerWindow
                 ui.ctx().open_url(egui::OpenUrl::new_tab(page));
             }
         };
+        let shown_first = tab;
         let is_open = sheet.show(context, page_button, |ui| {
             self.details_tabs(ui, &shown, &mut tab);
             self.details_page(ui, &shown, tab);
         });
-        if let Some(details) = self.mod_info.as_mut()
+        // A page can lead to another one by itself.
+        if tab != shown_first && let Some(details) = self.mod_info.as_mut()
         {
             details.tab = tab;
         }
@@ -184,7 +186,11 @@ impl ManagerWindow
 /// A page of the sheet: cards below each other, that scroll together.
 fn scrolled(ui: &mut egui::Ui, name: &str, draw: impl FnOnce(&mut egui::Ui))
 {
-    egui::ScrollArea::vertical().id_salt(("mod_details", name)).auto_shrink(false).show(ui, |ui| {
+    ui.visuals_mut().panel_fill = colors(ui).window;
+    // The round corners of the sheet stay free of the page that fades out above them.
+    let height = ui.available_height() - f32::from(CARD_CORNER);
+    let list = egui::ScrollArea::vertical().id_salt(("mod_details", name)).auto_shrink(false).max_height(height);
+    show_faded(ui, list, |ui| {
         egui::Frame::new().inner_margin(Margin::same(SHEET_MARGIN as i8)).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = CARD_GAP;
             ui.set_min_width(ui.available_width());

@@ -1,8 +1,9 @@
 //! The path of something kept on the disk, that can be copied or opened.
 
 use eframe::egui::{self, Align, Layout};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use super::icons::{Icon, icon_button};
+use super::mod_tile::cut;
 use super::page_parts::{FACT_NAME, left_label};
 use crate::theme;
 
@@ -37,10 +38,27 @@ fn path_after(ui: &mut egui::Ui, name: &str, name_width: f32, path: &Path)
                 ui.ctx().copy_text(text.clone());
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.add(egui::Label::new(egui::RichText::new(&text).size(theme::SMALL_SIZE)).truncate()).on_hover_text(&text);
+                let font = egui::FontId::proportional(theme::SMALL_SIZE);
+                let (room, color) = (ui.available_width(), theme::colors(ui).text);
+                let shown = shortened(&path, |text| return cut(ui, text, font.clone(), color, f32::INFINITY).size().x <= room);
+                ui.add(egui::Label::new(egui::RichText::new(shown).size(theme::SMALL_SIZE)).truncate()).on_hover_text(&text);
             });
         });
     });
+}
+
+/// The path, without the folders behind its drive that do not fit: its end tells which
+/// folder or file it is.
+fn shortened(path: &Path, is_fitting: impl Fn(&str) -> bool) -> String
+{
+    let (folders, drive): (Vec<Component<'_>>, Vec<Component<'_>>) =
+        path.components().partition(|part| return matches!(part, Component::Normal(_)));
+    let without = |left_out: usize| {
+        let start = drive.iter().copied().chain((left_out > 0).then_some(Component::Normal("\u{2026}".as_ref())));
+        return start.chain(folders.iter().skip(left_out).copied()).collect::<PathBuf>().display().to_string();
+    };
+    let last = folders.len().saturating_sub(1);
+    return (0..last).map(without).find(|shown| return is_fitting(shown)).unwrap_or_else(|| return without(last));
 }
 
 pub(super) fn show_in_folder(path: &Path)
@@ -50,5 +68,23 @@ pub(super) fn show_in_folder(path: &Path)
     if let Err(err) = started
     {
         crate::prelude::log_warn!("could not show {}: {err}", path.display());
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_long_path_keeps_its_drive_and_its_end()
+    {
+        let path = Path::new("F:\\Games\\Some Game\\library\\a_mod\\source");
+        let within = |letters: usize| return shortened(path, |text| return text.chars().count() <= letters);
+        assert_eq!(within(60), "F:\\Games\\Some Game\\library\\a_mod\\source");
+        assert_eq!(within(27), "F:\\\u{2026}\\library\\a_mod\\source");
+        assert_eq!(within(17), "F:\\\u{2026}\\a_mod\\source");
+        assert_eq!(within(3), "F:\\\u{2026}\\source", "the last name is always there");
+        assert_eq!(shortened(Path::new("F:\\"), |_| return false), "F:\\");
     }
 }

@@ -132,24 +132,24 @@ pub(super) fn index_content_root(
     return Ok(true);
 }
 
+/// Where `root` puts the `file` below `source_abs`, or `None` for one that a run leaves out.
+pub(super) fn target_in_game(indexed: &IndexedMod, root: &ModInstallRootJson, source_abs: &Path, file: &Path) -> Option<String>
+{
+    let target = target_path_for(source_abs, file, &root.target)?;
+    // A file the profile skips is never copied: it provides and wins nothing.
+    let is_left_out = is_runtime_save_target(&target) || crate::planning::should_skip_file(&indexed.skip_files, Path::new(&target));
+    return (!is_left_out).then_some(target);
+}
+
 pub(super) fn index_content_file(
     context: ContentRootIndexContext<'_>,
     file: &Path,
     by_target: &mut BTreeMap<String, (String, ContentCategory, Vec<String>)>,
 )
 {
-    let Some(target) = target_path_for(context.source_abs, file, &context.root.target) else {
+    let Some(target) = target_in_game(context.indexed, context.root, context.source_abs, file) else {
         return;
     };
-    if is_runtime_save_target(&target)
-    {
-        return;
-    }
-    // A file the profile skips is never copied: it provides and wins nothing.
-    if crate::planning::should_skip_file(&context.indexed.skip_files, Path::new(&target))
-    {
-        return;
-    }
     let category = context.categories.categorize(&context.root.kind, &target);
     // Folded as a run folds its destinations (Unicode, as NTFS does): one
     // file under two spellings must be one entry, or its conflict is hidden.

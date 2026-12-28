@@ -62,7 +62,7 @@ mod game_watch;
 mod display_labels;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};
-pub(super) use self::mod_details::{ModDetailsTab, ModDetailsEdits, ModDetailsView};
+pub(super) use self::mod_details::{FileChoice, ModDetailsTab, ModDetailsEdits, ModDetailsView};
 pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::library_panel::{LibraryEntry, LibraryPanelState, LibrarySide};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
