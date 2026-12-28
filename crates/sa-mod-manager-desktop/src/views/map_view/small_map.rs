@@ -159,9 +159,16 @@ impl SmallMap
     fn draw_places(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap)
     {
         let on_it = |point: Pos2| return self.placed.lerp_inside(point.to_vec2());
-        for leg in panel.route.iter().flat_map(|route| return route.ahead())
+        // A route through a whole city would hide it here: only the way to the next stop is bright.
+        let ahead = panel.route.as_ref().map(|route| return route.ahead()).unwrap_or_default();
+        if let Some((next, later)) = ahead.split_first()
         {
-            painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(1.5_f32, LINE_COLOR)));
+            for leg in later
+            {
+                painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(1.0_f32, LINE_COLOR.gamma_multiply(0.45))));
+            }
+            painter.add(egui::Shape::line(points_of(map, next, self.placed), Stroke::new(3.5_f32, FRAME_EDGE)));
+            painter.add(egui::Shape::line(points_of(map, next, self.placed), Stroke::new(1.5_f32, LINE_COLOR)));
         }
         let looked_for = map.model.markers.iter().filter(|marker| return marker.is_open() && panel.shows(map, marker));
         let looked_for = looked_for.filter(|marker| return panel.pins.hiding(marker).is_none());
