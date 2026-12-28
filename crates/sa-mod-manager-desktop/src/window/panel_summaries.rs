@@ -1,11 +1,10 @@
 //! The one-line outcome each panel shows after its last action.
 
-/// The one-line outcome each panel shows: analysis, the Steam launch prompt,
+/// The one-line outcome each panel shows: the Steam launch prompt,
 /// environment verification, preflight, save reconstruction, baseline, and the
 /// plan-run preview.
 pub(crate) struct PanelSummaries
 {
-    pub(crate) analysis: Option<String>,
     /// Last Steam launch-prompt install/status message shown on the Game page.
     pub(crate) steam_intercept: Option<String>,
     pub(crate) environment_verify: Option<String>,

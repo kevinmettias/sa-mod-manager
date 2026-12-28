@@ -176,6 +176,7 @@ impl ManagerWindow
             height,
             beside_game: self.beside_game.look,
             views: self.views_to_keep(),
+            downloads_folder: self.import.downloads.folder.clone(),
         };
     }
 }
@@ -204,6 +205,7 @@ impl eframe::App for ManagerWindow
             self.maybe_auto_check_updates(context);
         }
         self.handle_file_drops(context);
+        self.advance_imports(context);
         self.tick_pending_run_watcher();
         self.tick_save_watcher(context);
         self.follow_open_game();

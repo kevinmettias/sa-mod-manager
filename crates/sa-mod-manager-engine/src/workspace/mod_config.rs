@@ -11,6 +11,7 @@ mod readme_constraints;
 mod install_root_edits;
 
 pub(crate) use self::stored_options::apply_stored_includes;
+pub(super) use self::generated_json::install_root_target;
 use self::generated_json::{
     write_mod_config_generated_roots, write_mod_config_header, write_mod_config_install_roots,
     write_mod_config_manual_payloads, write_mod_config_notes, write_mod_config_options,

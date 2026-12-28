@@ -631,6 +631,15 @@ which mod wins over which, and its menu (the three dots, or a right click) gives
 order of the mods. The chips narrow the list to one kind of file, "Shared" to the files of more than one mod, and the
 search takes a part of a path or of a mod's name. The folders of a mod loader stand in the order of their priorities.
 
+The **Import** page takes any number of packages at once: drop them on the window, choose them, or click them in the
+list of your Downloads folder (another folder can be chosen for it). Each is read straight away and nothing is written
+yet: the page shows which files would go where in the game, which of them the mods that are on bring too and who would
+win, its texts, what is left to do by hand, and what stays in the library. Parts that can be left out are chosen there;
+where several bring the same files, one takes the place of the other. "Import and switch on" puts the mod into the
+library and at the end of the profile, "Only into the library" changes no profile, and "Import all" takes everything
+that needs no choice, one after another. A package that cannot be read says why and can be read again, with a password
+where it has one; the password stays in memory.
+
 `install` exists, but use `dry-install` first. It extracts to `.sa-mod-manager/staging`, copies only planned roots, backs up overwritten files, and writes a transaction journal.
 
 ```powershell

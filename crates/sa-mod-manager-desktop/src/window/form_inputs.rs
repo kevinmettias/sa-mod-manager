@@ -1,4 +1,4 @@
-//! Text-field buffers behind every form in the window: import, profiles, saves, profile patches, presets and `OpenIV` packages.
+//! Text-field buffers behind every form in the window: profiles, saves, profile patches, presets and `OpenIV` packages.
 
 /// The saves panel's form: the search query, the default save policy fields,
 /// and the name for a new save set snapshotted from the live saves.
@@ -75,13 +75,6 @@ pub(crate) struct UiInputs
     pub(crate) typed_folder: TypedFolder,
     /// Selected launch variant (`iv-ce`, `eflc`, ...); empty means the install default.
     pub(crate) variant: String,
-    pub(crate) import_path: String,
-    pub(crate) deep_inspect: bool,
-    /// Archive password for encrypted packages; held only in memory and never
-    /// saved, logged, or put on a command line the manager persists.
-    pub(crate) archive_password: String,
-    /// Import every detected option group instead of skipping optional folders.
-    pub(crate) include_all_options: bool,
     pub(crate) profiles: ProfileInputs,
     pub(crate) launch_args: String,
     pub(crate) launch_executable: String,

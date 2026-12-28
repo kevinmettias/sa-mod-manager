@@ -17,12 +17,7 @@ pub(crate) fn list_archive_entries_native(
         // A zip feature the native reader does not implement (an uncommon
         // compression method): the caller falls back to the 7-Zip listing.
         Err(zip::result::ZipError::UnsupportedArchive(_)) => return Ok(None),
-        Err(err) => {
-            return Err(AppError::Tool(format!(
-                "failed to read zip {}: {err}",
-                package.display()
-            )));
-        }
+        Err(err) => return Err(unreadable_zip(package, &err)),
     };
     // A zip central directory can claim any number of entries; bound how many we
     // enumerate so a hostile archive cannot grow this vector without limit.
@@ -100,8 +95,22 @@ pub(super) fn zip_entry_index<Reader: std::io::Read + std::io::Seek>(
 pub(super) fn open_zip(package: &Path) -> Result<zip::ZipArchive<fs::File>, AppError>
 {
     let file = fs::File::open(package)?;
-    return zip::ZipArchive::new(file)
-        .map_err(|err| AppError::Tool(format!("failed to read zip {}: {err}", package.display())));
+    return zip::ZipArchive::new(file).map_err(|err| return unreadable_zip(package, &err));
+}
+
+/// Why a zip cannot be opened. Its table of files stands at the end, so one without
+/// it was cut off, or is something else under this name.
+fn unreadable_zip(package: &Path, err: &zip::result::ZipError) -> AppError
+{
+    let name = package.display();
+    return AppError::Tool(match err
+    {
+        zip::result::ZipError::InvalidArchive(_) =>
+        {
+            format!("{name} is damaged, or was not downloaded completely; download it again ({err})")
+        }
+        _ => format!("failed to read zip {name}: {err}"),
+    });
 }
 
 /// The name a native zip entry stands for, as Windows' own tools read it. A

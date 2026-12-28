@@ -212,7 +212,7 @@ pub(super) struct VortexImportRecord<'a>
     pub(super) fetch_metadata: bool,
 }
 
-pub(super) fn existing_package_paths(game_root: &Path) -> BTreeSet<String>
+pub(in crate::workspace) fn existing_package_paths(game_root: &Path) -> BTreeSet<String>
 {
     let mut paths = BTreeSet::new();
     let mods_root = state_directory(game_root).join("mods");

@@ -3,7 +3,7 @@
 use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
-use super::{CompletionPanelState, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, TypedFolder, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, SavedSpots, LaunchSaveSet, ProfilePanelState, UiContentView};
+use super::{CompletionPanelState, ImportTray, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, TypedFolder, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, SavedSpots, LaunchSaveSet, ProfilePanelState, UiContentView};
 
 /// UI defaults and panel dimensions for the main window.
 pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
@@ -37,10 +37,6 @@ impl ManagerWindow
                 game_root: game_root.display().to_string(),
                 typed_folder: TypedFolder::default(),
                 variant: String::new(),
-                import_path: String::new(),
-                deep_inspect: false,
-                archive_password: String::new(),
-                include_all_options: false,
                 profiles: ProfileInputs {
                     new: String::new(),
                     copy: String::new(),
@@ -102,9 +98,8 @@ impl ManagerWindow
             active_run: None,
             recovery_focus_applied: false,
             last_pending_watch: Instant::now(),
-            readme_proposals: Vec::new(),
+            import: ImportTray::with_downloads_in(preferences.downloads_folder.clone()),
             summaries: PanelSummaries {
-                analysis: None,
                 steam_intercept: None,
                 environment_verify: None,
                 preflight: None,

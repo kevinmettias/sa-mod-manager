@@ -7,7 +7,7 @@ use super::{
     AppError, CardMenu, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
     ContentCategory, FileOrder, UiPreferences, UiTab, Wish,
 };
-use super::{ModDetailsTab, resolve_initial_game_root};
+use super::{ModDetailsTab, PackageSide, resolve_initial_game_root};
 use super::windowless::{Sheet, run_without_window};
 use super::super::views::open_route_menu;
 use crate::capabilities::world_map::pins::Hiding;
@@ -353,6 +353,31 @@ fn apply_view(
             ui.save_editor.comparison.choose(PathBuf::from(value).into(), PathBuf::from(value));
         }
         "mod" => ui.open_mod_details(value),
+        // Several packages at once: one `package=` for each. The first is looked at.
+        "package" =>
+        {
+            let first = ui.import.picked.clone();
+            ui.bring_packages(vec![PathBuf::from(value)]);
+            ui.import.picked = first.or_else(|| return ui.import.picked.take());
+        }
+        // The folder whose packages are listed. That of the user is never looked into.
+        "downloads" => ui.import.downloads.folder = Some(PathBuf::from(value)),
+        "package-side" =>
+        {
+            let side = match value
+            {
+                "files" => PackageSide::Files,
+                "left-out" => PackageSide::LeftOut,
+                "texts" => PackageSide::Texts,
+                "advice" => PackageSide::Advice,
+                "steps" => PackageSide::Steps,
+                _ => return Err(AppError::Usage(format!("`{value}` is nothing that a package shows"))),
+            };
+            for package in &mut ui.import.packages
+            {
+                package.side = side;
+            }
+        }
         "finding" => ui.open_finding(value),
         "mod-tab" =>
         {
@@ -451,6 +476,12 @@ impl WindowCapture
 
 impl ManagerWindow
 {
+    /// Whether this window is only drawn for a developer's picture.
+    pub(crate) fn is_picture(&self) -> bool
+    {
+        return self.capture.is_some();
+    }
+
     /// Take the picture once the panels have settled, and close after it.
     pub(super) fn tick_capture(&mut self, context: &egui::Context)
     {
@@ -460,6 +491,7 @@ impl ManagerWindow
         }
         let is_busy = self.task.is_some()
             || self.health_check.is_running()
+            || (self.tab == UiTab::Import && self.import.is_working())
             || self.content.scan.is_running()
             || self.save_titles.is_loading()
             || self.saved_spots.is_loading()

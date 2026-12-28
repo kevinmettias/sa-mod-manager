@@ -11,7 +11,35 @@ pub(crate) fn local_record(
     existing: Option<&ModDisplayRecord>,
 ) -> ModDisplayRecord
 {
-pub(crate)     use super::super::readme_scan;
+    use super::super::readme_scan;
+    let source_root = config
+        .source_root
+        .clone()
+        .filter(|path| path.is_dir())
+        .or_else(|| config.package.is_dir().then(|| config.package.clone()));
+    let documents = || return source_root.as_deref().map(readme_scan::readme_documents).unwrap_or_default();
+    let mut record = record_from_texts(config, documents, existing);
+    if record.thumbnail.is_none()
+        && let Some(root) = source_root.as_deref()
+        && let Some(candidate) =
+            super::super::thumbnail::find_thumbnail_candidate(root, &config.package_metadata)
+        && let Ok(thumbnail) =
+            super::super::thumbnail::cache_thumbnail_from_file(state_root, &config.id, &candidate, "package")
+    {
+        record.thumbnail = Some(thumbnail);
+    }
+    record.fetched_unix = unix_now();
+    return record;
+}
+
+/// The record without a picture: what the package declares and what its texts, with
+/// their names, say. They are read only where something is missing.
+pub(crate) fn record_from_texts(
+    config: &ModConfigJson,
+    documents: impl FnOnce() -> Vec<(String, String)>,
+    existing: Option<&ModDisplayRecord>,
+) -> ModDisplayRecord
+{
     let hosted = existing.is_some_and(|record| {
         matches!(record.source_kind.as_str(), "nexus" | "github")
     });
@@ -21,21 +49,13 @@ pub(crate)     use super::super::readme_scan;
         record.source_kind = "derived".to_string();
         record.local_only = true;
     }
-    let source_root = config
-        .source_root
-        .clone()
-        .filter(|path| path.is_dir())
-        .or_else(|| config.package.is_dir().then(|| config.package.clone()));
 
     let mut readme_title = None;
     let mut readme_paragraph = None;
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if let Some(root) = source_root.as_deref()
-        && (!hosted
-            || record.title.is_none()
-            || record.description.is_none())
+    if !hosted || record.title.is_none() || record.description.is_none()
     {
-        let documents = readme_scan::readme_documents(root);
+        let documents = documents();
         let chosen = documents
             .iter()
             .find(|(name, _)| name.to_lowercase().contains("readme"))
@@ -133,15 +153,5 @@ pub(crate)     use super::super::readme_scan;
             .as_ref()
             .and_then(|source| source.page_url.clone());
     }
-    if record.thumbnail.is_none()
-        && let Some(root) = source_root.as_deref()
-        && let Some(candidate) =
-            super::super::thumbnail::find_thumbnail_candidate(root, &config.package_metadata)
-        && let Ok(thumbnail) =
-            super::super::thumbnail::cache_thumbnail_from_file(state_root, &config.id, &candidate, "package")
-    {
-        record.thumbnail = Some(thumbnail);
-    }
-    record.fetched_unix = unix_now();
     return record;
 }

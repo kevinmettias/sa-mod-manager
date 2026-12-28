@@ -1,15 +1,16 @@
 //! The lines of the file tree: folders and mods that open and close, and files
-//! with the mod each of them is from.
+//! with the mod each of them is from. The files of a package that is not in the
+//! library yet are listed the same way.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, TextFormat, Vec2, pos2, vec2};
 use egui::text::{LayoutJob, TextWrapping};
 use std::collections::BTreeMap;
-use super::super::cards::paint_fold_mark;
-use super::super::found_words::with_found;
-use super::super::icons::{ICON_SIDE, Icon};
-use super::super::mod_tile::paint_mod_tile;
-use super::super::page_parts::{counted, thousands};
-use super::super::scroll_fade::show_faded;
+use super::cards::paint_fold_mark;
+use super::found_words::with_found;
+use super::icons::{ICON_SIDE, Icon};
+use super::mod_tile::paint_mod_tile;
+use super::page_parts::{counted, thousands};
+use super::scroll_fade::show_faded;
 use super::ContentEntry;
 use crate::prelude::{file_name, is_winner_pattern_match};
 use crate::theme::{self, colors};
@@ -70,6 +71,9 @@ pub(super) struct TreeLook<'a>
     pub(super) pictures: &'a BTreeMap<String, egui::TextureId>,
     /// The rules of the profile, which the user made.
     pub(super) rules: &'a [WinnerRule],
+    /// The package whose files these are, when it is only looked at: there is
+    /// nothing to choose yet, and that all is from it needs no telling.
+    pub(super) newcomer: Option<&'a str>,
 }
 
 impl TreeLook<'_>
@@ -140,7 +144,7 @@ fn tree_lines(ui: &mut egui::Ui, listed: &ListedFiles, rows: &[TreeRow<'_>], loo
             TreeRow::Branch { branch, depth, is_open, within } =>
             {
                 // The folder above has said it, where all is from one mod.
-                let tells_mods = *depth == 0 || within.mods.len() != 1;
+                let tells_mods = look.newcomer.is_none() && (*depth == 0 || within.mods.len() != 1);
                 branch_line(ui, listed, &BranchLine { branch, depth: *depth, is_open: *is_open, tells_mods }, look)
             }
             TreeRow::File { place, depth, within, of_mod } =>
@@ -149,7 +153,7 @@ fn tree_lines(ui: &mut egui::Ui, listed: &ListedFiles, rows: &[TreeRow<'_>], loo
                 {
                     continue;
                 };
-                file_line(ui, listed, &FileLine { entry, depth: *depth, within, of_mod: *of_mod }, look)
+                file_line(ui, listed, &FileLine { entry, depth: *depth, within, of_mod: of_mod.or(look.newcomer) }, look)
             }
         };
         ask = own.or(ask.take());
@@ -172,8 +176,9 @@ struct LineRoom
 
 impl LineRoom
 {
-    fn of(area: Rect, depth: usize, listed: &ListedFiles) -> Self
+    fn of(area: Rect, depth: usize, listed: &ListedFiles, look: &TreeLook<'_>) -> Self
     {
+        let has_mods = look.newcomer.is_none() || listed.has_shared();
         let share = match (listed.wish.order, listed.has_shared())
         {
             (FileOrder::Mods, _) => KIND_SHARE,
@@ -183,8 +188,8 @@ impl LineRoom
         let width = area.width();
         let left = area.left() + (depth as f32 * INDENT).min(width * MOST_INDENT);
         let mods_to = area.right() - BAR_WIDTH - MENU_SIDE;
-        let mods_from = mods_to - (width * share).clamp(LEAST_MOD_WIDTH, MOST_MOD_WIDTH);
-        let figure_to = mods_from - COLUMN_GAP;
+        let mods_from = if has_mods { mods_to - (width * share).clamp(LEAST_MOD_WIDTH, MOST_MOD_WIDTH) } else { mods_to };
+        let figure_to = if has_mods { mods_from - COLUMN_GAP } else { mods_to };
         let mods = Rect::from_min_max(pos2(mods_from, area.top()), pos2(mods_to, area.bottom()));
         return Self { area, left, name_to: figure_to - FIGURE_WIDTH, figure_to, mods };
     }
@@ -307,7 +312,7 @@ fn branch_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &BranchLine<'_>, l
     let response = ui.push_id(&branch.key, |ui| return ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click()).1).inner;
     response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, title));
     let colors = colors(ui);
-    let room = LineRoom::of(response.rect, depth, listed);
+    let room = LineRoom::of(response.rect, depth, listed, look);
     let is_near = response.hovered() || response.has_focus();
     room.paint_ground(ui, depth, is_near);
     let openness = ui.ctx().animate_bool_responsive(response.id, is_open);
@@ -364,7 +369,7 @@ fn branch_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &BranchLine<'_>, l
             ask = Some(TreeAsk::Fold { key: branch.key.clone(), is_open: !is_open });
             ui.close_menu();
         }
-        if branch.is_mod && ui.button("Details of the mod\u{2026}").clicked()
+        if branch.is_mod && look.newcomer != Some(branch.name.as_str()) && ui.button("Details of the mod\u{2026}").clicked()
         {
             ask = Some(TreeAsk::Details(branch.name.clone()));
             ui.close_menu();
@@ -455,7 +460,7 @@ fn file_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &FileLine<'_>, look:
         .inner;
     let (menu, mut ask) = menu;
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &entry.target));
-    let room = LineRoom::of(response.rect, line.depth, listed);
+    let room = LineRoom::of(response.rect, line.depth, listed, look);
     let is_near = response.contains_pointer() || response.has_focus() || menu.has_focus();
     room.paint_ground(ui, line.depth, is_near);
     let winner = entry.deployed_winner();
@@ -486,7 +491,7 @@ fn file_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &FileLine<'_>, look:
         let ink = if menu.hovered() || menu.has_focus() { colors.text } else if is_near { colors.muted } else { colors.faint };
         Icon::More.paint(ui.painter(), menu.rect.center(), ICON_SIDE, ink);
     }
-    menu.on_hover_text(if entry.is_conflict() { "Choose the mod that wins this file" } else { "What can be done with this file" });
+    menu.on_hover_text(if entry.is_conflict() && look.newcomer.is_none() { "Choose the mod that wins this file" } else { "What can be done with this file" });
     response.context_menu(|ui| ask = file_menu(ui, entry, look).or(ask.take()));
     response.on_hover_ui(|ui| {
         ui.strong(&entry.target);
@@ -557,7 +562,7 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
 {
     let mut ask = None;
     ui.set_min_width(MENU_WIDTH);
-    if entry.is_conflict()
+    if entry.is_conflict() && look.newcomer.is_none()
     {
         let rule = rule_of(entry, look.rules);
         ui.label(theme::muted(ui, "Which mod wins this file"));
@@ -591,7 +596,7 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
         }
         ui.separator();
     }
-    let brought: Vec<&String> = entry.providers.iter().collect();
+    let brought: Vec<&String> = entry.providers.iter().filter(|id| return look.newcomer != Some(id.as_str())).collect();
     for id in brought
     {
         if ui.button(format!("Details of {}\u{2026}", look.name(id))).clicked()

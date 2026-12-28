@@ -133,7 +133,7 @@ mod tests
     fn file(path: &str, kind: Option<&str>, bytes: u64) -> ModFile
     {
         let kind = kind.map(|id| return ContentCategory::from_str(id).fixture("a shipped category"));
-        return ModFile { path: path.to_string(), bytes, kind };
+        return ModFile { path: path.to_string(), bytes, kind, target: None };
     }
 
     #[test]

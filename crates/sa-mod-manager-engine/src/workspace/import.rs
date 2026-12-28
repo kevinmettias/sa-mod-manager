@@ -6,6 +6,8 @@ mod mod_id;
 mod execution;
 mod library_source;
 mod manifest;
+mod outline;
+mod package_options;
 pub mod target_template;
 
 pub(crate) use self::preparation::PreparedImport;
@@ -18,7 +20,10 @@ pub use self::mod_id::import_mod_id;
 use self::mod_id::{earlier_reading_id, refuse_foreign_id_takeover};
 #[cfg(test)]
 use self::mod_id::package_identity_name;
-use self::execution::{CaptureMode, import_package_with_options_as_inner};
+use self::execution::{CaptureMode, StoredChoice, import_package_with_options_as_inner};
+pub use self::outline::{PackageOutline, outline_package};
+pub use self::package_options::PackageOption;
+use self::package_options::options_of;
 pub(crate) use self::library_source::PendingSourceSwap;
 use self::library_source::stage_import_source;
 #[cfg(test)]
@@ -29,13 +34,14 @@ pub use self::manifest::read_import_manifest;
 use self::manifest::{ImportManifestRequest, write_import_manifest};
 pub(crate) use self::target_template::target_template;
 
-/// Whether an import includes every detected option group or honours the
-/// profile's stored choices.
+/// Which option groups an import takes: every one that is found, those that are
+/// named or else stored on the mod, or exactly the named ones.
 #[derive(Clone, Copy)]
 pub enum OptionSelection
 {
     IncludeAll,
     DeclaredOnly,
+    Exactly,
 }
 
 impl OptionSelection
@@ -125,13 +131,21 @@ pub fn import_package_with_options(
     });
 }
 
+/// Import a package with exactly the options that `options` includes. A choice that
+/// an earlier import stored on the mod is replaced, and its install roots with it.
+pub fn import_chosen_options(package: &Path, options: &CommandOptions) -> Result<(), AppError>
+{
+    let request = ImportRequest { package, options, include_all_options: false, refresh_roots: true, as_id: None };
+    return import_package_with_options_as_inner(request, CaptureMode::PreImport, StoredChoice::Replaced);
+}
+
 /// Import with an explicit mod id: an update of an existing mod reuses its id
 /// even when the new release archive has a different name.
 pub fn import_package_with_options_as(
     request: ImportRequest<'_>,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as_inner(request, CaptureMode::PreImport);
+    return import_package_with_options_as_inner(request, CaptureMode::PreImport, StoredChoice::Used);
 }
 
 /// Import for a caller that already captured (and durably recorded) the
@@ -141,7 +155,7 @@ pub fn import_package_with_options_as_preserving_capture(
     request: ImportRequest<'_>,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as_inner(request, CaptureMode::AlreadyCaptured);
+    return import_package_with_options_as_inner(request, CaptureMode::AlreadyCaptured, StoredChoice::Used);
 }
 
 /// One import: the package, the command options it runs under, how option

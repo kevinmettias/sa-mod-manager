@@ -1,4 +1,4 @@
-//! The drop hint over the window and the handling of a dropped mod package or game folder.
+//! The hint over the window while files are held above it, and what is done with dropped packages or a game folder.
 
 use eframe::egui;
 use super::super::window::ManagerWindow;
@@ -14,30 +14,28 @@ impl ManagerWindow
     {
         let is_busy = self.is_asking() || self.save_editor.open;
         let hovering = ctx.input(|input| !input.raw.hovered_files.is_empty());
-        if hovering
+        // The Import page shows the place itself.
+        if hovering && (is_busy || self.tab != crate::state::UiTab::Import)
         {
             egui::Area::new(egui::Id::new("drop_hint"))
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                 .interactable(false)
                 .show(ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        ui.heading(if is_busy { FIRST_THE_QUESTION } else { "Drop a mod package or game folder" });
+                        ui.heading(if is_busy { FIRST_THE_QUESTION } else { "Drop mods here, or the folder of a game" });
                     });
                 });
         }
-        let dropped = ctx.input(|input| {
-            input
-                .raw
-                .dropped_files
-                .iter()
-                .find_map(|file| file.path.clone())
-        });
-        match dropped
+        let dropped: Vec<_> = ctx.input(|input| return input.raw.dropped_files.iter().filter_map(|file| return file.path.clone()).collect());
+        if dropped.is_empty()
         {
-            Some(_) if is_busy => self.status = FIRST_THE_QUESTION.to_string(),
-            Some(path) => self.handle_dropped_path(path),
-            None =>
-            {}
+            return;
         }
+        if is_busy
+        {
+            self.status = FIRST_THE_QUESTION.to_string();
+            return;
+        }
+        self.handle_dropped_paths(dropped);
     }
 }

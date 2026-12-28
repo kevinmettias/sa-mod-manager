@@ -253,7 +253,7 @@ pub(super) fn mod_config_notes(report: &PackageReport) -> Vec<String>
 /// routes ASI content to `plugins/`, overlays keep their folder, ...). Fall
 /// back to the template only if the root is outside the game root, which
 /// should not happen for a valid plan.
-pub(super) fn install_root_target(plan: &InstallPlan, op: &InstallOperation) -> String
+pub(in crate::workspace) fn install_root_target(plan: &InstallPlan, op: &InstallOperation) -> String
 {
     return match op.target_root.strip_prefix(&plan.game_root) {
         Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),

@@ -50,7 +50,7 @@ impl Page
         let mut ask = None;
         let output = self.context.run(input, |context| {
             egui::CentralPanel::default().show(context, |ui| {
-                let look = TreeLook { entries: &self.entries, names: &self.names, pictures: &BTreeMap::new(), rules: &self.rules };
+                let look = TreeLook { entries: &self.entries, names: &self.names, pictures: &BTreeMap::new(), rules: &self.rules, newcomer: None };
                 let rows = self.listed.rows(&BTreeMap::new());
                 ask = tree_list(ui, &self.listed, &rows, &look, |_| {});
             });

@@ -13,6 +13,7 @@ pub use self::game_bucket::{is_vortex_game_match, vortex_game_for_root};
 pub use self::download_import::{
     VortexImportOptions, VortexImportReport, import_vortex_downloads,
 };
+pub(super) use self::download_import::existing_package_paths;
 #[cfg(test)]
 use self::download_import::import_vortex_downloads_from;
 use self::display_seeding::{VortexDisplayRequest, apply_vortex_display};

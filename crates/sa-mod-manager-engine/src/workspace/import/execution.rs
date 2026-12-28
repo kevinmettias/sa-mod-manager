@@ -10,6 +10,15 @@ pub(super) enum CaptureMode
     AlreadyCaptured,
 }
 
+/// Whether the options that an earlier import stored on the mod count where the
+/// request names none.
+#[derive(Clone, Copy)]
+pub(super) enum StoredChoice
+{
+    Used,
+    Replaced,
+}
+
 /// Let package-declared executable plugins validate an import before staging,
 /// swapping or writing any library or mod configuration.
 fn validate_import(
@@ -95,6 +104,7 @@ pub(super) fn validate_import_with_plugins(
 pub(super) fn import_package_with_options_as_inner(
     request: ImportRequest<'_>,
     capture_pre_import: CaptureMode,
+    stored_choice: StoredChoice,
 ) -> Result<(), AppError>
 {
     let capture_pre_import = matches!(capture_pre_import, CaptureMode::PreImport);
@@ -122,13 +132,11 @@ pub(super) fn import_package_with_options_as_inner(
         refresh_roots,
     )?;
     ensure_state(&options.game_root)?;
-    let option_selection = if include_all_options
+    let option_selection = match (include_all_options, stored_choice)
     {
-        OptionSelection::IncludeAll
-    }
-    else
-    {
-        OptionSelection::DeclaredOnly
+        (true, _) => OptionSelection::IncludeAll,
+        (false, StoredChoice::Used) => OptionSelection::DeclaredOnly,
+        (false, StoredChoice::Replaced) => OptionSelection::Exactly,
     };
     let prepared = prepare_import_with_id(package, options, option_selection, as_id)?;
     let report = prepared.report;

@@ -5,37 +5,17 @@ use crate::workspace::append_mod_config_install_root;
 use super::super::super::window::{
     ReadmeProposal, ReadmeProposalState, ManagerWindow,
 };
-use super::{PathBuf, import_mod_id, state_directory, validate_install_root, PackageReport, ReadmeInstruction, ReadmeAction};
+use super::{state_directory, validate_install_root, ReadmeInstruction, ReadmeAction};
 
 impl ManagerWindow
 {
-    /// The `mod.json` for the package currently under review, if that package has
-    /// been imported into the library. `None` when no package is entered.
-    pub(crate) fn reviewed_mod_config_path(&self) -> Option<PathBuf>
-    {
-        let package = self.inputs.import_path.trim();
-        if package.is_empty()
-        {
-            return None;
-        }
-        let id = import_mod_id(&self.game_root(), &PathBuf::from(package));
-        return Some(
-            state_directory(&self.game_root())
-                .join("mods")
-                .join(id)
-                .join("mod.json"),
-        );
-    }
-
     /// Promote a readme "copy source -> target" proposal into a real install root
     /// on the imported mod's config. This is how a below-auto-threshold proposal
     /// (needs-review / warning) gets applied without hand-editing JSON.
-    pub(crate) fn accept_readme_proposal(&mut self, proposal: &ReadmeProposal)
+    pub(crate) fn accept_readme_proposal(&mut self, package_id: &str, proposal: &ReadmeProposal)
     {
-        let Some(config_path) = self.reviewed_mod_config_path() else {
-            self.status = "review a package before accepting a proposal".to_string();
-            return;
-        };
+        let game_root = self.game_root();
+        let config_path = state_directory(&game_root).join("mods").join(package_id).join("mod.json");
         if !config_path.exists()
         {
             self.status = "import this package to the library first, then accept".to_string();
@@ -45,12 +25,10 @@ impl ManagerWindow
             self.status = "this proposal has no concrete source and target to apply".to_string();
             return;
         };
-        let game_root = self.game_root();
-        let package_id = import_mod_id(&game_root, &PathBuf::from(self.inputs.import_path.trim()));
         let root = readme_copy_install_root(ReadmeCopyInstallRoot {
             source,
             target,
-            package_id: &package_id,
+            package_id,
             game_root: &game_root,
         });
         // Gate the one-click accept through the same containment check the manual
@@ -73,12 +51,11 @@ impl ManagerWindow
     }
 }
 
-pub(in crate::actions) fn readme_proposals_from_report(report: &PackageReport) -> Vec<ReadmeProposal>
+pub(in crate::actions) fn readme_proposals_from(instructions: &[ReadmeInstruction]) -> Vec<ReadmeProposal>
 {
     // Resolve the thresholds once, then classify every instruction against them.
     let thresholds = crate::settings::ReadmeThresholds::from_settings();
-    return report
-        .readme_instructions
+    return instructions
         .iter()
         .map(|instruction| readme_proposal_from_instruction(instruction, thresholds))
         .collect();
@@ -89,17 +66,13 @@ pub(in crate::actions) fn readme_proposal_from_instruction(
     thresholds: crate::settings::ReadmeThresholds,
 ) -> ReadmeProposal
 {
-    let source = instruction.source.as_deref().unwrap_or("unknown source");
-    let target = instruction.target.as_deref().unwrap_or("unknown target");
     return ReadmeProposal {
-        action: instruction.action.to_string(),
-        proposed_install: format!("{source} -> {target}"),
+        action: instruction.action.clone(),
         evidence: instruction.text.clone(),
         source_readme: instruction.source_readme.clone(),
         line_number: instruction.line_number,
         confidence: instruction.confidence,
         review_state: readme_proposal_state(instruction, thresholds),
-        normalized_text: instruction.normalized_text.clone(),
         reasons: instruction.confidence_reasons.clone(),
         source: instruction.source.clone(),
         target: instruction.target.clone(),

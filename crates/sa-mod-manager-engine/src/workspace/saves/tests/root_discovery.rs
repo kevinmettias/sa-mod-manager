@@ -1,7 +1,7 @@
 //! Tests of save folder discovery: deduplicated candidates, the EFLC preference and the Documents folder Windows reports.
 
 #[cfg(windows)]
-use super::super::document_homes::known_documents_folder;
+use super::super::super::known_folder::{KnownFolder, known_folder};
 use super::super::root_discovery::{save_root_candidates_for_rules_from, variant_save_candidates_for_rules};
 use super::*;
 
@@ -82,7 +82,7 @@ fn a_documents_folder_moved_off_the_profile_is_searched_for_saves()
 #[test]
 fn windows_reports_the_users_documents_folder()
 {
-    let known = known_documents_folder();
+    let known = known_folder(KnownFolder::Documents);
     assert!(known.as_ref().is_some_and(|path| path.is_absolute()), "{known:?}");
     assert!(DocumentHomes::current().documents().first() == known.as_ref());
 }

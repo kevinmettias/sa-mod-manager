@@ -10,6 +10,7 @@ mod language_options;
 mod install_roots;
 mod live_package;
 mod mod_id;
+mod outline;
 mod preparation;
 mod archive_packages;
 mod mod_config;

@@ -41,6 +41,9 @@ pub(super) struct UiPreferences
     /// How the map and the checklist of each game were left, by its folder.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "readable_views")]
     pub(super) views: BTreeMap<String, GameView>,
+    /// Where the Import page looks for downloads, when that is not where Windows saves them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) downloads_folder: Option<PathBuf>,
 }
 
 /// A view that another version wrote differently is left out; the rest of the
@@ -84,6 +87,7 @@ impl Default for UiPreferences
             height: DEFAULT_HEIGHT,
             beside_game: BesideGameLook::default(),
             views: BTreeMap::new(),
+            downloads_folder: None,
         };
     }
 }
@@ -149,7 +153,7 @@ impl UiPreferences
     pub(super) fn signature(&self) -> String
     {
         return format!(
-            "{}|{}|{}|{}|{}x{}|{:?}|{:?}",
+            "{}|{}|{}|{}|{}x{}|{:?}|{:?}|{:?}",
             self.game_root,
             self.profile,
             self.tab,
@@ -157,7 +161,8 @@ impl UiPreferences
             self.width.round(),
             self.height.round(),
             self.beside_game,
-            self.views
+            self.views,
+            self.downloads_folder
         );
     }
 }

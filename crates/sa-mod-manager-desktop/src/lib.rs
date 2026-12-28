@@ -43,7 +43,7 @@ mod prelude
     pub(crate) use sa_mod_manager_engine::model::{
         AppError, CommandOptions, Activation, DryRun, ForceMode, EffectiveDisplay, ErrorContext,
         GameVersionRange, ModConfigJson, ModGameCompatibility, ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
-        ModInstallRootJson, PackageReport, ProfileJson, ProfileModActivation, ProfileModEntry,
+        ModInstallRootJson, ProfileJson, ProfileModActivation, ProfileModEntry,
         ProfileRootOverride, ReadmeAction, ReadmeOrderEntry, ReadmeInstruction, ResolvedSavePolicy, RuntimeCapability, SaveBackupMode, SaveRootLookup,
     };
     pub(crate) use sa_mod_manager_engine::parsing::{
@@ -53,7 +53,7 @@ mod prelude
     pub(crate) use sa_mod_manager_engine::planning::{
         ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModFile, files_of_mod, FolderLoaderLogSummary,
         FolderLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
-        RunOutcome, AnalyzeOptions, analyze_package_with_options, build_content_index,
+        RunOutcome, build_content_index, entries_of_newcomer,
         effective_install_roots, group_entries, interrupted_install, loader_conflicts, per_mod_flags, read_folder_loader_log, GameFileRewrite,
         rewrite_game_file_journaled, read_run_outcome_for_journal, recover_interrupted_install,
         rollback_journal, rollback_journal_with_options, txid_from_journal, write_run_outcome,
@@ -118,7 +118,8 @@ mod prelude
         DEFAULT_GC_KEEP, GcReport, list_trash, restore_trash, empty_trash, TrashBatch, LibraryRetention,
         ModRemoval, remove_mod, export_wrap, GameCompatEvaluation, GameCompatStatus, apply_readme_compat_heuristic,
         ensure_state, evaluate_all_game_compat, evaluate_mod_game_compat, read_game_version_info,
-        refresh_game_version, OptionSelection, RootRefresh, import_mod_id, import_package_with_options, init_state,
+        refresh_game_version, OptionSelection, RootRefresh, import_package_with_options, init_state,
+        DownloadedPackage, PackageOption, PackageOutline, downloads_folder, import_chosen_options, outline_package, packages_in_folder,
         load_instances, mark_instance_used, PreflightOutcome, load_profile_for_edit, profile_launch_executable,
         profile_launch_settings, profile_variant, export_profile_bundle, import_profile_bundle,
         BundleImportRequest, ProfileBundleImport, set_profile_launch_executable, set_profile_variant,

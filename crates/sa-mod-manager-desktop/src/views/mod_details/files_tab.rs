@@ -189,7 +189,7 @@ mod tests
 
     fn file(path: &str) -> ModFile
     {
-        return ModFile { path: path.to_string(), bytes: 4, kind: None };
+        return ModFile { path: path.to_string(), bytes: 4, kind: None, target: None };
     }
 
     #[test]

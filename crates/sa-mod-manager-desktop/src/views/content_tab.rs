@@ -8,6 +8,7 @@ use super::compact_text::as_sentence;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::page_parts::{counted, nothing_here, notice, page_head, thousands, titled_card, told};
 use super::search_field::search_field;
+use super::tree_list::{TreeAsk, TreeLook, tree_list};
 use super::super::window::{FileOrder, FileWish, ListedFiles, ManagerWindow};
 use crate::theme::{self, colors};
 use crate::widgets::selected_profile_entries;
@@ -15,7 +16,6 @@ use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLo
 
 use crate::planning::ContentCategories;
 
-mod tree_list;
 mod viewer_table;
 mod viewer_routing;
 mod declared_viewer;
@@ -36,7 +36,6 @@ const SEARCH_MARGINS: f32 = 34.0;
 const BESIDE_SEARCH: f32 = 284.0;
 const SHARED_CHOICE: f32 = 104.0;
 
-use self::tree_list::{TreeAsk, TreeLook, tree_list};
 use self::viewer_table::{TableLook, viewer_table};
 use self::viewer_routing::{ContentViewContext, content_group_view, runtime_panels};
 use self::declared_viewer::{ViewerStyle, declared_viewer};
@@ -246,7 +245,7 @@ impl ManagerWindow
             }
         }
         let rules = self.winner_rules();
-        let look = TreeLook { entries: &index.entries, names: &self.content.names, pictures: &pictures, rules: &rules };
+        let look = TreeLook { entries: &index.entries, names: &self.content.names, pictures: &pictures, rules: &rules, newcomer: None };
         let rows = listed.rows(&self.content.folds);
         let above = |ui: &mut egui::Ui| {
             if let Some(category) = &self.content.category

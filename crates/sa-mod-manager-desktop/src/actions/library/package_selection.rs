@@ -1,63 +1,71 @@
-//! Choosing the package to import by dialog or by dropping a path on the window.
+//! Choosing packages by dialog or by dropping paths on the window.
 
 use super::super::super::window::ManagerWindow;
 use super::{PathBuf, game_executable_path};
+use crate::state::UiTab;
 
 impl ManagerWindow
 {
-    pub(crate) fn browse_package_file(&mut self)
+    pub(crate) fn browse_package_files(&mut self)
     {
         let dialog = rfd::FileDialog::new()
-            .set_title("Select a mod package")
-            .add_filter("Mod packages", &["zip", "wrap", "7z", "rar"]);
-        if let Some(path) = dialog.pick_file()
+            .set_title("Choose the packages of mods")
+            .add_filter("Packages of mods", &["zip", "wrap", "7z", "rar"]);
+        if let Some(paths) = dialog.pick_files()
         {
-            self.set_import_path(path);
+            self.bring_packages(paths);
         }
     }
 
     pub(crate) fn browse_package_folder(&mut self)
     {
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Select a mod folder")
+            .set_title("Choose the folder of a mod")
             .pick_folder()
         {
-            self.set_import_path(path);
+            self.bring_packages(vec![path]);
         }
     }
 
-    /// Drop analysis results tied to a previously reviewed package. Called
-    /// whenever the package path changes so a stale proposal can never be applied
-    /// to a different package's config.
-    pub(crate) fn clear_readme_review(&mut self)
+    /// Choose the folder whose packages are listed.
+    pub(crate) fn browse_downloads_folder(&mut self)
     {
-        self.readme_proposals.clear();
-        self.summaries.analysis = None;
+        if let Some(path) = rfd::FileDialog::new()
+            .set_title("Choose the folder that your downloads are saved into")
+            .pick_folder()
+        {
+            self.import.downloads.folder = Some(path);
+            self.import.downloads.renew();
+        }
     }
 
-    /// Route a path dropped onto the window: a real GTA install folder fills the
-    /// game-folder field; anything else fills the package field and jumps to Import.
-    pub(crate) fn handle_dropped_path(&mut self, path: PathBuf)
+    /// What was dropped on the window: the folder of a game is opened, anything else
+    /// is a package to import.
+    pub(crate) fn handle_dropped_paths(&mut self, paths: Vec<PathBuf>)
     {
-        let dropped_path_is_game_folder = game_executable_path(&path).is_some();
-        if path.is_dir() && dropped_path_is_game_folder
+        if let [path] = paths.as_slice()
+            && path.is_dir()
+            && game_executable_path(path).is_some()
         {
             self.inputs.game_root = path.display().to_string();
             self.status = format!("set game folder: {}", path.display());
             self.refresh();
+            return;
         }
-        else
-        {
-            let display = path.display().to_string();
-            self.set_import_path(path);
-            self.status = format!("loaded package: {display}");
-        }
+        self.bring_packages(paths);
     }
 
-    pub(in crate::actions) fn set_import_path(&mut self, path: PathBuf)
+    /// Put packages on the Import page, where each is read by itself, and look at the
+    /// first of them.
+    pub(crate) fn bring_packages(&mut self, paths: Vec<PathBuf>)
     {
-        self.inputs.import_path = path.display().to_string();
-        self.clear_readme_review();
-        self.tab = crate::state::UiTab::Import;
+        self.import.follow_game(self.game_root());
+        let first = paths.first().cloned();
+        for path in paths
+        {
+            self.import.bring(path);
+        }
+        self.import.picked = first.or_else(|| return self.import.picked.take());
+        self.tab = UiTab::Import;
     }
 }

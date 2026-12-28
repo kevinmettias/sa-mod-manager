@@ -1,18 +1,17 @@
 //! Install instructions proposed from a mod's readme, with their review state.
 
 use super::fmt;
+use crate::prelude::ReadmeAction;
 
 #[derive(Clone)]
 pub(crate) struct ReadmeProposal
 {
-    pub(crate) action: String,
-    pub(crate) proposed_install: String,
+    pub(crate) action: ReadmeAction,
     pub(crate) evidence: String,
     pub(crate) source_readme: String,
     pub(crate) line_number: usize,
     pub(crate) confidence: f32,
     pub(crate) review_state: ReadmeProposalState,
-    pub(crate) normalized_text: String,
     pub(crate) reasons: Vec<String>,
     /// Raw source/target the instruction referenced, retained so a Copy proposal
     /// can be promoted into a mod-config install root on demand.

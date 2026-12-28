@@ -1,7 +1,7 @@
 //! Running one long operation off the UI thread and applying its result when it finishes.
 
 use eframe::egui;
-use super::{log_warn, AppError, PackageReport, UpdateCheckReport, UpdateApplyReport, CowBuildReport, CowVerifyReport, CowLaunchReport, DisplayBackfillReport, DisplayRefreshReport, VortexImportReport};
+use super::{log_warn, AppError, UpdateCheckReport, UpdateApplyReport, CowBuildReport, CowVerifyReport, CowLaunchReport, DisplayBackfillReport, DisplayRefreshReport, VortexImportReport};
 use super::{ActiveRun, ManagerWindow};
 
 /// A long-running operation executing off the UI thread. The UI polls
@@ -12,10 +12,16 @@ pub(crate) struct BackgroundTask
     pub(super) receiver: std::sync::mpsc::Receiver<TaskResult>,
 }
 
+/// An import that has ended: which package it was, and how it went.
+pub(crate) struct ImportEnd
+{
+    pub(crate) package: std::path::PathBuf,
+    pub(crate) result: Result<(), AppError>,
+}
+
 pub(crate) enum TaskResult
 {
-    Import(Result<(), AppError>),
-    Analyze(Result<Box<PackageReport>, AppError>),
+    Import(ImportEnd),
     Play(Result<(ActiveRun, std::process::Child), AppError>),
     UpdateCheck(Result<UpdateCheckReport, AppError>),
     UpdateApply(Result<UpdateApplyReport, AppError>),
@@ -96,11 +102,7 @@ impl ManagerWindow
     {
         match result
         {
-            TaskResult::Import(result) => self.set_action_result(
-                "imported package",
-                result.map(|_| "imported package".into()),
-            ),
-            TaskResult::Analyze(result) => self.apply_analysis(result.map(|report| *report)),
+            TaskResult::Import(end) => self.finish_import(end),
             TaskResult::Play(result) => self.apply_play(result),
             TaskResult::UpdateCheck(result) => self.apply_update_check(result),
             TaskResult::UpdateApply(result) => self.apply_update_apply(result),

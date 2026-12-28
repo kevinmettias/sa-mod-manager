@@ -36,7 +36,9 @@ mod game_compat;
 pub mod game_standings;
 mod game_version;
 mod gc;
+mod downloaded_packages;
 mod import;
+mod known_folder;
 mod infrastructure;
 mod instances;
 mod integrity;
@@ -230,8 +232,9 @@ pub use import::{
 };
 pub use import::{
     import_mod_id, import_package_with_options_as_preserving_capture, read_import_manifest,
-    target_template,
+    target_template, PackageOption, PackageOutline, import_chosen_options, outline_package,
 };
+pub use downloaded_packages::{DownloadedPackage, downloads_folder, packages_in_folder};
 pub use instances::{
     discovery_roots, load_instances, register_installs, resolve_instance_root, unregister_instance,
 };

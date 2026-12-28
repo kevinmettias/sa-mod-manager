@@ -141,8 +141,8 @@ impl ManagerWindow
             (has_run_failed, "The last run ended with an error".to_string(), UiTab::Telemetry),
             (!self.pending_runs.is_empty(), counted(self.pending_runs.len(), "run to clean up", "runs to clean up"), UiTab::Run),
             (
-                !self.readme_proposals.is_empty(),
-                counted(self.readme_proposals.len(), "import waits for your answer", "imports wait for your answer"),
+                self.import.undecided() > 0,
+                counted(self.import.undecided(), "package waits to be imported", "packages wait to be imported"),
                 UiTab::Import,
             ),
             (newer > 0, counted(newer, "mod has a newer version", "mods have a newer version"), UiTab::Content),

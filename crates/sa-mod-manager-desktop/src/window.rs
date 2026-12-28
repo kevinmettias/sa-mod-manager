@@ -54,6 +54,7 @@ mod confirmation;
 mod background_task;
 mod game_runs;
 mod readme_proposal;
+mod import_tray;
 mod telemetry;
 mod startup;
 mod state_reload;
@@ -133,7 +134,8 @@ pub(super) use self::profile_panel::ProfilePanelState;
 pub(super) use self::panel_summaries::PanelSummaries;
 pub(super) use self::update_panel::UpdatePanelState;
 pub(super) use self::confirmation::{PendingConfirm, ConfirmAction};
-pub(super) use self::background_task::{BackgroundTask, TaskResult};
+pub(super) use self::background_task::{BackgroundTask, ImportEnd, TaskResult};
+pub(super) use self::import_tray::{ImportTray, KnownPackage, PackageSide, ReadWish, RunningRead, TrayPackage, TrayStep};
 pub(super) use self::game_runs::{ActiveRun, PendingRunRecord, PendingRunStatus};
 pub(super) use self::readme_proposal::{ReadmeProposal, ReadmeProposalState};
 pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry, PlayedRun, export_telemetry_summary};
@@ -289,7 +291,8 @@ pub(super) struct ManagerWindow
     pub(super) active_run: Option<ActiveRun>,
     pub(super) recovery_focus_applied: bool,
     pub(super) last_pending_watch: Instant,
-    pub(super) readme_proposals: Vec<ReadmeProposal>,
+    /// The packages on the Import page, and the downloads beside them.
+    pub(super) import: ImportTray,
     /// One-line results for the panels that report an outcome.
     pub(super) summaries: PanelSummaries,
     pub(super) mod_root_edits: BTreeMap<String, ModInstallRootJson>,

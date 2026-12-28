@@ -104,12 +104,15 @@ pub(super) fn prepare_import_with_id(
     // With no explicit selection, reproduce the option choice stored on the mod.
     // Keyed like the plan's id below: the `--as` id, else the package's name.
     let mod_id = id_override.map(safe_name).unwrap_or_else(|| package_id(package));
-    super::super::mod_config::apply_stored_includes(
-        &mut effective_options.includes,
-        &options.game_root,
-        &mod_id,
-        &report.option_groups,
-    );
+    if !matches!(include_all_options, OptionSelection::Exactly)
+    {
+        super::super::mod_config::apply_stored_includes(
+            &mut effective_options.includes,
+            &options.game_root,
+            &mod_id,
+            &report.option_groups,
+        );
+    }
     let mut plan = build_install_plan_with_id(&report, &effective_options, id_override);
     crate::planning::add_plugin_proposed_operations(&options.game_root, &report, &mut plan)?;
     return Ok(PreparedImport { report, plan });

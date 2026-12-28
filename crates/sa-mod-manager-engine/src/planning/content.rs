@@ -6,13 +6,15 @@ mod mod_files;
 mod indexing;
 mod entry_groups;
 mod folder_loader;
+mod newcomer;
 pub mod viewer_sections;
 
 pub use self::category::{ContentCategories, ContentCategory};
 pub use self::mod_flags::{ModContentFlags, per_mod_flags};
-pub use self::mod_files::{ModFile, files_of_mod};
+pub use self::mod_files::{ModFile, files_of_mod, files_of_package};
 pub use self::indexing::{build_content_index, effective_install_roots, locate_source_for_target};
 pub use self::entry_groups::group_entries;
+pub use self::newcomer::entries_of_newcomer;
 pub use self::folder_loader::{FolderLoaderConflict, loader_conflicts};
 pub use self::folder_loader::{
     LoaderFolders, LoaderRules, FolderLoaderLogSummary, FolderLoaderManagedProfileRender, FolderLoaderPriorities,

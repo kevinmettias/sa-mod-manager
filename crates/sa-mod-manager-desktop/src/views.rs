@@ -25,6 +25,8 @@ mod file_drops;
 mod finder;
 mod overview_tab;
 mod mod_tile;
+mod mod_texts;
+mod tree_list;
 pub(crate) mod mod_words;
 mod scroll_fade;
 mod search_field;
@@ -126,7 +128,7 @@ impl ManagerWindow
         {
             self.tab = UiTab::Game;
         }
-        // Content, Library and the save views manage their own scrolling; wrap the rest so they
+        // Content, Library, Import and the save views manage their own scrolling; wrap the rest so they
         // never overflow the pane.
         match self.tab
         {
@@ -134,6 +136,7 @@ impl ManagerWindow
             UiTab::Map => self.map_panel(ui),
             UiTab::Content => self.content_panel(ui),
             UiTab::Mods => self.mods_panel(ui),
+            UiTab::Import => self.import_panel(ui),
             other => {
                 let area = egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]);
                 self::scroll_fade::show_faded(ui, area, |ui| {
@@ -143,7 +146,6 @@ impl ManagerWindow
                     ui.set_max_width(ui.available_width().min(widest));
                     match other {
                     UiTab::Loader => self.folder_loader_panel(ui),
-                    UiTab::Import => self.import_panel(ui),
                     UiTab::Run => self.run_panel(ui),
                     UiTab::Telemetry => self.telemetry_panel(ui),
                     UiTab::Health => self.health_panel(ui),
