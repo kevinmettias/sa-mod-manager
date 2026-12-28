@@ -316,6 +316,11 @@ const SYMBOL_SHARE: f32 = 1.3;
 /// for: without a ground of its own it needs to be larger.
 const ICON_SHARE: f32 = 2.5;
 
+/// The same on the hollow badge of what comes later, and how much larger that badge
+/// is than one with a sign.
+const LATER_ICON_SHARE: f32 = 1.75;
+const LATER_ICON_BADGE: f32 = 1.2;
+
 /// The longer side of a game's icon against the height of its tile.
 const TILE_ICON_SHARE: f32 = 0.84;
 
@@ -417,7 +422,7 @@ impl<'a> CategoryLook<'a>
     /// edge, what comes later a smaller one that is hollow, what was missed is
     /// struck through, and what is done is a small green spot that gets a tick
     /// once there is room. The game's own icon stands without a badge, as it does on
-    /// the game's map.
+    /// the game's map, until it is dull: a grey letter would be lost among grey roads.
     pub(super) fn paint_marker(self, painter: &egui::Painter, center: Pos2, radius: f32, standing: Standing)
     {
         if standing == Standing::Done
@@ -439,17 +444,25 @@ impl<'a> CategoryLook<'a>
         };
         // The spot from afar grows into a badge with a sign, or into the game's icon.
         let has_room = radius >= SIGN_RADIUS * 0.84;
-        if let Some(icon) = has_room.then(|| return self.game_icon(painter)).flatten()
-        {
-            icon.paint(painter, center, radius * ICON_SHARE, matches!(standing, Standing::Later | Standing::Missed));
-        }
-        else
-        {
+        let badge = |radius: f32| {
             painter.circle_filled(pos2(center.x, center.y + 1.0), radius + 2.0, Color32::from_black_alpha(95));
             painter.circle(center, radius, fill, Stroke::new((radius * 0.15).clamp(1.0, 2.0), edge));
-            if has_room
+        };
+        match has_room.then(|| return self.game_icon(painter)).flatten()
+        {
+            Some(icon) if standing == Standing::Later =>
             {
-                self.paint_sign(painter, center, radius, [ink, fill]);
+                badge(radius * LATER_ICON_BADGE);
+                icon.paint(painter, center, radius * LATER_ICON_SHARE, true);
+            }
+            Some(icon) => icon.paint(painter, center, radius * ICON_SHARE, standing == Standing::Missed),
+            None =>
+            {
+                badge(radius);
+                if has_room
+                {
+                    self.paint_sign(painter, center, radius, [ink, fill]);
+                }
             }
         }
         if standing == Standing::Missed

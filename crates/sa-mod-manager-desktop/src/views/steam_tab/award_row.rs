@@ -15,6 +15,7 @@ const PICTURE_SIDE: f32 = 46.0;
 
 /// The column with the date or the share of the players.
 const SIDE_WIDTH: f32 = 216.0;
+const PICTURE_GROUND: Color32 = Color32::from_rgb(28, 34, 43);
 const LEAST_WORDS: f32 = 160.0;
 
 /// How long the bar is at the most.
@@ -100,18 +101,20 @@ fn paint_picture(ui: &mut egui::Ui, picture: Option<&egui::TextureHandle>, is_un
     let (area, _) = ui.allocate_exact_size(Vec2::splat(PICTURE_SIDE), Sense::hover());
     let colors = colors(ui);
     let corner = CornerRadius::same(theme::CONTROL_CORNER);
-    ui.painter().rect_filled(area, corner, colors.hovered);
     match picture
     {
         Some(picture) =>
         {
-            // One that is still to get is dim, as in Steam itself.
-            let tint = if is_unlocked { Color32::WHITE } else { Color32::from_white_alpha(70) };
+            // One that is still to get is dim, as in Steam itself. On a pale page it
+            // would be gone, so the ground under it is dark there too.
+            ui.painter().rect_filled(area, corner, PICTURE_GROUND);
+            let tint = if is_unlocked { Color32::WHITE } else { Color32::from_white_alpha(85) };
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             ui.painter().add(egui::epaint::RectShape::filled(area, corner, tint).with_texture(picture.id(), whole));
         }
         None =>
         {
+            ui.painter().rect_filled(area, corner, colors.hovered);
             let color = if is_unlocked { colors.done } else { colors.faint };
             Icon::Award.paint(ui.painter(), area.center(), PICTURE_SIDE * 0.55, color);
         }
@@ -130,7 +133,7 @@ fn standing_lines(ui: &mut egui::Ui, award: &Award<'_>)
             let words = award.standing.map_or_else(|| return reported_in_words(award), standing_in_words);
             let width = (ui.available_width() * 0.5).min(LONGEST_BAR);
             progress_bar(ui, width, share);
-            ui.label(theme::muted(ui, words));
+            ui.add(egui::Label::new(theme::muted(ui, words)).wrap());
         });
     }
     let Some(standing) = award.standing else

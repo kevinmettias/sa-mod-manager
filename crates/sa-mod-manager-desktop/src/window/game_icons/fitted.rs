@@ -160,7 +160,7 @@ pub(super) fn fitted(icon: &RedrawnIcon) -> FittedIcon
     let dulled = |[red, green, blue, cover]: &Pixel| {
         let grey = red * 0.3 + green * 0.59 + blue * 0.11;
         let full = cover.max(1.0);
-        let [red, green, blue] = [red, green, blue].map(|part| return ((grey * 0.72 + part * 0.28) / full).clamp(0.0, 1.0).powf(0.7) * full * 0.7);
+        let [red, green, blue] = [red, green, blue].map(|part| return ((grey * 0.72 + part * 0.28) / full).clamp(0.0, 1.0).powf(0.7) * full * 0.82);
         return [red, green, blue, *cover];
     };
     return FittedIcon { bright: image(&|pixel| return *pixel, 1.0), dull: image(&dulled, 0.55) };
