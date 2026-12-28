@@ -228,10 +228,11 @@ checklist instead. Without a word typed, the search offers what you opened with 
   out of both; the warning sign above the stops takes what lies there into the route, and out of it again.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
   categories then says how many there are of each, and folds away the categories without any.
-  Markers that crowd each other are one bubble with the number of what is left there, dull where all of it
-  has to wait, and a click on it goes closer. Its ring is green as far as it is done, then has the colors of
+  Markers that crowd each other are one bubble with the number of what is left there, and a click on it goes
+  closer. Where all of it has to wait the bubble is wider spread, smaller and lets the map through until you
+  point at it, so what can be done now is seen first. Its ring is green as far as it is done, then has the colors of
   the up to three categories with the most left, and is gray for all others. Point at a category in the
-  list, and its places come out on the map while the rest steps back. What is done is a small green dot.
+  list, and its places come out on the map while the rest steps back. What is done is a small green dot, soft from afar and with a tick close up.
   The marks are the icons of the game's own map, such as the one of the person who gives a mission. They are
   read from your installed game and redrawn sharp, and the checklist and the search show the same ones.
   "Icons of the game" under the eye at the right edge changes them for plain symbols. The eye also turns the

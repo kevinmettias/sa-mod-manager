@@ -27,6 +27,8 @@ enum Sample<'m>
     Shared(&'m MapMarker),
     /// Several places that would cover each other.
     Crowd,
+    /// The same where nothing can be done yet.
+    WaitingCrowd,
 }
 
 /// The kinds of marks this map has, and what each says.
@@ -56,6 +58,7 @@ fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static str)>
     if is_grouped
     {
         samples.push((Sample::Crowd, "Several places close together"));
+        samples.extend((has(Standing::Later) && has(Standing::Open)).then_some((Sample::WaitingCrowd, "Several, and all come later")));
     }
     return samples;
 }
@@ -94,7 +97,8 @@ fn draw_sample(painter: &egui::Painter, map: &ShownMap, sample: Sample<'_>, at: 
             look_of_marker(map, marker).paint_marker(painter, at, MARK, Standing::Open);
             draw_count(painter, pos2(at.x + MARK * 0.8, at.y - MARK * 0.8), 3);
         }
-        Sample::Crowd => draw_sample_bubble(painter, map, at),
+        Sample::Crowd => draw_sample_bubble(painter, map, at, false),
+        Sample::WaitingCrowd => draw_sample_bubble(painter, map, at, true),
     }
 }
 

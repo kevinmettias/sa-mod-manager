@@ -31,6 +31,8 @@ const MARKER_REACH: f32 = 4.0;
 
 /// Places closer than this on the screen go into one bubble.
 const GROUP_REACH: f32 = 34.0;
+/// The same where nothing can be done yet: there a few large ones say enough.
+const WAITING_REACH: f32 = 62.0;
 /// Two places beside each other can still be told apart.
 const LEAST_GROUP: usize = 3;
 /// From this zoom on, every place is drawn by itself.
@@ -38,6 +40,8 @@ const UNGROUPED_ZOOM: f32 = 7.0;
 
 const SMALLEST_BUBBLE: f32 = 14.0;
 const LARGEST_BUBBLE: f32 = 25.0;
+/// The size of a bubble in which all has to wait, by that of one with something to do.
+const WAITING_SIZE: f32 = 0.8;
 /// The room between two bubbles, and around the mark of the player.
 const BUBBLE_GAP: f32 = 1.0;
 const PLAYER_ROOM: f32 = 13.0;
@@ -48,6 +52,14 @@ const COVERED: f32 = 3.0;
 /// marker, and how far one that is done does.
 const MARKER_EXTENT: f32 = 1.25;
 const DONE_EXTENT: f32 = 0.6;
+/// From here on the map is close enough for every mark to be as strong as it can be. From
+/// afar what can be done now stands out, what has to wait is this much of it, and what is
+/// done this much and this large.
+const CLOSE_ZOOM: f32 = 3.5;
+const WAITING_FROM_AFAR: f32 = 0.72;
+const DONE_FROM_AFAR: f32 = 0.62;
+const DONE_SIZE_FROM_AFAR: f32 = 0.7;
+
 /// How far the shade of a bubble reaches beyond it.
 const BUBBLE_SHADE: f32 = 2.0;
 /// The plate with the number of items at one place.
@@ -71,6 +83,8 @@ pub(super) struct Spot
     pub(super) is_faded: bool,
     /// Nothing is left to do here.
     is_done: bool,
+    /// Something is, and none of it now.
+    is_waiting: bool,
 }
 
 impl Spot
@@ -134,10 +148,10 @@ impl DrawnSpot<'_>
 
 impl Spot
 {
-    /// A place of the legend, with one item to do.
-    pub(super) fn sample(at: Pos2, item: usize) -> Self
+    /// A place of the legend, with one item to do now or later.
+    pub(super) fn sample(at: Pos2, item: usize, is_waiting: bool) -> Self
     {
-        return Self { at, front: item, items: vec![item], missing: 1, is_faded: false, is_done: false };
+        return Self { at, front: item, items: vec![item], missing: 1, is_faded: false, is_done: false, is_waiting };
     }
 }
 
@@ -157,6 +171,13 @@ impl Bubble
         let count = self.spots.len() as f32;
         self.middle = self.middle.lerp(spot.at, 1.0 / (count + 1.0));
         self.spots.push(spot);
+    }
+
+    /// Whether nothing in it can be done now, and something later.
+    pub(super) fn is_waiting(&self) -> bool
+    {
+        let rests = |spot: &Spot| return spot.is_waiting || spot.is_done || spot.is_faded;
+        return self.spots.iter().any(|spot| return spot.is_waiting) && self.spots.iter().all(rests);
     }
 
     /// Take in the places of another one.
@@ -217,6 +238,8 @@ pub(super) struct Marks
     pub(super) bubbles: Vec<Bubble>,
     placed: Rect,
     radius: f32,
+    /// How near the map is, from 0 with all of it in sight to 1.
+    closeness: f32,
     /// The map is close enough for a name under each marker.
     pub(super) is_named: bool,
     /// Where the selected marker is, which is drawn larger and above all others.
@@ -246,7 +269,8 @@ impl Marks
         let players: Vec<Pos2> = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).collect();
         let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom), &players) } else { (spots, Vec::new()) };
         let chosen = panel.selected_marker(map).and_then(|marker| return map.place(marker));
-        return Self { spots, bubbles, placed, radius, is_named: zoom >= NAMED_ZOOM, chosen, travel: Travel::default() };
+        let closeness = ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0);
+        return Self { spots, bubbles, placed, radius, closeness, is_named: zoom >= NAMED_ZOOM, chosen, travel: Travel::default() };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -460,8 +484,16 @@ impl Marks
         for DrawnSpot { spot, marker, point, grown, opacity, out } in drawn
         {
             let near = near(("place", spot.front), hovered == Some(Hit::Marker(spot.front)));
-            let painter = &at_opacity(painter, opacity);
-            let radius = self.radius * grown + HOVER_GROWTH * near.max(out);
+            // What nobody can do now steps back from afar, and wakes when somebody asks for it.
+            let (least, smallest) = match (spot.is_done, spot.is_waiting)
+            {
+                (true, _) => (DONE_FROM_AFAR, DONE_SIZE_FROM_AFAR),
+                (false, true) => (WAITING_FROM_AFAR, 1.0),
+                (false, false) => (1.0, 1.0),
+            };
+            let awake = near.max(out).max(self.closeness);
+            let painter = &at_opacity(painter, opacity * egui::lerp(least..=1.0, awake));
+            let radius = self.radius * grown * egui::lerp(smallest..=1.0, awake) + HOVER_GROWTH * near.max(out);
             if spot.is_faded
             {
                 draw_marker(&at_opacity(painter, egui::lerp(FADED..=0.7, near)), map, marker, point, radius);
@@ -600,7 +632,7 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         }
         let Some(spot) = spots.get_mut(place) else
         {
-            spots.push(Spot { at, front: index, items: vec![index], missing, is_faded, is_done });
+            spots.push(Spot { at, front: index, items: vec![index], missing, is_faded, is_done, is_waiting: false });
             continue;
         };
         spot.missing = spot.missing.saturating_add(missing);
@@ -629,6 +661,12 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
             spot.missing = map.model.tally(spot.items.iter().filter_map(|index| return map.model.markers.get(*index))).open();
         }
     }
+    for spot in &mut spots
+    {
+        // What is the most urgent here stands for the place.
+        let front = map.model.markers.get(spot.front).map(Standing::of);
+        spot.is_waiting = !spot.is_faded && matches!(front, Some(Standing::Later | Standing::Missed));
+    }
     return spots;
 }
 
@@ -640,25 +678,51 @@ fn steady_size(placed: Rect, zoom: f32) -> Vec2
     return vec2(placed.width() * step / zoom, placed.height() * step / zoom);
 }
 
-/// Put places that are close to each other on a picture of `size` together. What
-/// is done or hidden makes no crowd: it is small, and lies between the others. The
-/// bubbles make room for the marks of the `players`.
-fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bubble>)
+/// Put places that are closer than `reach` together: what is a crowd, and the few that
+/// stay by themselves.
+fn crowds(spots: Vec<Spot>, reach: f32, apart: impl Fn(Pos2, Pos2) -> f32) -> (Vec<Bubble>, Vec<Spot>)
 {
-    let apart = |one: Pos2, other: Pos2| return vec2((one.x - other.x) * size.x, (one.y - other.y) * size.y).length();
-    let (quiet, open): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return spot.is_faded || spot.is_done);
     let mut bubbles: Vec<Bubble> = Vec::new();
-    for spot in open
+    for spot in spots
     {
-        let near = bubbles.iter_mut().map(|bubble| return (apart(bubble.middle, spot.at), bubble));
-        let nearest = near.filter(|(distance, _)| return *distance <= GROUP_REACH).min_by(|left, right| return left.0.total_cmp(&right.0));
-        match nearest
+        match nearest_within(&mut bubbles, spot.at, reach, &apart)
         {
-            Some((_, bubble)) => bubble.add(spot),
+            Some(bubble) => bubble.add(spot),
             None => bubbles.push(Bubble { middle: spot.at, spots: vec![spot] }),
         }
     }
-    let (mut bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
+    let (bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
+    return (bubbles, few.into_iter().flat_map(|bubble| return bubble.spots).collect());
+}
+
+fn nearest_within<'b>(bubbles: &'b mut [Bubble], at: Pos2, reach: f32, apart: impl Fn(Pos2, Pos2) -> f32) -> Option<&'b mut Bubble>
+{
+    let near = bubbles.iter_mut().map(|bubble| return (apart(bubble.middle, at), bubble));
+    let nearest = near.filter(|(distance, _)| return *distance <= reach).min_by(|left, right| return left.0.total_cmp(&right.0));
+    return nearest.map(|(_, bubble)| return bubble);
+}
+
+/// Put places that are close to each other on a picture of `size` together. What
+/// is done or hidden makes no crowd: it is small, and lies between the others. What has
+/// to wait makes none of what can be done now, and wider ones of its own. The bubbles make
+/// room for the marks of the `players`.
+fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bubble>)
+{
+    let apart = |one: Pos2, other: Pos2| return vec2((one.x - other.x) * size.x, (one.y - other.y) * size.y).length();
+    let (quiet, left): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return spot.is_faded || spot.is_done);
+    let (waiting, open): (Vec<Spot>, Vec<Spot>) = left.into_iter().partition(|spot| return spot.is_waiting);
+    let (mut bubbles, few) = crowds(open, GROUP_REACH, apart);
+    let mut away = Vec::new();
+    for spot in waiting
+    {
+        match nearest_within(&mut bubbles, spot.at, GROUP_REACH, apart)
+        {
+            Some(bubble) => bubble.spots.push(spot),
+            None => away.push(spot),
+        }
+    }
+    let (others, few_waiting) = crowds(away, WAITING_REACH, apart);
+    bubbles.extend(others);
     for bubble in &mut bubbles
     {
         for player in players
@@ -668,7 +732,7 @@ fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bu
     }
     let mut bubbles = without_overlap(bubbles, apart);
     let mut single = Vec::new();
-    for spot in few.into_iter().flat_map(|bubble| return bubble.spots).chain(quiet)
+    for spot in few.into_iter().chain(few_waiting).chain(quiet)
     {
         // What a bubble would cover belongs to it, and leaves it where it is.
         let over = bubbles.iter_mut().filter(|_| return !spot.is_faded);
@@ -717,7 +781,8 @@ pub(super) fn bubble_radius(bubble: &Bubble) -> f32
 {
     // cast: allow a map has far fewer places than an f32 counts exactly
     let open = bubble.spots.iter().filter(|spot| return !spot.is_done).count().max(1) as f32;
-    return (SMALLEST_BUBBLE + open.log2() * 1.8).min(LARGEST_BUBBLE);
+    let size = if bubble.is_waiting() { WAITING_SIZE } else { 1.0 };
+    return (SMALLEST_BUBBLE + open.log2() * 1.8).min(LARGEST_BUBBLE) * size;
 }
 
 pub(super) fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
@@ -771,7 +836,7 @@ mod tests
 
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
-        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false };
+        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false, is_waiting: false };
     }
 
     #[test]
@@ -840,6 +905,39 @@ mod tests
         };
         assert_eq!(bubble.items().collect::<Vec<_>>(), [0, 1, 2, 3]);
         assert!(bubble.middle.distance(pos2(0.5, 0.5)) < 1.0e-6, "what is done moves it nowhere");
+    }
+
+    #[test]
+    fn what_has_to_wait_goes_into_wide_bubbles_and_hides_nothing_that_can_be_done()
+    {
+        let waiting = |front: usize, x: f32, y: f32| return Spot { is_waiting: true, ..spot(front, x, y) };
+        let fronts = |spots: &[Spot]| return spots.iter().map(|spot| return spot.front).collect::<Vec<_>>();
+        let points = |points: f32| return points / PLACED.width();
+
+        // Too far apart for a bubble of what can be done, and one of what cannot.
+        let far = [0.0, 38.0, -38.0].map(|x| return 0.5 + points(x));
+        let (single, bubbles) = grouped(far.iter().map(|x| return spot(1, *x, 0.5)).collect(), PLACED.size(), &[]);
+        assert_eq!((single.len(), bubbles.len()), (3, 0));
+        let (single, bubbles) = grouped(far.iter().map(|x| return waiting(1, *x, 0.5)).collect(), PLACED.size(), &[]);
+        assert_eq!((single.len(), bubbles.len()), (0, 1));
+        let [bubble] = bubbles.as_slice() else
+        {
+            panic!("one bubble, not {}", bubbles.len());
+        };
+        assert!(bubble.is_waiting());
+        let awake = Bubble { middle: bubble.middle, spots: vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)] };
+        assert!(!awake.is_waiting() && bubble_radius(bubble) < bubble_radius(&awake), "it is the smaller one");
+
+        // One thing to do beside two that wait stays what it is.
+        let beside = vec![waiting(0, 0.5, 0.5), spot(1, 0.5 + points(20.0), 0.5), waiting(2, 0.5 - points(20.0), 0.5)];
+        let (single, bubbles) = grouped(beside, PLACED.size(), &[]);
+        assert_eq!((fronts(&single), bubbles.len()), (vec![1, 0, 2], 0));
+
+        // Beside a crowd of things to do it is counted with them, and the bubble stays awake.
+        let crowd = vec![spot(0, 0.5, 0.5), spot(1, 0.5 + points(10.0), 0.5), spot(2, 0.5 - points(10.0), 0.5), waiting(3, 0.5, 0.5 + points(30.0))];
+        let (single, bubbles) = grouped(crowd, PLACED.size(), &[]);
+        assert_eq!(single.len(), 0);
+        assert!(bubbles.iter().all(|bubble| return !bubble.is_waiting() && bubble.items().count() == 4));
     }
 
     #[test]

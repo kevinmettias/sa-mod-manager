@@ -13,6 +13,12 @@ use crate::capabilities::world_map::MarkerState;
 /// How far the colours go towards the plate where all of it has to wait.
 const WAITING: f32 = 0.5;
 const RING: f32 = 3.5;
+
+/// How a bubble looks in which all has to wait, as long as nobody asks for it: how strong
+/// its plate is, and the thin line that stands for its ring.
+const ASLEEP: f32 = 0.82;
+const LINE: f32 = 1.5;
+const LINE_COLOR: Color32 = Color32::from_rgb(150, 160, 178);
 /// The gap between two colours of a ring, in turns.
 const RING_GAP: f32 = 0.014;
 
@@ -69,8 +75,14 @@ pub(super) fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubb
     let open: usize = shares.iter().map(|share| return share.tally.left()).sum();
     let has_now = shares.iter().any(|share| return share.now > 0) || open == 0;
     let dull = if has_now { 0.0 } else { WAITING };
-    painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100));
-    painter.circle_filled(point, radius, PLATE);
+    // Dark on a light map is loud, so what has to wait lets the map through.
+    let awake = if bubble.is_waiting() { near } else { 1.0 };
+    painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100).gamma_multiply(awake));
+    painter.circle_filled(point, radius, PLATE.gamma_multiply(egui::lerp(ASLEEP..=1.0, awake)));
+    if awake < 1.0
+    {
+        painter.circle_stroke(point, radius - LINE / 2.0, Stroke::new(LINE, LINE_COLOR.gamma_multiply(1.0 - awake)));
+    }
     let ring = ring_of(&shares);
     let gap = if ring.len() > 1 { RING_GAP } else { 0.0 };
     let mut from = -0.25;
@@ -80,20 +92,21 @@ pub(super) fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubb
         let (first, last) = (from + gap / 2.0, to - gap / 2.0);
         if last > first
         {
-            painter.add(egui::Shape::line(arc(point, radius - RING / 2.0, first, last), Stroke::new(RING, part.color)));
+            painter.add(egui::Shape::line(arc(point, radius - RING / 2.0, first, last), Stroke::new(RING, part.color.gamma_multiply(awake))));
         }
         from = to;
     }
     let font = theme::strong_font(&painter.ctx().style(), radius * 0.78);
-    painter.text(point, egui::Align2::CENTER_CENTER, open, font, theme::mixed(PLATE_TEXT, PLATE, dull * 0.6));
+    painter.text(point, egui::Align2::CENTER_CENTER, open, font, theme::mixed(PLATE_TEXT, PLATE, dull * 0.36));
     if near > 0.0
     {
         painter.circle_stroke(point, radius + 2.5, Stroke::new(1.5_f32, Color32::WHITE.gamma_multiply(near)));
     }
 }
 
-/// A bubble as a sample: what is left of the first categories of the map.
-pub(super) fn draw_sample_bubble(painter: &egui::Painter, map: &ShownMap, at: Pos2)
+/// A bubble as a sample: what is left of the first categories of the map, or one in which
+/// all of it has to wait.
+pub(super) fn draw_sample_bubble(painter: &egui::Painter, map: &ShownMap, at: Pos2, is_waiting: bool)
 {
     let mut spots: Vec<Spot> = Vec::new();
     let mut categories: Vec<&str> = Vec::new();
@@ -103,7 +116,7 @@ pub(super) fn draw_sample_bubble(painter: &egui::Painter, map: &ShownMap, at: Po
         if categories.len() < SAMPLE_CATEGORIES && !categories.contains(&marker.category.as_str())
         {
             categories.push(&marker.category);
-            spots.push(Spot::sample(at, index));
+            spots.push(Spot::sample(at, index, is_waiting));
         }
     }
     draw_bubble(painter, map, &Bubble { middle: at, spots }, at, [0.0, SAMPLE_SIZE]);
