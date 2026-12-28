@@ -151,6 +151,11 @@ pub(super) fn create_state_backup_inner(
 /// planned the snapshot and the copy here, or remove it. Each entry records
 /// the file as it was copied, so the snapshot is true to its objects instead
 /// of failing the write it guards; a file gone by then is not in it.
+///
+/// Most of the state is as it was at the last snapshot, and there is one before every
+/// write: a file that nothing wrote since it was hashed, and whose object the store
+/// holds whole, is not copied once more. Copying all of it took seconds for one
+/// switched mod.
 pub(super) fn capture_files(
     store: &ContentStore,
     plan: &[PlannedFile],
@@ -159,6 +164,11 @@ pub(super) fn capture_files(
     let mut captured = Vec::with_capacity(plan.len());
     for file in plan
     {
+        if store.holds_intact(&file.sha256) && file.is_as_planned()
+        {
+            captured.push(file.as_backup_file());
+            continue;
+        }
         match store.capture(&file.source)
         {
             Ok(object) => captured.push(StateBackupFile {

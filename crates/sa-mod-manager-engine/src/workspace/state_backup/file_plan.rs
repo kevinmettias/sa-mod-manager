@@ -9,6 +9,8 @@ pub(super) struct PlannedFile
     pub(super) source: PathBuf,
     pub(super) sha256: String,
     pub(super) size: u64,
+    /// When it was last written, as read before its bytes were.
+    pub(super) modified: Option<std::time::SystemTime>,
 }
 
 impl PlannedFile
@@ -22,6 +24,16 @@ impl PlannedFile
             sha256: self.sha256.clone(),
             size: self.size,
         };
+    }
+
+    /// Whether the file is still the one that was hashed: nothing wrote it since.
+    pub(super) fn is_as_planned(&self) -> bool
+    {
+        let Ok(metadata) = fs::symlink_metadata(&self.source) else
+        {
+            return false;
+        };
+        return self.modified.is_some() && metadata.modified().ok() == self.modified && metadata.len() == self.size;
     }
 }
 
@@ -44,11 +56,13 @@ pub(super) fn plan_files(target: StateBackupTarget<'_>) -> Result<Vec<PlannedFil
             {
                 if path.is_file()
                 {
+                    let metadata = fs::metadata(&path)?;
                     let hash = sha256_file(&path)?;
                     files.push(PlannedFile {
                         scope: "global".to_string(),
                         path: name,
-                        size: fs::metadata(&path)?.len(),
+                        size: metadata.len(),
+                        modified: metadata.modified().ok(),
                         source: path,
                         sha256: hash,
                     });
@@ -95,6 +109,7 @@ pub(super) fn collect_state_files(
                 scope: "game".to_string(),
                 path: relative,
                 size: metadata.len(),
+                modified: metadata.modified().ok(),
                 source: path.clone(),
                 sha256: sha256_file(&path)?,
             });

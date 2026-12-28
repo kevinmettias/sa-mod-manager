@@ -231,6 +231,50 @@ fn a_file_rewritten_or_removed_during_a_snapshot_is_recorded_as_copied()
 }
 
 #[test]
+fn what_the_store_holds_already_is_copied_again_only_after_a_write()
+{
+    test_backup_root();
+    let root = test_fixture("held");
+    let target = StateBackupTarget::Game(&root);
+    let profile = root.join(".sa-mod-manager").join("profiles").join("p.json");
+    create_state_backup(target, "test", "manual").fixture("the first snapshot");
+    let store = object_store(target);
+    let held = sha256_file(&profile).fixture("hash");
+    let hash_of_the_profile = |plan: &[super::file_plan::PlannedFile]| {
+        let captured = super::capture::capture_files(&store, plan).fixture("capture");
+        let profile = captured.into_iter().find(|file| return file.path.ends_with("profiles/p.json"));
+        return profile.expect("the profile is in the snapshot").sha256;
+    };
+
+    // Other bytes under the time and the size of the plan are not looked at: the file
+    // is not read a second time.
+    let mut plan = plan_files(target).fixture("plan");
+    fs::write(&profile, b"two").fixture("rewrite the profile");
+    let written = fs::metadata(&profile).and_then(|metadata| return metadata.modified()).ok();
+    for file in plan.iter_mut().filter(|file| return file.source == profile)
+    {
+        file.modified = written;
+    }
+    assert_eq!(hash_of_the_profile(&plan), held);
+
+    let before = written.and_then(|time| return time.checked_sub(std::time::Duration::from_secs(1)));
+    for file in plan.iter_mut().filter(|file| return file.source == profile)
+    {
+        file.modified = before;
+    }
+    let rewritten = sha256_file(&profile).fixture("hash");
+    assert_eq!(hash_of_the_profile(&plan), rewritten);
+    assert!(store.holds_intact(&rewritten));
+
+    // A damaged object is mended from the file, however old that is.
+    let plan = plan_files(target).fixture("plan");
+    fs::write(store.object_path(&rewritten), b"damaged").fixture("damage the object");
+    assert_eq!(hash_of_the_profile(&plan), rewritten);
+    assert!(store.holds_intact(&rewritten));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn a_write_is_not_refused_when_old_snapshots_cannot_be_pruned()
 {
     // The snapshot a write needs is taken before old ones are pruned. A
