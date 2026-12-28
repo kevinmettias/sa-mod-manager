@@ -3,7 +3,7 @@
 //! of them stand for it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use eframe::egui::{self, Pos2, Rect};
+use eframe::egui::{self, Pos2, Rect, Vec2};
 use super::super::super::window::{MapPanelState, ShownMap};
 use super::super::state_marks::Standing;
 use super::markers::{look_of_marker, urgency_of};
@@ -60,6 +60,12 @@ impl FurtherPlaces
             }
         }
         return Self { places: places.into_values().collect(), radius: radius * SMALLER };
+    }
+
+    /// What names stay clear of.
+    pub(super) fn covered(&self) -> impl Iterator<Item = Rect>
+    {
+        return self.places.iter().map(|place| return Rect::from_center_size(place.at, Vec2::splat(self.radius * 2.0)));
     }
 
     /// The place under the pointer, the nearer one of two.

@@ -2,7 +2,7 @@
 //! there. From afar only that of the marker in question is drawn, close by those of
 //! all that is still to do.
 
-use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::super::super::window::{MapPanelState, ShownMap};
 use super::markers::look_of;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
@@ -18,46 +18,75 @@ const UNASKED: f32 = 0.55;
 const RING: f32 = 6.0;
 const CASING: Color32 = Color32::from_black_alpha(150);
 
-/// Draw the ways to the landings of what the map shows, under the marks.
-pub(super) fn draw_landings(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, placed: Rect, asked: Option<usize>, radius: f32)
+/// The ways to the ends of what the map shows.
+pub(super) struct Landings<'m>
 {
-    let is_asked = |index: usize, marker: &MapMarker| {
-        return asked == Some(index) || [&panel.selected, &panel.pointed].into_iter().flatten().any(|key| return key.is(marker));
-    };
-    let mut ways = Vec::new();
-    for (index, marker) in map.model.markers.iter().enumerate()
+    ways: Vec<Way<'m>>,
+    radius: f32,
+}
+
+impl<'m> Landings<'m>
+{
+    pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, placed: Rect, radius: f32) -> Self
     {
-        let Some((start, end)) = marker.world.zip(marker.end) else
+        let is_asked = |marker: &MapMarker| return [&panel.selected, &panel.pointed].into_iter().flatten().any(|key| return key.is(marker));
+        let mut ways = Vec::new();
+        for (index, marker) in map.model.markers.iter().enumerate()
         {
-            continue;
-        };
-        let [Some(start), Some(end)] = [start, end].map(|world| return map.place_of(world)) else
-        {
-            continue;
-        };
-        let [start, end] = [start, end].map(|point| return placed.lerp_inside(point.to_vec2()));
-        let is_asked = is_asked(index, marker);
-        let is_long_enough = is_asked || start.distance(end) >= SHORTEST_WAY.max(radius * 2.5);
-        let in_view = painter.clip_rect().intersects(Rect::from_two_pos(start, end));
-        let is_to_do = marker.state != MarkerState::Done && panel.shows(map, marker);
-        if is_long_enough && in_view && (is_asked || is_to_do)
-        {
-            ways.push(Way { marker, from: start, to: end, is_asked });
+            let Some((start, end)) = marker.world.zip(marker.end) else
+            {
+                continue;
+            };
+            let [Some(start), Some(end)] = [start, end].map(|world| return map.place_of(world)) else
+            {
+                continue;
+            };
+            let [from, to] = [start, end].map(|point| return placed.lerp_inside(point.to_vec2()));
+            if canvas.intersects(Rect::from_two_pos(from, to))
+            {
+                let is_long_enough = from.distance(to) >= SHORTEST_WAY.max(radius * 2.5);
+                let is_shown = is_long_enough && marker.state != MarkerState::Done && panel.shows(map, marker);
+                ways.push(Way { index, marker, from, to, is_shown, is_asked: is_asked(marker) });
+            }
         }
+        return Self { ways, radius };
     }
-    for way in without_a_tangle(ways)
+
+    /// The ways to draw while the pointer is on the marker `pointed`.
+    fn drawn(&self, pointed: Option<usize>) -> Vec<Way<'m>>
     {
-        let ink = look_of(map, &way.marker.category).color;
-        draw_way(painter, [way.from, way.to], if way.is_asked { ink } else { ink.gamma_multiply(UNASKED) }, radius);
+        let ways = self.ways.iter().map(|way| return Way { is_asked: way.is_asked || pointed == Some(way.index), ..*way });
+        return without_a_tangle(ways.filter(|way| return way.is_asked || way.is_shown).collect());
+    }
+
+    /// The ends, for names to stay clear of. The one that comes with the pointer is
+    /// not among them: a name does not jump aside for it.
+    pub(super) fn covered(&self) -> impl Iterator<Item = Rect>
+    {
+        return self.drawn(None).into_iter().map(|way| return Rect::from_center_size(way.to, Vec2::splat(RING * 2.0)));
+    }
+
+    /// Draw them, under the marks.
+    pub(super) fn draw(&self, painter: &egui::Painter, map: &ShownMap, pointed: Option<usize>)
+    {
+        for way in self.drawn(pointed)
+        {
+            let ink = look_of(map, &way.marker.category).color;
+            draw_way(painter, [way.from, way.to], if way.is_asked { ink } else { ink.gamma_multiply(UNASKED) }, self.radius);
+        }
     }
 }
 
 #[derive(Clone, Copy)]
 struct Way<'m>
 {
+    /// The place of the marker in the model's list.
+    index: usize,
     marker: &'m MapMarker,
     from: Pos2,
     to: Pos2,
+    /// Still to do, and long enough to be more than a blot at the mark.
+    is_shown: bool,
     is_asked: bool,
 }
 
@@ -120,11 +149,27 @@ mod tests
     {
         let map = sample_map();
         let marker = map.model.markers.first().expect("the sample has markers");
-        let way = |length: f32, is_asked: bool| return Way { marker, from: pos2(0.0, 0.0), to: pos2(length, 0.0), is_asked };
+        let way = |length: f32, is_asked: bool| return Way { index: 0, marker, from: pos2(0.0, 0.0), to: pos2(length, 0.0), is_shown: true, is_asked };
         let left = |ways: Vec<Way<'_>>| return without_a_tangle(ways).iter().map(|way| return way.to.x).collect::<Vec<_>>();
         assert_eq!(left(vec![way(300.0, false), way(60.0, false)]), [300.0, 60.0], "a few long ones are no tangle");
         let mut many = vec![way(300.0, false); 5];
         many.extend([way(60.0, false), way(400.0, true)]);
         assert_eq!(left(many), [60.0, 400.0], "the short ones stay, and what was asked for");
+    }
+
+    #[test]
+    fn an_end_is_kept_clear_of_names_and_one_of_what_is_done_only_shown_on_asking()
+    {
+        let mut map = sample_map();
+        for marker in map.model.markers.iter_mut().take(2)
+        {
+            marker.end = marker.world.map(|[x, y]| return [x + 40.0, y]);
+        }
+        let picture = Rect::from_min_size(pos2(0.0, 0.0), vec2(2000.0, 2000.0));
+        let landings = Landings::lay_out(picture, &MapPanelState::default(), &map, picture, 10.0);
+        let ends = |pointed: Option<usize>| return landings.drawn(pointed).iter().map(|way| return way.index).collect::<Vec<_>>();
+        assert_eq!(ends(None), [1], "the first one is done");
+        assert_eq!(ends(Some(0)), [0, 1]);
+        assert_eq!(landings.covered().count(), 1);
     }
 }

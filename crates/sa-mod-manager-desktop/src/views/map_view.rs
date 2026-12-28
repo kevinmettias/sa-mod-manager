@@ -35,6 +35,7 @@ mod no_map;
 mod open_sea;
 mod own_map;
 mod own_pins;
+mod person_names;
 mod pointed;
 mod place;
 mod route_line;

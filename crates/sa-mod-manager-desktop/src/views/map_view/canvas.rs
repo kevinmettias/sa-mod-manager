@@ -11,12 +11,13 @@ use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_i
 use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named_place_hint};
 use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
-use super::landings::draw_landings;
+use super::landings::Landings;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
 use super::markers::{Hit, Marks};
 use super::no_map::no_picture_card;
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
+use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
@@ -94,11 +95,17 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, canvas, floor));
     let top_note = TopNote::of(panel, map, canvas, &windows);
     let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
+    let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
+    let landings = Landings::lay_out(canvas, panel, map, placed, marks.radius());
+    obstacles.marks.extend(further.covered().chain(landings.covered()));
     let players = PlayerMarks::lay_out(&painter, map, placed, &obstacles.marks);
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all());
     obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
+    // Who gives a mission is named first: the name of a district finds room beside it.
+    let people = PersonNames::lay_out(&painter, &marks, map, &obstacles);
+    obstacles.marks.extend(people.covered());
     let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &obstacles) };
     obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
     if !panel.closed_hidden
@@ -113,7 +120,6 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let is_shown = panel.boundaries_shown;
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || is_shown);
     draw_boundaries(&painter, map, &panel.outlined, (placed, look), BoundaryChoice { is_all: is_shown, pointed: pointed_ground });
-    let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
     let under = pointer.filter(|_| return !is_picking).and_then(|pointer| {
         return match pin_at(map, &panel.pins, placed, pointer)
         {
@@ -153,9 +159,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     let player = players.draw(&painter, pointer.filter(|_| return held.is_none()));
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
-    draw_landings(&painter, panel, map, placed, asked, marks.radius());
+    landings.draw(&painter, map, asked);
     further.draw(&painter, map);
-    marks.draw(&painter, panel, map, hovered);
+    marks.draw(&painter, panel, map, &people, hovered);
     players.draw_names(&painter);
     draw_pointed(&painter, panel, map, placed, marks.radius());
     if let Some(route) = &panel.route
