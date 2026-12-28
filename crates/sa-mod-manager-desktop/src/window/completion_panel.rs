@@ -58,6 +58,12 @@ pub(crate) fn from_where(players: &[PlayerPlace]) -> &'static str
         else { "where you saved" };
 }
 
+fn from_whom(players: &[PlayerPlace]) -> &'static str
+{
+    let is_one_of_several = players.len() > 1 && !players.iter().any(|player| return player.is_live);
+    return if is_one_of_several { "a character who can do it" } else { from_where(players) };
+}
+
 impl Checklist
 {
     /// Read the requested save against the loaded packages' checklists.
@@ -108,10 +114,11 @@ impl Checklist
         (self.places, self.players) = (placed.places, placed.players);
     }
 
-    /// What its distances count from, in words.
+    /// What its distances count from, in words. Of several characters it is the
+    /// nearest one who can do the item, wherever the game was saved.
     pub(crate) fn from_where(&self) -> &'static str
     {
-        return from_where(&self.players);
+        return from_whom(&self.players);
     }
 
     /// The game's own icon for a category.
@@ -660,6 +667,17 @@ mod tests
 {
     use super::*;
     use crate::prelude::fs;
+
+    #[test]
+    fn distances_count_from_the_player_or_from_one_of_several_characters()
+    {
+        let player = |is_live: bool| {
+            return PlayerPlace { name: None, world: [0.0, 0.0], area: None, is_start: false, is_home: false, is_played: true, is_live };
+        };
+        assert_eq!(from_whom(&[player(false)]), "where you saved");
+        assert_eq!(from_whom(&[player(false), player(false)]), "a character who can do it");
+        assert_eq!(from_whom(&[player(true), player(false)]), "where you are");
+    }
 
     #[test]
     fn two_windows_on_one_game_keep_the_marks_of_both()
