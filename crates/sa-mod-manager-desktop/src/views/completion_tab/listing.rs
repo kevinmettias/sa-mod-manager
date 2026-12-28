@@ -20,7 +20,7 @@ const NEAREST: &str = "nearest";
 const LEAST_WORTH: f64 = 0.005;
 
 /// The group of items whose place the game's files do not give.
-const NO_PLACE: &str = "Place not known";
+const NO_PLACE: &str = "Without a place on the map";
 /// The group of items that lie in no district.
 const NO_AREA: &str = "Outside every district";
 /// The group of items that the package ties to no part of the story.
@@ -893,13 +893,14 @@ impl OpenNow
     }
 }
 
+/// What has no place comes after it in a group of its own.
 fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<ItemGroup>
 {
+    let distance_of = |item: &Seen<'_>| return item.place.and_then(|place| return place.distance);
     let wanted: Vec<&Seen<'_>> =
         seen.iter().filter(|item| return request.lets_through(item) && request.finds(item)).collect();
     let mut placed: Vec<(f64, &Seen<'_>)> =
-        wanted.iter().filter_map(|item| return Some((item.place?.distance?, *item))).collect();
-    let placeless = wanted.len().saturating_sub(placed.len());
+        wanted.iter().filter_map(|item| return Some((distance_of(item)?, *item))).collect();
     // The way to what cannot be done yet is of no use today.
     placed.sort_by(|(left, one), (right, other)| {
         let when = when_of(one.state, one.standing).cmp(&when_of(other.state, other.standing));
@@ -911,7 +912,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         .into_iter()
         .map(|(_, item)| return listed_with_its_area(item))
         .collect();
-    return vec![ItemGroup {
+    let mut groups = vec![ItemGroup {
         key: NEAREST.to_string(),
         name: name.to_string(),
         done,
@@ -934,13 +935,14 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         listed_kinds: Vec::new(),
         items,
         drawn: NEAREST_DRAWN,
-        note: match placeless
-        {
-            0 => None,
-            1 => Some("1 item has no known place, so it is not in this list".to_string()),
-            count => Some(format!("{count} items have no known place, so they are not in this list")),
-        },
+        note: None,
     }];
+    if wanted.iter().any(|item| return distance_of(item).is_none())
+    {
+        let placeless: Vec<&Seen<'_>> = seen.iter().filter(|item| return distance_of(item).is_none()).collect();
+        groups.push(mixed_group(format!("{NEAREST}:"), NO_PLACE.to_string(), request, &placeless));
+    }
+    return groups;
 }
 
 /// What a group still misses, in words.
@@ -1214,14 +1216,14 @@ mod tests
             let groups = nearest(&request(ChecklistGrouping::Nearest, search), &items, "Nearest");
             return groups.into_iter().flat_map(|group| return group.items).map(|item| return item.name).collect::<Vec<_>>();
         };
-        assert_eq!(names(""), ["CD 2", "CD 1"]);
+        assert_eq!(names(""), ["CD 2", "CD 1", "CD 3"]);
         assert_eq!(names("airport"), ["CD 1"]);
-        let notes = |search: &str| {
+        let groups = |search: &str| {
             let groups = nearest(&request(ChecklistGrouping::Nearest, search), &items, "Nearest");
-            return groups.into_iter().filter_map(|group| return group.note).collect::<Vec<String>>();
+            return groups.into_iter().map(|group| return (group.name, group.total)).collect::<Vec<_>>();
         };
-        assert_eq!(notes(""), ["1 item has no known place, so it is not in this list"]);
-        assert!(notes("airport").is_empty());
+        assert_eq!(groups(""), [("Nearest".to_string(), 2), (NO_PLACE.to_string(), 1)], "nothing is left out");
+        assert_eq!(groups("airport"), [("Nearest".to_string(), 1)]);
     }
 
     #[test]

@@ -167,7 +167,7 @@ pub(super) fn next_in_one_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map
 /// The button that lists everything that can be done now.
 fn whole_list(ui: &mut egui::Ui, panel: &mut MapPanelState, all: usize)
 {
-    if ui.button(format!("All {all}")).on_hover_text("List everything that can be done now by its distance").clicked()
+    if ui.button(format!("All {all}")).on_hover_text("List everything on this map that can be done now by its distance").clicked()
     {
         (panel.listing, panel.nearest_first, panel.only_now) = (MapListing::Markers, true, true);
     }

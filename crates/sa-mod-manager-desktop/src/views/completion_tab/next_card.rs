@@ -72,8 +72,9 @@ fn shortage_beside_an_ending(standing: &ItemStanding) -> Option<String>
     return ItemStanding { availability: Availability::Now { ends: None }, ..standing.clone() }.hint();
 }
 
-/// Everything that can be done now, the nearest first.
-fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Vec<ListedItem>>
+/// Everything with a place that can be done now, the nearest first, and how much can be done now
+/// with what has none: so much the whole list then shows.
+fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<(Vec<ListedItem>, usize)>
 {
     let request = ListingRequest {
         grouping: ChecklistGrouping::Nearest,
@@ -83,13 +84,15 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Vec<Li
         character: narrowed.character,
         search: "",
     };
-    return listed_groups(checklist, &request).pop().map(|group| return group.items);
+    let groups = listed_groups(checklist, &request);
+    let all = groups.iter().map(|group| return group.items.len()).sum();
+    return groups.into_iter().next().map(|group| return (group.items, all));
 }
 
 /// What the card lists with so many kinds at most, for a map to mark.
 pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Vec<MarkerKey>
 {
-    let items = nearest_first(checklist, narrowed).unwrap_or_default();
+    let (items, _) = nearest_first(checklist, narrowed).unwrap_or_default();
     return next_items(&items, narrowed.goals).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
@@ -111,13 +114,12 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
 /// The card with so many kinds at most; nothing while no place of an item is known.
 fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
-    let nearest = nearest_first(checklist, narrowed)?;
+    let (nearest, all) = nearest_first(checklist, narrowed)?;
     let kinds = next_items(&nearest, narrowed.goals);
     if kinds.is_empty()
     {
         return None;
     }
-    let all = nearest.len();
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
