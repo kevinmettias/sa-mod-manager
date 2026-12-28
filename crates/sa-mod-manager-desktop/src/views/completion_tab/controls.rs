@@ -1,9 +1,10 @@
-//! The line that says what the checklist lists: the search, the filters and how
-//! the items are put together.
+//! The lines that say what the checklist lists: the search with where, for whom and by
+//! what the items are put together, and the filters below it.
 
 use eframe::egui::{self, Key, vec2};
 use super::super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping};
-use super::super::chips::{Chip, NamePicker, choice};
+use super::super::chips::{Chip, NamePicker, choice, counted_row};
+use super::super::page_parts::picker;
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, icon_button};
 use super::super::super::theme::colors;
 use super::listing::{FilterCounts, character_figures, grouping_to_show};
@@ -18,9 +19,11 @@ const WIDEST_SEARCH: f32 = 420.0;
 /// the gap to what stands next to it.
 const SEARCH_MARGINS: f32 = 76.0;
 
-/// What the picker of the region and the icons beside the search take.
-const REGION_WIDTH: f32 = 170.0;
-const CHARACTER_WIDTH: f32 = 150.0;
+/// What the pickers and the icons beside the search take, each with the gap beside it.
+const REGION_WIDTH: f32 = 160.0;
+const CHARACTER_WIDTH: f32 = 140.0;
+const GROUPING_WIDTH: f32 = 176.0;
+const PICKER_GAP: f32 = 10.0;
 const ICONS_WIDTH: f32 = 156.0;
 
 /// From this width on the search has the room to say all that it looks through.
@@ -159,31 +162,44 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
     let ViewSettings { search, filter, grouping, order, counted_only, region, character } = view;
-    let region_width = if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH };
-    let character_width = if offered.characters.is_empty() { 0.0 } else { CHARACTER_WIDTH };
-    let fits = has_room_beside_search(ui.available_width(), region_width + character_width);
-    let mut pickers = |ui: &mut egui::Ui| {
-        let height = ui.spacing().interact_size.y;
-        if !offered.regions.is_empty()
+    let all = [(Picker::Region, REGION_WIDTH), (Picker::Character, CHARACTER_WIDTH), (Picker::Grouping, GROUPING_WIDTH)];
+    let pickers: Vec<(Picker, f32)> = all
+        .into_iter()
+        .filter(|(picker, _)| {
+            return match picker
+            {
+                Picker::Region => !offered.regions.is_empty(),
+                Picker::Character => !offered.characters.is_empty(),
+                Picker::Grouping => true,
+            };
+        })
+        .collect();
+    let widths: Vec<f32> = pickers.iter().map(|(_, width)| return *width).collect();
+    let (beside, below) = pickers.split_at(count_beside_search(ui.available_width(), &widths));
+    let mut show = |ui: &mut egui::Ui, (picker, width): (Picker, f32)| {
+        let width = width - PICKER_GAP;
+        match picker
         {
-            let picker = NamePicker { id: "completion_region", width: REGION_WIDTH - 20.0, any: "Everywhere", before: "" };
-            ui.allocate_ui(vec2(REGION_WIDTH - 20.0, height), |ui| {
+            Picker::Region =>
+            {
+                let picker = NamePicker { id: "completion_region", width, any: "Everywhere", before: "" };
                 picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
-            });
-        }
-        if !offered.characters.is_empty()
-        {
-            let picker = NamePicker { id: "completion_character", width: CHARACTER_WIDTH - 20.0, any: "As anyone", before: "" };
-            ui.allocate_ui(vec2(CHARACTER_WIDTH - 20.0, height), |ui| {
+            }
+            Picker::Character =>
+            {
+                let picker = NamePicker { id: "completion_character", width, any: "As anyone", before: "" };
                 picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
-            });
+            }
+            Picker::Grouping => grouping_picker(ui, grouping, offered, width),
         }
     };
+    let is_by_story = before.1 == ChecklistGrouping::Story;
     ui.horizontal(|ui| {
-        search_field(ui, search, if fits { region_width + character_width } else { 0.0 });
-        if fits
+        ui.spacing_mut().item_spacing.x = PICKER_GAP;
+        search_field(ui, search, beside.iter().map(|(_, width)| return width).sum());
+        for picker in beside
         {
-            pickers(ui);
+            show(ui, *picker);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let [close, open] = foldable.hints();
@@ -200,7 +216,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
                 }
             }
             // The parts of the story follow each other, whatever is left of them.
-            if foldable != Foldable::Nothing && *grouping != ChecklistGrouping::Story
+            if foldable != Foldable::Nothing && !is_by_story
             {
                 order_menu(ui, order, offered.orders());
             }
@@ -230,24 +246,36 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             }
         }
         // On a narrow page they would lie under the buttons beside the search.
-        if !fits
+        for picker in below
         {
-            pickers(ui);
+            show(ui, *picker);
         }
-    });
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 5.0;
-        ui.label(egui::RichText::new("Grouped by").color(colors(ui).muted));
-        grouping_choice(ui, grouping, offered);
     });
     keep_apart(&before, region, grouping);
     return clicked;
 }
 
-/// Whether pickers of this width stand between the search, at its narrowest, and the buttons.
-fn has_room_beside_search(row: f32, pickers: f32) -> bool
+/// What is picked in a box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Picker
 {
-    return NARROWEST_SEARCH + SEARCH_MARGINS + pickers + ICONS_WIDTH <= row;
+    Region,
+    Character,
+    Grouping,
+}
+
+/// How many of the pickers, which are so wide, stand between the search, at its narrowest,
+/// and the buttons.
+fn count_beside_search(row: f32, pickers: &[f32]) -> usize
+{
+    let mut left = row - NARROWEST_SEARCH - SEARCH_MARGINS - ICONS_WIDTH;
+    return pickers
+        .iter()
+        .take_while(|width| {
+            left -= **width;
+            return left >= 0.0;
+        })
+        .count();
 }
 
 /// Which of the cards stand first. The icon is lit up while that is not as usual.
@@ -346,34 +374,36 @@ fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
     }
 }
 
-/// How the items are put together. By place needs the game's files.
-fn grouping_choice(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &Offered<'_>)
+/// How the items are put together, in the words of its box.
+fn grouping_in_words(grouping: ChecklistGrouping) -> &'static str
+{
+    return match grouping
+    {
+        ChecklistGrouping::Category => "By category",
+        ChecklistGrouping::Story => "By part of the story",
+        ChecklistGrouping::Person => "By who gives it",
+        ChecklistGrouping::Region => "By region",
+        ChecklistGrouping::Area => "By district",
+        ChecklistGrouping::Nearest => "By distance",
+    };
+}
+
+/// The box that says how the items are put together. By place needs the game's files.
+fn grouping_picker(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &Offered<'_>, width: f32)
 {
     // What was chosen in another game may not be there in this one.
     let before = offered.grouping_to_show(*chosen).unwrap_or(*chosen);
     let mut shown = before;
-    let mut offer = |ui: &mut egui::Ui, is_offered: bool, grouping: ChecklistGrouping, text: &str| {
-        return ui.add_enabled_ui(is_offered, |ui| return choice(ui, &mut shown, grouping, text, None)).inner;
-    };
-    offer(ui, true, ChecklistGrouping::Category, "Category");
-    if offered.has_story
-    {
-        offer(ui, true, ChecklistGrouping::Story, "Part of the story")
-            .on_hover_text("Each item under the part of the story in which it can first be done");
-    }
-    if offered.has_people
-    {
-        offer(ui, true, ChecklistGrouping::Person, "Given by").on_hover_text("The missions of each person together");
-    }
-    if offered.has_wide_regions && !offered.regions.is_empty()
-    {
-        offer(ui, true, ChecklistGrouping::Region, "Region").on_hover_text("What is done in each city and region, category by category");
-    }
-    offer(ui, offered.has_places, ChecklistGrouping::Area, "District")
-        .on_disabled_hover_text("The game's files give no places for this checklist");
-    offer(ui, offered.has_player, ChecklistGrouping::Nearest, "Distance")
-        .on_hover_text("Starting from where you are while the game runs, or else from where you saved")
-        .on_disabled_hover_text("This save does not say where the player is");
+    let room = vec2(width, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        let list = picker("completion_grouping").selected_text(grouping_in_words(before)).width(width).truncate();
+        let shown = list.show_ui(ui, |ui| {
+            ui.set_min_width(GROUPING_WIDTH);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            grouping_choice(ui, &mut shown, offered);
+        });
+        shown.response.on_hover_text("How the items are put together");
+    });
     if offered.is_placing
     {
         ui.spinner().on_hover_text("Reading from the game's files where the items are");
@@ -382,6 +412,36 @@ fn grouping_choice(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &
     {
         *chosen = shown;
     }
+}
+
+/// The ways that this game and this save have, one under the other.
+fn grouping_choice(ui: &mut egui::Ui, shown: &mut ChecklistGrouping, offered: &Offered<'_>)
+{
+    let mut offer = |ui: &mut egui::Ui, is_offered: bool, grouping: ChecklistGrouping| {
+        let row = ui.add_enabled_ui(is_offered, |ui| return counted_row(ui, grouping_in_words(grouping), None, *shown == grouping)).inner;
+        if row.clicked()
+        {
+            *shown = grouping;
+        }
+        return row;
+    };
+    offer(ui, true, ChecklistGrouping::Category);
+    if offered.has_story
+    {
+        offer(ui, true, ChecklistGrouping::Story).on_hover_text("Each item under the part of the story in which it can first be done");
+    }
+    if offered.has_people
+    {
+        offer(ui, true, ChecklistGrouping::Person).on_hover_text("The missions of each person together");
+    }
+    if offered.has_wide_regions && !offered.regions.is_empty()
+    {
+        offer(ui, true, ChecklistGrouping::Region).on_hover_text("What is done in each city and region, category by category");
+    }
+    offer(ui, offered.has_places, ChecklistGrouping::Area).on_disabled_hover_text("The game's files give no places for this checklist");
+    offer(ui, offered.has_player, ChecklistGrouping::Nearest)
+        .on_hover_text("Starting from where you are while the game runs, or else from where you saved")
+        .on_disabled_hover_text("This save does not say where the player is");
 }
 
 #[cfg(test)]
@@ -408,9 +468,62 @@ mod tests
     #[test]
     fn the_pickers_leave_the_line_of_the_search_before_they_lie_under_its_buttons()
     {
-        assert!(has_room_beside_search(1000.0, REGION_WIDTH + CHARACTER_WIDTH));
-        assert!(!has_room_beside_search(660.0, REGION_WIDTH + CHARACTER_WIDTH), "in a small window of a game with characters");
-        assert!(has_room_beside_search(660.0, REGION_WIDTH));
+        let all = [REGION_WIDTH, CHARACTER_WIDTH, GROUPING_WIDTH];
+        assert_eq!(count_beside_search(1000.0, &all), 3);
+        assert_eq!(count_beside_search(660.0, &all), 1, "in a small window the others stand with the filters");
+        assert_eq!(count_beside_search(660.0, &[GROUPING_WIDTH]), 1);
+        assert_eq!(count_beside_search(400.0, &all), 0);
+    }
+
+    #[test]
+    fn a_click_in_the_box_puts_the_items_together_in_another_way()
+    {
+        let offered = Offered {
+            has_places: true,
+            has_player: false,
+            is_placing: false,
+            tells_needed: false,
+            has_gains: false,
+            has_story: true,
+            has_people: false,
+            regions: Vec::new(),
+            characters: Vec::new(),
+            has_wide_regions: false,
+        };
+        let context = egui::Context::default();
+        let mut grouping = ChecklistGrouping::Category;
+        // A menu that has just opened finds its size first.
+        let mut frame = |grouping: &mut ChecklistGrouping, events: Vec<egui::Event>| -> Vec<(String, egui::Rect)> {
+            let output = context.run(egui::RawInput { events, ..Default::default() }, |context| {
+                egui::CentralPanel::default().show(context, |ui| grouping_picker(ui, grouping, &offered, GROUPING_WIDTH));
+            });
+            return output.shapes.into_iter().filter_map(|shape| {
+                return if let egui::Shape::Text(text) = shape.shape { Some((text.galley.text().to_string(), text.visual_bounding_rect())) } else { None };
+            }).collect();
+        };
+        let mut click = |grouping: &mut ChecklistGrouping, words: &str| -> Vec<String> {
+            for _ in 0..3
+            {
+                let _ = frame(grouping, Vec::new());
+            }
+            let at = frame(grouping, Vec::new()).into_iter().rev().find(|(text, _)| return text == words).expect("the words are there").1.center();
+            for pressed in [true, false]
+            {
+                let press = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+                let _ = frame(grouping, vec![egui::Event::PointerMoved(at), press]);
+            }
+            let _ = frame(grouping, Vec::new());
+            return frame(grouping, Vec::new()).into_iter().map(|(text, _)| return text).collect();
+        };
+        let offers = click(&mut grouping, "By category");
+        assert!(["By part of the story", "By district", "By distance"].iter().all(|words| return offers.iter().any(|text| return text == words)), "{offers:?}");
+        assert!(!offers.iter().any(|text| return text == "By who gives it" || text == "By region"), "this game does not tell: {offers:?}");
+        let told = click(&mut grouping, "By district");
+        assert_eq!(grouping, ChecklistGrouping::Area);
+        assert_eq!(told, ["By district"], "the box is closed and says so");
+        click(&mut grouping, "By district");
+        click(&mut grouping, "By distance");
+        assert_eq!(grouping, ChecklistGrouping::Area, "the save does not say where the player is");
     }
 
     /// One frame of the search field with these keys pressed.

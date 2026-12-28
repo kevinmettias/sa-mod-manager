@@ -121,11 +121,12 @@ checklist instead. Without a word typed, the search offers what you opened with 
   the story, and about how long it takes to the maximum. In GTA IV these are Niko's friendships, and in The Lost and
   Damned how tough Terry and Clay are; The Ballad of Gay Tony has nothing to train.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
-  mission or a choice will take away and how many missions are left until then, and "Part of the story"
+  mission or a choice will take away and how many missions are left until then. The box beside the search
+  puts the items together by category, district, distance and more; "By part of the story"
   shows what each part of the story adds. The card of the story shows the missions you can play next, with who gives them and
   at which hours, then what to do before it moves on, the most urgent first, and below that what can still be lost later. What is for sale says what it costs and how
   much you are short of it.
-  "Given by" puts the missions of each person together. Where only some of the characters can do something, as in
+  "By who gives it" puts the missions of each person together. Where only some of the characters can do something, as in
   GTA V, each item says who, and one list leaves only what Michael, Franklin or Trevor can do.
   How far you are stands at the left; at the right every category
   is a card, those that the game's own 100% needs first, then the extra content, then what is complete. A menu beside the
