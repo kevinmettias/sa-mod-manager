@@ -246,6 +246,39 @@ fn a_profile_that_the_manager_names_at_the_start_is_the_active_one()
 }
 
 #[test]
+fn settings_of_the_loader_that_a_run_took_out_again_are_no_warning()
+{
+    let install = Install::new(&[("modloader.asi", b"asi")]);
+    let folder = format!("{}/modloader", slash(&install.root));
+    let answer = install.diagnose(
+        games::grand_theft_auto_san_andreas,
+        json!({
+            "active_profile": "stress",
+            "runtimes": [{
+                "kind": "modloader",
+                "name": "ModLoader",
+                "capabilities": ["folder-priorities"],
+                "folder": folder,
+                "config_file": format!("{folder}/modloader.ini"),
+                "library_names": ["modloader.asi"],
+                "folder_priorities": {
+                    "loader": {
+                        "default_priority": 50, "priority_limit": 100, "default_profile": "Default", "managed_prefix": "SAMM_",
+                    },
+                    "managed_profile": "SAMM_stress",
+                    "started_by_manager": false,
+                    "stale_profiles": [],
+                    "reset_active_profile": false,
+                    "installed_folders": [],
+                },
+            }],
+        }),
+    );
+    let missing = finding(&answer, "modloader.ini_missing").expect("the file is not there");
+    assert_eq!(missing.get("severity"), Some(&json!("info")), "{missing}");
+}
+
+#[test]
 fn a_quoted_log_line_is_cut_to_what_the_host_accepts()
 {
     let log = format!("ERROR: failed {}", "x".repeat(200_000));

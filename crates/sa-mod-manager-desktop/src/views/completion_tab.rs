@@ -26,7 +26,7 @@ use super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGroup
 use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::distance_in_words;
 use super::icons::{Icon, Weight, labeled_button};
-use super::map_view::land_around::LEAST_LAND;
+use super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
@@ -498,6 +498,8 @@ impl ManagerWindow
             };
         });
         let title = self.title_of_way().or(has_handful.then_some("Where they are"));
+        // The card of the route gives way to what is searched for on a narrow page.
+        let has_stops_beside = shape != PageShape::Stacked || !asked.is_searching;
         // It is in view now, unless the places are still being read.
         if listed.is_some()
         {
@@ -523,7 +525,7 @@ impl ManagerWindow
             {
                 let exported = self::export::exported_list(&self.completion, *grouping, checklist, listed);
                 self.export_checklist(&exported);
-                self.land_below_the_list(ui, title, below);
+                self.land_below_the_list(ui, title, has_stops_beside, below);
                 return;
             }
             (Some(ControlClick::OpenAll | ControlClick::Export), None) | (None, _) => action,
@@ -641,15 +643,16 @@ impl ManagerWindow
                 self.stage_marks(&save, marks);
             }
         }
-        self.land_below_the_list(ui, title, below);
+        self.land_below_the_list(ui, title, has_stops_beside, below);
     }
 
     /// The map in the room that the list leaves.
-    fn land_below_the_list(&mut self, ui: &mut egui::Ui, title: Option<&str>, below: Option<LandBelow>)
+    fn land_below_the_list(&mut self, ui: &mut egui::Ui, title: Option<&str>, has_stops_beside: bool, below: Option<LandBelow>)
     {
         if let Some(LandBelow { room, places }) = below
         {
-            ui.allocate_new_ui(UiBuilder::new().max_rect(room), |ui| self.land_around(ui, room.height(), title, &places));
+            let land = LandCard { room: room.height(), title, places: &places, has_stops_beside };
+            ui.allocate_new_ui(UiBuilder::new().max_rect(room), |ui| self.land_around(ui, land));
         }
     }
 

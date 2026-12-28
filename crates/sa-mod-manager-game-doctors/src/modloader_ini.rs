@@ -71,13 +71,14 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
             .iter()
             .any(|name| fs::exists(&context.runtime_root.join(name)))
         {
+            // A run takes out again what it wrote, so this is how the folder looks between runs.
             FindingDraft::new(
                 "modloader",
                 "modloader.ini_missing",
-                Severity::Warning,
-                "modloader.ini is missing",
+                Severity::Info,
+                "modloader.ini comes with a run",
             )
-            .detail("ModLoader is installed but has no configuration file.")
+            .detail("The manager writes this file when your mods need an order of their own, and takes it out again after the game.")
             .push(&mut findings);
         }
         return (findings, None);

@@ -54,6 +54,18 @@ const LEAST_PART: f32 = 0.12;
 /// No closer than this, where the picture has nothing more to show.
 const CLOSEST: f32 = 7.0;
 
+/// What the card with the land shows, and how tall it may be.
+pub(in super::super) struct LandCard<'a>
+{
+    pub room: f32,
+    /// About the save where there is none.
+    pub title: Option<&'a str>,
+    pub places: &'a [MarkerKey],
+    /// Beside it a card names the stops of the route, and has the button that takes the
+    /// route away.
+    pub has_stops_beside: bool,
+}
+
 /// What a click on the card does.
 enum Opened
 {
@@ -157,10 +169,11 @@ impl ManagerWindow
         };
     }
 
-    /// The card with the land around the save and these places, as tall as `room`
-    /// where that is enough. Its title is about the save unless there is another.
-    pub(in super::super) fn land_around(&mut self, ui: &mut egui::Ui, room: f32, title: Option<&str>, places: &[MarkerKey])
+    /// The card with the land around the save and the places, as tall as its room where
+    /// that is enough.
+    pub(in super::super) fn land_around(&mut self, ui: &mut egui::Ui, land: LandCard<'_>)
     {
+        let LandCard { room, title, places, has_stops_beside } = land;
         self.follow_map(ui.ctx());
         if !self.has_land_to_show()
         {
@@ -180,9 +193,9 @@ impl ManagerWindow
                     {
                         opened = Some(Opened::Map);
                     }
-                    // Where the route is seen it can be ended.
-                    let has_route = self.map_panel.route.is_some();
-                    is_ended = has_route && icon_button(ui, Icon::Remove, "End the route").clicked();
+                    // Where the route is seen it can be taken away, with one button.
+                    let has_button = self.map_panel.route.is_some() && !has_stops_beside;
+                    is_ended = has_button && icon_button(ui, Icon::Remove, "Remove route").clicked();
                 });
             });
             let width = ui.available_width();

@@ -77,7 +77,7 @@ pub(super) fn route_card(ui: &mut egui::Ui, checklist: &Checklist, way: PlannedW
             heading(ui, Icon::Route, "Your route");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                if icon_button(ui, Icon::Close, "End the route").clicked()
+                if icon_button(ui, Icon::Remove, "Remove route").clicked()
                 {
                     action = Some(ChecklistAction::EndRoute);
                 }

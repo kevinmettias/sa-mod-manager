@@ -10,7 +10,7 @@ use super::summary::item_totals;
 use super::super::cards::CARD_GAP;
 use super::super::game_facts::GameFacts;
 use super::super::icons::{Icon, icon_button, icon_toggle};
-use super::super::map_view::land_around::LEAST_LAND;
+use super::super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::scroll_fade::{FadedEnds, show_faded_at};
 use super::super::super::state::UiTab;
@@ -74,7 +74,7 @@ impl ManagerWindow
                 let title = self.title_of_way();
                 // Somebody on the way to a place looks for nothing else.
                 let places = if title.is_some() { Vec::new() } else { self.nearest_to_do(KINDS) };
-                self.land_around(ui, room, title, &places);
+                self.land_around(ui, LandCard { room, title, places: &places, has_stops_beside: true });
             }
             // The list says anew what the pointer is on, for the next picture of the map.
             self.map_panel.pointed = None;
