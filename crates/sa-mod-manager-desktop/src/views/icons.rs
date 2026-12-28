@@ -86,6 +86,7 @@ pub(super) enum Icon
     Redo,
     Lock,
     LockOpen,
+    Dumbbell,
 }
 
 impl Icon
@@ -204,6 +205,11 @@ impl Icon
                 ]),
             ],
             Icon::Clock => &[Ring(12.0, 12.0, 9.0), Path(&[[12.0, 6.8], [12.0, 12.0], [15.6, 14.2]])],
+            Icon::Dumbbell => &[
+                Path(&[[6.6, 5.4], [6.6, 18.6]]), Path(&[[17.4, 5.4], [17.4, 18.6]]),
+                Path(&[[2.8, 8.6], [2.8, 15.4]]), Path(&[[21.2, 8.6], [21.2, 15.4]]),
+                Path(&[[6.6, 12.0], [17.4, 12.0]]),
+            ],
             Icon::Award => &[
                 Ring(12.0, 9.0, 6.2),
                 Path(&[[8.4, 14.2], [6.8, 21.5], [12.0, 18.4], [17.2, 21.5], [15.6, 14.2]]),
@@ -434,13 +440,13 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 48] = [
+    const ALL: [Icon; 49] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
-        Icon::CloseAll, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo,
+        Icon::CloseAll, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
     ];
 
     #[test]
