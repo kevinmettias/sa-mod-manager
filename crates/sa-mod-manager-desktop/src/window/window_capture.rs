@@ -7,7 +7,7 @@ use super::{
     AppError, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
-use super::{MarkerKey, ModDetailsTab, resolve_initial_game_root};
+use super::{ModDetailsTab, resolve_initial_game_root};
 use super::windowless::{Sheet, run_without_window};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
@@ -232,11 +232,6 @@ fn apply_view(
         }
         // The small window beside a game, as it would be drawn.
         "beside" if value == "true" => ui.go_beside_game(&egui::Context::default()),
-        "pick" =>
-        {
-            let place = value.split_once(':').map(|(category, item)| return MarkerKey { category: category.to_string(), item: item.to_string() });
-            ui.beside_game.picked = place;
-        }
         "goal" =>
         {
             ui.completion.goals.insert(value.to_string());

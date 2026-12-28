@@ -4,6 +4,7 @@
 use eframe::egui::{self, Align, Layout};
 use super::ChecklistAction;
 use super::next_card::{Narrowed, nearest_of_each_kind, next_card};
+use super::route_card::PlannedWay;
 use super::story_card::story_card;
 use super::summary::item_totals;
 use super::super::cards::CARD_GAP;
@@ -15,7 +16,6 @@ use super::super::scroll_fade::{FadedEnds, show_faded_at};
 use super::super::super::state::UiTab;
 use super::super::super::theme;
 use super::super::super::window::{Checklist, ChecklistGrouping, ManagerWindow, MarkerKey};
-use crate::capabilities::world_map::MarkerState;
 
 const EDGE: i8 = 12;
 
@@ -69,12 +69,11 @@ impl ManagerWindow
                 self.why_no_checklist(ui);
                 return;
             }
-            self.forget_what_is_done();
             if let Some(room) = room_of_map(ui.available_height())
             {
-                let picked = self.beside_game.picked.clone();
-                let title = picked.is_some().then_some("The way there");
-                let places = picked.map_or_else(|| return self.nearest_to_do(KINDS), |picked| return vec![picked]);
+                let title = self.title_of_way();
+                // Somebody on the way to a place looks for nothing else.
+                let places = if title.is_some() { Vec::new() } else { self.nearest_to_do(KINDS) };
                 self.land_around(ui, room, title, &places);
             }
             // The list says anew what the pointer is on, for the next picture of the map.
@@ -152,19 +151,6 @@ impl ManagerWindow
         });
     }
 
-    /// Whoever has done what they went for is shown everything again.
-    fn forget_what_is_done(&mut self)
-    {
-        let (Some(picked), Some(map)) = (&self.beside_game.picked, &self.map_panel.map) else
-        {
-            return;
-        };
-        if map.marker(picked).is_none_or(|marker| return marker.state == MarkerState::Done)
-        {
-            self.beside_game.picked = None;
-        }
-    }
-
     fn what_is_near(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
     {
         let checklist = self.completion.checklist.as_ref()?;
@@ -173,7 +159,7 @@ impl ManagerWindow
             region: None,
             character: None,
             goals: &self.completion.goals,
-            picked: self.beside_game.picked.as_ref(),
+            way: PlannedWay::of(&self.map_panel),
         };
         let mut action = None;
         // Its bar lies over the edge of the cards, so that these are as wide as the map.
@@ -191,12 +177,12 @@ impl ManagerWindow
         return action;
     }
 
-    /// Most of it is for the whole window. A place is picked here.
+    /// What only the whole window can show opens it. A place is one to go to here.
     fn act_beside_game(&mut self, context: &egui::Context, action: ChecklistAction)
     {
         match action
         {
-            ChecklistAction::ShowOnMap { category, item } => self.beside_game.turn(MarkerKey { category, item }),
+            ChecklistAction::ShowOnMap { category, item } => self.turn_way_to(&MarkerKey { category, item }),
             ChecklistAction::Point(marker) => self.map_panel.pointed = Some(marker),
             ChecklistAction::ListNearest =>
             {
@@ -211,8 +197,11 @@ impl ManagerWindow
             ChecklistAction::PlanRoute =>
             {
                 let has_story = self.completion.checklist.as_ref().is_some_and(|checklist| return checklist.report.story.is_some());
-                self.plan_route_through_the_rest(has_story);
+                (self.map_panel.region, self.map_panel.character) = (None, None);
+                self.want_route_through_the_rest(has_story);
             }
+            ChecklistAction::StepRoute(forward) => self.step_route(forward),
+            ChecklistAction::EndRoute => self.end_route(),
             _ => {}
         }
     }

@@ -14,6 +14,7 @@ use self::item_cell::{ItemCell, Marking};
 use self::list_head::{Explained, HeadOf, ListHead};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
+use self::route_card::PlannedWay;
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
@@ -48,6 +49,7 @@ mod listing;
 mod next_card;
 mod opened_list;
 mod region_table;
+mod route_card;
 mod sections;
 mod since;
 mod skills_card;
@@ -219,6 +221,9 @@ enum ChecklistAction
     ListNearest,
     /// Open the map with a way through what can be done now.
     PlanRoute,
+    /// Go on to the next stop of the route, or back to the one before.
+    StepRoute(bool),
+    EndRoute,
 }
 
 /// The link that opens an item on the map.
@@ -253,7 +258,13 @@ impl ManagerWindow
         {
             return;
         };
-        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals, picked: None };
+        let everywhere = Narrowed {
+            counted_only: false,
+            region: None,
+            character: None,
+            goals: &self.completion.goals,
+            way: PlannedWay::of(&self.map_panel),
+        };
         match next_card(ui, &checklist, everywhere, most)
         {
             Some(ChecklistAction::ListNearest) =>
@@ -268,6 +279,8 @@ impl ManagerWindow
                 (self.map_panel.region, self.map_panel.character) = (None, None);
                 self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
+            Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),
+            Some(ChecklistAction::EndRoute) => self.end_route(),
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(&checklist, &category, &item)),
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             _ => {}
@@ -278,7 +291,7 @@ impl ManagerWindow
     /// What that list names, for a map to mark.
     pub(super) fn nearest_to_do(&self, most: usize) -> Vec<MarkerKey>
     {
-        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals, picked: None };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals, way: None };
         let checklist = self.completion.checklist.as_ref();
         return checklist.map(|checklist| return nearest_of_each_kind(checklist, everywhere, most)).unwrap_or_default();
     }
@@ -366,7 +379,13 @@ impl ManagerWindow
         let mut since = std::mem::take(&mut self.completion.since);
         let mut chart = std::mem::take(&mut self.completion.history);
         let shape = PageShape::of(ui.available_width());
-        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character, goals: &self.completion.goals, picked: None };
+        let narrowed = Narrowed {
+            counted_only,
+            region: region.map(|(name, _)| return name),
+            character,
+            goals: &self.completion.goals,
+            way: PlannedWay::of(&self.map_panel),
+        };
         // The chart is the last card of the column that leaves it room.
         let mut last = LastCard::of(ui, &checklist.save);
         if shape != PageShape::Stacked
@@ -473,7 +492,7 @@ impl ManagerWindow
                 _ => nearest_of_each_kind(checklist, narrowed, MOST_KINDS),
             };
         });
-        let title = has_handful.then_some("Where they are");
+        let title = self.title_of_way().or(has_handful.then_some("Where they are"));
         // It is in view now, unless the places are still being read.
         if listed.is_some()
         {
@@ -588,6 +607,8 @@ impl ManagerWindow
                 self.map_panel.character.clone_from(&self.completion.character);
                 self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
+            Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),
+            Some(ChecklistAction::EndRoute) => self.end_route(),
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(checklist, &category, &item)),
             Some(ChecklistAction::Edit { category, item }) =>
             {

@@ -117,7 +117,9 @@ impl ManagerWindow
     fn follow_where_the_player_is(&mut self, context: &egui::Context)
     {
         let is_running = self.is_game_running() || self.capture.is_some();
-        if is_running && self.tab == UiTab::Completion && self.completion.checklist.is_some()
+        // A route is told of there too, and goes on with every save.
+        let has_news = is_running || self.map_panel.route.is_some();
+        if has_news && self.tab == UiTab::Completion && self.completion.checklist.is_some()
         {
             self.follow_map(context);
         }

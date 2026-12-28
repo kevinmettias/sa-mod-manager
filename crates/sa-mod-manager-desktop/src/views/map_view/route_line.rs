@@ -17,7 +17,7 @@ use crate::capabilities::world_map::roads::{Aim, Leg};
 use crate::capabilities::world_map::route::{OrderFigures, StopOrder, Travel};
 use crate::capabilities::world_map::schema::RoadsSpec;
 
-pub(super) const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
+pub(in super::super) const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
 const LINE_WIDTH: f32 = 2.5;
 const NEXT_WIDTH: f32 = 5.0;
 
@@ -32,7 +32,7 @@ const BEHIND: f32 = 0.25;
 /// The legs after the next one get fainter, over so many of them.
 const FADING_LEGS: usize = 10;
 
-pub(super) const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
+pub(in super::super) const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
 
 /// How far the bar is above the lower edge of the map.
 const BAR_MARGIN: f32 = 12.0;
@@ -328,7 +328,7 @@ pub(super) fn way_in_words(map: &ShownMap, way: (f64, Option<f64>)) -> Option<St
 
 /// All that is ahead of a route. Without roads it says how it is gone, or the time
 /// would seem to be one by car: `99.5 km by air, about 30 min`.
-pub(super) fn way_left(map: &ShownMap, route: &MapRoute) -> Option<String>
+pub(in super::super) fn way_left(map: &ShownMap, route: &MapRoute) -> Option<String>
 {
     return way_told(map, route.left(), if route.travel() == Travel::Air { " by air" } else { "" });
 }

@@ -181,7 +181,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   the eye turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
   `Ctrl+B`, the button in the top bar, or "Small window" on the Overview while a game runs, turns the manager into
   a small window beside the game: how far your save is, the map around you, what lies nearest of each kind, and the
-  story. Click a line and the map shows only the way there; click it again to let it go. The window stays above the
+  story. Click a line and the map leads there along the streets, with how far it still is; click it again to let it
+  go. "Plan a route" leads through everything that can be done now: "Your route" lists the next stops, and its arrows go on
+  to the next one or back. Completion lists them as well while a route is planned, and so does the Overview of a wide window. The small window stays above the
   game until you turn that off with the button beside the percentage. A game that has the whole screen for itself covers it
   nevertheless, so let the game run in a window or borderless, or put the small window on another screen. It keeps the
   size you give it; `Ctrl+B` again brings back the whole window as it was.

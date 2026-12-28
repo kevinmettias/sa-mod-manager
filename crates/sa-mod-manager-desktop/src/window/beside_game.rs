@@ -4,7 +4,7 @@
 use eframe::egui::{self, Pos2, Vec2, ViewportCommand, WindowLevel, pos2, vec2};
 use serde::{Deserialize, Serialize};
 use super::super::state::UiTab;
-use super::{ManagerWindow, MarkerKey};
+use super::ManagerWindow;
 
 /// The pages of the whole window need so much room.
 pub(super) const LEAST_WHOLE: Vec2 = vec2(720.0, 480.0);
@@ -71,8 +71,6 @@ pub(crate) struct BesideGame
     /// There while the small window is open.
     before: Option<WholeWindow>,
     pub(crate) look: BesideGameLook,
-    /// Where the player wants to go. The map then shows only the way there.
-    pub(crate) picked: Option<MarkerKey>,
 }
 
 impl BesideGame
@@ -91,12 +89,6 @@ impl BesideGame
     pub(super) fn whole(&self) -> Option<(UiTab, [f32; 2])>
     {
         return self.before.map(|before| return (before.tab, before.size.into()));
-    }
-
-    /// Go to this place, or no longer.
-    pub(crate) fn turn(&mut self, place: MarkerKey)
-    {
-        self.picked = if self.picked.as_ref() == Some(&place) { None } else { Some(place) };
     }
 
     /// The player made it so large. While the whole window shrinks it is larger than
@@ -129,7 +121,6 @@ impl BesideGame
     /// What makes it the whole window again, as that was before.
     fn grow(&mut self) -> Vec<ViewportCommand>
     {
-        self.picked = None;
         let Some(whole) = self.before.take() else
         {
             return Vec::new();
@@ -245,17 +236,5 @@ mod tests
         let of = |width: f32, height: f32| return BesideGameLook { width, height, is_above: false }.size();
         assert_eq!(of(1.0, 90_000.0), vec2(LEAST.x, LONGEST), "a file can say anything");
         assert_eq!(of(f32::NAN, 500.0), vec2(USUAL.x, 500.0));
-    }
-
-    #[test]
-    fn a_place_is_picked_and_let_go_with_the_same_click()
-    {
-        let place = |item: &str| return MarkerKey { category: "races".to_string(), item: item.to_string() };
-        let mut beside = BesideGame::default();
-        beside.turn(place("one"));
-        beside.turn(place("two"));
-        assert_eq!(beside.picked, Some(place("two")));
-        beside.turn(place("two"));
-        assert_eq!(beside.picked, None);
     }
 }

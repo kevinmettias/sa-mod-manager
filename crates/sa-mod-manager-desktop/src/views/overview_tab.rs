@@ -80,7 +80,7 @@ impl ManagerWindow
         // The card of the map leaves a gap below itself, so one is not taken off.
         let map_above = |window: &mut Self, ui: &mut egui::Ui, below: f32| {
             let room = if is_beside(ui) { drawn.get().max(left_over) - below + CARD_GAP } else { height * MAP_OF_PAGE };
-            window.land_around(ui, room, None, &places);
+            window.land_around(ui, room, window.title_of_way(), &places);
         };
         if is_wide
         {

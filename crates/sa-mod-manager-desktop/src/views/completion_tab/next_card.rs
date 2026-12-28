@@ -5,8 +5,9 @@
 use eframe::egui;
 use super::ChecklistAction;
 use super::item_row::{ItemRow, about_item, sign_of_item, small_font};
+use super::route_card::{PlannedWay, route_card};
 use super::listing::{ListedItem, ListingRequest, listed_groups};
-use super::super::cards::{card, heading};
+use super::super::cards::{CARD_GAP, card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
 use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -26,12 +27,15 @@ pub(super) struct Narrowed<'a>
     pub(super) region: Option<&'a str>,
     pub(super) character: Option<&'a str>,
     pub(super) goals: &'a BTreeSet<String>,
-    /// The one thing that the player is on the way to.
-    pub(super) picked: Option<&'a MarkerKey>,
+    /// The route that the player follows.
+    pub(super) way: Option<PlannedWay<'a>>,
 }
 
-/// From this width on, the button for a route stands in the heading.
-const ROUTE_ABOVE: f32 = 460.0;
+/// From this width on, the button for a route says all of it.
+const WHOLE_BUTTON: f32 = 330.0;
+
+/// Below a route there are still so many kinds.
+const LEAST_KINDS: usize = 3;
 
 /// The nearest item of one kind.
 struct NextItem<'a>
@@ -88,8 +92,23 @@ pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>
     return next_items(&items, narrowed.goals).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
-/// The card with so many kinds at most; nothing while no place of an item is known.
+/// The route that is planned, and what to do next beside it, so many kinds at most.
 pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
+{
+    let Some(way) = narrowed.way else
+    {
+        return nearest_card(ui, checklist, narrowed, most);
+    };
+    return ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        let action = route_card(ui, checklist, way);
+        let most = most.saturating_sub(way.rows()).max(LEAST_KINDS);
+        return nearest_card(ui, checklist, narrowed, most).or(action);
+    }).inner;
+}
+
+/// The card with so many kinds at most; nothing while no place of an item is known.
+fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
     let nearest = nearest_first(checklist, narrowed)?;
     let kinds = next_items(&nearest, narrowed.goals);
@@ -101,7 +120,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        let is_route_above = ui.available_width() >= ROUTE_ABOVE;
+        let whole_button = ui.available_width() >= WHOLE_BUTTON;
         ui.horizontal(|ui| {
             heading(ui, Icon::Locate, "Next up");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -110,7 +129,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
                 {
                     action = Some(ChecklistAction::ListNearest);
                 }
-                if is_route_above && route_button(ui)
+                if route_button(ui, whole_button)
                 {
                     action = Some(ChecklistAction::PlanRoute);
                 }
@@ -135,11 +154,6 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
             }
             let row = next_row(ui, checklist, next);
             let (category, item) = (next.item.category_id.clone(), next.item.id.clone());
-            if narrowed.picked.is_some_and(|picked| return picked.category == category && picked.item == item)
-            {
-                let around = egui::Stroke::new(1.5_f32, colors(ui).accent);
-                ui.painter().rect_stroke(row.rect.expand2(egui::vec2(6.0, 0.0)), theme::CONTROL_CORNER, around, egui::StrokeKind::Outside);
-            }
             if row.clicked()
             {
                 action = Some(ChecklistAction::ShowOnMap { category, item });
@@ -149,23 +163,15 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
                 action.get_or_insert(ChecklistAction::Point(MarkerKey { category, item }));
             }
         }
-        if !is_route_above
-        {
-            ui.add_space(4.0);
-            if route_button(ui)
-            {
-                action = Some(ChecklistAction::PlanRoute);
-            }
-        }
     });
     return action;
 }
 
 /// Whether a way through what is next was asked for.
-fn route_button(ui: &mut egui::Ui) -> bool
+fn route_button(ui: &mut egui::Ui, is_whole: bool) -> bool
 {
-    let route = labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain);
-    return route.on_hover_text("Open the map with a way through them. What needs more money or skill than you have stays out of it").clicked();
+    let route = labeled_button(ui, Icon::Route, if is_whole { "Plan a route" } else { "Route" }, Weight::Plain);
+    return route.on_hover_text("Plan a way through all of them. What needs more money or skill than you have stays out of it").clicked();
 }
 
 /// One kind with its nearest item.

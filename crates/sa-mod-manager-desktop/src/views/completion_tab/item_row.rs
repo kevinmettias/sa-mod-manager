@@ -13,7 +13,7 @@ use super::super::super::window::{Checklist, MarkerKey};
 use crate::capabilities::progress::{ItemStanding, NextGain};
 
 const ROW_HEIGHT: f32 = 44.0;
-const TILE_SIDE: f32 = 28.0;
+pub(super) const TILE_SIDE: f32 = 28.0;
 
 /// The same of a row that has no second line.
 const LOW_ROW_HEIGHT: f32 = 30.0;
@@ -81,7 +81,7 @@ pub(super) fn has_hint(standing: Option<&ItemStanding>, worth: Option<&NextGain>
 pub(super) fn about_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemStanding>, worth: Option<&NextGain>)
 {
     facts_of_item(ui, name, standing, worth);
-    ui.label(theme::muted(ui, "Click to see it on the map"));
+    ui.label(theme::muted(ui, "Click to see where it is"));
 }
 
 /// The hint of an item: its whole name, when it can be done, what it needs, and what

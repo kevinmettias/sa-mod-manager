@@ -46,7 +46,7 @@ mod own_pins;
 mod person_names;
 mod pointed;
 mod place;
-mod route_line;
+pub(super) mod route_line;
 mod session_card;
 mod session_strip;
 mod sidebar;
