@@ -166,6 +166,7 @@ fn the_places_of_the_items_are_the_ones_the_table_is_built_with()
         (Part::KnifeFlights, &KNIFE_FLIGHTS),
         (Part::WildlifePhotos, &WILDLIFE),
         (Part::MonkeyMosaics, &MOSAICS),
+        (Part::ParachuteJumps, &feats::PARACHUTE_JUMPS),
     ]
     {
         let layout = part.layout();
@@ -409,6 +410,24 @@ fn the_parachute_jumps_are_done_kind_by_kind()
     let back = all.set(&[(Part::Hobbies, hobby("SC_MG_BJUM"), 0)]);
     assert_eq!((jumps(&back).count_ones(), parachute(&back)), (7, 0));
     assert_eq!(back.stat("NUM_MINIGAMES_COMPLETED"), 1);
+}
+
+/// A single jump sets its bit; the entry of its kind comes with the last one and goes
+/// when one is taken back.
+#[test]
+fn the_entry_of_a_kind_of_jump_follows_its_single_jumps()
+{
+    let jumps = |marked: &Marked| return marked.int(&["BASEJUMP_SAVED_STRUCT", "BJ_iCompletedFlags"]);
+    let one = Marked::new().set(&[(Part::ParachuteJumps, 12, 1)]);
+    assert_eq!((jumps(&one), one.is_listed(Part::Hobbies, &items::HOBBIES, "SC_MG_BJUM")), (1 << 12, false));
+    let rest = [3, 4, 5, 6, 8].map(|jump| return (Part::ParachuteJumps, jump, 1));
+    let kind = one.set(&rest);
+    assert!(kind.is_listed(Part::Hobbies, &items::HOBBIES, "SC_MG_BJUM"), "all six are done");
+    assert!(!kind.is_listed(Part::Hobbies, &items::HOBBIES, "SC_MG_SKYD"), "the seven others are not");
+    assert_eq!(kind.stat("NUM_MINIGAMES_COMPLETED"), 1);
+    let back = kind.set(&[(Part::ParachuteJumps, 8, 0)]);
+    assert!(!back.is_listed(Part::Hobbies, &items::HOBBIES, "SC_MG_BJUM"));
+    assert_eq!(jumps(&back), 0b1_0000_0111_1000);
 }
 
 #[test]

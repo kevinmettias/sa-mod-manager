@@ -25,9 +25,9 @@ decode = "gta-v.save"
 encode = "gta-v.save"
 # What the codec writes along: the title with the percentage in it, the game's own
 # list and counters, the best result of a race that is marked, that a finished stunt
-# jump was found, and the ammunition that comes with a weapon. Money, skills,
-# weapons, the other collections, the clock, places and the story stay as they are
-# unless they are asked for.
+# jump was found, the parachute jumps of a hobby that is marked, and the ammunition
+# that comes with a weapon. Money, skills, weapons, the other collections, the clock,
+# places and the story stay as they are unless they are asked for.
 written_along = [
     "header.title",
     "header.title_checksum",
@@ -37,6 +37,7 @@ written_along = [
     "counters.*",
     "results.*",
     "collectibles.stunt_jumps_found*",
+    "feats.parachute_jumps*",
     "*.ammo.*",
 ]
 whole_when_same = ["container.checksum_stored", "container.checksum_computed"]
@@ -46,7 +47,7 @@ endian = "big"
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-5"
+marker = "GTA-V-PROGRESS-6"
 position = "after"
 
 [[format.field]]
@@ -2405,6 +2406,42 @@ confidence = "verified"
 source = "progress table written by the gta-v.save codec"
 
 [[format.field]]
+path = "table.figures_count"
+at = { anchor = "table", plus = 0x2fdc }
+type = "u32"
+category = "table"
+description = "Items recorded in the figures section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.parachute_jumps_count"
+at = { anchor = "table", plus = 0x2fe0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the parachute jumps section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.stock_cars_count"
+at = { anchor = "table", plus = 0x2fe4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the stock car races section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.plane_trials_count"
+at = { anchor = "table", plus = 0x2fe8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the stunt plane trials section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
 path = "table.characters_count"
 at = { anchor = "table", plus = 0xfc }
 type = "u32"
@@ -2990,6 +3027,55 @@ description = "For-sale sign destroyed."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
 edit = { min = 0, max = 1 }
+
+[[format.array]]
+path = "feats.figures"
+at = { anchor = "table", plus = 0x2fec }
+count = { field = "table.figures_count" }
+
+[format.array.element]
+type = "i32"
+category = "results"
+description = "In this order: people brought to the Altruists, 1000 once their camp is shot up; what was made with stocks, less than 0 for a loss; what the three spent together in dollars."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "feats.parachute_jumps"
+at = { anchor = "table", plus = 0x2ff8 }
+count = { field = "table.parachute_jumps_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Parachute jump landed."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.array]]
+path = "feats.stock_cars"
+at = { anchor = "table", plus = 0x3005 }
+count = { field = "table.stock_cars_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Stock car race won."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "feats.plane_trials"
+at = { anchor = "table", plus = 0x300a }
+count = { field = "table.plane_trials_count" }
+
+[format.array.element]
+type = "u8"
+category = "results"
+description = "Medal of the best time in the stunt plane time trial: 3 gold, 2 silver, 1 bronze, 0 none."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
 
 [[format.region]]
 path = "header"

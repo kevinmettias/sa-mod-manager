@@ -64,6 +64,7 @@ impl SaveEdit<'_, '_>
             Section::MurderMystery => self.murder_mystery(changes),
             Section::SaleSigns => self.sale_signs(changes),
             Section::Hobbies => self.activities(&items::HOBBIES, changes),
+            Section::ParachuteJumps => self.single_parachute_jumps(changes),
             Section::RandomEvents => self.random_events(changes),
             Section::Miscellaneous => self.activities(&items::MISCELLANEOUS, changes),
             Section::Friends => self.activities(&items::FRIENDS, changes),

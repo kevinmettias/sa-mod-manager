@@ -12,6 +12,14 @@ const NUMBER_SIZE: usize = 8;
 
 const SCRAP_WORDS: [&str; 2] = ["GLOBAL_SCRAP_DATA_iScrap0to31", "GLOBAL_SCRAP_DATA_iScrap32to63"];
 
+const STOCK_CARS_WON: [&str; 5] = [
+    "COUNTRY_RACE_bStallionUnlocked",
+    "COUNTRY_RACE_bGauntletUnlocked",
+    "COUNTRY_RACE_bDominatorUnlocked",
+    "COUNTRY_RACE_bBuffaloUnlocked",
+    "COUNTRY_RACE_bMarshallUnlocked",
+];
+
 /// One saved value: a number, or a group of named values.
 enum Saved
 {
@@ -44,6 +52,8 @@ pub(super) struct SavedResults
     pub(super) murder_mystery: i32,
     pub(super) sale_signs: i32,
     pub(super) golds: i32,
+    /// Best time in seconds in each stunt plane time trial.
+    pub(super) trial_times: [f32; 5],
     pub(super) armour: [i32; 3],
     /// Skill number in `STAT_UPDATES`, character, points.
     pub(super) points: Vec<(usize, usize, i32)>,
@@ -160,7 +170,24 @@ impl SavedResults
             ("SEA_RACE_SAVED_STRUCT", self.numbers(&["iSeaRaceWon"])),
             ("TENNIS_SAVE_DATA", self.numbers(&["TENNIS_iSavedFlags"])),
             ("BASEJUMP_SAVED_STRUCT", self.numbers(&["BJ_iCompletedFlags"])),
-            ("RANDOM_EVENTS_SAVED", group([("RE_VAR_COMPLETE", numbered("RAND_EVENT_Var", 0, &[0; 34]))])),
+            (
+                "RANDOM_EVENTS_SAVED",
+                group([
+                    ("RE_VAR_COMPLETE", numbered("RAND_EVENT_Var", 0, &[0; 34])),
+                    ("RE_NUMBER_OF_PEDS_DELIVERED", self.number("RE_NUMBER_OF_PEDS_DELIVERED")),
+                ]),
+            ),
+            ("FINANCE_SAVED_ARRAY", self.numbers(&["Profloss"])),
+            ("COUNTRY_RACE_SAVED_STRUCT", self.numbers(&STOCK_CARS_WON)),
+            (
+                "SPTT_DATA_SAVED_STRUCT",
+                group([(
+                    "SPTT_TIMES",
+                    group(self.trial_times.iter().enumerate().map(|(trial, time)| {
+                        return (format!("SPTT_TIMES_BestTime_{trial}"), Saved::Float(*time));
+                    })),
+                )]),
+            ),
             ("LETTER_SCRAPS_SAVED_STRUCT", self.numbers(&SCRAP_WORDS)),
             ("SPACESHIP_PARTS_SAVED_STRUCT", self.numbers(&SCRAP_WORDS)),
             ("STUNT_JUMPS_SAVED_STRUCT", self.numbers(&["STUNT_JUMPS_iStuntJumpsCompleted"])),

@@ -255,10 +255,40 @@ say so. "Owner's save" here is the Enhanced save at 50.8%, 2026-12-26.
 - **For-sale signs:** `FOR_SALE_SIGN_DESTROYED_FLAGS`, 15 bits. *Confidence: documented;
   0 in the owner's saves. Source: `forsalesigns.c`.*
 
+- **Parachute jumps:** `BASEJUMP_SAVED_STRUCT.BJ_iCompletedFlags`, a bit a jump, in the
+  order of the checklist; the names are those the script shows. The list's two entries
+  are done when all six from the ground, or all seven from a helicopter, are.
+  *Confidence: documented; 0 in the owner's saves. Source: `bj.c`.*
+- **Stock car races:** `COUNTRY_RACE_SAVED_STRUCT`, a flag for each of the five cars,
+  which the first place wins (`COUNTRY_RACE_bStallionUnlocked` and four more); after the
+  fifth race they start over, and the flags stay. *Confidence: verified — all five are set
+  in the owner's saves, with the next race back at the first and a best time beside it.
+  Source: `country_race_controller.c`.*
+- **Stunt plane time trials:** `SPTT_DATA_SAVED_STRUCT.SPTT_TIMES`, the best time of each
+  of the five in whole seconds, rounded up. The script holds the slowest time for gold and
+  for bronze: 70 and 130 seconds, 75 and 120, 72 and 120, 120 and 170, 115 and 180; silver
+  ends halfway between. A trial flown within the time for bronze opens the next. The rank
+  beside the times is the place in a race with one plane, always 1. *Confidence: verified —
+  the owner's saves have 67, 72, 56, 104 and 112 seconds, and the times for the medals are
+  those [the wiki](https://gta.wiki/w/Stunt_Plane_Time_Trials) lists. Source:
+  `stunt_plane_races.c`.*
+- **People for the Altruists:** `RANDOM_EVENTS_SAVED.RE_NUMBER_OF_PEDS_DELIVERED`. The
+  fourth opens the camp for a fight, and winning it writes 1000. *Confidence: the count is
+  verified (3 in the owner's saves), the 1000 documented. Source: `altruist_cult.c`.*
+- **Stocks:** `FINANCE_SAVED_ARRAY.Profloss`, what all sales made or lost so far.
+  *Confidence: documented; a loss in the owner's saves. Source: `appinternet.c`.*
+- **Money spent:** the integer stats `SP0_MONEY_TOTAL_SPENT`, `SP1_` and `SP2_`, added up.
+  *Confidence: documented. Source: `achievement_controller.c`.*
+
+**What the achievements for this ask:** one person brought to the Altruists, stocks above
+0, 200 million spent, and one gold medal or first place in each of six kinds of hobby
+(flight school, shooting range, sea, street and off-road race, triathlon). *Source:
+`achievement_controller.c`.*
+
 **The save cannot prove these, so the checklist leaves them out:**
 
-- Gold in the stunt plane time trials. The stored rank is the place in a race with one
-  plane, always 1; beside it is only the best time (`stunt_plane_races.c`).
+- The private fares of the cab company, and the other small jobs of a property. A bit is
+  set when one was offered, and all of them are cleared when none is left (`main.c`).
 - The seven secret peyote plants. The game stops writing the flags after the 27th
   plant, and the secret ones come after it (`animal_controller.c`).
 - The seventh off-road slot in `OFFROAD_RANKS`: no race of the game's list uses it.
@@ -317,7 +347,7 @@ flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-5`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-6`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -373,8 +403,11 @@ flying, shooting, stealth and armour.
 | 0x2d84 | ammunition: 14 numbers (i32) for each of the three, in the order of `AMMUNITION` in `progress/weapons.rs`, -1 when no weapon takes it |
 | 0x2e2c | weapons: 34 numbers (i32) for each of the three, in the order of `WEAPONS` there, 1 or 0, -1 when not recorded |
 | 0x2fc4 | how far east and north (floats) the home of Michael, Franklin and Trevor is, not a number when not known; see "The characters' places" |
+| 0x2fdc | 4 item counts for what follows: 3 figures, 13 parachute jumps, 5 stock car races, 5 stunt plane trials, each 0 when not recorded |
+| 0x2fec | figures (i32): people brought to the Altruists, what was made with stocks, what the three spent, at most 2,147,483,647 |
+| 0x2ff8, 0x3005, 0x300a | one byte an item: jumps landed, stock car races won, and the medal in each trial (3 gold, 2 silver, 1 bronze, 0 none) |
 
-The table ends at 0x2fdc.
+The table ends at 0x3010.
 
 **Unrecorded is never "not done".** A section the save does not hold has the item
 count 0, and a number it does not hold is -1 (or not a number).
@@ -488,7 +521,7 @@ What else belongs to an entry decides whether it can be marked:
 | missions | `FLOW_STRUCT`: the step each of the story's strands is at, which decides the next mission; also unlocks, calls and mails | read-only |
 | strangers and freaks, rampages | `RC_FLAGS`, the next mission of the same stranger, unlocks and mails (`randomchar_controller.c`) | read-only |
 | shooting range, flight school | the medals of each round and lesson for each character; the entry follows from them | read-only |
-| parachute jumps | `BJ_iCompletedFlags`: bits 3–6, 8 and 12 are the six base jumps, 0–2, 7 and 9–11 the seven from a helicopter; `FLAG_EXTREME4_BJUMPS_FINISHED` with the last of all, after which the player always has a parachute (`bj.c`, `initial.c`, `main.c`) | can be marked, each kind as a whole |
+| parachute jumps | `BJ_iCompletedFlags`, a bit a jump: bits 3–6, 8 and 12 are the six base jumps, 0–2, 7 and 9–11 the seven from a helicopter; `FLAG_EXTREME4_BJUMPS_FINISHED` with the last of all, after which the player always has a parachute (`bj.c`, `initial.c`, `main.c`) | can be marked, one by one or each kind as a whole |
 | bail bonds, arms trafficking | the step each job is at, and what it unlocks | read-only |
 | spaceship parts, letter scraps, diving, sonar | set when all are brought in, with the reward | read-only |
 | stunt jumps, under the bridge, knife flights | set with the 25th, 25th and 8th | follow from the single ones |

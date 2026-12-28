@@ -834,6 +834,82 @@ early = "a stranger's job asks for them, and nobody has tried what the job makes
 items = { count = 15, id_format = "sale-sign-{:02}", name_format = "For-sale sign {n}" }
 state = { array = "collectibles.sale_signs" }
 
+# Every jump by itself; the two entries of the hobbies are done when all of their kind are.
+[[category]]
+id = "parachute-jumps"
+name = "Parachute jumps"
+state = { array = "feats.parachute_jumps" }
+early = { level = "note" }
+item = [
+    { id = "jump-pacific-tour", name = "Pacific Tour" },
+    { id = "jump-photo-finish", name = "Photo Finish" },
+    { id = "jump-turbine-terror", name = "Turbine Terror" },
+    { id = "jump-the-decline", name = "The Decline" },
+    { id = "jump-bank-bailout", name = "Bank Bailout" },
+    { id = "jump-what-goes-up", name = "What Goes Up..." },
+    { id = "jump-falling-mouse", name = "Falling Mouse" },
+    { id = "jump-runaway-train", name = "Runaway Train" },
+    { id = "jump-aim-for-the-fairway", name = "Aim for the Fairway" },
+    { id = "jump-carving-the-mountain", name = "Carving the Mountain" },
+    { id = "jump-the-fall-of-the-alamo", name = "The Fall of the Alamo" },
+    { id = "jump-dammed-if-you-dont", name = "Dammed If You Don't" },
+    { id = "jump-razor-rock-dive", name = "Razor Rock Dive" },
+]
+
+[[category]]
+id = "stock-car-races"
+name = "Stock car races"
+state = { array = "feats.stock_cars" }
+mark = { never = "the game hands the car over together with the win" }
+item = [
+    { id = "stock-car-stallion", name = "Race 1: Burger Shot Stallion" },
+    { id = "stock-car-gauntlet", name = "Race 2: Redwood Gauntlet" },
+    { id = "stock-car-dominator", name = "Race 3: Pißwasser Dominator" },
+    { id = "stock-car-buffalo", name = "Race 4: Sprunk Buffalo" },
+    { id = "stock-car-marshall", name = "Race 5: Marshall" },
+]
+
+# The save keeps the best time. Bronze is the time that counts as done, and opens the
+# next trial.
+[[category]]
+id = "plane-trials"
+name = "Stunt plane time trials"
+state = { array = "feats.plane_trials", at_least = 1 }
+mark = { never = "the save keeps the time that was flown, and the medal follows from it" }
+item = [
+    { id = "trial-bridge-binge", name = "Bridge Binge" },
+    { id = "trial-vinewood-flyby", name = "Vinewood Flyby" },
+    { id = "trial-engineered-bridgework", name = "Engineered Bridgework" },
+    { id = "trial-airport-flyby", name = "Airport Flyby" },
+    { id = "trial-altitude", name = "Altitude" },
+]
+
+[[category]]
+id = "gold-plane-trials"
+name = "Gold medals: stunt plane time trials"
+state = { array = "feats.plane_trials", equals = 3 }
+mark = { never = "the save keeps the time that was flown, and the medal follows from it" }
+item = [
+    { id = "gold-trial-bridge-binge", name = "Bridge Binge" },
+    { id = "gold-trial-vinewood-flyby", name = "Vinewood Flyby" },
+    { id = "gold-trial-engineered-bridgework", name = "Engineered Bridgework" },
+    { id = "gold-trial-airport-flyby", name = "Airport Flyby" },
+    { id = "gold-trial-altitude", name = "Altitude" },
+]
+
+# What an achievement asks for and no other category shows. The camp of the Altruists
+# opens its gate for a fight with the fourth person, and the game writes 1000 when it is won.
+[[category]]
+id = "feats"
+name = "Feats"
+mark = { never = "the save keeps a figure that the game counts itself, and not a mark" }
+item = [
+    { id = "altruist-delivery", name = "Bring somebody to the Altruists", state = { field = "feats.figures[0]", at_least = 1 } },
+    { id = "altruist-camp", name = "Win the fight in the Altruist camp", state = { field = "feats.figures[0]", at_least = 1000 } },
+    { id = "stock-profit", name = "Make a profit with stocks over all", state = { field = "feats.figures[1]", at_least = 1 } },
+    { id = "money-spent", name = "Spend $200 million", state = { field = "feats.figures[2]", at_least = 200000000 }, amount = { called = "dollars" } },
+]
+
 # Who died in the ending is never played again, so what is changed on him does nothing.
 [[field_rule]]
 field = "michael.*"

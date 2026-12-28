@@ -33,7 +33,7 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 | GTA San Andreas | money, and everything in the built-in editor | 29 categories, 631 items; the 187 points of the game's own percentage are all listed, and the 33 gold medals of the schools, the triathlon, feats and trophies besides | 1536 × 1536, 590 of the 600 items; the rest have no place of their own |
 | Saints Row 2 | cash, respect, style, clock, weapons and ammunition, abilities, stores, homies, unlocks, and the records of tags, stunts, races, hitman lists, chop shops and cribs | 16 categories, 706 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 630 items; the 76 diversion levels have no place, and 7 items of Gentlemen of the Row have one only while its files are in the game folder |
 | GTA IV | money, displayed money, health, armor and their maximums, the rounds of each weapon the player has, the hour of the day, how much each friend likes the player and thinks of him, vigilante levels | 21 categories, 545 items for the base game; 16 and 219 for The Lost and Damned; 16 and 260 for The Ballad of Gay Tony; the items that count for the game are complete exactly when it says 100%, and helicopter tours, bridges, feats and booty calls are extra | 6144 × 6144; 536, 208 and 254 of those items |
-| GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour; and the records of missions, strangers, medals, collectibles, hobbies and random events | 30 categories, 859 items in the Enhanced save and 852 in the Legacy one, gold medals and extra content included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
+| GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour; and the records of missions, strangers, medals, collectibles, hobbies and random events | 35 categories, 891 items in the Enhanced save and 884 in the Legacy one, gold medals and extra content included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
 | Saints Row: The Third | cash | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
 
 Except for GTA V, the marker counts are items whose place the installed game's files give.
@@ -868,8 +868,8 @@ the game, save, compare.
 - **GTA IV:** the checklist covers everything the base game and both episodes count
   toward 100%, mission by mission. Not told apart: which Exotic Exports are left. The
   game draws their order each time and saves only how many are delivered.
-- **GTA V:** the save does not prove gold in the stunt plane time trials or the seven
-  secret peyote plants, so the checklist leaves them out
+- **GTA V:** the save does not prove the private taxi fares or the seven secret peyote
+  plants, so the checklist leaves them out
   ([format page](../formats/gta-v-save.md#results-medals-and-extra-content)).
 - **Edited saves in the games:** every editable field was checked on copies of real saves
   against what the games' own code reads. No edited save has been loaded in a game yet.

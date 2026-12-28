@@ -11,17 +11,18 @@
 //! encoded again.
 
 use super::characters::{CHARACTERS, VALUE_COUNT};
+use super::feats::{Feats, PARACHUTE_JUMPS, PLANE_TRIALS, STOCK_CAR_RACES};
 use super::homes::Homes;
 use super::items;
 use super::player_place::Whereabouts;
 use super::results::{ResultRecord, Results};
 use super::weapons::{AMMUNITION_ITEMS, Carried, WEAPON_ITEMS};
-use super::{Completion, CompletionList, LABEL_SIZE, Progress, wide_bit};
+use super::{Completion, CompletionList, LABEL_SIZE, Progress, wide_bit, word_bit};
 use crate::HEADER_SIZE;
 use crate::pso::Container;
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-5";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-6";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
@@ -57,6 +58,8 @@ pub(super) const OTHER_ACTIVITIES_AT: usize = 0x2d0c;
 pub(super) const AMMUNITION_AT: usize = 0x2d84;
 /// Which weapons each character carries.
 pub(super) const WEAPONS_AT: usize = 0x2e2c;
+/// One byte a parachute jump, after the counts and the figures of the last part.
+pub(super) const PARACHUTE_JUMPS_AT: usize = 0x2ff8;
 pub(super) const WORD: usize = 4;
 
 pub(super) const STUNT_JUMPS: u32 = 50;
@@ -102,6 +105,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
         write_whereabouts(&mut characters, &progress);
         write_carried(&mut characters, progress.carried.as_ref());
         write_homes(&mut characters, &progress.homes);
+        write_feats(&mut characters, &progress.feats);
         put_u32(&mut numbers, STATUS_READ);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, container.checksum.stored);
@@ -114,6 +118,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
         write_whereabouts(&mut characters, &Progress::unrecorded());
         write_carried(&mut characters, None);
         write_homes(&mut characters, &Homes::default());
+        write_feats(&mut characters, &Feats::default());
         put_u32(&mut numbers, STATUS_UNREADABLE);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, 0);
@@ -255,7 +260,7 @@ fn write_carried(table: &mut Vec<u8>, carried: Option<&Carried>)
     }
 }
 
-/// The last part: how far east and north each character's home is, not a number
+/// How far east and north each character's home is, not a number
 /// when it is not known.
 fn write_homes(table: &mut Vec<u8>, homes: &Homes)
 {
@@ -263,6 +268,23 @@ fn write_homes(table: &mut Vec<u8>, homes: &Homes)
     {
         put_u32(table, coordinate.to_bits());
     }
+}
+
+/// The last part, what the game's own list has no entry for: how many figures,
+/// parachute jumps, stock car races and stunt plane trials follow, then these.
+fn write_feats(table: &mut Vec<u8>, feats: &Feats)
+{
+    let mut parts = Sections::default();
+    parts.numbers(&feats.figures);
+    parts.flags(PARACHUTE_JUMPS, |jump| return word_bit(&[feats.jumps?], jump));
+    parts.values(feats.stock_cars.as_deref(), STOCK_CAR_RACES);
+    parts.values(feats.plane_trials.as_deref(), PLANE_TRIALS);
+    for count in &parts.counts
+    {
+        put_u32(table, *count);
+    }
+    parts.bytes.resize(parts.bytes.len().next_multiple_of(WORD), 0);
+    table.extend_from_slice(&parts.bytes);
 }
 
 fn write_results(sections: &mut Sections, results: &Results)
@@ -396,6 +418,7 @@ impl Progress
             carried: None,
             homes: Homes::default(),
             uncovered: None,
+            feats: Feats::default(),
         };
     }
 

@@ -1,7 +1,7 @@
 //! Marking what the game's own list counts as one entry each: random events,
 //! races, and the activities the game keeps nothing else about.
 
-use super::body_edit::Outcome;
+use super::body_edit::{Outcome, with_bit};
 use super::decoded::Change;
 use super::edits::SaveEdit;
 use super::items::{self, Race};
@@ -89,9 +89,39 @@ impl SaveEdit<'_, '_>
     fn parachute_jumps(&mut self, jumps: u32, done: bool) -> Outcome
     {
         let held = self.body.int(&JUMPS_DONE)?.cast_unsigned();
-        let left = if done { held | jumps } else { held & !jumps };
-        self.body.set_int(&JUMPS_DONE, left.cast_signed())?;
-        return self.body.set_int(&JUMPS_FINISHED, i32::from(left & ALL_JUMPS == ALL_JUMPS));
+        return self.keep_jumps(if done { held | jumps } else { held & !jumps });
+    }
+
+    /// Single jumps. The entry of a kind follows when its last jump is marked, and
+    /// when one of its jumps is taken back.
+    pub(super) fn single_parachute_jumps(&mut self, changes: &[Change]) -> Outcome
+    {
+        let mut held = self.body.int(&JUMPS_DONE)?.cast_unsigned();
+        let mut taken_back = 0;
+        for change in changes
+        {
+            held = with_bit(held, change.number()?, change.is_done()?)?;
+            taken_back = with_bit(taken_back, change.number()?, !change.is_done()?)?;
+        }
+        self.keep_jumps(held)?;
+        for (label, jumps) in JUMP_ENTRIES
+        {
+            if held & jumps == jumps
+            {
+                self.list.mark(&mut self.body, label, true)?;
+            }
+            else if taken_back & jumps != 0
+            {
+                self.list.mark(&mut self.body, label, false)?;
+            }
+        }
+        return Ok(());
+    }
+
+    fn keep_jumps(&mut self, jumps: u32) -> Outcome
+    {
+        self.body.set_int(&JUMPS_DONE, jumps.cast_signed())?;
+        return self.body.set_int(&JUMPS_FINISHED, i32::from(jumps & ALL_JUMPS == ALL_JUMPS));
     }
 
     /// What finishing a race among the first three writes: the place or a won

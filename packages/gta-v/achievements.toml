@@ -77,11 +77,18 @@ id = "ACH13"
 items = ["optional-jobs/ojda*", "optional-jobs/ojdg*"]
 what = "trafficking jobs"
 
+# One of each kind is enough, whoever wins it (achievement_controller.c).
 [[achievement]]
 id = "ACH14"
-items = ["gold-flight-school/*", "gold-shooting-range/*", "first-places/*"]
-what = "gold medals and first places"
-also = "first places in the street and sea races, which the checklist does not have"
+items = [
+    { of = "gold-flight-school/*", needed = 1 },
+    { of = "gold-shooting-range/*", needed = 1 },
+    { of = "first-places/first-off*", needed = 1 },
+    { of = "first-places/first-tri*", needed = 1 },
+    { of = "hobbies/sc_mg_sr*", needed = 1 },
+    { of = ["hobbies/sc_mg_snca", "hobbies/sc_mg_ssc", "hobbies/sc_mg_sca*"], needed = 1 },
+]
+what = "kinds of hobby with a gold medal or a first place"
 
 [[achievement]]
 id = "ACH15"
@@ -114,6 +121,18 @@ items = ["optional-strangers/sc_rc_eps*"]
 what = "missions of the Epsilon program"
 
 [[achievement]]
+id = "ACH23"
+items = ["feats/altruist-delivery"]
+
+[[achievement]]
+id = "ACH24"
+items = ["feats/money-spent"]
+
+[[achievement]]
+id = "ACH25"
+items = ["feats/stock-profit"]
+
+[[achievement]]
 id = "ACH27"
 items = [{ of = "optional-jobs/sc_ojbb*", needed = 1 }]
 what = "bail bond jobs"
@@ -127,20 +146,16 @@ items = ["knife-flights/*", { of = "under-the-bridge/*", needed = 50 }]
 what = "flights"
 
 [[untied]]
-ids = ["ACH21", "ACH22", "ACH23", "ACH26", "ACH28"]
-why = "the checklist has no item for it, and where the save keeps it is not known"
-
-[[untied]]
-ids = ["ACH24", "ACH25"]
-why = "the save keeps what the three have, and where it keeps what they spent or earned is not known"
+ids = ["ACH21", "ACH22", "ACH26", "ACH28"]
+why = "the game gives it the moment it happens and notes nothing in the save"
 
 [[untied]]
 ids = ["ACH50"]
-why = "the save has the uncovered squares of the map, but not how many of them the game asks for"
+why = "the game asks for 97.5 % of the map; the save has the uncovered squares, but not which of them count"
 
 [[untied]]
 ids = ["ACH51"]
-why = "where the save keeps the time in first person is not known"
+why = "the game asks for 15 hours, and the time in first person is not in the save"
 
 [[untied]]
 ids = ["ACHH11", "ACHR2", "ACHR3", "ACHR4", "ACHR5", "ACHR6", "ACHR7", "ACHR8", "ACHR9", "ACHR10"]

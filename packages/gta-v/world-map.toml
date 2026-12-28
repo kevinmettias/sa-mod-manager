@@ -155,6 +155,7 @@ optional-friends = "blips_texturesheet_ng/7_8" # radar_friend
 gold-rampages = "blips_texturesheet_ng/1_11" # radar_rampage
 gold-flight-school = "blips_texturesheet_ng/2_0" # radar_flight_school
 gold-shooting-range = "blips_texturesheet_ng/3_1" # radar_shooting_range
+parachute-jumps = "blips_texturesheet_ng/2_2" # radar_base_jump
 properties = "blips_texturesheet_ng/10_4" # radar_business_for_sale
 
 [icons.people]
@@ -482,3 +483,8 @@ properties = "🏠"
 peyote-plants = "🌿"
 murder-mystery = "🔍"
 sale-signs = "🏢"
+parachute-jumps = "☂"
+stock-car-races = "🏁"
+plane-trials = "✈"
+gold-plane-trials = "🏅"
+feats = "🏆"

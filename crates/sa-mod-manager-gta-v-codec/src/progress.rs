@@ -21,6 +21,7 @@ mod collection_edits;
 mod decoded;
 mod edits;
 mod explored;
+mod feats;
 mod homes;
 mod items;
 mod list_edit;
@@ -38,6 +39,7 @@ pub(crate) use self::edits::writes_for;
 pub(crate) use self::table::append_progress_table;
 
 use self::explored::UncoveredSquares;
+use self::feats::Feats;
 use self::homes::Homes;
 use self::player_place::Whereabouts;
 use self::results::Results;
@@ -109,6 +111,7 @@ pub(crate) struct Progress
     pub(crate) carried: Option<Carried>,
     pub(crate) homes: Homes,
     pub(crate) uncovered: Option<UncoveredSquares>,
+    pub(crate) feats: Feats,
 }
 
 impl Progress
@@ -157,6 +160,7 @@ impl Progress
             carried: script.as_ref().and_then(Carried::read),
             homes: homes::read(container, script.as_ref()),
             uncovered: UncoveredSquares::find(container),
+            feats: script.as_ref().map(|script| return Feats::read(container, script)).unwrap_or_default(),
         };
     }
 

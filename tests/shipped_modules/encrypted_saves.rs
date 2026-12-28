@@ -6,7 +6,7 @@ use sa_mod_manager_gta_v_codec::{HEADER_SIZE, PSIN_MAGIC, TITLE_END, title_check
 
 /// Starts the table the codec adds after the save. `packages/gta-v/save-layout.toml`
 /// names it as well.
-const TABLE_MARKER: &[u8] = b"GTA-V-PROGRESS-5";
+const TABLE_MARKER: &[u8] = b"GTA-V-PROGRESS-6";
 /// The checksum the codec worked out, counted from the end of the marker.
 const COMPUTED_CHECKSUM: usize = 0x0c;
 /// 1 for a save whose file is encrypted.

@@ -592,7 +592,8 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
             ("under-the-bridge", 53), ("optional-jobs", 20), ("optional-friends", 2),
             ("optional-strangers", 38), ("gold-strangers", 41), ("gold-rampages", 5),
             ("gold-flight-school", 12), ("first-places", 9), ("properties", 16),
-            ("peyote-plants", 27), ("murder-mystery", 7), ("sale-signs", 15),
+            ("peyote-plants", 27), ("murder-mystery", 7), ("sale-signs", 15), ("parachute-jumps", 13),
+            ("stock-car-races", 5), ("plane-trials", 5), ("gold-plane-trials", 5), ("feats", 4),
         ]
         {
             assert_eq!(save.count(category, "total"), total, "{category}");

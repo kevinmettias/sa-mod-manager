@@ -8,7 +8,7 @@
 use super::items;
 use super::table::{
     AMMUNITION_AT, CHARACTERS_AT, CHECKSUMS_AT, CLOCK_AT, COUNTERS_END, ENCRYPTED_AT, MEDALS, NUMBERS_AT,
-    OTHER_ACTIVITIES_AT, PLACES, RECORD_SIZE, SIZE_AT, STATUS_READ, TABLE_MARKER, WEAPONS_AT, WORD,
+    OTHER_ACTIVITIES_AT, PARACHUTE_JUMPS_AT, PLACES, RECORD_SIZE, SIZE_AT, STATUS_READ, TABLE_MARKER, WEAPONS_AT, WORD,
 };
 use super::weapons::{AMMUNITION_ITEMS, WEAPON_ITEMS};
 use super::characters::VALUE_COUNT;
@@ -49,6 +49,7 @@ pub(crate) enum Section
     MurderMystery,
     SaleSigns,
     Hobbies,
+    ParachuteJumps,
     RandomEvents,
     Miscellaneous,
     Friends,
@@ -88,7 +89,7 @@ pub(crate) struct Change
 
 impl Section
 {
-    pub(crate) const ALL: [Self; 26] = [
+    pub(crate) const ALL: [Self; 27] = [
         Self::LetterScraps,
         Self::SpaceshipParts,
         Self::EpsilonTracts,
@@ -103,6 +104,7 @@ impl Section
         Self::MurderMystery,
         Self::SaleSigns,
         Self::Hobbies,
+        Self::ParachuteJumps,
         Self::RandomEvents,
         Self::Miscellaneous,
         Self::Friends,
@@ -122,6 +124,7 @@ impl Section
         return match self
         {
             Self::Hobbies => completions(0x778, items::HOBBIES.len()),
+            Self::ParachuteJumps => flags(PARACHUTE_JUMPS_AT, 13),
             Self::RandomEvents => completions(0xd48, items::RANDOM_EVENTS.len()),
             Self::Miscellaneous => completions(0x12e8, items::MISCELLANEOUS.len()),
             Self::Friends => completions(0x1408, items::FRIENDS.len()),
@@ -153,10 +156,19 @@ impl Section
     /// Whether the game keeps values of this section in step with another one,
     /// so that they move although the caller did not touch them: entries that
     /// follow a collection, the result of a rampage, the place in a race, the
-    /// ammunition that comes or goes with a weapon.
+    /// ammunition that comes or goes with a weapon, and the parachute jumps, which
+    /// can be changed one by one or as an entry of the hobbies.
     fn follows_others(self) -> bool
     {
-        return matches!(self, Self::Miscellaneous | Self::StrangerResults | Self::Places | Self::Ammunition);
+        return matches!(
+            self,
+            Self::Hobbies
+                | Self::ParachuteJumps
+                | Self::Miscellaneous
+                | Self::StrangerResults
+                | Self::Places
+                | Self::Ammunition
+        );
     }
 }
 

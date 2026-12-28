@@ -156,7 +156,7 @@ items = [
     "optional-strangers/sc_rc_mrs*", "optional-strangers/sc_rc_hun*",
     "gold-strangers/gold-rc_barry_2", "gold-strangers/gold-rc_fanatic_2", "gold-strangers/gold-rc_hunting_*",
     "gold-strangers/gold-rc_josh_*", "gold-strangers/gold-rc_minute_*", "gold-strangers/gold-rc_nigel_*",
-    "optional-jobs/*", "gold-rampages/*", "random-events/re28", "random-events/re20", "random-events/re31b",
+    "optional-jobs/*", "gold-rampages/*", "feats/altruist-*", "random-events/re28", "random-events/re20", "random-events/re31b",
     "hobbies/sc_mg_tenn", "optional-friends/sc_fr_ten",
     "properties/property-arms-trafficking", "properties/property-bar-strip-club", "skills/trevor-*",
 ]
@@ -1909,8 +1909,70 @@ needs = ["A motorcycle", "$1,500 to enter"]
 # Some of the thirteen jumps open only with the next missions of Dom.
 
 [[available]]
-items = ["hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
+items = ["hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd", "parachute-jumps/*"]
 after = ["strangers/sc_rc_ext1"]
+
+# The plane stands there from the first mission on. A trial opens when the one before it
+# was flown within the time for bronze.
+
+[[available]]
+items = ["plane-trials/trial-bridge-binge", "gold-plane-trials/gold-trial-bridge-binge"]
+after = ["missions/m_arm1"]
+place = "The stunt plane at the airfield of Sandy Shores"
+note = "It began as an extra of the special editions."
+
+[[available]]
+items = ["plane-trials/trial-vinewood-flyby", "gold-plane-trials/gold-trial-vinewood-flyby"]
+after = ["plane-trials/trial-bridge-binge"]
+place = "The stunt plane at the airfield of Sandy Shores"
+
+[[available]]
+items = ["plane-trials/trial-engineered-bridgework", "gold-plane-trials/gold-trial-engineered-bridgework"]
+after = ["plane-trials/trial-vinewood-flyby"]
+place = "The stunt plane at the airfield of Sandy Shores"
+
+[[available]]
+items = ["plane-trials/trial-airport-flyby", "gold-plane-trials/gold-trial-airport-flyby"]
+after = ["plane-trials/trial-engineered-bridgework"]
+place = "The stunt plane at the airfield of Sandy Shores"
+
+[[available]]
+items = ["plane-trials/trial-altitude", "gold-plane-trials/gold-trial-altitude"]
+after = ["plane-trials/trial-airport-flyby"]
+place = "The stunt plane at the airfield of Sandy Shores"
+
+# Five laps against seven cars and the man who bets his own; only the first place counts.
+
+[[available]]
+items = ["stock-car-races/stock-car-stallion"]
+after = ["missions/m_trv1"]
+place = "Near the Yellow Jack Inn, Grand Senora Desert"
+reward = "The car of the race"
+note = "It began as an extra for players of the older consoles."
+
+[[available]]
+items = ["stock-car-races/stock-car-gauntlet"]
+after = ["stock-car-races/stock-car-stallion"]
+place = "Near the Yellow Jack Inn, Grand Senora Desert"
+reward = "The car of the race"
+
+[[available]]
+items = ["stock-car-races/stock-car-dominator"]
+after = ["stock-car-races/stock-car-gauntlet"]
+place = "Near the Yellow Jack Inn, Grand Senora Desert"
+reward = "The car of the race"
+
+[[available]]
+items = ["stock-car-races/stock-car-buffalo"]
+after = ["stock-car-races/stock-car-dominator"]
+place = "Near the Yellow Jack Inn, Grand Senora Desert"
+reward = "The car of the race"
+
+[[available]]
+items = ["stock-car-races/stock-car-marshall"]
+after = ["stock-car-races/stock-car-buffalo"]
+place = "Near the Yellow Jack Inn, Grand Senora Desert"
+reward = "The Marshall, a monster truck"
 
 # -------------------------------------
 # Friends, shops and other things to do
@@ -2388,6 +2450,36 @@ after = ["murder-mystery/murder-mystery-letter"]
 until = ["event/michael-gone"]
 needs = ["Explosives for the boarded door"]
 reward = "Two filters that make the game look like an old film"
+
+# -----
+# Feats
+# -----
+
+# Only Trevor is let in by the Altruists.
+
+[[available]]
+items = ["feats/altruist-delivery"]
+after = ["missions/m_trv1"]
+until = ["event/trevor-gone"]
+place = "The Altruist camp, Mount Chiliad"
+note = "As Trevor, take somebody there who asks for a lift, such as a drunk driver or a hitchhiker."
+
+[[available]]
+items = ["feats/altruist-camp"]
+after = ["feats/altruist-delivery"]
+until = ["event/trevor-gone"]
+place = "The Altruist camp, Mount Chiliad"
+reward = "Four cases with $25,000 each"
+note = "The fourth person brought there starts the fight."
+
+[[available]]
+items = ["feats/stock-profit"]
+after = ["missions/m_arm1"]
+note = "It counts what was made with all sales so far, so a loss has to be made up first."
+
+[[available]]
+items = ["feats/money-spent"]
+note = "What the three spend together, on anything. The golf club alone costs $150 million."
 
 # -------------
 # Random events
