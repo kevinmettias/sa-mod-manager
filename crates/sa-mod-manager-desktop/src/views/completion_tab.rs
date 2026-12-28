@@ -17,6 +17,8 @@ use self::list_head::{HeadOf, ListHead};
 use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
+use self::number_board::NumberBoard;
+use self::numbered::on_the_board;
 use self::route_card::PlannedWay;
 pub(crate) use self::route_wish::open_route_menu;
 use self::route_wish::RouteWish;
@@ -55,6 +57,8 @@ mod list_head;
 mod list_map;
 mod listing;
 mod next_card;
+mod number_board;
+mod numbered;
 mod opened_list;
 mod region_table;
 mod route_card;
@@ -204,6 +208,15 @@ fn places_listed(groups: &[ItemGroup]) -> Vec<MarkerKey>
     return items.filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
 }
 
+/// How the items of an open list stand.
+enum Shown<'c>
+{
+    /// By their numbers, on a board.
+    Numbers(NumberBoard, Vec<ItemCell<'c>>),
+    /// By their names, under headings that say when they can be done.
+    Names(Vec<(Section, Vec<ListRow<'c>>)>),
+}
+
 /// What was asked for, as far as it decides how the groups are shown.
 #[derive(Clone, Copy)]
 struct Asked
@@ -258,6 +271,8 @@ enum ChecklistAction
     TurnRegion(String),
     /// Whether the lists begin with what lies nearest.
     NearestFirst(bool),
+    /// Whether what only has a number stands on a board, or below each other by name.
+    ByNumber(bool),
     ShowOnMap { category: String, item: String },
     /// Open the save editor on the item's record.
     Edit { category: String, item: String },
@@ -659,6 +674,7 @@ impl ManagerWindow
                 self.completion.search.clear();
             }
             Some(ChecklistAction::NearestFirst(is_first)) => self.completion.nearest_first = is_first,
+            Some(ChecklistAction::ByNumber(is_board)) => self.completion.numbers_listed = !is_board,
             Some(ChecklistAction::ListEveryHit) => self.completion.filter = ChecklistFilter::All,
             Some(ChecklistAction::ListRegion(WantedList { region, category })) =>
             {
@@ -921,6 +937,9 @@ impl ManagerWindow
             .map(|item| return (item, self.marking(checklist, &item.category_id, &item.id, item.state)))
             .collect();
         let has_card = matches!(head, ListHead::BelowItsCard);
+        let board = NumberBoard::of(group, self.completion.nearest_first);
+        let has_numbers = board.is_some().then_some(!self.completion.numbers_listed);
+        let board = board.filter(|_| return !self.completion.numbers_listed);
         let frame = match &head
         {
             // It has the edge of its card, which is lit up while it is open.
@@ -930,13 +949,13 @@ impl ManagerWindow
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-            let line = HeadOf { checklist, group, listed: &drawn, is_nearest_first: self.completion.nearest_first };
+            let line = HeadOf { checklist, group, listed: &drawn, is_nearest_first: self.completion.nearest_first, has_numbers };
             action = line.show(ui, head);
             if let Some(note) = &group.note
             {
                 ui.weak(format!("{note}."));
             }
-            if group.items.is_empty()
+            if group.items.is_empty() && board.is_none()
             {
                 if group.note.is_none()
                 {
@@ -947,20 +966,43 @@ impl ManagerWindow
             ui.add_space(4.0);
             let places: Vec<MarkerKey> = drawn.iter().map(|(item, _)| return *item).filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
             let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
-            // What a search finds is shown one by one.
-            let is_bunched = group.is_by_distance() && self.completion.search.trim().is_empty();
-            let sections = self.sections_with_cells(checklist, group, &drawn, tells_distance).into_iter().map(|(section, cells)| {
-                let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
-                return (section, rows);
-            });
-            let sections: Vec<(Section, Vec<ListRow<'_>>)> = sections.collect();
-            let names = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.width_of_name(ui)).fold(0.0, f32::max);
+            let shown = match board
+            {
+                Some(board) =>
+                {
+                    let mut all: Vec<(&ListedItem, Marking<'_>)> = Vec::with_capacity(group.total);
+                    for item in on_the_board(group)
+                    {
+                        all.push((item, self.marking(checklist, &item.category_id, &item.id, item.state)));
+                    }
+                    Shown::Numbers(board, self.cells_of(checklist, group, &all, tells_distance))
+                }
+                None =>
+                {
+                    // What a search finds is shown one by one.
+                    let is_bunched = group.is_by_distance() && self.completion.search.trim().is_empty();
+                    let sections = self.sections_with_cells(checklist, group, &drawn, tells_distance).into_iter().map(|(section, cells)| {
+                        let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
+                        return (section, rows);
+                    });
+                    Shown::Names(sections.collect())
+                }
+            };
+            let names = match &shown
+            {
+                Shown::Numbers(board, cells) => board.least_width(ui, cells),
+                Shown::Names(sections) => sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.width_of_name(ui)).fold(0.0, f32::max),
+            };
             let plate = ui.available_rect_before_wrap();
             let map_width = maps.as_ref().and_then(|maps| return maps.width_beside((plate.width(), names), &places));
             let width = map_width.map_or(plate.width(), |map| return plate.width() - map - GAP);
             let list = ui.allocate_ui(vec2(width, 0.0), |ui| {
                 ui.set_width(width);
-                return item_columns(ui, sections);
+                return match shown
+                {
+                    Shown::Numbers(board, cells) => board.show(ui, &cells),
+                    Shown::Names(sections) => item_columns(ui, sections),
+                };
             });
             let (asked, in_sight) = list.inner;
             action = asked.or(action.take());
@@ -991,36 +1033,43 @@ impl ManagerWindow
     {
         // Of all items, so that a heading counts also those that are not drawn.
         let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
+        let mut cells: Vec<Option<ItemCell<'c>>> = self.cells_of(checklist, group, drawn, tells_distance).into_iter().map(Some).collect();
+        let with_cells = sections.into_iter().map(|section| {
+            let its_own = section.items.iter().filter_map(|index| return cells.get_mut(*index)?.take());
+            let its_own = its_own.map(|cell| return ItemCell { is_reason_told: section.is_reason_told, ..cell }).collect();
+            return (section, its_own);
+        });
+        return with_cells.collect();
+    }
+
+    /// Each of these items as it is shown.
+    fn cells_of<'c>(&self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<ItemCell<'c>>
+    {
         let lit = self.completion.lit_place.as_ref();
         let has_boxes = drawn.iter().any(|(_, marking)| return !matches!(marking, Marking::Refused(_)));
         // Missions are told apart by who gives them; a hundred pigeons all look the same.
         let look_alike = group.category.as_ref().is_some_and(|category| return !checklist.has_icons_by_item(*category));
-        let with_cells = sections.into_iter().map(|section| {
-            let items = section.items.iter().filter_map(|index| return drawn.get(*index));
-            let cells = items.map(|(item, marking)| {
-                // What has no place keeps the column free, so that the names stand below each other.
-                let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
-                let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
-                return ItemCell {
-                    item: *item,
-                    width: 0.0,
-                    is_mapped: checklist.mapped.contains(&item.category_id),
-                    look: category.filter(|_| return !look_alike).map(|index| {
-                        return look_of(checklist, index, &item.category_id).with_icon(checklist.icon_of_item(&item.category_id, &item.id));
-                    }),
-                    is_mixed: group.category.is_none(),
-                    marking: *marking,
-                    has_boxes,
-                    is_reason_told: section.is_reason_told,
-                    distance: tells_distance.then(|| return distance.unwrap_or_default()),
-                    is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
-                    below: None,
-                };
-            });
-            let cells = cells.collect();
-            return (section, cells);
+        let cells = drawn.iter().map(|(item, marking)| {
+            // What has no place keeps the column free, so that the names stand below each other.
+            let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
+            let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
+            return ItemCell {
+                item: *item,
+                width: 0.0,
+                is_mapped: checklist.mapped.contains(&item.category_id),
+                look: category.filter(|_| return !look_alike).map(|index| {
+                    return look_of(checklist, index, &item.category_id).with_icon(checklist.icon_of_item(&item.category_id, &item.id));
+                }),
+                is_mixed: group.category.is_none(),
+                marking: *marking,
+                has_boxes,
+                is_reason_told: false,
+                distance: tells_distance.then(|| return distance.unwrap_or_default()),
+                is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
+                below: None,
+            };
         });
-        return with_cells.collect();
+        return cells.collect();
     }
 
     fn marking<'a>(&self, checklist: &'a Checklist, category: &str, item: &str, state: MarkerState) -> Marking<'a>
@@ -1435,6 +1484,7 @@ mod tests
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
                 items,
+                beside: None,
                 drawn: usize::MAX,
                 note: None,
             };

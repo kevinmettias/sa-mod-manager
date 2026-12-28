@@ -139,7 +139,12 @@ checklist instead. Without a word typed, the search offers what you opened with 
   saved and says how far that is, or sorts them by name. A click on a card opens its items below it: first what you can
   do now, then what waits, under the
   mission it waits for. "Nearest first" in the head of an open list begins every list with what lies nearest to where you
-  are in the running game, or to where you saved, and says how far it is. A list of several categories, as by district or by distance, marks each item with the sign of its
+  are in the running game, or to where you saved, and says how far it is. What only has a
+  number, as the pigeons, the tags or the levels of an activity, opens as a board: a small numbered tile for each, blue
+  when you can do it now, hollow when it opens later and green when it is done, under its district and its city with how
+  much of that is done, or behind the name of its series. A click on a number ticks it off where that can be marked, and
+  shows it on the map where it cannot; it stays where it is. "By number" in the head of the list turns the board into a
+  list of names. A list of several categories, as by district or by distance, marks each item with the sign of its
   own; "Show on the map" opens the map on the category, the district or the person that is listed. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; what needs more money or
   training than you have comes after that, and what the game's own 100% does not need stands last, both under

@@ -90,6 +90,9 @@ pub(crate) struct GameView
     /// The lists of the checklist begin with what lies nearest.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     listed_nearest_first: bool,
+    /// Numbered things stand in a list, and not on a board.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    numbers_listed: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     grouped: String,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -275,6 +278,7 @@ impl ManagerWindow
             counted_only: self.completion.counted_only,
             card_order: self.completion.order.id().to_string(),
             listed_nearest_first: self.completion.nearest_first,
+            numbers_listed: self.completion.numbers_listed,
             grouped: grouping_name(self.completion.grouping).to_string(),
             opened: self.completion.expanded.clone(),
             folded: self.completion.folded.clone(),
@@ -315,6 +319,7 @@ impl ManagerWindow
         self.completion.counted_only = view.counted_only;
         self.completion.order = CardOrder::from_id(&view.card_order);
         self.completion.nearest_first = view.listed_nearest_first;
+        self.completion.numbers_listed = view.numbers_listed;
         self.completion.grouping = grouping_named(&view.grouped);
         self.completion.expanded = view.opened;
         self.completion.folded = view.folded;

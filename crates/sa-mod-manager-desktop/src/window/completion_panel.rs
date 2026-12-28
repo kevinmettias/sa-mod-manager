@@ -364,6 +364,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) order: CardOrder,
     /// The lists begin with what lies nearest to where the player is.
     pub(crate) nearest_first: bool,
+    /// What only has a number stands below each other by name, and not on a board.
+    pub(crate) numbers_listed: bool,
     /// The categories the player goes for. They stand before the others.
     pub(crate) goals: BTreeSet<String>,
     /// List only what lies in this city or county.

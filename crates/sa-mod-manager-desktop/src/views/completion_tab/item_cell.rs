@@ -174,50 +174,67 @@ impl ItemCell<'_>
     /// What stands in front of the name: a box to click, or what the save says.
     fn sign(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
     {
+        if let Marking::Refused(reason) = self.marking
+        {
+            if self.has_sign()
+            {
+                state_sign(ui, self.item.state).on_hover_text(format!("It cannot be marked in the save: {reason}."));
+            }
+            return None;
+        }
+        let shown = checklist_box(ui, self.shown_state(), true, self.is_asked()).on_hover_text(self.click_in_words().unwrap_or_default());
+        return shown.clicked().then(|| return self.clicked()).flatten();
+    }
+
+    /// Whether a click can mark it: in the save, or as the user's own.
+    pub(super) fn can_be_ticked(&self) -> bool
+    {
+        return !matches!(self.marking, Marking::Refused(_));
+    }
+
+    /// Whether the save is to be changed for it.
+    pub(super) fn is_asked(&self) -> bool
+    {
+        return matches!(self.marking, Marking::InSave { wanted: Some(_) });
+    }
+
+    /// Its state as it will be once what is asked for is in the save.
+    pub(super) fn shown_state(&self) -> MarkerState
+    {
         return match self.marking
         {
-            Marking::InSave { wanted } => self.box_in_save(ui, wanted),
-            Marking::ByHand(marked) => self.box_of_own(ui, marked),
-            Marking::Refused(reason) =>
-            {
-                if self.has_sign()
-                {
-                    state_sign(ui, self.item.state).on_hover_text(format!("It cannot be marked in the save: {reason}."));
-                }
-                None
-            }
+            Marking::InSave { wanted: Some(true) } => MarkerState::Done,
+            Marking::InSave { wanted: Some(false) } => MarkerState::Missing,
+            _ => self.item.state,
         };
     }
 
-    /// The box of what the save does not record.
-    fn box_of_own(&self, ui: &mut egui::Ui, marked: Option<bool>) -> Option<ChecklistAction>
+    /// What a click on its box asks for: the other state, or the user's own mark where the
+    /// save does not record it. Without a box a click shows where it is.
+    pub(super) fn clicked(&self) -> Option<ChecklistAction>
     {
-        let shown = checklist_box(ui, self.item.state, true, false).on_hover_text(match marked
+        return match self.marking
         {
-            None => "The save does not say whether this is done. Click to mark it done yourself.",
-            Some(true) => "You marked it done yourself. Click to mark it not done.",
-            Some(false) => "You marked it not done yourself. Click to take your mark away.",
-        });
-        return shown.clicked().then(|| return self.mark_own(after_a_click(marked)));
+            Marking::InSave { .. } => Some(self.want(self.shown_state() != MarkerState::Done)),
+            Marking::ByHand(marked) => Some(self.mark_own(after_a_click(marked))),
+            Marking::Refused(_) => self.is_mapped.then(|| return self.show_on_map()),
+        };
     }
 
-    /// The box of what the save records. Clicking it asks for the other state.
-    fn box_in_save(&self, ui: &mut egui::Ui, wanted: Option<bool>) -> Option<ChecklistAction>
+    /// The same in words; nothing where a click does nothing.
+    pub(super) fn click_in_words(&self) -> Option<&'static str>
     {
-        let state = match wanted
+        return match self.marking
         {
-            Some(true) => MarkerState::Done,
-            Some(false) => MarkerState::Missing,
-            None => self.item.state,
+            Marking::InSave { wanted: Some(true) } => Some("To be marked done in the save. Click to take it back."),
+            Marking::InSave { wanted: Some(false) } => Some("To be marked not done in the save. Click to take it back."),
+            Marking::InSave { wanted: None } if self.item.state == MarkerState::Done => Some("Click to mark it not done in the save"),
+            Marking::InSave { wanted: None } => Some("Click to mark it done in the save"),
+            Marking::ByHand(None) => Some("The save does not say whether this is done. Click to mark it done yourself."),
+            Marking::ByHand(Some(true)) => Some("You marked it done yourself. Click to mark it not done."),
+            Marking::ByHand(Some(false)) => Some("You marked it not done yourself. Click to take your mark away."),
+            Marking::Refused(_) => self.is_mapped.then_some("Click to see where it is"),
         };
-        let shown = checklist_box(ui, state, true, wanted.is_some()).on_hover_text(match wanted
-        {
-            Some(true) => "To be marked done in the save. Click to take it back.",
-            Some(false) => "To be marked not done in the save. Click to take it back.",
-            None if state == MarkerState::Done => "Click to mark it not done in the save",
-            None => "Click to mark it done in the save",
-        });
-        return shown.clicked().then(|| return self.want(state != MarkerState::Done));
     }
 
     /// What the item takes when nothing of its line is left out.
@@ -299,7 +316,7 @@ impl ItemCell<'_>
         return pieces;
     }
 
-    fn menu(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
+    pub(super) fn menu(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
     {
         let mut action = None;
         if self.is_mapped && ui.button("Show on the map").clicked()

@@ -20,9 +20,9 @@ const NEAREST: &str = "nearest";
 const LEAST_WORTH: f64 = 0.005;
 
 /// The group of items whose place the game's files do not give.
-const NO_PLACE: &str = "Without a place on the map";
+pub(super) const NO_PLACE: &str = "Without a place on the map";
 /// The group of items that lie in no district.
-const NO_AREA: &str = "Outside every district";
+pub(super) const NO_AREA: &str = "Outside every district";
 /// The group of items that the package ties to no part of the story.
 const NO_PART: &str = "In no part of the story";
 /// The group of items that nobody in particular gives.
@@ -140,6 +140,9 @@ pub(super) struct ItemGroup
     /// The same of what is listed, which a filter or a search picks from the group.
     pub(super) listed_kinds: Vec<Kind>,
     pub(super) items: Vec<ListedItem>,
+    /// What the filter leaves out of a category, where that and the items are all of it. A
+    /// board of numbers shows it too, so that nothing moves when one of them is done.
+    pub(super) beside: Option<Vec<ListedItem>>,
     /// How many of the items are drawn. A file gets all of them.
     pub(super) drawn: usize,
     /// What the list leaves out, in words.
@@ -660,6 +663,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
                 items: Vec::new(),
+                beside: None,
                 drawn: usize::MAX,
                 note: None,
             };
@@ -680,12 +684,21 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
         .collect();
     for group in &mut groups
     {
-        let of_group = seen.iter().filter(|item| return group.category == Some(item.category_index));
-        let listed: Vec<&Seen<'_>> = of_group.filter(|item| return request.lets_through(item) && request.finds(item)).collect();
+        let of_group: Vec<&Seen<'_>> = seen.iter().filter(|item| return group.category == Some(item.category_index)).collect();
+        let listed: Vec<&Seen<'_>> = of_group.iter().copied().filter(|item| return request.lets_through(item) && request.finds(item)).collect();
         group.listed_kinds = kinds_left(&listed);
         group.items = listed.into_iter().map(listed_with_its_area).collect();
+        group.beside = left_out(request, &of_group);
     }
     return groups;
+}
+
+/// What the filter leaves out of these, when somebody asks for what is left to do or for
+/// everything. The other filters and a search pick something, and the rest is no part of it.
+fn left_out(request: &ListingRequest<'_>, items: &[&Seen<'_>]) -> Option<Vec<ListedItem>>
+{
+    let is_whole = request.search.is_empty() && matches!(request.filter, ChecklistFilter::ToDo | ChecklistFilter::All);
+    return is_whole.then(|| return items.iter().filter(|item| return !request.lets_through(item)).map(|item| return listed_with_its_area(item)).collect());
 }
 
 fn listed_with_its_area(item: &Seen<'_>) -> ListedItem
@@ -835,6 +848,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         kinds: kinds_left(items),
         listed_kinds: kinds_left(&listed),
         items: listed.iter().map(|item| return without_the_heading(listed_with_its_area(item), request.grouping)).collect(),
+        beside: None,
         drawn: usize::MAX,
         note: None,
         name,
@@ -940,6 +954,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         kinds: Vec::new(),
         listed_kinds: Vec::new(),
         items,
+        beside: None,
         drawn: NEAREST_DRAWN,
         note: None,
     }];
@@ -1109,6 +1124,7 @@ mod tests
                 region: None,
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
+                beside: None,
                 drawn: items.len(),
                 items,
                 note: None,
@@ -1184,6 +1200,21 @@ mod tests
         let regions = by_place(&request(ChecklistGrouping::Region, ""), &items, "region", |place| return region_name(place.region.as_deref()));
         let names: Vec<(&str, usize, usize)> = regions.iter().map(|group| return (group.name.as_str(), group.done, group.total)).collect();
         assert_eq!(names, [("Harbour", 1, 2), (ELSEWHERE, 0, 1), (NO_PLACE, 0, 1)]);
+    }
+
+    #[test]
+    fn what_is_done_is_known_beside_what_is_left()
+    {
+        let items = [seen("Tag 1", MarkerState::Missing, None), seen("Tag 2", MarkerState::Done, None)];
+        let items: Vec<&Seen<'_>> = items.iter().collect();
+        let names = |filter: ChecklistFilter, search: &str| {
+            let request = ListingRequest { filter, ..request(ChecklistGrouping::Category, search) };
+            return left_out(&request, &items).map(|items| return items.into_iter().map(|item| return item.name).collect::<Vec<_>>());
+        };
+        assert_eq!(names(ChecklistFilter::ToDo, ""), Some(vec!["Tag 2".to_string()]));
+        assert_eq!(names(ChecklistFilter::All, ""), Some(Vec::new()), "nothing is left out");
+        assert_eq!(names(ChecklistFilter::ToDo, "tag"), None, "a search picks some of them");
+        assert_eq!(names(ChecklistFilter::Now, ""), None);
     }
 
     #[test]

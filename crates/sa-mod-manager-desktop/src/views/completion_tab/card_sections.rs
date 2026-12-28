@@ -321,6 +321,7 @@ pub(super) mod tests
             kinds: Vec::new(),
             listed_kinds: Vec::new(),
             items: Vec::new(),
+            beside: None,
             drawn: usize::MAX,
             note: None,
         };

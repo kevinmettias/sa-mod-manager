@@ -16,6 +16,8 @@ use super::super::compact_text::as_sentence;
 /// each button that marks everything. With less only the first has words.
 const MAP_BUTTON_ROOM: f32 = 330.0;
 const MARK_BUTTON_ROOM: f32 = 160.0;
+/// With less than this the button to the map has none either.
+const FIRST_WORDS_ROOM: f32 = 285.0;
 
 /// How the list of a group stands on the page.
 pub(super) enum ListHead<'t>
@@ -35,6 +37,8 @@ pub(super) struct HeadOf<'a>
     pub(super) listed: &'a [(&'a ListedItem, Marking<'a>)],
     /// Every list begins with what lies nearest.
     pub(super) is_nearest_first: bool,
+    /// Whether they stand on a board; none for a list whose items have names.
+    pub(super) has_numbers: Option<bool>,
 }
 
 impl HeadOf<'_>
@@ -75,6 +79,14 @@ impl HeadOf<'_>
                     action = Some(ChecklistAction::NearestFirst(!self.is_nearest_first));
                 }
             }
+            if let Some(is_board) = self.has_numbers
+            {
+                let chip = Chip::new("By number", is_board).icon(Icon::Library).show(ui);
+                if chip.on_hover_text("A board with a tile for each number, or else a line for each of them").clicked()
+                {
+                    action = Some(ChecklistAction::ByNumber(!is_board));
+                }
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if matches!(head, ListHead::BelowItsCard) && icon_button(ui, Icon::Close, "Close this list").clicked()
                 {
@@ -99,11 +111,14 @@ impl HeadOf<'_>
             .collect::<Vec<_>>();
         // cast: allow two at the most
         let is_wide = ui.available_width() >= MAP_BUTTON_ROOM + MARK_BUTTON_ROOM * offers.len() as f32;
+        let has_words = ui.available_width() >= FIRST_WORDS_ROOM;
+        let to_the_map = |ui: &mut egui::Ui| {
+            return if has_words { labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain) } else { icon_button(ui, Icon::Map, "Show on the map") };
+        };
         let mapped = group.category.and_then(|category| return checklist.report.categories.get(category));
         if let Some(category) = mapped.filter(|category| return checklist.mapped.contains(&category.id) && !group.items.is_empty())
         {
-            let button = labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain);
-            if button.on_hover_text("Open the map with only this category").clicked()
+            if to_the_map(ui).on_hover_text("Open the map with only this category").clicked()
             {
                 action = Some(ChecklistAction::ShowCategoriesOnMap(vec![category.id.clone()]));
             }
@@ -116,7 +131,7 @@ impl HeadOf<'_>
                 MapPart::District(_) => "Open the map at this district",
                 MapPart::Person(_) => "Open the map with only what this person gives",
             };
-            if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text(hint).clicked()
+            if to_the_map(ui).on_hover_text(hint).clicked()
             {
                 action = Some(ChecklistAction::ShowPartOnMap(part));
             }
