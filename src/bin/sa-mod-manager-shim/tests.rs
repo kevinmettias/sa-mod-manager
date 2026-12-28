@@ -104,6 +104,23 @@ fn the_prompt_asks_the_manager_for_its_launch_window()
 }
 
 #[test]
+fn a_start_is_noted_by_a_look_of_the_manager()
+{
+    let configuration = scripted_manager("noted", "@(echo %*)>>\"%~dp0calls.txt\"\r\n@exit /b 0\r\n");
+    let mut look = note_start(&configuration).expect("the manager started");
+    look.wait().expect("the look ended");
+    let calls = manager_calls(&configuration);
+    let [call] = calls.as_slice() else {
+        panic!("expected one manager call, got {calls:?}");
+    };
+    assert!(call.starts_with("steam history --game "), "{call}");
+    std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+
+    let nowhere = Configuration { manager: configuration.game_root.join("missing.exe"), ..configuration };
+    assert!(note_start(&nowhere).is_none(), "a manager that is gone stops nothing");
+}
+
+#[test]
 fn a_launch_error_leaves_out_the_command_line_help_hint()
 {
     let text = launch_error_text("usage error: busy\nrun `sa-mod-manager help` for usage\n");

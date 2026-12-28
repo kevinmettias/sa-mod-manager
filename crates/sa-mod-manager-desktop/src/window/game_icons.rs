@@ -8,14 +8,61 @@ mod redrawn;
 mod sheet;
 
 use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
+use super::{BTreeMap, Path, PathBuf};
+use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::world_map::MapImage;
+use crate::capabilities::world_map::icons::{IconsSpec, read_icons};
+use crate::prelude::log_warn;
 use fitted::{CELL, INNER};
 use sheet::{CELL_SIDES, IconPlace, IconSheet};
-use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
-use std::sync::{Arc, Weak};
 
 type NamedIcons = BTreeMap<String, MapImage>;
+type ReadIcons = fn(&IconSource) -> Result<NamedIcons, String>;
+
+/// Which icons a package names for its game, and where they are read from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct IconSource
+{
+    package_id: String,
+    /// The game folder as its mods leave it.
+    files_root: PathBuf,
+    spec: IconsSpec,
+}
+
+impl IconSource
+{
+    /// Nothing when the package names no icons.
+    pub(super) fn of(package_id: &str, files_root: &Path, spec: Option<&IconsSpec>) -> Option<Arc<Self>>
+    {
+        let spec = spec?.clone();
+        return Some(Arc::new(Self { package_id: package_id.to_string(), files_root: files_root.to_path_buf(), spec }));
+    }
+
+    pub(crate) fn of_category(&self, id: &str) -> Option<&str>
+    {
+        return self.spec.categories.get(id).map(String::as_str);
+    }
+
+    /// The icon of somebody who gives missions.
+    pub(crate) fn of_person(&self, name: &str) -> Option<&str>
+    {
+        return self.spec.people.get(name).map(String::as_str);
+    }
+
+    /// The icon of one item: its own, that of the one who gives it, or that of its category.
+    pub(crate) fn of_item(&self, category: &str, item: &str, person: Option<&str>) -> Option<&str>
+    {
+        return self.spec.icons_for(category, item, person).first().copied();
+    }
+
+    fn read(&self) -> Result<NamedIcons, String>
+    {
+        let packages = platform_packages().ok_or("the package folders cannot be read")?;
+        return read_icons(&self.spec, &packages.codecs_of(&self.package_id), &self.files_root).map_err(|err| return err.to_string());
+    }
+}
 
 /// The icons that can be painted, kept in the window's own store.
 #[derive(Clone)]
@@ -35,25 +82,55 @@ fn store() -> egui::Id
 #[derive(Default)]
 pub(crate) struct GameIcons
 {
-    icons: Weak<NamedIcons>,
+    game_root: PathBuf,
+    source: Option<Arc<IconSource>>,
     arriving: Option<Receiver<IconSheet>>,
 }
 
 impl GameIcons
 {
-    /// Show the icons of this game from now on, or none when there are none. They
-    /// are redrawn beside the window; until they are there the symbols stand in.
-    pub(crate) fn begin(&mut self, context: &egui::Context, icons: &Arc<NamedIcons>)
+    /// Show the icons of the game in this folder from now on. Another game loses the
+    /// ones before it at once: two games may give one name to different icons. While
+    /// a save is being read `source` is not known, and what is there stays.
+    pub(crate) fn follow(&mut self, context: &egui::Context, game_root: &Path, source: Option<&Arc<IconSource>>)
     {
-        if self.icons.as_ptr() != Arc::as_ptr(icons)
+        self.follow_with(IconSource::read, context, game_root, source);
+    }
+
+    fn follow_with(&mut self, read: ReadIcons, context: &egui::Context, game_root: &Path, source: Option<&Arc<IconSource>>)
+    {
+        if self.game_root != game_root
+        {
+            self.put_away(context);
+            self.game_root = game_root.to_path_buf();
+        }
+        if let Some(source) = source.filter(|source| return self.source.as_ref() != Some(*source))
+        {
+            self.source = Some(Arc::clone(source));
+            let source = Arc::clone(source);
+            self.arriving = Some(redrawn_beside(context, move || return read(&source)));
+        }
+        self.take_arrived(context);
+    }
+
+    /// Show the symbols of the manager again.
+    pub(crate) fn put_away(&mut self, context: &egui::Context)
+    {
+        if self.source.is_some()
         {
             context.data_mut(|data| data.remove::<ReadyIcons>(store()));
-            *self = Self { icons: Arc::downgrade(icons), arriving: None };
-            if !icons.is_empty()
-            {
-                self.arriving = Some(redrawn_beside(context, icons));
-            }
+            *self = Self { game_root: std::mem::take(&mut self.game_root), ..Self::default() };
         }
+    }
+
+    /// Read them from the game's files again. The ones that are there stay until then.
+    pub(crate) fn read_again(&mut self)
+    {
+        self.source = None;
+    }
+
+    fn take_arrived(&mut self, context: &egui::Context)
+    {
         match self.arriving.as_ref().map(Receiver::try_recv)
         {
             Some(Ok(sheet)) =>
@@ -68,23 +145,31 @@ impl GameIcons
         }
     }
 
-    /// Whether icons are still being redrawn.
+    /// Whether icons are still being read and redrawn.
     pub(crate) fn is_waiting(&self) -> bool
     {
         return self.arriving.is_some();
     }
 }
 
-fn redrawn_beside(context: &egui::Context, icons: &Arc<NamedIcons>) -> Receiver<IconSheet>
+/// Read icons and redraw them beside the window; until they are there the symbols
+/// stand in. Nothing arrives when there are none.
+fn redrawn_beside(context: &egui::Context, read: impl FnOnce() -> Result<NamedIcons, String> + Send + 'static) -> Receiver<IconSheet>
 {
     let (painter, painted) = channel();
-    let (icons, context) = (Arc::clone(icons), context.clone());
-    std::thread::spawn(move || {
-        // Nobody listens any more when another game is shown by now.
-        if painter.send(IconSheet::of(&icons)).is_ok()
+    let context = context.clone();
+    std::thread::spawn(move || match read()
+    {
+        Ok(icons) if icons.is_empty() => {}
+        Ok(icons) =>
         {
-            context.request_repaint();
+            // Nobody listens any more when another game is shown by now.
+            if painter.send(IconSheet::of(&icons)).is_ok()
+            {
+                context.request_repaint();
+            }
         }
+        Err(reason) => log_warn!("the icons of the game were not read: {reason}"),
     });
     return painted;
 }

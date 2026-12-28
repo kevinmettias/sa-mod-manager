@@ -371,8 +371,11 @@ impl<'a> CategoryLook<'a>
         let (painter, colors) = (ui.painter(), theme::colors(ui));
         let ink = theme::mixed(self.color, colors.muted, 0.6);
         paint_tile(painter, area, theme::mixed(colors.surface, ink, 0.45));
-        paint_tile(painter, area.shrink((area.height() * 0.045).max(1.0)), colors.surface);
-        match self.game_icon(painter)
+        let icon = self.game_icon(painter);
+        // Most icons have a black rim, which a dark page would swallow.
+        let ground = if icon.is_some() { theme::mixed(colors.surface, ink, 0.22) } else { colors.surface };
+        paint_tile(painter, area.shrink((area.height() * 0.045).max(1.0)), ground);
+        match icon
         {
             Some(icon) => icon.paint(painter, area.center(), area.height() * TILE_ICON_SHARE, true),
             None => self.paint_sign(painter, area.center(), area.height() * 0.48, [ink, colors.surface]),

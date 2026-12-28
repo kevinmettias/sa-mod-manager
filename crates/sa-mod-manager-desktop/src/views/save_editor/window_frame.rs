@@ -6,6 +6,7 @@ use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle};
 use super::super::chips::choice;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::{notice, notice_with, text_field, titled_card, told};
+use super::super::save_questions::protection_chip;
 use super::super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
 use super::super::local_datetime;
 use super::compare_tab::save_editor_compare_tab;
@@ -111,7 +112,7 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
             notice(ui, Icon::Warning, color, error);
         }
         titled_card(ui, Icon::Saves, "Open a save", |ui| {
-            told(ui, "Every value of it can be looked at, and those that are understood can be changed. Nothing is written until you save.");
+            told(ui, "Every value of it can be looked at, and those that are understood can be changed. Nothing is written until you apply the changes to the save.");
             ui.horizontal(|ui| {
                 let field = ui.add(text_field(&mut editor.path_input).hint_text("The path of a save").desired_width(PATH_WIDTH));
                 let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
@@ -146,6 +147,11 @@ fn strip(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<Sa
             choice(ui, &mut editor.tab, SaveEditorTab::Fields, "All fields", fields);
             choice(ui, &mut editor.tab, SaveEditorTab::Compare, "Compare", None);
             choice(ui, &mut editor.tab, SaveEditorTab::Raw, "Bytes", None);
+            ui.add_space(8.0);
+            if protection_chip(ui, !editor.edits.is_protected(), !editor.edits.is_empty())
+            {
+                *action = Some(SaveEditorAction::TurnProtection);
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| save_editor_save_bar(ui, editor, action));
         });
     });

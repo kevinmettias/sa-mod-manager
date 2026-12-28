@@ -99,6 +99,12 @@ impl SaveMarks
         });
     }
 
+    /// Take one wish back.
+    pub(crate) fn drop_wish(&mut self, category: &str, item: &str)
+    {
+        self.wanted.remove(&(category.to_string(), item.to_string()));
+    }
+
     /// Drop what is not written yet.
     pub(crate) fn clear(&mut self)
     {
@@ -128,6 +134,15 @@ impl SaveMarks
     }
 }
 
+/// One item the user clicked, with what they want of it.
+#[derive(Clone)]
+pub(crate) struct MarkWish
+{
+    pub(crate) category: String,
+    pub(crate) item: String,
+    pub(crate) wish: Wish,
+}
+
 /// What an item is to be, and what the save says it is.
 #[derive(Clone, Copy)]
 pub(crate) struct Wish
@@ -138,7 +153,7 @@ pub(crate) struct Wish
 
 /// Whether two reads are of one save: the same file, or the same save set, which
 /// goes on from revision to revision.
-fn is_same_save(left: &SavePlace, right: &SavePlace) -> bool
+pub(super) fn is_same_save(left: &SavePlace, right: &SavePlace) -> bool
 {
     return match (left, right)
     {

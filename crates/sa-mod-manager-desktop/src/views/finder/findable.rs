@@ -8,6 +8,7 @@ use super::super::icons::Icon;
 use super::super::state_marks::CategoryLook;
 use super::super::super::state::UiTab;
 use super::super::super::window::{Checklist, LibraryEntry};
+use super::super::ContentCategory;
 use crate::capabilities::progress::Availability;
 use crate::capabilities::save_sheet::ToldValue;
 
@@ -32,6 +33,8 @@ pub(super) enum Kind
     /// A value of the save, in the save editor.
     Value,
     Mod,
+    /// A kind of files that mods bring.
+    Files,
     Profile,
     Game,
 }
@@ -39,8 +42,8 @@ pub(super) enum Kind
 impl Kind
 {
     /// The kinds that things are of.
-    const ALL: [Self; 9] = [
-        Self::Page, Self::Command, Self::Category, Self::Place, Self::Item, Self::Value, Self::Mod, Self::Profile, Self::Game,
+    const ALL: [Self; 10] = [
+        Self::Page, Self::Command, Self::Category, Self::Place, Self::Item, Self::Value, Self::Mod, Self::Files, Self::Profile, Self::Game,
     ];
 
     pub(super) fn title(self) -> &'static str
@@ -55,6 +58,7 @@ impl Kind
             Self::Item => "Checklist and map",
             Self::Value => "Save editor",
             Self::Mod => "Mods",
+            Self::Files => "Files of the mods",
             Self::Profile => "Profiles",
             Self::Game => "Games",
         };
@@ -83,6 +87,7 @@ pub(super) enum Goal
     /// A district on the map, or a whole city or county.
     Place { name: String, is_region: bool },
     Mod(String),
+    Files(ContentCategory),
     Profile(String),
     /// The folder of a registered game.
     Game(String),
@@ -110,7 +115,7 @@ impl Goal
             Self::Value(address) => Some(format!("value:{address}")),
             Self::Place { name, .. } => Some(format!("place:{name}")),
             Self::Mod(id) => Some(format!("mod:{id}")),
-            Self::Page(_) | Self::Command(_) | Self::Profile(_) | Self::Game(_) | Self::List(_) => None,
+            Self::Page(_) | Self::Command(_) | Self::Files(_) | Self::Profile(_) | Self::Game(_) | Self::List(_) => None,
         };
     }
 }
@@ -130,13 +135,15 @@ pub(super) struct CategorySign
 {
     index: usize,
     symbol: Option<String>,
+    /// The icon of the game.
+    icon: Option<String>,
 }
 
 impl CategorySign
 {
     pub(super) fn look(&self) -> CategoryLook<'_>
     {
-        return CategoryLook::new(self.index, self.symbol.as_deref());
+        return CategoryLook::new(self.index, self.symbol.as_deref()).with_icon(self.icon.as_deref());
     }
 }
 
@@ -300,7 +307,8 @@ pub(super) fn of_checklist(checklist: &Checklist) -> Vec<Entry>
     let categories = checklist.data.progress.categories.iter().zip(&checklist.report.categories);
     for (index, (category, report)) in categories.enumerate()
     {
-        let sign = CategorySign { index, symbol: checklist.symbols.get(&category.id).cloned() };
+        let symbol = checklist.symbols.get(&category.id).cloned();
+        let sign = CategorySign { index, symbol, icon: checklist.icon_of(&category.id).map(str::to_string) };
         let left = report.total.saturating_sub(report.done);
         let told = if left == 0 { "complete".to_string() } else { format!("{left} missing") };
         let goal = (Kind::Category, Goal::Category(category.id.clone()));
@@ -318,7 +326,8 @@ pub(super) fn of_checklist(checklist: &Checklist) -> Vec<Entry>
             let told = [Some(category.name.as_str()), person, shown_area].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
             let is_on_map = place.is_some() || checklist.mapped.contains(&category.id);
             let goal = Goal::Item { category: category.id.clone(), item: item.id.clone(), name: item.name.clone(), is_on_map };
-            let mut entry = Entry::new((Kind::Item, goal), Sign::Category(sign.clone()), &item.name, told);
+            let icon = checklist.icon_of_item(&category.id, &item.id).map(str::to_string);
+            let mut entry = Entry::new((Kind::Item, goal), Sign::Category(CategorySign { icon, ..sign.clone() }), &item.name, told);
             let distance = place.and_then(|place| return place.distance);
             let when = story.and_then(|story| return story.of(&category.id, &item.id)).map(|standing| return &standing.availability);
             // cast: allow a distance is whole metres here, far below what a u64 holds
@@ -372,6 +381,29 @@ fn end_of(is_done: bool, when: Option<&Availability>, distance: Option<f64>) -> 
     };
 }
 
+/// The kinds of files that mods bring, each with how many the profile has of it
+/// where the files were read.
+pub(super) fn of_files(kinds: &[ContentCategory], count: impl Fn(&ContentCategory) -> Option<usize>) -> Vec<Entry>
+{
+    return kinds
+        .iter()
+        .map(|kind| {
+            let count = count(kind);
+            let told = match count
+            {
+                Some(0) => "None in this profile".to_string(),
+                Some(1) => "1 file in this profile".to_string(),
+                Some(count) => format!("{count} files in this profile"),
+                None => "What the mods of this profile bring".to_string(),
+            };
+            let mut entry = Entry::new((Kind::Files, Goal::Files(kind.clone())), Sign::Icon(Icon::Content), kind.label(), told);
+            entry.words = format!("{} files", kind.id());
+            entry.order = (u8::from(count == Some(0)), 0);
+            return entry;
+        })
+        .collect();
+}
+
 /// Every imported mod.
 pub(super) fn of_library(library: &Arc<Vec<LibraryEntry>>, is_in_profile: impl Fn(&str) -> bool) -> Vec<Entry>
 {
@@ -394,6 +426,7 @@ pub(super) fn of_library(library: &Arc<Vec<LibraryEntry>>, is_in_profile: impl F
 mod tests
 {
     use super::*;
+    use crate::prelude::FixtureValue;
 
     fn entry(kind: Kind, name: &str, told: &str, order: (u8, u64)) -> Entry
     {
@@ -457,6 +490,19 @@ mod tests
         assert_eq!(names(&find(entries.iter().take(1).cloned().collect(), "cash", &[])), [("Save editor", vec!["Money"])], "by its other name");
         assert_eq!(names(&find(entries.clone(), "ammo", &[])), [("Save editor", vec!["Pistol", "Sniper rifle"])], "in the order of the page");
         assert_eq!(entries.iter().map(|entry| return entry.end.as_str()).collect::<Vec<_>>(), ["7120 $", "1498", ""]);
+    }
+
+    #[test]
+    fn a_kind_of_files_is_found_and_says_how_many_there_are()
+    {
+        let kinds = ["cleo", "asi"].map(|id| return ContentCategory::parse(id).fixture("a category id"));
+        let count = |kind: &ContentCategory| return Some(if kind.id() == "cleo" { 12 } else { 0 });
+        let found = find(of_files(&kinds, count), "cleo", &[]);
+        assert_eq!(found.len(), 1);
+        let entry = found.first().and_then(|found| return found.entries.first()).fixture("the scripts");
+        let cleo = kinds.first().cloned().fixture("the first kind");
+        assert_eq!((entry.told.as_str(), &entry.goal), ("12 files in this profile", &Goal::Files(cleo)));
+        assert!(of_files(&kinds, |_| return None).iter().all(|entry| return entry.told == "What the mods of this profile bring"));
     }
 
     #[test]

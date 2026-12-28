@@ -1,4 +1,4 @@
-use super::{decode_dxt1, decode_dxt5, dxt1_palette, four_color_palette};
+use super::{decode_dxt1, decode_dxt3, decode_dxt5, dxt1_palette, four_color_palette};
 
 const SIZES: [(usize, usize); 6] = [(1, 1), (4, 4), (5, 3), (16, 8), (13, 10), (64, 7)];
 
@@ -43,6 +43,17 @@ fn reference_dxt1_pixel(data: &[u8], width: usize, x: usize, y: usize) -> [u8; 4
 {
     let block = block_at::<8>(data, width, x, y);
     return palette_color(dxt1_palette(block), block, x, y);
+}
+
+/// The DXT3 definition written pixel by pixel, to check the row decoder.
+fn reference_dxt3_pixel(data: &[u8], width: usize, x: usize, y: usize) -> [u8; 4]
+{
+    let (alpha, color) = block_at::<16>(data, width, x, y).split_at(8);
+    // Two bytes a row, the left pixel in the low half of a byte.
+    let byte = *alpha.get((y % 4).saturating_mul(2).saturating_add(x % 4 / 2)).expect("two bytes a row");
+    let step = if x.is_multiple_of(2) { byte & 15 } else { byte >> 4 };
+    let [red, green, blue, _] = palette_color(four_color_palette(color), color, x, y);
+    return [red, green, blue, step.saturating_mul(17)];
 }
 
 /// The DXT5 definition written pixel by pixel, to check the row decoder.
@@ -117,6 +128,16 @@ fn dxt1_rows_match_the_block_definition_at_any_size()
         8,
         |data, width, height| decode_dxt1(data, width, height).expect("decode"),
         reference_dxt1_pixel,
+    );
+}
+
+#[test]
+fn dxt3_rows_match_the_block_definition_at_any_size()
+{
+    check_every_pixel(
+        16,
+        |data, width, height| decode_dxt3(data, width, height).expect("decode"),
+        reference_dxt3_pixel,
     );
 }
 

@@ -238,6 +238,8 @@ fn a_trapped_module_can_say_why_it_gave_up()
 fn only_map_texture_operations_get_larger_limits()
 {
     let standard = OperationLimits::for_operation("item_names");
+    let icons = OperationLimits::for_operation("map_icons");
+    assert!(icons.fuel > standard.fuel && icons.memory_bytes == 128 * 1024 * 1024);
     assert_eq!(standard, OperationLimits::for_operation("save_codec"));
     assert_eq!(standard.memory_bytes, 64 * 1024 * 1024);
     let identity = OperationLimits::for_operation("source_identity");

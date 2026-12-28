@@ -47,7 +47,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 60 }
 weight = 60
 when = { field = "header.globals_size", equals = 65055 }
-mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
+mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know", by_hand = "stops" }
 # The missions the game counts, each once even when it has two parts. The end of the
 # story has one of two missions, whichever was chosen.
 state = { verify_count = "completion.category[0].done" }
@@ -233,6 +233,8 @@ weight = 5
 when = { field = "header.globals_size", equals = 65055 }
 # The three friends whose activities the game counts. A friend counts once every
 # activity is done, which the game notes with the last one.
+# docs/formats/gta-iv-save.md, Friends: what is to do with a friend is 0 until the friendship starts.
+early = "the game sets up what there is to do with a friend only when the friendship starts"
 item = [
     { id = "friend-jacob-darts", name = "Little Jacob: darts", state = { field = "completion.friend_activities[0].done", bit = 6 }, mark = { with = [
         { field = "completion.friends[0].done", done = 1, undone = 0, all = true },
@@ -356,8 +358,13 @@ when = { field = "header.globals_size", equals = 65055 }
 # The ten that count toward 100%, in the order of the game's table. Beside it the
 # game keeps a record of each character's next meeting; a finished one has none.
 state = { array = "completion.random_characters", field = "done", equals = 1, verify_count = "completion.category[5].done" }
+# The save has the number of the next meeting, 99 after the last, and the day of the
+# game on which it is due.
+steps = { called = "meetings", field = "stage", finished = 99, open = "due", until = { day = "due_day", month = "due_month", hour = "due_hour", minute = "due_minute" }, now = { day = "simple_vars.day", month = "simple_vars.month", hour = "simple_vars.hour", minute = "simple_vars.minute" } }
+# Inferred: the story brings the character first, and nobody has tried a save in which the meetings are over before.
+early = "the story brings this character first, and nobody has tried what becomes of it when the meetings are over before"
 item = [
-    { id = "character-badman", name = "Real Badman", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-badman", name = "Real Badman", steps = { record = "completion.random_characters_met[0]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[0].waiting", done = 0 },
         { field = "completion.random_characters_met[0].due_day", done = -1 },
         { field = "completion.random_characters_met[0].due_month", done = -1 },
@@ -368,7 +375,7 @@ item = [
         { field = "completion.random_characters_met[0].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-brian", name = "Brian Meech", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-brian", name = "Brian Meech", steps = { record = "completion.random_characters_met[1]", count = 3 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[1].waiting", done = 0 },
         { field = "completion.random_characters_met[1].due_day", done = -1 },
         { field = "completion.random_characters_met[1].due_month", done = -1 },
@@ -379,7 +386,7 @@ item = [
         { field = "completion.random_characters_met[1].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-eddie", name = "Eddie Low", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-eddie", name = "Eddie Low", steps = { record = "completion.random_characters_met[3]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[3].waiting", done = 0 },
         { field = "completion.random_characters_met[3].due_day", done = -1 },
         { field = "completion.random_characters_met[3].due_month", done = -1 },
@@ -390,7 +397,7 @@ item = [
         { field = "completion.random_characters_met[3].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-gracie", name = "Gracie Ancelotti", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-gracie", name = "Gracie Ancelotti", steps = { record = "completion.random_characters_met[4]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[4].waiting", done = 0 },
         { field = "completion.random_characters_met[4].due_day", done = -1 },
         { field = "completion.random_characters_met[4].due_month", done = -1 },
@@ -401,7 +408,7 @@ item = [
         { field = "completion.random_characters_met[4].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-hossan", name = "Hossan Ramzy", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-hossan", name = "Hossan Ramzy", steps = { record = "completion.random_characters_met[5]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[5].waiting", done = 0 },
         { field = "completion.random_characters_met[5].due_day", done = -1 },
         { field = "completion.random_characters_met[5].due_month", done = -1 },
@@ -412,7 +419,7 @@ item = [
         { field = "completion.random_characters_met[5].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-ilyena", name = "Ilyena Faustin", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-ilyena", name = "Ilyena Faustin", steps = { record = "completion.random_characters_met[6]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[6].waiting", done = 0 },
         { field = "completion.random_characters_met[6].due_day", done = -1 },
         { field = "completion.random_characters_met[6].due_month", done = -1 },
@@ -423,7 +430,7 @@ item = [
         { field = "completion.random_characters_met[6].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-marnie", name = "Marnie Allen", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-marnie", name = "Marnie Allen", steps = { record = "completion.random_characters_met[9]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[9].waiting", done = 0 },
         { field = "completion.random_characters_met[9].due_day", done = -1 },
         { field = "completion.random_characters_met[9].due_month", done = -1 },
@@ -434,7 +441,7 @@ item = [
         { field = "completion.random_characters_met[9].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-mel", name = "Mel Toblowsky", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-mel", name = "Mel Toblowsky", steps = { record = "completion.random_characters_met[11]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[11].waiting", done = 0 },
         { field = "completion.random_characters_met[11].due_day", done = -1 },
         { field = "completion.random_characters_met[11].due_month", done = -1 },
@@ -445,7 +452,7 @@ item = [
         { field = "completion.random_characters_met[11].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-pathos", name = "Pathos", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-pathos", name = "Pathos", steps = { record = "completion.random_characters_met[12]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[12].waiting", done = 0 },
         { field = "completion.random_characters_met[12].due_day", done = -1 },
         { field = "completion.random_characters_met[12].due_month", done = -1 },
@@ -456,7 +463,7 @@ item = [
         { field = "completion.random_characters_met[12].unmet", done = 0 },
         { field = "stats.game_progress", add = 0.5 },
     ] } },
-    { id = "character-sara", name = "Sara", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "character-sara", name = "Sara", steps = { record = "completion.random_characters_met[13]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.random_characters_met[13].waiting", done = 0 },
         { field = "completion.random_characters_met[13].due_day", done = -1 },
         { field = "completion.random_characters_met[13].due_month", done = -1 },
@@ -476,6 +483,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
+early = { level = "note" }
 items = { count = 20, id_format = "vigilante-{:02}", name_format = "Vigilante mission {n}" }
 state = { count_field = "stats.vigilante_levels_done", in_order = true }
 mark = { with = [
@@ -526,6 +534,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
+early = { level = "fine" }
 items = { count = 50, id_format = "stunt_jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "stunt_jump", field = "completed" }
 mark = { done = 1, undone = 0, with = [
@@ -545,6 +554,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
+early = { level = "fine" }
 items = { count = 200, id_format = "pigeon-{:03}", name_format = "Pigeon {n}" }
 # Pigeon i is the pickup with index 177 + i while it is alive; the game reuses
 # the index of a dead one for other pickups. The stat rejects the episodes, which
@@ -569,6 +579,7 @@ mark = { done = 1, undone = 0, with = [
     { field = "completion.category[6].done", add = 1, all = true },
     { field = "stats.game_progress", add = 2.5, all = true },
 ] }
+early = { level = "fine" }
 item = [
     { id = "most_wanted-00", name = "Maxwell Caughlin" },
     { id = "most_wanted-01", name = "Preston Pecinovsky" },
@@ -625,6 +636,8 @@ when = { field = "header.globals_size", equals = 65055 }
 # Marking writes the number and nothing else: nobody has tried whether the game then
 # offers the special help too.
 mark = { done = 75, undone = 74 }
+# The number is there only while the friend can be called, so a friend comes first in any case.
+early = { level = "fine" }
 item = [
     { id = "friendship-roman", name = "Roman: friendship at 75%", state = { field = "friends.roman.liking", at_least = 75 } },
     { id = "friendship-jacob", name = "Little Jacob: friendship at 75%", state = { field = "friends.jacob.liking", at_least = 75 } },
@@ -642,21 +655,26 @@ when = { field = "header.globals_size", equals = 65055 }
 # Ivan and Jeff; the first three live only when the story spared them.
 state = { array = "completion.random_characters_met", field = "unmet", equals = 0, verify_count = "stats.random_characters_met" }
 mark = { done = 0, undone = 1, with = [ { field = "completion.random_characters_met_count", add = 1 } ] }
+# The save has the number of the next meeting, 99 after the last, and the day of the
+# game on which it is due.
+steps = { called = "meetings", field = "stage", finished = 99, open = "due", until = { day = "due_day", month = "due_month", hour = "due_hour", minute = "due_minute" }, now = { day = "simple_vars.day", month = "simple_vars.month", hour = "simple_vars.hour", minute = "simple_vars.minute" } }
+# Inferred: the story brings the character first, and nobody has tried a save in which they have met before.
+early = "the story brings this character first, and nobody has tried what becomes of it when they have met before"
 item = [
-    { id = "character_met-badman", name = "Real Badman" },
-    { id = "character_met-brian", name = "Brian Meech" },
-    { id = "character_met-cherise", name = "Cherise Glover" },
-    { id = "character_met-eddie", name = "Eddie Low" },
-    { id = "character_met-gracie", name = "Gracie Ancelotti" },
-    { id = "character_met-hossan", name = "Hossan Ramzy" },
-    { id = "character_met-ilyena", name = "Ilyena Faustin" },
-    { id = "character_met-ivan", name = "Ivan Bytchkov" },
-    { id = "character_met-jeff", name = "Jeff Harlingford" },
-    { id = "character_met-marnie", name = "Marnie Allen" },
-    { id = "character_met-clarence", name = "Clarence Little" },
-    { id = "character_met-mel", name = "Mel Toblowsky" },
-    { id = "character_met-pathos", name = "Pathos" },
-    { id = "character_met-sara", name = "Sara" },
+    { id = "character_met-badman", name = "Real Badman", steps = { record = "completion.random_characters_met[0]", count = 1 } },
+    { id = "character_met-brian", name = "Brian Meech", steps = { record = "completion.random_characters_met[1]", count = 3 } },
+    { id = "character_met-cherise", name = "Cherise Glover", steps = { record = "completion.random_characters_met[2]", count = 1 } },
+    { id = "character_met-eddie", name = "Eddie Low", steps = { record = "completion.random_characters_met[3]", count = 2 } },
+    { id = "character_met-gracie", name = "Gracie Ancelotti", steps = { record = "completion.random_characters_met[4]", count = 1 } },
+    { id = "character_met-hossan", name = "Hossan Ramzy", steps = { record = "completion.random_characters_met[5]", count = 1 } },
+    { id = "character_met-ilyena", name = "Ilyena Faustin", steps = { record = "completion.random_characters_met[6]", count = 1 } },
+    { id = "character_met-ivan", name = "Ivan Bytchkov", steps = { record = "completion.random_characters_met[7]", count = 1 } },
+    { id = "character_met-jeff", name = "Jeff Harlingford", steps = { record = "completion.random_characters_met[8]", count = 3 } },
+    { id = "character_met-marnie", name = "Marnie Allen", steps = { record = "completion.random_characters_met[9]", count = 2 } },
+    { id = "character_met-clarence", name = "Clarence Little", steps = { record = "completion.random_characters_met[10]", count = 1 } },
+    { id = "character_met-mel", name = "Mel Toblowsky", steps = { record = "completion.random_characters_met[11]", count = 1 } },
+    { id = "character_met-pathos", name = "Pathos", steps = { record = "completion.random_characters_met[12]", count = 2 } },
+    { id = "character_met-sara", name = "Sara", steps = { record = "completion.random_characters_met[13]", count = 2 } },
 ]
 
 [[category]]
@@ -666,7 +684,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 60 }
 weight = 60
 when = { field = "header.globals_size", equals = 39279 }
-mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
+mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know", by_hand = "stops" }
 # The missions the episode counts, each once even when it has two parts.
 state = { verify_count = "completion.tlad.category[0].done" }
 item = [
@@ -763,6 +781,8 @@ mark = { with = [
     { field = "completion.tlad.category[3].done", add = 1, all = true },
     { field = "stats.tlad.game_progress", add = 5.0, all = true },
 ] }
+# Inferred from the base game, where the list of a friend is empty until the friendship starts.
+early = "the game sets up what there is to do with a friend only when the friendship starts"
 item = [
     { id = "tlad-terry_and_clay-airhockey", name = "Terry and Clay: air hockey", state = { field = "completion.tlad.friend_activities[0].done", bit = 6 } },
     { id = "tlad-terry_and_clay-darts", name = "Terry and Clay: darts", state = { field = "completion.tlad.friend_activities[0].done", bit = 10 } },
@@ -794,8 +814,13 @@ adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 state = { array = "completion.tlad.random_characters", field = "done", equals = 1, verify_count = "completion.tlad.category[5].done" }
+# The save has the number of the next meeting, 99 after the last, and the day of the
+# game on which it is due.
+steps = { called = "meetings", field = "stage", finished = 99, open = "due", until = { day = "due_day", month = "due_month", hour = "due_hour", minute = "due_minute" }, now = { day = "simple_vars.day", month = "simple_vars.month", hour = "simple_vars.hour", minute = "simple_vars.minute" } }
+# Inferred: the story brings the character first, and nobody has tried a save in which the meetings are over before.
+early = "the story brings this character first, and nobody has tried what becomes of it when the meetings are over before"
 item = [
-    { id = "tlad-character-dave", name = "Dave Grossman", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "tlad-character-dave", name = "Dave Grossman", steps = { record = "completion.tlad.random_characters_met[1]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.tlad.random_characters_met[1].waiting", done = 0 },
         { field = "completion.tlad.random_characters_met[1].due_day", done = -1 },
         { field = "completion.tlad.random_characters_met[1].due_month", done = -1 },
@@ -806,7 +831,7 @@ item = [
         { field = "completion.tlad.random_characters_met[1].on_map", done = 0 },
         { field = "stats.tlad.game_progress", add = 2.5 },
     ] } },
-    { id = "tlad-character-malc", name = "Malc", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "tlad-character-malc", name = "Malc", steps = { record = "completion.tlad.random_characters_met[2]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.tlad.random_characters_met[2].waiting", done = 0 },
         { field = "completion.tlad.random_characters_met[2].due_day", done = -1 },
         { field = "completion.tlad.random_characters_met[2].due_month", done = -1 },
@@ -826,6 +851,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 3.3333333333333335, together = true }
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
+early = { level = "fine" }
 items = { count = 50, id_format = "tlad_seagulls-{:02}", name_format = "Seagull {n}" }
 # Seagull i is the pickup with index 217 + i while it is alive, as the pigeons of
 # the base game are.
@@ -863,6 +889,7 @@ mark = { with = [
     { field = "completion.tlad.category[7].done", add = 1, all = true },
     { field = "stats.tlad.game_progress", add = 3.3333333333333335, all = true },
 ] }
+early = { level = "note" }
 item = [
     { id = "tlad_bike_races-00", name = "Bike race 1", state = { field = "completion.tlad.bike_races_done", bit = 0 } },
     { id = "tlad_bike_races-01", name = "Bike race 2", state = { field = "completion.tlad.bike_races_done", bit = 1 } },
@@ -884,13 +911,24 @@ name = "Weapons for gang wars"
 weight = 0
 when = { field = "header.globals_size", equals = 39279 }
 # They lie at the safehouse once enough wars are won. The checklist above ends at 25.
-mark = { never = "the weapons come from the number of wars won" }
+mark = { never = "the weapons come from the number of wars won", by_hand = "note" }
 item = [
     { id = "tlad_war_weapon-10", name = "Sawn-off shotgun for 10 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 10 } },
     { id = "tlad_war_weapon-20", name = "Automatic 9mm for 20 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 20 } },
     { id = "tlad_war_weapon-30", name = "Carbine rifle for 30 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 30 } },
     { id = "tlad_war_weapon-40", name = "Assault shotgun for 40 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 40 } },
     { id = "tlad_war_weapon-50", name = "Grenade launcher for 50 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 50 } },
+]
+
+[[category]]
+id = "tlad_toughness"
+name = "Terry and Clay as backup"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+mark = { never = "the save keeps his health, armor and aim beside it, and the game works them out when he gets tougher" }
+item = [
+    { id = "toughness-terry", name = "Terry: toughness at 100%", state = { field = "stats.tlad.toughness.terry", at_least = 100 } },
+    { id = "toughness-clay", name = "Clay: toughness at 100%", state = { field = "stats.tlad.toughness.clay", at_least = 100 } },
 ]
 
 [[category]]
@@ -912,7 +950,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 60 }
 weight = 60
 when = { field = "header.globals_size", equals = 43847 }
-mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
+mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know", by_hand = "stops" }
 # The missions the episode counts, each once even when it has two parts.
 state = { verify_count = "completion.tbogt.category[0].done" }
 item = [
@@ -969,6 +1007,7 @@ weight = 10
 when = { field = "header.globals_size", equals = 43847 }
 state = { array = "completion.tbogt.minigames", field = "done", equals = 1, verify_count = "completion.tbogt.category[2].done" }
 mark = { done = 1, undone = 0, with = [ { field = "stats.tbogt.game_progress", add = 1.4285714285714286 } ] }
+early = { level = "note" }
 item = [
     { id = "tbogt-pool", name = "Pool" },
     { id = "tbogt-darts", name = "Darts" },
@@ -1009,8 +1048,13 @@ adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 43847 }
 state = { array = "completion.tbogt.random_characters", field = "done", equals = 1, verify_count = "completion.tbogt.category[5].done" }
+# The save has the number of the next meeting, 99 after the last, and the day of the
+# game on which it is due.
+steps = { called = "meetings", field = "stage", finished = 99, open = "due", until = { day = "due_day", month = "due_month", hour = "due_hour", minute = "due_minute" }, now = { day = "simple_vars.day", month = "simple_vars.month", hour = "simple_vars.hour", minute = "simple_vars.minute" } }
+# Inferred: the story brings the character first, and nobody has tried a save in which the meetings are over before.
+early = "the story brings this character first, and nobody has tried what becomes of it when the meetings are over before"
 item = [
-    { id = "tbogt-character-arnaud", name = "Arnaud", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "tbogt-character-arnaud", name = "Arnaud", steps = { record = "completion.tbogt.random_characters_met[0]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.tbogt.random_characters_met[0].waiting", done = 0 },
         { field = "completion.tbogt.random_characters_met[0].due_day", done = -1 },
         { field = "completion.tbogt.random_characters_met[0].due_month", done = -1 },
@@ -1021,7 +1065,7 @@ item = [
         { field = "completion.tbogt.random_characters_met[0].on_map", done = 0 },
         { field = "stats.tbogt.game_progress", add = 1.6666666666666667 },
     ] } },
-    { id = "tbogt-character-daisie", name = "Daisie", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "tbogt-character-daisie", name = "Daisie", steps = { record = "completion.tbogt.random_characters_met[1]", count = 1 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.tbogt.random_characters_met[1].waiting", done = 0 },
         { field = "completion.tbogt.random_characters_met[1].due_day", done = -1 },
         { field = "completion.tbogt.random_characters_met[1].due_month", done = -1 },
@@ -1032,7 +1076,7 @@ item = [
         { field = "completion.tbogt.random_characters_met[1].on_map", done = 0 },
         { field = "stats.tbogt.game_progress", add = 1.6666666666666667 },
     ] } },
-    { id = "tbogt-character-margot", name = "Margot", mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
+    { id = "tbogt-character-margot", name = "Margot", steps = { record = "completion.tbogt.random_characters_met[2]", count = 2 }, mark = { done = 1, never_undone = "the save no longer says which meetings are left", with = [
         { field = "completion.tbogt.random_characters_met[2].waiting", done = 0 },
         { field = "completion.tbogt.random_characters_met[2].due_day", done = -1 },
         { field = "completion.tbogt.random_characters_met[2].due_month", done = -1 },
@@ -1052,6 +1096,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
+early = { level = "fine" }
 items = { count = 50, id_format = "tbogt_seagulls-{:02}", name_format = "Seagull {n}" }
 # Seagull i is the pickup with index 216 + i while it is alive, as the pigeons of
 # the base game are.
@@ -1087,6 +1132,7 @@ mark = { done = 1, undone = 0, with = [
     { field = "completion.tbogt.category[7].done", add = 1, all = true },
     { field = "stats.tbogt.game_progress", add = 2.5, all = true },
 ] }
+early = { level = "note" }
 item = [
     { id = "tbogt-triathlon-boabo", name = "Triathlon: BOABO", state = { field = "completion.tbogt.triathlon.boabo", equals = 1 } },
     { id = "tbogt-triathlon-charge_island", name = "Triathlon: Charge Island", state = { field = "completion.tbogt.triathlon.charge_island", equals = 1 } },
@@ -1231,7 +1277,7 @@ name = "Weapons for drug wars"
 weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 # They lie at the safehouse once enough wars are won. The checklist above ends at 25.
-mark = { never = "the weapons come from the number of wars won" }
+mark = { never = "the weapons come from the number of wars won", by_hand = "note" }
 item = [
     { id = "tbogt_war_weapon-10", name = ".44 pistol for 10 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 10 } },
     { id = "tbogt_war_weapon-20", name = "Advanced machine gun for 20 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 20 } },
@@ -1258,6 +1304,8 @@ name = "Missions with a score of 100%"
 weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 # The best score of each mission, which the game shows as a percentage after it.
+# Inferred: the score is a number in the statistics, which the mission writes when it ends.
+early = { level = "note", reason = "it is the score of a mission that was not played yet, and playing it may write another" }
 item = [
     { id = "tbogt-score-121", name = "I Luv LC", state = { field = "stats.tbogt.best_score.i_luv_lc", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[0]", done = 100, undone = 0 } ] } },
     { id = "tbogt-score-122", name = "Chinese Takeout", state = { field = "stats.tbogt.best_score.chinese_takeout", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[1]", done = 100, undone = 0 } ] } },
@@ -1286,3 +1334,21 @@ item = [
     { id = "tbogt-score-146", name = "In the Crosshairs", state = { field = "stats.tbogt.best_score.in_the_crosshairs", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[24]", done = 100, undone = 0 } ] } },
     { id = "tbogt-score-147", name = "Party's Over", state = { field = "stats.tbogt.best_score.partys_over", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[25]", done = 100, undone = 0 } ] } },
 ]
+
+# --------------------------
+# What the fields have to be
+# --------------------------
+
+# The player has 200 health and 100 armor at most in this game. A save can hold more; nobody has
+# seen how long the game keeps it.
+[[field_rule]]
+field = "player.health"
+at_most_field = "player.max_health"
+level = "note"
+reason = "it is more than the game gives, and may not last"
+
+[[field_rule]]
+field = "player.armor"
+at_most_field = "player.max_armor"
+level = "note"
+reason = "it is more than the game gives, and may not last"

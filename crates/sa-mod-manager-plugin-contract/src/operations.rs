@@ -18,6 +18,13 @@ pub enum CodecOperation
     /// `rgba_ptr` in the module's memory. `rgba_hex` in place of the two is
     /// accepted, and suits small images only.
     MapImage,
+    /// `names?` -> `{"icons": [{"name", "width", "height", "rgba_ptr",
+    /// "rgba_len"}, ...] | null}`: the marks the game puts on its own map, by
+    /// the names it gives their textures, in lower case. The pixels are as
+    /// those of a map, with straight alpha. `names` are the ones the package
+    /// uses: a codec can leave the others out, and leaves out what the game
+    /// does not have. An empty list is refused unless `names` is there.
+    MapIcons,
     /// `bytes_hex` -> `{"bytes_hex": string | null}`: the plain bytes of a save
     /// the game encrypts or packs.
     DecryptSave,
@@ -44,10 +51,11 @@ pub enum CodecOperation
 impl CodecOperation
 {
     /// Every operation.
-    pub const ALL: [CodecOperation; 8] = [
+    pub const ALL: [CodecOperation; 9] = [
         CodecOperation::ItemNames,
         CodecOperation::SourceIdentity,
         CodecOperation::MapImage,
+        CodecOperation::MapIcons,
         CodecOperation::DecryptSave,
         CodecOperation::EncryptSave,
         CodecOperation::MarkerPositions,
@@ -64,6 +72,7 @@ impl CodecOperation
             CodecOperation::ItemNames => "item_names",
             CodecOperation::SourceIdentity => "source_identity",
             CodecOperation::MapImage => "map_image",
+            CodecOperation::MapIcons => "map_icons",
             CodecOperation::DecryptSave => "decrypt_save",
             CodecOperation::EncryptSave => "encrypt_save",
             CodecOperation::MarkerPositions => "marker_positions",

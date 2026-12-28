@@ -5,7 +5,7 @@
 
 use eframe::egui;
 use super::{
-    AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, MapListing, Path, PathBuf, ManagerWindow, SaveEditorTab,
+    AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
 use super::{ModDetailsTab, resolve_initial_game_root};
@@ -204,6 +204,7 @@ fn apply_view(
             ui.map_panel.pins.hide_unkept(&game_root, category, item, hiding);
         }
         "dimmed" => ui.map_panel.dimmed = value == "true",
+        "icons" => ui.map_panel.icons_hidden = value != "true",
         "turf" => ui.map_panel.turf_hidden = value != "true",
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
@@ -249,9 +250,22 @@ fn apply_view(
         "tick" | "untick" =>
         {
             let (category, item) = category_and_item(key, value)?;
-            let save = ui.save_source.newest(&ui.game_root()).read().map_err(AppError::Usage)?;
+            let save = ui.save_source.request(&ui.game_root()).read().map_err(AppError::Usage)?;
             let wish = Wish { done: key == "tick", is_done: key != "tick" };
-            ui.completion.save_marks.want(&save.label, category, item, wish);
+            ui.protection.allow(save.label.place.clone(), false);
+            ui.stage_mark(&save.label, category, item, wish);
+        }
+        // The questions about a save. None of them writes: that takes a click.
+        "ask-to-change" =>
+        {
+            let save = ui.save_source.request(&ui.game_root()).read().map_err(AppError::Usage)?;
+            ui.turn_protection(&save.label.place, &save.label.file_name());
+        }
+        "review" => ui.review_staged(if value == "editor" { ReviewFrom::Editor } else { ReviewFrom::Marks }, None),
+        "review-agreed" => ui.agree_to_all_risks(),
+        "leaving" =>
+        {
+            ui.leaving.question = Some(if value == "editor" { Leaving::Editor } else { Leaving::Manager });
         }
         "editor" => match (value, ui.save_source.newest(&ui.game_root()).read())
         {
@@ -274,8 +288,14 @@ fn apply_view(
         "editor-raw" if value == "true" => ui.save_editor.tab = SaveEditorTab::Raw,
         "editor-raw" => ui.save_editor.show_in_bytes(value),
         // Staged and not written, as with `tick`.
-        "editor-set" => ui.stage_in_editor(value)?,
-        "editor-preset" => ui.stage_preset_in_editor(value)?,
+        "editor-set" | "editor-preset" =>
+        {
+            if let Some(loaded) = &ui.save_editor.loaded
+            {
+                ui.protection.allow(loaded.place.clone(), false);
+            }
+            if key == "editor-set" { ui.stage_in_editor(value)? } else { ui.stage_preset_in_editor(value)? }
+        }
         "editor-changed" => ui.save_editor.only_changed = value == "true",
         "editor-compare" =>
         {
@@ -376,6 +396,7 @@ impl ManagerWindow
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
             || self.map_panel.textures.is_waiting()
+            || self.game_icons.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)
             || self.save_editor.comparison.is_loading();
         let Some(capture) = &mut self.capture else

@@ -14,6 +14,7 @@ mod job_guard;
 mod choice_dialog;
 mod dialog_template;
 mod launch_log;
+mod steam_record;
 
 use self::win32::{
     Hwnd, Handle, WM_INITDIALOG, WM_COMMAND, WM_CLOSE, SM_CXSCREEN, SM_CYSCREEN, CREATE_NO_WINDOW, MB_OK,
@@ -42,6 +43,7 @@ use self::choice_dialog::{BUTTON_NO_MODS, BUTTON_MANAGER, BUTTON_LAST, PromptCon
 use self::choice_dialog::{choose_in_manager, window_choice};
 use self::dialog_template::dialog_template;
 use self::launch_log::append_log;
+use self::steam_record::note_start;
 #[cfg(test)]
 use self::launch_log::{LOG_FILE, log_directory};
 
@@ -88,12 +90,14 @@ pub(super) fn run() -> i32
                 None =>
                 {
                     append_log("the dialog was closed; nothing launched");
+                    note_start(&configuration);
                     return 0;
                 }
             }
         }
     };
     append_log(&format!("choice: {choice:?}"));
+    let is_noted_by_the_launch = choice == Choice::LastProfile && active_profile.is_some();
     let code = match choice
     {
         Choice::NoMods => run_vanilla(&configuration, &resolved),
@@ -102,6 +106,10 @@ pub(super) fn run() -> i32
         Choice::LastProfile => run_last_profile(&configuration),
     };
     append_log(&format!("exiting with {code}"));
+    if !is_noted_by_the_launch
+    {
+        note_start(&configuration);
+    }
     return code;
 }
 

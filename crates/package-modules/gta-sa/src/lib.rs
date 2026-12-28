@@ -5,6 +5,7 @@ mod areas;
 mod barriers;
 mod cleo;
 mod game_version;
+mod map_icons;
 mod positions;
 mod radar_tiles;
 mod readme;
@@ -21,6 +22,7 @@ use sa_mod_manager_wasm_codec_guest::{export_plugin, failure::refuse};
 use serde_json::Value;
 
 const RADAR_CODEC: &str = "gta-sa.radar-tiles";
+const ICON_CODEC: &str = "gta-sa.map-icons";
 const AREA_CODEC: &str = "gta-sa.areas";
 const CLOSED_AREA_CODEC: &str = "gta-sa.closed-areas";
 const TERRITORY_AREA_CODEC: &str = "gta-sa.territory-areas";
@@ -41,6 +43,7 @@ fn answer(request: &Value) -> Value
         "archive_format" => archives::answer(request),
         "diagnose" => games::grand_theft_auto_san_andreas(request),
         "map_image" if text(request, "codec_id") == RADAR_CODEC => radar_tiles::map_image(radar_grid(request)),
+        "map_icons" if text(request, "codec_id") == ICON_CODEC => map_icons::map_icons(request),
         "areas" if text(request, "codec_id") == AREA_CODEC => areas::areas(),
         "areas" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_areas(),
         "areas" if text(request, "codec_id") == TERRITORY_AREA_CODEC => areas::territories(),
@@ -55,6 +58,7 @@ fn answer(request: &Value) -> Value
         {
             radar_tiles::source_identity(radar_grid(request))
         }
+        "source_identity" if text(request, "codec_id") == ICON_CODEC => map_icons::source_identity(),
         "source_identity" if text(request, "codec_id") == AREA_CODEC => areas::source_identity(),
         "source_identity" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_source_identity(),
         "source_identity" if text(request, "codec_id") == TERRITORY_AREA_CODEC => areas::territory_source_identity(),

@@ -1,0 +1,333 @@
+//! Items that are done in steps, such as the meetings with a stranger: how many
+//! are behind the player, and whether the next one can take place now.
+
+use crate::prelude::*;
+use super::save_fields::SaveFields;
+use super::schema::ProgressLayout;
+use super::story::item_key;
+use crate::save_layout::AnnotatedLayout;
+
+#[cfg(test)]
+mod tests;
+
+/// `steps` of an item. A category has the same table for what its items share.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StepsSchema
+{
+    /// What several of them are called: `meetings`.
+    called: Option<String>,
+    /// How many there are.
+    count: Option<usize>,
+    /// The record of the save that has `field`, `open` and `until`. Without it
+    /// they are whole paths.
+    record: Option<String>,
+    /// Holds the number of the next step.
+    field: Option<String>,
+    /// The number of the first step, 1 unless given. The story has not opened the
+    /// item while `field` holds less.
+    first: Option<i64>,
+    /// What `field` holds once no step is left.
+    finished: Option<i64>,
+    /// Holds 0 while the next step has to wait.
+    open: Option<String>,
+    /// The day of the game until which it waits.
+    until: Option<DateFields>,
+    /// The day of the game at which it was saved, always by whole paths.
+    now: Option<DateFields>,
+}
+
+/// The fields with a day of the game's calendar and a time on it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DateFields
+{
+    day: String,
+    month: Option<String>,
+    hour: Option<String>,
+    minute: Option<String>,
+}
+
+impl DateFields
+{
+    fn in_record(&self, path: &impl Fn(&str) -> String) -> Self
+    {
+        let of = |field: &Option<String>| return field.as_deref().map(path);
+        return Self { day: path(&self.day), month: of(&self.month), hour: of(&self.hour), minute: of(&self.minute) };
+    }
+
+    /// The point in time, unless the save has none there.
+    fn read(&self, number: &impl Fn(&str) -> Option<i64>) -> Option<GameTime>
+    {
+        let of = |field: &Option<String>| return field.as_deref().and_then(number);
+        let is_there = |value: &i64| return *value >= 0;
+        return Some(GameTime {
+            day: number(&self.day).filter(is_there)?,
+            month: of(&self.month),
+            hour: of(&self.hour).filter(is_there),
+            minute: of(&self.minute).filter(is_there).unwrap_or(0),
+        });
+    }
+}
+
+/// The steps of one item, with every path in full.
+#[derive(Clone, Debug)]
+pub(super) struct StepsSpec
+{
+    called: String,
+    count: usize,
+    field: String,
+    first: i64,
+    finished: Option<i64>,
+    open: Option<String>,
+    until: Option<DateFields>,
+    now: Option<DateFields>,
+}
+
+impl StepsSchema
+{
+    /// What an item says itself and, where it says nothing, its category.
+    pub(super) fn resolve(&self, shared: Option<&Self>) -> Result<StepsSpec, String>
+    {
+        let nothing = Self::default();
+        let shared = shared.unwrap_or(&nothing);
+        let or_shared = |own: &Option<String>, shared: &Option<String>| return own.clone().or_else(|| return shared.clone());
+        let record = or_shared(&self.record, &shared.record);
+        let path = |field: &str| {
+            return match &record
+            {
+                Some(record) => format!("{record}.{field}"),
+                None => field.to_string(),
+            };
+        };
+        let count = self.count.or(shared.count).filter(|count| return *count > 0);
+        let open = or_shared(&self.open, &shared.open);
+        let until = self.until.as_ref().or(shared.until.as_ref());
+        if until.is_some() && open.is_none()
+        {
+            return Err("`steps` has `until` without `open`, which says whether it still waits".to_string());
+        }
+        return Ok(StepsSpec {
+            called: or_shared(&self.called, &shared.called)
+                .filter(|called| return !called.trim().is_empty())
+                .ok_or("`steps` needs `called`, the word for several of them")?,
+            count: count.ok_or("`steps` needs a `count` of 1 or more")?,
+            field: path(&or_shared(&self.field, &shared.field).ok_or("`steps` needs the `field` with the number of the next one")?),
+            first: self.first.or(shared.first).unwrap_or(1),
+            finished: self.finished.or(shared.finished),
+            open: open.as_deref().map(path),
+            until: until.map(|until| return until.in_record(&path)),
+            now: self.now.as_ref().or(shared.now.as_ref()).cloned(),
+        });
+    }
+}
+
+/// How far an item with steps is in one save.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ItemSteps
+{
+    /// What several of them are called: `meetings`.
+    pub called: String,
+    pub done: usize,
+    pub count: usize,
+    /// Nothing once all are done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<NextStep>,
+}
+
+/// Whether the next step can take place.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum NextStep
+{
+    Now,
+    Waits
+    {
+        /// The day and the time of the game, where the save has them.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        until: Option<String>,
+        /// How long that is from the time of the save.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        away: Option<String>,
+    },
+    /// The story has not come to the first one.
+    NotOpen,
+}
+
+impl StepsSpec
+{
+    fn read(&self, fields: &SaveFields<'_>) -> Option<ItemSteps>
+    {
+        let number = |path: &str| {
+            let value = fields.value(path)?;
+            return value.as_i64().or_else(|| return value.as_bool().map(i64::from));
+        };
+        let next = number(&self.field)?;
+        let behind = usize::try_from(next.saturating_sub(self.first)).unwrap_or(0);
+        let done = if self.finished == Some(next) { self.count } else { behind.min(self.count) };
+        let state = if next < self.first { NextStep::NotOpen } else { self.next(&number) };
+        return Some(ItemSteps {
+            called: self.called.clone(),
+            done,
+            count: self.count,
+            next: (done < self.count).then_some(state),
+        });
+    }
+
+    fn next(&self, number: &impl Fn(&str) -> Option<i64>) -> NextStep
+    {
+        if self.open.as_deref().and_then(number) != Some(0)
+        {
+            return NextStep::Now;
+        }
+        let until = self.until.as_ref().and_then(|until| return until.read(number));
+        let now = self.now.as_ref().and_then(|now| return now.read(number));
+        let minutes = until.zip(now).and_then(|(until, now)| return now.minutes_to(until));
+        let is_months_ago = until.zip(now).and_then(|(until, now)| return now.months_to(until)).is_some_and(|months| return months < 0);
+        // The game looks at its clock now and then, and may not have done so yet.
+        if is_months_ago || minutes.is_some_and(|minutes| return minutes <= 0)
+        {
+            return NextStep::Now;
+        }
+        return NextStep::Waits { until: until.map(|until| return until.in_words(now)), away: minutes.map(length_in_words) };
+    }
+}
+
+/// A point in time of a game that counts days and hours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct GameTime
+{
+    day: i64,
+    month: Option<i64>,
+    hour: Option<i64>,
+    minute: i64,
+}
+
+/// From December to January the number of the month goes back by this much.
+const YEAR_TURN: i64 = 11;
+const MINUTES_OF_AN_HOUR: i64 = 60;
+const HOURS_OF_A_DAY: i64 = 24;
+
+impl GameTime
+{
+    /// How many months it is to another point, which is before this one below 0:
+    /// from December to January it is 1. Nothing when a month is not known.
+    fn months_to(self, other: Self) -> Option<i64>
+    {
+        let months = other.month.zip(self.month).and_then(|(other, own)| return other.checked_sub(own))?;
+        return Some(match months
+        {
+            YEAR_TURN => -1,
+            _ if months.checked_neg() == Some(YEAR_TURN) => 1,
+            _ => months,
+        });
+    }
+
+    /// The minutes of the game until a later point. Nothing from one month to
+    /// another: how many days a month has, the game does not say.
+    fn minutes_to(self, later: Self) -> Option<i64>
+    {
+        if self.months_to(later).is_some_and(|months| return months != 0)
+        {
+            return None;
+        }
+        let minutes = |time: Self| {
+            let hours = time.day.checked_mul(HOURS_OF_A_DAY)?.checked_add(time.hour?)?;
+            return hours.checked_mul(MINUTES_OF_AN_HOUR)?.checked_add(time.minute);
+        };
+        return minutes(later)?.checked_sub(minutes(self)?);
+    }
+
+    /// `day 11, 14:03`, as seen from `now`.
+    fn in_words(self, now: Option<Self>) -> String
+    {
+        let is_next_month = now.and_then(|now| return now.months_to(self)).is_some_and(|months| return months > 0);
+        let month = if is_next_month { " of the next month" } else { "" };
+        let time = self.hour.map_or_else(String::new, |hour| return format!(", {hour}:{:02}", self.minute));
+        return format!("day {}{month}{time}", self.day);
+    }
+}
+
+/// `3 days`, `5 hours` or `20 minutes`: what is left, to the nearest of them.
+fn length_in_words(minutes: i64) -> String
+{
+    const DAY: i64 = HOURS_OF_A_DAY * MINUTES_OF_AN_HOUR;
+    const TWO_DAYS: i64 = 2 * DAY;
+    const TWO_HOURS: i64 = 2 * MINUTES_OF_AN_HOUR;
+    let rounded = |unit: i64, half: i64| return minutes.saturating_add(half).checked_div(unit).unwrap_or(0);
+    let counted = |count: i64, one: &str| return if count == 1 { format!("1 {one}") } else { format!("{count} {one}s") };
+    return match minutes
+    {
+        TWO_DAYS.. => counted(rounded(DAY, DAY / 2), "day"),
+        TWO_HOURS.. => counted(rounded(MINUTES_OF_AN_HOUR, MINUTES_OF_AN_HOUR / 2), "hour"),
+        _ => counted(minutes, "minute"),
+    };
+}
+
+impl ItemSteps
+{
+    /// The number of the step that comes next, from 1. The last one, once all are done.
+    #[must_use]
+    pub fn number(&self) -> usize
+    {
+        return self.done.saturating_add(1).min(self.count);
+    }
+
+    /// `2 of 3 meetings, the third from day 11, 14:03`. Nothing for a single
+    /// step: whether it is done is all there is to say.
+    #[must_use]
+    pub fn in_words(&self) -> Option<String>
+    {
+        if self.count < 2
+        {
+            return None;
+        }
+        let which = nth(self.number());
+        let next = match &self.next
+        {
+            None | Some(NextStep::NotOpen) => String::new(),
+            Some(NextStep::Now) => format!(", the {which} can take place now"),
+            Some(NextStep::Waits { until: None, .. }) => format!(", the {which} comes later"),
+            Some(NextStep::Waits { until: Some(until), away }) =>
+            {
+                let away = away.as_ref().map_or_else(String::new, |away| return format!(", in {away} of the game"));
+                format!(", the {which} from {until}{away}")
+            }
+        };
+        return Some(format!("{} of {} {}{next}", self.done, self.count, self.called));
+    }
+}
+
+/// `third`, or `number 12` for what has a long word.
+fn nth(number: usize) -> String
+{
+    const WORDS: [&str; 10] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+    let word = number.checked_sub(1).and_then(|index| return WORDS.get(index));
+    return word.map_or_else(|| return format!("number {number}"), |word| return (*word).to_string());
+}
+
+impl ProgressLayout
+{
+    /// How far every item with steps is, by its key.
+    #[must_use]
+    pub fn item_steps(&self, annotated: &AnnotatedLayout) -> BTreeMap<String, ItemSteps>
+    {
+        return self.steps_in(&SaveFields::new(annotated, &BTreeSet::new()));
+    }
+
+    pub(super) fn steps_in(&self, fields: &SaveFields<'_>) -> BTreeMap<String, ItemSteps>
+    {
+        let mut found = BTreeMap::new();
+        for category in &self.categories
+        {
+            for (index, steps) in &category.steps
+            {
+                if let (Some(item), Some(steps)) = (category.items.get(*index), steps.read(fields))
+                {
+                    found.insert(item_key(&category.id, &item.id), steps);
+                }
+            }
+        }
+        return found;
+    }
+}

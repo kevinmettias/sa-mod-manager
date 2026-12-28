@@ -15,6 +15,17 @@ pub(crate) const MAX_IMAGE_BYTES: usize = 256 * MEBIBYTE;
 /// 64 MB every operation gets, doubled because the packed source texture and
 /// the module's own working data are in memory while the pixels are written.
 const MAX_IMAGE_MEMORY_BYTES: usize = MAX_IMAGE_BYTES + 2 * MAX_MEMORY_BYTES;
+/// Largest side of a map icon. A game draws them in 16 to 128 pixels; one that
+/// keeps them as shapes gives them larger.
+pub(crate) const MAX_ICON_SIDE: u32 = 512;
+/// The most map icons a module may answer with. The game with the most has
+/// about a thousand.
+pub(crate) const MAX_ICONS: usize = 2048;
+/// The pixels of all the map icons of an answer together.
+pub(crate) const MAX_ICONS_BYTES: usize = 64 * MEBIBYTE;
+/// Largest module linear memory for `map_icons`: the icons, and the packed
+/// textures they come from.
+const MAX_ICONS_MEMORY_BYTES: usize = MAX_ICONS_BYTES + MAX_MEMORY_BYTES;
 /// Fuel granted to one module invocation.
 const SANDBOX_FUEL: u64 = 5_000_000_000;
 /// Fuel granted to an operation that reads a whole map texture. Measured with
@@ -32,14 +43,18 @@ pub(crate) struct OperationLimits
 
 impl OperationLimits
 {
-    /// Only the operations that read or return a whole map texture get more
-    /// than the standard limits.
+    /// Only the operations that read or return whole textures get more than the
+    /// standard limits.
     pub(crate) fn for_operation(operation: &str) -> Self
     {
         return match operation
         {
             "map_image" => Self {
                 memory_bytes: MAX_IMAGE_MEMORY_BYTES,
+                fuel: IMAGE_FUEL,
+            },
+            "map_icons" => Self {
+                memory_bytes: MAX_ICONS_MEMORY_BYTES,
                 fuel: IMAGE_FUEL,
             },
             "source_identity" => Self {

@@ -1,7 +1,9 @@
 //! Printing the checklist of one save, for people and as JSON.
 
+use std::collections::BTreeMap;
+
 use crate::capabilities::progress::{
-    CategoryProgress, GameGain, ItemStanding, ManualMarks, NeededPart, ProgressCategory, ProgressItem, ProgressReport, StoryStanding,
+    CategoryProgress, GameGain, ItemStanding, ItemSteps, ManualMarks, NeededPart, ProgressCategory, ProgressItem, ProgressReport, StoryStanding,
     unmarkable_items,
 };
 use crate::capabilities::UsedPackage;
@@ -27,6 +29,9 @@ struct PrintedChecklist<'r>
     categories: Vec<PrintedCategory>,
     /// The items `saves mark` cannot change in this save.
     cannot_mark: Vec<FixedItem>,
+    /// How far the items are that are done in steps, by category and item.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    steps: &'r BTreeMap<String, ItemSteps>,
     /// What can be done at this point of the story, when the package says it.
     #[serde(skip_serializing_if = "Option::is_none")]
     story: Option<&'r StoryStanding>,
@@ -85,6 +90,7 @@ pub(super) fn print_checklist(opened: &OpenedChecklist, only: Only, json: bool) 
         game_needs,
         categories,
         cannot_mark,
+        steps: &report.steps,
         story: report.story.as_ref(),
     });
 }

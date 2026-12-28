@@ -1,4 +1,6 @@
-//! `steam status|libraries|workshop|intercept`: Steam app, library and workshop state and the launch intercept.
+//! `steam`: app, library and workshop state, the launch intercept, and what Steam knows of one game.
+
+mod play;
 
 use crate::prelude::{AppError, BTreeSet, collect_steam_library_inventory, collect_steam_status, collect_workshop_inventory, install_steam_intercept, load_instances, no_instances_error, Path, PathBuf, remove_steam_intercept, render_steam_libraries, render_steam_status, render_workshop_inventory, restore_steam_intercept_backup, status_steam_intercept, steam_library_root_for_game, SteamInterceptRequest};
 use super::{usage_error, OutputMode, default_game_root_path, print_json_report};
@@ -40,6 +42,10 @@ pub(super) fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppErro
     if arguments.first().map(String::as_str) == Some("intercept")
     {
         return handle_steam_intercept_command(arguments.into_iter().skip(1).collect());
+    }
+    if let Some(subcommand) = arguments.first().filter(|first| return play::SUBCOMMANDS.contains(&first.as_str())).cloned()
+    {
+        return play::handle(&subcommand, arguments.into_iter().skip(1).collect());
     }
     let mut json = false;
     let mut library: Option<PathBuf> = None;
@@ -108,7 +114,7 @@ pub(super) fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppErro
             };
             steam_workshop_report(OutputMode::from_json(json), &selector, library.as_deref())
         }
-        _ => Err(usage_error("steam supports `status`, `libraries` and `workshop`")),
+        _ => Err(usage_error("steam supports `status`, `libraries`, `workshop`, `intercept`, `game`, `achievements`, `history` and `open`")),
     };
 }
 

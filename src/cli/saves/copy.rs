@@ -1,6 +1,7 @@
 //! `saves copy`: reproduce state by copying whole blocks or named-field prefixes from one save into a derived copy of another.
 
-use crate::prelude::{AppError, copy_state, PathBuf, SaveCodec};
+use crate::prelude::{AppError, CopyRequest, PathBuf, SaveCodec, plan_copy};
+use super::checked_writing::{WriteChecks, print_findings};
 use super::fields::refuse_layout_save;
 use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
@@ -12,9 +13,14 @@ pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), App
     let mut blocks: Vec<usize> = Vec::new();
     let mut prefixes: Vec<String> = Vec::new();
     let mut json = false;
+    let mut checks = WriteChecks::default();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
+        if checks.take(&argument, &mut iter)?
+        {
+            continue;
+        }
         match argument.as_str()
         {
             "--json" => json = true,
@@ -61,7 +67,23 @@ pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), App
     };
     refuse_layout_save("copy", &source, game.as_deref())?;
     let codec = SaveCodec::for_both_saves(&source, &target, game.as_deref())?;
-    let report = copy_state(&codec, &source, &target, &output, &blocks, &prefixes)?;
+    let request = CopyRequest { source: &source, target: &target, output: &output, blocks: &blocks, prefixes: &prefixes };
+    let plan = plan_copy(&codec, &request)?;
+    if checks.is_dry_run
+    {
+        if json
+        {
+            let copied = serde_json::json!({ "dry_run": true, "copied": plan.copied, "findings": plan.findings, "notes": plan.notes });
+            return print_json_report(&copied);
+        }
+        println!("dry run, nothing is written: {}", target.display());
+        plan.copied.iter().for_each(|item| println!("  would copy {item}"));
+        print_findings(&plan.findings);
+        plan.notes.iter().for_each(|note| println!("  note: {note}"));
+        return Ok(());
+    }
+    checks.require(&plan.findings)?;
+    let report = plan.write(&request, &checks.consent())?;
     if json
     {
         print_json_report(&report)?;
@@ -74,6 +96,7 @@ pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), App
     {
         println!("  copied {item}");
     }
+    print_findings(&report.findings);
     for note in &report.notes
     {
         println!("  note: {note}");

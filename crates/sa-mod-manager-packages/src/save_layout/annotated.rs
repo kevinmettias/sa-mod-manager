@@ -260,6 +260,9 @@ pub struct AnnotatedLayout
     /// a module of its own, that knows more of them than the layout describes.
     #[serde(skip)]
     pub lists_every_field: bool,
+    /// The fields that the codec of the save writes along with a change by itself.
+    #[serde(skip)]
+    pub written_along: Vec<String>,
     /// The save does not agree with its own length, or two of its fields that are
     /// the same in a save that is whole are not.
     #[serde(skip)]
@@ -277,6 +280,21 @@ impl AnnotatedLayout
     {
         let is_doubted = self.is_not_whole || self.checksum.as_ref().is_some_and(|checksum| return !checksum.verified);
         return is_doubted.then_some(DOUBT);
+    }
+
+    /// Whether the codec of the save writes more than what was asked for: whatever
+    /// else the game keeps about it.
+    #[must_use]
+    pub fn has_codec_writing_along(&self) -> bool
+    {
+        return !self.written_along.is_empty();
+    }
+
+    /// Whether the codec of the save may change this field along with another.
+    #[must_use]
+    pub fn is_written_along(&self, path: &str) -> bool
+    {
+        return self.written_along.iter().any(|pattern| return super::glob_matches(pattern, path));
     }
 
     /// Where the save is, and whether what it says can be believed.

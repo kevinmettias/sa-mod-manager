@@ -2,7 +2,7 @@
 
 mod local_time;
 
-pub use local_time::{local_datetime, local_day};
+pub use local_time::{local_datetime, local_day, unix_of_local_stamp};
 
 const SECONDS_PER_MINUTE: u64 = 60;
 
@@ -41,6 +41,8 @@ const JANUARY_FEBRUARY_SHIFT: i64 = 3;
 const MARCH_BASED_YEAR_END_SHIFT: i64 = 9;
 
 const FEBRUARY_MONTH: u32 = 2;
+
+const MONTHS_PER_YEAR: i64 = 12;
 
 /// Format a Unix timestamp (seconds) as a readable UTC datetime. Returns an
 /// em dash for a zero/unknown timestamp.
@@ -112,6 +114,29 @@ fn civil_from_days(days: i64) -> Option<CivilDate>
         year
     };
     return Some(CivilDate { year, month, day });
+}
+
+/// The day count of [`civil_from_days`] for a date of the calendar.
+fn days_from_civil(date: &CivilDate) -> Option<i64>
+{
+    let year = if date.month <= FEBRUARY_MONTH { date.year.checked_sub(1)? } else { date.year };
+    let year_of_era = year.rem_euclid(YEARS_PER_ERA);
+    let month_position = i64::from(date.month).checked_add(MARCH_BASED_YEAR_END_SHIFT)?.checked_rem(MONTHS_PER_YEAR)?;
+    let days_before_month = MONTH_FORMULA_DIVISOR
+        .checked_mul(month_position)?
+        .checked_add(MONTH_FORMULA_OFFSET)?
+        / MONTH_FORMULA_MULTIPLIER;
+    let day_of_year = days_before_month.checked_add(i64::from(date.day))?.checked_sub(1)?;
+    let day_of_era = DAYS_PER_COMMON_YEAR
+        .checked_mul(year_of_era)?
+        .checked_add(year_of_era / LEAP_YEAR_DIVISOR)?
+        .checked_sub(year_of_era / YEARS_PER_CENTURY)?
+        .checked_add(day_of_year)?;
+    return year
+        .div_euclid(YEARS_PER_ERA)
+        .checked_mul(DAYS_PER_ERA)?
+        .checked_add(day_of_era)?
+        .checked_sub(CIVIL_EPOCH_OFFSET_DAYS);
 }
 
 #[cfg(test)]

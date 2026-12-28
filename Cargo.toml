@@ -4,6 +4,7 @@ members = [
     "crates/sa-mod-manager-engine",
     "crates/sa-mod-manager-foundation",
     "crates/sa-mod-manager-packages",
+    "crates/sa-mod-manager-steam",
     "crates/sa-mod-manager-content-identity",
     "crates/sa-mod-manager-file-system",
     "crates/sa-mod-manager-record-log",

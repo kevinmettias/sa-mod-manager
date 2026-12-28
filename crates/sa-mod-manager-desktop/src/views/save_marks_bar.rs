@@ -5,7 +5,7 @@
 use eframe::egui::{self, CornerRadius, Margin, Stroke};
 use super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use crate::theme::{self, colors};
-use super::super::window::{ManagerWindow, SaveLabel, SavePlace};
+use super::super::window::{ManagerWindow, ReviewFrom, SaveLabel, SavePlace};
 use super::super::state::UiTab;
 
 impl ManagerWindow
@@ -36,10 +36,10 @@ impl ManagerWindow
         let count = marks.count();
         let hint = match &save.place
         {
-            SavePlace::File(path) => format!("Changes {} after a backup of it", path.display()),
+            SavePlace::File(path) => format!("Shows what would change in {}, and what could break, before anything is written", path.display()),
             SavePlace::InSet(save) => format!(
-                "Adds a revision to the save set `{}`. The next launch of the profile puts it in the game's folder, and \
-                 the save as it is now stays in the set's history",
+                "Shows what would change, and what could break, before anything is written. It becomes a revision of the save \
+                 set `{}`, which the next launch of the profile puts in the game's folder",
                 save.set
             ),
         };
@@ -52,9 +52,9 @@ impl ManagerWindow
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 Icon::Edit.show(ui, ICON_SIDE, colors.accent);
-                let text = if count == 1 { "1 item to mark".to_string() } else { format!("{count} items to mark") };
+                let text = if count == 1 { format!("1 item to mark in {name}") } else { format!("{count} items to mark in {name}") };
                 ui.label(theme::strong(ui, text, theme::BODY_SIZE));
-                let button = ui.add_enabled_ui(refused.is_none(), |ui| return labeled_button(ui, Icon::Saves, &format!("Write to {name}"), Weight::Main));
+                let button = ui.add_enabled_ui(refused.is_none(), |ui| return labeled_button(ui, Icon::Saves, "Apply to save\u{2026}", Weight::Main));
                 write = button.inner.on_hover_text(hint).clicked();
                 discard = labeled_button(ui, Icon::Close, "Discard", Weight::Plain).clicked();
                 if matches!(self.tab, UiTab::Map)
@@ -73,7 +73,7 @@ impl ManagerWindow
         });
         if write
         {
-            self.write_save_marks();
+            self.review_staged(ReviewFrom::Marks, None);
         }
         else if discard
         {

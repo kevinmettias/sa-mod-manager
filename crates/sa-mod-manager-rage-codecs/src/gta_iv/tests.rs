@@ -278,19 +278,40 @@ fn register_jumps(script: TestScript, arrays: [i16; 5]) -> TestScript
 }
 
 #[test]
-fn stunt_jump_markers_are_the_middle_of_the_take_off_zone_in_jump_order()
+fn a_stunt_jump_goes_from_the_middle_of_its_take_off_zone_to_that_of_its_landing_zone()
 {
     let mut script = TestScript::default();
     script = point_store(script, [-20.5, 8.0], 1, 212);
     script = point_store(script, [100.0, -40.0], 0, 61);
     script = point_store(script, [-30.5, 4.0], 1, 61);
     script = point_store(script, [110.0, -50.0], 0, 212);
-    script = point_store(script, [900.0, 900.0], 0, 514);
+    for (index, x) in [(0, 200.0), (1, -80.0)]
+    {
+        script = point_store(script, [x, 10.0], index, 514);
+        script = point_store(script, [x + 10.0, 30.0], index, 665);
+        script = point_store(script, [900.0, 900.0], index, 363);
+    }
     let files = script_files("stunt.sco", register_jumps(script, [61, 212, 514, 665, 363]));
 
-    let positions = stunt_jumps(&scripts(&files));
+    let jumps = stunt_jumps(&scripts(&files));
 
-    assert_eq!(positions, Ok(ItemPlaces::Listed(vec![[105.0, -45.0], [-25.5, 6.0]])));
+    let first = Span { start: [105.0, -45.0], end: [205.0, 20.0] };
+    let second = Span { start: [-25.5, 6.0], end: [-75.0, 20.0] };
+    assert_eq!(jumps, Ok(ItemPlaces::Spans(vec![first, second])));
+}
+
+#[test]
+fn a_stunt_jump_without_a_landing_zone_is_refused()
+{
+    let mut script = TestScript::default();
+    script = point_store(script, [1.0, 1.0], 0, 61);
+    script = point_store(script, [2.0, 2.0], 0, 212);
+    script = point_store(script, [3.0, 3.0], 0, 514);
+    let files = script_files("stunt.sco", register_jumps(script, [61, 212, 514, 665, 363]));
+
+    let error = stunt_jumps(&scripts(&files)).expect_err("half a zone is none");
+
+    assert_eq!(error.to_string(), "`stunt.sco` has no landing zone for jump 0");
 }
 
 #[test]

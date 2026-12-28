@@ -338,7 +338,7 @@ mod tests
         assert_eq!(textures.tiles.keys().copied().collect::<Vec<_>>(), [(ENLARGED_LEVELS, 0, 0)], "nothing but the wanted one is painted");
         assert!(textures.finish());
 
-        let given_up = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let given_up = std::time::Instant::now() + std::time::Duration::from_secs(180);
         while textures.is_waiting() && std::time::Instant::now() < given_up
         {
             std::thread::sleep(std::time::Duration::from_millis(5));

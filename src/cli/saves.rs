@@ -8,6 +8,7 @@ mod dump;
 mod edit;
 mod replay;
 mod artifact;
+mod checked_writing;
 mod runtime_bridge;
 mod snapshots;
 mod policy;

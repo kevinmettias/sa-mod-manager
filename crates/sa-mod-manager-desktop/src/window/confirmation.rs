@@ -44,7 +44,10 @@ impl ManagerWindow
         return self.pending_confirm.is_some()
             || self.pending_vault_choice.is_some()
             || self.launch.pending_managed.is_some()
-            || self.update.plan.is_some();
+            || self.update.plan.is_some()
+            || self.protection.question.is_some()
+            || self.apply_review.is_some()
+            || self.leaving.question.is_some();
     }
 
     /// Queue a destructive action for modal confirmation instead of running it.

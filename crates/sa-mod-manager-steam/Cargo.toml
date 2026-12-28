@@ -1,0 +1,17 @@
+[package]
+name = "sa-mod-manager-steam"
+version = "0.1.0"
+edition = "2024"
+description = "What Steam keeps about a game on this computer, read and never written, and the record of how it changed"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation" }
+
+[dev-dependencies]
+sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation", features = ["test-support"] }

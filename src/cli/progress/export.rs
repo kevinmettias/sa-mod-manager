@@ -54,6 +54,7 @@ fn placed_items(opened: &OpenedChecklist, report: &ProgressReport, install_root:
         package_id: &package.id,
         progress: &checklist.progress,
         report,
+        annotated: &checklist.annotated,
         game_root: install_root,
         other_installs: &|file| return other_installs_with(install_root, file),
         install_root: codec_root,

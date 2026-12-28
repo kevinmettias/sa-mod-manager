@@ -3,12 +3,19 @@
 
 use crate::prelude::{AppError, Path, fs, sha256_file, write_bytes_atomic};
 use crate::capabilities::save_sheet::sheet_of_package;
+use crate::logging::log_warn;
 use super::content_identity::sha256_bytes;
 use super::save_editing::running_session::running_session_error;
 use super::save_session::is_in_play;
 use super::save_sets::SetSave;
 
 pub(crate) mod edit_log;
+
+/// The folder in which an edit of the save at `path` keeps the save from before it.
+pub fn backup_folder_of(path: &Path) -> crate::prelude::PathBuf
+{
+    return edit_log::backup_folder_of(path);
+}
 
 /// The bytes an edit started from and where they came from.
 #[derive(Clone, Copy)]
@@ -103,8 +110,14 @@ impl<'a> OpenedSave<'a>
         refuse_save_in_play(output)?;
         self.require_unchanged()?;
         write_bytes_atomic(output, edited)?;
+        let written = WrittenSave::file(output, None)?;
+        if written.bytes != edited
+        {
+            fs::remove_file(output)?;
+            return Err(not_as_meant(output, "it was taken away again; the save it came from is as it was"));
+        }
         edit_log::note_copy(self.path, self.sha256(), output, edited, reason);
-        return WrittenSave::file(output, None);
+        return Ok(written);
     }
 
     /// Replace the opened save with `edited` at `destination`, which is the
@@ -119,13 +132,33 @@ impl<'a> OpenedSave<'a>
         reason: &str,
     ) -> Result<WrittenSave, AppError>
     {
+        return self.replace_through(&|path, bytes| return write_bytes_atomic(path, bytes), destination, edited, backup_directory, reason);
+    }
+
+    /// As [`Self::replace`], with another way to write a file: a test shows with it
+    /// what a disk that does not keep its word leaves behind.
+    fn replace_through(
+        &self,
+        write: &dyn Fn(&Path, &[u8]) -> Result<(), AppError>,
+        destination: &Path,
+        edited: &[u8],
+        backup_directory: Option<&Path>,
+        reason: &str,
+    ) -> Result<WrittenSave, AppError>
+    {
         if let Some(save) = self.in_set
         {
             let file_name = destination.file_name().map(|name| return name.to_string_lossy().into_owned());
             let written = save.replace(file_name.as_deref().unwrap_or(save.file_name()), edited, reason)?;
+            let bytes = written.read()?;
+            if bytes != edited
+            {
+                written.replace(save.file_name(), self.bytes, "put back: the edit was not stored as it was meant")?;
+                return Err(not_as_meant(self.path, "the save set has the save from before it again"));
+            }
             return Ok(WrittenSave {
                 place: written.place(),
-                bytes: written.read()?,
+                bytes,
                 backup: Some(SaveBackup { place: save.place(), sha256: self.sha256() }),
                 in_set: Some(written),
             });
@@ -147,7 +180,11 @@ impl<'a> OpenedSave<'a>
         // Checked last, so that a save the game wrote while the edit was
         // prepared is not replaced: the backup would not hold it.
         self.require_unchanged()?;
-        write_bytes_atomic(destination, edited)?;
+        let outcome = write(destination, edited).and_then(|()| return WrittenSave::file(destination, None));
+        if !outcome.as_ref().is_ok_and(|written| return written.bytes == edited)
+        {
+            return Err(self.put_back(destination, &backup, outcome.err()));
+        }
         if is_renamed
         {
             fs::remove_file(self.path).map_err(|err| {
@@ -156,6 +193,33 @@ impl<'a> OpenedSave<'a>
         }
         return WrittenSave::file(destination, Some(backup));
     }
+
+    /// Undo a write that did not leave what was meant, and say what is there now.
+    fn put_back(&self, destination: &Path, backup: &SaveBackup, failure: Option<AppError>) -> AppError
+    {
+        let cause = failure.map(|failure| return format!(" ({failure})")).unwrap_or_default();
+        if destination != self.path && destination.is_file() && let Err(error) = fs::remove_file(destination)
+        {
+            log_warn!("{} is left from an edit that failed: {error}", destination.display());
+        }
+        let is_whole = || return fs::read(self.path).is_ok_and(|bytes| return bytes == self.bytes);
+        let is_back = is_whole() || write_bytes_atomic(self.path, self.bytes).is_ok() && is_whole();
+        let now = if is_back
+        {
+            "the save from before the edit is back in its place".to_string()
+        }
+        else
+        {
+            format!("the save could not be put back either; its copy is {}", backup.place)
+        };
+        return not_as_meant(destination, &format!("{now}{cause}"));
+    }
+}
+
+/// The error for a file that does not hold what was written to it.
+fn not_as_meant(path: &Path, now: &str) -> AppError
+{
+    return AppError::Tool(format!("{} did not hold the edited save after writing it, so {now}", path.display()));
 }
 
 /// How many addresses the reason of an edit names.
@@ -265,6 +329,29 @@ mod tests
         assert_eq!(written.bytes, b"edited");
         let backup = written.backup.expect("an edit in place keeps the original");
         assert_eq!(fs::read(&backup.place).expect("read backup"), b"the game saved");
+        fs::remove_dir_all(&root).expect("remove test folder");
+    }
+
+    #[test]
+    fn a_write_that_went_wrong_is_undone_and_told()
+    {
+        let root = folder("went-wrong");
+        let (source, renamed) = (root.join("save 1"), root.join("save 2"));
+        fs::write(&source, b"original").expect("write source");
+        let opened = OpenedSave::file(&source, b"original");
+        let backups = root.join("backups");
+        let cut_short = |path: &Path, bytes: &[u8]| return write_bytes_atomic(path, bytes.get(..3).unwrap_or(bytes));
+        let fails = |_: &Path, _: &[u8]| return Err(AppError::Tool("the disk is full".to_string()));
+        for destination in [&source, &renamed]
+        {
+            let told = opened.replace_through(&cut_short, destination, b"edited", Some(&backups), "test").expect_err("half a save").to_string();
+            assert!(told.contains("the save from before the edit is back in its place"), "{told}");
+            assert_eq!(fs::read(&source).expect("read source"), b"original");
+            assert!(!renamed.exists(), "the half save is gone");
+        }
+        let told = opened.replace_through(&fails, &source, b"edited", Some(&backups), "test").expect_err("nothing written").to_string();
+        assert!(told.contains("the disk is full"), "{told}");
+        assert_eq!(fs::read(&source).expect("read source"), b"original");
         fs::remove_dir_all(&root).expect("remove test folder");
     }
 

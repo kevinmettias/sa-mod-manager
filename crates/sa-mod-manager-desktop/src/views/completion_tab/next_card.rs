@@ -10,7 +10,8 @@ use super::super::compact_text::{Piece, distance_in_words, fits_in, line_of_piec
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::state_marks::{CategoryLook, availability_color};
+use super::super::state_marks::availability_color;
+use super::look_of;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
 use crate::capabilities::progress::{Availability, ItemStanding};
@@ -148,8 +149,8 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     let tile = Rect::from_center_size(pos2(row.left() + TILE_SIDE / 2.0, row.center().y), Vec2::splat(TILE_SIDE));
     if let Some(category) = checklist.data.progress.categories.iter().position(|category| return category.id == item.category_id)
     {
-        let symbol = checklist.symbols.get(&item.category_id).map(String::as_str);
-        CategoryLook::new(category, symbol).paint_tile(ui.painter(), tile);
+        let icon = checklist.icon_of_item(&item.category_id, &item.id);
+        look_of(checklist, category, &item.category_id).with_icon(icon).paint_tile(ui.painter(), tile);
     }
 
     let small = egui::FontId::proportional(theme::SMALL_SIZE);

@@ -27,6 +27,12 @@ impl SaveSource
         return self.opened_for.as_ref().is_some_and(|(root, _)| return root == game_root);
     }
 
+    /// The game folder and the profile whose saves the panels read.
+    pub(crate) fn opened_for(&self) -> Option<&(PathBuf, String)>
+    {
+        return self.opened_for.as_ref();
+    }
+
     /// Follow the newest save again after the window moved to another game
     /// folder or profile: a save picked for the old one says nothing here.
     /// Returns whether it moved.

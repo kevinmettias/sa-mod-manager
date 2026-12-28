@@ -11,3 +11,9 @@ id = "gta-v.map-tiles"
 module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
+
+[[codec]]
+id = "gta-v.map-icons"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "map_icons"]

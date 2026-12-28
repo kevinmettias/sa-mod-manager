@@ -1,8 +1,8 @@
 //! Places of missions, activities and side jobs, from made-up scripts.
 
 use super::activities::{friend_activities, minigames, triathlons};
-use super::cab_jobs::{cab_customers, cab_jobs};
-use super::characters::{gay_tony_characters, gay_tony_meetings, random_character_meetings, random_characters};
+use super::cab_jobs::cab_jobs;
+use super::characters::{gay_tony_characters, random_characters};
 use super::odd_jobs::{assassinations, base_jumps, bike_thefts, exotic_exports, gang_wars, races};
 use super::story_missions::{gay_tony_missions, story_missions};
 use super::*;
@@ -427,13 +427,8 @@ fn an_episode_lists_its_characters_with_their_scripts()
         );
     };
 
-    let places = read(Edition::BalladOfGayTony, vec![("main.sco", main())], gay_tony_characters);
-    let meetings = read(Edition::BalladOfGayTony, vec![("main.sco", main())], gay_tony_meetings);
+    let meetings = read(Edition::BalladOfGayTony, vec![("main.sco", main())], gay_tony_characters);
 
-    assert_eq!(
-        places,
-        named(&[("tbogt-character-arnaud", [1.5, 2.0]), ("tbogt-character-margot", [3.5, 2.0])])
-    );
     let Ok(ItemPlaces::Chosen(meetings)) = meetings else
     {
         panic!("{meetings:?}");
@@ -442,9 +437,9 @@ fn an_episode_lists_its_characters_with_their_scripts()
     assert_eq!(
         told,
         [
-            ("tbogt-character-arnaud", 1, [1.5, 2.0]),
-            ("tbogt-character-arnaud", 2, [2.5, 2.0]),
-            ("tbogt-character-margot", 1, [3.5, 2.0]),
+            ("tbogt-character-arnaud", Some(1), [1.5, 2.0]),
+            ("tbogt-character-arnaud", Some(2), [2.5, 2.0]),
+            ("tbogt-character-margot", Some(1), [3.5, 2.0]),
         ]
     );
 }
@@ -471,20 +466,18 @@ fn cab_job(fares: i32) -> TestScript
 #[test]
 fn a_cab_job_begins_at_the_depot_and_the_save_chooses_the_customer()
 {
-    let job = || return vec![("roman8m.sco", cab_job(10))];
+    let jobs = read(Edition::Base, vec![("roman8m.sco", cab_job(10))], cab_jobs);
 
-    let begin = read(Edition::Base, job(), cab_jobs);
-    let customers = read(Edition::Base, job(), cab_customers);
-
-    assert_eq!(begin, named(&[("taxi", [810.0, -270.0])]));
-    let Ok(ItemPlaces::Chosen(customers)) = customers else
+    let Ok(ItemPlaces::Chosen(jobs)) = jobs else
     {
-        panic!("{customers:?}");
+        panic!("{jobs:?}");
     };
-    assert_eq!(customers.len(), 10);
-    let last = Choice { id: "taxi".to_string(), number: 9, place: [9.5, 20.0], end: Some([9.5, 30.0]) };
-    assert_eq!(customers.last(), Some(&last));
-    let fewer = read(Edition::Base, vec![("roman8m.sco", cab_job(9))], cab_customers);
+    assert_eq!(jobs.len(), 11);
+    let depot = Choice { id: "taxi".to_string(), number: None, place: [810.0, -270.0], end: None };
+    assert_eq!(jobs.first(), Some(&depot));
+    let last = Choice { id: "taxi".to_string(), number: Some(9), place: [9.5, 20.0], end: Some([9.5, 30.0]) };
+    assert_eq!(jobs.last(), Some(&last));
+    let fewer = read(Edition::Base, vec![("roman8m.sco", cab_job(9))], cab_jobs);
     assert!(fewer.is_err(), "ten of both, or the numbers in the save mean something else: {fewer:?}");
 }
 
@@ -497,12 +490,10 @@ fn every_meeting_with_a_character_has_its_place()
         return code.native_named(CREATE_CHARACTER, 7);
     };
 
-    let scripts = || return vec![("brian_1.sco", meeting(1.5)), ("brian_3.sco", meeting(3.5)), ("mel.sco", meeting(9.0))];
-    let first = read(Edition::Base, scripts(), random_characters);
-    let all = read(Edition::Base, scripts(), random_character_meetings);
+    let scripts = vec![("brian_1.sco", meeting(1.5)), ("brian_3.sco", meeting(3.5)), ("mel.sco", meeting(9.0))];
+    let all = read(Edition::Base, scripts, random_characters);
 
-    assert_eq!(first, named(&[("character-brian", [1.5, 2.0]), ("character-mel", [9.0, 2.0])]));
-    let choice = |id: &str, number, x| return Choice { id: id.to_string(), number, place: [x, 2.0], end: None };
+    let choice = |id: &str, number, x| return Choice { id: id.to_string(), number: Some(number), place: [x, 2.0], end: None };
     // The second meeting has no script here; the third keeps its number.
     let expected = [choice("character-brian", 1, 1.5), choice("character-brian", 3, 3.5), choice("character-mel", 1, 9.0)];
     assert_eq!(all, Ok(ItemPlaces::Chosen(expected.to_vec())));

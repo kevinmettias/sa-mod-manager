@@ -1,0 +1,156 @@
+# What the achievements of the store ask for, so that a locked one can say how far the
+# save is with it. The Legacy edition (app 271590) and the Enhanced edition (app 3240220)
+# have the same 77 achievements with the same ids.
+#
+# The numbers are those the store counts itself: 51 spaceship parts are the fifty parts
+# and the mission that brings them back, 51 for Leonora Johnson the fifty scraps and the
+# last mission, 31 for the waste the thirty barrels and the dock.
+#
+# Which mission gives which achievement: https://powerpyx.com/guides/grand_theft_auto_v.html
+# and https://www.gamesradar.com/uk/gta5-achievement-trophy-guide
+
+# The story.
+
+[[achievement]]
+id = "ACH00"
+items = ["missions/m_arm1"]
+
+[[achievement]]
+id = "ACH01"
+items = ["missions/m_fam4"]
+
+[[achievement]]
+id = "ACH02"
+items = ["missions/m_mar1"]
+
+[[achievement]]
+id = "ACH03"
+items = ["missions/m_mic1"]
+
+[[achievement]]
+id = "ACH04"
+items = ["missions/sc_fin_k_choice"]
+
+[[achievement]]
+id = "ACH05"
+items = ["missions/m_jh2a"]
+
+[[achievement]]
+id = "ACH06"
+items = ["missions/m_dh2a"]
+
+[[achievement]]
+id = "ACH07"
+items = ["missions/m_rh2"]
+
+[[achievement]]
+id = "ACH08"
+items = ["missions/m_ah3a"]
+
+[[achievement]]
+id = "ACH09"
+items = ["missions/m_fh2a"]
+
+[[achievement]]
+id = "ACH42"
+items = ["missions/m_fib4"]
+
+# Medals, collections and jobs.
+
+[[achievement]]
+id = "ACH10"
+items = [{ of = ["gold-missions/*", "gold-strangers/*"], needed = 70 }]
+what = "gold medals"
+
+[[achievement]]
+id = "ACH11"
+game_percent = 100
+what = "percent of the game"
+
+[[achievement]]
+id = "ACH12"
+items = ["properties/property-taxi-lot"]
+also = "a private fare for the cab company"
+
+[[achievement]]
+id = "ACH13"
+items = ["optional-jobs/ojda*", "optional-jobs/ojdg*"]
+what = "trafficking jobs"
+
+[[achievement]]
+id = "ACH14"
+items = ["gold-flight-school/*", "gold-shooting-range/*", "first-places/*"]
+what = "gold medals and first places"
+also = "first places in the street and sea races, which the checklist does not have"
+
+[[achievement]]
+id = "ACH15"
+items = ["spaceship-parts/*", "strangers/sc_rc_ome2"]
+what = "spaceship parts and the mission that brings them back"
+
+[[achievement]]
+id = "ACH16"
+items = ["letter-scraps/*", "strangers/sc_rc_dre1"]
+what = "letter scraps and the mission after them"
+
+[[achievement]]
+id = "ACH17"
+items = ["nuclear-waste/*", "properties/property-sonar-collections"]
+what = "barrels of waste and the dock"
+
+[[achievement]]
+id = "ACH18"
+items = ["optional-jobs/sc_rc_ram*"]
+what = "rampages"
+
+[[achievement]]
+id = "ACH19"
+items = ["stunt-jumps/*"]
+what = "stunt jumps"
+
+[[achievement]]
+id = "ACH20"
+items = ["optional-strangers/sc_rc_eps*"]
+what = "missions of the Epsilon program"
+
+[[achievement]]
+id = "ACH27"
+items = [{ of = "optional-jobs/sc_ojbb*", needed = 1 }]
+what = "bail bond jobs"
+also = "the target has to be alive on arrival, which the save does not say"
+
+# The store counts 65: the fifteen knife flights, and the fifty bridges the game speaks
+# of. The save has 53 places under bridges, and each counts.
+[[achievement]]
+id = "ACH29"
+items = ["knife-flights/*", { of = "under-the-bridge/*", needed = 50 }]
+what = "flights"
+
+[[untied]]
+ids = ["ACH21", "ACH22", "ACH23", "ACH26", "ACH28"]
+why = "the checklist has no item for it, and where the save keeps it is not known"
+
+[[untied]]
+ids = ["ACH24", "ACH25"]
+why = "the save keeps what the three have, and where it keeps what they spent or earned is not known"
+
+[[untied]]
+ids = ["ACH50"]
+why = "the save has the uncovered squares of the map, but not how many of them the game asks for"
+
+[[untied]]
+ids = ["ACH51"]
+why = "where the save keeps the time in first person is not known"
+
+[[untied]]
+ids = ["ACHH11", "ACHR2", "ACHR3", "ACHR4", "ACHR5", "ACHR6", "ACHR7", "ACHR8", "ACHR9", "ACHR10"]
+why = "it belongs to the editor and the director mode, of which the save of the story says nothing"
+
+[[untied]]
+ids = [
+    "ACH30", "ACH31", "ACH32", "ACH33", "ACH34", "ACH35", "ACH36", "ACH38", "ACH39", "ACH40", "ACH41", "ACH43",
+    "ACH45", "ACH46", "ACH47", "ACH48", "ACH49",
+    "ACHH1", "ACHH2", "ACHH3", "ACHH4", "ACHH5", "ACHH6", "ACHH7", "ACHH8", "ACHH10",
+    "ACHGO1", "ACHGO2", "ACHGO3", "ACHGO4", "ACHGO5", "ACHGO6", "ACHGO7", "ACHGO8",
+]
+why = "it belongs to GTA Online, whose character is kept by the game's servers and not in a save"

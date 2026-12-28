@@ -176,7 +176,134 @@ shared = true
 category = "triathlon"
 position = { codec = "gta-sa.triathlon-positions" }
 
-# The character that stands for each category on a marker that is large enough.
+# The game's own marks of its map, by the names of their textures. Where a mission
+# begins, the mission script says which mark stands there; what is not from it says so.
+# Without a mark of its own in the game: the collection awards, snapshots, horseshoes,
+# oysters and stunt jumps.
+[icons]
+codec = "gta-sa.map-icons"
+player = "radar_centre"
+
+[icons.categories]
+races = "radar_flag"
+schools = "radar_school"
+school_gold_medals = "radar_school"
+challenges = "radar_race"
+gyms = "radar_gym"
+shooting_range = "radar_ammugun"
+properties = "radar_propertyg"
+girlfriends = "radar_girlfriend"
+# The game marks a territory under attack with it, not every territory.
+territories = "radar_enemyattack"
+# Of these the game marks none. They have the mark that comes nearest.
+assets = "radar_cash"
+export_lists = "radar_impound"
+tags = "radar_spray"
+skills = "radar_gym"
+triathlon = "radar_flag"
+
+[icons.people]
+Sweet = "radar_sweet"
+"Big Smoke" = "radar_bigsmoke"
+Ryder = "radar_ryder"
+"OG Loc" = "radar_ogloc"
+"C.R.A.S.H." = "radar_crash1"
+Cesar = "radar_cesarviapando"
+Catalina = "radar_catalinapink"
+"The Truth" = "radar_thetruth"
+CJ = "radar_cj"
+"Loco Syndicate" = "radar_locosyndicate"
+Woozie = "radar_woozie"
+Zero = "radar_zero"
+"Wang Cars" = "radar_cesarviapando"
+"Mike Toreno" = "radar_torenoranch"
+"Ken Rosenberg" = "radar_mafiacasino"
+"Salvatore Leone" = "radar_mafiacasino"
+"Madd Dogg" = "radar_maddog"
+
+# The game marks many missions with their place or their kind, not with who gives them.
+[[icons.items]]
+icon = "radar_cj"
+items = [
+    "missions_los_santos/big-smoke", "missions_return/vertical-bird", "missions_return/home-coming",
+    "missions_return/cut-throat-business", "missions_return/riot",
+]
+
+[[icons.items]]
+icon = "radar_sweet"
+items = ["missions_los_santos/doberman"]
+
+# The robberies in the countryside, and those that lead to the great one.
+[[icons.items]]
+icon = "radar_cash"
+items = [
+    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+    "missions_las_venturas/architectural-espionage", "missions_las_venturas/key-to-her-heart",
+    "missions_las_venturas/dam-and-blast", "missions_las_venturas/cop-wheels",
+    "missions_las_venturas/up-up-and-away", "missions_las_venturas/breaking-the-bank-at-caligulas",
+]
+
+# In Doherty the script uses this mark beside others; which mission has it there is
+# inferred from the one at the pier.
+[[icons.items]]
+icon = "radar_triads"
+items = [
+    "missions_san_fierro/pier-69", "missions_san_fierro/torenos-last-flight",
+    "missions_san_fierro/yay-ka-boom-boom",
+]
+
+# The ranch has two marks. That the question is for the first mission is inferred.
+[[icons.items]]
+icon = "radar_qmark"
+items = ["missions_desert/monster"]
+
+[[icons.items]]
+icon = "radar_school"
+items = ["missions_desert/learning-to-fly"]
+
+[[icons.items]]
+icon = "radar_airyard"
+items = [
+    "missions_desert/n-o-e", "missions_desert/stowaway", "missions_desert/black-project",
+    "missions_desert/green-goo",
+]
+
+[[icons.items]]
+icon = "radar_triadscasino"
+items = [
+    "missions_las_venturas/fender-ketchup", "missions_las_venturas/explosive-situation",
+    "missions_las_venturas/youve-had-your-chips", "missions_las_venturas/don-peyote",
+    "missions_las_venturas/fish-in-a-barrel", "missions_return/a-home-in-the-hills",
+]
+
+[[icons.items]]
+icon = "radar_race"
+items = ["races/8-track", "races/dirt-track"]
+
+[[icons.items]]
+icon = "radar_truck"
+items = ["assets/trucking"]
+
+[[icons.items]]
+icon = "radar_bulldozer"
+items = ["assets/quarry"]
+
+# The marks of the stations and hospitals, where these vehicles stand.
+[[icons.items]]
+icon = "radar_hostpital"
+items = ["vehicle_jobs/paramedic"]
+
+[[icons.items]]
+icon = "radar_fire"
+items = ["vehicle_jobs/firefighter"]
+
+[[icons.items]]
+icon = "radar_police"
+items = ["vehicle_jobs/vigilante"]
+
+# The character that stands for each category on a marker that is large enough, where
+# the game has no mark of its own.
 [symbols]
 skills = "🏋"
 missions_los_santos = "🎬"

@@ -658,6 +658,7 @@ position = { codec = "demo.positions" }
                 categories: Vec::new(),
                 story: None,
                 skills: Vec::new(),
+                steps: std::collections::BTreeMap::new(),
             },
             markers: vec![MapMarker {
                 package: "gta-sa".to_string(),
@@ -670,8 +671,10 @@ position = { codec = "demo.positions" }
                 region: Some("Harbour".to_string()),
                 standing: None,
                 person: None,
+                icon: None,
                 characters: Vec::new(),
                 others: Vec::new(),
+                numbered: None,
                 end: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
@@ -685,6 +688,7 @@ position = { codec = "demo.positions" }
             explored: None,
             image: None,
             image_source_identity: None,
+            icons: Default::default(),
         };
     }
 

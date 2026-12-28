@@ -14,7 +14,7 @@ use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, reg
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
 use super::super::theme;
-use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, MarkerKey, SincePanelState, Wish};
+use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::{as_sentence, distance_in_words};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
@@ -541,14 +541,15 @@ impl ManagerWindow
             Some(ChecklistAction::Want { category, item, done, is_done }) =>
             {
                 let save = checklist.save.clone();
-                self.completion.save_marks.want(&save, &category, &item, Wish { done, is_done });
+                self.stage_mark(&save, &category, &item, Wish { done, is_done });
             }
             Some(ChecklistAction::WantAll { items, done }) =>
             {
-                for ItemToMark { category, item, is_done } in items
-                {
-                    self.completion.save_marks.want(&checklist.save, &category, &item, Wish { done, is_done });
-                }
+                let marks = items.into_iter().map(|ItemToMark { category, item, is_done }| {
+                    return MarkWish { category, item, wish: Wish { done, is_done } };
+                });
+                let (save, marks) = (checklist.save.clone(), marks.collect());
+                self.stage_marks(&save, marks);
             }
         }
         self.land_below_the_list(ui, title, below);
@@ -599,7 +600,7 @@ impl ManagerWindow
                 let cards = ui.horizontal(|ui| {
                     for group in row
                     {
-                        if group_card(ui, width, group, &sign_of(checklist, group), is_open(group))
+                        if group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), is_open(group))
                         {
                             action = Some(ChecklistAction::Toggle(group.key.clone()));
                         }
@@ -662,7 +663,8 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 if matches!(head, ListHead::Alone(_))
                 {
-                    list_tile(ui, &sign_of_list(checklist, group));
+                    let sign = sign_of_list(ui.ctx(), checklist, group);
+                    list_tile(ui, &sign);
                 }
                 ui.label(theme::strong(ui, group.name.as_str(), theme::SUBTITLE_SIZE));
                 let count = group.items.len();
@@ -853,7 +855,7 @@ fn cards(
 
 /// What the tile of a group shows: a category has the colour and the sign it
 /// has on the map.
-fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
+fn sign_of<'c>(context: &egui::Context, checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
 {
     if let Some(category) = group.category
     {
@@ -863,22 +865,40 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
     {
         return GroupSign::Icon(Icon::Locate);
     }
-    return sign_of_kinds(checklist, &group.kinds);
+    let kinds = kinds_left(checklist, &group.kinds);
+    return match look_of_person(context, checklist, group)
+    {
+        Some(look) => GroupSign::Person(look, group.when(), kinds),
+        None => GroupSign::Kinds(kinds),
+    };
+}
+
+/// The icon that the game has for the one who gives what is in the group.
+fn look_of_person<'c>(context: &egui::Context, checklist: &'c Checklist, group: &ItemGroup) -> Option<CategoryLook<'c>>
+{
+    let icon = checklist.icons.as_ref()?.of_person(group.person()?)?;
+    GameIcon::named(context, icon)?;
+    let category = group.kinds.first().map_or(0, |kind| return kind.category);
+    return Some(CategoryLook::new(category, None).with_icon(Some(icon)));
 }
 
 /// The same for a list without a card. It goes by what is listed, for the rest of
 /// the group is not told of there.
-fn sign_of_list<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
+fn sign_of_list<'c>(context: &egui::Context, checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
 {
     return match group.category
     {
         Some(category) => GroupSign::Category(look_of(checklist, category, &group.key), group.when_listed()),
-        None if group.items.is_empty() || group.is_by_distance() => sign_of(checklist, group),
-        None => sign_of_kinds(checklist, &group.listed_kinds),
+        None if group.items.is_empty() || group.is_by_distance() => sign_of(context, checklist, group),
+        None => match look_of_person(context, checklist, group)
+        {
+            Some(look) => GroupSign::Person(look, group.when_listed(), kinds_left(checklist, &group.listed_kinds)),
+            None => GroupSign::Kinds(kinds_left(checklist, &group.listed_kinds)),
+        },
     };
 }
 
-fn sign_of_kinds<'c>(checklist: &'c Checklist, kinds: &[Kind]) -> GroupSign<'c>
+fn kinds_left<'c>(checklist: &'c Checklist, kinds: &[Kind]) -> Vec<KindLeft<'c>>
 {
     let kinds = kinds.iter().filter_map(|kind| {
         let category = checklist.report.categories.get(kind.category)?;
@@ -890,13 +910,13 @@ fn sign_of_kinds<'c>(checklist: &'c Checklist, kinds: &[Kind]) -> GroupSign<'c>
             is_later: kind.is_later(),
         });
     });
-    return GroupSign::Kinds(kinds.collect());
+    return kinds.collect();
 }
 
 /// What the category at `category` in the checklist looks like.
 pub(super) fn look_of<'c>(checklist: &'c Checklist, category: usize, id: &str) -> CategoryLook<'c>
 {
-    return CategoryLook::new(category, checklist.symbols.get(id).map(String::as_str));
+    return CategoryLook::new(category, checklist.symbols.get(id).map(String::as_str)).with_icon(checklist.icon_of(id));
 }
 
 /// Draw the lines this tab shares with others. One that is wider than the

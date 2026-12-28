@@ -3,7 +3,7 @@
 //! games. Ctrl+K opens it over any page.
 
 use eframe::egui::{self, Align, Align2, CornerRadius, Key, Layout, Margin, Modifiers, Rect, Sense, Stroke, Vec2, pos2, vec2};
-use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_library, of_save};
+use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_files, of_library, of_save};
 use self::matching::{found_letters, plain};
 use super::cards::overline;
 use super::completion_tab::map_link;
@@ -123,6 +123,7 @@ fn about(tab: UiTab) -> &'static str
         UiTab::Saves => "Edit, compare and restore saves",
         UiTab::Completion => "What is left for a true 100%",
         UiTab::Map => "Where everything is, and routes through it",
+        UiTab::Steam => "Play time, achievements, and what Steam keeps about the game",
         UiTab::Game => "The install, its variants and its folders",
     };
 }
@@ -295,6 +296,8 @@ impl ManagerWindow
         }
         let in_profile = |id: &str| return self.state.mods.iter().any(|item| return item.in_selected_profile && item.config.id == id);
         entries.extend(of_library(&library, in_profile));
+        let index = self.content.index.as_ref();
+        entries.extend(of_files(&facts.kinds, |kind| return index.map(|index| return index.category_count(kind))));
         for profile in &self.state.profiles
         {
             let told = self.profile_description(profile).unwrap_or_default();
@@ -417,6 +420,13 @@ impl ManagerWindow
                 self.tab = UiTab::Map;
             }
             Goal::Mod(id) => self.open_mod_details(&id),
+            Goal::Files(kind) =>
+            {
+                self.content.search.clear();
+                self.content.conflicts_only = false;
+                self.content.category = Some(kind);
+                self.tab = UiTab::Content;
+            }
             Goal::Profile(profile) =>
             {
                 if self.selected_profile != profile
@@ -437,6 +447,7 @@ impl ManagerWindow
                 self.library.side = LibrarySide::All;
                 self.tab = UiTab::Mods;
             }
+            Goal::List(Kind::Files) => self.tab = UiTab::Content,
             Goal::List(_) => self.list_in_checklist(self.finder.search.trim().to_string()),
         }
     }
@@ -508,6 +519,7 @@ fn with_lists(mut found: Vec<Found>) -> Vec<Found>
             Kind::Item | Kind::Category => (Icon::Completion, "in the checklist"),
             Kind::Value => (Icon::Edit, "in the save editor"),
             Kind::Mod => (Icon::Library, "in the library"),
+            Kind::Files => (Icon::Content, "on the Content page"),
             Kind::Recent | Kind::Page | Kind::Command | Kind::Place | Kind::Profile | Kind::Game => continue,
         };
         if kind.more > 0

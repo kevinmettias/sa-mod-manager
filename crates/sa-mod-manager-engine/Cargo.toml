@@ -27,6 +27,7 @@ sa-mod-manager-packages = { path = "../sa-mod-manager-packages" }
 sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
 sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }
 sa-mod-manager-record-log = { path = "../sa-mod-manager-record-log" }
+sa-mod-manager-steam = { path = "../sa-mod-manager-steam" }
 
 [dev-dependencies]
 wat = "1"

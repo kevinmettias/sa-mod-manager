@@ -1,0 +1,226 @@
+//! What a change does to a made-up save of Saints Row 2, in which the first
+//! missions of each gang are done: what is written without a word, what has to be
+//! agreed to, and what is never written.
+
+use super::{ChangePlan, ChangeRequest, Consent};
+use crate::capabilities::progress::{ChangeFinding, FindingLevel, ItemMark};
+use crate::prelude::{PathBuf, fs};
+use crate::workspace::save_editing::edit::{LayoutEditReport, LayoutPatchOptions};
+use crate::workspace::save_editing::route::{SaveRoute, load_route};
+use crate::workspace::save_write::OpenedSave;
+
+struct PlayedSave
+{
+    folder: PathBuf,
+    path: PathBuf,
+    bytes: Vec<u8>,
+    route: SaveRoute,
+}
+
+impl PlayedSave
+{
+    fn copied(name: &str) -> Self
+    {
+        let folder = std::env::temp_dir().join(format!("sa-mod-manager-change-plan-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("create the folder");
+        let path = folder.join("played.bbsave");
+        let fixture = crate::test_support::repository_root().join("packages/saints-row-2/fixtures/progress_fixture.bbsave");
+        fs::copy(fixture, &path).expect("copy the save");
+        let bytes = fs::read(&path).expect("read the save");
+        let route = load_route(&path, &bytes, None).expect("the package is there").expect("its layout fits");
+        return Self { folder, path, bytes, route };
+    }
+
+    fn request<'a>(&'a self, edits: &'a [(String, String)], marks: &'a [ItemMark]) -> ChangeRequest<'a>
+    {
+        return ChangeRequest { opened: OpenedSave::file(&self.path, &self.bytes), route: Some(&self.route), codec: None, edits, marks };
+    }
+
+    /// What there is to say of some marks together.
+    fn found(&self, marks: &[ItemMark]) -> Vec<ChangeFinding>
+    {
+        return ChangePlan::of(&self.request(&[], marks)).expect("the marks can be made").findings;
+    }
+
+    fn write(&self, marks: &[ItemMark], agreed: &[&str]) -> Result<LayoutEditReport, String>
+    {
+        let request = self.request(&[], marks);
+        let options = LayoutPatchOptions {
+            backup_dir: Some(self.folder.join("backups")),
+            game: Some(self.folder.join("game")),
+            consent: Consent::to(agreed.iter().map(|name| return (*name).to_string())),
+            ..LayoutPatchOptions::default()
+        };
+        let plan = ChangePlan::of(&request).map_err(|error| return error.to_string())?;
+        return plan.write(&request, &options).map_err(|error| return error.to_string());
+    }
+
+    fn on_disk(&self) -> Vec<u8>
+    {
+        return fs::read(&self.path).expect("read the save");
+    }
+
+    /// The save as it is on the disk now.
+    fn opened_again(&mut self)
+    {
+        self.bytes = self.on_disk();
+    }
+
+    fn is_untouched(&self) -> bool
+    {
+        return self.on_disk() == self.bytes && !self.folder.join("backups").exists();
+    }
+}
+
+impl Drop for PlayedSave
+{
+    fn drop(&mut self)
+    {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn mission(id: &str, done: bool) -> ItemMark
+{
+    return ItemMark { category: "missions".to_string(), item: id.to_string(), done };
+}
+
+fn owned(edits: &[(&str, &str)]) -> Vec<(String, String)>
+{
+    return edits.iter().map(|(address, value)| return ((*address).to_string(), (*value).to_string())).collect();
+}
+
+fn risky(findings: &[ChangeFinding]) -> Vec<&str>
+{
+    let risky = findings.iter().filter(|finding| return finding.level == FindingLevel::Risky);
+    return risky.map(|finding| return finding.id.as_str()).collect();
+}
+
+#[test]
+fn what_the_story_offers_now_is_written_without_a_question()
+{
+    let save = PlayedSave::copied("offered");
+    let marks = [mission("rn02", true)];
+    assert_eq!(save.found(&marks), []);
+    let report = save.write(&marks, &[]).expect("it is written");
+    assert_ne!(save.on_disk(), save.bytes);
+    let backup = report.backup.expect("a backup is kept");
+    assert_eq!(fs::read(backup).expect("read the backup"), save.bytes);
+    assert_eq!(report.output, save.path.display().to_string());
+}
+
+#[test]
+fn a_mission_far_ahead_is_written_only_when_it_is_agreed_to_by_name()
+{
+    let save = PlayedSave::copied("ahead");
+    let marks = [mission("rn03", true)];
+    let found = save.found(&marks);
+    assert_eq!(risky(&found), ["missions/rn03"], "{found:?}");
+    let why = found.first().map(|finding| return finding.why.join(" ")).unwrap_or_default();
+    assert!(why.contains("Laundry Day"), "it says what comes first: {why}");
+
+    for agreed in [&[][..], &["missions/rn04"], &["*"]]
+    {
+        let refusal = save.write(&marks, agreed).expect_err("it was not agreed to");
+        assert!(refusal.contains("missions/rn03") && refusal.contains("Laundry Day"), "{refusal}");
+        assert!(save.is_untouched(), "after {agreed:?}");
+    }
+    let report = save.write(&marks, &["missions:rn03"]).expect("it was agreed to");
+    assert_ne!(save.on_disk(), save.bytes);
+    assert_eq!(risky(&report.findings), ["missions/rn03"], "the report still says it");
+}
+
+#[test]
+fn a_chain_that_is_marked_together_is_no_risk()
+{
+    let save = PlayedSave::copied("chain");
+    let found = save.found(&[mission("rn03", true), mission("rn02", true)]);
+    assert_eq!(risky(&found), [""; 0], "{found:?}");
+}
+
+#[test]
+fn a_mission_that_others_were_waiting_for_is_not_undone_without_a_word()
+{
+    let mut save = PlayedSave::copied("undone");
+    save.write(&[mission("rn02", true)], &[]).expect("the second mission is written");
+    save.opened_again();
+    let found = save.found(&[mission("rn01", false)]);
+    assert!(risky(&found).contains(&"missions/rn01"), "{found:?}");
+    let why: String = found.iter().flat_map(|finding| return finding.why.clone()).collect();
+    assert!(why.contains("“Laundry Day”") && why.contains("done, and the story asks for this first"), "{why}");
+    let both = save.found(&[mission("rn01", false), mission("rn02", false)]);
+    assert!(!both.iter().any(|finding| return finding.why.iter().any(|why| return why.contains("Laundry Day"))), "{both:?}");
+}
+
+#[test]
+fn a_value_that_is_too_high_stops_the_change_and_the_rest_is_still_told()
+{
+    let save = PlayedSave::copied("too-high");
+    let edits = owned(&[("player.respect_earned", "999999999"), ("player.cash", "5000"), ("no.such.field", "1")]);
+    let request = save.request(&edits, &[]);
+    assert!(ChangePlan::of(&request).is_err());
+    let plan = ChangePlan::for_review(&request).expect("there is something to look at");
+    assert!(plan.is_stopped());
+    let stops: Vec<&str> =
+        plan.findings.iter().filter(|finding| return finding.level == FindingLevel::Stops).map(|finding| return finding.id.as_str()).collect();
+    assert_eq!(stops.len(), 2, "{:?}", plan.findings);
+    assert!(stops.contains(&"player.respect_earned") && stops.contains(&"no.such.field"), "{stops:?}");
+    assert!(plan.fields.iter().any(|change| return change.address == "player.cash"), "{:?}", plan.fields);
+    assert!(plan.write(&request, &LayoutPatchOptions::default()).is_err());
+    assert!(save.is_untouched());
+}
+
+#[test]
+fn what_cannot_be_marked_is_told_by_its_name_and_its_reason()
+{
+    let save = PlayedSave::copied("unmarkable");
+    let marks = [mission("bh02", true), mission("rn02", true)];
+    let plan = ChangePlan::for_review(&save.request(&[], &marks)).expect("there is something to look at");
+    let [refused] = plan.findings.as_slice() else
+    {
+        panic!("one finding: {:?}", plan.findings);
+    };
+    assert_eq!((refused.level, refused.id.as_str()), (FindingLevel::Stops, "missions/bh02"));
+    assert!(refused.what.ends_with(": Reunion Tour"), "{refused:?}");
+    assert!(refused.why.iter().all(|why| return why.starts_with("The game gives unlocks")), "{refused:?}");
+}
+
+#[test]
+fn a_rule_between_two_fields_is_told_at_the_field_that_was_edited()
+{
+    let save = PlayedSave::copied("rule");
+    let found = |edits: &[(&str, &str)]| {
+        let edits = owned(edits);
+        return ChangePlan::of(&save.request(&edits, &[])).expect("it can be made").findings;
+    };
+    let alone = found(&[("player.respect_available", "8000")]);
+    assert_eq!(risky(&alone), ["player.respect_available"], "{alone:?}");
+    let together = found(&[("player.respect_available", "8000"), ("player.respect_earned", "8000")]);
+    assert_eq!(risky(&together), [""; 0], "{together:?}");
+}
+
+#[cfg(windows)]
+#[test]
+fn nothing_is_written_in_place_while_the_game_runs()
+{
+    use std::os::windows::process::CommandExt;
+    let save = PlayedSave::copied("running");
+    let game = save.folder.join("game");
+    fs::create_dir_all(&game).expect("create the game");
+    let shell = std::env::var("ComSpec").unwrap_or_else(|_| return r"C:\Windows\System32\cmd.exe".to_string());
+    let program = game.join("SR2_pc.exe");
+    fs::copy(shell, &program).expect("a program that stands for the game");
+    let mut running = std::process::Command::new(&program)
+        .raw_arg("/C \"ping -n 20 127.0.0.1 >nul\"")
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("start it");
+    let marks = [mission("rn02", true)];
+    let refused = save.write(&marks, &[]);
+    let _ = running.kill();
+    let _ = running.wait();
+    let refusal = refused.expect_err("the game runs");
+    assert!(refusal.contains("is running") && refusal.contains("close it first"), "{refusal}");
+    assert!(save.is_untouched());
+    save.write(&marks, &[]).expect("the game is closed");
+}

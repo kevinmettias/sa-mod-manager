@@ -9,8 +9,10 @@ mod at_once;
 mod boundary;
 mod closed;
 mod explored;
+pub mod icons;
 pub mod measures;
 pub mod model;
+mod numbered_places;
 pub mod own_files;
 pub mod pins;
 mod places;
@@ -44,6 +46,8 @@ pub struct MarkerPosition
     pub world: [f64; 2],
     /// Where it ends, such as the landing of a jump.
     pub end: Option<[f64; 2]>,
+    /// The number by which a save tells it from the other places of the same item.
+    pub number: Option<i64>,
 }
 
 /// A district of the game world: one polygon. A district in several parts has
@@ -60,6 +64,7 @@ pub struct NamedArea
 pub use self::areas::DistrictPlace;
 pub use self::boundary::AreaGround;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
+pub use self::numbered_places::{ChosenBy, NumberedPlaces, PlaceNumbers};
 pub use self::explored::{Explored, ExploredPart, ExploredParts, ExploredSquares};
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,

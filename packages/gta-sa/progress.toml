@@ -33,7 +33,7 @@ total_field = "stats.float[1]"
 id = "missions_los_santos"
 name = "Missions: Los Santos"
 counts_toward_game_percent = true
-mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places", by_hand = "stops" }
 item = [
     { id = "big-smoke", name = "Big Smoke", state = { field = "script.global[448]", at_least = 1 } },
     { id = "ryder", name = "Ryder", state = { field = "script.global[448]", at_least = 2 } },
@@ -68,7 +68,7 @@ item = [
 id = "missions_badlands"
 name = "Missions: The Badlands"
 counts_toward_game_percent = true
-mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places", by_hand = "stops" }
 item = [
     { id = "badlands", name = "Badlands", state = { field = "script.global[493]", at_least = 1 } },
     { id = "tanker-commander", name = "Tanker Commander", state = { field = "script.global[716]" } },
@@ -84,7 +84,7 @@ item = [
 id = "missions_san_fierro"
 name = "Missions: San Fierro"
 counts_toward_game_percent = true
-mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places", by_hand = "stops" }
 item = [
     { id = "wear-flowers-in-your-hair", name = "Wear Flowers in Your Hair", state = { field = "script.global[541]", at_least = 1 } },
     { id = "deconstruction", name = "Deconstruction", state = { field = "script.global[541]", at_least = 2 } },
@@ -117,7 +117,7 @@ item = [
 id = "missions_desert"
 name = "Missions: The Desert"
 counts_toward_game_percent = true
-mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places", by_hand = "stops" }
 item = [
     { id = "monster", name = "Monster", state = { field = "script.global[593]", at_least = 1 } },
     { id = "highjack", name = "Highjack", state = { field = "script.global[593]", at_least = 2 } },
@@ -134,7 +134,7 @@ item = [
 id = "missions_las_venturas"
 name = "Missions: Las Venturas"
 counts_toward_game_percent = true
-mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places", by_hand = "stops" }
 item = [
     { id = "fender-ketchup", name = "Fender Ketchup", state = { field = "script.global[597]", at_least = 1 } },
     { id = "explosive-situation", name = "Explosive Situation", state = { field = "script.global[597]", at_least = 2 } },
@@ -161,7 +161,7 @@ item = [
 id = "missions_return"
 name = "Missions: Return to Los Santos"
 counts_toward_game_percent = true
-mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places" }
+mark = { never = "the story's own scripts, phone calls and doors go on with a mission, and the save keeps them in many other places", by_hand = "stops" }
 item = [
     { id = "a-home-in-the-hills", name = "A Home in the Hills", state = { field = "script.global[626]", at_least = 1 } },
     { id = "vertical-bird", name = "Vertical Bird", state = { field = "script.global[626]", at_least = 2 } },
@@ -183,16 +183,18 @@ state = { array = "script.global", first = 2300 }
 # The script counts the 25 races on the streets apart, for the prize for winning
 # them all; the two stadium events put their vehicles on the map instead.
 mark = { done = 1, undone = 0, with = [ { field = "script.global[2330]", add = 1 } ] }
+# Inferred: the tournaments are run from their doors, which open later, and nothing else reads the wins.
+early = { level = "note", reason = "the tournament shows the win only once it opens" }
 item = [
-    { id = "high-stakes-low-rider", name = "High Stakes, Low-Rider", mark = { never = "this race is a mission of the story, which the save keeps in many other places" } },
+    { id = "high-stakes-low-rider", name = "High Stakes, Low-Rider", mark = { never = "this race is a mission of the story, which the save keeps in many other places", by_hand = "stops" } },
     { id = "little-loop", name = "Little Loop" },
     { id = "backroad-wanderer", name = "Backroad Wanderer" },
     { id = "city-circuit", name = "City Circuit" },
     { id = "vinewood", name = "Vinewood" },
     { id = "freeway", name = "Freeway" },
     { id = "into-the-country", name = "Into the Country" },
-    { id = "wu-zi-mu", name = "Wu Zi Mu (Badlands A)", mark = { never = "this race is a mission of the story, which the save keeps in many other places" } },
-    { id = "farewell-my-love", name = "Farewell, My Love... (Badlands B)", mark = { never = "this race is a mission of the story, which the save keeps in many other places" } },
+    { id = "wu-zi-mu", name = "Wu Zi Mu (Badlands A)", mark = { never = "this race is a mission of the story, which the save keeps in many other places", by_hand = "stops" } },
+    { id = "farewell-my-love", name = "Farewell, My Love... (Badlands B)", mark = { never = "this race is a mission of the story, which the save keeps in many other places", by_hand = "stops" } },
     { id = "dirtbike-danger", name = "Dirtbike Danger" },
     { id = "bandito-county", name = "Bandito County" },
     { id = "go-go-karting", name = "Go-Go Karting" },
@@ -219,6 +221,8 @@ id = "schools"
 name = "Schools"
 counts_toward_game_percent = true
 mark = { done = 1, undone = 0 }
+# Inferred: a call of the story opens each school, and nobody has tried a save in which it was passed before.
+early = "a phone call of the story opens the school, and nobody has tried what becomes of the call when the school is already passed"
 item = [
     { id = "driving-school", name = "Driving school (Back to School)", state = { field = "script.global[86]" }, mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 150 }, field = "cars_to_generate", done = 65535, undone = 0 }, { array = "car_generator", where = { field = "index", equals = 151 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
     { id = "boat-school", name = "Boat school", state = { field = "script.global[1969]" } },
@@ -234,6 +238,7 @@ counts_toward_game_percent = true
 # before is not in the save, so taking the point back leaves it. Two of the flags
 # are at 2 once the help text about the reward was shown.
 mark = { done = 1, undone = 0 }
+early = { level = "fine" }
 item = [
     { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" }, mark = { done = 1, undone = 0, with = [ { field = "header.taxis_have_nitro", done = true, undone = false } ] } },
     { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" }, mark = { done = 2, undone = 0, with = [ { field = "stats.float[24]", done = 1000.0 }, { field = "player_info.max_health", done = 176 } ] } },
@@ -262,6 +267,7 @@ id = "challenges"
 name = "Stadium events and challenges"
 counts_toward_game_percent = true
 mark = { done = 1, undone = 0 }
+early = { level = "fine" }
 item = [
     { id = "bloodring", name = "Blood Ring", state = { field = "script.global[1941]" }, mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 152 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
     { id = "kickstart", name = "Kickstart", state = { field = "script.global[90]" } },
@@ -276,6 +282,7 @@ name = "Gym fighting styles"
 counts_toward_game_percent = true
 # The script teaches the style only with the point, so the style comes with it.
 mark = { done = 1, undone = 0 }
+early = { level = "note" }
 item = [
     { id = "gym-los-santos", name = "Los Santos gym move", state = { field = "script.global[8153]" }, mark = { done = 1, undone = 0, with = [ { field = "player[0].fighting_style", done = 5 } ] } },
     { id = "gym-san-fierro", name = "San Fierro gym move", state = { field = "script.global[8154]" }, mark = { done = 1, undone = 0, with = [ { field = "player[0].fighting_style", done = 6 } ] } },
@@ -288,6 +295,8 @@ item = [
 id = "shooting_range"
 name = "Shooting range"
 counts_toward_game_percent = true
+# A round won out of order leaves the ones before it, which the range gives first.
+early = { level = "note" }
 item = [
     { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 }, mark = { done = 3, undone = 2, with = [ { field = "stats.int[54]", same = true } ] } },
     { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 }, mark = { done = 6, undone = 5, with = [ { field = "stats.int[54]", same = true } ] } },
@@ -314,7 +323,7 @@ id = "properties"
 name = "Properties"
 counts_toward_game_percent = true
 state = { handles = "script.global", first = 1685, into = "pickup", generation = "index", removed = { field = "type", equals = 0 } }
-mark = { never = "buying a property opens its door and garage and changes the map, which only the game's own script does" }
+mark = { never = "buying a property opens its door and garage and changes the map, which only the game's own script does", by_hand = "stops" }
 item = [
     { id = "wang-cars-showroom", name = "Wang Cars showroom" },
     { id = "zeros-rc-shop", name = "Zero's RC shop" },
@@ -354,7 +363,7 @@ item = [
 id = "collection_awards"
 name = "Collection awards"
 counts_toward_game_percent = true
-mark = { never = "the game gives this point itself as soon as the collection is complete" }
+mark = { never = "the game gives this point itself as soon as the collection is complete", by_hand = "note" }
 item = [
     { id = "all-tags", name = "All 100 gang tags", state = { field = "script.global[1519]" } },
     { id = "all-snapshots", name = "All 50 snapshots", state = { field = "script.global[1518]" } },
@@ -487,6 +496,7 @@ name = "Snapshots"
 needed_for_game_percent = true
 state = { handles = "script.global", first = 2932, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[111]" }
 mark = { done = 0, undone = 20, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
+early = { level = "fine" }
 item = [
     { id = "snapshot-00", name = "Missionary Hill (snapshot 1)" },
     { id = "snapshot-01", name = "Avispa Country Club (snapshot 2)" },
@@ -546,6 +556,7 @@ name = "Horseshoes"
 needed_for_game_percent = true
 state = { handles = "script.global", first = 2882, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[121]" }
 mark = { done = 0, undone = 3, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
+early = { level = "fine" }
 item = [
     { id = "horseshoe-00", name = "Prickle Pine (horseshoe 1)" },
     { id = "horseshoe-01", name = "The Camel's Toe (horseshoe 2)" },
@@ -605,6 +616,7 @@ name = "Oysters"
 needed_for_game_percent = true
 state = { handles = "script.global", first = 2982, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[123]" }
 mark = { done = 0, undone = 3, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
+early = { level = "fine" }
 item = [
     { id = "oyster-00", name = "Verdant Bluffs (oyster 1)" },
     { id = "oyster-01", name = "Ocean Docks (oyster 2)" },
@@ -663,6 +675,7 @@ id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
 state = { array = "stunt_jump", field = "completed", verify_count = "stats.int[25]" }
 mark = { done = true, undone = false }
+early = { level = "fine" }
 item = [
     { id = "stunt_jump-00", name = "El Corona (stunt jump 1)" },
     { id = "stunt_jump-01", name = "Idlewood (stunt jump 2)" },
@@ -758,6 +771,9 @@ mark = { with = [
     { sibling = "color_a", done = 120, undone = 120 },
     { field = "stats.int[116]", add = 1 },
 ] }
+# docs/formats/gta-sa-progress.md: gang wars start with Doberman, stop with The Green Sabre, which gives every
+# district to the enemy, and go on after Home Coming.
+early = { level = "note", reason = "gang wars are off then, so the district does not count, and The Green Sabre gives every district to the enemy" }
 item = [
     { id = "ebe1", name = "East Beach (EBE1)", state = { field = "zone.pop[166].gang_1", exceeds = ["zone.pop[166].gang_0", "zone.pop[166].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
     { id = "ebe2a", name = "East Beach (EBE2A)", state = { field = "zone.pop[154].gang_1", exceeds = ["zone.pop[154].gang_0", "zone.pop[154].gang_2"] }, mark = { with = [ { sibling = "gang_1", done = 40, undone = 0 }, { sibling = "gang_2", done = 0, undone = 40 }, { sibling = "gang_0", done = 0, undone = 0 }, { sibling = "color_r", done = 70, undone = 255 }, { sibling = "color_g", done = 200, undone = 200 }, { sibling = "color_b", done = 0, undone = 0 }, { sibling = "color_a", done = 120, undone = 120 }, { field = "stats.int[116]", add = 1 } ] } },
@@ -837,6 +853,7 @@ item = [
 id = "school_gold_medals"
 name = "Gold medals of the schools"
 mark = { done = 100, undone = 99 }
+early = { level = "note" }
 item = [
     { id = "driving-school-01", name = "Driving school: The 360", state = { field = "script.global[107]", at_least = 100 } },
     { id = "driving-school-02", name = "Driving school: The 180", state = { field = "script.global[105]", at_least = 100 } },
@@ -879,6 +896,7 @@ item = [
 id = "skills"
 name = "Skills at the maximum"
 mark = { done = 1000, undone = 999 }
+early = { level = "fine" }
 item = [
     { id = "lung-capacity", name = "Lung capacity", state = { field = "stats.int[105]", at_least = 1000 } },
     { id = "stamina", name = "Stamina", state = { field = "stats.float[22]", at_least = 1000 } },
@@ -905,6 +923,33 @@ item = [
 id = "triathlon"
 name = "Triathlon"
 mark = { done = 1, undone = 0 }
+early = { level = "fine" }
 item = [
     { id = "beat-the-cock", name = "Beat the Cock! (either triathlon)", state = { field = "script.global[1806]" } },
 ]
+
+# -------------------------------------------------
+# Fields that the game works out from other fields
+# -------------------------------------------------
+
+# As soon as the game runs; see the head of save-editor.toml.
+
+[[field_rule]]
+field = "player_info.max_health"
+level = "note"
+reason = "the game works it out from the statistic for the most health, so this alone does not last"
+
+[[field_rule]]
+field = "player[0].wanted_level"
+level = "note"
+reason = "the game works the stars out from the chaos, so this alone does not last"
+
+[[field_rule]]
+field = "stats.float[64]"
+level = "note"
+reason = "the game works the total respect out from its parts, so this alone does not last"
+
+[[field_rule]]
+field = "stats.float[25]"
+level = "note"
+reason = "the game works the sex appeal out from other values, so this alone does not last"

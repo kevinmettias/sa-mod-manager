@@ -464,7 +464,7 @@ The checklist has a category for the five friends of Niko, with the liking of ea
   wikis, which name the same number.
 - **It begins at 50.** Respect and liking are both 50 in the records of Brucie, Packie and Dwayne in SGTA404, before Niko
   works for them. Missions move them from there. *Confidence: verified.*
-- **In the episodes no level brings anything**, so their friends are not in the checklist: no word of the records of
+- **In the episodes no liking brings anything**, so their friends are not in this category: no word of the records of
   Terry, Clay, Armando and Henrique holds 75 in SGTA401 and 414, and gta.wiki says that their help does not wait
   for the friendship.
 - **90 for the achievement** Liberty City (5): all friends who are still alive. It is no item.
@@ -482,6 +482,32 @@ What an outing brings with Brucie, Dwayne and Packie is not published, so their 
 community sources, not tried in the game.* When Roman cannot be reached comes from gta.wiki alone; both saves in
 which he is a friend agree. He is dead after the deal: mission number 91 is the deal and 92 the other way, for SGTA400
 has 92 done and Roman still a friend.
+
+### How Terry and Clay get tougher
+
+The Lost and Damned keeps how tough the two are in the statistics 168 (Terry) and 169 (Clay), `f32`, and once more in
+the globals 11142 and 11143. Both begin at 20 and end at 100, which SGTA401, a finished save, holds for both. The checklist has a
+category for it, and [`skills.toml`](../../packages/gta-iv/skills.toml) the ways to raise it.
+
+| What | Points for each of the two who is alive |
+|---|---|
+| A mission in which they ride along, or any other with them as backup | 8 |
+| A gang war won with them as backup | 4 |
+| Losing a wanted level with them as backup | 0.64 for one star, and twice as much for each star more; nothing after a cheat |
+| Riding close beside them, within 14 m and faster than 5 m/s | 0.96 every 30 seconds |
+
+- **What it brings:** health from 350 (Terry) and 475 (Clay) up to 1000, armor, aim, damage and better weapons. The
+  game works these out when the number rises and keeps them beside it, so the two statistics alone are not to be edited.
+- **The 13 other members** have a record of seven words each from global 38938 on, the level at word 3: one more for
+  each job they survive, best at 7. A dead one is replaced by a new one at level 1, so it is no item: SGTA401 holds 3, 2
+  and eleven times 1.
+- **Billy, Jim, Brian and Jason** have a level from global 39059 on that only their own missions raise.
+- **The Ballad of Gay Tony** has nothing with a level that brings something: its scripts count fights, wins, jumps,
+  shifts and drug wars.
+
+*Confidence: verified* for the place of the two numbers, which SGTA401 holds in the statistics and in the globals.
+The start at 20, the points and what they bring are read from `ability_backup.sco`, `gangwar1.sco` and the scripts of
+the missions, which agree, and were not tried in the game. No save of the episode below 100 was at hand.
 
 ## Values that can be edited
 
@@ -716,6 +742,23 @@ stream.
 - Transparent texture pixels are open sea and are drawn black. *Observed: alpha
   is 0 to 1 of 255 there in the shipped quarters.*
 
+### The marks of the map
+
+- `pc/textures/blips.wtd` holds the marks of the game's map, the letters and faces of
+  the contacts among them. Each episode has its own at the same path below `TLAD` or
+  `TBoGT`. Together they are 345 pictures, most of 64 by 64 pixels, others down to
+  16 by 16. *Observed on 2026-12-27.*
+- The episodes call their contacts `episode_blip_1` and so on, and each means others by
+  them. The codec `gta-iv.map-icons` therefore puts `tlad/` or `tbogt/` before the names
+  of an episode's file. Other marks with the same name in two files are the same picture,
+  but for the weapons of TBoGT. *Observed.*
+- The compiled main scripts say which mark belongs to whom: a table from the contact to
+  the number of the mark, one from the mission to the contact, and one with a mark for
+  each place friends can be taken to. The native function `6a90123d` gives a mark its
+  picture. *Observed for all contacts in `packages/gta-iv/world-map.toml`; what is only a
+  fitting picture is called so there.*
+- The game marks no QUB3D machines, stunt jumps, pigeons or seagulls on its map.
+
 ### World bounds
 
 The tile map covers world x and y from -3000 to 3000, with north (greater y) at
@@ -779,10 +822,10 @@ its own `script.img`; the cipher and its key are the base game's.
 | Assassinations | `bell3m.sco` | the place of each target |
 | Drug deliveries | `jacob3m.sco` | the place of each job |
 | Car thefts | `main.sco` | Stevie's garage, for all 30 |
-| Random characters | the script of the first meeting | where the script creates the character. The places of the later meetings can be read too, each with its number: the word at 0x1c of the character's record |
-| Roman's fares | `roman8m.sco` | the cab depot, where the cab waits for all ten. The places of the ten passengers and the ten destinations can be read too, by the numbers the save keeps |
+| Random characters | the script of each meeting | where the script of the next meeting creates the character. The word at 0x1c of the character's record says which one that is |
+| Roman's fares | `roman8m.sco` | where the passenger of each fare waits, with a line to where they go, by the numbers the save keeps for both. Before the first job it has none, and the mark is at the cab depot |
 | Vigilante | the placements of the map | police stations where cars are parked, see below |
-| 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump |
+| 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump, with a line to the middle of the landing zone, whose corners are the next two. The fifth is where the camera stands |
 | 200 pigeons | `initial.sco` | the pickups created with model hash `0x98952AEB` (`cj_pigeon_1`), in creation order |
 | 30 most wanted | `main.sco` | the address given with police records 1 to 30, the record's number being the first argument |
 
@@ -811,7 +854,7 @@ wars won.
 
 *Observed on the Complete Edition install, 2026-12-26.* What holds it up:
 
-- The stunt jumps equal the block 15 records of SGTA400 bit for bit and in the same
+- The stunt jumps, take-off and landing, equal the block 15 records of SGTA400 bit for bit and in the same
   order. The pigeons equal the 200 pickups of SGTA404 the same way, and the most
   wanted the police database of SGTA400; `mostwanted.sco` places 29 of the 30 targets
   there and the other one 3 units away.

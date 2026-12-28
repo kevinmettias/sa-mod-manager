@@ -4,7 +4,7 @@ use crate::prelude::Path;
 
 /// Paths as the registry and Steam write them differ in separators and
 /// casing; compare one canonical spelling.
-pub(super) fn comparable_path(path: &str) -> String
+pub(crate) fn comparable_path(path: &str) -> String
 {
     return path
         .replace('\\', "/")

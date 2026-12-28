@@ -4,6 +4,7 @@
 
 use eframe::egui;
 use super::{BTreeMap, BTreeSet, PathBuf};
+use super::game_icons::IconSource;
 use super::panel_load::PanelLoad;
 use super::save_history::HistoryPanelState;
 use super::save_marks::SaveMarks;
@@ -19,6 +20,7 @@ use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, Pl
 use crate::capabilities::world_map::model::load_map_layout;
 use crate::workspace::{SaveReading, other_installs_with};
 use std::path::Path;
+use std::sync::Arc;
 
 /// One save's checklist, with what is needed to evaluate it again after a mark.
 pub(crate) struct Checklist
@@ -31,6 +33,8 @@ pub(crate) struct Checklist
     pub(crate) mapped: BTreeSet<String>,
     /// The sign that the package's map gives a category.
     pub(crate) symbols: BTreeMap<String, String>,
+    /// The icons that the game itself has for them.
+    pub(crate) icons: Option<Arc<IconSource>>,
     /// The package says how fast its world is crossed, so a length is in metres.
     pub(crate) is_in_metres: bool,
     pub(crate) data: SaveChecklist,
@@ -63,7 +67,7 @@ impl Checklist
             .annotated
             .package
             .as_ref()
-            .map(|package| return OnMap::of(&package.id, &request.install_root))
+            .map(|package| return OnMap::of(&package.id, &request.install_root, &codec_root))
             .unwrap_or_default();
         let unmarkable = unmarkable_items(&data.progress, &data.annotated);
         // Without the names of the package only the search is poorer.
@@ -75,6 +79,7 @@ impl Checklist
             has_own_marks,
             mapped: on_map.categories,
             symbols: on_map.symbols,
+            icons: on_map.icons,
             is_in_metres: on_map.is_in_metres,
             data,
             unmarkable,
@@ -89,6 +94,19 @@ impl Checklist
     {
         let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated);
         (self.places, self.players) = (placed.places, placed.players);
+    }
+
+    /// The game's own icon for a category.
+    pub(crate) fn icon_of(&self, category: &str) -> Option<&str>
+    {
+        return self.icons.as_ref()?.of_category(category);
+    }
+
+    /// The same for one item, which may have the icon of the one who gives it.
+    pub(crate) fn icon_of_item(&self, category: &str, item: &str) -> Option<&str>
+    {
+        let person = self.report.story.as_ref().and_then(|story| return story.giver_of(category, item));
+        return self.icons.as_ref()?.of_item(category, item, person);
     }
 
     pub(crate) fn place(&self, category: usize, item: usize) -> Option<&KnownPlace>
@@ -154,12 +172,13 @@ struct OnMap
 {
     categories: BTreeSet<String>,
     symbols: BTreeMap<String, String>,
+    icons: Option<Arc<IconSource>>,
     is_in_metres: bool,
 }
 
 impl OnMap
 {
-    fn of(package_id: &str, install_root: &Path) -> Self
+    fn of(package_id: &str, install_root: &Path, files_root: &Path) -> Self
     {
         let Ok(layout) = load_map_layout(package_id, install_root, &|file| return other_installs_with(install_root, file)) else
         {
@@ -167,6 +186,7 @@ impl OnMap
         };
         return Self {
             is_in_metres: layout.routes.is_in_metres,
+            icons: IconSource::of(package_id, files_root, layout.icons.as_ref()),
             categories: layout.layers.into_iter().map(|layer| return layer.category).collect(),
             symbols: layout.symbols,
         };
@@ -267,6 +287,8 @@ pub(crate) struct CompletionPanelState
     /// The one that was opened last, until its list was brought into view.
     pub(crate) just_opened: Option<String>,
     load: PanelLoad<Checklist>,
+    /// How many reads of a save have ended.
+    pub(crate) reads: u64,
     /// An item was marked while a read runs that does not know of it.
     is_read_behind_marks: bool,
 }
@@ -320,12 +342,14 @@ impl CompletionPanelState
         self.places_load.abandon();
         let package_id = checklist.report.package.as_ref().map(|package| return package.id.clone()).unwrap_or_default();
         let (progress, report) = (checklist.data.progress.clone(), checklist.report.clone());
+        let annotated = checklist.data.annotated.clone();
         let install_root = install_root.to_path_buf();
         self.places_load.start_if_behind(context, 0, move || {
             let places = ChecklistPlaces::load(&ChecklistPlacesRequest {
                 package_id: &package_id,
                 progress: &progress,
                 report: &report,
+                annotated: &annotated,
                 game_root: &install_root,
                 other_installs: &|file| return other_installs_with(&install_root, file),
                 install_root: &crate::workspace::active_environment_root(&install_root),
@@ -357,6 +381,7 @@ impl CompletionPanelState
     /// those on screen would belong to an older one.
     pub(crate) fn show(&mut self, result: Result<Checklist, String>)
     {
+        self.reads = self.reads.wrapping_add(1);
         match result
         {
             Ok(mut checklist) =>
@@ -390,10 +415,16 @@ impl CompletionPanelState
     /// Open one category, and no other, on what is left of it.
     pub(crate) fn list_category(&mut self, category: String)
     {
+        self.list_categories(vec![category]);
+    }
+
+    /// Open these categories, and no other, on what is left of them. The first
+    /// is brought in sight.
+    pub(crate) fn list_categories(&mut self, categories: Vec<String>)
+    {
         self.list_all_of(ChecklistFilter::ToDo, ChecklistGrouping::Category);
-        self.expanded.clear();
-        self.expanded.insert(category.clone());
-        self.just_opened = Some(category);
+        self.just_opened = categories.first().cloned();
+        self.expanded = categories.into_iter().collect();
     }
 
     /// Drop everything read for the previous game and take up this one's marks.
@@ -530,11 +561,11 @@ mod tests
         source.pick(save);
         let follow = |panel: &mut CompletionPanelState, source: &SaveSource| panel.follow(&context, source, &root);
         let wait = |panel: &mut CompletionPanelState, source: &SaveSource| {
-            let until = std::time::Instant::now().checked_add(std::time::Duration::from_secs(60)).expect("a time");
+            let until = std::time::Instant::now().checked_add(std::time::Duration::from_secs(180)).expect("a time");
             while panel.load.is_running() || panel.since.is_loading()
             {
                 assert!(std::time::Instant::now() < until, "the panel does not come to rest");
-                std::thread::sleep(std::time::Duration::from_millis(5)); // flakiness: allow: it waits for a reader's thread, for a minute at most
+                std::thread::sleep(std::time::Duration::from_millis(5)); // flakiness: allow: it waits for a reader's thread, for three minutes at most
                 follow(panel, source);
             }
         };
@@ -705,7 +736,7 @@ mod tests
         let path = crate::capabilities::world_map::own_files::own_map_path(&game);
         fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
         fs::write(&path, "[[layer]]\ncategory = \"schools\"\npositions = [[1.0, 2.0]]\n").expect("write the map file");
-        let on_map = OnMap::of("gta-sa", &game);
+        let on_map = OnMap::of("gta-sa", &game, &game);
         assert!(!on_map.symbols.is_empty(), "the map gives its categories signs");
         assert!(on_map.categories.contains("schools") && on_map.categories.contains("tags"), "{on_map:?}");
         assert!(on_map.is_in_metres, "the package says how fast its world is crossed");

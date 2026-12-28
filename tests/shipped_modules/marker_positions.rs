@@ -22,7 +22,7 @@ fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
 {
     return worlds
         .iter()
-        .map(|world| return MarkerPosition { id: None, world: *world, end: None })
+        .map(|world| return MarkerPosition { id: None, world: *world, end: None, choice: None })
         .collect();
 }
 
@@ -100,7 +100,7 @@ $Tagging Spot:\t\"tagging_spots_spot00\"\r\n$Pos:\t<1.0 9.0 2.0>\r\n";
             ("exploration.cts", b"#Navpoints\r\n"),
         ]),
     );
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None };
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None, choice: None };
     assert_eq!(
         positions(&install, "saints-row-2.tag-positions"),
         Ok(vec![at("tagging_spots_spot00", [1.0, 2.0]), at("tagging_spots_spot01", [4.0, -6.0])])
@@ -145,7 +145,7 @@ fn saints_row_2_places_what_the_tables_and_the_city_file_say()
             ("sr2_city.city_pc", &city),
         ]),
     );
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None };
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None, choice: None };
     assert_eq!(
         positions(&install, "saints-row-2.race-positions"),
         Ok(vec![at("bike", [3.0, 4.0]), at("gold-bike", [3.0, 4.0])])
@@ -179,7 +179,7 @@ fn gta_iv_and_gta_v_say_what_the_install_lacks()
 #[test]
 fn city_places_are_read_from_a_loose_file_and_from_an_archive()
 {
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None };
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None, choice: None };
     let loose = Install::new("sr2-city-loose");
     loose.write(
         "Mods/cds_sr2_city.cts",

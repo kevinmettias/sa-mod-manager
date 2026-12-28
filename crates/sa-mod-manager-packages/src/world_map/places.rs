@@ -49,8 +49,9 @@ const NAMED_GAPS: usize = 3;
 /// otherwise by order. Order says nothing when the counts differ, so then no
 /// item is placed. In a shared layer a position also stands for every item
 /// whose id is its own, a dash and a number: the levels of one activity. An id
-/// that comes again has further places for the same item. `names` are those of the
-/// items, for what is told about them.
+/// that comes again has further places for the same item, unless they have numbers:
+/// then the item is at one of them only. `names` are those of the items, for what is
+/// told about them.
 pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosition], is_shared: bool) -> ItemPlaces
 {
     let mut by_id: BTreeMap<&str, ItemPlace> = BTreeMap::new();
@@ -60,7 +61,7 @@ pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosit
         {
             by_id
                 .entry(id)
-                .and_modify(|place| place.others.push(position.world))
+                .and_modify(|place| place.others.extend(position.number.is_none().then_some(position.world)))
                 .or_insert_with(|| return ItemPlace::at(position));
         }
     }
@@ -79,13 +80,7 @@ pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosit
             gap: None,
         };
     }
-    let places: Vec<Option<ItemPlace>> = ids
-        .iter()
-        .map(|id| {
-            let shared = shared_id(id).filter(|_| return is_shared);
-            return by_id.get(id).or_else(|| return by_id.get(shared?)).cloned();
-        })
-        .collect();
+    let places: Vec<Option<ItemPlace>> = ids.iter().map(|id| return found_by_id(&by_id, id, is_shared).cloned()).collect();
     let without: Vec<&str> =
         names.iter().zip(&places).filter(|(_, place)| return place.is_none()).map(|(name, _)| return *name).collect();
     if without.is_empty()
@@ -101,6 +96,13 @@ pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosit
             first_names(&without)
         )),
     };
+}
+
+/// What belongs to an item by its own id, or in a shared layer by the id it shares.
+pub(super) fn found_by_id<'f, T>(by_id: &'f BTreeMap<&str, T>, id: &str, is_shared: bool) -> Option<&'f T>
+{
+    let shared = shared_id(id).filter(|_| return is_shared);
+    return by_id.get(id).or_else(|| return by_id.get(shared?));
 }
 
 /// The id of the place an item shares with others: `chop01` for `chop01-3`.

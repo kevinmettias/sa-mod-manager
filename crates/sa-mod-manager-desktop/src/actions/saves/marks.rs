@@ -1,56 +1,18 @@
-//! Writing the marked checklist items into the save, and going back to an
-//! earlier revision of a save set.
+//! Putting a save back as it was before marked items were written into it, and
+//! going back to an earlier revision of a save set.
 
 use super::super::super::window::{ManagerWindow, SavePlace, WrittenMarks};
-use crate::workspace::save_editing::edit::{LayoutEditReport, LayoutPatchOptions};
-use crate::workspace::save_editing::marks::{MarkedSave, WantedMarks, mark_items};
 use crate::workspace::save_editing::taking_back::last_edit;
 use crate::prelude::AppError;
-use crate::workspace::save_write::OpenedSave;
 use crate::workspace::{SaveRevisionTarget, activate_save_revision};
 
 impl ManagerWindow
 {
+    /// Write the marks, agreeing to everything that is asked.
+    #[cfg(test)]
     pub(crate) fn write_save_marks(&mut self)
     {
-        let Some(save) = self.completion.save_marks.save().cloned() else
-        {
-            return;
-        };
-        if let Some(reason) = self.marks_refused(&save)
-        {
-            self.record_error(AppError::Usage(format!("nothing was marked in {}: {reason}", save.file_name())));
-            return;
-        }
-        let marks = self.completion.save_marks.as_marks();
-        let game_root = self.game_root();
-        let written = save.place.read().and_then(|bytes| {
-            let in_set = match &save.place
-            {
-                SavePlace::File(_) => None,
-                SavePlace::InSet(stored) => Some(stored),
-            };
-            let options = LayoutPatchOptions { output: None, backup_dir: None };
-            let wanted = WantedMarks { required: &[], fitting: &marks, left: &[] };
-            return mark_items(OpenedSave { path: &save.path, bytes: &bytes, in_set }, Some(&game_root), wanted, options);
-        });
-        match written
-        {
-            Err(error) => self.record_error(error),
-            Ok(MarkedSave { report, count }) =>
-            {
-                self.last_error = None;
-                self.status = written_in_words(count, &report);
-                self.completion.save_marks.clear();
-                let place = report.in_set.map_or_else(|| return save.place.clone(), SavePlace::InSet);
-                let edit = last_edit(&place).ok().and_then(|(_, edit)| return edit);
-                self.completion.save_marks.written =
-                    edit.map(|edit| return WrittenMarks { place: place.clone(), name: save.file_name(), count, edit });
-                self.go_on_with_save(&save.place, place);
-                self.save_source.read_again();
-                self.refresh_save_files();
-            }
-        }
+        self.apply_everything(super::super::super::window::ReviewFrom::Marks, None);
     }
 
     /// Make the save what it was before the marks that were written last, unless
@@ -116,19 +78,6 @@ impl ManagerWindow
             }
         }
     }
-}
-
-fn written_in_words(count: usize, report: &LayoutEditReport) -> String
-{
-    let items = if count == 1 { "1 item".to_string() } else { format!("{count} items") };
-    let kept = match (&report.in_set, &report.backup)
-    {
-        (Some(_), _) => "the next launch of this profile plays it".to_string(),
-        (None, Some(backup)) => format!("the save as it was is kept as {backup}"),
-        (None, None) => String::new(),
-    };
-    let notes = report.notes.iter().map(|note| return format!("; {note}")).collect::<String>();
-    return format!("marked {items} in {}; {kept}{notes}", report.output);
 }
 
 #[cfg(test)]

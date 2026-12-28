@@ -1,7 +1,7 @@
 //! Byte edits that set, insert or remove one app's `LaunchOptions` value, and applying them to the text.
 
 use super::{AppError, locate_launch_option};
-use super::vdf_tokens::offset_past;
+use sa_mod_manager_steam::vdf_tokens::offset_past;
 
 /// Return the byte edit that sets one app's LaunchOptions value.
 pub(super) fn launch_option_edit(

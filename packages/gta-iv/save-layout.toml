@@ -2449,6 +2449,26 @@ confidence = "verified"
 source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
 
 [[format.field]]
+path = "stats.tlad.toughness.terry"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 13, plus = -5173, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How tough Terry is, 20 to 100 (ID 168). The Lost and Damned only."
+confidence = "verified"
+source = "ability_backup.sco and gangwar1.sco; SGTA401 save 2026-12-27"
+
+[[format.field]]
+path = "stats.tlad.toughness.clay"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 13, plus = -5169, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How tough Clay is, 20 to 100 (ID 169). The Lost and Damned only."
+confidence = "verified"
+source = "ability_backup.sco and gangwar1.sco; SGTA401 save 2026-12-27"
+
+[[format.field]]
 path = "stats.tbogt.game_progress"
 when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5097, add = [ { field = "stats.block_size", mul = 1 } ] }

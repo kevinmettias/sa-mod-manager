@@ -794,3 +794,52 @@ fn no_command_writes_into_a_folder_a_session_plays_in()
     set.run(&["saves", "session", "end"]);
     fs::remove_dir_all(&set.root).expect("remove the fixture");
 }
+
+/// The game's story asks for "Laundry Day" before "Road Rage", and no edit may go
+/// beyond the respect there is.
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn a_risky_change_is_written_only_when_it_is_named_and_a_broken_one_never()
+{
+    let played = PlayedSet::without_set("risky-changes");
+    let file = played.live.join(PLAYED_SAVE);
+    let before = fs::read(&file).expect("read the save");
+    let refused = |arguments: &[&str]| {
+        let output = run_failing_with_env(&played.game, arguments, &played.environment());
+        assert_eq!(fs::read(&file).expect("read the save"), before, "{arguments:?} wrote something");
+        return String::from_utf8_lossy(&output.stderr).into_owned();
+    };
+    let too_early = "missions:rn03";
+
+    let looked = played.json(&["saves", "mark", "--done", too_early, "--dry-run", "--json"]);
+    assert_eq!((&looked["dry_run"], &looked["can_be_written"]), (&true.into(), &true.into()), "{looked}");
+    let finding = &looked["findings"][0];
+    assert_eq!((&finding["level"], &finding["id"]), (&"risky".into(), &"missions/rn03".into()), "{looked}");
+    assert!(finding["why"][0].as_str().is_some_and(|why| return why.contains("Laundry Day")), "{looked}");
+    let told = played.run(&["saves", "mark", "--done", too_early, "--dry-run"]);
+    assert!(told.contains("RISKY") && told.contains("[missions/rn03]") && told.contains("nothing is written"), "{told}");
+    assert_eq!(fs::read(&file).expect("read the save"), before, "a dry run writes nothing");
+
+    let refusal = refused(&["saves", "mark", "--done", too_early]);
+    assert!(refusal.contains("--accept-risk missions/rn03"), "it says how to name it: {refusal}");
+    let _ = refused(&["saves", "mark", "--done", too_early, "--accept-risk", "missions:rn04"]);
+
+    let chain = played.json(&["saves", "mark", "--done", "missions:rn02", "--done", too_early, "--dry-run", "--json"]);
+    let risky = chain["findings"].as_array().expect("findings").iter().filter(|finding| return finding["level"] == "risky").count();
+    assert_eq!(risky, 0, "the whole chain is no risk: {chain}");
+
+    let beyond = "player.respect_earned=999999999";
+    let looked = played.json(&["saves", "patch", "--set", beyond, "--set", "player.cash=4321.00", "--dry-run", "--json"]);
+    assert_eq!(looked["can_be_written"], false, "{looked}");
+    assert_eq!(looked["findings"][0]["level"], "stops", "{looked}");
+    let refusal = refused(&["saves", "patch", "--set", beyond, "--accept-risk", "player.respect_earned"]);
+    assert!(refusal.contains("player.respect_earned"), "{refusal}");
+
+    let written = played.json(&["saves", "mark", "--done", too_early, "--accept-risk", too_early, "--json"]);
+    assert_ne!(fs::read(&file).expect("read the save"), before);
+    let backup = written["backup"].as_str().expect("a backup is kept");
+    assert_eq!(fs::read(backup).expect("read the backup"), before);
+    played.run(&["saves", "undo"]);
+    assert_eq!(fs::read(&file).expect("read the save"), before);
+    fs::remove_dir_all(&played.root).expect("remove the fixture");
+}

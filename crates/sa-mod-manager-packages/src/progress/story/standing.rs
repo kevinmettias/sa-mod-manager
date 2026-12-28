@@ -8,6 +8,7 @@ use super::super::prices::{Price, ShoppingList};
 use super::super::report::CategoryProgress;
 use super::super::schema::ProgressLayout;
 use super::super::skills::SkillStanding;
+use super::super::steps::{ItemSteps, NextStep};
 
 /// When an item that is not done can be done.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -46,6 +47,19 @@ impl Availability
             Self::Later(_) | Self::Missed { .. } | Self::Unsaid => None,
         };
     }
+
+    /// The same for an item that is done in steps: its time in the story can have
+    /// come while the next step still waits.
+    fn with_steps(self, steps: Option<&ItemSteps>) -> Self
+    {
+        let next = steps.and_then(|steps| return steps.next.as_ref());
+        return match (self, next)
+        {
+            (Self::Now { ends }, Some(NextStep::Waits { until, .. })) => Self::Later(Waiting::until(until.clone(), ends)),
+            (Self::Now { ends }, Some(NextStep::NotOpen)) => Self::Later(Waiting::until(None, ends)),
+            (availability, _) => availability,
+        };
+    }
 }
 
 /// What ends the time in which something can be done.
@@ -74,10 +88,13 @@ pub struct Ending
 }
 
 /// What something waits for.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Waiting
 {
     pub after: Vec<String>,
+    /// The day of the game it waits for, when nothing has to be done before it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
     pub away: usize,
     pub missions: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -86,6 +103,15 @@ pub struct Waiting
     /// happens it never opens.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub only_without: bool,
+}
+
+impl Waiting
+{
+    /// Only time has to pass.
+    fn until(from: Option<String>, ends: Option<Ending>) -> Self
+    {
+        return Self { from, ends: ends.map(Box::new), ..Self::default() };
+    }
 }
 
 /// Why something can no longer be done.
@@ -203,6 +229,8 @@ pub struct StoryStanding
     opens_in: BTreeMap<String, usize>,
     people: People,
     characters: Characters,
+    /// How the story stands to what is done too early, by its key.
+    too_early: BTreeMap<String, Availability>,
 }
 
 /// As the commands print it: the parts, what ends next, and every open item.
@@ -240,7 +268,13 @@ impl Serialize for StoryStanding
 impl StoryStanding
 {
     /// Where a save stands whose checklist is `categories`.
-    pub fn new(story: &Story, progress: &ProgressLayout, categories: &[CategoryProgress], events: &EventStates) -> Self
+    pub fn new(
+        story: &Story,
+        progress: &ProgressLayout,
+        categories: &[CategoryProgress],
+        events: &EventStates,
+        steps: &BTreeMap<String, ItemSteps>,
+    ) -> Self
     {
         let mut items = BTreeMap::new();
         let mut counted = BTreeMap::new();
@@ -267,9 +301,10 @@ impl StoryStanding
             .filter(|(_, item)| return item.done != Some(true))
             .map(|(key, item)| {
                 let (availability, facts) = reading.availability(key);
+                let steps = steps.get(key);
                 let standing = ItemStanding {
-                    availability,
-                    facts,
+                    availability: availability.with_steps(steps),
+                    facts: Facts { steps: steps.cloned(), ..facts },
                     name: item.name.to_string(),
                     category: item.category.to_string(),
                 };
@@ -292,14 +327,19 @@ impl StoryStanding
             .iter()
             .filter_map(|(key, part)| return places.get(part).map(|place| return (key.clone(), *place)))
             .collect();
-        let done_too_early = reading
-            .items
-            .iter()
-            .filter(|(key, item)| return item.done == Some(true) && reading.could_not_open(key))
-            .map(|(key, item)| return StoryItem::new(key, item.name, item.category))
-            .collect();
+        let early: Vec<(&String, &KnownItem<'_>)> =
+            reading.items.iter().filter(|(key, item)| return item.done == Some(true) && reading.could_not_open(key)).collect();
+        let too_early = early.iter().map(|(key, _)| return ((*key).clone(), reading.availability(key).0)).collect();
+        let done_too_early = early.into_iter().map(|(key, item)| return StoryItem::new(key, item.name, item.category)).collect();
         let next_mission = if parts.iter().any(|part| return part.state == PartState::Current) { None } else { next_mission(story, &standings) };
-        return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone(), characters: story.characters.clone() };
+        return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone(), characters: story.characters.clone(), too_early };
+    }
+
+    /// How the story stands to an item that is done and that it could not have
+    /// offered yet.
+    pub(in crate::progress) fn too_early(&self, key: &str) -> Option<&Availability>
+    {
+        return self.too_early.get(key);
     }
 
     /// Tell at each item which skill is still too low for it.

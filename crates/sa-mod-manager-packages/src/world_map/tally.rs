@@ -211,6 +211,7 @@ mod tests
             categories: vec![exports(6)],
             story: None,
             skills: Vec::new(),
+            steps: BTreeMap::new(),
         };
         let unknown = ("exports", MarkerState::Unknown);
         let items = [("tags", MarkerState::Done), ("tags", MarkerState::Missing), ("tags", MarkerState::Unknown), unknown, unknown];

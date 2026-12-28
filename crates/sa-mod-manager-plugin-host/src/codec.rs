@@ -1,9 +1,10 @@
 //! Asking a codec about the game's own files, and refusing an answer that is
 //! not what the operation promises.
 
-use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_image, module_error};
+use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_icons, map_image, module_error};
 use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// A codec a package declares, opened for one game folder.
@@ -30,6 +31,8 @@ pub struct MarkerPosition
     pub world: [f64; 2],
     /// Where it ends, such as the landing of a jump.
     pub end: Option<[f64; 2]>,
+    /// The number by which a save tells it from the other places of the same item.
+    pub choice: Option<i64>,
 }
 
 /// A district of the game world: one polygon. A district in several parts has
@@ -90,6 +93,8 @@ struct Fields<'a>
     grid: Option<[usize; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    names: Option<&'a [&'a str]>,
 }
 
 #[derive(Serialize)]
@@ -132,6 +137,8 @@ struct MarkerPositionsResponse
     ids: Option<Vec<String>>,
     #[serde(default)]
     ends: Option<Vec<Option<[f64; 2]>>>,
+    #[serde(default)]
+    choices: Option<Vec<Option<i64>>>,
 }
 
 #[derive(Deserialize)]
@@ -193,6 +200,19 @@ impl Codec<'_>
         let run = self.ask(CodecOperation::MapImage, Fields { grid, name, ..Fields::default() })?;
         return map_image::decode_response(&run.text, Some(run.memory()))
             .map_err(|reason| return self.invalid(CodecOperation::MapImage, reason));
+    }
+
+    /// The marks the game puts on its map, by the names of their textures: those
+    /// of `names` that it has, or all of them.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn map_icons(&self, names: Option<&[&str]>) -> Result<Option<BTreeMap<String, MapImage>>, PluginError>
+    {
+        let run = self.ask(CodecOperation::MapIcons, Fields { names, ..Fields::default() })?;
+        return map_icons::decode_response(&run.text, names, Some(run.memory()))
+            .map_err(|reason| return self.invalid(CodecOperation::MapIcons, reason));
     }
 
     /// The plain bytes of a save the game encrypts or packs.
@@ -335,11 +355,31 @@ impl Codec<'_>
                 return Err(refuse(&format!("{} ids do not fit {} positions", ids.len(), positions.len())));
             }
         };
+        let has_choices = response.choices.is_some();
+        let choices = response.choices.unwrap_or_else(|| return vec![None; positions.len()]);
+        if choices.len() != positions.len()
+        {
+            return Err(refuse(&format!("{} choices do not fit {} positions", choices.len(), positions.len())));
+        }
+        let mut chosen = BTreeSet::new();
+        for (id, choice) in ids.iter().zip(&choices).filter(|_| return has_choices)
+        {
+            let Some(id) = id else
+            {
+                return Err(refuse("choices need ids, which say whose places they are"));
+            };
+            if !chosen.insert((id, choice))
+            {
+                let which = choice.map_or_else(|| return "a place without a number".to_string(), |choice| return format!("number {choice}"));
+                return Err(refuse(&format!("`{id}` has {which} twice")));
+            }
+        }
         return Ok(Some(
             ids.into_iter()
                 .zip(positions)
                 .zip(ends)
-                .map(|((id, world), end)| return MarkerPosition { id, world, end })
+                .zip(choices)
+                .map(|(((id, world), end), choice)| return MarkerPosition { id, world, end, choice })
                 .collect(),
         ));
     }

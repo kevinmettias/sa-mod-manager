@@ -2,6 +2,7 @@
 //! line show it.
 
 use super::super::prices::Price;
+use super::super::steps::ItemSteps;
 use super::standing::{Availability, Ending, ItemStanding, MissedBy, Waiting};
 
 /// One row of a table that says when something can be done.
@@ -133,7 +134,7 @@ impl ItemStanding
             Availability::Unsaid => None,
             Availability::Later(waiting) => Some(match waiting.after.as_slice()
             {
-                [] => "later".to_string(),
+                [] => waiting.from.as_ref().map_or_else(|| return "later".to_string(), |from| return format!("from {from}")),
                 [one] => format!("after {}", quote(one)),
                 [first, rest @ ..] => format!("after {} and {} more", quote(first), rest.len()),
             }),
@@ -175,7 +176,7 @@ impl ItemStanding
     /// The hint with the advice behind it, for a list that nobody can point at.
     pub fn hint_and_advice(&self) -> Option<String>
     {
-        return match (self.hint(), self.advice())
+        return match (self.hint().filter(|_| return !self.is_day_in_steps()), self.advice())
         {
             (Some(hint), Some(advice)) => Some(format!("{hint}. {advice}")),
             (hint, advice) => hint.or(advice),
@@ -186,7 +187,20 @@ impl ItemStanding
     pub fn in_words(&self) -> String
     {
         let when = self.when_in_words();
-        return self.facts.in_words().map_or_else(|| return when.clone(), |facts| return format!("{when} {facts}"));
+        return match self.facts.in_words()
+        {
+            None => when,
+            Some(facts) if self.is_day_in_steps() => facts,
+            Some(facts) => format!("{when} {facts}"),
+        };
+    }
+
+    /// Whether all there is to say of when it opens is the day of its next step,
+    /// which the facts tell with the number of the step.
+    fn is_day_in_steps(&self) -> bool
+    {
+        let is_told = self.facts.steps.as_ref().and_then(ItemSteps::in_words).is_some();
+        return is_told && matches!(&self.availability, Availability::Later(waiting) if waiting.after.is_empty() && waiting.ends.is_none());
     }
 
     /// When it can be done, as the rows of a table; none for what is always open.
@@ -198,11 +212,16 @@ impl ItemStanding
             Availability::Later(waiting) =>
             {
                 let away = (waiting.away > waiting.after.len()).then(|| return distance(waiting.away, waiting.missions));
-                let mut rows = vec![WhenRow { label: "Opens after", names: waiting.after.clone(), more: away }];
-                if waiting.after.is_empty()
+                let mut rows = match waiting.after.as_slice()
                 {
-                    rows = vec![WhenRow { label: "Opens", names: Vec::new(), more: Some("later".to_string()) }];
-                }
+                    [] if self.is_day_in_steps() => Vec::new(),
+                    [] =>
+                    {
+                        let when = waiting.from.clone().unwrap_or_else(|| return "later".to_string());
+                        vec![WhenRow { label: "Opens", names: Vec::new(), more: Some(when) }]
+                    }
+                    after => vec![WhenRow { label: "Opens after", names: after.to_vec(), more: away }],
+                };
                 match &waiting.ends
                 {
                     Some(ending) if waiting.only_without => rows.push(WhenRow { label: "Never if", names: vec![ending.name.clone()], more: None }),
@@ -229,7 +248,6 @@ impl ItemStanding
                 format!("Can be done now until {}, and again after {}{then}.", ending.in_words(), quoted(&ending.again_after))
             }
             Availability::Now { ends: Some(ending) } => format!("Can be done now, but only until {}.", ending.in_words()),
-            Availability::Later(waiting) if waiting.after.is_empty() => "Comes later.".to_string(),
             Availability::Later(waiting) =>
             {
                 let ends = match &waiting.ends
@@ -242,7 +260,12 @@ impl ItemStanding
                     Some(ending) if waiting.only_without => format!(", but never if “{}”", ending.name),
                     Some(ending) => format!(", and ends with “{}”", ending.name),
                 };
-                format!("Opens after {}{ends}.", waiting.in_words())
+                match &waiting.from
+                {
+                    _ if !waiting.after.is_empty() => format!("Opens after {}{ends}.", waiting.in_words()),
+                    Some(from) => format!("Can be done from {from}{ends}."),
+                    None => format!("Comes later{ends}."),
+                }
             }
             Availability::Missed { by: MissedBy::Ended(name) } => format!("Can no longer be done: it ended with “{name}”."),
             Availability::Missed { by: MissedBy::Lost(name) } if name.is_empty() => "Can no longer be done.".to_string(),
@@ -268,7 +291,7 @@ fn counted(count: usize, one: &str, several: &str) -> String
 }
 
 /// `“One”, “Two” and “Three”`.
-pub(super) fn quoted(names: &[String]) -> String
+pub(in crate::progress) fn quoted(names: &[String]) -> String
 {
     return match names
     {

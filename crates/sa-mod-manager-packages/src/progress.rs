@@ -1,16 +1,21 @@
 //! The generic progress engine (G8): package checklist data evaluated against
 //! one annotated save into per-category counts and true completion figures.
 
+mod achievements;
 mod applies;
 mod campaign;
+mod change_check;
 mod changes;
 mod companions;
 mod counts_while;
+mod early;
 mod element_state;
 mod export;
+mod field_rules;
 mod game_gain;
 mod item_counts;
 mod item_fields;
+mod item_patterns;
 mod items;
 mod known_places;
 mod mark_schema;
@@ -25,6 +30,7 @@ mod schema;
 mod skills;
 mod state;
 mod state_schema;
+mod steps;
 mod story;
 #[cfg(test)]
 mod tests;
@@ -35,13 +41,16 @@ use crate::package_store::{PackageOutcome, PackageRecord, platform_packages};
 use crate::save_layout::{UsedPackage, unique_package_layout};
 use crate::prelude::{AppError, Path, fs};
 
+pub use self::achievements::{AchievementStanding, AchievementTies, LeftForAchievement};
 pub use self::campaign::Campaign;
+pub use self::change_check::{AskedChanges, ChangeFinding, CheckedChanges, EditedField, FindingLevel, check_changes};
 pub use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, changed_items, done_on_the_way};
 pub(crate) use self::companions::ReadBeside;
 pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
 pub use self::game_gain::{GameGain, NextGain};
 pub use self::item_counts::{SettledTotal, settled_totals};
 pub use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
+pub(crate) use self::item_patterns::matches_pattern;
 pub use self::known_places::{KnownPlace, PlacedItems};
 pub use self::marking::{
     CategoryMarks, FieldWrite, ItemMark, LinkedEdits, MarkOutcome, check_marks, marks_of_category, plan_marks, unmarkable_items,
@@ -52,6 +61,7 @@ pub use self::prices::{Price, ShoppingList, Stashed};
 pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(any(test, feature = "test-support"))]
 pub use self::schema::parse_progress;
+pub use self::steps::{ItemSteps, NextStep};
 pub use self::skills::{SkillGoal, SkillStanding, Training, time_in_words, train_next};
 pub use self::schema::{ProgressCategory, ProgressItem, ProgressLayout, parse_progress_with_codecs};
 pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, LowSkill, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, Waiting, WhenRow, item_key};
@@ -85,6 +95,14 @@ impl SaveChecklist
             &self.companions,
             marks,
         );
+    }
+
+    /// How far the save is with each achievement that the package ties to it, or
+    /// nothing when the package says nothing about achievements.
+    pub fn achievements(&self, report: &ProgressReport) -> Option<Vec<AchievementStanding>>
+    {
+        let ties = self.progress.achievements.as_ref()?;
+        return Some(ties.in_save(&self.progress, &self.annotated, report));
     }
 }
 
@@ -194,6 +212,11 @@ fn read_progress(
     {
         progress.prices = Some(self::prices::parse_prices(&read(&prices)?, &progress).map_err(in_package)?);
     }
+    let achievements = record.directory.join("achievements.toml");
+    if achievements.is_file()
+    {
+        progress.achievements = Some(self::achievements::parse_achievements(&read(&achievements)?, &progress).map_err(in_package)?);
+    }
     return Ok(Some(progress));
 }
 
@@ -203,6 +226,23 @@ pub(crate) fn category_ids(checklist: &str) -> Option<Vec<String>>
 {
     let progress = parse_progress_with_codecs(checklist, None, None).ok()?;
     return Some(progress.categories.into_iter().map(|category| return category.id).collect());
+}
+
+/// Every item of a `progress.toml`, as `category/item`, when the file alone says
+/// which there are.
+pub(crate) fn item_keys(checklist: &str) -> Option<Vec<String>>
+{
+    let progress = parse_progress_with_codecs(checklist, None, None).ok()?;
+    let keys = progress.categories.iter().flat_map(|category| return category.items.iter().map(|item| return item_key(&category.id, &item.id)));
+    return Some(keys.collect());
+}
+
+/// Everyone who gives something in a `story.toml`, when its checklist can be read
+/// without the game's files.
+pub(crate) fn story_people(story: &str, checklist: &str) -> Option<Vec<String>>
+{
+    let progress = parse_progress_with_codecs(checklist, None, None).ok()?;
+    return self::story::parse_story(story, &progress).ok().map(|story| return story.people().to_vec());
 }
 
 /// Whether a `story.toml` fits its `progress.toml`, for its error alone. A
@@ -234,6 +274,30 @@ pub(crate) fn check_prices(prices: &str, checklist: &str) -> Result<(), AppError
         Ok(progress) => self::prices::parse_prices(prices, &progress).map(drop),
         Err(_) => Ok(()),
     };
+}
+
+/// Whether an `achievements.toml` fits its `progress.toml`, as [`check_story`] does.
+pub(crate) fn check_achievements(achievements: &str, checklist: &str) -> Result<(), AppError>
+{
+    return match parse_progress_with_codecs(checklist, None, None)
+    {
+        Ok(progress) => self::achievements::parse_achievements(achievements, &progress).map(drop),
+        Err(_) => Ok(()),
+    };
+}
+
+/// What a package says about the achievements of its game, without a save;
+/// nothing when there is no such package, or it says nothing about them.
+pub fn load_achievement_ties(package_id: &str, install_root: &Path) -> Result<Option<AchievementTies>, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    let Some(record) = packages.records().iter().find(|record| return record.id == package_id) else
+    {
+        return Ok(None);
+    };
+    let progress = read_progress(record, &packages.codecs_of(&record.id), install_root)?;
+    return Ok(progress.and_then(|progress| return progress.achievements));
 }
 
 /// The checklist of the package that an interpreted save was read with, as it

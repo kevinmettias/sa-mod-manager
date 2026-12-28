@@ -9,6 +9,7 @@ use super::super::cards::{card, heading};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{paint_bar, progress_bar, share_of};
 use super::super::state_marks::CategoryLook;
+use super::look_of;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter};
 use crate::capabilities::world_map::regions::Tally;
@@ -142,7 +143,7 @@ impl Table<'_>
         let (names, cells) = self.cells(ui, HEAD_HEIGHT);
         for (index, id, name) in listed_categories(checklist, self.figures)
         {
-            let look = CategoryLook::new(index, checklist.symbols.get(id).map(String::as_str));
+            let look = look_of(checklist, index, id);
             wanted = self.line(ui, id, name, look).or(wanted);
         }
         // Drawn last, for the lines pass below it. The last one stays in sight with it.

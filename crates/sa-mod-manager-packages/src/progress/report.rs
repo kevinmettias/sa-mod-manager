@@ -11,6 +11,7 @@ use super::save_fields::{ElementIndexKey, SaveFields};
 use super::save_states::{Recorded, SaveStates, save_states, withhold_unconfirmed_awards};
 use super::schema::{GamePercentExtract, PlayTimeUnit, ProgressCategory, ProgressItem, ProgressLayout};
 use super::state::{ItemState, StateSpec};
+use super::steps::ItemSteps;
 use super::skills::SkillStanding;
 use super::story::{Story, StoryStanding};
 
@@ -68,6 +69,9 @@ pub struct ProgressReport
     pub true_percent_by_item: f64,
     pub true_percent_by_category: f64,
     pub categories: Vec<CategoryProgress>,
+    /// How far the items are that are done in steps, by category and item.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub steps: BTreeMap<String, ItemSteps>,
     /// What can be done at this point of the story, when the package says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub story: Option<StoryStanding>,
@@ -190,10 +194,11 @@ pub(super) fn evaluate_with_companions(
         (category_fraction_sum / category_weight_sum) * 100.0
     };
     let game_percent = game_percent(progress, &fields);
+    let steps = progress.steps_in(&fields);
     let mut story = progress
         .story
         .as_ref()
-        .map(|story| return StoryStanding::new(story, progress, &categories, &story.event_states(&fields)));
+        .map(|story| return StoryStanding::new(story, progress, &categories, &story.event_states(&fields), &steps));
     let skills = progress.skill_standings(&fields, &categories, story.as_ref());
     if let Some(story) = &mut story
     {
@@ -210,6 +215,7 @@ pub(super) fn evaluate_with_companions(
         true_percent_by_item,
         true_percent_by_category,
         categories,
+        steps,
         story,
         skills,
     };

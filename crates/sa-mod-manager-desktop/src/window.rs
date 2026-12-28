@@ -12,9 +12,13 @@ mod content_view;
 mod managed_launch;
 mod save_panel;
 mod save_editor;
+mod apply_review;
+mod leaving;
 mod save_marks;
+mod save_protection;
 mod save_history;
 mod save_since;
+mod steam_panel;
 mod save_titles;
 mod save_source;
 mod panel_load;
@@ -67,13 +71,17 @@ pub(super) use self::save_editor::{
 pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
 #[cfg(test)]
 pub(super) use self::completion_panel::fixture_checklist;
-pub(super) use self::save_marks::{Wish, WrittenMarks};
+pub(super) use self::apply_review::{ApplyReview, ReviewFrom, ReviewRow};
+pub(super) use self::leaving::{Leaving, LeavingState};
+pub(super) use self::save_marks::{MarkWish, Wish, WrittenMarks};
+pub(super) use self::save_protection::SaveProtection;
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::SincePanelState;
+pub(super) use self::steam_panel::{AwardFilter, AwardOrder, SteamPanelState};
 pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::frame_update::TAB_KEYS;
-pub(super) use self::game_icons::GameIcon;
+pub(super) use self::game_icons::{GameIcon, GameIcons};
 #[cfg(test)]
 pub(super) use self::game_icons::context_with_icons;
 pub(super) use self::area_part::AreaPart;
@@ -297,10 +305,18 @@ pub(super) struct ManagerWindow
     pub(super) save_titles: SaveTitles,
     /// The floating Save Editor window and its staged edits.
     pub(super) save_editor: SaveEditorState,
+    /// Which saves may be changed.
+    pub(super) protection: SaveProtection,
+    /// The staged changes of a save as they are looked at before they are written.
+    pub(super) apply_review: Option<ApplyReview>,
+    pub(super) leaving: LeavingState,
     /// The Completion panel's checklist report and separate manual marks.
     pub(super) completion: CompletionPanelState,
+    pub(super) steam: SteamPanelState,
     /// The Map view's loaded map, filters and camera.
     pub(super) map_panel: MapPanelState,
+    /// The icons of the open game, which the map and the checklist draw.
+    pub(super) game_icons: GameIcons,
     /// Which save the Completion and Map panels read.
     pub(super) save_source: SaveSource,
     /// Polls the live save root and object store for settled save writes.

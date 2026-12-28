@@ -10,8 +10,9 @@ pub(super) const CELL: usize = 128;
 /// The longer side of the icon in its cell. The rim needs the rest.
 pub(super) const INNER: usize = 108;
 
-/// How far the rim reaches, in pixels of the largest size.
-const RIM: usize = 3;
+/// How far the rim reaches, in pixels of the largest size, before it fades over as many.
+/// A small marker shows about a fifth of that, so less would not be seen there.
+const RIM: usize = 5;
 
 impl IconRim
 {
@@ -98,9 +99,10 @@ fn placed(icon: &RedrawnIcon) -> Vec<Pixel>
 }
 
 /// How much of the rim is at each pixel: the icon's shape, wider by the rim and soft.
+/// It lies around what is solid, over the faint shadow that some icons have.
 fn rim(cell: &[Pixel]) -> Vec<f32>
 {
-    let cover: Vec<f32> = cell.iter().map(|pixel| return pixel[3] / 255.0).collect();
+    let cover: Vec<f32> = cell.iter().map(|pixel| return ((pixel[3] / 255.0 - 0.3) / 0.4).clamp(0.0, 1.0)).collect();
     let round = |line: &dyn Fn(usize) -> f32, at: usize| {
         let reach = at.saturating_sub(RIM)..at.saturating_add(RIM).saturating_add(1).min(CELL);
         return reach.map(line).fold(0.0_f32, f32::max);

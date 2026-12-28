@@ -5,10 +5,12 @@
 //! then a raw deflate stream. Inflated, it is a system segment followed by a
 //! graphics segment; a pointer names its segment in its top four bits.
 
+use std::ops::Range;
+
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
 
-use super::Archive;
 use super::pixels::PixelFormat;
+use super::{Archive, MAP_ARCHIVE};
 use crate::{CodecError, read_u16_le, read_u32_le};
 
 pub(super) const BLOCK_BYTES: usize = 512;
@@ -22,12 +24,20 @@ const PAGE_INPUT: usize = SYSTEM_PAGE + 0x400;
 const MAX_SYSTEM_BYTES: usize = 0x1_0000;
 /// The largest side of one tile; the game's own are 512 and 1024.
 const MAX_TILE_SIDE: usize = 2048;
+/// How far into the graphics segment a sheet may end.
+const MAX_SHEET_END: usize = 16 * 1024 * 1024;
 const SYSTEM_SEGMENT: u32 = 5;
+const GRAPHICS_SEGMENT: u32 = 6;
 const GRAPHICS_START: u32 = 0x6000_0000;
+/// What of a pointer is the offset in its segment.
+const OFFSET_IN_SEGMENT: u32 = 0x0fff_ffff;
 
 /// Offsets in the dictionary at the start of the system segment.
 const PAGES_POINTER: usize = 0x08;
+/// How many pages the system segment has, in what the pointer leads to.
+const SYSTEM_PAGE_COUNT: usize = 0x08;
 const TEXTURE_LIST: usize = 0x30;
+const TEXTURE_LIST_ENTRY: usize = 8;
 const TEXTURE_COUNT: usize = 0x38;
 /// Where a texture record of either game has the name.
 const NAME_POINTER: usize = 0x28;
@@ -57,7 +67,7 @@ const MAX_CODE_COUNT: u128 = 29;
 /// What the code lengths of a complete code add up to.
 const COMPLETE_CODE: u32 = 128;
 
-/// One texture's only level, still block-compressed.
+/// One texture's largest level, still block-compressed.
 pub(super) struct TextureData
 {
     pub(super) width: usize,
@@ -109,7 +119,7 @@ pub(super) fn read_texture(
 {
     let stream_at = block_at.saturating_add(RESOURCE_HEADER as u64);
     let head = archive.read_up_to(stream_at, PAGE_INPUT)?;
-    let Some(record) = TextureRecord::read(&inflate_prefix(&head, SYSTEM_PAGE)) else
+    let Some(record) = TextureRecord::read_only_one(&inflate_prefix(&head, SYSTEM_PAGE)) else
     {
         return Ok(None);
     };
@@ -142,7 +152,53 @@ pub(super) fn read_texture(
     }));
 }
 
-/// What a dictionary with one texture says about it.
+/// Read the texture `name` of the dictionary at `block_at`, which may have others
+/// beside it and smaller levels after the first. `None` for every other kind of
+/// data, and for a dictionary without it.
+pub(super) fn read_named_texture(
+    archive: &mut Archive<'_>,
+    block_at: u64,
+    name: &str,
+) -> Result<Option<TextureData>, CodecError>
+{
+    let stream_at = block_at.saturating_add(RESOURCE_HEADER as u64);
+    let system = inflate_prefix(&archive.read_up_to(stream_at, PAGE_INPUT)?, SYSTEM_PAGE);
+    let count = read_u16_le(&system, TEXTURE_COUNT).unwrap_or(0);
+    let mut records = (0..usize::from(count)).filter_map(|index| return TextureRecord::read(&system, index));
+    let Some(record) = records.find(|record| return record.name == name) else
+    {
+        return Ok(None);
+    };
+    let refusal = |reason: &str| {
+        return CodecError::usage(format!("`{name}` in `{MAP_ARCHIVE}` {reason}"));
+    };
+    let place = record
+        .first_level()
+        .filter(|_| return has_one_system_page(&system))
+        .ok_or_else(|| return refusal("has a size, place or pixel format the map cannot use"))?;
+    let end = SYSTEM_PAGE.saturating_add(place.end);
+    let packed = archive.read_up_to(stream_at, end.saturating_add(MAX_SYSTEM_BYTES))?;
+    let inflated = inflate_prefix(&packed, end);
+    let blocks = inflated
+        .get(SYSTEM_PAGE.saturating_add(place.start)..end)
+        .ok_or_else(|| return refusal("does not inflate to its declared size"))?;
+    return Ok(Some(TextureData {
+        width: record.width,
+        height: record.height,
+        format: record.format,
+        blocks: blocks.to_vec(),
+    }));
+}
+
+/// Whether the graphics segment follows the first page. A dictionary with a few
+/// textures fits in it.
+fn has_one_system_page(system: &[u8]) -> bool
+{
+    let pages = system_offset(system, PAGES_POINTER).and_then(|pages| return pages.checked_add(SYSTEM_PAGE_COUNT));
+    return pages.and_then(|at| return system.get(at)) == Some(&1);
+}
+
+/// What a dictionary says about one of its textures.
 struct TextureRecord
 {
     name: String,
@@ -157,15 +213,21 @@ struct TextureRecord
 
 impl TextureRecord
 {
-    fn read(system: &[u8]) -> Option<Self>
+    /// The texture of a dictionary that has one.
+    fn read_only_one(system: &[u8]) -> Option<Self>
     {
-        system_offset(system, PAGES_POINTER)?;
         if read_u16_le(system, TEXTURE_COUNT)? != 1
         {
             return None;
         }
-        let list = system_offset(system, TEXTURE_LIST)?;
-        let record = system.get(system_offset(system, list)?..)?;
+        return Self::read(system, 0);
+    }
+
+    fn read(system: &[u8], index: usize) -> Option<Self>
+    {
+        system_offset(system, PAGES_POINTER)?;
+        let entry = system_offset(system, TEXTURE_LIST)?.checked_add(index.checked_mul(TEXTURE_LIST_ENTRY)?)?;
+        let record = system.get(system_offset(system, entry)?..)?;
         let name = system.get(system_offset(record, NAME_POINTER)?..)?;
         let name = name.split(|byte| return *byte == 0).next()?;
         let name = std::str::from_utf8(name).ok()?.to_ascii_lowercase();
@@ -212,13 +274,32 @@ impl TextureRecord
     /// level at the start of the graphics segment.
     fn data_bytes(&self) -> Option<usize>
     {
-        let blocks = blocks_along(self.width)?.checked_mul(blocks_along(self.height)?)?;
-        let bytes = blocks.checked_mul(self.format.block_bytes())?;
+        let bytes = self.first_level_bytes()?;
         if self.levels != 1 || self.data_pointer != GRAPHICS_START || self.told_bytes != Some(bytes)
         {
             return None;
         }
         return Some(bytes);
+    }
+
+    fn first_level_bytes(&self) -> Option<usize>
+    {
+        let blocks = blocks_along(self.width)?.checked_mul(blocks_along(self.height)?)?;
+        return blocks.checked_mul(self.format.block_bytes());
+    }
+
+    /// Where in the graphics segment the pixels of the largest level lie. The
+    /// smaller levels come after them.
+    fn first_level(&self) -> Option<Range<usize>>
+    {
+        let bytes = self.first_level_bytes()?;
+        if self.data_pointer >> 28 != GRAPHICS_SEGMENT || self.told_bytes? < bytes
+        {
+            return None;
+        }
+        let start = usize::try_from(self.data_pointer & OFFSET_IN_SEGMENT).ok()?;
+        let end = start.checked_add(bytes).filter(|end| return *end <= MAX_SHEET_END)?;
+        return Some(start..end);
     }
 }
 
@@ -240,7 +321,7 @@ fn system_offset(bytes: &[u8], at: usize) -> Option<usize>
     {
         return None;
     }
-    return usize::try_from(pointer & 0x0fff_ffff).ok();
+    return usize::try_from(pointer & OFFSET_IN_SEGMENT).ok();
 }
 
 /// The first `limit` bytes of a stream, fewer when it ends or breaks earlier.

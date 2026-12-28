@@ -20,7 +20,7 @@ const PAGE_SHARE: f32 = 0.42;
 const NARROWEST_PAGE: f32 = 420.0;
 
 /// The keys that open a page, with Ctrl.
-pub(crate) const TAB_KEYS: [(Key, UiTab); 11] = [
+pub(crate) const TAB_KEYS: [(Key, UiTab); 12] = [
     (Key::Num1, UiTab::Content),
     (Key::Num2, UiTab::Import),
     (Key::Num3, UiTab::Run),
@@ -30,13 +30,14 @@ pub(crate) const TAB_KEYS: [(Key, UiTab); 11] = [
     (Key::Num7, UiTab::Health),
     (Key::Num8, UiTab::Saves),
     (Key::Num9, UiTab::Game),
+    (Key::Num0, UiTab::Steam),
     (Key::L, UiTab::Completion),
     (Key::M, UiTab::Map),
 ];
 
 impl ManagerWindow
 {
-    /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd+1..9, L and M open
+    /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd and a digit, L and M open
     /// a page, Ctrl/Cmd+R reloads, and Escape dismisses the error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context)
@@ -81,6 +82,19 @@ impl ManagerWindow
         {
             self.refresh();
         }
+    }
+
+    /// Have the icons of the open game ready. The checklist and the map name the same.
+    fn follow_game_icons(&mut self, context: &egui::Context)
+    {
+        if self.map_panel.icons_hidden
+        {
+            self.game_icons.put_away(context);
+            return;
+        }
+        let listed = self.completion.checklist.as_ref().and_then(|checklist| return checklist.icons.as_ref());
+        let mapped = || return self.map_panel.map.as_ref().and_then(|map| return map.icons.as_ref());
+        self.game_icons.follow(context, &self.game_root(), listed.or_else(mapped));
     }
 
     /// Track the live window size and persist preferences at most once per
@@ -146,6 +160,7 @@ impl eframe::App for ManagerWindow
         self.tick_pending_run_watcher();
         self.tick_save_watcher();
         self.follow_open_game();
+        self.ask_before_closing(context);
         self.watch_content(context);
         context.request_repaint_after(Duration::from_millis(250));
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
@@ -156,6 +171,7 @@ impl eframe::App for ManagerWindow
             return;
         }
         give_focus_back(context);
+        self.follow_game_icons(context);
         let colors = crate::theme::Colors::of(&context.style().visuals);
         self.toolbar(context);
         self.error_banner(context);
@@ -189,6 +205,9 @@ impl eframe::App for ManagerWindow
         self.update_plan_modal(context);
         self.managed_launch_modal(context);
         self.vault_choice_modal(context);
+        self.start_question(context);
+        self.apply_review_dialog(context);
+        self.leaving_question(context);
         self.persist_preferences_if_changed(context);
         self.map_panel.textures.let_go_unused();
         self.tick_capture(context);

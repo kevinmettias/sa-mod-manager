@@ -848,6 +848,38 @@ A Legacy record has 0 at 0x1f, where an Enhanced one has its format; the reader
 tells the two apart by that. The `x64b.rpf` of the Legacy install holds the same
 twelve tiles, in the same sizes and formats, from 0xde3000 on.
 
+### The marks of the map
+
+- **One sheet has them.** `x64b.rpf` has, at 0x14d1400 of the Enhanced install, a
+  dictionary of 8 textures. Its `blips_texturesheet_ng` is 1024x1024 in BC3 with 3
+  levels, and its pixels are the first of the graphics segment, which follows one system
+  page of 0x2000 bytes. The byte at 0x08 of the page counts is the number of system
+  pages, 1 here. *Confidence: verified.* *Source: owner install, 2026-12-27.*
+- **The cells have no names.** The sheet is 16 by 16 cells of 64x64 pixels, white shapes
+  with a black edge. What names them is in `minimap.gfx`, which is encrypted. The cells
+  are in the order of the game's numbers for its marks, without the numbers that have
+  no cell: row 0, column 2 is 36 (`radar_cable_car`), column 3 is 38
+  (`radar_raceflag`), and row 1, column 8 is 78 (`radar_michael_family`). *Confidence:
+  inferred for the order, from about 120 cells whose picture fits the published name of
+  the number, such as letters, a hospital and the vehicles.* *Source: the list of marks
+  in the FiveM documentation.*
+- **The codec names a mark by its cell**, as in `blips_texturesheet_ng/1_8`, and paints it
+  when a colour follows, as in `blips_texturesheet_ng/1_8#6cb7d6`: white becomes the
+  colour and black stays.
+- **Which mark and which colour** the scripts say: `standard_global_init.c` gives every
+  mission, activity and property its mark, `randomchar_controller.c` the strangers and
+  `blip_controller.c` the colour. A mission or a stranger has the colour of the one who is
+  played, or, when he cannot begin it, of the one it waits for: 42 for Michael
+  (`#6cb7d6`), 43 for Franklin (`#afedae`), 44 for Trevor (`#ffa75f`). Everything else is
+  white. *Confidence: documented.* *Source: public decompiled scripts; colours from the
+  FiveM documentation.*
+- `update/update.rpf` has a newer dictionary with this sheet and two more for GTA Online,
+  at 0xa0cabe00, too far in to look for. The marks of the story are the same in both, but
+  for the hangar, the helipad and the marina. *Confidence: verified by comparing the
+  pixels.* Whether the archive of the Legacy install has the sheet was not checked.
+
+### The map picture
+
 `read_map_image` in `sa-mod-manager-gta-v-codec` reads 30 MB of the archive, draws
 the `minimap_sea` tiles over the enlarged `minimap` tiles and returns an opaque
 2048x3072 picture. Run inside the sandbox by the real program, it gives the map of
@@ -975,7 +1007,8 @@ in no file either; the package lists them by name, with its source (`packages/gt
 
 `packages/gta-v/world-map.toml` names the codec `gta-v.map-tiles` and these bounds.
 It has no marker layer, and its `no_markers` line tells the user why. Its three
-`[[player]]` tables show the characters.
+`[[player]]` tables show the characters. Its `[icons]` name a mark for the items, which
+show on a map file of the user's own and in the lists.
 
 ## Open questions
 

@@ -4,11 +4,13 @@
 use crate::prelude::*;
 use super::super::prices::Price;
 use super::super::skills::time_in_words;
+use super::super::steps::ItemSteps;
 
 /// What a fact is about, in the order in which facts are told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FactKind
 {
+    Steps,
     When,
     Call,
     Place,
@@ -26,6 +28,7 @@ impl FactKind
     {
         return match self
         {
+            Self::Steps => "So far",
             Self::When => "Time",
             Self::Call => "Call",
             Self::Place => "Where",
@@ -42,6 +45,9 @@ impl FactKind
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Facts
 {
+    /// How far the save is with something that is done in steps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps: Option<ItemSteps>,
     /// The hours or days at which it can be started.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
@@ -103,6 +109,7 @@ impl Facts
         let needs = (!self.needs.is_empty()).then(|| return self.needs.join(", "));
         let training: Vec<String> = self.training.iter().map(LowSkill::in_words).collect();
         let rows = [
+            (FactKind::Steps, self.steps.as_ref().and_then(ItemSteps::in_words)),
             (FactKind::When, self.when.clone()),
             (FactKind::Call, self.call.clone()),
             (FactKind::Place, self.place.clone()),

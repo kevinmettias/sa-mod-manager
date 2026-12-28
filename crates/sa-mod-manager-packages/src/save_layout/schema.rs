@@ -116,6 +116,10 @@ pub(super) struct FormatSchema
     /// The codec that encodes the decoded bytes again, so that they can be
     /// edited.
     pub(super) encode: Option<String>,
+    /// The fields that the codec writes along with a change by itself, one `*` for
+    /// any characters. With it, bytes that belong to no field are the codec's too.
+    #[serde(default)]
+    pub(super) written_along: Vec<String>,
     pub(super) endian: Endian,
     #[serde(default)]
     pub(super) anchor: Vec<AnchorSchema>,

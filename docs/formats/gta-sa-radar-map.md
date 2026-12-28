@@ -1,8 +1,9 @@
-# GTA San Andreas radar map tiles
+# GTA San Andreas radar map tiles and marks
 
-The facts the `gta-sa.radar-tiles` codec relies on. **Observed** means measured
-read-only on the owner's Steam install on 2026-12-23. Nothing from the game is
-committed (OD3); tests build synthetic files in this layout.
+The facts the codecs `gta-sa.radar-tiles` and `gta-sa.map-icons` rely on.
+**Observed** means measured read-only on the owner's Steam install, the tiles on
+2026-12-23 and the marks on 2026-12-27. Nothing from the game is committed (OD3);
+tests build synthetic files in this layout.
 
 ## The archive, `models\gta3.img`
 
@@ -44,3 +45,18 @@ Tile 0 is the north-west corner. The numbers run east, then south, in 12 columns
 and 12 rows, which gives 1536 × 1536 pixels. *Verified on the pixels: the mean
 colour difference across a seam is 8.5 between tiles `k` and `k + 1` and 10.6
 between `k` and `k + 12`, and about 65 when the two are swapped.*
+
+## The marks of the map, `models\hud.txd`
+
+A texture dictionary as above, with 69 textures. The 62 whose name begins with
+`radar_` are the marks: 16 × 16 pixels, one level, 58 in `DXT1` and 4 in `DXT3`.
+In `DXT1` a colour of a block can be transparent. `radar_centre` is the player and
+`radar_north` the letter at the edge. A mod that draws them larger replaces the
+file, and may use four plain bytes a pixel (Direct3D format 21 or 22), blue first.
+*Observed; the plain formats from the Direct3D 9 numbers.*
+
+Which mark is whose is in the main script, `data\script\main.scm`: it makes the
+marks of the missions, the schools, the gyms and the shops with the number of the
+mark, and those numbers are in the order of the game's table of names. *Observed
+for everything `packages/gta-sa/world-map.toml` does not call a guess.* The game
+marks no tags, snapshots, horseshoes, oysters or stunt jumps on its map.

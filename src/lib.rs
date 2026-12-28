@@ -86,7 +86,7 @@ mod prelude
         verify_archive, inspect_artifact, read_replay_trace, replay_report, simulate_replay,
         write_replay_jsonl, EmulatorProfile, detect_emulators, launch_emulator_state,
         read_emulator_profiles, register_emulator, inspect_save_file, open_save_document,
-        import_save_revision, dump_save, read_save, edit_save, enumerate, resolve, copy_state,
+        import_save_revision, dump_save, read_save, edit_save, enumerate, resolve, CopyRequest, plan_copy,
         preset_edits, PluginSave, SaveCodec, read_save_with, label_save_revision, activate_save_revision,
         link_save_artifact, unlink_save_artifact, BranchSaveSet, RevisionLabel, SaveArtifactKey,
         SaveArtifactLink, SaveRevisionTarget, prune_save_objects, profile_save_set, set_profile_save_set,

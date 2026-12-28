@@ -11,6 +11,7 @@ use super::{
     string_list,
 };
 use crate::prelude::*;
+use crate::world_map::icons::IconsSpec;
 
 /// Where a package that has a given id lies now.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -321,6 +322,7 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "story" => read_beside_checklist(directory, path, "story.toml", crate::progress::check_story),
         "skills" => read_beside_checklist(directory, path, "skills.toml", crate::progress::check_skills),
         "prices" => read_beside_checklist(directory, path, "prices.toml", crate::progress::check_prices),
+        "achievements" => read_beside_checklist(directory, path, "achievements.toml", crate::progress::check_achievements),
         _ => Ok(()),
     };
 }
@@ -345,11 +347,24 @@ fn read_world_map(directory: &Path, path: &Path) -> Result<(), String>
     let named = map.layers.iter().map(|layer| return &layer.category).chain(map.symbols.keys()).chain(closed);
     let named = named.map(String::as_str).chain(overlays);
     let unknown: Vec<&str> = named.filter(|category| return !known.iter().any(|known| return known == category)).collect();
-    return match unknown.as_slice()
+    if !unknown.is_empty()
     {
-        [] => Ok(()),
-        unknown => Err(format!("world-map.toml: `progress.toml` has no category {}", unknown.join(", "))),
-    };
+        return Err(format!("world-map.toml: `progress.toml` has no category {}", unknown.join(", ")));
+    }
+    return map.icons.map_or(Ok(()), |icons| return check_icons(directory, &checklist, &known, &icons));
+}
+
+/// The icons of a map stand for categories and items of the checklist, and for
+/// the people of the story.
+fn check_icons(directory: &Path, checklist: &Path, categories: &[String], icons: &IconsSpec) -> Result<(), String>
+{
+    let checklist = read_text(checklist)?;
+    let items = crate::progress::item_keys(&checklist);
+    let story = directory.join("story.toml");
+    let story = story.is_file().then(|| return read_text(&story)).transpose()?;
+    let people = story.and_then(|story| return crate::progress::story_people(&story, &checklist));
+    let unknown = icons.unknown_names(categories, items.as_deref(), people.as_deref());
+    return if unknown.is_empty() { Ok(()) } else { Err(format!("world-map.toml: icons for what the package does not have: {}", unknown.join(", "))) };
 }
 
 /// A story and the skills name the items of the package's checklist. Where those

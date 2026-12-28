@@ -64,10 +64,11 @@ fn own_places_give_markers_to_a_map_that_had_none()
         [LayerSpec {
             category: "scraps".to_string(),
             positions: PositionSource::Own(vec![
-                MarkerPosition { id: None, world: [1.5, 2.0], end: None },
-                MarkerPosition { id: None, world: [-3.0, 4.0], end: None },
+                MarkerPosition { id: None, world: [1.5, 2.0], end: None, number: None },
+                MarkerPosition { id: None, world: [-3.0, 4.0], end: None, number: None },
             ]),
             is_shared: false,
+            chosen_by: None,
         }]
     );
     assert!(layout.notes.is_empty(), "the reason for no markers is gone: {:?}", layout.notes);
@@ -87,13 +88,37 @@ fn own_places_can_name_their_items()
         [LayerSpec {
             category: "scraps".to_string(),
             positions: PositionSource::Own(vec![
-                MarkerPosition { id: Some("a".to_string()), world: [-3.0, 4.0], end: None },
-                MarkerPosition { id: Some("b".to_string()), world: [1.5, 2.0], end: None },
+                MarkerPosition { id: Some("a".to_string()), world: [-3.0, 4.0], end: None, number: None },
+                MarkerPosition { id: Some("b".to_string()), world: [1.5, 2.0], end: None, number: None },
             ]),
             is_shared: true,
+            chosen_by: None,
         }]
     );
     let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn own_places_can_say_where_each_item_ends()
+{
+    let (root, layout) = applied(
+        "ends",
+        "[[layer]]\ncategory = \"jumps\"\npositions = [[1.5, 2.0], [-3.0, 4.0]]\nends = [[9.0, 2.0], [-3.0, 8.0]]\n",
+    );
+    let [LayerSpec { positions: PositionSource::Own(positions), .. }] = layout.layers.as_slice() else
+    {
+        panic!("one layer: {:?}", layout.layers);
+    };
+    let ends: Vec<_> = positions.iter().map(|position| return position.end).collect();
+    assert_eq!(ends, [Some([9.0, 2.0]), Some([-3.0, 8.0])]);
+    let _ = fs::remove_dir_all(root);
+
+    for (name, places) in [("too-few", "positions = [[1.5, 2.0], [-3.0, 4.0]]"), ("by-id", "places = { \"a\" = [-3.0, 4.0] }")]
+    {
+        let (root, layout) = applied(name, &format!("[[layer]]\ncategory = \"jumps\"\n{places}\nends = [[9.0, 2.0]]\n"));
+        assert!(layout.layers.is_empty() && layout.notes.iter().any(|note| return note.contains("`ends`")), "{:?}", layout.notes);
+        let _ = fs::remove_dir_all(root);
+    }
 }
 
 #[test]

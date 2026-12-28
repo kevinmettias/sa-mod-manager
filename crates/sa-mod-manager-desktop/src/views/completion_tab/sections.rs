@@ -179,7 +179,7 @@ mod tests
     fn after(name: &str, missions: &[&str], away: usize) -> ListedItem
     {
         let after = missions.iter().map(|mission| return (*mission).to_string()).collect();
-        let waiting = Waiting { after, away, missions: away, ends: None, only_without: false };
+        let waiting = Waiting { after, away, missions: away, from: None, ends: None, only_without: false };
         return item(name, MarkerState::Missing, Some(Availability::Later(waiting)));
     }
 

@@ -107,6 +107,7 @@ mod state;
 mod state_report;
 mod steam;
 mod steam_intercept;
+pub mod steam_play;
 mod state_backup;
 mod storefront;
 mod support_bundle;
@@ -389,7 +390,7 @@ pub use runtime_bridge::{
 pub use save_facts::shown as shown_save_value;
 pub use save_inspect::{inspect_save_file, open_save_document};
 pub use plugin_saves::{
-    SaveCodec, copy_state, dump_save, edit_save, enumerate, preset_edits, read_save, read_save_with,
+    CopyPlan, CopyRequest, SaveCodec, dump_save, edit_save, enumerate, plan_copy, preset_edits, read_save, read_save_with,
     resolve,
 };
 pub use plugin_saves::{FieldEntry, FieldKind, PresetInfo, PluginSave};

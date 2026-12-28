@@ -227,6 +227,7 @@ fn evaluated(checklist: &str, points: &Range<usize>, turf: usize) -> SaveReading
         categories: categories.collect(),
         story: None,
         skills: Vec::new(),
+        steps: std::collections::BTreeMap::new(),
     };
     return SaveReading { kind: ChecklistKind::new(None, &progress), progress, report };
 }

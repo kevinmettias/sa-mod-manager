@@ -47,7 +47,7 @@ fn rust_files(root: &Path) -> Vec<PathBuf>
 /// are built into the packages' modules and are not among them.
 fn program_files(root: &Path) -> BTreeMap<String, PathBuf>
 {
-    let crates = ["foundation", "packages", "engine", "desktop"];
+    let crates = ["foundation", "steam", "packages", "engine", "desktop"];
     return crates
         .iter()
         .map(|part| return root.join(format!("crates/sa-mod-manager-{part}/src")))

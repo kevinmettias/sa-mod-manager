@@ -6,7 +6,7 @@ use super::{fs, SystemTime};
 /// A Steam id is 17 digits; ten localconfig backups are retained.
 pub(super) const STEAM_ID_CHARS: usize = 17;
 
-pub(super) fn active_steam_account(steam_root: &Path) -> Option<String>
+pub(crate) fn active_steam_account(steam_root: &Path) -> Option<String>
 {
     let userdata = steam_root.join("userdata");
     let loginusers = steam_root.join("config").join("loginusers.vdf");

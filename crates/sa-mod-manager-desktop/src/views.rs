@@ -43,7 +43,11 @@ mod telemetry_tab;
 mod health_tab;
 mod saves_tab;
 mod completion_tab;
+mod apply_review;
 mod save_marks_bar;
+mod save_questions;
+#[cfg(test)]
+mod shown_words;
 mod save_picker;
 mod package_notice;
 mod state_marks;
@@ -56,6 +60,7 @@ mod sheet;
 pub(crate) mod moments;
 mod map_view;
 mod game_tab;
+mod steam_tab;
 
 use self::layout_metrics::{
     UI_SMALL_GAP, PROFILE_COMBO_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, DETAIL_ROW_GAP,
@@ -83,6 +88,7 @@ impl ManagerWindow
         {
             self.know_health(ui.ctx());
         }
+        self.watch_steam(ui.ctx());
         if self.tab == UiTab::Health && self.update.status.is_none()
         {
             self.refresh_update_status();
@@ -124,7 +130,7 @@ impl ManagerWindow
                 let area = egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]);
                 self::scroll_fade::show_faded(ui, area, |ui| {
                     // Long lines are hard to read, however wide the window is.
-                    let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Game);
+                    let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Steam | UiTab::Game);
                     let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
                     ui.set_max_width(ui.available_width().min(widest));
                     match other {
@@ -134,6 +140,7 @@ impl ManagerWindow
                     UiTab::Telemetry => self.telemetry_panel(ui),
                     UiTab::Health => self.health_panel(ui),
                     UiTab::Saves => self.saves_panel(ui),
+                    UiTab::Steam => self.steam_panel(ui),
                     UiTab::Game => self.game_panel(ui),
                     // Overview, plus the retired Profiles tab, land here.
                     _ => self.home_panel(ui),

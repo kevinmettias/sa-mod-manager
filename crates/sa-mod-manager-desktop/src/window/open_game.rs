@@ -9,6 +9,10 @@ impl ManagerWindow
     /// show for another one.
     pub(crate) fn follow_open_game(&mut self)
     {
+        if self.stays_with_the_open_game()
+        {
+            return;
+        }
         let game_root = self.game_root();
         let rested = self.map_panel.pins.write_rested();
         self.report_unkept(rested);

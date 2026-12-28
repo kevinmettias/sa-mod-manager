@@ -150,6 +150,12 @@ fn new_folder(directory: &Path, save: &Path) -> Result<PathBuf, AppError>
     }
 }
 
+/// As [`usual_directory`], for the save at `path`.
+pub(super) fn backup_folder_of(path: &Path) -> PathBuf
+{
+    return usual_directory(&containing_directory(path));
+}
+
 /// Where edits of the saves in `folder` are kept when nothing else is asked for.
 pub(super) fn usual_directory(folder: &Path) -> PathBuf
 {

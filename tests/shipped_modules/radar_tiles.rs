@@ -150,9 +150,9 @@ fn radar_tiles_that_cannot_make_a_map_are_refused_with_the_reason()
     assert!(error.contains("no radar tile `radar01.txd`"), "{error}");
     for (second, reason) in [
         (radar_txd("radar01", 8, b"DXT1", &solid_block(0).repeat(4)), "is 8x8"),
-        (radar_txd("radar01", 4, b"DXT3", &solid_block(0).repeat(2)), "not a Direct3D 9 DXT1"),
+        (radar_txd("radar01", 4, b"DXT2", &solid_block(0).repeat(2)), "`DXT2`"),
         (radar_txd("radar01", 8, b"DXT1", &solid_block(0)), "truncated"),
-        (vec![0x16, 0, 0, 0], "not a Direct3D 9 DXT1"),
+        (vec![0x16, 0, 0, 0], "not a Direct3D 9 texture"),
     ]
     {
         let archive = pack_img(&[("radar00.txd", good.clone()), ("radar01.txd", second)]);

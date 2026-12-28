@@ -4,6 +4,7 @@ use crate::prelude::{AppError, Command, DeploymentMode, ErrorContext, effective_
 use super::{parse_game_root_from_arguments, default_game_root_path, usage_error, print_json_report};
 use crate::ui::{BuildProgressRequest, run_with_build_progress};
 use crate::workspace::{CowBuildReport, is_environment_build_due, prepare_environment_for_launch_with_progress};
+use crate::workspace::steam_play::{PlaySession, note_play};
 use std::path::Path;
 
 /// Launch the active profile through the deployment mode it declares. The
@@ -128,9 +129,24 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
     command
         .args(&child_arguments)
         .env_remove(crate::game_launch::STOP_WITH_PID_VARIABLE);
+    let mods = profile_json.mods.iter().filter(|entry| return entry.enabled).map(|entry| return entry.id.clone()).collect();
+    let play_started_unix = crate::prelude::unix_now();
     let status = command
         .status()
         .with_context(|| format!("launch active profile `{profile}`"))?;
+    // Steam says how long a game was played in all, and never with what.
+    note_play(
+        &game_root,
+        PlaySession {
+            started_unix: play_started_unix,
+            ended_unix: crate::prelude::unix_now(),
+            profile: Some(profile.clone()),
+            mods: Some(mods),
+            failed: Some(!status.success()),
+            through_manager: Some(true),
+            ..PlaySession::default()
+        },
+    );
     if !status.success()
     {
         // The child said the game failed; say where it crashed and where the

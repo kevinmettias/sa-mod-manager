@@ -31,3 +31,10 @@ id = "saints-row-2.peg-pc"
 module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
+
+# The marks of the game's own map.
+[[codec]]
+id = "saints-row-2.map-icons"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "map_icons"]

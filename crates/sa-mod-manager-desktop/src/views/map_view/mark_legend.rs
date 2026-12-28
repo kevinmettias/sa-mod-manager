@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Pos2, pos2, vec2};
 use super::category_list::tells_when;
-use super::markers::{draw_count, draw_marker, draw_sample_bubble, look_of};
+use super::markers::{draw_count, draw_marker, draw_sample_bubble, look_of_marker};
 use super::super::state_marks::{Standing, ending_ring};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
@@ -18,12 +18,12 @@ const MARK: f32 = 9.5;
 #[derive(Clone, Copy)]
 enum Sample<'m>
 {
-    /// An item in this state, in the colour of this category.
-    Item(&'m str, Standing),
+    /// This item, as it would look in this state.
+    Item(&'m MapMarker, Standing),
     /// This item, whose time ends.
     Ending(&'m MapMarker),
-    /// A place with several items, of this category.
-    Shared(&'m str),
+    /// A place with several items like this one.
+    Shared(&'m MapMarker),
     /// Several places that would cover each other.
     Crowd,
 }
@@ -32,12 +32,13 @@ enum Sample<'m>
 fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static str)>
 {
     let on_map = || return map.model.markers.iter().filter(|marker| return marker.world.is_some() && !marker.is_left_out);
-    // All in the colour of one category, so that only the state tells them apart.
-    let Some(first) = on_map().find(|marker| return Standing::of(marker) == Standing::Open).or_else(|| return on_map().next()) else
+    // All with the look of one item, so that only the state tells them apart. One with
+    // an icon of the game is there first: most marks of this map have one then.
+    let open_first = || return on_map().filter(|marker| return Standing::of(marker) == Standing::Open).chain(on_map());
+    let Some(first) = open_first().find(|marker| return marker.icon.is_some()).or_else(|| return open_first().next()) else
     {
         return Vec::new();
     };
-    let category = first.category.as_str();
     let open = if tells_when(map) { "Can be done now" } else { "Missing" };
     let words = [
         (Standing::Open, open),
@@ -48,9 +49,9 @@ fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static str)>
     ];
     let has = |standing: Standing| return on_map().any(|marker| return Standing::of(marker) == standing);
     let mut samples: Vec<(Sample<'_>, &'static str)> =
-        words.into_iter().filter(|(standing, _)| return has(*standing)).map(|(standing, word)| return (Sample::Item(category, standing), word)).collect();
+        words.into_iter().filter(|(standing, _)| return has(*standing)).map(|(standing, word)| return (Sample::Item(first, standing), word)).collect();
     samples.extend(on_map().find(|marker| return ending_ring(marker).is_some()).map(|marker| return (Sample::Ending(marker), "Its time ends")));
-    samples.push((Sample::Shared(category), "Several items at one place"));
+    samples.push((Sample::Shared(first), "Several items at one place"));
     if is_grouped
     {
         samples.push((Sample::Crowd, "Several places close together"));
@@ -85,11 +86,11 @@ fn draw_sample(painter: &egui::Painter, map: &ShownMap, sample: Sample<'_>, at: 
 {
     match sample
     {
-        Sample::Item(category, standing) => look_of(map, category).paint_marker(painter, at, MARK, standing),
+        Sample::Item(marker, standing) => look_of_marker(map, marker).paint_marker(painter, at, MARK, standing),
         Sample::Ending(marker) => draw_marker(painter, map, marker, at, MARK),
-        Sample::Shared(category) =>
+        Sample::Shared(marker) =>
         {
-            look_of(map, category).paint_marker(painter, at, MARK, Standing::Open);
+            look_of_marker(map, marker).paint_marker(painter, at, MARK, Standing::Open);
             draw_count(painter, pos2(at.x + MARK * 0.8, at.y - MARK * 0.8), 3);
         }
         Sample::Crowd => draw_sample_bubble(painter, map, at),

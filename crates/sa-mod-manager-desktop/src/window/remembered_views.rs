@@ -36,6 +36,9 @@ pub(crate) struct GameView
     /// The picture is dimmed, not in the game's own colours.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     dimmed: bool,
+    /// The symbols of the manager stand on the markers, not the icons of the game.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    icons_hidden: bool,
     /// The closed areas are not drawn.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     closed_hidden: bool,
@@ -235,6 +238,7 @@ impl ManagerWindow
             ungrouped: map.ungrouped,
             names_hidden: map.names_hidden,
             dimmed: map.dimmed,
+            icons_hidden: map.icons_hidden,
             closed_hidden: map.closed_hidden,
             turf_hidden: map.turf_hidden,
             unseen_covered: map.unseen_covered,
@@ -264,6 +268,7 @@ impl ManagerWindow
         self.map_panel.ungrouped = view.ungrouped;
         self.map_panel.names_hidden = view.names_hidden;
         self.map_panel.dimmed = view.dimmed;
+        self.map_panel.icons_hidden = view.icons_hidden;
         self.map_panel.closed_hidden = view.closed_hidden;
         self.map_panel.turf_hidden = view.turf_hidden;
         self.map_panel.unseen_covered = view.unseen_covered;

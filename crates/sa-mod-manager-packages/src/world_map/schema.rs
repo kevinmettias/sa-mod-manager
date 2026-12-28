@@ -2,9 +2,10 @@
 
 use crate::prelude::*;
 use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
+use super::icons::{IconsSchema, IconsSpec, parse_icons};
 use super::roads::Speeds;
 use super::territories::{TerritoriesSchema, TerritorySpec, parse_territories};
-use super::{MarkerPosition, NamedArea};
+use super::{ChosenBy, MarkerPosition, NamedArea};
 
 /// Where the map image comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +64,8 @@ pub struct LayerSpec
     /// A position also stands for every item whose id is its own, a dash and a
     /// number.
     pub is_shared: bool,
+    /// What tells which of its numbered places an item is at.
+    pub chosen_by: Option<ChosenBy>,
 }
 
 /// Where the places of a layer's items come from.
@@ -191,6 +194,8 @@ pub struct WorldMapLayout
     pub layers: Vec<LayerSpec>,
     /// One character for each checklist category that stands for it on the map.
     pub symbols: BTreeMap<String, String>,
+    /// The game's own marks. What has none keeps its symbol.
+    pub icons: Option<IconsSpec>,
     pub areas: Option<AreaSource>,
     /// What the areas themselves do not say of the regions they are in.
     pub regions: Vec<RegionSpec>,
@@ -216,6 +221,7 @@ struct WorldMapFile
     layers: Vec<LayerSchema>,
     #[serde(default)]
     symbols: BTreeMap<String, String>,
+    icons: Option<IconsSchema>,
     areas: Option<AreasSchema>,
     #[serde(default, rename = "region")]
     regions: Vec<RegionSchema>,
@@ -378,6 +384,24 @@ struct LayerSchema
     position: PositionSchema,
     #[serde(default)]
     shared: bool,
+    chosen_by: Option<ChosenBySchema>,
+}
+
+/// `chosen_by`: the word `step`, or the fields of the save that hold the numbers.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum ChosenBySchema
+{
+    Named(String),
+    Fields(ChosenByFields),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChosenByFields
+{
+    place: String,
+    end: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -428,6 +452,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
             category: schema.category.clone(),
             positions: PositionSource::Codec(codec.to_string()),
             is_shared: schema.shared,
+            chosen_by: schema.chosen_by.as_ref().map(|chosen| return parse_chosen_by(&schema.category, chosen)).transpose()?,
         });
     }
     let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;
@@ -438,6 +463,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         transform,
         layers,
         symbols: parse_symbols(parsed.symbols)?,
+        icons: parsed.icons.map(parse_icons).transpose()?,
         areas: parsed.areas.map(parse_areas).transpose()?,
         regions: parse_regions(parsed.regions)?,
         players: parse_players(parsed.players)?,
@@ -447,6 +473,21 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         routes: parse_routes(parsed.routes)?,
         notes,
     });
+}
+
+fn parse_chosen_by(category: &str, schema: &ChosenBySchema) -> Result<ChosenBy, AppError>
+{
+    let wrong = |reason: &str| return AppError::Usage(format!("world-map.toml layer `{category}` {reason}"));
+    return match schema
+    {
+        ChosenBySchema::Named(name) if name == "step" => Ok(ChosenBy::Step),
+        ChosenBySchema::Named(name) => Err(wrong(&format!("cannot be `chosen_by` `{name}`, only by `step` or by fields of the save"))),
+        ChosenBySchema::Fields(fields) if fields.place.is_empty() || fields.end.as_ref().is_some_and(String::is_empty) =>
+        {
+            Err(wrong("is `chosen_by` a field without a name"))
+        }
+        ChosenBySchema::Fields(fields) => Ok(ChosenBy::Fields { place: fields.place.clone(), end: fields.end.clone() }),
+    };
 }
 
 /// The most wanted stars a game gives.

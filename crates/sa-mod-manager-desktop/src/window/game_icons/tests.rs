@@ -97,6 +97,43 @@ fn an_icon_with_a_black_rim_gets_no_second_one()
 }
 
 #[test]
+fn a_soft_shadow_is_no_black_rim()
+{
+    let mut icon = disc([255; 3]);
+    for pixel in icon.rgba.chunks_exact_mut(4).filter(|pixel| return pixel.starts_with(&[0, 0, 0, 255]))
+    {
+        pixel.copy_from_slice(&[0, 0, 0, 90]);
+    }
+    // The disc begins at 25: this is on its shadow, just beside it.
+    let cover = at(&cell_of(&icon).bright, 21, 64)[3];
+    assert!(cover > 180, "a letter with a faint shadow is lost on bright ground: {cover}");
+}
+
+/// A white square of 60 pixels a side with a black outline this wide.
+fn outlined(outline: u8) -> MapImage
+{
+    let is_inside = |at: u8| return (outline..60_u8.saturating_sub(outline)).contains(&at);
+    let pixels = (0..60_u8).flat_map(|row| return (0..60_u8).map(move |column| return (row, column)));
+    let rgba = pixels.flat_map(|(row, column)| {
+        let grey = if is_inside(row) && is_inside(column) { 255 } else { 0 };
+        return [grey, grey, grey, 255];
+    });
+    return MapImage { width: 60, height: 60, rgba: rgba.collect() };
+}
+
+#[test]
+fn a_black_rim_too_thin_for_a_small_marker_is_widened()
+{
+    // How far the black goes out of the square in the middle row.
+    let around = |outline: u8| {
+        let cell = cell_of(&outlined(outline)).bright;
+        return (0..64).filter(|column| return at(&cell, *column, 64)[3] > 100).count();
+    };
+    let (thin, wide) = (around(2), around(6));
+    assert!(thin >= wide + 4, "a thin outline gets a rim ({thin}), a wide one does not ({wide})");
+}
+
+#[test]
 fn a_dull_icon_is_darker_and_nearly_grey()
 {
     let icon = cell_of(&disc([240, 60, 40]));
@@ -118,12 +155,42 @@ fn a_small_marker_is_painted_from_a_small_sheet()
     assert_eq!([20.0, 32.0, 33.0, 64.0, 100.0, 128.0, 400.0].map(sheet_for), [2, 2, 1, 1, 0, 0, 0]);
 }
 
+/// What a package names, which has nothing but its name here.
+fn source_of(package_id: &str) -> Arc<IconSource>
+{
+    let spec = IconsSpec {
+        codec: "made-up".to_owned(),
+        player: None,
+        categories: BTreeMap::from([("shops".to_owned(), "a_shop".to_owned())]),
+        people: BTreeMap::from([("Ann".to_owned(), "a_red_one".to_owned())]),
+        items: Vec::new(),
+    };
+    return IconSource::of(package_id, Path::new("made-up"), Some(&spec)).expect("a package with icons");
+}
+
+/// The icons of the made-up packages: one has a red and a white one, one a white
+/// one, and the files of the last cannot be read.
+fn read_made_up(source: &IconSource) -> Result<NamedIcons, String>
+{
+    let white = ("a_white_one".to_owned(), disc([255; 3]));
+    return match source.package_id.as_str()
+    {
+        "both" => Ok(BTreeMap::from([
+            ("a_red_one".to_owned(), disc([220, 30, 30])),
+            white,
+            ("nothing".to_owned(), MapImage { width: 4, height: 4, rgba: vec![0; 64] }),
+        ])),
+        "white" => Ok(BTreeMap::from([white])),
+        _ => Err("no such file".to_owned()),
+    };
+}
+
 /// Wait until the icons are there, as frames that follow each other do.
-fn arrived(icons: &mut GameIcons, context: &egui::Context, named: &Arc<NamedIcons>)
+fn arrived(icons: &mut GameIcons, context: &egui::Context, game: &str, source: &Arc<IconSource>)
 {
     for _ in 0..600
     {
-        icons.begin(context, named);
+        icons.follow_with(read_made_up, context, Path::new(game), Some(source));
         if !icons.is_waiting()
         {
             return;
@@ -137,21 +204,47 @@ fn arrived(icons: &mut GameIcons, context: &egui::Context, named: &Arc<NamedIcon
 fn icons_arrive_by_name_and_go_with_their_game()
 {
     let context = egui::Context::default();
-    let nothing = MapImage { width: 4, height: 4, rgba: vec![0; 64] };
-    let named = Arc::new(BTreeMap::from([
-        ("a_red_one".to_owned(), disc([220, 30, 30])),
-        ("a_white_one".to_owned(), disc([255; 3])),
-        ("nothing".to_owned(), nothing),
-    ]));
+    let both = source_of("both");
     let mut icons = GameIcons::default();
-    icons.begin(&context, &named);
+    icons.follow_with(read_made_up, &context, Path::new("one"), Some(&both));
     let place = |name: &str| return GameIcon::named(&context, name).map(|icon| return icon.place);
     assert!(place("a_red_one").is_none() || !icons.is_waiting(), "nothing is shown before it is there");
-    arrived(&mut icons, &context, &named);
+    arrived(&mut icons, &context, "one", &both);
     let (red, white) = (place("a_red_one").expect("the red one"), place("a_white_one").expect("the white one"));
     assert!(red.bright != red.dull && red.bright != white.bright);
     assert!(place("nothing").is_none() && place("unheard_of").is_none());
 
-    icons.begin(&context, &Arc::new(NamedIcons::new()));
-    assert!(place("a_red_one").is_none() && !icons.is_waiting(), "another game does not have it");
+    // The next save of the game names the same ones, and nothing is known while it is read.
+    icons.follow_with(read_made_up, &context, Path::new("one"), None);
+    icons.follow_with(read_made_up, &context, Path::new("one"), Some(&source_of("both")));
+    assert!(place("a_red_one").is_some() && !icons.is_waiting(), "the icons are not read twice");
+
+    icons.follow_with(read_made_up, &context, Path::new("two"), None);
+    assert!(place("a_white_one").is_none() && !icons.is_waiting(), "another game does not have it");
+    arrived(&mut icons, &context, "two", &source_of("white"));
+    assert!(place("a_white_one").is_some() && place("a_red_one").is_none());
+}
+
+#[test]
+fn symbols_stand_in_for_icons_that_are_put_away_or_cannot_be_read()
+{
+    let context = egui::Context::default();
+    let mut icons = GameIcons::default();
+    arrived(&mut icons, &context, "one", &source_of("both"));
+    icons.put_away(&context);
+    assert!(GameIcon::named(&context, "a_red_one").is_none());
+    arrived(&mut icons, &context, "one", &source_of("both"));
+    assert!(GameIcon::named(&context, "a_red_one").is_some(), "they come back when they are wanted again");
+    arrived(&mut icons, &context, "two", &source_of("unreadable"));
+    assert!(GameIcon::named(&context, "a_red_one").is_none());
+}
+
+#[test]
+fn an_item_has_the_icon_of_the_one_who_gives_it_before_that_of_its_category()
+{
+    let source = source_of("both");
+    assert_eq!(source.of_category("shops"), Some("a_shop"));
+    assert_eq!(source.of_item("shops", "one", Some("Ann")), Some("a_red_one"));
+    assert_eq!(source.of_item("shops", "one", Some("Bob")), Some("a_shop"));
+    assert_eq!(source.of_item("races", "one", None), None);
 }

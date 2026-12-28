@@ -8,7 +8,7 @@ use crate::workspace::save_sets::{file_mtime_nanos, set_file_mtime_nanos};
 use crate::workspace::save_write::edit_log::edits_of;
 use crate::workspace::save_write::{OpenedSave, WrittenSave};
 use crate::workspace::saves::SavePlace;
-use super::running_session::refuse_running_save;
+use super::running_session::{refuse_running_game, refuse_running_save};
 
 /// How the reason of an edit begins that took another one back.
 const TAKEN_BACK: &str = "taken back: ";
@@ -123,6 +123,7 @@ impl WrittenEdit
         if let (None, Some(game_root)) = (in_set, game_root)
         {
             refuse_running_save(game_root, &path)?;
+            refuse_running_game(Some(game_root), None)?;
         }
         let before = self.before.read()?;
         if self.before_sha256.as_ref().is_some_and(|sha256| return *sha256 != sha256_bytes(&before))

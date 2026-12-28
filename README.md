@@ -78,12 +78,24 @@ checklist instead. Without a word typed, the search offers what you opened with 
 
 - **Saves:** the save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
   ammunition, friends, the clock. In GTA V each of the three characters has weapons and ammunition of his own,
-  34 weapons to give or take away and 14 kinds of ammunition. "All fields" has every known field of the save. An
-  edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
-  new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields
-  at once, edits can be undone before they are saved and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
+  34 weapons to give or take away and 14 kinds of ammunition. "All fields" has every known field of the save.
+  Presets such as "Full ammunition" change many fields
+  at once, edits can be undone before they are written and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
   "Bytes" shows the raw save with a colour for each field; a right click on the name of a field leads to
   its bytes, and a click on a byte to its field.
+- **Your save is protected:** until you say otherwise, nothing you click changes a save. The first change of a save, in the
+  editor, on the checklist or on the map, asks "Start changing this save?"; the chip "Protected" or "Changing" shows
+  which it is and turns it back. Changes are only collected then. "Apply to save…" lists each one, old and new, with what
+  stands against it, and only its button "Apply to save" writes:
+  - A change that would break the save or the game is **not possible**: a value outside its limits, or a mission whose other
+    records the editor does not know. Nothing is written while one is in the list.
+  - A change the story is not ready for is **risky**: a school that a later call opens, or a mission undone that others
+    depend on. It is written only after you tick it. A whole chain marked together is no risk; its last link alone is.
+  - What is harmless but good to know is a **note**.
+
+  A verified backup is kept first; an edit of a save inside a save set becomes a new revision, and the one before can be
+  played again. The save is read again after the write, and put back by itself when it is not what was meant. While
+  the game runs nothing is written. Closing the window, the editor or the game with changes that wait asks what to do with them.
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
    district, or from where you saved outwards, and what changed since the save before. `progress` also
    says how much each category adds to the game's own percentage and which step adds the most now.
@@ -94,8 +106,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
-  In every game "Skills to train" says which skill to train next, the best way at this point of
-  the story, and about how long it takes to the maximum.
+  In all four games "Skills to train" says which skill to train next, the best way at this point of
+  the story, and about how long it takes to the maximum. In GTA IV these are Niko's friendships, and in The Lost and
+  Damned how tough Terry and Clay are; The Ballad of Gay Tony has nothing to train.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "Part of the story"
   shows what each part of the story adds. The card of the story names what to do before it moves on, the most
@@ -162,9 +175,11 @@ checklist instead. Without a word typed, the search offers what you opened with 
   categories then says how many there are of each, and folds away the categories without any.
   Markers that crowd each other are one bubble with the number of what is left there, dull where all of it
   has to wait, and a click on it goes closer. Point at a category in the list, and its places come out on
-  the map while the rest steps back. What is done is a small green dot. The eye at
-  the right edge of the map also turns the bubbles and the names of the districts off, dims the picture, and
-  explains the signs.
+  the map while the rest steps back. What is done is a small green dot.
+  The marks are the icons of the game's own map, such as the one of the person who gives a mission. They are
+  read from your installed game and redrawn sharp, and the checklist and the search show the same ones.
+  "Icons of the game" under the eye at the right edge changes them for plain symbols. The eye also turns the
+  bubbles and the names of the districts off, dims the picture, and explains the signs.
 
 The checklist and the map of each game open the way you left them.
 
@@ -190,12 +205,50 @@ cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
 cargo run -- saves preset --list <save>                   # edits with a name, such as "Full ammunition"
 cargo run -- saves patch <save> --preset ammunition       # one of them, written after a backup
 cargo run -- saves mark --done tags:tag-004 --game <game> # an item done in the save you play next
+cargo run -- saves mark --done schools:boat-school --dry-run   # what would change and what stands against it; writes nothing
+cargo run -- saves mark --done schools:boat-school --accept-risk schools:boat-school   # a risky change, agreed to by its name
 cargo run -- saves undo --game <game>                     # take the last edit of that save back
 cargo run -- saves raw <save> --html <page.html>          # the bytes, coloured by field
 ```
 
 [`docs/plans/save-progress-map.md`](docs/plans/save-progress-map.md) says what each game
 offers and how a game's package describes its saves, checklist and map.
+
+## What Steam knows
+
+The manager reads what the Steam client keeps on this computer about a game, and keeps a record of its own of how
+it changes. Steam's files are only read, never written, and Steam need not run.
+
+In the window this is the page **Steam**, under Play: how long and when you played, month by month; every achievement
+with when you unlocked it, or how far the open save is with it and a way to what is missing in the checklist or on
+the map; the last times at the game, with the profile; what is installed; and the pages about the game on Steam, SteamDB and
+Steam Hunters. The page is read again while it is open and while the game runs, and the bar at the bottom
+says when an achievement was unlocked.
+
+```powershell
+cargo run -- steam game                          # the selected game: build, size, playtime, achievements, cloud, ...
+cargo run -- steam game 12210 --json             # another one, by the number of its app or a piece of its name
+cargo run -- steam achievements                  # when each was unlocked, and how far the save is with the others
+cargo run -- steam achievements --missing --hidden   # with the hidden ones, which are only counted otherwise
+cargo run -- steam history                       # when it was played, how long, with which profile, what came of it
+cargo run -- steam open                          # the pages about it: Steam, SteamDB, Steam Hunters
+cargo run -- steam open steamhunters             # open one in the browser; --print shows the address instead
+cargo run -- steam game --online                 # also ask Steam: players now, news, price, percentages of players
+```
+
+- **Achievements** are held against the save: a locked one says "12 of 50 stunt jumps" and what is left. Which
+  items an achievement asks for is data of the game's package (`achievements.toml`); what no save can tell says why.
+- **The history** starts with the first look. Steam tells totals only, so each look notes what is new: playtime,
+  achievements with their times, builds, the counts Steam keeps. The manager looks when one of these commands or the
+  window's page about Steam runs, and when a start from Steam or the manager ends; nothing runs in the background. The times at the
+  game come from Steam's own log of processes, which can go back years, and from the launches of the manager, which
+  also know the profile and the mods. The record is in `%APPDATA%\sa-mod-manager\steam`.
+- **Time with only the manager open** counts as play for Steam, because Steam started the manager for the game. The
+  history tells it apart and leaves it out of the days and the times at the game; the total stays that of Steam.
+- **Online** is only what `--online` asks. The question holds the number of the app and nothing about you: no
+  account, no key. The answers are kept with their dates and shown again without asking.
+- **SteamDB and Steam Hunters** are opened in the browser and never read by the program: SteamDB forbids programs to
+  read its pages, and Steam Hunters turns them away. The links name the game, not you.
 
 ## Diagnostics, saves, adoption, and activation
 
@@ -327,6 +380,7 @@ cargo run -- games --roots "F:\SteamLibrary\steamapps\common" --register
 cargo run -- games --forget <instance-id>        # drop a registered install (files untouched)
 cargo run -- steam status                        # read Steam app ids and workshop state (read-only)
 cargo run -- steam workshop 271590 --library "G:\SteamLibrary"  # installed workshop items
+cargo run -- steam game                          # what Steam knows of the selected game; see "What Steam knows"
 
 # Steam launch prompt: a three-choice dialog for every supported Steam game
 # (no mods / open manager / launch the active profile). Close Steam first.

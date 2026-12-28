@@ -13,7 +13,7 @@ mod comparison;
 mod staged_edits;
 
 pub(crate) use self::comparison::{ComparedSave, FieldDifference, SaveCandidate, SaveComparison};
-pub(crate) use self::staged_edits::StagedEdits;
+pub(crate) use self::staged_edits::{HeldBack, StagedEdits};
 
 /// The Save Editor's views: what a player looks for by name, every field, the
 /// differences from another save, and raw bytes to read.
@@ -219,6 +219,9 @@ pub(crate) struct RawTreeLine
 
 pub(crate) struct SaveEditorPackage
 {
+    /// Tests write with it past the window. The window reads the package anew when
+    /// it writes.
+    #[cfg(test)]
     pub(crate) route: crate::workspace::save_editing::route::SaveRoute,
     pub(crate) annotated: crate::capabilities::AnnotatedLayout,
     pub(crate) original: Vec<u8>,

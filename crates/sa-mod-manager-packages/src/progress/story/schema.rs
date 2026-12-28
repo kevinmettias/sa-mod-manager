@@ -4,6 +4,7 @@
 use crate::prelude::*;
 use super::facts::{Facts, Risk};
 use super::{Characters, Need, People, Story, StoryEvent, StoryPart, Window, item_key};
+use super::super::item_patterns::matches_pattern;
 use super::super::schema::ProgressLayout;
 use super::super::state_schema::{StateSchema, resolve_event_state};
 
@@ -111,6 +112,7 @@ impl WindowSchema
             call: self.call.clone(),
             place: self.place.clone(),
             needs: self.needs.clone(),
+            steps: None,
             price: None,
             training: Vec::new(),
             reward: self.reward.clone(),
@@ -373,21 +375,6 @@ fn named_by<'k>(patterns: &[String], keys: impl Iterator<Item = &'k String> + Cl
     return Ok(named);
 }
 
-/// Whether `text` is what `pattern` says, where `*` stands for any characters.
-fn matches_pattern(pattern: &str, text: &str) -> bool
-{
-    let Some((start, rest)) = pattern.split_once('*') else
-    {
-        return pattern == text;
-    };
-    let Some(text) = text.strip_prefix(start) else
-    {
-        return false;
-    };
-    let tails = text.char_indices().map(|(at, _)| return at).chain(std::iter::once(text.len()));
-    return tails.into_iter().any(|at| return text.get(at..).is_some_and(|tail| return matches_pattern(rest, tail)));
-}
-
 /// In which part each item opens: the last part that what it needs lies in.
 /// Something that needs nothing is there from the first part on.
 fn opening_parts(story: &Story) -> BTreeMap<String, usize>
@@ -455,23 +442,4 @@ fn part_of_need<'s>(story: &'s Story, need: &'s Need, parts: &mut BTreeMap<Strin
         .collect();
     of.sort_unstable();
     return need.done.checked_sub(1).and_then(|last| return of.get(last).copied()).unwrap_or(0);
-}
-
-#[cfg(test)]
-mod pattern_tests
-{
-    use super::matches_pattern;
-
-    #[test]
-    fn a_star_stands_for_any_characters()
-    {
-        for (pattern, text) in [("a/b", "a/b"), ("a/*", "a/b"), ("*/b", "a/b"), ("a/x*z", "a/xyz"), ("a/x*", "a/x"), ("*", "")]
-        {
-            assert!(matches_pattern(pattern, text), "`{pattern}` `{text}`");
-        }
-        for (pattern, text) in [("a/b", "a/bc"), ("a/*", "ab/c"), ("a/x*z", "a/xy"), ("*b", "a/c")]
-        {
-            assert!(!matches_pattern(pattern, text), "`{pattern}` `{text}`");
-        }
-    }
 }

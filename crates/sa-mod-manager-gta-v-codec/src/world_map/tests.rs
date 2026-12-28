@@ -39,7 +39,7 @@ fn solid(colour: u16) -> Vec<u8>
 }
 
 /// A BC3 block of one colour and one opacity.
-fn solid_with_alpha(colour: u16, alpha: u8) -> Vec<u8>
+pub(super) fn solid_with_alpha(colour: u16, alpha: u8) -> Vec<u8>
 {
     let mut block = vec![alpha, 0, 0, 0, 0, 0, 0, 0];
     block.extend_from_slice(&solid(colour));
@@ -68,12 +68,12 @@ fn detail_tile(index: usize, colour: u16, alpha: u8) -> Tile
     };
 }
 
-fn put(bytes: &mut [u8], at: usize, value: &[u8])
+pub(super) fn put(bytes: &mut [u8], at: usize, value: &[u8])
 {
     bytes[at..at + value.len()].copy_from_slice(value);
 }
 
-fn noise(length: usize, seed: u32) -> Vec<u8>
+pub(super) fn noise(length: usize, seed: u32) -> Vec<u8>
 {
     let mut state = seed;
     return (0..length)
@@ -125,9 +125,7 @@ impl Tile
             }
         }
         put(&mut bytes, NAME_AT, self.name.as_bytes());
-        // Unused system space; it makes the stream long enough for its own code.
-        let filler: Vec<u8> = noise(0x1000, 7).iter().map(|byte| return byte & 0x3f).collect();
-        put(&mut bytes, NOISE_AT, &filler);
+        put(&mut bytes, NOISE_AT, &filler());
         for _ in 0..blocks
         {
             bytes.extend_from_slice(&self.block);
@@ -135,21 +133,28 @@ impl Tile
         return bytes;
     }
 
-    fn stored(&self) -> Vec<u8>
-    {
-        let mut stored = noise(RESOURCE_HEADER, 99);
-        stored.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(&self.resource(), 6));
-        return stored;
-    }
+}
+
+/// Unused system space; it makes the stream long enough for its own code.
+pub(super) fn filler() -> Vec<u8>
+{
+    return noise(0x1000, 7).iter().map(|byte| return byte & 0x3f).collect();
 }
 
 fn archive(tiles: &[Tile]) -> Vec<u8>
 {
+    return archive_of(&tiles.iter().map(Tile::resource).collect::<Vec<_>>());
+}
+
+/// The resources in an archive, with other data between them.
+pub(super) fn archive_of(resources: &[Vec<u8>]) -> Vec<u8>
+{
     let mut bytes = noise(BLOCK_BYTES * 5, 1);
-    for tile in tiles
+    for (index, resource) in resources.iter().enumerate()
     {
-        let stored = tile.stored();
-        assert!(starts_deflate_stream(&stored), "{} must be a dynamic stream", tile.name);
+        let mut stored = noise(RESOURCE_HEADER, 99);
+        stored.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(resource, 6));
+        assert!(starts_deflate_stream(&stored), "resource {index} must be a dynamic stream");
         bytes.extend_from_slice(&stored);
         bytes.resize(bytes.len().next_multiple_of(BLOCK_BYTES), 0);
         bytes.extend_from_slice(&noise(BLOCK_BYTES * 2, 3));

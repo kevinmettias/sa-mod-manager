@@ -5,7 +5,7 @@ use crate::capabilities::save_layout::{FittedPreset, PresetChange, PresetText, U
 use crate::capabilities::AnnotatedLayout;
 use crate::prelude::{AppError, Path, PathBuf, PluginSave, SaveCodec, Serialize, fs, preset_edits};
 use crate::workspace::PresetInfo;
-use super::fields::{PatchWanted, patch_save, print_patch_summary};
+use super::fields::{PatchWanted, patch_save};
 use crate::workspace::save_editing::route::{SaveCommandRoute, SaveRoute, resolve_save_command_route};
 use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
@@ -73,6 +73,10 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
+        if wanted.checks.take(&argument, &mut iter)?
+        {
+            continue;
+        }
         match argument.as_str()
         {
             "--json" => json = true,
@@ -127,7 +131,7 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
         return Ok(());
     }
     println!("preset: {name}");
-    return print_patch_summary(&summary, false);
+    return summary.print(false);
 }
 
 fn print_presets(presets: &[ListedPreset], json: bool) -> Result<(), AppError>

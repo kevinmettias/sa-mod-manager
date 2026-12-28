@@ -39,6 +39,14 @@ pub fn required_text<'a>(request: &'a Value, key: &str) -> &'a str
         .unwrap_or_else(|| refuse(format!("the request has no `{key}`")));
 }
 
+/// The names the host asks for, in lower case, or `None` when it wants all there
+/// are.
+pub fn names(request: &Value) -> Option<Vec<String>>
+{
+    let names = request.get("names")?.as_array()?;
+    return Some(names.iter().filter_map(Value::as_str).map(str::to_ascii_lowercase).collect());
+}
+
 pub fn grid(request: &Value) -> Option<[usize; 2]>
 {
     let value = request.get("grid")?;

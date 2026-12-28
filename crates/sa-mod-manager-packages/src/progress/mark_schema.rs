@@ -20,8 +20,12 @@
 //!   before the item can be marked done.
 //! - `never = "..."`: the item is not marked, and this is why. `never_undone`
 //!   says it for "not done" alone.
+//! - `by_hand = "stops"`, `"risky"` or `"note"`: how much it matters when an edit
+//!   of a field of the save does what `never`, `never_undone` or `needs` speak
+//!   against. It is risky when nothing is said.
 
 use crate::prelude::*;
+use super::change_check::FindingLevel;
 use super::save_fields::ElementIndexKey;
 use super::state::{ConditionValue, ElementKey, ItemState, StateCondition};
 
@@ -37,6 +41,7 @@ pub(super) struct MarkSchema
     needs: Option<NeedSchema>,
     never: Option<String>,
     never_undone: Option<String>,
+    by_hand: Option<FindingLevel>,
 }
 
 /// A reason as it stands inside a sentence of the program's.
@@ -105,6 +110,7 @@ pub(crate) struct MarkRule
     pub(super) needs: Option<MarkNeed>,
     pub(super) never: Option<String>,
     pub(super) never_undone: Option<String>,
+    by_hand: Option<FindingLevel>,
 }
 
 /// What has to be so in the save before an item can be marked done.
@@ -188,6 +194,18 @@ impl MarkRule
         return if done { self.done.as_ref() } else { self.undone.as_ref() };
     }
 
+    /// Why the item is not marked done, or not done, whatever the save says.
+    pub(super) fn refusal(&self, done: bool) -> Option<&str>
+    {
+        return self.never.as_ref().or(self.never_undone.as_ref().filter(|_| return !done)).map(String::as_str);
+    }
+
+    /// How much it matters when an edited field does what the rule speaks against.
+    pub(super) fn by_hand(&self) -> FindingLevel
+    {
+        return self.by_hand.unwrap_or(FindingLevel::Risky);
+    }
+
     /// The arrays the linked fields are searched in.
     pub(super) fn searched_arrays(&self) -> impl Iterator<Item = ElementIndexKey<'_>>
     {
@@ -251,6 +269,10 @@ impl MarkSchema
         {
             return Err(invalid(category, "is empty"));
         }
+        if self.by_hand.is_some() && self.never.is_none() && self.never_undone.is_none() && self.needs.is_none()
+        {
+            return Err(invalid(category, "`by_hand` stands beside `never`, `never_undone` or `needs`"));
+        }
         if self.list.as_ref().is_some_and(|list| return list.slots.is_empty() || list.count.is_empty())
         {
             return Err(invalid(category, "`list` needs `slots` and `count`"));
@@ -263,6 +285,7 @@ impl MarkSchema
             needs: self.needs.as_ref().map(|need| return need.resolve(category)).transpose()?,
             never: self.never.as_deref().map(as_clause),
             never_undone: self.never_undone.as_deref().map(as_clause),
+            by_hand: self.by_hand,
         });
     }
 }

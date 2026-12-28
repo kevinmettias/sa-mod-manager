@@ -2,7 +2,7 @@ mod ground_overlays;
 mod marker_states;
 
 use super::calibration;
-use super::MarkerPosition;
+use super::{ChosenBy, MarkerPosition};
 use super::model::{
     MapMarker, MarkerState, apply_user_calibration, codecs_of_package, outside_picture, package_has_category,
 };
@@ -656,7 +656,7 @@ position = { codec = "demo.positions" }
 
 fn position(id: Option<&str>, world: [f64; 2]) -> MarkerPosition
 {
-    return MarkerPosition { id: id.map(str::to_string), world, end: None };
+    return MarkerPosition { id: id.map(str::to_string), world, end: None, number: None };
 }
 
 /// The place shown for each item.
@@ -714,6 +714,38 @@ fn an_item_can_begin_at_several_places_and_end_at_another()
     assert_eq!(shown(&places), [Some([1.0, 1.0]), Some([2.0, 2.0]), Some([2.0, 2.0])], "the first is the one shown");
     let more: Vec<(usize, Option<[f64; 2]>)> = places.places.iter().flatten().map(|place| return (place.others.len(), place.end)).collect();
     assert_eq!(more, [(0, Some([9.0, 9.0])), (2, None), (2, None)]);
+}
+
+#[test]
+fn places_with_numbers_are_not_further_places()
+{
+    let met = [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]].map(|world| return position(Some("ann"), world));
+    let met: Vec<MarkerPosition> =
+        (1..).zip(met).map(|(number, place)| return MarkerPosition { number: Some(number), ..place }).collect();
+    let places = place_items(&["ann"], &["Ann"], &met, false);
+    assert_eq!(shown(&places), [Some([1.0, 1.0])]);
+    assert!(places.places.iter().flatten().all(|place| return place.others.is_empty()));
+}
+
+#[test]
+fn a_layer_says_what_chooses_among_numbered_places()
+{
+    let layer = |chosen_by: &str| {
+        return parse_world_map(&format!(
+            "[image]\nsource = {{ codec = \"demo.map\", name = \"map\" }}\n[transform]\nimage_y_down = true\nworld_min = [0.0, 0.0]\nworld_max = [1.0, 1.0]\n\
+             [[layer]]\ncategory = \"rides\"\nposition = {{ codec = \"demo.rides\" }}\n{chosen_by}\n"
+        ))
+        .map(|layout| return layout.layers.into_iter().next().expect("one layer").chosen_by);
+    };
+    assert_eq!(layer("").expect("the map parses"), None);
+    assert_eq!(layer("chosen_by = \"step\"").expect("the map parses"), Some(ChosenBy::Step));
+    let fields = ChosenBy::Fields { place: "at[{}]".to_string(), end: Some("to[{}]".to_string()) };
+    assert_eq!(layer("chosen_by = { place = \"at[{}]\", end = \"to[{}]\" }").expect("the map parses"), Some(fields));
+    for (chosen_by, expected) in [("\"turn\"", "only by `step`"), ("{ place = \"\" }", "without a name")]
+    {
+        let error = layer(&format!("chosen_by = {chosen_by}")).expect_err("refused").to_string();
+        assert!(error.contains(expected) && error.contains("rides"), "{error}");
+    }
 }
 
 #[test]
@@ -956,8 +988,10 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
             region: None,
             standing: None,
             person: None,
+            icon: None,
             characters: Vec::new(),
             others: Vec::new(),
+            numbered: None,
             end: None,
             is_left_out: false,
             is_perhaps_missing: false,
@@ -978,7 +1012,7 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
          inside = { field = \"homes[2]\", position = { codec = \"demo.doors\" } }",
     )
     .expect("the door parses");
-    let door = |world: [f64; 2]| return MarkerPosition { id: None, world, end: None };
+    let door = |world: [f64; 2]| return MarkerPosition { id: None, world, end: None, number: None };
     landmarks.doors.insert("demo.doors".to_string(), vec![door([7.0, 7.0]), door([8.0, 9.0])]);
     assert_eq!(shown(&indoors.players, &landmarks), [[8.0, 9.0]]);
 }
@@ -999,8 +1033,10 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             region: None,
             standing: None,
             person: None,
+            icon: None,
             characters: Vec::new(),
             others: Vec::new(),
+            numbered: None,
             end: None,
             is_left_out: false,
             is_perhaps_missing: false,

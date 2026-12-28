@@ -26,10 +26,8 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("exports", 10, odd_jobs::exotic_exports),
             ("assassinations", 9, odd_jobs::assassinations),
             ("friends", 19, activities::friend_activities),
-            ("characters", 14, characters::random_characters_met),
-            ("meetings", 22, characters::random_character_met_meetings),
-            ("cab jobs", 1, cab_jobs::cab_jobs),
-            ("cab customers", 10, cab_jobs::cab_customers),
+            ("meetings", 22, characters::random_characters_met),
+            ("cab jobs", 11, cab_jobs::cab_jobs),
             ("drug deliveries", 10, odd_jobs::drug_deliveries),
             ("car thefts", 30, odd_jobs::car_thefts),
             ("stunt jumps", 50, script_positions::stunt_jumps),
@@ -45,8 +43,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("dirty laundry", 4, odd_jobs::dirty_laundry),
             ("minigames", 4, activities::lost_and_damned_minigames),
             ("friends", 7, activities::lost_and_damned_friend_activities),
-            ("characters", 2, characters::lost_and_damned_characters),
-            ("meetings", 3, characters::lost_and_damned_meetings),
+            ("meetings", 3, characters::lost_and_damned_characters),
             ("seagulls", 50, script_positions::seagulls),
             ("gang wars", 25, odd_jobs::gang_wars),
             ("bike races", 12, odd_jobs::bike_races),
@@ -61,8 +58,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("club shifts", 8, activities::club_shifts),
             ("minigames", 7, activities::gay_tony_minigames),
             ("friends", 7, activities::gay_tony_friend_activities),
-            ("characters", 3, characters::gay_tony_characters),
-            ("meetings", 5, characters::gay_tony_meetings),
+            ("meetings", 5, characters::gay_tony_characters),
             ("seagulls", 50, script_positions::seagulls),
             ("drug wars", 25, odd_jobs::drug_wars),
             ("triathlons", 3, activities::triathlons),
@@ -174,6 +170,7 @@ fn a_real_install_gives_the_map_and_every_marker()
             let positions: Vec<[f64; 2]> = match &places
             {
                 ItemPlaces::Listed(positions) => positions.clone(),
+                ItemPlaces::Spans(spans) => spans.iter().map(|span| return span.start).collect(),
                 ItemPlaces::Named(items) => items.iter().map(|(_, position)| *position).collect(),
                 ItemPlaces::Chosen(choices) => choices.iter().map(|choice| choice.place).collect(),
             };
@@ -182,6 +179,13 @@ fn a_real_install_gives_the_map_and_every_marker()
             assert_eq!(positions.len(), *count, "{name}");
             // Three quarters of the image is open sea.
             assert!(on_land * 10 >= count * 7, "{name}: {on_land} of {count} on land");
+            if let ItemPlaces::Spans(spans) = &places
+            {
+                let lengths = || return spans.iter().map(|Span { start, end }| return (end[0] - start[0]).hypot(end[1] - start[1]));
+                let (shortest, longest) = (lengths().fold(f64::MAX, f64::min), lengths().fold(0.0, f64::max));
+                eprintln!("{edition:?} {name}: {shortest:.0} to {longest:.0} m long");
+                assert!(shortest > 10.0 && longest < 250.0, "{name}: {shortest} to {longest}");
+            }
         }
     }
 
@@ -210,11 +214,12 @@ fn a_real_install_gives_the_map_and_every_marker()
     eprintln!("police stations: {} in {regions:?}", police.len());
     assert_eq!(police.len(), 12);
     assert!(police.iter().all(|(_, place)| return on_land(place)));
-    let ItemPlaces::Named(depot) = cab_jobs::cab_jobs(&scripts).expect("find the depot") else
+    let ItemPlaces::Chosen(fares) = cab_jobs::cab_jobs(&scripts).expect("find the depot") else
     {
-        panic!("the depot has the id of the jobs");
+        panic!("the save chooses the customer");
     };
-    assert_eq!(depot.iter().map(|(_, place)| return region_of(place)).collect::<Vec<_>>(), [Some("Broker")]);
+    let depot = fares.iter().find(|fare| return fare.number.is_none()).expect("the depot has no number");
+    assert_eq!(region_of(&depot.place), Some("Broker"));
     // The islands that are open from the start come first.
     assert!(regions.iter().take(5).all(|region| return matches!(region, Some("Broker" | "Dukes" | "Bohan"))));
 

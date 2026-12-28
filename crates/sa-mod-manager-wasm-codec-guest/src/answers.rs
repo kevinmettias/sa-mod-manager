@@ -36,6 +36,32 @@ pub fn image_response(width: u32, height: u32, rgba: Vec<u8>) -> Value
     });
 }
 
+/// One of the marks a game puts on its map: its name, and its pixels with
+/// straight alpha.
+pub struct MapIcon
+{
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// Answer `map_icons`. The pixels stay in this module's memory, as those of a
+/// map do.
+pub fn icons_response(icons: Vec<MapIcon>) -> Value
+{
+    let listed = icons.into_iter().map(|icon| {
+        let mut answer = image_response(icon.width, icon.height, icon.rgba);
+        let mut fields = answer.get_mut("image").map(Value::take).unwrap_or_default();
+        if let Some(fields) = fields.as_object_mut()
+        {
+            fields.insert("name".to_string(), Value::String(icon.name.to_ascii_lowercase()));
+        }
+        return fields;
+    });
+    return json!({ "icons": listed.collect::<Vec<Value>>() });
+}
+
 /// Answer `roads`.
 pub fn roads_response(roads: Vec<Road>) -> Value
 {

@@ -1,10 +1,12 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare the fields of saves by address.
 
 use crate::capabilities::save_sheet::{SaveSheet, sheet_of_package};
-use crate::prelude::{AppError, BTreeSet, PluginSave, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, resolve};
+use crate::capabilities::progress::ChangeFinding;
+use crate::prelude::{AppError, BTreeSet, PluginSave, Serialize, SaveCodec, enumerate, fs, PathBuf, read_save, resolve};
+use crate::workspace::save_editing::change_plan::ChangeRequest;
 use crate::workspace::save_editing::route::{SaveCommandRoute, load_route, resolve_save_command_route};
 use crate::workspace::save_editing::display::display_field;
-use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
+use super::checked_writing::{Outcome, WriteChecks, WriteTo, change_save, print_findings};
 use super::presets::{edits_of_builtin_presets, edits_of_presets};
 use super::{default_game_root_path, GAME_FLAG, game_flag_value, usage_error, print_json_report};
 use crate::prelude::Path;
@@ -105,6 +107,7 @@ pub(super) struct PatchWanted
     pub(super) presets: Vec<String>,
     /// Fields to set after the presets, so that these win.
     pub(super) edits: Vec<(String, String)>,
+    pub(super) checks: WriteChecks,
 }
 
 pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -114,6 +117,10 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
+        if wanted.checks.take(&argument, &mut iter)?
+        {
+            continue;
+        }
         match argument.as_str()
         {
             "--json" => json = true,
@@ -167,13 +174,14 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     {
         return Err(usage_error("saves patch needs --set address=value or --preset name"));
     }
-    return print_patch_summary(&patch_save(wanted)?, json);
+    return patch_save(wanted)?.print(json);
 }
 
-/// Change a save as `wanted` says.
-pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
+/// Change a save as `wanted` says, or look at the change.
+pub(super) fn patch_save(wanted: PatchWanted) -> Result<Outcome, AppError>
 {
-    let PatchWanted { path, game, output, backup_dir, presets, edits } = wanted;
+    let PatchWanted { path, game, output, backup_dir, presets, edits, checks } = wanted;
+    let to = WriteTo { output, backup_dir, game: game.clone().or_else(|| return path.is_none().then(default_game_root_path)) };
     let (path, bytes, in_set) = match path
     {
         Some(path) =>
@@ -198,15 +206,7 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
             let has_field = |address: &str| return annotated.fields.iter().any(|field| return field.path == address);
             let sheet = sheet_of_package(&route.package.id)?.unwrap_or_default().of_save(has_field);
             let edits = last_of_each(&sheet, str::to_string, of_presets, edits)?;
-            let request = LayoutPatchRequest {
-                opened,
-                route: &route,
-                edits: &edits,
-                marks: &[],
-                options: LayoutPatchOptions { output, backup_dir },
-            };
-            let report = edit_layout_save(&request)?;
-            return Ok(summarize_layout_report(report));
+            return change_save(&ChangeRequest { opened, route: Some(&route), codec: None, edits: &edits, marks: &[] }, &checks, to);
         }
         SaveCommandRoute::PackageReader =>
         {}
@@ -219,32 +219,14 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
     let place = |address: &str| {
         return resolve(&save, address).map_or_else(|_| return address.to_string(), |field| return format!("{:?} at {:#x}", field.kind, field.offset));
     };
-    let sheet = match load_route(&path, &bytes, game.as_deref())?
+    let route = load_route(&path, &bytes, game.as_deref())?;
+    let sheet = match &route
     {
         Some(route) => sheet_of_package(&route.package.id)?.unwrap_or_default(),
         None => SaveSheet::default(),
     };
     let edits = last_of_each(&sheet, place, edits_of_builtin_presets(&codec, &bytes, &presets)?, edits)?;
-    let report = edit_save(&codec, opened, output.as_deref(), backup_dir.as_deref(), &edits)?;
-    return Ok(PatchSummary {
-        source: report.source,
-        source_sha256: report.source_sha256,
-        output: report.output,
-        output_sha256: report.output_sha256,
-        backup: report.backup,
-        backup_sha256: report.backup_sha256,
-        checksum_ok: report.checksum_ok,
-        changes: report
-            .changes
-            .into_iter()
-            .map(|change| PatchChange {
-                address: change.address,
-                old: change.old,
-                new: change.new,
-            })
-            .collect(),
-        notes: report.notes,
-    });
+    return change_save(&ChangeRequest { opened, route: route.as_ref(), codec: Some(&codec), edits: &edits, marks: &[] }, &checks, to);
 }
 
 /// The edits of the presets and then the others, with one value for each field:
@@ -339,6 +321,7 @@ pub(super) fn summarize_layout_report(report: crate::workspace::save_editing::ed
                 new: change.new,
             })
             .collect(),
+        findings: report.findings,
         notes: report.notes,
     };
 }
@@ -364,7 +347,10 @@ pub(super) struct PatchSummary
     backup_sha256: Option<String>,
     checksum_ok: bool,
     changes: Vec<PatchChange>,
-    notes: Vec<String>,
+    /// What stood against the change, and was agreed to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    findings: Vec<ChangeFinding>,
+    pub(super) notes: Vec<String>,
 }
 
 pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<(), AppError>
@@ -384,6 +370,7 @@ pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<
     {
         println!("  {}: {} -> {}", change.address, change.old, change.new);
     }
+    print_findings(&summary.findings);
     for note in &summary.notes
     {
         println!("note: {note}");

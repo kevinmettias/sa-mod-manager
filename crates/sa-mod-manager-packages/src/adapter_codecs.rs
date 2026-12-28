@@ -9,6 +9,7 @@
 mod sandbox;
 
 use crate::package_store::{CodecSpec, ExternalPluginSpec, LoadedPackage, PackageSet};
+use crate::world_map::icons::Icons;
 use crate::world_map::roads::Road;
 use crate::world_map::{MapImage, MarkerPosition, NamedArea};
 use crate::prelude::{AppError, CodecId, Path};
@@ -107,6 +108,17 @@ impl CodecSet
         let codec = self.require(codec_id, CodecOperation::MapImage, install_root)?;
         let image = codec.map_image(grid, name).map_err(sandbox::failure)?;
         return Ok(image.map(sandbox::picture));
+    }
+
+    /// The marks the game puts on its own map: those of `names` that it has, or
+    /// all of them.
+    pub fn map_icons(&self, codec_id: &str, install_root: &Path, names: Option<&[&str]>) -> Result<Option<Icons>, AppError>
+    {
+        let codec = self.require(codec_id, CodecOperation::MapIcons, install_root)?;
+        let icons = codec.map_icons(names).map_err(sandbox::failure)?;
+        return Ok(icons.map(|icons| {
+            return icons.into_iter().map(|(name, icon)| return (name, sandbox::picture(icon))).collect();
+        }));
     }
 
     /// The plain bytes of a save the game encrypts or packs.

@@ -33,6 +33,7 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 5 }
 state = { verify_count = "collectibles.cds_found" }
 mark = { list = { slots = "collectibles.cds", count = "collectibles.cds_found" } }
+early = { level = "fine" }
 item = [
     { id = "cds_sr2_city_01", name = "CD 01", state = { array = "collectibles.cds", contains = 0xF0E66C41 } },
     { id = "cds_sr2_city_02", name = "CD 02", state = { array = "collectibles.cds", contains = 0x69EF3DFB } },
@@ -91,6 +92,7 @@ item = [
 id = "stunt_jumps"
 name = "Stunt jumps"
 state = { verify_count = "collectibles.stunt_jumps_found" }
+early = { level = "fine" }
 item = [
     { id = "stunt_jumps_$t000", name = "Stunt jump 01", state = { array = "triggers.records", where = { field = "name_hash", equals = 0xF4915DDF }, field = "done" } },
     { id = "stunt_jumps_$t001", name = "Stunt jump 02", state = { array = "triggers.records", where = { field = "name_hash", equals = 0x83966D49 }, field = "done" } },
@@ -182,6 +184,7 @@ item = [
 id = "secret_areas"
 name = "Secret areas"
 state = { verify_count = "collectibles.secret_areas_found" }
+early = { level = "fine" }
 item = [
     { id = "exploration_cemetary_club", name = "Cemetery Sex Cavern", state = { array = "triggers.records", where = { field = "name_hash", equals = 0xC4F8FE76 }, field = "done" } },
     { id = "exploration_chunk175", name = "Ruin Island", state = { array = "triggers.records", where = { field = "name_hash", equals = 0xA8622B5E }, field = "done" } },
@@ -222,6 +225,7 @@ item = [
 id = "barnstorming"
 name = "Barnstorming"
 state = { verify_count = "collectibles.barnstorms_found" }
+early = { level = "fine" }
 item = [
     { id = "barnstorming_stunt01", name = "Barnstorming stunt 01", state = { array = "triggers.records", where = { field = "name_hash", equals = 0x4160E6A6 }, field = "done" } },
     { id = "barnstorming_stunt02", name = "Barnstorming stunt 02", state = { array = "triggers.records", where = { field = "name_hash", equals = 0xD869B71C }, field = "done" } },
@@ -268,9 +272,11 @@ id = "missions"
 name = "Missions"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 40 }
-mark = { never = "The game gives unlocks for finishing it, such as vehicles, outfits and homies, and a marked mission would not. Finish it in the game." }
+mark = { never = "The game gives unlocks for finishing it, such as vehicles, outfits and homies, and a marked mission would not. Finish it in the game.", by_hand = "stops" }
+# Inferred: nobody has tried a save with a mission done before the ones that lead to it.
+early = "nobody has tried what the story makes of a mission that is done before the ones that lead to it"
 item = [
-    { id = "tss01", name = "Jailbreak", state = { array = "missions.records", where = { field = "name_hash", equals = 0xADF7A9BD }, field = "completed", at_least = 1 }, mark = { never = "The game starts with it, so every save has it done." } },
+    { id = "tss01", name = "Jailbreak", state = { array = "missions.records", where = { field = "name_hash", equals = 0xADF7A9BD }, field = "completed", at_least = 1 }, mark = { never = "The game starts with it, so every save has it done.", by_hand = "stops" } },
     { id = "tss02", name = "Appointed Defender", state = { array = "missions.records", where = { field = "name_hash", equals = 0x34FEF807 }, field = "completed", at_least = 1 } },
     { id = "tss03", name = "Down Payment", state = { array = "missions.records", where = { field = "name_hash", equals = 0x43F9C891 }, field = "completed", at_least = 1 } },
     { id = "tss04", name = "Three Kings", state = { array = "missions.records", where = { field = "name_hash", equals = 0xDD9D5D32 }, field = "completed", at_least = 1 } },
@@ -322,6 +328,8 @@ id = "strongholds"
 name = "Strongholds"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 15 }
+# Inferred: nobody has tried a save with a stronghold taken before the missions that lead to it.
+early = "nobody has tried what the story makes of a stronghold that is taken before the missions that lead to it"
 item = [
     { id = "sh_rn_rec_center", name = "New Hennequet Rec Center", state = { array = "missions.records", where = { field = "name_hash", equals = 0x64884B10 }, field = "completed", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ array = "territories.hoods", where = { field = "name_hash", equals = 0x1804D8EE }, field = "owner", done = 0, undone = 2 }] } },
     { id = "sh_tss_caverns", name = "Stilwater Caverns", state = { array = "missions.records", where = { field = "name_hash", equals = 0xFC271908 }, field = "completed", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ array = "territories.hoods", where = { field = "name_hash", equals = 0xB7B11EA5 }, field = "owner", done = 0, undone = 6 }] } },
@@ -346,6 +354,7 @@ id = "activities"
 name = "Activity levels"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 35 }
+early = { level = "note" }
 item = [
     { id = "crowd_ht-1", name = "Crowd Control (Hotels and Marina), level 1", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBE2BBA59 }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
     { id = "crowd_ht-2", name = "Crowd Control (Hotels and Marina), level 2", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBE2BBA59 }, field = "levels_done", at_least = 2 }, mark = { done = 2, undone = 1, with = [{ sibling = "level_mask", done = 3, undone = 1 }] } },
@@ -493,6 +502,7 @@ id = "tags"
 name = "Tags"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 5 }
+early = { level = "fine" }
 item = [
     { id = "tagging_spots_spot00", name = "Tag 01", state = { array = "diversions.tags", where = { field = "name_hash", equals = 0x8E1F27CE }, field = "done" } },
     { id = "tagging_spots_spot01", name = "Tag 02", state = { array = "diversions.tags", where = { field = "name_hash", equals = 0xF9181758 }, field = "done" } },
@@ -550,6 +560,7 @@ item = [
 [[category]]
 id = "hitman"
 name = "Hitman targets"
+early = { level = "fine" }
 item = [
     { id = "br-1", name = "Barrio Hitman: Alvan", state = { field = "diversions.hitman_lists[0].killed_mask", bit = 0 } },
     { id = "br-2", name = "Barrio Hitman: Brad", state = { field = "diversions.hitman_lists[0].killed_mask", bit = 1 } },
@@ -589,6 +600,7 @@ item = [
 id = "chop_shops"
 name = "Chop shop vehicles"
 mark = { done = 0, undone = 1 }
+early = { level = "fine" }
 item = [
     { id = "chop01-1", name = "Suburbs Chop Shop: Mockingbird", state = { field = "diversions.chop_shops[0].vehicle_1_wanted", equals = 0 } },
     { id = "chop01-2", name = "Suburbs Chop Shop: Churchill", state = { field = "diversions.chop_shops[0].vehicle_2_wanted", equals = 0 } },
@@ -639,6 +651,7 @@ item = [
 id = "races"
 name = "Races"
 mark = { done = 3, undone = 0, with = [{ sibling = "best_time", undone = 0 }] }
+early = { level = "fine" }
 item = [
     { id = "bike_air", name = "Motorcycle race (Airport)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x6F4ED749 }, field = "medal", at_least = 1 } },
     { id = "bike_ht", name = "Motorcycle race (Hotels and Marina)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x4C647F34 }, field = "medal", at_least = 1 } },
@@ -677,6 +690,7 @@ item = [
 id = "cribs"
 name = "Cribs"
 mark = { done = 0, undone = 1 }
+early = { level = "note" }
 item = [
     { id = "HE_Loft_Crib", name = "Penthouse Loft", state = { array = "cribs.records", where = { field = "name_hash", equals = 0x5FAD67B5 }, field = "locked", equals = 0 } },
     { id = "DT_Loft_Crib", name = "Downtown Loft", state = { array = "cribs.records", where = { field = "name_hash", equals = 0x35DF313F }, field = "locked", equals = 0 } },
@@ -754,7 +768,7 @@ item = [
 [[category]]
 id = "explored_hoods"
 name = "Neighborhoods explored"
-mark = { never = "The game counts one as soon as you are in it." }
+mark = { never = "The game counts one as soon as you are in it.", by_hand = "note" }
 item = [
     { id = "sr2_ro_subexpansion01", name = "New Hennequet", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x1804D8EE }, field = "explored", equals = 1 } },
     { id = "sr2_ro_subexpansion02", name = "Quinbecca", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x810D8954 }, field = "explored", equals = 1 } },
@@ -818,7 +832,7 @@ item = [
 id = "diversion_levels"
 name = "Diversion levels"
 companion = "profile.dat"
-mark = { never = "The game keeps it in profile.dat, one file for all saves, and writes that file anew whenever it saves." }
+mark = { never = "The game keeps it in profile.dat, one file for all saves, and writes that file anew whenever it saves.", by_hand = "note" }
 item = [
     { id = "ambulance-1", name = "Ambulance, level 1", state = { field = "diversions.ambulance_levels", at_least = 1 } },
     { id = "ambulance-2", name = "Ambulance, level 2", state = { field = "diversions.ambulance_levels", at_least = 2 } },
@@ -904,6 +918,7 @@ item = [
 id = "race_golds"
 name = "Races won with gold"
 mark = { done = 1, undone = 2 }
+early = { level = "fine" }
 item = [
     { id = "gold-bike_air", name = "Motorcycle race (Airport)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x6F4ED749 }, field = "medal", equals = 1 } },
     { id = "gold-bike_ht", name = "Motorcycle race (Hotels and Marina)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x4C647F34 }, field = "medal", equals = 1 } },
@@ -940,6 +955,7 @@ item = [
 [[category]]
 id = "optional_activities"
 name = "Activities (extra)"
+early = { level = "note" }
 item = [
     { id = "zombie", name = "Zombie Uprising", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBA23BB92 }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
     { id = "demoderby_sp", name = "Special demolition derby", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xA0E334CE }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
@@ -952,7 +968,24 @@ item = [
 [[category]]
 id = "levels"
 name = "Respect and style"
+early = { level = "fine" }
 item = [
     { id = "respect", name = "Full respect", state = { field = "player.respect_earned", at_least = 792000 }, mark = { done = 792000, undone = 791999 } },
     { id = "style", name = "Highest style level", state = { field = "player.style_points", at_least = 50000 }, mark = { done = 50000, undone = 49999 } },
 ]
+
+# --------------------------
+# What the fields have to be
+# --------------------------
+
+# docs/formats/saints-row-2-save.md, The player: what can be spent is a part of what was earned.
+[[field_rule]]
+field = "player.respect_available"
+at_most_field = "player.respect_earned"
+level = "risky"
+reason = "there is never more respect to spend than was earned in all"
+
+[[field_rule]]
+field = "cribs.cash"
+level = "note"
+reason = "when it loads, the game cuts it to the most that the number of cribs owned allows"

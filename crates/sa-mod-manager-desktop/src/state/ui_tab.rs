@@ -13,12 +13,13 @@ pub(crate) enum UiTab
     Saves,
     Completion,
     Map,
+    Steam,
     Game,
 }
 
 impl UiTab
 {
-    pub(crate) const ALL: [UiTab; 13] =
+    pub(crate) const ALL: [UiTab; 14] =
     [
         UiTab::Home,
         UiTab::Profiles,
@@ -32,6 +33,7 @@ impl UiTab
         UiTab::Saves,
         UiTab::Completion,
         UiTab::Map,
+        UiTab::Steam,
         UiTab::Game,
     ];
 
@@ -58,6 +60,7 @@ impl UiTab
             UiTab::Saves => "saves",
             UiTab::Completion => "completion",
             UiTab::Map => "map",
+            UiTab::Steam => "steam",
             UiTab::Game => "game",
         };
     }

@@ -4,6 +4,7 @@
 use eframe::egui::{self, vec2};
 use super::{BTreeMap, BTreeSet, Path, PathBuf};
 use super::completion_panel::{Checklist, no_package_reads, package_file};
+use super::game_icons::IconSource;
 use super::map_camera::{Glide, MapCamera};
 use super::map_closed::{ClosedShape, closed_shapes};
 use super::map_overlays::{TurfShape, UnseenGround, turf_shapes, unseen_ground};
@@ -18,7 +19,7 @@ use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_cali
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
 use crate::capabilities::world_map::{
-    Danger, Grounded, MapMarker, WorldMapModel, calibration, load_world_map_model, player_places,
+    Danger, Grounded, MapMarker, PlaceNumbers, WorldMapModel, calibration, load_world_map_model, player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
@@ -119,6 +120,8 @@ pub(crate) struct ShownMap
     pub(super) all_boundaries: Arc<OnceLock<Vec<OutlinedArea>>>,
     /// The folder the image and the positions were read from.
     files_root: PathBuf,
+    /// The game's own icons for what is on the map.
+    pub(crate) icons: Option<Arc<IconSource>>,
 }
 
 impl ShownMap
@@ -192,9 +195,11 @@ impl ShownMap
         files_root: PathBuf,
     ) -> Self
     {
+        let icons = IconSource::of(&model.package.id, &files_root, model.layout.icons.as_ref());
         let mut map = Self {
             save,
             model,
+            icons,
             picture,
             transform: None,
             districts: Arc::default(),
@@ -282,6 +287,7 @@ impl ShownMap
         for marker in &mut model.markers
         {
             marker.restate(&checklist.data.progress, &checklist.report);
+            marker.go_to_its_place(PlaceNumbers { steps: &checklist.report.steps, annotated: &checklist.data.annotated });
         }
         let ground = Grounded { markers: &model.markers, landmarks: &model.landmarks };
         model.players =
@@ -302,6 +308,7 @@ impl ShownMap
             unseen: Arc::default(),
             all_boundaries: Arc::clone(&self.all_boundaries),
             files_root: self.files_root.clone(),
+            icons: self.icons.clone(),
         };
         map.lay_overlays();
         return map;
@@ -487,6 +494,8 @@ pub(crate) struct MapPanelState
     pub(crate) names_hidden: bool,
     /// The picture is drawn dimmed, not in the game's own colours.
     pub(crate) dimmed: bool,
+    /// The symbols of the manager stand on the markers, not the icons of the game.
+    pub(crate) icons_hidden: bool,
     /// Open what is drawn on the map with the next frame.
     pub(crate) options_wanted: bool,
     pub(crate) calibrating: bool,

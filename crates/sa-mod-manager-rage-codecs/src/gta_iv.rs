@@ -1,5 +1,6 @@
-//! What GTA IV's own files say about its map: the pause-map image, the names of
-//! the neighbourhoods, the roads and the marker positions its scripts create.
+//! What GTA IV's own files say about its map: the pause-map image, the marks on
+//! it, the names of the neighbourhoods, the roads and the marker positions its
+//! scripts create.
 
 pub mod activities;
 #[cfg(test)]
@@ -10,6 +11,7 @@ pub mod cab_jobs;
 pub mod characters;
 mod game_text;
 mod item_places;
+mod map_icons;
 pub mod odd_jobs;
 mod pause_map;
 #[cfg(test)]
@@ -38,7 +40,8 @@ mod world_tables;
 use crate::archive_cipher::ArchiveCipher;
 use crate::{CodecError, FileSource};
 
-pub use item_places::{Choice, ItemPlaces};
+pub use item_places::{Choice, ItemPlaces, Span};
+pub use map_icons::{MapIcon, icon_sources, map_icons};
 pub use pause_map::PauseMap;
 pub use scripts::{Edition, Scripts, position_source};
 

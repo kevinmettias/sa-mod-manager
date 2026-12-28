@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use crate::views::switch::switch_line;
-use super::cards::CARD_GAP;
+use super::cards::{CARD_GAP, fold};
 use super::chips::{badge, choice};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::moments::{ago, when as moment};
@@ -15,14 +15,18 @@ use super::super::window::{
     ROW_HEIGHT, ManagerWindow, SavePlace, SaveTitle, SaveTitles,
 };
 use crate::theme::{self, colors};
-use crate::workspace::SetRevisionSaves;
+use crate::prelude::{local_day, unix_now};
+use crate::workspace::{SaveFile, SaveSnapshotSummary, SetRevisionSaves};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use super::{COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, local_datetime, human_bytes};
 
 /// How many lines a list shows before somebody asks for all of them.
 const FIRST_SAVES: usize = 8;
-const FIRST_SNAPSHOTS: usize = 5;
+const FIRST_DAYS: usize = 5;
 const FIRST_RECORDS: usize = 10;
+
+const DAY_SECONDS: u64 = 24 * 60 * 60;
 
 /// What the user clicked beside a save, applied after the list is drawn.
 enum SaveAction
@@ -120,6 +124,48 @@ fn save_words(file_name: &str, title: Option<&SaveTitle>, told: &str) -> [String
     };
     let rest: Vec<String> = rest.into_iter().flatten().collect();
     return [heading, rest.join("  ·  ")];
+}
+
+/// The snapshots by the day they were taken, the newest first as they come.
+fn days_of(snapshots: &[SaveSnapshotSummary], now: u64) -> Vec<(String, Vec<&SaveSnapshotSummary>)>
+{
+    let (today, yesterday) = (local_day(now), local_day(now.saturating_sub(DAY_SECONDS)));
+    let mut days: Vec<(String, Vec<&SaveSnapshotSummary>)> = Vec::new();
+    for snapshot in snapshots
+    {
+        let day = local_day(snapshot.created_unix);
+        let name = match day
+        {
+            Some(_) if day == today => "Today".to_string(),
+            Some(_) if day == yesterday => "Yesterday".to_string(),
+            Some(_) => local_datetime(snapshot.created_unix).split(", ").next().unwrap_or_default().to_string(),
+            None => "At an unknown time".to_string(),
+        };
+        match days.last_mut().filter(|(last, _)| return *last == name)
+        {
+            Some((_, of_day)) => of_day.push(snapshot),
+            None => days.push((name, vec![snapshot])),
+        }
+    }
+    return days;
+}
+
+/// The time of `24 Dec 2026, 00:38`.
+fn time_of(moment: &str) -> &str
+{
+    return moment.rsplit(", ").next().unwrap_or(moment);
+}
+
+/// Whether the files are the saves of this revision, each written at the same
+/// time and none beside them.
+fn are_the_saves_of(revision: &SetRevisionSaves, files: &[SaveFile]) -> bool
+{
+    let of_set = revision.saves.iter().map(|save| return (save.save.file_name(), save.bytes, save.written_unix));
+    let of_folder = files.iter().map(|file| {
+        let name = Path::new(&file.path).file_name().and_then(|name| return name.to_str());
+        return (name.unwrap_or(&file.name), file.size, file.mtime_unix);
+    });
+    return !files.is_empty() && of_set.collect::<BTreeSet<_>>() == of_folder.collect::<BTreeSet<_>>();
 }
 
 /// The saves of one revision of a save set.
@@ -284,50 +330,72 @@ impl ManagerWindow
             Some(SaveAction::GoBack { set, revision }) => self.go_back_to_revision(&set, &revision),
             Some(SaveAction::Show { place, tab }) =>
             {
-                self.save_source.pick(place);
+                self.choose_save(Some(place));
                 self.tab = tab;
             }
         }
     }
 
+    /// The saves that the game finds now. Where they are the ones listed above,
+    /// one line says so and opens them.
     fn save_slots(&mut self, ui: &mut egui::Ui)
+    {
+        const TITLE: &str = "Saves in the game's folder";
+        let above = match &self.save_panel.set
+        {
+            Some(Ok(Some(history))) => history.active(),
+            _ => None,
+        };
+        let mut action = None;
+        if above.is_some_and(|above| return are_the_saves_of(above, &self.save_panel.files))
+        {
+            let count = self.save_panel.files.len();
+            let about = if count == 1 { "The save above".to_string() } else { format!("The same {count} saves as above") };
+            fold_card(Icon::Saves, TITLE, &about).show(ui, |ui| action = self.save_slot_lines(ui));
+        }
+        else
+        {
+            titled_card(ui, Icon::Saves, TITLE, |ui| action = self.save_slot_lines(ui));
+        }
+        self.apply_save_action(action);
+    }
+
+    fn save_slot_lines(&self, ui: &mut egui::Ui) -> Option<SaveAction>
     {
         let followed = self.followed_save();
         let mut action = None;
-        titled_card(ui, Icon::Saves, "Saves in the game's folder", |ui| {
-            if let Some(reason) = &self.save_panel.files_error
+        if let Some(reason) = &self.save_panel.files_error
+        {
+            ui.colored_label(colors(ui).warning, format!("The saves could not be listed: {reason}"));
+            return None;
+        }
+        if self.save_panel.files.is_empty()
+        {
+            told(ui, "No save of this game was found there.");
+            return None;
+        }
+        let list = LongList::new(ui, "save_slots", [self.save_panel.files.len(), FIRST_SAVES]);
+        list_lines(ui, |ui| {
+            for save in self.save_panel.files.iter().take(list.shown(ui))
             {
-                ui.colored_label(colors(ui).warning, format!("The saves could not be listed: {reason}"));
-                return;
+                let path = PathBuf::from(&save.path);
+                let place = SavePlace::File(path.clone());
+                let line = SaveLine {
+                    name: &save.name,
+                    title: self.save_titles.of(&place, save.mtime_unix),
+                    told: format!("{}  ·  {}", moment(save.mtime_unix), human_bytes(save.size)),
+                    hint: format!("Saved {}\n{}", local_datetime(save.mtime_unix), save.path),
+                    is_followed: followed.as_ref() == Some(&place),
+                    can_edit: true,
+                    earlier: None,
+                    shown: &path,
+                    place,
+                };
+                action = line.show(ui).or(action.take());
             }
-            if self.save_panel.files.is_empty()
-            {
-                told(ui, "No save of this game was found there.");
-                return;
-            }
-            let list = LongList::new(ui, "save_slots", [self.save_panel.files.len(), FIRST_SAVES]);
-            list_lines(ui, |ui| {
-                for save in self.save_panel.files.iter().take(list.shown(ui))
-                {
-                    let path = PathBuf::from(&save.path);
-                    let place = SavePlace::File(path.clone());
-                    let line = SaveLine {
-                        name: &save.name,
-                        title: self.save_titles.of(&place, save.mtime_unix),
-                        told: format!("{}  ·  {}", moment(save.mtime_unix), human_bytes(save.size)),
-                        hint: format!("Saved {}\n{}", local_datetime(save.mtime_unix), save.path),
-                        is_followed: followed.as_ref() == Some(&place),
-                        can_edit: true,
-                        earlier: None,
-                        shown: &path,
-                        place,
-                    };
-                    action = line.show(ui).or(action.take());
-                }
-            });
-            list.more_button(ui);
         });
-        self.apply_save_action(action);
+        list.more_button(ui);
+        return action;
     }
 
     fn save_snapshots(&mut self, ui: &mut egui::Ui)
@@ -341,37 +409,57 @@ impl ManagerWindow
             }
             switch_line(ui, &mut self.save_panel.force_restore, "Allow overwriting newer saves")
                 .on_hover_text("Without this, restoring a snapshot refuses when the live save is newer");
-            let list = LongList::new(ui, "save_snapshots", [self.save_panel.snapshots.len(), FIRST_SNAPSHOTS]);
-            let color = colors(ui).muted;
-            list_lines(ui, |ui| {
-                for snapshot in self.save_panel.snapshots.iter().take(list.shown(ui))
-                {
-                    let when = moment(snapshot.created_unix);
-                    let files = if snapshot.files == 1 { "1 file".to_string() } else { format!("{} files", snapshot.files) };
-                    let newest = self.save_panel.snapshot_saves.get(&snapshot.id);
-                    let title = newest.and_then(|save| {
-                        return self.save_titles.of(&SavePlace::File(PathBuf::from(&save.path)), save.mtime_unix)?.line();
-                    });
-                    let parts = [title, Some(files), Some(human_bytes(snapshot.bytes))];
-                    let about = parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
-                    let line = ListLine { icon: Icon::Copy, color, title: &when, told: &about, is_chosen: false };
-                    let response = line.show(ui, |ui| {
-                        if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).on_hover_text("Put these saves back in the game's folder").clicked()
-                        {
-                            restored = Some(snapshot.id.clone());
-                        }
-                    });
-                    let saved = newest.map(|save| return format!("\nIts newest save is {}, from {}", save.name, local_datetime(save.mtime_unix)));
-                    let taken = local_datetime(snapshot.created_unix);
-                    response.on_hover_text(format!("Taken {taken}{}\n{}", saved.unwrap_or_default(), snapshot.id));
-                }
-            });
+            let days = days_of(&self.save_panel.snapshots, unix_now());
+            let list = LongList::new(ui, "save_snapshots", [days.len(), FIRST_DAYS]);
+            for (index, (day, snapshots)) in days.iter().take(list.shown(ui)).enumerate()
+            {
+                let count = if snapshots.len() == 1 { "1 snapshot".to_string() } else { format!("{} snapshots", snapshots.len()) };
+                let title = theme::strong(ui, format!("{day}  ·  {count}"), theme::BODY_SIZE);
+                fold(title).id_salt(("snapshots_of", day)).default_open(index == 0).show_unindented(ui, |ui| {
+                    restored = self.snapshot_lines(ui, snapshots).or(restored.take());
+                });
+            }
             list.more_button(ui);
         });
         if let Some(snapshot) = restored
         {
             self.request_restore_save_snapshot(&snapshot);
         }
+    }
+
+    /// The snapshots of one day, and the one to go back to.
+    fn snapshot_lines(&self, ui: &mut egui::Ui, snapshots: &[&SaveSnapshotSummary]) -> Option<String>
+    {
+        let mut restored = None;
+        let color = colors(ui).muted;
+        let newest_of = |snapshot: &SaveSnapshotSummary| return self.save_panel.snapshot_saves.get(&snapshot.id);
+        list_lines(ui, |ui| {
+            for (index, snapshot) in snapshots.iter().enumerate()
+            {
+                let newest = newest_of(snapshot);
+                let state = |save: &SaveFile| return (save.name.clone(), save.mtime_unix);
+                let before = snapshots.get(index.saturating_add(1)).and_then(|before| return newest_of(before));
+                let is_the_same = newest.is_some() && newest.map(state) == before.map(state);
+                let title = newest.and_then(|save| {
+                    return self.save_titles.of(&SavePlace::File(PathBuf::from(&save.path)), save.mtime_unix)?.line();
+                });
+                let files = if snapshot.files == 1 { "1 file".to_string() } else { format!("{} files", snapshot.files) };
+                let same = is_the_same.then(|| return "nothing saved since the one before".to_string());
+                let parts = [title, same, Some(files), Some(human_bytes(snapshot.bytes))];
+                let about = parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
+                let taken = local_datetime(snapshot.created_unix);
+                let line = ListLine { icon: Icon::Copy, color, title: time_of(&taken), told: &about, is_chosen: false };
+                let response = line.show(ui, |ui| {
+                    if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).on_hover_text("Put these saves back in the game's folder").clicked()
+                    {
+                        restored = Some(snapshot.id.clone());
+                    }
+                });
+                let saved = newest.map(|save| return format!("\nIts newest save is {}, from {}", save.name, local_datetime(save.mtime_unix)));
+                response.on_hover_text(format!("Taken {taken}{}\n{}", saved.unwrap_or_default(), snapshot.id));
+            }
+        });
+        return restored;
     }
 
     fn save_policy(&mut self, ui: &mut egui::Ui)
@@ -492,6 +580,7 @@ fn provenance_line(record: &serde_json::Value) -> (Option<u64>, String)
 mod tests
 {
     use super::*;
+    use crate::workspace::{ListedSetSave, SetSave};
 
     #[test]
     fn the_save_history_reads_as_sentences()
@@ -505,6 +594,57 @@ mod tests
         assert_eq!((when, line.as_str()), (None, "Save changed during a run: slot1"));
         let unknown = serde_json::json!({ "kind": "later", "save": "slot1" });
         assert_eq!(provenance_line(&unknown).1, unknown.to_string(), "an unknown record is shown whole");
+    }
+
+    #[test]
+    fn snapshots_stand_under_the_day_they_were_taken()
+    {
+        let now = unix_now();
+        let taken = |id: &str, created_unix: u64| {
+            return SaveSnapshotSummary {
+                id: id.to_string(),
+                created_unix,
+                profile: String::new(),
+                files: 1,
+                bytes: 1,
+                directory: String::new(),
+            };
+        };
+        let old = now.saturating_sub(DAY_SECONDS * 40);
+        let snapshots = [taken("b", now), taken("a", now), taken("y", now.saturating_sub(DAY_SECONDS)), taken("o", old)];
+        let days = days_of(&snapshots, now);
+        let told: Vec<(&str, usize)> = days.iter().map(|(day, of_day)| return (day.as_str(), of_day.len())).collect();
+        let named = local_datetime(old);
+        assert_eq!(told, [("Today", 2), ("Yesterday", 1), (named.split(", ").next().unwrap_or_default(), 1)]);
+        assert_eq!(time_of("24 Dec 2026, 00:38"), "00:38");
+    }
+
+    #[test]
+    fn the_folder_is_told_to_hold_the_saves_of_the_set_only_while_it_does()
+    {
+        let file = |name: &str, mtime_unix: u64| {
+            return SaveFile { path: format!("saves/{name}"), name: name.to_string(), size: 7, mtime_unix, slot: None };
+        };
+        let in_set = |name: &str, written_unix: u64| {
+            let save = SetSave {
+                game_root: PathBuf::new(),
+                set: "main".to_string(),
+                revision: "r".to_string(),
+                folder: "saves".to_string(),
+                file: format!("deeper/{name}"),
+            };
+            return ListedSetSave { save, bytes: 7, written_unix, content: PathBuf::new() };
+        };
+        let revision = SetRevisionSaves {
+            id: "r".to_string(),
+            captured_unix: 9,
+            reason: String::new(),
+            is_active: true,
+            saves: vec![in_set("one", 1), in_set("two", 2)],
+        };
+        assert!(are_the_saves_of(&revision, &[file("two", 2), file("one", 1)]), "in whatever order");
+        assert!(!are_the_saves_of(&revision, &[file("one", 1), file("two", 3)]), "the game wrote one since");
+        assert!(!are_the_saves_of(&revision, &[file("one", 1)]) && !are_the_saves_of(&revision, &[]));
     }
 
     #[test]

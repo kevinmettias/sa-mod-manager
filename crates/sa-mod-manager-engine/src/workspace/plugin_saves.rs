@@ -6,7 +6,10 @@ use crate::capabilities::package_store::{ExternalPluginSpec, PackageSet};
 use crate::capabilities::{PluginOperation, PluginScope, operation_plugins, require_operation_plugin};
 use crate::prelude::*;
 use super::save_facts::SaveFacts;
+use crate::capabilities::progress::ChangeFinding;
+use super::save_editing::change_plan::{ChangePlan, ChangeRequest, Consent, check_edited_save, require_agreement};
 use super::save_editing::codec_edit::{SettledEdit, settle_codec_edit};
+use super::save_editing::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions};
 use super::save_editing::route::load_route;
 use super::save_write::{OpenedSave, edit_reason, damaged_save_error, refuse_existing, refuse_save_in_play};
 use std::sync::OnceLock;
@@ -84,6 +87,12 @@ pub struct ResolvedField
 
 impl ResolvedField
 {
+    /// How many bytes it takes.
+    fn length(&self) -> usize
+    {
+        return self.kind.size().unwrap_or(self.text_len);
+    }
+
     pub fn read(&self, bytes: &[u8]) -> Option<String>
     {
         let u32_at = |offset: usize| -> Option<u32> {
@@ -147,6 +156,9 @@ pub struct CopyReport
     pub output_sha256: String,
     pub checksum_ok: bool,
     pub copied: Vec<String>,
+    /// What stood against the copy, and was agreed to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<ChangeFinding>,
     pub notes: Vec<String>,
 }
 
@@ -169,6 +181,9 @@ pub struct EditReport
     pub backup_sha256: Option<String>,
     pub checksum_ok: bool,
     pub changes: Vec<EditChange>,
+    /// What stood against the change, and was agreed to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<ChangeFinding>,
     pub notes: Vec<String>,
     /// The edited save in its save set, when that is where it went.
     #[serde(skip)]
@@ -248,6 +263,12 @@ impl SaveCodec
             .collect();
     }
 
+    /// The folder of the game it was chosen for, when one was named.
+    pub fn game_folder(&self) -> Option<&Path>
+    {
+        return self.game.as_deref();
+    }
+
     /// The answer of an edit, held to what the package says of the save.
     fn settle(&self, save: &Path, original: &[u8], edited: Vec<u8>) -> Result<SettledEdit, AppError>
     {
@@ -278,6 +299,26 @@ impl SaveCodec
             return Err(AppError::Usage(error.to_string()));
         }
         return Ok(response);
+    }
+
+    /// Where the fields at some addresses lie in a save: the address, the first
+    /// byte and how many there are. What the codec does not list is left out.
+    pub(super) fn places(&self, bytes: &[u8], addresses: &[&str]) -> Result<Vec<(String, usize, usize)>, AppError>
+    {
+        let response = self.invoke(serde_json::json!({
+            "action": "list_fields",
+            "bytes_hex": CodecSet::encode_plugin_hex(bytes),
+        }))?;
+        let table: String = answer_field(&response, "fields")?;
+        let wanted: BTreeSet<&str> = addresses.iter().copied().collect();
+        let fields = table.lines().filter(|line| return line.split('\t').next().is_some_and(|address| return wanted.contains(address)));
+        return Ok(fields
+            .filter_map(listed_field)
+            .map(|field| {
+                let length = field.length();
+                return (field.address, field.offset, length);
+            })
+            .collect());
     }
 
     /// Read edited bytes back, refusing a save whose checksum does not verify.
@@ -483,22 +524,50 @@ pub(super) fn answer_bytes(response: &serde_json::Value) -> Result<Vec<u8>, AppE
     return CodecSet::decode_plugin_hex(&text).map_err(AppError::Usage);
 }
 
-/// Apply edits to a save with the codec that reads it, either to `output` or in
+/// Apply edits to a save with the codec that reads it, either to a new file or in
 /// place after a verified backup.
 pub fn edit_save(
     codec: &SaveCodec,
     opened: OpenedSave<'_>,
-    output: Option<&Path>,
-    backup_dir: Option<&Path>,
     edits: &[(String, String)],
+    options: &LayoutPatchOptions,
 ) -> Result<EditReport, AppError>
 {
-    if edits.is_empty()
+    let route = load_route(opened.path, opened.bytes, codec.game.as_deref())?;
+    let request = ChangeRequest { opened, route: route.as_ref(), codec: Some(codec), edits, marks: &[] };
+    let report = ChangePlan::of(&request)?.write(&request, options)?;
+    return Ok(EditReport::from(report));
+}
+
+impl From<LayoutEditReport> for EditReport
+{
+    fn from(report: LayoutEditReport) -> Self
     {
-        return Err(AppError::Usage("no edits were given".to_string()));
+        let changes = report.changes.into_iter();
+        return Self {
+            source: report.source,
+            source_sha256: report.source_sha256,
+            output: report.output,
+            output_sha256: report.output_sha256,
+            backup: report.backup,
+            backup_sha256: report.backup_sha256,
+            checksum_ok: report.checksum_ok,
+            changes: changes.map(|change| return EditChange { address: change.address, old: change.old, new: change.new }).collect(),
+            findings: report.findings,
+            notes: report.notes,
+            in_set: report.in_set,
+        };
     }
+}
+
+/// The save with edits made by its codec, not written yet.
+pub(super) fn apply_codec_edits(
+    codec: &SaveCodec,
+    opened: &OpenedSave<'_>,
+    edits: &[(String, String)],
+) -> Result<AppliedLayout, AppError>
+{
     let source = opened.path;
-    let source_sha256 = opened.sha256();
     let (is_sound, _) = codec.checksum(opened.bytes)?;
     if !is_sound
     {
@@ -509,49 +578,71 @@ pub fn edit_save(
         "bytes_hex": CodecSet::encode_plugin_hex(opened.bytes),
         "edits": edits,
     }))?;
-    let mut changes: Vec<EditChange> = answer_field(&response, "changes")?;
-    let SettledEdit { bytes: edited, moved, mut notes } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
-    changes.extend(moved.into_iter().map(|change| {
-        return EditChange { address: change.address, old: change.old, new: change.new };
-    }));
-    notes.extend(codec.verify(&edited)?);
-    let destination = output.unwrap_or(source);
+    let changes: Vec<EditChange> = answer_field(&response, "changes")?;
+    let SettledEdit { bytes, moved, mut notes } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
+    let changes = changes.into_iter().map(|change| {
+        return LayoutEditChange { address: change.address, old: change.old, new: change.new };
+    });
+    let changes = changes.chain(moved).collect();
+    notes.extend(codec.verify(&bytes)?);
     let route = load_route(source, opened.bytes, codec.game.as_deref()).ok().flatten();
     let package = route.as_ref().map(|route| return route.package.id.as_str());
     let reason = edit_reason(package, edits.iter().map(|(address, _)| return address.as_str()));
-    let written = if output.is_some()
+    return Ok(AppliedLayout { bytes, changes, renames: Vec::new(), notes, followed: Vec::new(), reason });
+}
+
+/// What is copied from one save into a copy of another.
+#[derive(Clone, Copy, Debug)]
+pub struct CopyRequest<'a>
+{
+    pub source: &'a Path,
+    pub target: &'a Path,
+    /// The new file for the copy of `target`.
+    pub output: &'a Path,
+    pub blocks: &'a [usize],
+    pub prefixes: &'a [String],
+}
+
+/// A copy worked out in memory, with everything there is to say about it.
+pub struct CopyPlan
+{
+    pub copied: Vec<String>,
+    pub notes: Vec<String>,
+    pub findings: Vec<ChangeFinding>,
+    source_sha256: String,
+    target_bytes: Vec<u8>,
+    edited: Vec<u8>,
+}
+
+impl CopyPlan
+{
+    /// Write the copy, unless something stops it or a risky part of it is not
+    /// agreed to.
+    pub fn write(self, request: &CopyRequest<'_>, consent: &Consent) -> Result<CopyReport, AppError>
     {
-        opened.write_derived(destination, &edited, &reason)?
+        require_agreement(&self.findings, consent)?;
+        let target = OpenedSave::file(request.target, &self.target_bytes);
+        let written = target.write_derived(request.output, &self.edited, &format!("copied from {}", request.source.display()))?;
+        return Ok(CopyReport {
+            source: request.source.display().to_string(),
+            source_sha256: self.source_sha256,
+            target: request.target.display().to_string(),
+            target_sha256: target.sha256(),
+            output: request.output.display().to_string(),
+            output_sha256: written.sha256(),
+            checksum_ok: true,
+            copied: self.copied,
+            findings: self.findings,
+            notes: self.notes,
+        });
     }
-    else
-    {
-        opened.replace(destination, &edited, backup_dir, &reason)?
-    };
-    return Ok(EditReport {
-        source: opened.place(),
-        source_sha256,
-        output_sha256: written.sha256(),
-        output: written.place,
-        backup: written.backup.as_ref().map(|backup| return backup.place.clone()),
-        backup_sha256: written.backup.map(|backup| return backup.sha256),
-        checksum_ok: true,
-        changes,
-        notes,
-        in_set: written.in_set,
-    });
 }
 
 /// Copy whole blocks or named fields from one save into a derived copy of
-/// another, with the codec that reads both.
-pub fn copy_state(
-    codec: &SaveCodec,
-    source_path: &Path,
-    target_path: &Path,
-    output_path: &Path,
-    blocks: &[usize],
-    address_prefixes: &[String],
-) -> Result<CopyReport, AppError>
+/// another, with the codec that reads both. Nothing is written yet.
+pub fn plan_copy(codec: &SaveCodec, request: &CopyRequest<'_>) -> Result<CopyPlan, AppError>
 {
+    let CopyRequest { source: source_path, target: target_path, output: output_path, blocks, prefixes: address_prefixes } = *request;
     if blocks.is_empty() && address_prefixes.is_empty()
     {
         return Err(AppError::Usage(
@@ -591,25 +682,20 @@ pub fn copy_state(
         return format!("{} went with it, from {} to {}", field.address, field.old, field.new);
     }));
     notes.extend(codec.verify(&edited)?);
-    sa_mod_manager_file_system::write_bytes_atomic(output_path, &edited)
-        .map_err(|err| return AppError::Io(err))?;
-    return Ok(CopyReport {
-        source: source_path.display().to_string(),
-        source_sha256: sha256_file(source_path)?,
-        target: target_path.display().to_string(),
-        target_sha256: sha256_file(target_path)?,
-        output: output_path.display().to_string(),
-        output_sha256: sha256_file(output_path)?,
-        checksum_ok: true,
-        copied,
-        notes,
-    });
+    let route = load_route(target_path, &target_bytes, codec.game.as_deref())?;
+    let findings = check_edited_save(route.as_ref(), &target_bytes, &edited)?;
+    return Ok(CopyPlan { copied, notes, findings, source_sha256: super::content_identity::sha256_bytes(&source_bytes), target_bytes, edited });
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    fn to_file(output: &Path) -> LayoutPatchOptions
+    {
+        return LayoutPatchOptions { output: Some(output.to_path_buf()), ..LayoutPatchOptions::default() };
+    }
 
     #[test]
     fn an_edit_keeps_to_the_limits_of_the_package_and_moves_the_totals_of_the_save()
@@ -622,7 +708,7 @@ mod tests
         let output = root.join("edited.b");
         let edit = |edits: &[(&str, &str)]| {
             let edits: Vec<(String, String)> = edits.iter().map(|(at, value)| return ((*at).to_string(), (*value).to_string())).collect();
-            return edit_save(&save.codec, save.opened(&source), Some(&output), None, &edits);
+            return edit_save(&save.codec, save.opened(&source), &edits, &to_file(&output));
         };
         for (address, value) in [("player.0.wanted_level", "200"), ("player.0.health", "-5"), ("header.hour", "99")]
         {
@@ -639,7 +725,7 @@ mod tests
         fs::write(&source, sample_save_with_districts()).expect("write a save with districts");
         let save = read_save(&source, None).expect("parse the save with districts");
         let edits = [("zone.pop.166.gang.1".to_string(), "90".to_string())];
-        let taken = edit_save(&save.codec, save.opened(&source), Some(&output), None, &edits).expect("take a district");
+        let taken = edit_save(&save.codec, save.opened(&source), &edits, &to_file(&output)).expect("take a district");
         let with_it: Vec<&str> = taken.changes.iter().map(|change| return change.address.as_str()).collect();
         assert!(["stats.int[116]", "zone.pop[166].color_g"].iter().all(|field| return with_it.contains(field)), "{with_it:?}");
         fs::remove_dir_all(&root).expect("remove the fixture");
@@ -676,11 +762,12 @@ mod tests
         let presets = preset_edits(&save, "money-rich").expect("preset edits");
         let edited = root.join("edited.b");
         let report =
-            edit_save(&save.codec, save.opened(&source), Some(&edited), None, &presets).expect("edit save");
+            edit_save(&save.codec, save.opened(&source), &presets, &to_file(&edited)).expect("edit save");
         assert!(report.checksum_ok);
         assert!(read_save(&edited, None).expect("reparse edited").checksum_ok());
         let copy = root.join("copy.b");
-        copy_state(&save.codec, &source, &edited, &copy, &[15], &[]).expect("copy state");
+        let request = CopyRequest { source: &source, target: &edited, output: &copy, blocks: &[15], prefixes: &[] };
+        plan_copy(&save.codec, &request).and_then(|plan| return plan.write(&request, &Consent::default())).expect("copy state");
         assert!(read_save(&copy, None).expect("reparse copied").checksum_ok());
         let mut document = open_save_document(&source, None).expect("open document");
         let name = document.typed_value("name", "2");
@@ -694,7 +781,7 @@ mod tests
         let refused = document.set("stars", serde_json::json!(5)).expect_err("a field the codec does not offer");
         assert!(refused.to_string().contains("money, name"), "{refused}");
         let derived = root.join("derived.b");
-        let derived_report = document.write_derived(&derived).expect("write derived");
+        let derived_report = document.write_derived(&derived, &Consent::default()).expect("write derived");
         assert!(!derived_report.changes.is_empty());
         let reopened = open_save_document(&derived, None).expect("reopen derived");
         assert_eq!(reopened.field("name"), Some(&serde_json::json!("Edited Name")));

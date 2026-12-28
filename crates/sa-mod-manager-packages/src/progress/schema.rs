@@ -6,11 +6,15 @@ use crate::prelude::*;
 use super::applies::AppliesWhen;
 use super::campaign::{CampaignSchema, Campaigns};
 use super::counts_while::CountsWhile;
+use super::early::{Early, EarlySchema};
+use super::field_rules::{FieldRule, FieldRuleSchema};
 use super::mark_schema::{MarkRule, MarkSchema};
 use super::game_gain::{Adds, AddsSchema, check_points};
 use super::needed::{Needed, NeededSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
+use super::steps::{StepsSchema, StepsSpec};
+use super::achievements::AchievementTies;
 use super::prices::Prices;
 use super::skills::Skills;
 use super::story::Story;
@@ -68,6 +72,8 @@ pub struct ProgressCategory
     /// The items, by index, that a game may not have. They are left out of the
     /// checklist of a save that has no record of them.
     pub optional: BTreeSet<usize>,
+    /// The items, by index, that are done in steps.
+    pub(super) steps: BTreeMap<usize, StepsSpec>,
     /// The saves the category is for, when several games share the format.
     pub when: Option<AppliesWhen>,
     /// When its items count, where a save can hold them before that.
@@ -76,6 +82,10 @@ pub struct ProgressCategory
     pub(super) mark: MarkRule,
     /// The items, by index, that are marked in a way of their own.
     pub(super) item_marks: BTreeMap<usize, MarkRule>,
+    /// What happens when its items are done before the story offers them.
+    pub(super) early: Early,
+    /// The items, by index, of which something else is said.
+    pub(super) item_early: BTreeMap<usize, Early>,
 }
 
 impl ProgressCategory
@@ -83,6 +93,11 @@ impl ProgressCategory
     pub(super) fn mark_rule(&self, index: usize) -> &MarkRule
     {
         return self.item_marks.get(&index).unwrap_or(&self.mark);
+    }
+
+    pub(super) fn early_of(&self, index: usize) -> Early
+    {
+        return self.item_early.get(&index).unwrap_or(&self.early).clone();
     }
 
     pub(super) fn mark_rules(&self) -> impl Iterator<Item = &MarkRule>
@@ -107,6 +122,8 @@ pub struct ProgressLayout
     pub(super) play_time: Option<PlayTimeSchema>,
     /// What an item marked done does not bring with it, for the user to read.
     pub mark_note: Option<String>,
+    /// What the fields of a save have to be to each other.
+    pub(super) field_rules: Vec<FieldRule>,
     /// Every declared completion figure. The three fields above hold the first
     /// one until [`ProgressLayout::for_save`] picks the save's own.
     pub(super) game_percents: Vec<GamePercent>,
@@ -116,6 +133,9 @@ pub struct ProgressLayout
     pub(super) skills: Option<Skills>,
     /// What the items cost, in a package that has a `prices.toml`.
     pub(super) prices: Option<Prices>,
+    /// What the achievements of the store ask for, in a package that has an
+    /// `achievements.toml`.
+    pub achievements: Option<AchievementTies>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,6 +157,8 @@ struct ProgressFile
     mark_note: Option<String>,
     #[serde(default, rename = "category")]
     categories: Vec<CategorySchema>,
+    #[serde(default, rename = "field_rule")]
+    field_rules: Vec<FieldRuleSchema>,
 }
 
 /// `[save_name]`: the text by which the player knows a save in a list.
@@ -199,6 +221,9 @@ struct CategorySchema
     when: Option<AppliesWhen>,
     counts_while: Option<CountsWhile>,
     mark: Option<MarkSchema>,
+    early: Option<EarlySchema>,
+    /// What the `steps` of its items have in common.
+    steps: Option<StepsSchema>,
 }
 
 /// One item listed by hand, with its own state when the category's state does
@@ -215,6 +240,8 @@ struct ItemSchema
     /// Whether the game's own 100% needs it, when that is not as the category says.
     needed_for_game_percent: Option<bool>,
     mark: Option<MarkSchema>,
+    early: Option<EarlySchema>,
+    steps: Option<StepsSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -277,6 +304,11 @@ pub fn parse_progress_with_codecs(
         categories.push(category);
     }
     check_points(&categories).map_err(|reason| return AppError::Usage(format!("progress.toml: {reason}")))?;
+    let field_rules = parsed
+        .field_rules
+        .iter()
+        .map(|rule| return rule.resolve(&categories).map_err(|reason| return AppError::Usage(format!("progress.toml: {reason}"))))
+        .collect::<Result<Vec<FieldRule>, AppError>>()?;
     let first = game_percents.first().cloned();
     let mut layout = ProgressLayout {
         game_percent_field: None,
@@ -287,10 +319,12 @@ pub fn parse_progress_with_codecs(
         save_name: parsed.save_name,
         play_time: parsed.play_time,
         mark_note: parsed.mark_note,
+        field_rules,
         game_percents,
         story: None,
         skills: None,
         prices: None,
+        achievements: None,
     };
     layout.use_game_percent(first);
     return Ok(layout);
@@ -437,6 +471,8 @@ fn validate_category(
         .as_ref()
         .map_or(Ok(()), |rule| return rule.check(schema.counts_toward_game_percent))
         .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
+    let (early, item_early) = early_rules(schema)
+        .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
     let weight = schema.weight.map_or(1.0, |weight| weight.0);
     if weight.total_cmp(&0.0) == std::cmp::Ordering::Less
     {
@@ -458,9 +494,49 @@ fn validate_category(
         when: schema.when.clone(),
         counts_while: schema.counts_while.clone(),
         optional,
+        steps: item_steps(schema)?,
         mark,
         item_marks,
+        early,
+        item_early,
     });
+}
+
+/// What `early` says for the category, and for the items with their own.
+fn early_rules(schema: &CategorySchema) -> Result<(Early, BTreeMap<usize, Early>), String>
+{
+    let resolve = |early: &Option<EarlySchema>| return early.as_ref().map(EarlySchema::resolve).transpose();
+    let mut items = BTreeMap::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
+    {
+        if let Some(early) = resolve(&item.early)?
+        {
+            items.insert(index, early);
+        }
+    }
+    return Ok((resolve(&schema.early)?.unwrap_or_default(), items));
+}
+
+/// The items that are done in steps.
+fn item_steps(schema: &CategorySchema) -> Result<BTreeMap<usize, StepsSpec>, AppError>
+{
+    let mut found = BTreeMap::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
+    {
+        let Some(steps) = &item.steps else
+        {
+            continue;
+        };
+        let steps = steps.resolve(schema.steps.as_ref()).map_err(|reason| {
+            return AppError::Usage(format!("progress.toml category `{}` item `{}`: {reason}", schema.id, item.id));
+        })?;
+        found.insert(index, steps);
+    }
+    if schema.steps.is_some() && found.is_empty()
+    {
+        return Err(AppError::Usage(format!("progress.toml category `{}` has `steps`, and none of its items has", schema.id)));
+    }
+    return Ok(found);
 }
 
 /// How the items are marked: the category's rule, and the items with their own.

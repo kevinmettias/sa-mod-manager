@@ -6,14 +6,19 @@
 //! streams and picks the tiles by the name each dictionary carries. No key is
 //! needed. The format and its measurements are in `docs/formats/gta-v-save.md`.
 
+mod map_icons;
 mod pixels;
 mod resource;
 
+use std::ops::ControlFlow;
+
+pub use self::map_icons::{MapIcon, read_map_icons};
 use self::pixels::{RGBA_BYTES, decode_blocks};
 use self::resource::{BLOCK_BYTES, TextureData, read_texture, starts_deflate_stream};
 use crate::CodecError;
 
-/// The archive that holds the radar tiles, from the game's folder.
+/// The archive that holds the radar tiles and the marks on them, from the game's
+/// folder.
 pub const MAP_ARCHIVE: &str = "x64b.rpf";
 
 /// Tiles from west to east and from north to south.
@@ -50,6 +55,30 @@ impl Archive<'_>
         return (self.read)(offset, length.min(left)).ok_or_else(|| {
             return CodecError::usage(format!("could not read `{MAP_ARCHIVE}` at {offset:#x}"));
         });
+    }
+
+    /// Show `visit` where each resource starts, until it has what it looks for.
+    fn visit_resources(
+        &mut self,
+        visit: &mut dyn FnMut(&mut Self, u64) -> Result<ControlFlow<()>, CodecError>,
+    ) -> Result<(), CodecError>
+    {
+        let mut offset = 0u64;
+        while offset < self.size
+        {
+            let chunk = self.read_up_to(offset, SCAN_BYTES)?;
+            let mut block_at = offset;
+            for block in chunk.chunks(BLOCK_BYTES)
+            {
+                if starts_deflate_stream(block) && visit(self, block_at)?.is_break()
+                {
+                    return Ok(());
+                }
+                block_at = block_at.saturating_add(BLOCK_BYTES as u64);
+            }
+            offset = offset.saturating_add(SCAN_BYTES as u64);
+        }
+        return Ok(());
     }
 }
 
@@ -113,21 +142,11 @@ fn find_layers(archive: &mut Archive<'_>) -> Result<(Layer, Layer), CodecError>
 {
     let mut base = Layer::default();
     let mut detail = Layer::default();
-    let mut offset = 0u64;
-    while offset < archive.size && !(base.is_complete() && detail.is_complete())
-    {
-        let chunk = archive.read_up_to(offset, SCAN_BYTES)?;
-        let mut block_at = offset;
-        for block in chunk.chunks(BLOCK_BYTES)
-        {
-            if starts_deflate_stream(block)
-            {
-                read_tile(archive, block_at, &mut base, &mut detail)?;
-            }
-            block_at = block_at.saturating_add(BLOCK_BYTES as u64);
-        }
-        offset = offset.saturating_add(SCAN_BYTES as u64);
-    }
+    archive.visit_resources(&mut |archive, block_at| {
+        read_tile(archive, block_at, &mut base, &mut detail)?;
+        let is_done = base.is_complete() && detail.is_complete();
+        return Ok(if is_done { ControlFlow::Break(()) } else { ControlFlow::Continue(()) });
+    })?;
     return Ok((base, detail));
 }
 

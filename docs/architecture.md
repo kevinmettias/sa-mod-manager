@@ -22,6 +22,7 @@ enforces that: a lower layer cannot name a higher one.
 | `sa-mod-manager-packages` | `crates/sa-mod-manager-packages` | Finding, loading, checking and combining packages, recognising installs, and the readers of what packages declare: save layouts, progress, maps, viewers, codecs |
 | `sa-mod-manager-plugin-host` | `crates/sa-mod-manager-plugin-host` | Running a package's WebAssembly module in a sandbox |
 | `sa-mod-manager-plugin-contract` | `crates/sa-mod-manager-plugin-contract` | What the program and a module say to each other, and the contract versions. The kit for writing modules uses the same crate |
+| `sa-mod-manager-steam` | `crates/sa-mod-manager-steam` | What Steam keeps on this computer about a game, read and never written; the record of how it changed; how to read the answers of Steam's public servers, which the engine asks |
 | `sa-mod-manager-foundation` | `crates/sa-mod-manager-foundation` | Errors, contained paths, file names, dates and atomic writes |
 
 Crates for one format or one game (`sa-mod-manager-gta-sa-save`,

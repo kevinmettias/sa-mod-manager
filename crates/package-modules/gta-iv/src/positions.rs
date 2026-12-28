@@ -29,15 +29,12 @@ const BASE_READERS: &[(&str, Reader)] = &[
     ("friend-activity", activities::friend_activities),
     ("random-character", characters::random_characters),
     ("random-character-met", characters::random_characters_met),
-    ("random-character-meeting", characters::random_character_meetings),
-    ("random-character-met-meeting", characters::random_character_met_meetings),
     ("drug-delivery", odd_jobs::drug_deliveries),
     ("car-theft", odd_jobs::car_thefts),
     ("stunt-jump", script_positions::stunt_jumps),
     ("pigeon", script_positions::pigeons),
     ("most-wanted", script_positions::most_wanted),
     ("taxi-job", cab_jobs::cab_jobs),
-    ("taxi-customer", cab_jobs::cab_customers),
 ];
 
 const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
@@ -47,7 +44,6 @@ const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
     ("tlad-minigame", activities::lost_and_damned_minigames),
     ("tlad-friend-activity", activities::lost_and_damned_friend_activities),
     ("tlad-random-character", characters::lost_and_damned_characters),
-    ("tlad-random-character-meeting", characters::lost_and_damned_meetings),
     ("tlad-seagull", script_positions::seagulls),
     ("tlad-gang-war", odd_jobs::gang_wars),
     ("tlad-bike-race", odd_jobs::bike_races),
@@ -61,7 +57,6 @@ const GAY_TONY_READERS: &[(&str, Reader)] = &[
     ("tbogt-minigame", activities::gay_tony_minigames),
     ("tbogt-friend-activity", activities::gay_tony_friend_activities),
     ("tbogt-random-character", characters::gay_tony_characters),
-    ("tbogt-random-character-meeting", characters::gay_tony_meetings),
     ("tbogt-seagull", script_positions::seagulls),
     ("tbogt-drug-war", odd_jobs::drug_wars),
     ("tbogt-triathlon", activities::triathlons),
@@ -132,6 +127,11 @@ fn answer(places: ItemPlaces) -> Value
     return match places
     {
         ItemPlaces::Listed(positions) => json!({ "positions": positions }),
+        ItemPlaces::Spans(spans) =>
+        {
+            let (positions, ends): (Vec<[f64; 2]>, Vec<[f64; 2]>) = spans.into_iter().map(|span| return (span.start, span.end)).unzip();
+            json!({ "positions": positions, "ends": ends })
+        }
         ItemPlaces::Named(items) =>
         {
             let (ids, positions): (Vec<String>, Vec<[f64; 2]>) = items.into_iter().unzip();

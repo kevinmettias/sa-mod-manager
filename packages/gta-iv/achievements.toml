@@ -1,0 +1,204 @@
+# What the achievements of the store ask for (app 12210), so that a locked one can say how
+# far the save is with it. The three stories share one list of 55, and each is told by the
+# saves of its own story.
+#
+# Which mission gives which achievement: the store's own texts name it for the most of
+# them. https://gta.wiki/w/Diamonds_Forever for "Not So Fast";
+# https://www.gamepressure.com/grandtheftauto4thelostanddamned/achievements/zd19a2 for
+# "Clean and Serene" and "This Shit's Cursed".
+
+# The story.
+
+[[achievement]]
+id = "THETOUR"
+items = ["story_missions/mission-1"]
+
+[[achievement]]
+id = "KEYMISSION0"
+items = ["story_missions/mission-7"]
+
+[[achievement]]
+id = "KEYMISSION1"
+items = ["story_missions/mission-11"]
+
+[[achievement]]
+id = "KEYMISSION2"
+items = ["story_missions/mission-64"]
+
+[[achievement]]
+id = "KEYMISSION3"
+items = ["story_missions/mission-70"]
+
+[[achievement]]
+id = "KEYMISSION4"
+items = ["story_missions/mission-14"]
+
+# Three Leaf Clover opens Alderney, the last of the islands.
+[[achievement]]
+id = "OPENEDALDERNEY"
+items = ["story_missions/mission-60"]
+
+[[achievement]]
+id = "STORYDONE"
+items = ["story_missions/mission-50094"]
+
+[[achievement]]
+id = "GAMECOMPLETION100"
+fields = [{ of = "stats.game_progress", sum = 100 }]
+what = "percent of the game"
+
+# Jobs, collections and games.
+
+[[achievement]]
+id = "USJDONE"
+items = ["unique_stunt_jumps/*"]
+
+[[achievement]]
+id = "HIDDENPACKAGES"
+items = ["pigeons/*"]
+
+[[achievement]]
+id = "IMPORTDONE"
+items = ["exotic_exports/*"]
+what = "cars exported"
+
+[[achievement]]
+id = "DRUGDONE"
+items = ["drug_deliveries/*"]
+
+[[achievement]]
+id = "WANTEDDONE"
+items = ["most_wanted/*"]
+what = "most wanted criminals"
+
+[[achievement]]
+id = "ASSASSIN"
+items = ["assassinations/*"]
+what = "assassinations"
+
+[[achievement]]
+id = "VIGILDONE"
+items = ["vigilante/*"]
+
+[[achievement]]
+id = "SMSTHEFTDONE"
+items = ["car_thefts/*"]
+
+[[achievement]]
+id = "STREETRACE"
+fields = [{ of = "stats.race_wins.*", sum = 20 }]
+what = "races won"
+
+[[achievement]]
+id = "METRANDOM"
+items = ["random_characters_met/*"]
+what = "random characters met"
+
+[[achievement]]
+id = "POOLWIN"
+items = ["minigames/pool"]
+
+[[achievement]]
+id = "QUBBEAT"
+items = ["minigames/qub3d"]
+
+# Friends.
+
+[[achievement]]
+id = "SAGUNCAR"
+items = ["friend_abilities/ability-jacob"]
+
+[[achievement]]
+id = "SAHELI"
+items = ["friend_abilities/ability-brucie"]
+
+[[achievement]]
+id = "SABOMBCAR"
+items = ["friend_abilities/ability-packie"]
+
+# Roman offers his taxis once he likes Niko this much.
+[[achievement]]
+id = "SATAXI"
+items = ["friendships/friendship-roman"]
+
+[[achievement]]
+id = "FRIENDSLIKEYOU"
+fields = [{ of = ["friends.roman.liking", "friends.jacob.liking", "friends.brucie.liking", "friends.dwayne.liking", "friends.packie.liking"], each = 91 }]
+what = "friends above 90%"
+also = "every friend there can be has to be met first"
+
+# The money of now: what was spent since does not count, though the achievement stays.
+[[achievement]]
+id = "HALFMILLION"
+fields = [{ of = "player.money", sum = 500000 }]
+what = "dollars in hand"
+
+# The Lost and Damned.
+
+[[achievement]]
+id = "E1INTRO"
+items = ["tlad_story_missions/tlad-mission-97"]
+
+[[achievement]]
+id = "E1BECOMELEADER"
+items = ["tlad_story_missions/tlad-mission-102"]
+
+[[achievement]]
+id = "E1FINISHSTORY"
+items = ["tlad_story_missions/tlad-mission-112"]
+
+# The Ballad of Gay Tony.
+
+[[achievement]]
+id = "E2TRINITY"
+items = ["tbogt_story_missions/tbogt-mission-129"]
+
+[[achievement]]
+id = "E2STORY"
+items = ["tbogt_story_missions/tbogt-mission-132"]
+
+[[achievement]]
+id = "E2BASEJUMP"
+items = ["tbogt_base_jumps/*"]
+
+[[achievement]]
+id = "E2DRUGS"
+items = ["tbogt_drug_wars/*"]
+
+[[achievement]]
+id = "E2FAIRFLAIR"
+fields = [{ of = "stats.tbogt.best_score.*", each = 80 }]
+what = "missions at 80% or above"
+
+[[achievement]]
+id = "E2ALLFLAIR"
+items = ["tbogt_full_scores/*"]
+what = "missions at 100%"
+
+[[untied]]
+ids = [
+    "TURKEY", "SCOREDARTGAME", "BIKEWHEELIE", "CARROLLS", "CHAINREACTION", "MELEECOUNTER", "WANTEDLEVEL6STARSURVIVAL",
+    "LOSERATING", "E1KNOCKOFF", "E2GOLF", "E2FREEFALL",
+]
+why = "it is one feat, of which no place in the save is known"
+
+[[untied]]
+ids = ["DATING", "TAXIPASSANGER", "ALLHELITOURTAKEN"]
+why = "the checklist has no item for it, and where the save keeps it is not known"
+
+[[untied]]
+ids = ["UNDERALLBRIDGES"]
+why = "the save counts the bridges flown under, but not which ones they were"
+
+[[achievement]]
+id = "E1BUDDYSTAT"
+items = ["tlad_toughness/*"]
+what = "brothers at full toughness"
+
+[[untied]]
+ids = ["STREETLIGHTSDOWN"]
+why = "it is a race against the clock: the checklist has the missions, but not whether the thirty hours are over"
+
+[[untied]]
+ids = ["E2FIGHTC", "E2DANCE"]
+why = "the save says that the game was played, but not that the championship was won or both dances were perfect"

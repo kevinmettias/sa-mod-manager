@@ -100,6 +100,32 @@ No compressed archive was seen. Compressed entries are undocumented here.
 - The world-to-map transform is not in `pause_map.lua`, which only sets UI
   properties. *Observed (script read).* The engine holds it:
 
+## The marks of the map
+
+The marks are pictures on the sheets of the game's menus. *Observed on 2026-12-27.*
+
+- `bitmap_sheets.xtbl` says where each picture is. A `<BitmapSheets>` has the
+  `<Name>` of its sheet and a list of `<Properties>`, each with `<Name>`,
+  `<StartX>`, `<StartY>`, `<ImageWidth>` and `<ImageHeight>` in pixels.
+- `interface-backend.peg_pc` and `interface-backend.g_peg_pc` hold the sheets. The
+  header is that of the pause-map texture with a count above 1:
+
+  | Offset | Type | Meaning |
+  |---|---|---|
+  | `0x10` | `u16` | number of textures |
+  | `0x18` | `0x30` bytes each | the records: `u32` offset of the pixels, `u16` width, `u16` height, `u16` pixel format |
+  | after the records | NUL-terminated | the source names, in the order of the records |
+
+- Pixel formats: 400 DXT1, 401 DXT3, 402 DXT5, 407 four plain bytes, blue first.
+  *Observed: with them the pictures are clean.*
+- 145 pictures begin with `map_`, from 8 to 46 pixels a side. `map_start_*` is where
+  something begins: a mission with the sign of its gang, an activity with its own.
+  `map_store_*` is a shop, `map_other_*` another place and `map_blip` the player. A
+  name with `_glow` is only the light around a mark. The larger `ui_hud_act_ico_*`
+  show the activities without the frame of the mark, 52 to 100 pixels wide.
+- The gang of a mission is the `<Team>` of its entry in `sr2_city_missions.xtbl`.
+- The map marks no CDs, stunt jumps, secret areas or barnstorming spots.
+
 ## The world-to-map transform
 
 *Verified: read from the executable, then checked against the texture.*

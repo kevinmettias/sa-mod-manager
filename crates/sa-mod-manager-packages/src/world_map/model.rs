@@ -3,7 +3,7 @@
 use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::platform_packages;
 use crate::progress::{
-    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, SaveToCheck, load_checklist, parse_progress_with_codecs,
+    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, SaveToCheck, item_key, load_checklist, parse_progress_with_codecs,
     unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
@@ -13,6 +13,7 @@ use super::at_once::{answer_of, each_of};
 use super::boundary::AreaGround;
 use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, ExploredSpec, explored_in};
+use super::icons::{Icons, missing_icons, read_icons};
 use super::tally::{Tally, leaves_some_open, tallies};
 use super::territories::{Territories, territories_in};
 use super::own_files::OtherInstalls;
@@ -25,7 +26,7 @@ use super::schema::{
 };
 use super::route::distance;
 use super::transform::MapTransform;
-use super::{MapImage, MarkerPosition, NamedArea};
+use super::{MapImage, MarkerPosition, NamedArea, NumberedPlaces, PlaceNumbers};
 use std::sync::Arc;
 
 /// The marker's state from the progress engine.
@@ -72,6 +73,9 @@ pub struct MapMarker
     /// Who gives it to the player.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub person: Option<String>,
+    /// The game's own mark for it, by its name in the model's icons.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     /// Who of the characters can do it, when not all of them can.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub characters: Vec<String>,
@@ -81,6 +85,9 @@ pub struct MapMarker
     /// Where it ends, such as the landing of a jump.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<[f64; 2]>,
+    /// All places it can have, when the save says at which one it is.
+    #[serde(skip)]
+    pub numbered: Option<Arc<NumberedPlaces>>,
     /// The checklist of this save leaves the item out: only some installs have
     /// it, and the save has no record of it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -120,6 +127,19 @@ impl MapMarker
         self.person = story.and_then(|story| return story.giver_of(&self.category, &self.item_id)).map(str::to_string);
         let who_can = story.map(|story| return story.who_can(&self.category, &self.item_id)).unwrap_or_default();
         self.characters = who_can.into_iter().map(str::to_string).collect();
+    }
+
+    /// Go to the place that a save has for it, when it is not always at the same one.
+    pub fn go_to_its_place(&mut self, numbers: PlaceNumbers<'_>)
+    {
+        let Some(numbered) = &self.numbered else
+        {
+            return;
+        };
+        let (place, end) = numbered.chosen(&item_key(&self.category, &self.item_id), numbers).unzip();
+        self.world = place.as_ref().map(|place| return place.world);
+        (self.area, self.region) = place.map(|place| return (place.area, place.region)).unwrap_or_default();
+        self.end = end.flatten();
     }
 
     /// Whether it is left to do, as far as the save tells.
@@ -230,10 +250,37 @@ pub struct WorldMapModel
     pub explored: Option<Explored>,
     pub image: Option<MapImage>,
     pub image_source_identity: Option<String>,
+    /// The game's own marks, by the names of their textures. A marker that has
+    /// none is drawn with the symbol of its category.
+    pub icons: Arc<Icons>,
 }
 
 impl WorldMapModel
 {
+    /// The picture of the game's own mark for an item.
+    pub fn icon_of(&self, marker: &MapMarker) -> Option<&MapImage>
+    {
+        return self.icons.get(marker.icon.as_ref()?);
+    }
+
+    /// The game's own mark for a checklist category.
+    pub fn icon_of_category(&self, category: &str) -> Option<&MapImage>
+    {
+        return self.icons.get(self.layout.icons.as_ref()?.categories.get(category)?);
+    }
+
+    /// The game's own mark for someone who gives the player something.
+    pub fn icon_of_person(&self, name: &str) -> Option<&MapImage>
+    {
+        return self.icons.get(self.layout.icons.as_ref()?.people.get(name)?);
+    }
+
+    /// The game's own mark for the player.
+    pub fn icon_of_player(&self) -> Option<&MapImage>
+    {
+        return self.icons.get(self.layout.icons.as_ref()?.player.as_ref()?);
+    }
+
     /// Read from a save what lies over the map: what is closed, who holds which
     /// part of the city, and where the player has been. The markers stay.
     pub fn read_overlays(&mut self, progress: &ProgressLayout, report: &ProgressReport, annotated: &AnnotatedLayout)
@@ -454,15 +501,30 @@ pub fn load_world_map_model(
         layout: &world_map,
         progress: &progress,
         report: &report,
+        annotated: &annotated,
         codecs: &codecs_of_package(&used.id)?,
         install_root,
     };
-    let (ground, roads, picture) = std::thread::scope(|scope| {
+    let (ground, roads, picture, icons) = std::thread::scope(|scope| {
         let roads = scope.spawn(|| return read_roads(&context));
         let picture = request.held_picture.is_none().then(|| return scope.spawn(|| return load_picture(&context)));
-        return (read_ground(&context), answer_of(roads), picture.map(answer_of));
+        let icons = scope.spawn(|| return load_icons(&context));
+        return (read_ground(&context), answer_of(roads), picture.map(answer_of), answer_of(icons));
     });
-    let Ground { markers, mut landmarks, mut notes } = ground;
+    let Ground { mut markers, mut landmarks, mut notes } = ground;
+    let icons = icons.unwrap_or_else(|reason| {
+        notes.push(format!("No icons of the game: {}", own_words(&reason)));
+        return Icons::new();
+    });
+    if let Some(spec) = world_map.icons.as_ref().filter(|_| return !icons.is_empty())
+    {
+        notes.extend(missing_icons(spec, &icons));
+        for marker in &mut markers
+        {
+            let icon = spec.icon_of(&icons, &marker.category, &marker.item_id, marker.person.as_deref());
+            marker.icon = icon.map(str::to_string);
+        }
+    }
     landmarks.roads = roads.unwrap_or_else(|reason| {
         notes.push(format!("No ways over the roads: {}", own_words(&reason)));
         return None;
@@ -498,6 +560,7 @@ pub fn load_world_map_model(
         explored: None,
         image,
         image_source_identity,
+        icons: Arc::new(icons),
     };
     model.read_overlays(&progress, &report, &annotated);
     model.begin_near_the_players();
@@ -557,8 +620,16 @@ struct MarkerContext<'a>
     layout: &'a WorldMapLayout,
     progress: &'a ProgressLayout,
     report: &'a ProgressReport,
+    annotated: &'a AnnotatedLayout,
     codecs: &'a CodecSet,
     install_root: &'a Path,
+}
+
+/// The game's own marks that the package uses; none when it names none.
+fn load_icons(context: &MarkerContext<'_>) -> Result<Icons, AppError>
+{
+    let spec = context.layout.icons.as_ref();
+    return spec.map_or_else(|| return Ok(Icons::new()), |spec| return read_icons(spec, context.codecs, context.install_root));
 }
 
 /// The map picture and the identity of the files it comes from.
@@ -612,9 +683,17 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         };
         let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
         let names: Vec<&str> = definition.items.iter().map(|item| return item.name.as_str()).collect();
+        let mut numbered = Vec::new();
         let places = match positions
         {
-            Ok(positions) => place_items(&ids, &names, &positions, layer.is_shared),
+            Ok(positions) =>
+            {
+                if let Some(chosen_by) = &layer.chosen_by
+                {
+                    numbered = NumberedPlaces::of_items(chosen_by, &ids, &positions, layer.is_shared);
+                }
+                place_items(&ids, &names, &positions, layer.is_shared)
+            }
             Err(reason) => ItemPlaces::unknown(own_words(&reason)),
         };
         if let Some(reason) = places.gap
@@ -635,6 +714,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 region: None,
                 standing: None,
                 person: None,
+                icon: None,
                 characters: Vec::new(),
                 others: place
                     .iter()
@@ -642,6 +722,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                     .map(|world| return StartPlace { world: *world, area: None, region: None })
                     .collect(),
                 end: place.and_then(|place| return place.end),
+                numbered: numbered.get(index).cloned().flatten().map(Arc::new),
                 is_left_out: false,
                 is_perhaps_missing: false,
                 is_needed: None,
@@ -727,6 +808,17 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
         {
             (other.area, other.region) = around(other.world);
         }
+        for start in marker.numbered.as_mut().and_then(Arc::get_mut).into_iter().flat_map(NumberedPlaces::starts_mut)
+        {
+            (start.area, start.region) = around(start.world);
+        }
+        marker.go_to_its_place(PlaceNumbers { steps: &context.report.steps, annotated: context.annotated });
+    }
+    let lost = markers.iter().filter(|marker| return marker.numbered.is_some() && marker.world.is_none());
+    let lost: Vec<&str> = lost.map(|marker| return marker.item_name.as_str()).collect();
+    if !lost.is_empty()
+    {
+        notes.push(format!("The save does not say at which of their places these are: {}", first_names(&lost)));
     }
     let mut doors = BTreeMap::new();
     for door in context.layout.players.iter().filter_map(|player| return player.inside.as_ref())
@@ -946,6 +1038,7 @@ pub struct ChecklistPlacesRequest<'a>
     pub package_id: &'a str,
     pub progress: &'a ProgressLayout,
     pub report: &'a ProgressReport,
+    pub annotated: &'a AnnotatedLayout,
     pub game_root: &'a Path,
     /// For a map without places: see [`load_map_layout`].
     pub other_installs: OtherInstalls<'a>,
@@ -962,19 +1055,21 @@ impl ChecklistPlaces
             layout: &layout,
             progress: request.progress,
             report: request.report,
+            annotated: request.annotated,
             codecs: &codecs_of_package(request.package_id)?,
             install_root: request.install_root,
         });
         return Ok(Self { markers: ground.markers, landmarks: Arc::new(ground.landmarks), players: layout.players });
     }
 
-    /// The place of every item that has one, by category and item.
+    /// The items that can have a place, by category and item. One that is not
+    /// always at the same place stands where the save has it that was read first.
     pub fn by_item(&self) -> BTreeMap<(&str, &str), &MapMarker>
     {
         return self
             .markers
             .iter()
-            .filter(|marker| return marker.world.is_some())
+            .filter(|marker| return marker.world.is_some() || marker.numbered.is_some())
             .map(|marker| return ((marker.category.as_str(), marker.item_id.as_str()), marker))
             .collect();
     }

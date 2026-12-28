@@ -9,18 +9,29 @@ use super::script_places::Point;
 pub enum ItemPlaces
 {
     Listed(Vec<Point>),
+    /// Listed the same way, each with where it ends.
+    Spans(Vec<Span>),
     /// An id that comes again has further places for the same item.
     Named(Vec<(String, Point)>),
     Chosen(Vec<Choice>),
 }
 
+/// Where an item begins and where it ends, such as a jump.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Span
+{
+    pub start: Point,
+    pub end: Point,
+}
+
 /// One of several places for an item. The save has the number of the one that
-/// counts, such as which meeting is next.
+/// counts, such as which meeting is next. The one without a number stands for the
+/// item while the save has none.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice
 {
     pub id: String,
-    pub number: i32,
+    pub number: Option<i32>,
     pub place: Point,
     /// Where it ends.
     pub end: Option<Point>,

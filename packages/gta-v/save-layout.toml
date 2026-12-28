@@ -23,6 +23,22 @@ match = { name_glob = "SGTA5????" }
 route = true
 decode = "gta-v.save"
 encode = "gta-v.save"
+# What the codec writes along: the title with the percentage in it, the game's own
+# list and counters, the best result of a race that is marked, that a finished stunt
+# jump was found, and the ammunition that comes with a weapon. Money, skills,
+# weapons, the other collections, the clock, places and the story stay as they are
+# unless they are asked for.
+written_along = [
+    "header.title",
+    "header.title_checksum",
+    "container.checksum_*",
+    "progress.*",
+    "completion.*",
+    "counters.*",
+    "results.*",
+    "collectibles.stunt_jumps_found*",
+    "*.ammo.*",
+]
 whole_when_same = ["container.checksum_stored", "container.checksum_computed"]
 endian = "big"
 

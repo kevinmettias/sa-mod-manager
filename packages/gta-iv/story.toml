@@ -363,7 +363,7 @@ items = ["tlad_bike_thefts/*"]
 
 [[person]]
 name = "Terry and Clay"
-items = ["tlad_friend_activities/*", "tlad_friend_abilities/*"]
+items = ["tlad_friend_activities/*", "tlad_friend_abilities/*", "tlad_toughness/*"]
 
 [[person]]
 name = "Dave Grossman"
@@ -1285,7 +1285,7 @@ items = ["taxi_jobs/*"]
 after = ["story_missions/mission-6"]
 until = ["story_missions/mission-28"]
 call = "Ring Roman and choose Job"
-place = "Take one of his taxis at the cab depot in Broker, marked on the map"
+place = "Fetch one of his taxis at the cab depot in Broker, then drive to the passenger, whom the map shows once the first job has begun"
 reward = "19 to 63 dollars for each fare"
 note = "Roman says where the passenger waits and where to go. In each playthrough they come in another order. Too slow a drive fails the fare, though no time is shown; it can be tried again. They do not count for 100%."
 
@@ -1624,6 +1624,11 @@ call = "Ring Terry or Clay and choose Activity"
 [[available]]
 items = ["tlad_friend_abilities/*"]
 after = ["tlad_story_missions/tlad-mission-106"]
+
+# The first mission raises it already. How to train it is in skills.toml.
+[[available]]
+items = ["tlad_toughness/*"]
+note = "It does not count for 100%, but the achievement One Percenter asks for both."
 
 [[available]]
 items = ["tlad_bike_races/*"]

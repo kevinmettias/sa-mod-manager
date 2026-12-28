@@ -77,6 +77,13 @@ native or VFS launch from Steam, the command line or the manager window, or
 the no-mods choice, rolls it back before the game starts, newest run first;
 it refuses while the game is running from the folder.
 
+Steam counts the minutes the prompt or the manager's window is open as play,
+because it started them for the game. When a start ends without a managed
+launch (only the window, no mods, or a closed prompt), the prompt runs
+`steam history` for the game and does not wait for it: the manager then notes
+what ran, from Steam's own log of processes and from `shim.log`, and leaves
+the time without a game out of the days and the times at the game.
+
 ## Install
 
 Close Steam completely. Steam keeps `localconfig.vdf` in memory and rewrites it

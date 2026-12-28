@@ -2749,6 +2749,7 @@ dependencies = [
  "sa-mod-manager-plugin-contract",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
+ "sa-mod-manager-steam",
  "sa-mod-manager-volition-codecs",
  "serde",
  "serde_json",
@@ -3038,6 +3039,16 @@ dependencies = [
  "sa-mod-manager-file-system",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-steam"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-foundation",
+ "serde",
+ "serde_json",
+ "sha1",
 ]
 
 [[package]]

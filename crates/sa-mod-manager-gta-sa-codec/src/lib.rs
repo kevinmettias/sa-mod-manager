@@ -1,6 +1,7 @@
 //! GTA San Andreas codecs: the radar map in `models/gta3.img`, the places of the
-//! checklist's items, the names of the districts, the roads and the closed parts
-//! of the map, all read from the install's own files.
+//! checklist's items, the names of the districts, the roads, the closed parts of
+//! the map and the marks the game puts on it, all read from the install's own
+//! files.
 //!
 //! The readers take their file access as a function, so the sandboxed guest and
 //! the tests share them. The format facts are in `docs/formats/`:
@@ -10,10 +11,12 @@ mod archive;
 mod areas;
 mod barriers;
 mod closed_areas;
+mod map_icons;
 mod positions;
 mod radar;
 mod roads;
 mod text_file;
+mod texture_dictionary;
 
 use std::fmt;
 
@@ -21,6 +24,7 @@ pub use archive::MAIN_ARCHIVE;
 pub use areas::{MapArea, area_sources, map_areas, territory_areas, territory_sources};
 pub use barriers::{barrier_file, barrier_positions, is_barrier_codec};
 pub use closed_areas::{closed_area_sources, closed_areas};
+pub use map_icons::{ICON_FILE, MapIcon, map_icons};
 pub use positions::{
     MarkerPositions, VEHICLE_JOB_CODEC, VehicleJobSources, marker_positions, position_sources, vehicle_job_positions,
     vehicle_job_sources,
@@ -28,7 +32,7 @@ pub use positions::{
 pub use radar::RadarMap;
 pub use roads::{road_sources, roads};
 
-/// A decoded, fully opaque RGBA image.
+/// A decoded RGBA picture with straight alpha.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MapImage
 {

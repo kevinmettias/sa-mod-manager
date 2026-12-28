@@ -82,8 +82,8 @@ fn a_missing_or_unsupported_map_texture_is_refused_with_its_reason()
     let refusal = || saints_row_2_map(&install).expect_err("refused").to_string();
     assert!(refusal().contains("`ui_map_world_city.peg_pc` is not in Mods"), "{}", refusal());
     write_saints_row_2_map(&install, 8);
-    write_header(&install, &peg_header(8, 32, 401));
-    assert!(refusal().contains("pixel format 401"), "{}", refusal());
+    write_header(&install, &peg_header(8, 32, 403));
+    assert!(refusal().contains("pixel format 403"), "{}", refusal());
     write_header(&install, &peg_header(8192, 32, 400));
     assert!(refusal().contains("truncated DXT1"), "{}", refusal());
     write_header(&install, &peg_header(u16::MAX, 32, 400));

@@ -70,7 +70,8 @@ pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorSta
         *action = Some(SaveEditorAction::Apply);
     }
     let copy = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Copy, "Save a copy…", Weight::Plain)).inner;
-    let copy = copy.on_hover_text("Write the changed save to another file. The opened one stays as it is").on_disabled_hover_text(why_not(count));
+    let copy = copy.on_hover_text("Look at the changes, then write the changed save to another file. The opened one stays as it is");
+    let copy = copy.on_disabled_hover_text(why_not(count));
     if copy.clicked()
         && let Some(path) = ask_for_output(loaded)
     {
@@ -136,10 +137,10 @@ pub(super) fn save_editor_warnings(ui: &mut egui::Ui, review: &EditReview)
 
 fn save_label(count: usize) -> String
 {
-    return if count == 0 { "Save changes".to_string() } else { format!("Save {}", changes(count)) };
+    return if count == 0 { "Apply to save…".to_string() } else { format!("Apply {} to save…", changes(count)) };
 }
 
-pub(super) fn changes(count: usize) -> String
+pub(in crate::views) fn changes(count: usize) -> String
 {
     return if count == 1 { "1 change".to_string() } else { format!("{count} changes") };
 }
@@ -148,8 +149,10 @@ fn save_meaning(place: &SavePlace) -> String
 {
     return match place
     {
-        SavePlace::File(path) => format!("Write {}. The save as it is now is kept as a backup first.", path.display()),
-        SavePlace::InSet(_) => "Add a new revision to the save set, for the next launch to go on from. The one you have stays.".to_string(),
+        SavePlace::File(path) => format!("Look at what would change in {}, and what could break, before anything is written", path.display()),
+        SavePlace::InSet(_) => {
+            "Look at what would change, and what could break, before anything is written. It becomes a new revision of the save set".to_string()
+        }
     };
 }
 

@@ -133,6 +133,110 @@ position = { codec = "saints-row-2.territory-positions" }
 category = "explored_hoods"
 position = { codec = "saints-row-2.territory-positions" }
 
+# The marks of the game's own map, by the names the table of its picture sheets
+# gives them ("The marks of the map" in docs/formats/saints-row-2-packfiles.md).
+# Without a mark of its own in the game: the CDs, the stunt jumps, the secret areas
+# and the barnstorming spots.
+[icons]
+codec = "saints-row-2.map-icons"
+player = "map_blip"
+
+[icons.categories]
+cribs = "map_other_crib"
+hitman = "map_start_hitman"
+chop_shops = "map_start_chopshop"
+races = "map_start_racing"
+race_golds = "map_start_racing"
+# The switches beside the game's map have these for all missions and all activities.
+missions = "ui_menu_map_filters_missions"
+strongholds = "ui_menu_map_filters_strongholds"
+activities = "ui_menu_map_filters_activities"
+# These are not on the game's map of the city. The spray can is from its map for
+# several players, the star and the lily from its other screens.
+tags = "map_mp_tag_neutral"
+diversion_levels = "ui_hud_diversion_star_gold"
+levels = "ui_menu_respect_ico"
+
+# A mission has the sign of the gang it is about, which `sr2_city_missions.xtbl` tells.
+# That a stronghold has the same sign is inferred.
+[[icons.items]]
+icon = "map_start_mission_3ss"
+items = ["missions/tss*", "strongholds/sh_tss_caverns"]
+
+[[icons.items]]
+icon = "map_start_mission_rn"
+items = ["missions/rn*", "strongholds/sh_rn_*"]
+
+[[icons.items]]
+icon = "map_start_mission_ss"
+items = ["missions/ss*", "strongholds/sh_ss_*"]
+
+[[icons.items]]
+icon = "map_start_mission_bh"
+items = ["missions/bh*", "strongholds/sh_bh_*"]
+
+[[icons.items]]
+icon = "map_start_mission_ul"
+items = ["missions/ep*", "missions/em01", "missions/dlc*", "strongholds/sh_tss_ugmall"]
+
+[[icons.items]]
+icon = "map_start_crowdcontrol"
+items = ["activities/crowd_*"]
+
+[[icons.items]]
+icon = "map_start_demoderby"
+items = ["activities/demoderby_*"]
+
+[[icons.items]]
+icon = "map_start_drugtrafficking"
+items = ["activities/drug_*"]
+
+[[icons.items]]
+icon = "map_start_escort"
+items = ["activities/escort_*"]
+
+[[icons.items]]
+icon = "map_start_fuzz"
+items = ["activities/fuzz_*"]
+
+[[icons.items]]
+icon = "map_start_fightclub"
+items = ["activities/fight_*"]
+
+[[icons.items]]
+icon = "map_start_heliassault"
+items = ["activities/heli_*"]
+
+[[icons.items]]
+icon = "map_start_insfraud"
+items = ["activities/fraud_*"]
+
+[[icons.items]]
+icon = "map_start_mayhem"
+items = ["activities/mayhem_*"]
+
+# Septic Avenger, by its truck.
+[[icons.items]]
+icon = "map_start_cleansweep"
+items = ["activities/sewage_*"]
+
+[[icons.items]]
+icon = "map_start_snatch"
+items = ["activities/snatch_*"]
+
+# Trail Blazing.
+[[icons.items]]
+icon = "map_start_humantorch"
+items = ["activities/torch_*"]
+
+[[icons.items]]
+icon = "map_start_bonusderby"
+items = ["optional_activities/demoderby_sp"]
+
+[[icons.items]]
+icon = "map_start_taxi"
+items = ["diversion_levels/taxi-*"]
+
 # The character that stands for each category on a marker that is large enough.
 [symbols]
 cds = "💿"

@@ -279,7 +279,8 @@ impl Checked<'_>
         );
     }
 
-    /// Mark every category done, and then not done, each in a copy of the save.
+    /// Mark every category done, and then not done, each in a copy of the save. What
+    /// the story does not offer yet is agreed to: here it is about what is written.
     /// The copy must read as asked, with nothing unknown that was known before.
     /// Returns the categories of which nothing can be marked.
     fn assert_marks(&self) -> Vec<String>
@@ -328,7 +329,8 @@ impl Checked<'_>
         let copy = folder.join(self.save.file_name().expect("a file name"));
         let output = copy.display().to_string();
         let game = self.game_root.display().to_string();
-        let arguments = ["saves", "mark", &source, way, category, "--output", &output, "--game", &game];
+        let risks = format!("{category}/*");
+        let arguments = ["saves", "mark", &source, way, category, "--accept-risk", &risks, "--output", &output, "--game", &game];
         if let Err(refusal) = self.scratch.try_command(self.game_root, &arguments)
         {
             assert!(refusal.contains("can be marked"), "{source}: {category} {way}: {refusal}");
@@ -475,7 +477,8 @@ fn saints_row_2_checklists_agree_with_the_games_own_figures()
             assert_eq!(save.count(category, "unknown"), 0, "{category}");
         }
         // What Gentlemen of the Row adds has a place while the mod is deployed.
-        save.assert_map(2048, 623, 7);
+        // Seven diversions of four levels each and an activity belong to no place.
+        save.assert_map(2048, 720, 29);
     });
 }
 

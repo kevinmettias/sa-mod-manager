@@ -186,6 +186,24 @@ impl MapCanvas
     }
 }
 
+/// One texture of any size as a picture of its own, with its alpha. The reader
+/// must not be past its pixels yet.
+pub(crate) fn read_picture<S: FileSource>(reader: &mut ResourceReader<'_, S>, texture: &Texture) -> Result<MapImage, CodecError>
+{
+    let shape = StripShape::of_any(texture)?;
+    let strip_rows = texture.format.strip_rows();
+    let strip_bytes = shape.row_bytes.saturating_mul(strip_rows);
+    let mut packed = vec![0u8; shape.packed_bytes];
+    let mut rgba = vec![0u8; strip_bytes.saturating_mul(shape.strips)];
+    reader.skip_to(texture.data_offset)?;
+    for strip in rgba.chunks_exact_mut(strip_bytes)
+    {
+        reader.read_exact(&mut packed)?;
+        decode_strip(texture.format, &packed, strip, shape.row_bytes);
+    }
+    return Ok(MapImage { width: texture.width, height: texture.height, rgba });
+}
+
 /// Byte counts for reading one texture strip by strip.
 struct StripShape
 {
@@ -197,15 +215,28 @@ struct StripShape
 
 impl StripShape
 {
+    /// Of a texture that is a part of the map.
     fn of(texture: &Texture) -> Result<Self, CodecError>
+    {
+        if texture.width != texture.height
+        {
+            return Err(CodecError::new(format!(
+                "texture `{}` is {}x{}, not a square",
+                texture.name, texture.width, texture.height
+            )));
+        }
+        return Self::of_any(texture);
+    }
+
+    fn of_any(texture: &Texture) -> Result<Self, CodecError>
     {
         let width = to_usize(texture.width)?;
         let height = to_usize(texture.height)?;
         let rows = texture.format.strip_rows();
-        if width == 0 || width != height || !width.is_multiple_of(BLOCK_SIDE)
+        if width == 0 || height == 0 || !width.is_multiple_of(BLOCK_SIDE) || !height.is_multiple_of(rows)
         {
             return Err(CodecError::new(format!(
-                "texture `{}` is {width}x{height}, not a square of whole blocks",
+                "texture `{}` is {width}x{height}, not made of whole blocks",
                 texture.name
             )));
         }

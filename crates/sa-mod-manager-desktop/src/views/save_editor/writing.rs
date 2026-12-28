@@ -1,15 +1,13 @@
 //! Writing the staged edits, and what the editor shows after it.
 
-use super::super::super::window::{ManagerWindow, SaveEditorLoaded, SavePlace};
-use super::edit_save;
+use super::super::super::window::{ManagerWindow, SavePlace};
 use super::save_bar::changes;
-use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
-use crate::workspace::save_editing::running_session::refuse_running_save;
+use crate::workspace::save_editing::edit::LayoutEditReport;
 use crate::workspace::save_editing::taking_back::last_edit;
 use crate::prelude::AppError;
-use crate::workspace::SetSave;
-use crate::workspace::save_write::OpenedSave;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 
 /// Edits that are on disk now.
 struct Written
@@ -24,38 +22,28 @@ struct Written
 
 impl ManagerWindow
 {
-    /// Write the staged edits: into the opened save, or into the new file
-    /// `output`. The save that waited for that is opened next.
+    /// The staged edits are on disk, in the opened save or in a copy of it: go on
+    /// with the save they are in. The save that waited for that is opened next.
+    pub(crate) fn save_editor_written(&mut self, is_copy: bool, source: &Path, report: LayoutEditReport, place: SavePlace)
+    {
+        let LayoutEditReport { changes: changed, output, backup, checksum_ok, mut notes, .. } = report;
+        let mut count = changed.len();
+        if let Some(loaded) = &self.save_editor.loaded
+        {
+            count = loaded.count(changed.iter().map(|change| return change.address.as_str()));
+            // What the reader said of the save before the edit is no news of the edit.
+            let known = loaded.save.as_ref().map(|save| return save.notes.as_slice()).unwrap_or_default();
+            notes.retain(|note| return !known.contains(note));
+        }
+        let summary = summary(count, &output, backup.as_deref(), checksum_ok);
+        self.save_editor_go_on(Written { summary, notes, place, is_copy }, source);
+    }
+
+    /// Review the staged edits, agree to everything and write them.
+    #[cfg(test)]
     pub(super) fn save_editor_apply(&mut self, output: Option<&PathBuf>)
     {
-        let Some(loaded) = self.save_editor.loaded.as_ref() else {
-            self.save_editor.error = Some("no save is loaded".to_string());
-            return;
-        };
-        if self.save_editor.edits.is_empty()
-        {
-            self.save_editor.error = Some("no edits are staged".to_string());
-            return;
-        }
-        let edits: Vec<(String, String)> =
-            self.save_editor.edits.iter().map(|(address, value)| return (address.to_string(), value.to_string())).collect();
-        let (opened, source) = (loaded.place.clone(), loaded.path.clone());
-        match written(loaded, &edits, output)
-        {
-            Ok(written) =>
-            {
-                if !written.is_copy
-                {
-                    self.go_on_with_save(&opened, written.place.clone());
-                }
-                self.save_editor_go_on(written, &source);
-            }
-            Err(err) =>
-            {
-                self.save_editor.error = Some(err.to_string());
-                self.save_editor.message = None;
-            }
-        }
+        self.apply_everything(super::super::super::window::ReviewFrom::Editor, output.cloned());
     }
 
     /// Make the open save what it was before its last edit, which is the one the
@@ -164,55 +152,6 @@ impl ManagerWindow
     }
 }
 
-fn written(
-    loaded: &SaveEditorLoaded,
-    edits: &[(String, String)],
-    output: Option<&PathBuf>,
-) -> Result<Written, AppError>
-{
-    let source = loaded.path.as_path();
-    let in_set = match &loaded.place
-    {
-        SavePlace::File(_) => None,
-        SavePlace::InSet(save) => Some(save),
-    };
-    // A save set refuses by itself while it is played.
-    if in_set.is_none() || output.is_some()
-    {
-        refuse_running_save(&loaded.game_root, output.map_or(source, PathBuf::as_path))?;
-    }
-    if let Some(package) = &loaded.package
-    {
-        let report = edit_layout_save(&LayoutPatchRequest {
-            opened: OpenedSave { path: source, bytes: &package.original, in_set },
-            route: &package.route,
-            edits,
-            marks: &[],
-            options: LayoutPatchOptions { output: output.cloned(), backup_dir: None },
-        })?;
-        return Ok(Written {
-            summary: summary(loaded.count(report.changes.iter().map(|change| return change.address.as_str())), &report.output, report.backup.as_deref(), report.checksum_ok),
-            notes: report.notes,
-            place: written_place(report.in_set, &report.output),
-            is_copy: output.is_some(),
-        });
-    }
-    let Some(save) = &loaded.save else
-    {
-        return Err(AppError::Usage("no save is loaded".to_string()));
-    };
-    let opened = OpenedSave { in_set, ..save.opened(source) };
-    let mut report = edit_save(&save.codec, opened, output.map(PathBuf::as_path), None, edits)?;
-    // What the reader said of the save before the edit is no news of the edit.
-    report.notes.retain(|note| return !save.notes.contains(note));
-    return Ok(Written {
-        summary: summary(loaded.count(report.changes.iter().map(|change| return change.address.as_str())), &report.output, report.backup.as_deref(), report.checksum_ok),
-        notes: report.notes,
-        place: written_place(report.in_set, &report.output),
-        is_copy: output.is_some(),
-    });
-}
-
 fn summary(count: usize, output: &str, backup: Option<&str>, checksum_ok: bool) -> String
 {
     return format!(
@@ -221,12 +160,6 @@ fn summary(count: usize, output: &str, backup: Option<&str>, checksum_ok: bool) 
         backup.unwrap_or("(none)"),
         if checksum_ok { "ok" } else { "mismatch" }
     );
-}
-
-/// Where an edit went: the set the save is in, or the file.
-fn written_place(in_set: Option<SetSave>, output: &str) -> SavePlace
-{
-    return in_set.map_or_else(|| return SavePlace::File(PathBuf::from(output)), SavePlace::InSet);
 }
 
 #[cfg(test)]
@@ -278,7 +211,7 @@ mod tests
         std::fs::copy(&first, &second).expect("copy the sample");
         ui.save_editor_stage_address("player_info.money", "7");
         ui.save_editor_handle_action(Some(SaveEditorAction::Open(second.clone())));
-        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        ui.save_editor_apply(None);
         assert_eq!(place(&ui), Some(SavePlace::File(second)), "{:?}", ui.save_editor.error);
         assert!(ui.save_editor.message.clone().unwrap_or_default().contains("wrote 1 change to"));
 
@@ -287,7 +220,7 @@ mod tests
         assert_eq!(money(&ui).as_deref(), Some("7"), "the first save has the edit");
         ui.save_editor_stage_address("player_info.money", "8");
         ui.save_editor_handle_action(Some(SaveEditorAction::Open(root.join("gone.b"))));
-        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        ui.save_editor_apply(None);
         assert_eq!(place(&ui), Some(SavePlace::File(first)));
         assert_eq!(money(&ui).as_deref(), Some("8"));
         assert!(ui.save_editor.error.clone().unwrap_or_default().contains("gone.b"), "{:?}", ui.save_editor.error);
@@ -303,7 +236,7 @@ mod tests
         let before = std::fs::read(&save).expect("read the save");
         assert!(ui.save_editor.last_edit.is_none(), "the game wrote it");
         ui.save_editor_stage_address("player_info.money", "7");
-        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        ui.save_editor_apply(None);
         assert_eq!(ui.save_editor.last_edit.as_ref().map(|edit| return edit.what()), Some("Money"));
 
         ui.save_editor_stage_address("player_info.money", "8");
@@ -323,7 +256,7 @@ mod tests
         let root = fixture_root("editor-take-back-other");
         let (mut ui, save) = editor_on_sample(&root);
         ui.save_editor_stage_address("player_info.money", "7");
-        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        ui.save_editor_apply(None);
         // The checklist or the command line writes to the save meanwhile.
         let bytes = std::fs::read(&save).expect("read the save");
         let (_, own) = last_edit(&SavePlace::File(save.clone())).expect("read the edit");
@@ -375,7 +308,7 @@ mod tests
         let (mut ui, _) = editor_on_sample(&root);
         // This small save has none of the numbers that belong to it.
         ui.save_editor_stage_address("stats.int.133", "100");
-        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        ui.save_editor_apply(None);
         let told = notes(&ui);
         assert!(told.iter().any(|note| return note.contains("Michelle: only the field itself was changed")), "{told:?}");
         assert_eq!(told.len(), 1, "what was known of the save before is not told again: {told:?}");
@@ -383,7 +316,7 @@ mod tests
 
         ui.save_editor_stage_address("player_info.money", "7");
         assert!(shown_texts(&mut ui).contains("only the field itself was changed"), "still there while more is edited");
-        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        ui.save_editor_apply(None);
         assert_eq!(notes(&ui), Vec::<String>::new());
         assert!(!shown_texts(&mut ui).contains("only the field itself was changed"));
         std::fs::remove_dir_all(&root).expect("remove fixture");
@@ -397,7 +330,7 @@ mod tests
         ui.save_editor_stage_address("player_info.money", "7");
         // The package tells its saves by the end of their name.
         let copy = root.join("backup.sav");
-        ui.save_editor_handle_action(Some(SaveEditorAction::SaveAs(copy.clone())));
+        ui.save_editor_apply(Some(&copy));
         assert!(copy.is_file());
         assert_eq!(place(&ui), Some(SavePlace::File(save.clone())));
         assert!(ui.save_editor.edits.is_empty(), "they are in the copy already");
@@ -411,7 +344,7 @@ mod tests
 
         // One that can be opened is the save to go on with.
         let copy = root.join("GTASAsf3.b");
-        ui.save_editor_handle_action(Some(SaveEditorAction::SaveAs(copy.clone())));
+        ui.save_editor_apply(Some(&copy));
         assert_eq!(place(&ui), Some(SavePlace::File(copy)));
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }

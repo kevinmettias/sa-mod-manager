@@ -1,6 +1,7 @@
 //! The plugin module of the `gta-v` package.
 
 mod archives;
+mod map_icons;
 mod map_tiles;
 mod saves;
 
@@ -10,6 +11,7 @@ use sa_mod_manager_wasm_codec_guest::request::{operation, refuse_operation, text
 use serde_json::Value;
 
 const MAP_CODEC: &str = "gta-v.map-tiles";
+const ICON_CODEC: &str = "gta-v.map-icons";
 
 export_plugin!(answer);
 
@@ -24,7 +26,8 @@ fn answer(request: &Value) -> Value
         "archive_format" => archives::answer(request),
         "diagnose" => games::grand_theft_auto_v(request),
         "map_image" if codec_id == MAP_CODEC => map_tiles::map_image(),
-        "source_identity" if codec_id == MAP_CODEC => map_tiles::source_identity(),
+        "map_icons" if codec_id == ICON_CODEC => map_icons::map_icons(request),
+        "source_identity" if codec_id == MAP_CODEC || codec_id == ICON_CODEC => map_tiles::source_identity(),
         _ => refuse_operation(request),
     };
 }

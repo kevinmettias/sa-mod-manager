@@ -242,6 +242,7 @@ fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
         options: LayoutPatchOptions {
             output: None,
             backup_dir: Some(backup_dir),
+            ..LayoutPatchOptions::default()
         },
     };
     let report = edit_layout_save(&request).expect("patch player.cash");
@@ -299,6 +300,7 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
         options: LayoutPatchOptions {
             output: None,
             backup_dir: None,
+            ..LayoutPatchOptions::default()
         },
     };
     let error = edit_layout_save(&percent_request).expect_err("read-only progress field is refused");
@@ -313,6 +315,7 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
         options: LayoutPatchOptions {
             output: None,
             backup_dir: None,
+            ..LayoutPatchOptions::default()
         },
     };
     let error = edit_layout_save(&too_much_request).expect_err("cash above the edit maximum is refused");
@@ -329,6 +332,7 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
         options: LayoutPatchOptions {
             output: Some(derived.clone()),
             backup_dir: None,
+            ..LayoutPatchOptions::default()
         },
     };
     let derived_report = edit_layout_save(&derived_request).expect("write derived save");
@@ -436,6 +440,7 @@ in_file_name = true
         options: LayoutPatchOptions {
             output: None,
             backup_dir: Some(root.join("backups")),
+            ..LayoutPatchOptions::default()
         },
     };
     let report = edit_layout_save(&request).expect("rename after edit");
@@ -474,7 +479,7 @@ fn sr2_save_layout_moves_the_saves_own_total_with_the_stunts_it_counts()
     let patch = |edits: &[(&str, &str)]| {
         let edits: Vec<(String, String)> =
             edits.iter().map(|(path, value)| return (path.to_string(), value.to_string())).collect();
-        let options = LayoutPatchOptions { output: Some(root.join("edited.bbsave")), backup_dir: None };
+        let options = LayoutPatchOptions { output: Some(root.join("edited.bbsave")), ..LayoutPatchOptions::default() };
         let request = LayoutPatchRequest { opened: OpenedSave::file(&source, &original), route: &route, edits: &edits, marks: &[], options };
         let report = edit_layout_save(&request).expect("patch");
         fs::remove_file(root.join("edited.bbsave")).expect("remove the edited save");

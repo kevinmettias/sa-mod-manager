@@ -7,6 +7,13 @@ module = "domain.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
 
+# The marks the game and its episodes put on their maps: the textures of `blips.wtd`.
+[[codec]]
+id = "gta-iv.map-icons"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["source_identity", "map_icons"]
+
 [[codec]]
 id = "gta-iv.areas"
 module = "domain.wasm"

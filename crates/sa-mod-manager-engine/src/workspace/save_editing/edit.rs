@@ -2,12 +2,12 @@
 //! recomputation, verified backups and file-name updates.
 
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds, Endian};
-use crate::capabilities::progress::{ItemMark, MarkOutcome, check_marks, plan_marks};
+use crate::capabilities::progress::{ChangeFinding, ItemMark, MarkOutcome, check_marks, plan_marks};
 use crate::prelude::{AppError, BTreeMap, Path, PathBuf, Serialize};
 use crate::workspace::SetSave;
-use crate::workspace::save_write::{OpenedSave, WrittenSave, damaged_save_error, edit_reason};
+use crate::workspace::save_write::{OpenedSave, damaged_save_error, edit_reason};
 use crate::capabilities::save_layout::encode_field_value;
-use super::beside::keep_beside;
+use super::change_plan::{ChangePlan, ChangeRequest, Consent};
 use super::display::display_field;
 use super::route::SaveRoute;
 use super::settling::take_along;
@@ -35,17 +35,25 @@ pub struct LayoutEditReport
     pub backup_sha256: Option<String>,
     pub checksum_ok: bool,
     pub changes: Vec<LayoutEditChange>,
+    /// What stood against the change, and was agreed to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<ChangeFinding>,
     pub notes: Vec<String>,
     /// The save as its save set has it now, when it came from one.
     #[serde(skip)]
     pub in_set: Option<SetSave>,
 }
 
-/// Where a layout-driven patch writes and keeps its backup.
+/// Where a change of a save is written, and what was agreed to.
+#[derive(Clone, Debug, Default)]
 pub struct LayoutPatchOptions
 {
+    /// A new file for the edited save, which stays as it is then.
     pub output: Option<PathBuf>,
     pub backup_dir: Option<PathBuf>,
+    /// The folder of the game, which must not run while its save is replaced.
+    pub game: Option<PathBuf>,
+    pub consent: Consent,
 }
 
 /// One layout-driven patch request.
@@ -60,92 +68,53 @@ pub struct LayoutPatchRequest<'a>
     pub options: LayoutPatchOptions,
 }
 
-struct FieldRename
+#[derive(Debug)]
+pub(crate) struct FieldRename
 {
     path: String,
     old: String,
     new: String,
 }
 
-struct AppliedLayout
+/// An edited save that is not written yet.
+#[derive(Debug)]
+pub(crate) struct AppliedLayout
 {
-    bytes: Vec<u8>,
-    changes: Vec<LayoutEditChange>,
-    renames: Vec<FieldRename>,
-    notes: Vec<String>,
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) changes: Vec<LayoutEditChange>,
+    pub(crate) renames: Vec<FieldRename>,
+    pub(crate) notes: Vec<String>,
+    /// The items that changed along with the marked ones, in words. A preview lists
+    /// them one by one.
+    pub(crate) followed: Vec<String>,
     /// What was done, in words, for the history of a save set.
-    reason: String,
+    pub(crate) reason: String,
 }
 
 /// Apply a layout-driven save patch, returning the same report shape as the
 /// GTA SA patch command.
 pub fn edit_layout_save(request: &LayoutPatchRequest<'_>) -> Result<LayoutEditReport, AppError>
 {
-    if request.edits.is_empty() && request.marks.is_empty()
+    let change = request.change();
+    return ChangePlan::of(&change)?.write(&change, &request.options);
+}
+
+impl LayoutPatchRequest<'_>
+{
+    /// The same change as every way of changing a save asks for it.
+    pub fn change(&self) -> ChangeRequest<'_>
     {
-        return Err(AppError::Usage("no edits were given".to_string()));
+        return ChangeRequest { opened: self.opened, route: Some(self.route), codec: None, edits: self.edits, marks: self.marks };
     }
-    let opened = request.opened;
-    let applied = apply_layout_edits(request)?;
-    let base_destination = match &request.options.output
-    {
-        Some(output) => output.clone(),
-        None => opened.path.to_path_buf(),
-    };
-    let destination = renamed_destination(&base_destination, &applied.renames)?;
-    let written = if request.options.output.is_some()
-    {
-        opened.write_derived(&destination, &applied.bytes, &applied.reason)?
-    }
-    else
-    {
-        opened.replace(&destination, &applied.bytes, request.options.backup_dir.as_deref(), &applied.reason)?
-    };
-    if let (None, Some(backup)) = (&written.in_set, &written.backup)
-    {
-        let progress = request.route.progress_of(&request.route.interpret(opened.bytes)?)?;
-        let names = progress.as_ref().map(|progress| return progress.companion_names()).unwrap_or_default();
-        keep_beside(opened.path, Path::new(&backup.place), &names);
-    }
-    verify_written_layout(request.route, &written)?;
-    return Ok(LayoutEditReport {
-        source: opened.place(),
-        source_sha256: opened.sha256(),
-        output_sha256: written.sha256(),
-        output: written.place,
-        backup: written.backup.as_ref().map(|backup| return backup.place.clone()),
-        backup_sha256: written.backup.map(|backup| return backup.sha256),
-        checksum_ok: true,
-        changes: applied.changes,
-        notes: applied.notes,
-        in_set: written.in_set,
-    });
 }
 
 /// Whether the edit can be made; nothing is written.
-pub(crate) fn check_layout_edit(request: &LayoutPatchRequest<'_>) -> Result<(), AppError>
+pub(crate) fn check_layout_edit(route: &SaveRoute, opened: &OpenedSave<'_>, marks: &[ItemMark]) -> Result<(), AppError>
 {
-    apply_layout_edits(request)?;
-    return Ok(());
+    return apply_layout_edits(route, opened, &[], marks).map(drop);
 }
 
-fn verify_written_layout(route: &SaveRoute, written: &WrittenSave) -> Result<(), AppError>
-{
-    let annotated = route.interpret(&written.bytes)?;
-    if let Some(checksum) = &annotated.checksum
-    {
-        if !checksum.verified
-        {
-            return Err(AppError::Tool(format!(
-                "{} did not verify after writing",
-                written.place
-            )));
-        }
-    }
-    return Ok(());
-}
-
-fn renamed_destination(destination: &Path, renames: &[FieldRename]) -> Result<PathBuf, AppError>
+pub(super) fn renamed_destination(destination: &Path, renames: &[FieldRename]) -> Result<PathBuf, AppError>
 {
     if renames.is_empty()
     {
@@ -220,9 +189,15 @@ pub(super) fn write_field(
     return Ok(());
 }
 
-fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout, AppError>
+/// Edit the fields and mark the items in memory; the result reads back and has a
+/// checksum that fits it.
+pub(super) fn apply_layout_edits(
+    route: &SaveRoute,
+    opened: &OpenedSave<'_>,
+    edits: &[(String, String)],
+    marks: &[ItemMark],
+) -> Result<AppliedLayout, AppError>
 {
-    let LayoutPatchRequest { route, opened, edits, marks, .. } = *request;
     let original = opened.bytes;
     let annotated = route.interpret(original)?;
     if annotated.doubt().is_some()
@@ -326,7 +301,6 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
             new,
         });
     }
-    notes.extend(followed_notes(&outcome));
     if marks.iter().any(|mark| return mark.done)
     {
         notes.extend(progress.and_then(|progress| return progress.mark_note));
@@ -336,6 +310,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
         changes,
         renames,
         notes,
+        followed: followed_notes(&outcome),
         reason: match marks
         {
             [] => edit_reason(Some(&route.package.id), edits.iter().map(|(address, _)| return address.as_str())),

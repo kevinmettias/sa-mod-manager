@@ -37,7 +37,7 @@ pub(super) struct RedrawnIcon
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum IconRim
 {
-    /// It has a dark outline of its own.
+    /// It has a dark outline of its own, wide enough to be seen on a small marker.
     Own,
     Dark,
     /// It is black, and would vanish on dark ground.
@@ -46,6 +46,10 @@ pub(super) enum IconRim
 
 /// Up to this value of its strongest channel, a pixel is dark.
 const DARK: u8 = 70;
+
+/// An outline is wide enough when it is more than this part of the icon's longer side.
+/// A thinner one is less than a pixel on a small marker, and nothing is seen of it.
+const THIN_OUTLINE: usize = 24;
 
 /// One pixel: its colour, and whether it is known.
 type Known = ([f32; 3], bool);
@@ -102,18 +106,27 @@ impl EdgedIcon
     /// What the icon needs around it, by its outline and by all of it.
     fn rim(&self) -> IconRim
     {
-        let is_seen = |at: Option<usize>| return at.and_then(|at| return self.pixels.get(at)).is_some_and(|[_, _, _, cover]| return *cover > NOTHING);
+        // A soft edge or a faint shadow is no outline: only what is hardly seen through counts.
+        let is_solid = |[_, _, _, cover]: &[u8; 4]| return *cover > u8::MAX.div_euclid(2);
+        let is_seen = |at: Option<usize>| return at.and_then(|at| return self.pixels.get(at)).is_some_and(is_solid);
+        let is_dark = |[red, green, blue, _]: &[u8; 4]| return *red.max(green).max(blue) <= DARK;
+        // How many pixels further in it must still be dark.
+        let depth = self.size[0].max(self.size[1]).saturating_sub(EDGE.saturating_mul(2)).div_euclid(THIN_OUTLINE);
         let (mut seen, mut bright, mut outline, mut dark_outline) = (0_usize, 0_usize, 0_usize, 0_usize);
-        for (at, [red, green, blue, cover]) in self.pixels.iter().enumerate().filter(|(_, [_, _, _, cover])| return *cover > NOTHING)
+        for (at, pixel) in self.pixels.iter().enumerate().filter(|(_, pixel)| return is_solid(pixel))
         {
-            let is_dark = *red.max(green).max(blue) <= DARK || *cover < u8::MAX.div_euclid(2);
             seen = seen.saturating_add(1);
-            bright = bright.saturating_add(usize::from(!is_dark));
-            let beside = [at.checked_sub(1), at.checked_add(1), at.checked_sub(self.size[0]), at.checked_add(self.size[0])];
-            if beside.into_iter().any(|beside| return !is_seen(beside))
+            bright = bright.saturating_add(usize::from(!is_dark(pixel)));
+            for step in [1, self.size[0]]
             {
-                outline = outline.saturating_add(1);
-                dark_outline = dark_outline.saturating_add(usize::from(is_dark));
+                let inward = step.saturating_mul(depth);
+                let sides = [(at.checked_sub(step), at.checked_add(inward)), (at.checked_add(step), at.checked_sub(inward))];
+                for (_, within) in sides.into_iter().filter(|(beside, _)| return !is_seen(*beside))
+                {
+                    let is_wide = within.and_then(|within| return self.pixels.get(within)).is_some_and(is_dark);
+                    outline = outline.saturating_add(1);
+                    dark_outline = dark_outline.saturating_add(usize::from(is_dark(pixel) && is_wide));
+                }
             }
         }
         return match (bright.saturating_mul(12) < seen, dark_outline.saturating_mul(4) > outline.saturating_mul(3))

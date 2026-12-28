@@ -54,6 +54,9 @@ pub(super) enum GroupSign<'a>
     /// What is left in a district, a part of the story or for a person: each
     /// kind with its name and how many there are, the most first.
     Kinds(Vec<KindLeft<'a>>),
+    /// The game's own icon of the one who gives the items, when what is left can be
+    /// done, and what that is.
+    Person(CategoryLook<'a>, When, Vec<KindLeft<'a>>),
 }
 
 #[derive(Clone, Copy)]
@@ -116,7 +119,7 @@ fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
     let icon_side = tile.height() * 0.55;
     match sign
     {
-        GroupSign::Category(look, when) => paint_category(ui, tile, *look, *when),
+        GroupSign::Category(look, when) | GroupSign::Person(look, when, _) => paint_category(ui, tile, *look, *when),
         GroupSign::Icon(icon) =>
         {
             paint_tile(painter, tile, colors.chosen);
@@ -286,7 +289,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         ui.strong(&group.name);
         ui.label(group.left_in_words());
         ui.weak(format!("{:.2}%", group.percent));
-        if let GroupSign::Kinds(kinds) = sign && !kinds.is_empty()
+        if let GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) = sign && !kinds.is_empty()
         {
             ui.add_space(4.0);
             kinds_in_words(ui, kinds);

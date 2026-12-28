@@ -1,11 +1,12 @@
 //! `saves mark`: checklist items done or not done, written into the save with
 //! everything the game writes along with them.
-use crate::workspace::save_editing::edit::LayoutPatchOptions;
-use crate::workspace::save_editing::marks::{WantedMarks, mark_items, route_of};
+use crate::workspace::save_editing::change_plan::ChangeRequest;
+use crate::workspace::save_editing::marks::{WantedMarks, marks_that_fit, route_of};
 use crate::capabilities::progress::{CategoryMarks, ItemMark, marks_of_category};
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use crate::workspace::save_write::OpenedSave;
-use super::fields::{print_patch_summary, save_to_play_on, summarize_layout_report};
+use super::checked_writing::{WriteChecks, WriteTo, change_save};
+use super::fields::save_to_play_on;
 use super::{GAME_FLAG, default_game_root_path, game_flag_value, usage_error};
 
 pub(super) fn handle_save_mark_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -16,9 +17,14 @@ pub(super) fn handle_save_mark_command(arguments: Vec<String>) -> Result<(), App
     let mut wanted: Vec<(String, bool)> = Vec::new();
     let mut game: Option<PathBuf> = None;
     let mut json = false;
+    let mut checks = WriteChecks::default();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
+        if checks.take(&argument, &mut iter)?
+        {
+            continue;
+        }
         match argument.as_str()
         {
             "--json" => json = true,
@@ -67,10 +73,12 @@ pub(super) fn handle_save_mark_command(arguments: Vec<String>) -> Result<(), App
         None => save_to_play_on(&game)?,
     };
     let opened = OpenedSave { path: &path, bytes: &bytes, in_set: in_set.as_ref() };
-    let marks = named_marks(&opened, &game, &wanted)?;
-    let marks = WantedMarks { required: &marks.0, fitting: &marks.1.marks, left: &marks.1.left };
-    let marked = mark_items(opened, Some(&game), marks, LayoutPatchOptions { output, backup_dir })?;
-    return print_patch_summary(&summarize_layout_report(marked.report), json);
+    let (single, of_categories) = named_marks(&opened, &game, &wanted)?;
+    let marks = WantedMarks { required: &single, fitting: &of_categories.marks, left: &of_categories.left };
+    let route = route_of(&opened, Some(&game))?;
+    let chosen = marks_that_fit(&opened, &route, marks)?;
+    let request = ChangeRequest { opened, route: Some(&route), codec: None, edits: &[], marks: &chosen.marks };
+    return change_save(&request, &checks, WriteTo { output, backup_dir, game: Some(game) })?.with_notes(chosen.refused).print(json);
 }
 
 /// Why nothing of the category can be marked.

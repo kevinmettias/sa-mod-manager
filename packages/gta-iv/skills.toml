@@ -1,4 +1,5 @@
-# How Niko raises his friendships, for the tasks under the checklist.
+# How Niko raises his friendships, and how Terry and Clay get tougher in The Lost and Damned, for the tasks under
+# the checklist.
 #
 # A friendship is the number behind "like" in the statistics, 0 to 100, and begins at 50. At 75 a friend of Niko
 # offers his special help; the friend's own record in the save holds that 75, the same for all five.
@@ -11,7 +12,20 @@
 # Left out on purpose:
 # - respect: it is a number of its own that opens nothing;
 # - the points for a race of Brucie, which only one source has;
-# - the friends of the two episodes: no level of theirs brings anything.
+# - the friends of the two episodes: how much they like you opens nothing.
+#
+# Terry and Clay begin at 20 and are at their best at 100. What each thing brings is in the scripts of the episode,
+# the same in all of them (ability_backup.sco, gangwar1.sco and the missions): 8 points for a mission, 4 for a gang
+# war, 0.96 for 30 seconds side by side, and for lost stars 0.64, doubled with each star after the first. With the
+# points come health (350 and 475, up to 1000), armor, aim and damage. The achievement One Percenter asks for 100 of
+# both. Only the quickest way that is open is shown, so its note names the others.
+#
+# Left out on purpose in the episodes:
+# - Billy, Jim, Brian and Jason: they have a level too, which only their own missions raise, and the story ends it;
+# - the 13 ordinary members: each has a level, best at 7, but whoever dies is replaced by a new one at level 1, so there
+#   is nothing to finish. The note below says it;
+# - The Ballad of Gay Tony: it has nothing with a level that brings something. Its scripts only count: fights won in
+#   the cage, money won, jumps, shifts in the clubs and drug wars, whose weapons are on the checklist.
 
 [[skill]]
 item = "friendships/friendship-roman"
@@ -71,3 +85,39 @@ wanted = [{ level = 75, item = "friend_abilities/ability-packie" }]
 do = "Take him out, with three stops before you drive him home"
 place = "a bar, bowling, darts and pool"
 note = "Ring him from 15:00 to 6:00. He never goes out to eat. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."
+
+[[skill]]
+item = "tlad_toughness/toughness-terry"
+group = "Johnny's brothers"
+good_for = "Terry's health, armor, aim and damage when he fights beside you"
+
+[[skill.way]]
+do = "Ride with both of them close beside you, each on his own bike"
+place = "any road, within 14 m of you and faster than 18 km/h"
+note = "Ring Terry or Clay and choose Backup, and both come. Take them along to other things as well: a mission brings each of them 8 points, a gang war you win 4, and losing five stars 10, or half as much for each star fewer. Who dies on the way gets nothing for it, but loses nothing either. The other members get harder too, one level for each job they survive, up to level 7. A new one who takes the place of a dead one begins at level 1."
+gain = 0.96
+every = 30
+after = ["tlad_story_missions/tlad-mission-106"]
+
+[[skill.way]]
+do = "Finish a mission with him alive"
+place = "the missions where he rides along"
+note = "Each brings him 8 points. If he dies he gets nothing for it, but loses nothing either. Once you can ring for backup, riding beside him is quicker."
+
+[[skill]]
+item = "tlad_toughness/toughness-clay"
+group = "Johnny's brothers"
+good_for = "Clay's health, armor, aim and damage when he fights beside you"
+
+[[skill.way]]
+do = "Ride with both of them close beside you, each on his own bike"
+place = "any road, within 14 m of you and faster than 18 km/h"
+note = "Ring Terry or Clay and choose Backup, and both come. Take them along to other things as well: a mission brings each of them 8 points, a gang war you win 4, and losing five stars 10, or half as much for each star fewer. Who dies on the way gets nothing for it, but loses nothing either. The other members get harder too, one level for each job they survive, up to level 7. A new one who takes the place of a dead one begins at level 1."
+gain = 0.96
+every = 30
+after = ["tlad_story_missions/tlad-mission-106"]
+
+[[skill.way]]
+do = "Finish a mission with him alive"
+place = "the missions where he rides along"
+note = "Each brings him 8 points. If he dies he gets nothing for it, but loses nothing either. Once you can ring for backup, riding beside him is quicker."

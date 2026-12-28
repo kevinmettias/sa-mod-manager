@@ -128,6 +128,321 @@ position = ["trevor.position.x", "trevor.position.y"]
 home = ["trevor.home.x", "trevor.home.y"]
 played = { field = "player.character", equals = 2 }
 
+# The marks of the game's own map, by their place on the sheet they are drawn on: the
+# row, the column and, after `#`, the colour the game paints them in. Beside each is the
+# game's name for it. A mission and a stranger have the colour of whom they wait for:
+# Michael blue, Franklin green, Trevor orange. When several can come, the game takes the
+# one who is played; here it is the one whose letter the mark shows, or else the first
+# of them in that order. What anyone can do is white. The marks and the colours are those
+# of the public decompiled scripts ("The marks of the map" in docs/formats/gta-v-save.md).
+# On no map of the game: the collectibles, the stunt flying, the random events, the
+# prologue, the skills, the television and the stocks.
+[icons]
+codec = "gta-v.map-icons"
+
+[icons.categories]
+strangers = "blips_texturesheet_ng/0_15" # radar_random_character
+optional-strangers = "blips_texturesheet_ng/0_15" # radar_random_character
+gold-strangers = "blips_texturesheet_ng/0_15" # radar_random_character
+friends = "blips_texturesheet_ng/7_8" # radar_friend
+optional-friends = "blips_texturesheet_ng/7_8" # radar_friend
+gold-rampages = "blips_texturesheet_ng/1_11" # radar_rampage
+gold-flight-school = "blips_texturesheet_ng/2_0" # radar_flight_school
+gold-shooting-range = "blips_texturesheet_ng/3_1" # radar_shooting_range
+properties = "blips_texturesheet_ng/10_4" # radar_business_for_sale
+
+[icons.people]
+"Simeon Yetarian" = "blips_texturesheet_ng/7_13#afedae" # radar_simeon_family
+Michael = "blips_texturesheet_ng/1_8#6cb7d6" # radar_michael_family
+Franklin = "blips_texturesheet_ng/1_14#afedae" # radar_franklin_family
+Trevor = "blips_texturesheet_ng/1_9#ffa75f" # radar_trevor_family
+"Lester Crest" = "blips_texturesheet_ng/1_7#6cb7d6" # radar_lester_family
+FIB = "blips_texturesheet_ng/2_9#6cb7d6" # radar_fbi_officers_strand
+"Tao Cheng" = "blips_texturesheet_ng/1_15#ffa75f" # radar_chinese_strand
+"Devin Weston" = "blips_texturesheet_ng/9_2#afedae" # radar_devin
+"Solomon Richards" = "blips_texturesheet_ng/3_2#6cb7d6" # radar_solomon_strand
+"Martin Madrazo" = "blips_texturesheet_ng/9_0#6cb7d6" # radar_martin_madrazzo
+"Tonya Wiggins" = "blips_texturesheet_ng/11_1#afedae" # radar_tonya
+Hao = "blips_texturesheet_ng/0_15#afedae" # radar_random_character
+"Beverly Felton" = "blips_texturesheet_ng/11_2#afedae" # radar_paparazzo
+Barry = "blips_texturesheet_ng/10_10#afedae" # radar_barry
+Omega = "blips_texturesheet_ng/11_0#afedae" # radar_omega
+"Peter Dreyfuss" = "blips_texturesheet_ng/0_15#afedae" # radar_random_character
+"Dom Beasley" = "blips_texturesheet_ng/10_11#afedae" # radar_dom
+"Mary-Ann Quinn" = "blips_texturesheet_ng/11_8#afedae" # radar_fanatic
+"Epsilon Program" = "blips_texturesheet_ng/5_15#6cb7d6" # radar_epsilon
+"Abigail Mathers" = "blips_texturesheet_ng/11_3#6cb7d6" # radar_abigail
+"Maude Eccles" = "blips_texturesheet_ng/0_15#ffa75f" # radar_random_character
+"Cletus Ewing" = "blips_texturesheet_ng/10_13#ffa75f" # radar_cletus
+"Nigel and Mrs. Thornhill" = "blips_texturesheet_ng/4_1#ffa75f" # radar_celebrity_theft
+"Joe and Josef" = "blips_texturesheet_ng/10_15#ffa75f" # radar_minute
+"Josh Bernstein" = "blips_texturesheet_ng/10_14#ffa75f" # radar_josh
+"Mrs. Philips" = "blips_texturesheet_ng/0_15#ffa75f" # radar_random_character
+"Sasquatch Hunter" = "blips_texturesheet_ng/0_15#afedae" # radar_random_character
+"Oscar Guzman" = "blips_texturesheet_ng/6_11" # radar_arms_dealing_air
+
+# Those who give a mission, and what a heist needs.
+[[icons.items]]
+icon = "blips_texturesheet_ng/7_13#afedae" # radar_simeon_family
+items = ["missions/m_arm*", "gold-missions/gold-arm*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_7#afedae" # radar_lester_family
+items = ["missions/ass*", "gold-missions/gold-ass*", "missions/m_ah2", "gold-missions/gold-ah2"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_7#6cb7d6" # radar_lester_family
+items = [
+    "missions/m_ls1", "gold-missions/gold-ls1", "missions/m_jh1", "gold-missions/gold-jh1",
+    "missions/m_ah1", "gold-missions/gold-ah1",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/9_2#6cb7d6" # radar_devin
+items = ["missions/m_car1", "gold-missions/gold-car1"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/9_2#afedae" # radar_devin
+items = [
+    "missions/m_car2", "gold-missions/gold-car2", "missions/m_car3", "gold-missions/gold-car3",
+    "missions/m_car4", "gold-missions/gold-car4",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_15#ffa75f" # radar_chinese_strand
+items = ["missions/m_chn*", "gold-missions/gold-chn*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_8#afedae" # radar_michael_family
+items = ["missions/m_exl1", "gold-missions/gold-exl1"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_8#6cb7d6" # radar_michael_family
+items = [
+    "missions/m_fam*", "gold-missions/gold-fam*", "missions/m_mic1", "gold-missions/gold-mic1",
+    "missions/m_mic4", "gold-missions/gold-mic4", "missions/m_trv1", "gold-missions/gold-trv1",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_9#6cb7d6" # radar_trevor_family
+items = ["missions/m_exl3", "gold-missions/gold-exl3"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_9#ffa75f" # radar_trevor_family
+items = [
+    "missions/m_exl2", "gold-missions/gold-exl2", "missions/m_trv2", "gold-missions/gold-trv2",
+    "missions/m_trv3", "gold-missions/gold-trv3", "missions/m_trv4", "gold-missions/gold-trv4",
+    "missions/m_dh1", "gold-missions/gold-dh1", "missions/m_fh1", "gold-missions/gold-fh1",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_14#afedae" # radar_franklin_family
+items = [
+    "missions/m_fra*", "gold-missions/gold-fra*", "missions/m_lm1", "gold-missions/gold-lm1",
+    "missions/m_mic2", "gold-missions/gold-mic2", "missions/sc_fin_k_choice",
+    "gold-missions/gold-ending",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_9#6cb7d6" # radar_fbi_officers_strand
+items = [
+    "missions/m_fib1", "gold-missions/gold-fib1", "missions/m_fib2", "gold-missions/gold-fib2",
+    "missions/m_fib3", "gold-missions/gold-fib3", "missions/m_fib5", "gold-missions/gold-fib5",
+    "missions/m_mic3", "gold-missions/gold-mic3", "missions/m_rh1", "gold-missions/gold-rh1",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/9_0#6cb7d6" # radar_martin_madrazzo
+items = ["missions/m_mar1", "gold-missions/gold-mar1"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_2#6cb7d6" # radar_solomon_strand
+items = ["missions/m_sol*", "gold-missions/gold-sol*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_8#6cb7d6" # radar_fbi_heist
+items = ["missions/m_fib4", "gold-missions/gold-fib4", "missions/m_ah3a", "gold-missions/gold-ah3"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_10#6cb7d6" # radar_jewelry_heist
+items = ["missions/m_jh2a", "gold-missions/gold-jh2"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_7#6cb7d6" # radar_docks_heist
+items = ["missions/m_dh2a", "gold-missions/gold-dh2"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_0#6cb7d6" # radar_rural_bank_heist
+items = ["missions/m_rh2", "gold-missions/gold-rh2"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_10#6cb7d6" # radar_finale_bank_heist
+items = ["missions/m_fh2a", "gold-missions/gold-fh2", "missions/sc_finp1_choice", "missions/sc_finp2_choice"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/9_10#ffa75f" # radar_heist_prep
+items = ["missions/dhp1", "gold-missions/gold-dhp*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/9_10#6cb7d6" # radar_heist_prep
+items = [
+    "missions/m_fb4p*", "gold-missions/gold-fb4p*", "missions/fhpb", "missions/sc_jwl_p_choice",
+    "missions/m_rhp1", "gold-missions/gold-rhp1", "gold-missions/gold-ahp1",
+    "gold-missions/gold-fhp*", "gold-missions/gold-jhp*",
+]
+
+# The strangers. The first time each is only a question mark.
+[[icons.items]]
+icon = "blips_texturesheet_ng/0_15#afedae" # radar_random_character
+items = [
+    "strangers/sc_rc_ome1", "strangers/sc_rc_dre1", "strangers/sc_rc_ext1", "strangers/sc_rc_pa1",
+    "strangers/sc_rc_hao1", "strangers/sc_rc_ton1", "optional-strangers/sc_rc_sas1",
+    "gold-strangers/gold-rc_extreme_1", "gold-strangers/gold-rc_paparazzo_1",
+    "gold-strangers/gold-rc_tonya_1",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/0_15#6cb7d6" # radar_random_character
+items = ["optional-strangers/sc_rc_eps1", "optional-strangers/sc_rc_abi1"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/0_15#ffa75f" # radar_random_character
+items = [
+    "optional-strangers/sc_rc_jos1", "optional-strangers/sc_rc_min1",
+    "optional-strangers/sc_rc_ni1", "optional-strangers/sc_rc_mrs*",
+    "optional-strangers/sc_rc_hun1", "optional-jobs/sc_rc_ram1", "gold-strangers/gold-rc_minute_1",
+    "gold-strangers/gold-rc_hunting_1",
+]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/10_10#6cb7d6" # radar_barry
+items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/10_10#ffa75f" # radar_barry
+items = ["optional-strangers/sc_rc_ba2", "gold-strangers/gold-rc_barry_2"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/11_8#6cb7d6" # radar_fanatic
+items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/11_8#ffa75f" # radar_fanatic
+items = ["optional-strangers/sc_rc_fan2", "gold-strangers/gold-rc_fanatic_2"]
+
+# What anyone can do, and where the player passes the time.
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_8" # radar_off_road_racing
+items = ["hobbies/sc_mg_off*", "first-places/first-off*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_7" # radar_triathlon
+items = ["hobbies/sc_mg_tri*", "first-places/first-tri*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/8_8" # radar_race_land
+items = ["hobbies/sc_mg_sr*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/8_9" # radar_race_sea
+items = ["hobbies/sc_mg_snca", "hobbies/sc_mg_ssc", "hobbies/sc_mg_sca*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_1" # radar_shooting_range
+items = ["hobbies/sc_mg_sh*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_0" # radar_flight_school
+items = ["hobbies/sc_mgps*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_2" # radar_base_jump
+items = ["hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_4" # radar_tennis
+items = ["hobbies/sc_mg_tenn", "optional-friends/sc_fr_ten"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_12" # radar_golf
+items = ["hobbies/sc_mg_golf", "optional-friends/sc_fr_gol"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_6" # radar_darts
+items = ["hobbies/sc_mg_dart", "friends/sc_fr_dar"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_3" # radar_strip_club
+items = ["hobbies/sc_mg_strp", "friends/sc_fr_str"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_1" # radar_bar
+items = ["friends/sc_fr_bar"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_11" # radar_cinema
+items = ["friends/sc_fr_cin", "miscellaneous/sc_msc_cin"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/7_3" # radar_chop
+items = ["miscellaneous/sc_msc_chp"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/0_9" # radar_crim_holdups
+items = ["miscellaneous/sc_msc_hld"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/10_4" # radar_business_for_sale
+items = ["miscellaneous/sc_msc_ppy"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/5_12" # radar_yoga
+items = ["optional-activities/sc_msc_yog"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/0_2" # radar_cable_car
+items = ["optional-activities/sc_msc_cab"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_4" # radar_car_wash
+items = ["optional-activities/sc_msc_wsh"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/6_15" # radar_fairground
+items = ["optional-activities/sc_msc_frg"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_4" # radar_clothes_store
+items = ["optional-activities/sc_msc_clt"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_3" # radar_car_mod_shop
+items = ["optional-activities/sc_msc_mod"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_2" # radar_barber
+items = ["optional-activities/sc_msc_brb"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_5" # radar_tattoo
+items = ["optional-activities/sc_msc_tat"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/2_13" # radar_gun_shop
+items = ["optional-activities/sc_msc_gun"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/4_0" # radar_arms_dealing
+items = ["optional-jobs/ojdg*"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/3_15" # radar_hunting
+items = ["optional-jobs/ojhu"]
+
+[[icons.items]]
+icon = "blips_texturesheet_ng/1_11" # radar_rampage
+items = ["optional-jobs/sc_rc_ram*"]
+
 # The character that stands for each category on a marker that is large enough.
 [symbols]
 skills = "🏋"

@@ -5,7 +5,8 @@
 use eframe::egui;
 use std::path::Path;
 use std::sync::Arc;
-use super::{RuntimeCapability, load_instances};
+use crate::planning::ContentCategories;
+use super::{ContentCategory, RuntimeCapability, load_instances};
 
 /// After this many seconds the facts are read again.
 const KEPT_SECONDS: f64 = 2.0;
@@ -29,6 +30,8 @@ pub(super) struct GameFacts
     pub(super) variants: Vec<(String, String)>,
     /// The name of the loader with folder priorities, when the package has one.
     pub(super) loader: Option<String>,
+    /// The kinds of files that mods of this game bring.
+    pub(super) kinds: Vec<ContentCategory>,
 }
 
 impl GameFacts
@@ -70,6 +73,7 @@ impl GameFacts
             installs,
             variants: variants.unwrap_or_default(),
             loader,
+            kinds: ContentCategories::of_game(Path::new(root)).all().collect(),
         };
     }
 }

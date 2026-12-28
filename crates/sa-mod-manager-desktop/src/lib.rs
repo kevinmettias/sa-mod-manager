@@ -60,7 +60,7 @@ mod prelude
         key_value_of_line, read_preset_mix_plan, PresetDifference, PresetValueAt,
     };
     pub(crate) use sa_mod_manager_engine::reporting::{
-        MAX_CONTROL_FILE_BYTES, has_extension_equal_to, file_name, human_bytes, human_datetime, is_readme_name, local_datetime,
+        MAX_CONTROL_FILE_BYTES, has_extension_equal_to, file_name, human_bytes, human_datetime, is_readme_name, local_datetime, local_day,
         json_escape, normalize_path, option_tree_lines, read_capped, safe_name, safe_profile_name, state_directory,
         unescape_value, unix_now, write_text_atomic,
     };
@@ -86,7 +86,7 @@ mod prelude
         list_sessions, recover_save_sessions, list_save_sets, ProfileDiffReport, collect_profile_diff,
         render_profile_diff, create_save_set, capture_save_set, diff_save_revisions, CaptureOptions,
         CaptureRequest, SaveSetDiff, SaveSetIndex, ImportSaveRevision, default_vault_name, inspect_archive,
-        inspect_save_file, import_save_revision, edit_save, enumerate, resolve, preset_edits, FieldKind,
+        inspect_save_file, import_save_revision, enumerate, resolve, preset_edits, FieldKind,
         PluginSave, SaveCodec, link_save_artifact, unlink_save_artifact, SaveArtifactKey,
         SaveArtifactLink, SaveRevisionTarget, profile_save_set, set_profile_save_set, NewSaveSetSource,
         SaveRootSource, BeginSaveSession, read_save_set_index, is_save_set_present, set_mod_game_compatibility,

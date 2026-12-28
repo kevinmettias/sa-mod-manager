@@ -30,10 +30,20 @@ struct OpenField
     has_step: bool,
 }
 
+/// What the user did to a protected save. Nothing of it is staged before they
+/// say that the save may be changed.
+pub(crate) struct HeldBack
+{
+    label: String,
+    wanted: Vec<(String, Option<String>)>,
+}
+
 /// New values by address, not written yet.
 #[derive(Default)]
 pub(crate) struct StagedEdits
 {
+    is_protected: bool,
+    held: Option<HeldBack>,
     values: BTreeMap<String, String>,
     done: Vec<StagedStep>,
     undone: Vec<StagedStep>,
@@ -52,6 +62,42 @@ impl StagedEdits
     pub(crate) fn contains(&self, address: &str) -> bool
     {
         return self.values.contains_key(address);
+    }
+
+    /// Say whether the save is protected, so that no change of it is staged and
+    /// what the user tried is kept for their answer. The steps that were undone
+    /// go with it: doing one again would change the save by a single key.
+    pub(crate) fn protect(&mut self, is_protected: bool)
+    {
+        if is_protected && !self.is_protected && self.values.is_empty()
+        {
+            self.done.clear();
+            self.undone.clear();
+        }
+        self.is_protected = is_protected;
+    }
+
+    pub(crate) fn is_protected(&self) -> bool
+    {
+        return self.is_protected;
+    }
+
+    /// Whether something was just tried on the protected save.
+    pub(crate) fn has_held(&self) -> bool
+    {
+        return self.held.is_some();
+    }
+
+    pub(crate) fn take_held(&mut self) -> Option<HeldBack>
+    {
+        return self.held.take();
+    }
+
+    /// Stage what was held back; returns what it is called.
+    pub(crate) fn stage_held(&mut self, held: HeldBack) -> Option<String>
+    {
+        let HeldBack { label, wanted } = held;
+        return (self.change_all(&label, wanted) > 0).then_some(label);
     }
 
     #[cfg(test)]
@@ -123,6 +169,12 @@ impl StagedEdits
         {
             return;
         }
+        if self.is_protected
+        {
+            let wanted = std::iter::once((address.to_string(), value)).chain(along).collect();
+            self.held = Some(HeldBack { label: address.to_string(), wanted });
+            return;
+        }
         let joins = self.open.as_ref().is_some_and(|open| return open.has_step && open.address == address);
         self.undone.clear();
         let joined = self.done.pop_if(|_| return joins).map(|step| return step.changes).unwrap_or_default();
@@ -153,6 +205,12 @@ impl StagedEdits
     ) -> usize
     {
         self.close_step();
+        if self.is_protected
+        {
+            let wanted: Vec<_> = wanted.into_iter().filter(|(address, value)| return self.values.get(address) != value.as_ref()).collect();
+            self.held = (!wanted.is_empty()).then(|| return HeldBack { label: label.to_string(), wanted });
+            return 0;
+        }
         let mut changes = Vec::new();
         for (address, after) in wanted
         {
@@ -231,6 +289,7 @@ impl StagedEdits
     pub(crate) fn reset(&mut self)
     {
         *self = Self {
+            is_protected: self.is_protected,
             revision: self.revision.wrapping_add(1),
             regrouped: self.regrouped.wrapping_add(1),
             ..Self::default()
@@ -275,6 +334,29 @@ mod tests
     fn some(value: &str) -> Option<String>
     {
         return Some(value.to_string());
+    }
+
+    #[test]
+    fn a_protected_save_keeps_what_was_tried_for_the_answer()
+    {
+        let mut edits = StagedEdits::default();
+        edits.change("money", some("1"));
+        edits.undo();
+        edits.protect(true);
+        assert_eq!(edits.redo(), None, "a key changes nothing either");
+        edits.change_with("money", some("7"), vec![("shown_money".to_string(), some("7"))]);
+        assert!(edits.is_empty() && edits.has_held() && edits.undo_label().is_none());
+        let held = edits.take_held().expect("it waits");
+        edits.protect(false);
+        assert_eq!(edits.stage_held(held).as_deref(), Some("money"));
+        assert_eq!(staged(&edits), [("money", "7"), ("shown_money", "7")]);
+
+        edits.discard_all();
+        edits.protect(true);
+        assert_eq!(edits.change_all("preset rich", [("money".to_string(), some("9"))]), 0);
+        assert!(edits.is_empty() && edits.take_held().is_some());
+        assert_eq!(edits.change_all("preset of nothing", [("money".to_string(), None)]), 0);
+        assert!(!edits.has_held(), "it would change nothing");
     }
 
     #[test]

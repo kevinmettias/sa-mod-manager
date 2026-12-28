@@ -8,11 +8,14 @@
 //! Both are the plugins of the game the save belongs to.
 
 use super::plugin_saves::{SaveCodec, answer_bytes, answer_field};
+use super::save_editing::change_plan::{Consent, check_edited_save, require_agreement};
+use super::save_editing::route::load_route;
 use super::save_facts::{SaveFacts, shown};
 use super::save_write::edit_log::note_copy;
 use super::save_write::edit_reason;
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::package_store::ExternalPluginSpec;
+use crate::capabilities::progress::ChangeFinding;
 use crate::capabilities::{
     PluginOperation, PluginScope, require_operation_plugin, resolve_operation_plugin,
 };
@@ -58,6 +61,9 @@ pub struct DerivedSaveReport
     pub source_sha256: String,
     pub output_sha256: String,
     pub changes: Vec<String>,
+    /// What stood against the edits, and was agreed to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<ChangeFinding>,
 }
 
 pub struct SaveDocument
@@ -244,7 +250,7 @@ impl SaveDocument
         return serde_json::from_str(text).unwrap_or_else(|_| return serde_json::Value::String(text.to_string()));
     }
 
-    fn changes(&self) -> Vec<String>
+    pub fn changes(&self) -> Vec<String>
     {
         return self
             .fields
@@ -257,7 +263,15 @@ impl SaveDocument
             .collect();
     }
 
-    pub fn write_derived(&self, output: &Path) -> Result<DerivedSaveReport, AppError>
+    /// What stands against the edits in the save's own game.
+    pub fn findings(&self) -> Result<Vec<ChangeFinding>, AppError>
+    {
+        let original = fs::read(&self.source)?;
+        let route = load_route(&self.source, &original, self.codec.game_folder())?;
+        return check_edited_save(route.as_ref(), &original, &self.bytes);
+    }
+
+    pub fn write_derived(&self, output: &Path, consent: &Consent) -> Result<DerivedSaveReport, AppError>
     {
         let output = &std::path::absolute(output).unwrap_or_else(|_| return output.to_path_buf());
         if output.exists()
@@ -298,6 +312,8 @@ impl SaveDocument
                 "the derived save has no edits; nothing to write".to_string(),
             ));
         }
+        let findings = self.findings()?;
+        require_agreement(&findings, consent)?;
         sa_mod_manager_file_system::write_bytes_atomic(output, &self.bytes)
             .map_err(|err| return AppError::Io(err))?;
         let verified = (|| -> Result<(), AppError> {
@@ -331,6 +347,7 @@ impl SaveDocument
             source_sha256: self.original_sha256.clone(),
             output_sha256: sha256_file(output)?,
             changes,
+            findings,
         });
     }
 }

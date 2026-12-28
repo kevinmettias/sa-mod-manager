@@ -23,7 +23,7 @@ use std::fmt;
 
 pub use source::{FileSource, HostFileSource};
 
-/// A decoded, fully opaque RGBA image.
+/// A decoded RGBA picture with straight alpha. A map is opaque.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MapImage
 {

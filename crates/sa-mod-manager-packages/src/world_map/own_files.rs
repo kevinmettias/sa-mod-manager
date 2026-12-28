@@ -74,6 +74,9 @@ struct OwnLayer
     positions: Option<Vec<[f64; 2]>>,
     /// Or the places of the items named here by their checklist id.
     places: Option<BTreeMap<String, [f64; 2]>>,
+    /// Where each item ends, such as the landing of a jump, in the order of
+    /// `positions`.
+    ends: Option<Vec<[f64; 2]>>,
     /// A place also stands for every item whose id is its own, a dash and a
     /// number.
     #[serde(default)]
@@ -85,23 +88,35 @@ impl OwnLayer
     fn checked(self) -> Result<LayerSpec, String>
     {
         let category = self.category;
-        let positions: Vec<MarkerPosition> = match (self.positions, self.places)
+        let mut positions: Vec<MarkerPosition> = match (self.positions, self.places)
         {
             (Some(positions), None) =>
             {
-                positions.into_iter().map(|world| return MarkerPosition { id: None, world, end: None }).collect()
+                positions.into_iter().map(|world| return MarkerPosition { id: None, world, end: None, number: None }).collect()
             }
             (None, Some(places)) =>
             {
-                places.into_iter().map(|(id, world)| return MarkerPosition { id: Some(id), world, end: None }).collect()
+                places.into_iter().map(|(id, world)| return MarkerPosition { id: Some(id), world, end: None, number: None }).collect()
             }
             _ => return Err(format!("layer `{category}` needs either `positions` or `places`")),
         };
-        if positions.iter().flat_map(|position| return position.world).any(|number| return !number.is_finite())
+        if let Some(ends) = self.ends
+        {
+            if positions.len() != ends.len() || positions.iter().any(|position| return position.id.is_some())
+            {
+                return Err(format!("layer `{category}` needs one of `ends` for each of `positions`"));
+            }
+            for (position, end) in positions.iter_mut().zip(ends)
+            {
+                position.end = Some(end);
+            }
+        }
+        let numbers = positions.iter().flat_map(|position| return position.world.into_iter().chain(position.end.into_iter().flatten()));
+        if numbers.into_iter().any(|number| return !number.is_finite())
         {
             return Err(format!("layer `{category}` has a place that is no number"));
         }
-        return Ok(LayerSpec { category, positions: PositionSource::Own(positions), is_shared: self.shared });
+        return Ok(LayerSpec { category, positions: PositionSource::Own(positions), is_shared: self.shared, chosen_by: None });
     }
 }
 

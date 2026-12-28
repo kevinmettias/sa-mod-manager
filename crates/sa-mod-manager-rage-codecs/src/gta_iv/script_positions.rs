@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 use crate::script::{Action, Operand, Place, Root};
 use crate::{CodecError, FileSource};
 
-use super::item_places::ItemPlaces;
+use super::item_places::{ItemPlaces, Span};
 use super::script_places::{Point, constant_point, element_points};
 use super::scripts::Scripts;
 
@@ -23,50 +23,53 @@ const MOST_WANTED_RECORDS: RangeInclusive<i32> = 1..=30;
 /// The five corner and camera points and the reward of one stunt jump.
 const STUNT_JUMP_ARGUMENTS: usize = 16;
 
-/// The middle of each unique stunt jump's take-off zone, in jump order.
+/// The middle of each unique stunt jump's take-off zone and of the zone in which
+/// it has to land, in jump order.
 pub fn stunt_jumps<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
 {
     let script = scripts.script(STUNT_JUMP_SCRIPT)?;
     let missing = || CodecError::new(format!("`{STUNT_JUMP_SCRIPT}` registers no stunt jumps"));
     // The script fills one array of points per corner, then registers every
     // jump from the arrays in a loop.
-    let (near, far) = script
+    let corners = script
         .events
         .iter()
         .find_map(|event| match &event.action
         {
             Action::Native { arguments, .. } if arguments.len() == STUNT_JUMP_ARGUMENTS =>
             {
-                take_off_arrays(arguments)
+                zone_corners(arguments)
             }
             _ => None,
         })
         .ok_or_else(missing)?;
-    let near = element_points(&script, near);
-    let far = element_points(&script, far);
-    let mut positions = Vec::with_capacity(near.len());
-    for (index, [near_x, near_y]) in &near
+    let [take_off, across, landing, landing_across] = corners.map(|corner| return element_points(&script, corner));
+    let mut jumps = Vec::with_capacity(take_off.len());
+    for (index, corner) in &take_off
     {
         // The jumps must be numbered from zero without a gap, or the markers
         // would name the wrong jumps.
-        let expected = i32::try_from(positions.len()).unwrap_or(i32::MAX);
-        let Some([far_x, far_y]) = far.get(index).filter(|_| *index == expected) else
-        {
-            return Err(CodecError::new(format!(
-                "`{STUNT_JUMP_SCRIPT}` has no take-off zone for jump {expected}"
-            )));
-        };
-        positions.push([f64::midpoint(*near_x, *far_x), f64::midpoint(*near_y, *far_y)]);
+        let jump = i32::try_from(jumps.len()).unwrap_or(i32::MAX);
+        let no_zone = |zone: &str| return CodecError::new(format!("`{STUNT_JUMP_SCRIPT}` has no {zone} zone for jump {jump}"));
+        let start = across.get(index).filter(|_| *index == jump).map(|across| return middle(corner, across));
+        let end = landing.get(index).zip(landing_across.get(index)).map(|(corner, across)| return middle(corner, across));
+        jumps.push(Span { start: start.ok_or_else(|| return no_zone("take-off"))?, end: end.ok_or_else(|| return no_zone("landing"))? });
     }
-    if positions.is_empty()
+    if jumps.is_empty()
     {
         return Err(missing());
     }
-    return Ok(ItemPlaces::Listed(positions));
+    return Ok(ItemPlaces::Spans(jumps));
 }
 
-/// The arrays the first two points of a stunt jump are read from.
-fn take_off_arrays(arguments: &[Operand]) -> Option<(Root, Root)>
+fn middle([x, y]: &Point, [across_x, across_y]: &Point) -> Point
+{
+    return [f64::midpoint(*x, *across_x), f64::midpoint(*y, *across_y)];
+}
+
+/// The arrays with the two corners of the take-off zone and the two of the landing
+/// zone. The fifth point of a stunt jump is where the camera stands.
+fn zone_corners(arguments: &[Operand]) -> Option<[Root; 4]>
 {
     let array_at = |first: usize| {
         return match arguments.get(first)
@@ -75,7 +78,7 @@ fn take_off_arrays(arguments: &[Operand]) -> Option<(Root, Root)>
             _ => None,
         };
     };
-    return Some((array_at(0)?, array_at(3)?));
+    return Some([array_at(0)?, array_at(3)?, array_at(6)?, array_at(9)?]);
 }
 
 /// The position of each pigeon (flying rat), in creation order.

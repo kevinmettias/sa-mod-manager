@@ -227,6 +227,13 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
                     switch_line(ui, &mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
                 });
                 panel.names_hidden = !is_named;
+                let mut has_icons = !panel.icons_hidden && map.icons.is_some();
+                ui.add_enabled_ui(map.icons.is_some(), |ui| {
+                    switch_line(ui, &mut has_icons, "Icons of the game")
+                        .on_hover_text("The marks that the game has on its own map, on the markers and in the lists")
+                        .on_disabled_hover_text("The package of this game names none");
+                });
+                panel.icons_hidden = map.icons.is_some() && !has_icons;
                 switch_line(ui, &mut panel.dimmed, "Dim the picture").on_hover_text("Duller colours, so markers and names stand out");
                 ui.add_space(6.0);
                 overline(ui, "Markers");

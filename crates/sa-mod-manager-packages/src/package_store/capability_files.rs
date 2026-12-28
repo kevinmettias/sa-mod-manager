@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 35] = [
+const CAPABILITY_FILES: [(&str, &str); 36] = [
     ("game", "game.toml"),
     ("readme", "readme.toml"),
     ("compatibility", "compatibility.toml"),
@@ -17,6 +17,7 @@ const CAPABILITY_FILES: [(&str, &str); 35] = [
     ("story", "story.toml"),
     ("skills", "skills.toml"),
     ("prices", "prices.toml"),
+    ("achievements", "achievements.toml"),
     ("world-map", "world-map.toml"),
     ("discovery", "discovery.toml"),
     ("placement", "placement.toml"),

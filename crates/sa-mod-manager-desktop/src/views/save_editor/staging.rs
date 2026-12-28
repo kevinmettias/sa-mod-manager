@@ -72,6 +72,11 @@ impl ManagerWindow
         editor.edits.hold(row, &loaded.along(address), value);
         editor.edits.close_step();
         editor.error = None;
+        if editor.edits.has_held()
+        {
+            // The save is protected, and the user is asked first.
+            return;
+        }
         editor.message =
             Some(if has_it { format!("{address} already holds that value") } else { format!("Staged {address} = {value}") });
     }
@@ -101,13 +106,17 @@ impl ManagerWindow
         };
         let label = format!("preset {}", preset.text.name);
         let staged = editor.edits.change_all(&label, edits);
+        if editor.edits.has_held()
+        {
+            return;
+        }
         editor.message = Some(if staged == 0
         {
             format!("{label} changes nothing: the save has all of it already, with the edits that are staged")
         }
         else
         {
-            format!("Staged {label}: {}. Nothing is written until you save.", changes(staged))
+            format!("Staged {label}: {}. Nothing is written until you apply it to the save.", changes(staged))
         });
     }
 }

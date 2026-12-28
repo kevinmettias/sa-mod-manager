@@ -29,7 +29,7 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
 {
     let parse = |text: &str| return codec("1.0").marker_positions_in(text);
     let at = |id: Option<&str>, world| {
-        return MarkerPosition { id: id.map(str::to_string), world, end: None };
+        return MarkerPosition { id: id.map(str::to_string), world, end: None, choice: None };
     };
     assert_eq!(
         parse(r#"{"positions":[[1.5,2.5],[3,4]]}"#),
@@ -48,6 +48,27 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
         (r#"{"positions":[]}"#, "found no positions"),
         (r#"{"positions":[[1,2]],"ids":[]}"#, "0 ids do not fit 1 positions"),
         (r#"{"positions":[[1,2]],"ends":[]}"#, "0 ends do not fit 1 positions"),
+    ]
+    {
+        let error = parse(text).expect_err("refused").to_string();
+        assert!(error.contains(reason), "{text}: {error}");
+    }
+}
+
+#[test]
+fn choices_number_the_places_of_one_item()
+{
+    let parse = |text: &str| return codec("1.0").marker_positions_in(text);
+    let at = |world, choice| return MarkerPosition { id: Some("ann".to_string()), world, end: None, choice };
+    assert_eq!(
+        parse(r#"{"positions":[[1,2],[3,4]],"ids":["ann","ann"],"choices":[null,7]}"#),
+        Ok(Some(vec![at([1.0, 2.0], None), at([3.0, 4.0], Some(7))]))
+    );
+    for (text, reason) in [
+        (r#"{"positions":[[1,2]],"ids":["ann"],"choices":[]}"#, "0 choices do not fit 1 positions"),
+        (r#"{"positions":[[1,2]],"choices":[1]}"#, "choices need ids"),
+        (r#"{"positions":[[1,2],[3,4]],"ids":["ann","ann"],"choices":[1,1]}"#, "`ann` has number 1 twice"),
+        (r#"{"positions":[[1,2],[3,4]],"ids":["ann","ann"],"choices":[null,null]}"#, "`ann` has a place without a number twice"),
     ]
     {
         let error = parse(text).expect_err("refused").to_string();

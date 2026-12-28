@@ -772,6 +772,29 @@ field = [{ path = "stored", at = 0, type = "u8" }, { path = "computed", at = 1, 
     assert!(refused.contains("whole_when_same names `other`"), "{refused}");
 }
 
+/// Only a codec writes something along with a change, and the package says what.
+#[test]
+fn what_a_codec_writes_along_is_named_by_the_package()
+{
+    let text = r#"
+[[format]]
+id = "coded"
+match = { size = 2 }
+endian = "little"
+decode = "game.save"
+encode = "game.save"
+written_along = ["header.title", "list*.done"]
+field = [{ path = "header.title", at = 0, type = "u8" }]
+"#;
+    let read = parse_layout(text).match_file("save", 2).expect("it matches").interpret(&[1, 2]).expect("it reads");
+    assert!(read.has_codec_writing_along());
+    let along = ["header.title", "list[3].done", "list[3].label", "money"].map(|path| return read.is_written_along(path));
+    assert_eq!(along, [true, true, false, false]);
+    let refused = |from: &str, to: &str| return parse_save_layout(&text.replace(from, to)).expect_err("refused").to_string();
+    assert!(refused("encode = \"game.save\"\n", "").contains("`written_along` needs `encode`"));
+    assert!(refused("\"header.title\", \"list", "\"*\", \"list").contains("a pattern without a name"));
+}
+
 /// A save that was cut off has lost the sum that stands at its end.
 #[test]
 fn a_save_without_its_sums_is_doubted()

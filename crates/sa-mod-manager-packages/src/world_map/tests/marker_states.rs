@@ -7,7 +7,7 @@ use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
 use crate::world_map::tally::Tally;
-use crate::world_map::{ClosedArea, Danger, Opening};
+use crate::world_map::{ChosenBy, ClosedArea, Danger, MarkerPosition, NumberedPlaces, Opening, PlaceNumbers};
 use std::sync::Arc;
 
 /// A save that counts delivered cars and names the homes that are owned.
@@ -86,8 +86,10 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
                 region: None,
                 standing: None,
                 person: None,
+                icon: None,
                 characters: Vec::new(),
                 others: Vec::new(),
+                numbered: None,
                 end: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
@@ -115,12 +117,33 @@ fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
         explored: None,
         image: None,
         image_source_identity: None,
+        icons: Default::default(),
     };
 }
 
 fn open_ids(markers: &[MapMarker]) -> Vec<&str>
 {
     return markers.iter().filter(|marker| return marker.is_open()).map(|marker| return marker.item_id.as_str()).collect();
+}
+
+#[test]
+fn a_marker_moves_when_a_newer_save_has_another_place_for_its_item()
+{
+    let (first, progress, report) = read(&[0; 4]);
+    let (second, _, _) = read(&[0, 1, 0, 0]);
+    let mut marker = markers(&progress, &report).into_iter().find(|marker| return marker.category == "homes").expect("a home");
+    let positions: Vec<MarkerPosition> = [(0, [5.0, 5.0]), (1, [6.0, 6.0])]
+        .map(|(number, world)| return MarkerPosition { id: Some(marker.item_id.clone()), world, end: Some([world[0], 0.0]), number: Some(number) })
+        .into();
+    let chosen_by = ChosenBy::Fields { place: "homes[{}]".to_string(), end: None };
+    let places = NumberedPlaces::of_items(&chosen_by, &[marker.item_id.as_str()], &positions, false);
+    marker.numbered = places.into_iter().next().flatten().map(Arc::new);
+
+    let steps = Default::default();
+    marker.go_to_its_place(PlaceNumbers { steps: &steps, annotated: &first });
+    assert_eq!((marker.world, marker.end), (Some([5.0, 5.0]), Some([5.0, 0.0])));
+    marker.go_to_its_place(PlaceNumbers { steps: &steps, annotated: &second });
+    assert_eq!((marker.world, marker.end), (Some([6.0, 6.0]), Some([6.0, 0.0])));
 }
 
 #[test]

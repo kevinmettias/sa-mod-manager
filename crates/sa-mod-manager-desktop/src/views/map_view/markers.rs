@@ -809,17 +809,19 @@ pub(super) fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapM
     look_of_marker(map, marker).paint_marker(painter, point, radius, Standing::of(marker));
 }
 
-/// The colour and the sign of one item.
-pub(super) fn look_of_marker<'m>(map: &'m ShownMap, marker: &MapMarker) -> CategoryLook<'m>
+/// The colour and the sign of one item. The game may have an icon for it, or for the
+/// one who gives it.
+pub(super) fn look_of_marker<'m>(map: &'m ShownMap, marker: &'m MapMarker) -> CategoryLook<'m>
 {
-    return look_of(map, &marker.category);
+    return look_of(map, &marker.category).with_icon(marker.icon.as_deref());
 }
 
 /// The colour and the sign of a category.
 pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
 {
     let symbol = map.model.layout.symbols.get(category).map(String::as_str);
-    return CategoryLook::new(map.category_index(category), symbol);
+    let icon = map.icons.as_ref().and_then(|icons| return icons.of_category(category));
+    return CategoryLook::new(map.category_index(category), symbol).with_icon(icon);
 }
 
 /// A bubble as a sample: what is left of the first categories of the map.

@@ -1,7 +1,7 @@
 //! Timestamps as a person reads them: in the time of this computer, with the
 //! month as a word.
 
-use super::{CivilDate, SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, civil_from_days};
+use super::{CivilDate, SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, civil_from_days, days_from_civil};
 
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -24,6 +24,15 @@ impl Moment
         let CivilDate { year, month, day } = civil_from_days(days)?;
         let second = unix_secs % SECONDS_PER_DAY;
         return Some(Self { year, month, day, hour: second / SECONDS_PER_HOUR, minute: second % SECONDS_PER_HOUR / SECONDS_PER_MINUTE });
+    }
+
+    /// The seconds since the Unix epoch at which a clock in UTC shows it.
+    fn as_utc(self) -> Option<i64>
+    {
+        let days = days_from_civil(&CivilDate { year: self.year, month: self.month, day: self.day })?;
+        let minutes = self.hour.checked_mul(60)?.checked_add(self.minute)?;
+        let seconds = i64::try_from(minutes.checked_mul(SECONDS_PER_MINUTE)?).ok()?;
+        return days.checked_mul(i64::try_from(SECONDS_PER_DAY).ok()?)?.checked_add(seconds);
     }
 
     /// `15 Dec 2026, 10:44`.
@@ -50,6 +59,32 @@ pub fn local_day(unix_secs: u64) -> Option<(i64, u32, u32)>
     let moment = Moment::in_utc(unix_secs)?;
     let moment = in_this_time_zone(moment).unwrap_or(moment);
     return Some((moment.year, moment.month, moment.day));
+}
+
+/// The seconds since the Unix epoch at which this computer's clock showed
+/// `2026-12-15 10:44:07`; what follows the seconds is left out. Nothing for
+/// anything that is no such stamp. An hour that the clock shows twice, when the
+/// summer time ends, is one of the two.
+pub fn unix_of_local_stamp(stamp: &str) -> Option<u64>
+{
+    let (date, time) = stamp.trim().split_once([' ', 'T'])?;
+    let mut date = date.splitn(3, '-').map(|part| return part.parse::<u32>().ok());
+    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
+    let mut time = time.split([':', '.']).map(|part| return part.parse::<u64>().ok());
+    let (hour, minute, second) = (time.next()??, time.next()??, time.next()??);
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 || second > 60
+    {
+        return None;
+    }
+    let shown = Moment { year: i64::from(year), month, day, hour, minute }.as_utc()?;
+    // How far the local clock is ahead at a moment.
+    let ahead_at = |unix: i64| {
+        let utc = Moment::in_utc(u64::try_from(unix).ok()?)?;
+        return in_this_time_zone(utc).unwrap_or(utc).as_utc()?.checked_sub(unix);
+    };
+    let near = shown.checked_sub(ahead_at(shown)?)?;
+    let unix = shown.checked_sub(ahead_at(near)?)?;
+    return u64::try_from(unix).ok()?.checked_add(second);
 }
 
 /// `SYSTEMTIME` of the Windows API.
@@ -123,6 +158,24 @@ mod tests
         let moment = Moment::in_utc(SAMPLE).expect("a date");
         assert_eq!(moment.in_words(), "14 Nov 2023, 22:13");
         assert_eq!(local_datetime(0), "—");
+    }
+
+    #[test]
+    fn a_stamp_of_this_computers_clock_is_the_moment_it_was_shown()
+    {
+        // Winter and summer, a leap day, and the first and the last day of a year.
+        for unix in [SAMPLE, 1_720_000_000, 1_709_210_096, 1_704_110_400, 1_798_700_000]
+        {
+            let minute = unix / 60 * 60;
+            let utc = Moment::in_utc(minute).expect("a date");
+            let local = in_this_time_zone(utc).unwrap_or(utc);
+            let stamp = format!("{:04}-{:02}-{:02} {:02}:{:02}:07.123", local.year, local.month, local.day, local.hour, local.minute);
+            assert_eq!(unix_of_local_stamp(&stamp), Some(minute + 7), "{stamp}");
+        }
+        for no_stamp in ["", "yesterday", "2026-12-15", "2026-13-15 10:44:07", "2026-12-15 25:44:07", "2026-12-15 10:44"]
+        {
+            assert_eq!(unix_of_local_stamp(no_stamp), None, "{no_stamp}");
+        }
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! GTA V PC save codec: runtime key derivation from the user's executable,
 //! AES-256-ECB body decryption and encryption, the plaintext title checksum, the
 //! progress table read out of the decrypted body, the values that can be changed
-//! in it, and the world map drawn from the radar tiles.
+//! in it, the world map drawn from the radar tiles, and the marks the game puts on it.
 
 mod aes;
 mod encode;
@@ -22,7 +22,7 @@ use self::jooat::{jooat_digest, jooat_update};
 pub use self::progress::TABLE_MARKER;
 pub use self::title::{is_save_name, written_at};
 use self::progress::append_progress_table;
-pub use self::world_map::{MAP_ARCHIVE, MapImage, read_map_image};
+pub use self::world_map::{MAP_ARCHIVE, MapIcon, MapImage, read_map_icons, read_map_image};
 
 pub const HEADER_SIZE: usize = 0x108;
 pub const TITLE_END: usize = 0x104;

@@ -5,9 +5,9 @@
 //!
 //! The host checks that every path a module reads stays inside the folder opened
 //! for it, and offers nothing that writes, starts a process or reaches the
-//! network. An execution has a fuel and a memory limit; `map_image` and
-//! `source_identity` get larger ones because they read whole map textures
-//! (`limits`).
+//! network. An execution has a fuel and a memory limit; `map_image`,
+//! `map_icons` and `source_identity` get larger ones because they read whole
+//! textures (`limits`).
 
 use sa_mod_manager_plugin_contract::{
     MAX_FAILURE_BYTES, MAX_MODULE_BYTES, MODULE_CONTRACT, module_exports, request, unpack_range,
@@ -19,6 +19,7 @@ mod codec;
 mod compiled_modules;
 mod host_calls;
 mod limits;
+mod map_icons;
 mod map_image;
 mod module_check;
 mod open_folder;

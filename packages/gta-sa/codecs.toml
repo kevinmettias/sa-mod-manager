@@ -6,6 +6,13 @@ module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
 
+# The marks the game puts on its own map: the `radar_*` textures of `models/hud.txd`.
+[[codec]]
+id = "gta-sa.map-icons"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "map_icons"]
+
 [[codec]]
 namespace = "gta-sa"
 suffix = "-positions"

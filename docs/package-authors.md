@@ -37,7 +37,7 @@ full path of the program if it is not on your `PATH`.
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
-   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`save-editor.toml`](#save-editortoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`prices.toml`](#pricestoml), [`world-map.toml`](#world-maptoml)
+   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`save-editor.toml`](#save-editortoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`prices.toml`](#pricestoml), [`achievements.toml`](#achievementstoml), [`world-map.toml`](#world-maptoml)
    - Modules: [`codecs.toml`](#codecstoml), [`plugins.toml`](#pluginstoml)
 5. [Modules](#5-modules)
    - [What a module exports](#what-a-module-exports)
@@ -558,7 +558,7 @@ start a program or use the network. It answers; the host acts.
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
-- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml`, `prices.toml` and `world-map.toml` are not read when the package is loaded. A
+- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml`, `prices.toml`, `achievements.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
 Words in the *Type* column:
@@ -1523,6 +1523,7 @@ An unknown field is an error in this file.
 | `route` | true/false | false | Let `saves inspect`, `saves get` and `saves patch` use this layout. Without it these commands look for a plugin with [`save_codec`](#save_codec) and refuse the save. |
 | `decode` | codec id | – | The codec that decrypts the save before it is read (`decrypt_save`). |
 | `encode` | codec id | – | The codec that encrypts it again. Needs `decode`. Without it nothing in a decoded save can be edited. |
+| `written_along` | list of field paths, one `*` for any characters | – | What the `encode` codec changes by itself along with an edit, such as the game's own percentage. Any other field that changes without being asked for stops the edit. With this key, bytes that belong to no field are left to the codec, so name the fields as narrowly as the format allows. |
 | `[[format.anchor]] id`, `marker`, `position` | string, text, `after`/`before` | **required** in the table | A text in the file from which places are counted. Every occurrence is numbered from 0. If it is not in the file, that is an error. |
 | `[format.checksum]` | table | – | See below. |
 | `whole_when_same` | list of two field paths | – | Two fields with the same value in every save that is whole, for a save whose codec checks it: the checksum the save has and the one that was computed. Where they differ, or one is not in the save, the user reads that the save is damaged and cannot edit it. |
@@ -1766,6 +1767,14 @@ An unknown field is an error in this file.
 | `[[category]] mark` | table | – | How to mark an item; see below. |
 | `[[category.item]] id`, `name` | string | **required** in the table | An item. Its id is used once in the category. |
 | `[[category.item]] state`, `mark` | table | those of the category | Its own state. |
+| `[[category]] early`, `[[category.item]] early` | sentence, or `{ level = "note", reason = "…" }` | risky | What it does when the item is done in a save whose story does not offer it yet; see [below](#what-a-change-of-a-save-is-held-against). |
+| `[[field_rule]] field` | field path, one `*` for any characters | **required** in the table | A field that has a rule; see [below](#what-a-change-of-a-save-is-held-against). |
+| `[[field_rule]] at_least_field`, `at_most_field` | field path | – | The field it must not be below or above. A `*` in it is what the `*` of `field` stood for. |
+| `[[field_rule]] after` | list of `category/item` | – | What has to be done before the field is changed. |
+| `[[field_rule]] level` | `"stops"`, `"risky"` or `"note"` | **required** in the table | How much it matters. |
+| `[[field_rule]] reason` | sentence | **required** in the table | Why, as the user reads it. |
+| `[[field_rule]] when` | `{ field = "…", equals = 1 }` | – | Only for such saves. |
+| `[[category.item]] steps`, `[[category]] steps` | table | – | For an item that is done in several steps, such as three meetings with the same person; see below. |
 | `[[category.item]] needed_for_game_percent` | true/false | that of the category | For one item that differs from the others. |
 | `[[category.item]] optional` | true/false | false | A save without this item is all right. Needs a `where` state without `gone`. |
 
@@ -1805,9 +1814,89 @@ item's own field needs `edit` in `save-layout.toml`. `mark` is for what the stat
 | `min`, `max`, `otherwise` beside `same` | For a field that can hold something else than how far the item is: `same = true, min = 0, max = 100, otherwise = "she has left for good"`. While it holds a number outside of them, the item is not marked, neither of the two fields follows an edit of the other, and `otherwise` is the reason the user reads. The three stand together. |
 | `needs` | What has to be so before the item can be marked done: `{ field = "…", equals = 3, reason = "…" }`, or with `at_least` or `bit`. A number that is kept twice is not carried over before that either. |
 | `list` | For a `contains` state: `{ slots = "…", count = "…" }`, the places of the list and the field with their number. |
-| `never` | A sentence that says why the item cannot be marked. Stands alone. |
+| `never` | A sentence that says why the item cannot be marked. Only `by_hand` can stand beside it. |
+| `never_undone` | A sentence that says why the item cannot be marked as not done, beside a `done` that works. |
+| `by_hand` | How much it matters when an edit of a field does what `never`, `never_undone` or `needs` refuses: `"stops"`, `"risky"` (without it) or `"note"`. |
 
 `same` needs an item whose state is the value of one field, and not a bit of it.
+
+**Steps.** Some items take more than one step, and the next one can have to wait for a day of the game.
+`steps` says where the save keeps that. The item then has a line of its own on the checklist and on the
+map, such as "2 of 3 meetings, the third from day 11, 14:03, in 3 days of the game". While a step waits,
+the item is not listed as something that can be done now. What several items share stands in `steps` of
+their category, and each item adds the rest. What an item says itself comes first. `progress --json` has the
+same under `steps`, by category and item.
+
+| Key of `steps` | Default | Meaning |
+|---|---|---|
+| `called` | **required** | The word for several steps: `meetings`, `dates`, `deliveries`. |
+| `count` | **required** | How many there are. With 1, no line is shown, but a wait still counts. |
+| `field` | **required** | Holds the number of the next step. |
+| `record` | – | The record that has `field`, `open` and the fields of `until`: `people[3]`. Without it they are whole paths. |
+| `first` | 1 | The number of the first step. While the save holds less, the item is not open yet. |
+| `finished` | – | What `field` holds once no step is left, when that is not the number after the last. |
+| `open` | – | Holds 0 while the next step waits. Without it, the next one can always take place. |
+| `until` | – | The day on which it can take place: `{ day = "…", month = "…", hour = "…", minute = "…" }`. Only `day` has to be there. A number below 0 means that there is none. Needs `open`. |
+| `now` | – | The clock of the game when it was saved, in the same form, always by whole paths. It tells how long the wait is, and a step whose day has come counts as open. |
+
+```toml
+[[category]]
+id = "people"
+name = "People to meet"
+steps = { called = "meetings", field = "next", finished = 99, open = "due", until = { day = "day", hour = "hour" }, now = { day = "clock.day", hour = "clock.hour" } }
+state = { array = "people", field = "next", equals = 99 }
+item = [
+    { id = "ann", name = "Ann", steps = { record = "people[0]", count = 3 } },
+    { id = "ben", name = "Ben", steps = { record = "people[1]", count = 1 } },
+]
+```
+
+#### What a change of a save is held against
+
+Every change of a save, from the save editor, the checklist, the map, a preset or a command, is worked out in
+memory first. The checklist is read before and after it, and every item that changed is held against `story.toml`
+as the save is after all changes together. So a whole chain of missions can be marked at once, and its last link
+alone cannot be marked without a word. What stands against a change has one of three levels:
+
+| Level | What happens |
+|---|---|
+| `stops` | It is never written. |
+| `risky` | It is written only after the user has agreed to this one change by its name. |
+| `note` | It is told, and nothing more. |
+
+The program finds by itself that an item becomes done which the story does not offer yet, that an item becomes
+undone which others that stay done were waiting for, that something can no longer be done afterwards, and that an
+edit does what `mark` refuses. The first is risky unless the package says more of it with `early`, on a category
+or on an item:
+
+| `early` | Meaning |
+|---|---|
+| `"a phone call of the story opens the school"` | Risky, and this is why. |
+| `{ level = "fine" }` | Nothing happens. It is not mentioned. |
+| `{ level = "note", reason = "…" }` | Harmless. The reason can be left out. |
+| `{ level = "stops", reason = "…" }` | The game breaks, so it is refused. The reason is **required**. |
+
+Write `fine` for what lies about and is only counted, such as collectibles: whoever is warned of everything reads
+no warning. Keep `stops` for what is known to break the game.
+
+`[[field_rule]]` is for fields that are no item. It is told when a change breaks it, and not when the save broke it
+before. With neither `at_least_field`, `at_most_field` nor `after`, every change of the field is told, but not one
+that a mark takes along; only one of the three can be there.
+
+```toml
+[[category]]
+id = "schools"
+name = "Schools"
+early = "a phone call of the story opens the school, and nobody has tried a save in which it was passed before"
+
+[[field_rule]]
+field = "player.respect_left"
+at_most_field = "player.respect_earned"
+level = "risky"
+reason = "the game takes what is spent out of what was earned"
+```
+
+#### What follows an edit
 
 An edit of a single field in the save editor takes the same fields along, as far as the user did not edit them
 too. With `same` that goes both ways: the field that was not edited gets the number that was typed. An item
@@ -1845,7 +1934,8 @@ state = { array = "missions", where = { field = "id", equals = 502 }, field = "d
 ```
 
 Refused: a file with neither a category nor a `[game_percent]`, a category without items, an id used twice,
-a negative weight, more than one condition in a state. A search value cannot have a fraction.
+a negative weight, more than one condition in a state, an `early` or a `[[field_rule]]` without its reason, a rule
+that names an item which is not there. A search value cannot have a fraction.
 
 ### `story.toml`
 
@@ -2034,6 +2124,52 @@ only_if = { array = "mods", where = { field = "id", equals = 7 }, field = "id", 
 
 Take the prices from the game's own files or scripts and say in a comment where they are from.
 
+### `achievements.toml`
+
+Capability `achievements`. What of the checklist, and of the save beside it, the achievements of the store ask
+for. It needs a `progress.toml`. With it `steam achievements` and the window say how far the save is with one that
+is still locked, "12 of 50 stunt jumps", and name what is left where the save says which. One that no save can
+tell says why. The number of the app does not stand here: it is read from the folder the game is installed in, so
+two editions of a game with the same achievements share the file.
+
+Every achievement stands in the file once, in an `[[achievement]]` or among the `ids` of an `[[untied]]`. An
+unknown field is an error in this file, and so is an item that the checklist does not have. A game with several
+stories has one list of achievements: what a save of another story asks for is left out for that save.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `[[achievement]] id` | string | **required** | The achievement's id at the store, which `steam achievements --json` shows. |
+| `[[achievement]] items` | list | – | What has to be done: `category/item` with `*` for any characters, as in `story.toml`. Every item that a name matches is needed. `{ of = "jumps/*", needed = 40 }` needs only so many; `of` can be a list of names that count together. |
+| `[[achievement]] fields` | list | – | Values of the save. `{ of = "money", sum = 500000 }` needs the values that match to be that high together, and `{ of = "score.*", each = 80 }` needs each of them to be that high. `of` can be a list here too. |
+| `[[achievement]] game_percent` | number, 1 to 100 | – | How high the game's own figure of `progress.toml` has to be. |
+| `[[achievement]] what` | string | the name of the category | What is counted, as it stands after the numbers: `stunt jumps`. Needed for `fields`, `game_percent`, and items of several categories. |
+| `[[achievement]] also` | string | – | What the achievement asks for besides, which the save does not show. The user reads it, and is not told that the save has all of it. |
+| `[[untied]] ids` | list of ids | **required** | Achievements that no save can tell about. |
+| `[[untied]] why` | string | **required** | Why, for the user to read. |
+
+An achievement needs at least one of `items`, `fields` and `game_percent`; with several, they are added up.
+
+```toml
+# achievements.toml
+[[achievement]]
+id = "SHOW_OFF"
+items = ["jumps/*"]
+
+[[achievement]]
+id = "PILOT"
+items = ["knife-flights/*", { of = "bridges/*", needed = 50 }]
+what = "flights"
+
+[[achievement]]
+id = "HALF_MILLION"
+fields = [{ of = "player.cash", sum = 500000 }]
+what = "dollars"
+
+[[untied]]
+ids = ["TURKEY"]
+why = "the save has the games of bowling, and not the strikes in them"
+```
+
 ### `world-map.toml`
 
 Capability `world-map`. The map with the items of the checklist on it. It needs `save-layout.toml` and
@@ -2050,6 +2186,7 @@ An unknown field is an error in this file.
 | `[[layer]] category` | category id | **required** in the table | A category of `progress.toml`, once. |
 | `[[layer]] position` | `{ codec = "…" }` | **required** in the table | The codec that gives the places with [`marker_positions`](#codec-operations). |
 | `[[layer]] shared` | true/false | false | One place stands for several items: `docks` for `docks-1`, `docks-2` and so on. |
+| `[[layer]] chosen_by` | `"step"` or `{ place = "…", end = "…" }` | – | For items that are not always at the same place. The codec numbers the places with `choices`, and this says which number counts. `"step"`: the number of the item's next step, from 1, by its `steps` in `progress.toml`. A table names fields of the save with the number of the place and, when it is another one, of the place whose end counts; `{}` stands for the item's place in its category, from 0: `rides[{}].customer`. A number below 0 means none. The mark moves when the save changes. |
 | `[symbols]` | table of category id to string | empty | Exactly one character for a category. It is drawn in the category's markers when they are large enough, and beside its name in the list of categories. |
 | `no_markers` | string | **required** without a layer | Why there are none. Refused together with a layer. |
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
@@ -2087,6 +2224,11 @@ An unknown field is an error in this file.
 | `[explored] category` | category id | – | Instead of squares: the checklist has an item for each part of the city, done once the player has been there. |
 | `[explored] outlines` | `{ codec = "…" }` | **required** with `category` | The codec that gives their outlines with [`areas`](#codec-operations), by the ids of the items. |
 | `[[player]] played` | `{ field = "…", equals = 0 }` | – | The save field that says who is played, and its value for this character. The one that is played comes first, and routes start there. |
+| `[icons] codec` | string | **required** in the table | The codec that gives the marks of the game's own map with [`map_icons`](#codec-operations). |
+| `[icons] player` | name of an icon | – | The mark of the player. |
+| `[icons] categories` | table from category id to icon | none | The mark for the items of a category. |
+| `[icons] people` | table from name to icon | none | The mark of somebody who gives missions, by the `name` of the `[[person]]` in `story.toml`. |
+| `[icons] items` | list of `{ icon, items }` | none | The mark of some items: `items` has patterns as in `story.toml`, such as `"missions/lark_*"`. The first entry that fits counts. |
 
 ```toml
 # world-map.toml
@@ -2104,6 +2246,13 @@ position = { codec = "skylark.relics" }
 
 [symbols]
 relics = "R"
+
+[icons]
+codec = "skylark.icons"
+player = "map_player"
+categories = { relics = "map_vase" }
+people = { "Aunt Wren" = "map_wren" }
+items = [{ icon = "map_crown", items = ["relics/crown_*"] }]
 
 [areas]
 source = { codec = "skylark.areas" }
@@ -2152,10 +2301,17 @@ out what lies in them, unless the user wants to go there.
 
 A program that does not know `[symbols]` yet refuses this file because of it, as it does any unknown field.
 
+An icon stands for an item by the first of these that names one the installed game has: `[icons] items`, the
+person who gives it, its category. Without any it keeps its character from `[symbols]`. The names are those
+the codec gives, in lower case. Write a table for what the game itself marks this way, and look at each
+picture first; an icon that only looks fitting is better than none, but say so in a comment. `packages
+validate` finds a category, a person or a pattern that the package does not have. A name the installed game
+does not have becomes a note on the map.
+
 Places are matched with items by id when the codec gives ids for all of them, and by order if not; then
 there have to be as many places as items.
 
-**Do not put pictures or coordinates out of the game into the package.** They belong to the game's maker.
+**Do not put pictures, icons or coordinates out of the game into the package.** They belong to the game's maker.
 Let a codec read them from the user's own files. Where that is not possible, the user can supply them in
 `<game root>\.sa-mod-manager\map\map.toml`:
 
@@ -2172,8 +2328,9 @@ region = "Lark City"
 outline = [[0.0, 0.0], [100.0, 0.0], [100.0, 80.0]]
 ```
 
-A layer there can have `places` instead of `positions`, a table from item id to place, and `shared`. An
-area needs three corners or more, and no `region`. The longer side of the picture may have 8192 pixels.
+A layer there can have `places` instead of `positions`, a table from item id to place, and `shared`.
+Beside `positions` it can have `ends`, one place for each: where the item ends, such as the landing of a
+jump, which the map draws with an arrow. An area needs three corners or more, and no `region`. The longer side of the picture may have 8192 pixels.
 
 Where neither the package nor this file gives a place, the layers and areas come from the map file of
 another install of the same game, such as the other edition of GTA V: one that is registered, lies beside
@@ -2327,10 +2484,10 @@ a file, start a program, open a network connection or ask the time.
 
 ### Limits
 
-| | Most operations | `map_image` | `source_identity` |
-|---|---|---|---|
-| Memory | 64 MiB | 384 MiB | 64 MiB |
-| Fuel | 5,000,000,000 | 20,000,000,000 | 20,000,000,000 |
+| | Most operations | `map_image` | `map_icons` | `source_identity` |
+|---|---|---|---|---|
+| Memory | 64 MiB | 384 MiB | 128 MiB | 64 MiB |
+| Fuel | 5,000,000,000 | 20,000,000,000 | 20,000,000,000 | 20,000,000,000 |
 
 **Fuel** is a budget of work: each instruction uses some of it, and the module is stopped when it runs out.
 There is no limit on the time by the clock. The module file may have 32 MiB, the answer 64 MiB. A module has
@@ -2353,9 +2510,10 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 |---|---|---|---|
 | `source_identity` | whether the picture of the map has to be read again | `grid?`: `[columns, rows]`, `name?` | `{"identity": string or null}`. Any text that changes when the source files do. |
 | `map_image` | the picture in `world-map.toml` | `grid?`, `name?` | `{"image": {"width", "height", "rgba_ptr", "rgba_len"}}` or `{"image": null}`. The two last fields say where in the module's memory the pixels are, 4 bytes each: red, green, blue, alpha. For a small picture `rgba_hex`, the pixels in hexadecimal, can stand in their place. |
+| `map_icons` | `[icons]` in `world-map.toml` | `names?`: the ones that are wanted | `{"icons": [{"name", "width", "height", "rgba_ptr", "rgba_len"}, …]}` or `{"icons": null}`. The pixels are handed over as in `map_image`, with an alpha that the colours are not multiplied by. A name is in lower case and comes once. Give each picture as large as the game has it, cut to its own box when it lies on a sheet. Without `names`, give all marks of the map; a wanted name that the game does not have is left out. At most 2,048 icons of up to 512 pixels a side, together 64 MiB of pixels. |
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |
-| `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …], "ends"?: [[x, y] or null, …]}` or `{"positions": null}`. An id that comes again is a further place where the same item can be begun; the map puts its mark at the one nearest to the player. `ends` says where each of them ends, such as the landing of a jump. |
+| `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …], "ends"?: [[x, y] or null, …], "choices"?: [number or null, …]}` or `{"positions": null}`. An id that comes again is a further place where the same item can be begun; the map puts its mark at the one nearest to the player. `ends` says where each of them ends, such as the landing of a jump. `choices` needs `ids` and numbers the places of one item, of which only one counts at a time; `chosen_by` of the layer says which. A number comes once for each id. The place with `null` stands for the item while the save has no number. |
 | `roads` | the roads that routes go over | – | `{"roads": [{"ends": [a, b], "kind": "highway", "street" or "lane", "one_way": bool, "line": [[x, y], …]}, …]}` or `{"roads": null}`. `ends` are the numbers of the crossings at the first and the last place of `line`; roads that meet share one. One with `one_way` is driven from the first to the last place only. |
 | `areas` | the districts of the map, and its closed areas | – | `{"areas": [{"name": string, "region"?: string or null, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
 

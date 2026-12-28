@@ -8,7 +8,6 @@ mod wrapper_rewrite;
 mod account_paths;
 mod active_account;
 mod localconfig_file;
-mod vdf_tokens;
 mod launch_option_location;
 mod launch_option_edits;
 
@@ -23,10 +22,10 @@ use self::running_steam::{SteamRunState, is_steam_process_running, steam_config_
 use self::wrapper_rewrite::{InterceptAction, run_steam_intercept};
 pub(crate) use self::account_paths::STEAM_RECORD_PREFIX;
 use self::account_paths::{SteamPaths, resolve_steam_paths};
-use self::active_account::active_steam_account;
+pub(crate) use self::active_account::active_steam_account;
 pub use self::localconfig_file::restore_steam_intercept_backup;
 use self::localconfig_file::{backup_localconfig, read_localconfig};
-use self::vdf_tokens::{VdfToken, VdfTokenKind, tokenize_vdf};
+use sa_mod_manager_steam::vdf_tokens::{VdfToken, VdfTokenKind, tokenize_vdf};
 pub(crate) use self::launch_option_location::current_launch_option;
 use self::launch_option_location::locate_launch_option;
 use self::launch_option_edits::{apply_edits, launch_option_edit, launch_option_removal_edit};

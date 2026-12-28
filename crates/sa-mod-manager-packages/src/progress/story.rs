@@ -19,6 +19,7 @@ pub use self::facts::{FactKind, Facts, LowSkill};
 pub use self::schema::parse_story;
 pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Waiting};
 pub use self::words::{Urgency, WhenRow};
+pub(super) use self::words::quoted;
 
 /// The story of one package, with every reference resolved.
 #[derive(Clone, Debug, Default)]
@@ -137,6 +138,46 @@ impl Story
     fn event(&self, key: &str) -> Option<&StoryEvent>
     {
         return self.events.iter().find(|event| return event.key == key);
+    }
+
+    /// Whether an item opens only after `needed`, among other things.
+    pub(super) fn asks_for(&self, key: &str, needed: &str) -> bool
+    {
+        let names = |need: &Need| return need.of.iter().any(|item| return item == needed);
+        return self.windows_of(key).any(|window| return window.after.iter().chain(&window.after_any).any(names));
+    }
+
+    /// Whether `closer` ends the time of an item, or of something that is asked for
+    /// before it.
+    pub(super) fn leads_to_the_end_of(&self, key: &str, closer: &str) -> bool
+    {
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        let mut left: Vec<&str> = self.windows_of.get_key_value(key).map(|(key, _)| return key.as_str()).into_iter().collect();
+        while let Some(key) = left.pop()
+        {
+            if !seen.insert(key)
+            {
+                continue;
+            }
+            for window in self.windows_of(key)
+            {
+                let decides = |end: &String| {
+                    return end == closer || self.event(end).is_some_and(|event| return event.decided_in.iter().any(|item| return item == closer));
+                };
+                if window.until.iter().any(decides)
+                {
+                    return true;
+                }
+                left.extend(window.after.iter().chain(&window.after_any).flat_map(|need| return &need.of).map(String::as_str));
+            }
+        }
+        return false;
+    }
+
+    /// Everyone who gives the player something, as the package orders them.
+    pub(super) fn people(&self) -> &[String]
+    {
+        return &self.people.names;
     }
 
     fn is_mission(&self, key: &str) -> bool

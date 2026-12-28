@@ -2,7 +2,7 @@
 
 use crate::{CodecError, FileSource};
 
-use super::item_places::{Choice, ItemPlaces, chosen, named};
+use super::item_places::{Choice, ItemPlaces, chosen};
 use super::script_places::{Point, first_character};
 use super::scripts::Scripts;
 use super::world_tables::WorldTables;
@@ -36,34 +36,21 @@ const GAY_TONY_CHARACTERS: [Character; 3] = [
     ("margot", &["margot1", "margot2"]),
 ];
 
-/// The place of the first meeting with each.
-fn first_meetings(
-    prefix: &str,
-    characters: &[Character],
-    place_of: impl Fn(&str) -> Option<Point>,
-) -> Result<ItemPlaces, CodecError>
-{
-    let places = characters.iter().map(|(name, meetings)| {
-        return (format!("{prefix}-{name}"), meetings.first().and_then(|script| return place_of(script)));
-    });
-    return named("the random characters", places);
-}
-
-/// The place of every meeting, by its number.
-fn all_meetings(
+/// The place of every meeting, by the number the save has for it.
+fn meetings(
     prefix: &str,
     characters: &[Character],
     place_of: impl Fn(&str) -> Option<Point>,
 ) -> Result<ItemPlaces, CodecError>
 {
     let mut choices = Vec::new();
-    for (name, meetings) in characters
+    for (name, scripts) in characters
     {
-        for (number, script) in (1..).zip(*meetings)
+        for (number, script) in (1..).zip(*scripts)
         {
             if let Some(place) = place_of(script)
             {
-                choices.push(Choice { id: format!("{prefix}-{name}"), number, place, end: None });
+                choices.push(Choice { id: format!("{prefix}-{name}"), number: Some(number), place, end: None });
             }
         }
     }
@@ -81,7 +68,7 @@ pub fn random_characters<S: FileSource>(
     scripts: &Scripts<'_, S>,
 ) -> Result<ItemPlaces, CodecError>
 {
-    return first_meetings("character", &CHARACTERS, |script| return waiting(scripts, script));
+    return meetings("character", &CHARACTERS, |script| return waiting(scripts, script));
 }
 
 /// All characters that can be met.
@@ -89,23 +76,7 @@ pub fn random_characters_met<S: FileSource>(
     scripts: &Scripts<'_, S>,
 ) -> Result<ItemPlaces, CodecError>
 {
-    return first_meetings("character_met", &CHARACTERS, |script| return waiting(scripts, script));
-}
-
-/// Every meeting with the characters whose errands count.
-pub fn random_character_meetings<S: FileSource>(
-    scripts: &Scripts<'_, S>,
-) -> Result<ItemPlaces, CodecError>
-{
-    return all_meetings("character", &CHARACTERS, |script| return waiting(scripts, script));
-}
-
-/// Every meeting with the characters that can be met.
-pub fn random_character_met_meetings<S: FileSource>(
-    scripts: &Scripts<'_, S>,
-) -> Result<ItemPlaces, CodecError>
-{
-    return all_meetings("character_met", &CHARACTERS, |script| return waiting(scripts, script));
+    return meetings("character_met", &CHARACTERS, |script| return waiting(scripts, script));
 }
 
 // The episodes list their characters with the script of each meeting.
@@ -115,15 +86,7 @@ pub fn lost_and_damned_characters<S: FileSource>(
 ) -> Result<ItemPlaces, CodecError>
 {
     let listed = WorldTables::read(scripts)?.characters;
-    return first_meetings("tlad-character", &LOST_AND_DAMNED_CHARACTERS, |script| return listed.get(script).copied());
-}
-
-pub fn lost_and_damned_meetings<S: FileSource>(
-    scripts: &Scripts<'_, S>,
-) -> Result<ItemPlaces, CodecError>
-{
-    let listed = WorldTables::read(scripts)?.characters;
-    return all_meetings("tlad-character", &LOST_AND_DAMNED_CHARACTERS, |script| return listed.get(script).copied());
+    return meetings("tlad-character", &LOST_AND_DAMNED_CHARACTERS, |script| return listed.get(script).copied());
 }
 
 pub fn gay_tony_characters<S: FileSource>(
@@ -131,13 +94,5 @@ pub fn gay_tony_characters<S: FileSource>(
 ) -> Result<ItemPlaces, CodecError>
 {
     let listed = WorldTables::read(scripts)?.characters;
-    return first_meetings("tbogt-character", &GAY_TONY_CHARACTERS, |script| return listed.get(script).copied());
-}
-
-pub fn gay_tony_meetings<S: FileSource>(
-    scripts: &Scripts<'_, S>,
-) -> Result<ItemPlaces, CodecError>
-{
-    let listed = WorldTables::read(scripts)?.characters;
-    return all_meetings("tbogt-character", &GAY_TONY_CHARACTERS, |script| return listed.get(script).copied());
+    return meetings("tbogt-character", &GAY_TONY_CHARACTERS, |script| return listed.get(script).copied());
 }

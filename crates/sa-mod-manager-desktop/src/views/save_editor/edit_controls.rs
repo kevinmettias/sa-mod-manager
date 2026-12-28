@@ -175,7 +175,7 @@ pub(in crate::views) fn save_editor_preset(
             return labeled_button(ui, Icon::Plus, &label, Weight::Plain);
         });
         let stage = stage.inner.on_disabled_hover_text(if count.is_some() { NOTHING_LEFT } else { "Choose what to change first" });
-        if stage.on_hover_text("Nothing is written until you save").clicked()
+        if stage.on_hover_text("Nothing is written until you apply it to the save").clicked()
         {
             *action = chosen.map(|(index, _)| return SaveEditorAction::StagePreset(index));
         }

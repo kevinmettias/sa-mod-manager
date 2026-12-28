@@ -41,7 +41,13 @@ Work to do is placed where it starts, a territory in its middle. The map also pl
 through what is missing and keeps the user's own pins and notes; see
 [Maps](#maps-world-maptoml).
 
-In the app these are the Saves, Completion and Map tabs. The checklist can be listed by
+The markers and the categories carry the game's own icons where it has one. A package names them
+in `[icons]` of its `world-map.toml`, a codec reads them from the installed game, and the window
+draws them sharp at every size; "Icons of the game" under the eye of the map switches to the
+manager's symbols. The Steam page holds the achievements of a game against the open save
+(`achievements.toml`), and leads from each to what is left of it on the checklist and the map.
+
+In the app these are the Saves, Completion, Map and Steam tabs. The checklist can be listed by
 category, by part of the story, by district, or from where the player saved outwards, and
 shows what changed since the save before, and what has opened since. A card at the top says
 where the save stands in the story, which missions come next and what should be done before
@@ -50,7 +56,7 @@ the story moves on ([the story](#the-story-storytoml)). "Only what the game coun
 profile had; a click on a point compares the shown save with that one. "Export…" writes
 the list as it is shown; its web page keeps ticks of its own for each game until "Clear my
 ticks" is clicked. A tick on an item, or "Mark done in the save" on a marker's card,
-is collected in a bar at the top; "Write to the save" writes all of them at once. Without
+is collected in a bar at the top; "Apply to save…" shows all of them once more and writes them together. Without
 a file, `saves patch` and `saves mark` change the save the active profile goes on from. A field that holds a checklist
 item is listed by the item's name (`Races: Motorcycle race`), which the search finds, in
 the app and in `saves layout`. A right-click on an item in the checklist, or "Find in
@@ -69,6 +75,18 @@ A save that does not match its own checksum or length is still shown, and "Compl
 that it is damaged or was changed by another program. The save of a running session is not
 written, as on the command line.
 
+A save is protected until the user says "Start changing this save", the first time an edit, a preset or
+a tick would change it; the chip "Protected" or "Changing" beside the save goes back and forth. The answer
+holds for that save until the manager is closed when the box is ticked, and only until the changes are
+written when it is not. Every way of changing a save goes through one check, `workspace/save_editing/change_plan.rs` in the
+engine: it makes the edited save in memory, compares it byte by byte with what was asked for, reads the checklist
+before and after, and holds each item that changed against the story as it is after all changes. What it finds stops the
+change, is risky, or is a note; `early`, `by_hand` and `[[field_rule]]` in a package's `progress.toml` say what only the
+package can know. The window shows it in the dialog "Apply to save", the commands print it with `--dry-run`, and
+a risky change goes through only after its own tick, or `--accept-risk` with its name. After the write the file is read again; one
+that is not what was meant is replaced by the backup at once. While the game runs, nothing is written in place, however
+it was started.
+
 On the command line:
 
 | Command | Does |
@@ -78,6 +96,8 @@ On the command line:
 | `saves layout <save>` | prints every field, region, checksum and unmapped range |
 | `saves raw <save> [--diff <other>] [--html <file>]` | raw view, comparison of two saves, self-contained HTML |
 | `saves mark [<save>] --done <category>[:<item>] --not-done …` | makes checklist items done or not done in the save |
+| `saves patch`, `mark`, `preset`, `edit`, `copy` with `--dry-run` | shows what would change and what stands against it, and writes nothing |
+| the same with `--accept-risk <name>` | writes a risky change; the name is the one the dry run shows in brackets, and can be a pattern such as `races/*` |
 | `saves undo [<save>]` | takes the last edit of the save back |
 | `saves preset --list [<save>]` | the presets of every loaded package, or those that would change something in this save |
 | `saves patch <save> --preset <id>… [--set <field>=<value>]…` | writes presets, and single fields on top of them; `saves preset <save> <id>` does the same for one |
@@ -830,6 +850,9 @@ the game, save, compare.
 | OD6 | The Saints Row 2 map transform | Closed: taken from the game's own code ([packfiles page](../formats/saints-row-2-packfiles.md)) |
 | OD7 | GTA San Andreas saves commands | Its built-in reader and editor stay; its layout does not set `route` |
 | OD8 | Saints Row: The Third | Kept and tested; no further work until the owner asks |
+| OD9 | SteamDB and Steam Hunters | Links only: SteamDB forbids programs to read it, and Steam Hunters offers programs nothing. Everything else comes from the files of the Steam client and, when asked for, from Steam's open pages, which are told the number of the game and nothing else |
+| OD10 | The games' icons | Read from the installed game each time and never committed |
+| OD11 | Changing a save | Never by accident: a save is protected until the user says otherwise, and only "Apply to save" writes, after a review and with a backup |
 
 ## What is left
 
@@ -844,9 +867,6 @@ the game, save, compare.
 - **Marking what a story leads to:** missions of the four games, properties, assets and
   export lists cannot be marked where the game's own scripts keep the rest of it in places
   the editor does not know. The reason is shown on each item.
-- **When things open, GTA V:** the game keeps the fate of Trevor and Michael in two story flags of its own,
-  which the layout does not read. An ending is told from how often each was played instead, which a
-  player who replays them can upset.
 - **When things open, San Andreas and Saints Row 2:** the rules for parts of the story that none of the
   checked saves is in rest on the games' scripts alone.
 - **Saints Row 2:** the 76 diversion levels are kept in `profile.dat`, which all saves

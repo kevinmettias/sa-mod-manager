@@ -21,7 +21,7 @@ const ICON_SIDE: f32 = 18.0;
 /// The pages that belong together, under the word over them.
 const GROUPS: [(&str, &[UiTab]); 3] = [
     ("Mods", &[UiTab::Content, UiTab::Mods, UiTab::Import, UiTab::Loader]),
-    ("Play", &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map]),
+    ("Play", &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map, UiTab::Steam]),
     ("Manage", &[UiTab::Home, UiTab::Health, UiTab::Telemetry, UiTab::Game]),
 ];
 
@@ -41,6 +41,7 @@ pub(super) fn page_look(tab: UiTab) -> (Icon, &'static str)
         UiTab::Saves => (Icon::Saves, "Saves"),
         UiTab::Completion => (Icon::Completion, "Completion"),
         UiTab::Map => (Icon::Map, "Map"),
+        UiTab::Steam => (Icon::Award, "Steam"),
         UiTab::Game => (Icon::Game, "Game"),
     };
 }

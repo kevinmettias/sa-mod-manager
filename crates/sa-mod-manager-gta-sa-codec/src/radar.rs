@@ -2,25 +2,13 @@
 //! texture dictionary holding one DXT1 texture. Format and measurements:
 //! `docs/formats/gta-sa-radar-map.md`.
 
-use sa_mod_manager_volition_codecs::volition_texture::decode_dxt1;
-
 use crate::archive::{Entry, MAIN_ARCHIVE, ReadArchive, entries};
-use crate::{CodecError, MapImage, read_u16, read_u32};
+use crate::texture_dictionary::textures;
+use crate::{CodecError, MapImage};
 
 /// Largest tile file read; the game's own tiles are 10 KB.
 const MAX_TILE_BYTES: usize = 32 * 1024 * 1024;
 
-const RW_STRUCT: u32 = 0x01;
-const RW_TEXTURE_NATIVE: u32 = 0x15;
-const RW_TEXTURE_DICTIONARY: u32 = 0x16;
-const RW_HEADER_BYTES: usize = 12;
-/// Offsets in a Direct3D 9 native texture's structure.
-const FORMAT_OFFSET: usize = 76;
-const WIDTH_OFFSET: usize = 80;
-const HEIGHT_OFFSET: usize = 82;
-const DATA_SIZE_OFFSET: usize = 88;
-const DATA_OFFSET: usize = 92;
-const PLATFORM_D3D9: u32 = 9;
 const RGBA_BYTES: usize = 4;
 
 /// The radar tiles of one install, in tile order.
@@ -119,16 +107,13 @@ impl<'a> RadarMap<'a>
     fn decode_tile(&self, tile: &Entry) -> Result<(u32, u32, Vec<u8>), CodecError>
     {
         let bytes = self.read_tile(tile)?;
-        let (width, height, pixels) = first_texture(&bytes).ok_or_else(|| {
-            return CodecError::new(format!(
-                "radar tile `{}` is not a Direct3D 9 DXT1 texture",
-                tile.name
-            ));
+        let texture = textures(&bytes).and_then(|textures| return textures.into_iter().next()).ok_or_else(|| {
+            return CodecError::new(format!("radar tile `{}` is not a Direct3D 9 texture", tile.name));
         })?;
-        let rgba = decode_dxt1(pixels, width, height).map_err(|reason| {
+        let picture = texture.picture().map_err(|reason| {
             return CodecError::new(format!("radar tile `{}`: {reason}", tile.name));
         })?;
-        return Ok((width, height, rgba));
+        return Ok((picture.width, picture.height, picture.rgba));
     }
 }
 
@@ -176,44 +161,6 @@ fn find_tiles(read: ReadArchive<'_>, count: usize) -> Result<Option<Vec<Entry>>,
         })
         .collect::<Result<Vec<_>, _>>()
         .map(Some);
-}
-
-/// Body of the RenderWare section at `offset` when it has the expected type.
-fn section_body(bytes: &[u8], offset: usize, expected: u32) -> Option<(usize, usize)>
-{
-    if read_u32(bytes, offset)? != expected
-    {
-        return None;
-    }
-    let length = usize::try_from(read_u32(bytes, offset.checked_add(4)?)?).ok()?;
-    return Some((offset.checked_add(RW_HEADER_BYTES)?, length));
-}
-
-/// Width, height and the DXT1 data of the first mip level of the first texture
-/// in a texture dictionary.
-fn first_texture(bytes: &[u8]) -> Option<(u32, u32, &[u8])>
-{
-    let (dictionary, _) = section_body(bytes, 0, RW_TEXTURE_DICTIONARY)?;
-    let (count_body, count_length) = section_body(bytes, dictionary, RW_STRUCT)?;
-    if read_u16(bytes, count_body)? == 0
-    {
-        return None;
-    }
-    let native = count_body.checked_add(count_length)?;
-    let (native_body, _) = section_body(bytes, native, RW_TEXTURE_NATIVE)?;
-    let (texture, texture_length) = section_body(bytes, native_body, RW_STRUCT)?;
-    let end = texture.checked_add(texture_length)?;
-    let texture = bytes.get(texture..end)?;
-    if read_u32(texture, 0)? != PLATFORM_D3D9
-        || texture.get(FORMAT_OFFSET..WIDTH_OFFSET)? != b"DXT1"
-    {
-        return None;
-    }
-    let width = u32::from(read_u16(texture, WIDTH_OFFSET)?);
-    let height = u32::from(read_u16(texture, HEIGHT_OFFSET)?);
-    let length = usize::try_from(read_u32(texture, DATA_SIZE_OFFSET)?).ok()?;
-    let pixels = texture.get(DATA_OFFSET..DATA_OFFSET.checked_add(length)?)?;
-    return Some((width, height, pixels));
 }
 
 fn canvas_bytes(tile_size: (u32, u32), columns: usize, rows: usize) -> Result<usize, CodecError>

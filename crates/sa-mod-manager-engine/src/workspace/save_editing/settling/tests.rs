@@ -3,11 +3,14 @@
 
 use crate::prelude::fs;
 use crate::workspace::plugin_saves::{EditReport, edit_save, read_save, sample_save_for_editing};
+use crate::workspace::save_editing::change_plan::Consent;
 use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use crate::workspace::save_editing::route::load_route;
 use crate::workspace::save_write::OpenedSave;
 
 const JUMP_TOTAL: &str = "stats.int[25]";
+/// The same field as the game's own codec names it.
+const JUMP_TOTAL_ADDRESS: &str = "stats.int.25";
 
 fn owned(edits: &[(&str, &str)]) -> Vec<(String, String)>
 {
@@ -27,7 +30,10 @@ fn edited(name: &str, before: &[(&str, &str)], edits: &[(&str, &str)]) -> EditRe
     for edits in [before, edits].into_iter().filter(|edits| return !edits.is_empty())
     {
         let save = read_save(&source, None).expect("read the save");
-        let written = edit_save(&save.codec, save.opened(&source), None, Some(&backups), &owned(edits));
+        // A total that is typed alone leaves a save that contradicts itself.
+        let consent = Consent::to([JUMP_TOTAL_ADDRESS.to_string()]);
+        let options = LayoutPatchOptions { backup_dir: Some(backups.clone()), consent, ..LayoutPatchOptions::default() };
+        let written = edit_save(&save.codec, save.opened(&source), &owned(edits), &options);
         report = Some(written.unwrap_or_else(|error| panic!("{edits:?}: {error}")));
     }
     fs::remove_dir_all(&root).expect("remove the fixture");
@@ -93,7 +99,7 @@ fn a_total_follows_the_items_of_a_save_that_only_a_layout_describes()
         route: &route,
         edits: &owned(&[("triggers.records[0].done", "1")]),
         marks: &[],
-        options: LayoutPatchOptions { output: Some(folder.join("edited.bbsave")), backup_dir: None },
+        options: LayoutPatchOptions { output: Some(folder.join("edited.bbsave")), ..LayoutPatchOptions::default() },
     })
     .expect("the record is edited");
     fs::remove_dir_all(&folder).expect("remove the folder");

@@ -342,7 +342,7 @@ impl ManagerWindow
                 if let Some(marker) = self.map_panel.selected_marker(map)
                 {
                     let wish = Wish { done, is_done: marker.state == MarkerState::Done };
-                    self.completion.save_marks.want(&map.save, &marker.category, &marker.item_id, wish);
+                    self.stage_mark(&map.save, &marker.category, &marker.item_id, wish);
                 }
             }
             MapAction::PlaceSelected(point) =>

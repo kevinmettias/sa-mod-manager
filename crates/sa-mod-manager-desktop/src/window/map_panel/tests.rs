@@ -36,8 +36,10 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         region: None,
         standing: None,
         person: None,
+        icon: None,
         characters: Vec::new(),
         others: Vec::new(),
+        numbered: None,
         end: None,
         is_left_out: false,
         is_perhaps_missing: false,
@@ -71,6 +73,7 @@ pub(crate) fn sample_map() -> ShownMap
             categories: Vec::new(),
             story: None,
             skills: Vec::new(),
+            steps: std::collections::BTreeMap::new(),
         },
         markers: vec![
             marker("tags", "tag-1", "Harbour wall", MarkerState::Done, Some([0.0, 0.0])),
@@ -86,6 +89,7 @@ pub(crate) fn sample_map() -> ShownMap
         explored: None,
         image: None,
         image_source_identity: Some("picture".to_string()),
+        icons: Default::default(),
     };
     let image = MapImage { width: 200, height: 200, rgba: vec![80; 200 * 200 * 4] };
     return ShownMap::new(
@@ -295,6 +299,7 @@ state = { count_field = "tags" }
             true_percent_by_category: 0.0,
             story: None,
             skills: Vec::new(),
+            steps: std::collections::BTreeMap::new(),
             categories: vec![crate::capabilities::progress::CategoryProgress {
                 id: "tags".to_string(),
                 name: "Tags".to_string(),

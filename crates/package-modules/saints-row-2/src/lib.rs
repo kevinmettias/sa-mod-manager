@@ -2,6 +2,7 @@
 
 mod archives;
 mod areas;
+mod map_icons;
 mod map_picture;
 mod navpoints;
 mod positions;
@@ -14,6 +15,7 @@ use sa_mod_manager_wasm_codec_guest::request::{operation, refuse_operation, text
 use serde_json::Value;
 
 const MAP_CODEC: &str = "saints-row-2.peg-pc";
+const ICON_CODEC: &str = "saints-row-2.map-icons";
 const NAVPOINT_CODEC: &str = "saints-row-2.cts-navpoints";
 
 export_plugin!(answer);
@@ -28,12 +30,14 @@ fn answer(request: &Value) -> Value
         "areas" if codec_id == TERRITORY_AREA_CODEC => areas::territories(),
         "diagnose" => games::saints_row_2(request),
         "map_image" if codec_id == MAP_CODEC => map_picture::map_image(request),
+        "map_icons" if codec_id == ICON_CODEC => map_icons::map_icons(request),
         "item_names" if codec_id == NAVPOINT_CODEC => navpoints::item_names(request),
         "save_recency" => saves::save_recency(request),
         "marker_positions" => positions::marker_positions(codec_id),
         "source_identity" => match codec_id
         {
             MAP_CODEC => map_picture::source_identity(request),
+            ICON_CODEC => map_icons::source_identity(),
             NAVPOINT_CODEC => navpoints::source_identity(request),
             AREA_CODEC => areas::source_identity(),
             // Outlines and middles come from the same two files.

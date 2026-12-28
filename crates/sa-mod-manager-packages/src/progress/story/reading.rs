@@ -555,6 +555,7 @@ impl<'a> StoryReading<'a>
         let is_past = closing.as_ref().and_then(|closing| return closing.decided_in).is_some_and(|key| return way.steps.contains(key));
         return Waiting {
             after: self.missing_in_words(window),
+            from: None,
             away: way.length(),
             missions: way.steps.iter().filter(|key| return self.story.is_mission(key)).count(),
             ends: closing.map(|closing| return Box::new(self.with_what_follows(closing, after_that, item))),

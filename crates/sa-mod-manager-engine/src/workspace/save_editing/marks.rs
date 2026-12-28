@@ -44,11 +44,26 @@ pub fn mark_items(
 ) -> Result<MarkedSave, AppError>
 {
     let route = route_of(&opened, game)?;
-    let chosen = MarksThatFit::choose(&opened, &route, wanted)?;
+    let chosen = marks_that_fit(&opened, &route, wanted)?;
     let request = LayoutPatchRequest { opened, route: &route, edits: &[], marks: &chosen.marks, options };
     let mut report = edit_layout_save(&request)?;
-    report.notes.extend(chosen.refusals_in_words());
+    report.notes.extend(chosen.refused);
     return Ok(MarkedSave { report, count: chosen.marks.len() });
+}
+
+/// The marks a save takes together, and why it does not take the others.
+pub struct FittingMarks
+{
+    pub marks: Vec<ItemMark>,
+    /// One sentence for each reason.
+    pub refused: Vec<String>,
+}
+
+pub fn marks_that_fit(opened: &OpenedSave<'_>, route: &SaveRoute, wanted: WantedMarks<'_>) -> Result<FittingMarks, AppError>
+{
+    let chosen = MarksThatFit::choose(opened, route, wanted)?;
+    let refused = chosen.refusals_in_words();
+    return Ok(FittingMarks { marks: chosen.marks, refused });
 }
 
 /// The marks a save takes together, and why it does not take the others. Only
@@ -89,10 +104,7 @@ impl<'s> MarksThatFit<'s>
 
     fn attempt(&self) -> Result<(), AppError>
     {
-        let options = LayoutPatchOptions { output: None, backup_dir: None };
-        let request =
-            LayoutPatchRequest { opened: *self.opened, route: self.route, edits: &[], marks: &self.marks, options };
-        return check_layout_edit(&request);
+        return check_layout_edit(self.route, self.opened, &self.marks);
     }
 
     /// Add as many of the marks as fit with the ones before, halving what is

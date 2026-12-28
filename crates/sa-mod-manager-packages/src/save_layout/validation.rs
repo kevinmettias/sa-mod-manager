@@ -135,6 +135,14 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             return Err(format_error(format, "format `encode` needs `decode`: it encodes what that decoded"));
         }
     }
+    else if !format.written_along.is_empty()
+    {
+        return Err(format_error(format, "format `written_along` needs `encode`: only a codec writes something along"));
+    }
+    if format.written_along.iter().any(|pattern| return pattern.trim_matches('*').is_empty())
+    {
+        return Err(format_error(format, "format `written_along` has a pattern without a name"));
+    }
     let field_types = collect_field_types(format);
     let mut paths: BTreeSet<&str> = BTreeSet::new();
     if let Some(checksum) = &format.checksum

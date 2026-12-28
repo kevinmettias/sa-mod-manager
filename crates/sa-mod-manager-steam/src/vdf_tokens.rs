@@ -1,8 +1,8 @@
 //! Tokenizing Steam's VDF text into quoted strings, braces and bare words with their byte spans.
 
-use super::AppError;
+use sa_mod_manager_foundation::app_error::AppError;
 
-pub(super) fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
+pub fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
 {
     let bytes = text.as_bytes();
     let mut tokens = Vec::new();
@@ -65,7 +65,7 @@ pub(super) fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
                     kind: VdfTokenKind::Bare,
                     start,
                     end: index,
-                    value: text[start..index].to_string(),
+                    value: text.get(start..index).unwrap_or_default().to_string(),
                 });
             }
         }
@@ -74,7 +74,7 @@ pub(super) fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
 }
 
 /// Read one quoted VDF string, leaving `index` just past its closing quote.
-pub(super) fn read_vdf_string(
+fn read_vdf_string(
     bytes: &[u8],
     text: &str,
     index: &mut usize,
@@ -115,7 +115,7 @@ pub(super) fn read_vdf_string(
 /// character. The character is read whole: stepping a single byte past the
 /// backslash lands inside one outside ASCII, and the next read of the text
 /// then panicked.
-pub(super) fn push_escaped_char(text: &str, index: &mut usize, value: &mut String) -> Result<(), AppError>
+fn push_escaped_char(text: &str, index: &mut usize, value: &mut String) -> Result<(), AppError>
 {
     *index = offset_past(*index, 1)?;
     let escaped = text
@@ -135,7 +135,7 @@ pub(super) fn push_escaped_char(text: &str, index: &mut usize, value: &mut Strin
 
 /// The byte offset `count` bytes past `index`. Text cannot reach past
 /// `usize::MAX`, so an overflow is reported as a malformed config.
-pub(super) fn offset_past(index: usize, count: usize) -> Result<usize, AppError>
+pub fn offset_past(index: usize, count: usize) -> Result<usize, AppError>
 {
     return index
         .checked_add(count)
@@ -144,16 +144,16 @@ pub(super) fn offset_past(index: usize, count: usize) -> Result<usize, AppError>
 
 /// A quoted VDF string with the value span recorded.
 #[derive(Clone, Debug)]
-pub(super) struct VdfToken
+pub struct VdfToken
 {
-    pub(super) kind: VdfTokenKind,
-    pub(super) start: usize,
-    pub(super) end: usize,
-    pub(super) value: String,
+    pub kind: VdfTokenKind,
+    pub start: usize,
+    pub end: usize,
+    pub value: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum VdfTokenKind
+pub enum VdfTokenKind
 {
     Str,
     Open,

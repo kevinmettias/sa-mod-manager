@@ -26,7 +26,7 @@ name = "Missions"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 55 }
 state = { array = "completion.missions", field = "done", equals = 1, verify_count = "counters.missions_completed" }
-mark = { never = "the game decides what the story offers next from other records, so the mission would still be waiting" }
+mark = { never = "the game decides what the story offers next from other records, so the mission would still be waiting", by_hand = "stops" }
 item = [
     { id = "m_arm1", name = "Franklin and Lamar" },
     { id = "m_arm2", name = "Repossession" },
@@ -105,6 +105,7 @@ name = "Hobbies and pastimes"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 10 }
 state = { array = "completion.hobbies", field = "done", equals = 1, verify_count = "counters.hobbies_completed" }
+early = { level = "note" }
 item = [
     { id = "sc_mg_off1", name = "Off-road Race 1" },
     { id = "sc_mg_off2", name = "Off-road Race 2" },
@@ -112,12 +113,12 @@ item = [
     { id = "sc_mg_off4", name = "Off-road Race 4" },
     { id = "sc_mg_off5", name = "Off-road Race 5" },
     { id = "sc_mg_off6", name = "Off-road Race 6" },
-    { id = "sc_mg_shhan", name = "Shooting Range: Hand Guns", mark = { never = "the game gives it for the medals of the rounds of this weapon" } },
-    { id = "sc_mg_shsub", name = "Shooting Range: Submachine Guns", mark = { never = "the game gives it for the medals of the rounds of this weapon" } },
-    { id = "sc_mg_shrif", name = "Shooting Range: Assault Rifles", mark = { never = "the game gives it for the medals of the rounds of this weapon" } },
-    { id = "sc_mg_shlmg", name = "Shooting Range: Light Machine Guns", mark = { never = "the game gives it for the medals of the rounds of this weapon" } },
-    { id = "sc_mg_shhvy", name = "Shooting Range: Heavy Gun", mark = { never = "the game gives it for the medals of the rounds of this weapon" } },
-    { id = "sc_mg_shsho", name = "Shooting Range: Shotguns", mark = { never = "the game gives it for the medals of the rounds of this weapon" } },
+    { id = "sc_mg_shhan", name = "Shooting Range: Hand Guns", mark = { never = "the game gives it for the medals of the rounds of this weapon", by_hand = "note" } },
+    { id = "sc_mg_shsub", name = "Shooting Range: Submachine Guns", mark = { never = "the game gives it for the medals of the rounds of this weapon", by_hand = "note" } },
+    { id = "sc_mg_shrif", name = "Shooting Range: Assault Rifles", mark = { never = "the game gives it for the medals of the rounds of this weapon", by_hand = "note" } },
+    { id = "sc_mg_shlmg", name = "Shooting Range: Light Machine Guns", mark = { never = "the game gives it for the medals of the rounds of this weapon", by_hand = "note" } },
+    { id = "sc_mg_shhvy", name = "Shooting Range: Heavy Gun", mark = { never = "the game gives it for the medals of the rounds of this weapon", by_hand = "note" } },
+    { id = "sc_mg_shsho", name = "Shooting Range: Shotguns", mark = { never = "the game gives it for the medals of the rounds of this weapon", by_hand = "note" } },
     { id = "sc_mg_tenn", name = "Tennis" },
     { id = "sc_mg_golf", name = "Golf" },
     { id = "sc_mg_bjum", name = "Parachuting - Base Jumps" },
@@ -136,18 +137,18 @@ item = [
     { id = "sc_mg_tri1", name = "Triathlon 1: Vespucci" },
     { id = "sc_mg_tri2", name = "Triathlon 2: Alamo Sea" },
     { id = "sc_mg_tri3", name = "Triathlon 3: Coyote Cross Country" },
-    { id = "sc_mgps1", name = "Flight School - Training Take Off", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps2", name = "Flight School - Runway Landing", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps3", name = "Flight School - Inverted Flight", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps4", name = "Flight School - Knife Flight", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps5", name = "Flight School - Loop the loop", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps6", name = "Flight School - Flat Hatting", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps7", name = "Flight School - Touch Down", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps8", name = "Flight School - Earn Your Wings", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps9", name = "Flight School - Helicopter Course", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps10", name = "Flight School - Helicopter Speed Run", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps11", name = "Flight School - Skydiving", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
-    { id = "sc_mgps12", name = "Flight School - Drop Zone", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
+    { id = "sc_mgps1", name = "Flight School - Training Take Off", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps2", name = "Flight School - Runway Landing", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps3", name = "Flight School - Inverted Flight", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps4", name = "Flight School - Knife Flight", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps5", name = "Flight School - Loop the loop", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps6", name = "Flight School - Flat Hatting", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps7", name = "Flight School - Touch Down", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps8", name = "Flight School - Earn Your Wings", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps9", name = "Flight School - Helicopter Course", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps10", name = "Flight School - Helicopter Speed Run", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps11", name = "Flight School - Skydiving", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
+    { id = "sc_mgps12", name = "Flight School - Drop Zone", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn", by_hand = "note" } },
 ]
 
 [[category]]
@@ -189,6 +190,7 @@ name = "Random events"
 needed_for_game_percent = 14
 adds_to_game_percent = { points = 5 }
 state = { array = "completion.random_events", field = "done", equals = 1, verify_count = "progress.random_events_done" }
+early = { level = "note" }
 item = [
     { id = "re8a", name = "Abandoned vehicle: Grand Senora Desert" },
     { id = "re8b", name = "Abandoned vehicle: wind farm" },
@@ -258,13 +260,14 @@ name = "Miscellaneous"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 15 }
 state = { array = "completion.miscellaneous", field = "done", equals = 1 }
+early = { level = "note" }
 item = [
-    { id = "sc_co_ufop1", name = "Collect Omega Spaceship Parts", mark = { never = "the game gives it when the player has brought all of them in" } },
-    { id = "sc_co_dls1", name = "Collect Dreyfuss Letter Scraps", mark = { never = "the game gives it when the player has brought all of them in" } },
+    { id = "sc_co_ufop1", name = "Collect Omega Spaceship Parts", mark = { never = "the game gives it when the player has brought all of them in", by_hand = "note" } },
+    { id = "sc_co_dls1", name = "Collect Dreyfuss Letter Scraps", mark = { never = "the game gives it when the player has brought all of them in", by_hand = "note" } },
     { id = "sc_msc_cin", name = "Cinema Visit" },
-    { id = "sc_msc_stj", name = "Stunt Jumps", mark = { never = "it follows from the single ones, further down in this list; mark those" } },
-    { id = "sc_msc_brg", name = "Under The Bridge", mark = { never = "it follows from the single ones, further down in this list; mark those" } },
-    { id = "sc_msc_kft", name = "Knife Flights", mark = { never = "it follows from the single ones, further down in this list; mark those" } },
+    { id = "sc_msc_stj", name = "Stunt Jumps", mark = { never = "it follows from the single ones, further down in this list; mark those", by_hand = "note" } },
+    { id = "sc_msc_brg", name = "Under The Bridge", mark = { never = "it follows from the single ones, further down in this list; mark those", by_hand = "note" } },
+    { id = "sc_msc_kft", name = "Knife Flights", mark = { never = "it follows from the single ones, further down in this list; mark those", by_hand = "note" } },
     { id = "sc_msc_ppy", name = "Property Purchase" },
     { id = "sc_msc_veh", name = "Online Vehicle Purchase" },
     { id = "sc_msc_chp", name = "Walk and Play with Chop" },
@@ -279,6 +282,7 @@ name = "Friend activities"
 needed_for_game_percent = true
 adds_to_game_percent = { points = 5 }
 state = { array = "completion.friends", field = "done", equals = 1 }
+early = { level = "note" }
 item = [
     { id = "sc_fr_bar", name = "Friends: Bar Visit" },
     { id = "sc_fr_cin", name = "Friends: Cinema Visit" },
@@ -291,6 +295,7 @@ item = [
 id = "letter-scraps"
 name = "Letter scraps"
 needed_for_game_percent = true
+early = { level = "fine" }
 items = { count = 50, id_format = "letter-scrap-{:02}", name_format = "Letter scrap {n}" }
 state = { array = "collectibles.letter_scraps", verify_count = "counters.letter_scraps_collected" }
 
@@ -298,6 +303,8 @@ state = { array = "collectibles.letter_scraps", verify_count = "counters.letter_
 id = "spaceship-parts"
 name = "Spaceship parts"
 needed_for_game_percent = true
+# Inferred: the parts lie about only after the stranger has asked for them.
+early = { level = "note", reason = "the parts lie about only after the stranger has asked for them" }
 items = { count = 50, id_format = "spaceship-part-{:02}", name_format = "Spaceship part {n}" }
 state = { array = "collectibles.spaceship_parts", verify_count = "counters.spaceship_parts_collected" }
 
@@ -305,6 +312,7 @@ state = { array = "collectibles.spaceship_parts", verify_count = "counters.space
 id = "stunt-jumps"
 name = "Stunt jumps"
 needed_for_game_percent = 25
+early = { level = "fine" }
 items = { count = 50, id_format = "stunt-jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "collectibles.stunt_jumps_completed", verify_count = "counters.stunt_jumps_completed" }
 
@@ -314,6 +322,7 @@ state = { array = "collectibles.stunt_jumps_completed", verify_count = "counters
 id = "under-the-bridge"
 name = "Under the bridge"
 needed_for_game_percent = 25
+early = { level = "fine" }
 items = { count = 53, id_format = "under-the-bridge-{:02}", name_format = "Flight under a bridge {n}" }
 state = { array = "collectibles.bridges", verify_count = "progress.bridges_done" }
 
@@ -321,24 +330,30 @@ state = { array = "collectibles.bridges", verify_count = "progress.bridges_done"
 id = "knife-flights"
 name = "Knife flights"
 needed_for_game_percent = 8
+early = { level = "fine" }
 items = { count = 15, id_format = "knife-flight-{:02}", name_format = "Knife flight {n}" }
 state = { array = "collectibles.knife_flights", verify_count = "counters.knife_flights_completed" }
 
 [[category]]
 id = "nuclear-waste"
 name = "Nuclear waste"
+early = { level = "note" }
 items = { count = 30, id_format = "nuclear-waste-{:02}", name_format = "Nuclear waste barrel {n}" }
 state = { array = "collectibles.nuclear_waste", verify_count = "counters.nuclear_waste_collected" }
 
 [[category]]
 id = "submarine-pieces"
 name = "Submarine pieces"
+# Inferred: the pieces lie about only after the stranger has asked for them.
+early = { level = "note", reason = "the pieces lie about only after the stranger has asked for them" }
 items = { count = 30, id_format = "submarine-piece-{:02}", name_format = "Submarine piece {n}" }
 state = { array = "collectibles.submarine_pieces", verify_count = "counters.submarine_pieces_collected" }
 
 [[category]]
 id = "epsilon-tracts"
 name = "Epsilon tracts"
+# Inferred: nobody has tried a save in which the tracts were found before the stranger asked for them.
+early = "a stranger's job hands them out, and nobody has tried what the job makes of tracts that were found before it"
 items = { count = 10, id_format = "epsilon-tract-{:02}", name_format = "Epsilon tract {n}" }
 state = { array = "collectibles.epsilon_tracts", verify_count = "counters.epsilon_tracts_collected" }
 
@@ -346,6 +361,8 @@ state = { array = "collectibles.epsilon_tracts", verify_count = "counters.epsilo
 id = "wildlife-photos"
 name = "Wildlife photographs"
 state = { array = "collectibles.wildlife_photos" }
+# Inferred: nobody has tried a save in which the photos were taken before the stranger asked for them.
+early = "a stranger's job asks for them, and nobody has tried what the job makes of photos that were taken before it"
 item = [
     { id = "boar", name = "Boar" },
     { id = "cat", name = "Cat" },
@@ -372,6 +389,7 @@ item = [
 [[category]]
 id = "monkey-mosaics"
 name = "Monkey mosaics"
+early = { level = "fine" }
 items = { count = 50, id_format = "monkey-mosaic-{:02}", name_format = "Monkey mosaic {n}" }
 state = { array = "collectibles.monkey_mosaics" }
 
@@ -426,9 +444,10 @@ item = [
 id = "optional-activities"
 name = "Activities"
 state = { array = "completion.optional_activities", field = "done", equals = 1 }
+early = { level = "note" }
 item = [
-    { id = "sc_msc_div", name = "Diving Pickups", mark = { never = "the game gives it when the player has collected all of them" } },
-    { id = "sc_msc_son", name = "Sonar Collections", mark = { never = "the game gives it when the player has collected all of them" } },
+    { id = "sc_msc_div", name = "Diving Pickups", mark = { never = "the game gives it when the player has collected all of them", by_hand = "note" } },
+    { id = "sc_msc_son", name = "Sonar Collections", mark = { never = "the game gives it when the player has collected all of them", by_hand = "note" } },
     { id = "sc_msc_yog", name = "Yoga" },
     { id = "sc_msc_cab", name = "Cable Car Ride" },
     { id = "sc_msc_wsh", name = "Car Wash" },
@@ -472,6 +491,7 @@ item = [
 [[category]]
 id = "optional-friends"
 name = "Friend activities (extra)"
+early = { level = "note" }
 item = [
     { id = "sc_fr_gol", name = "Friends: Play Golf", state = { array = "completion.other_activities", where = { field = "label", equals = "SC_FR_GOL" }, field = "done", equals = 1 } },
     { id = "sc_fr_ten", name = "Friends: Play Tennis", state = { array = "completion.other_activities", where = { field = "label", equals = "SC_FR_TEN" }, field = "done", equals = 1 } },
@@ -483,6 +503,7 @@ item = [
 [[category]]
 id = "gold-missions"
 name = "Gold medals: missions"
+early = { level = "note", reason = "it is the medal of a mission that was not played yet" }
 item = [
     { id = "gold-arm1", name = "Franklin and Lamar", state = { array = "results.missions", where = { field = "label", equals = "ARM1" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.missions[0].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
     { id = "gold-arm2", name = "Repossession", state = { array = "results.missions", where = { field = "label", equals = "ARM2" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.missions[1].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
@@ -564,6 +585,7 @@ item = [
 [[category]]
 id = "gold-strangers"
 name = "Gold medals: strangers and freaks"
+early = { level = "note", reason = "it is the medal of a mission that was not played yet" }
 item = [
     { id = "gold-rc_barry_1", name = "Grass Roots - Michael", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_1" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.strangers[2].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
     { id = "gold-rc_barry_2", name = "Grass Roots - Trevor", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_2" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.strangers[3].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
@@ -614,6 +636,7 @@ item = [
 id = "gold-rampages"
 name = "Gold medals: rampages"
 state = { array = "results.medals", field = "result", equals = 3 }
+early = { level = "note", reason = "it is the medal of a rampage that was not played yet" }
 item = [
     { id = "gold-rampage-1", name = "Rampage 1", mark = { undone = 2, needs = { field = "results.medals[0].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
     { id = "gold-rampage-2", name = "Rampage 5", mark = { undone = 2, needs = { field = "results.medals[1].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
@@ -626,6 +649,7 @@ item = [
 id = "gold-flight-school"
 name = "Gold medals: flight school"
 state = { array = "results.medals", first = 5, field = "result", equals = 3 }
+early = { level = "note" }
 item = [
     { id = "gold-flight-1", name = "Training Take Off", mark = { undone = 2, needs = { field = "results.medals[5].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
     { id = "gold-flight-2", name = "Runway Landing", mark = { undone = 2, needs = { field = "results.medals[6].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
@@ -647,6 +671,7 @@ item = [
 id = "gold-shooting-range"
 name = "Gold medals: shooting range"
 state = { array = "results.medals", first = 17, field = "result", equals = 3 }
+early = { level = "note" }
 item = [
     { id = "gold-range-01", name = "Hand guns, round 1", mark = { undone = 2, needs = { field = "results.medals[17].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
     { id = "gold-range-02", name = "Hand guns, round 2", mark = { undone = 2, needs = { field = "results.medals[18].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
@@ -676,6 +701,7 @@ item = [
 id = "first-places"
 name = "First places: triathlons and off-road races"
 state = { array = "results.places", field = "result", equals = 1 }
+early = { level = "note" }
 item = [
     { id = "first-tri1", name = "Triathlon 1: Vespucci", mark = { undone = 2, needs = { field = "results.places[0].done", equals = 1, reason = "the race has to be done before its place can change" } } },
     { id = "first-tri2", name = "Triathlon 2: Alamo Sea", mark = { undone = 2, needs = { field = "results.places[1].done", equals = 1, reason = "the race has to be done before its place can change" } } },
@@ -719,6 +745,7 @@ item = [
 id = "skills"
 name = "Skills at the maximum"
 mark = { done = 100, undone = 99 }
+early = { level = "fine" }
 item = [
     { id = "michael-special-ability", name = "Michael: special ability", state = { field = "michael.special_ability", at_least = 100 } },
     { id = "michael-stamina", name = "Michael: stamina", state = { field = "michael.stamina", at_least = 100 } },
@@ -750,6 +777,7 @@ item = [
 id = "peyote-plants"
 name = "Peyote plants"
 state = { array = "collectibles.peyotes" }
+early = { level = "fine" }
 item = [
     { id = "peyote-land-01", name = "Peyote plant on land 1" },
     { id = "peyote-land-02", name = "Peyote plant on land 2" },
@@ -784,6 +812,7 @@ item = [
 id = "murder-mystery"
 name = "Murder mystery"
 state = { array = "collectibles.murder_mystery" }
+early = { level = "note" }
 item = [
     { id = "murder-mystery-clue-1", name = "Writing on a wall 1" },
     { id = "murder-mystery-clue-2", name = "Writing on a wall 2" },
@@ -797,5 +826,20 @@ item = [
 [[category]]
 id = "sale-signs"
 name = "For-sale signs"
+# Inferred: nobody has tried a save in which the signs were gone before the stranger asked for it.
+early = "a stranger's job asks for them, and nobody has tried what the job makes of signs that were gone before it"
 items = { count = 15, id_format = "sale-sign-{:02}", name_format = "For-sale sign {n}" }
 state = { array = "collectibles.sale_signs" }
+
+# Who died in the ending is never played again, so what is changed on him does nothing.
+[[field_rule]]
+field = "michael.*"
+when = { field = "story.michael_killed", equals = 1 }
+level = "note"
+reason = "Michael died in the ending of this save, so this changes nothing in the game"
+
+[[field_rule]]
+field = "trevor.*"
+when = { field = "story.trevor_killed", equals = 1 }
+level = "note"
+reason = "Trevor died in the ending of this save, so this changes nothing in the game"

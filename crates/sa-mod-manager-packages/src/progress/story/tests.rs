@@ -106,7 +106,7 @@ fn standing_in(progress: &ProgressLayout, story: &Story, done: &[&str], events: 
             return with_states(category, states);
         })
         .collect();
-    return StoryStanding::new(story, progress, &categories, events);
+    return StoryStanding::new(story, progress, &categories, events, &BTreeMap::new());
 }
 
 fn with_states(category: &super::super::schema::ProgressCategory, states: Vec<Option<bool>>) -> CategoryProgress
@@ -315,7 +315,7 @@ fn a_category_that_is_only_counted_still_opens_things()
                 return counted;
             })
             .collect();
-        return StoryStanding::new(&story, &progress, &categories, &story.events.iter().map(|event| return (event.key.clone(), Some(false))).collect());
+        return StoryStanding::new(&story, &progress, &categories, &story.events.iter().map(|event| return (event.key.clone(), Some(false))).collect(), &BTreeMap::new());
     };
 
     assert_eq!(words(&standing(1), "missions/last"), "Opens after 2 of 4 in “Tags”.");
@@ -501,7 +501,7 @@ fn what_the_checklist_leaves_out_is_not_counted_as_done()
     tags.left_out_items = tags.missing_items.drain(..2).collect();
     tags.missing = 2;
     let events = story.events.iter().map(|event| return (event.key.clone(), Some(false))).collect();
-    let standing = StoryStanding::new(&story, &progress, &categories, &events);
+    let standing = StoryStanding::new(&story, &progress, &categories, &events, &BTreeMap::new());
     assert_eq!(words(&standing, "dates/ann"), "Opens after “tag-2” and “tag-3”.", "two are left, so two are asked for");
 }
 
@@ -535,7 +535,7 @@ fn left_after_playing(progress: &ProgressLayout, story: &Story) -> Vec<String>
                 return with_states(category, category.items.iter().map(is_done).collect());
             })
             .collect();
-        let standing = StoryStanding::new(story, progress, &categories, &events);
+        let standing = StoryStanding::new(story, progress, &categories, &events, &BTreeMap::new());
         assert_eq!(names(&standing.done_too_early), Vec::<String>::new());
         let open: Vec<String> = standing
             .items()

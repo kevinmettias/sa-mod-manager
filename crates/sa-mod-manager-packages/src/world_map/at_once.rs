@@ -38,7 +38,7 @@ pub(super) fn each_of<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sy
 /// What a thread came to. One that panicked does so here.
 pub(super) fn answer_of<R>(thread: ScopedJoinHandle<'_, R>) -> R
 {
-    return thread.join().unwrap_or_else(|panic| return resume_unwind(panic));
+    return thread.join().unwrap_or_else(|panic| resume_unwind(panic));
 }
 
 #[cfg(test)]

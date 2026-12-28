@@ -104,10 +104,12 @@ position = { codec = "gta-iv.friend-activity-positions" }
 [[layer]]
 category = "random_characters"
 position = { codec = "gta-iv.random-character-positions" }
+chosen_by = "step"
 
 [[layer]]
 category = "random_characters_met"
 position = { codec = "gta-iv.random-character-met-positions" }
+chosen_by = "step"
 
 [[layer]]
 category = "drug_deliveries"
@@ -129,11 +131,13 @@ position = { codec = "gta-iv.pigeon-positions" }
 category = "most_wanted"
 position = { codec = "gta-iv.most-wanted-positions" }
 
-# All fares begin at the cab depot, where Roman's cab waits.
+# Where the passenger of each fare waits, and where to take them. The save has both once
+# the first job has begun; until then the fares are at the cab depot.
 [[layer]]
 category = "taxi_jobs"
 position = { codec = "gta-iv.taxi-job-positions" }
 shared = true
+chosen_by = { place = "completion.taxi_customers[{}]", end = "completion.taxi_ends[{}]" }
 
 # Any police car will do. These are the police stations where the game parks some.
 [[layer]]
@@ -166,6 +170,7 @@ position = { codec = "gta-iv.tlad-friend-activity-positions" }
 [[layer]]
 category = "tlad_random_characters"
 position = { codec = "gta-iv.tlad-random-character-positions" }
+chosen_by = "step"
 
 [[layer]]
 category = "tlad_seagulls"
@@ -204,6 +209,7 @@ position = { codec = "gta-iv.tbogt-friend-activity-positions" }
 [[layer]]
 category = "tbogt_random_characters"
 position = { codec = "gta-iv.tbogt-random-character-positions" }
+chosen_by = "step"
 
 [[layer]]
 category = "tbogt_seagulls"
@@ -228,6 +234,196 @@ position = { codec = "gta-iv.tbogt-stunt-jump-positions" }
 [[layer]]
 category = "tbogt_full_scores"
 position = { codec = "gta-iv.tbogt-full-score-positions" }
+
+# The marks of the game's own map, by the names of their textures. Those only an
+# episode has are named with its folder. Who gives a mission, and with which mark,
+# is a table of `main.sco`; so is the mark of each place where friends can be
+# taken. Without a mark of its own in the game: QUB3D, the stunt jumps, the
+# pigeons and the seagulls.
+[icons]
+codec = "gta-iv.map-icons"
+player = "radar_centre"
+
+[icons.categories]
+races = "radar_raceflag"
+assassinations = "radar_assassin"
+random_characters = "radar_male"
+random_characters_met = "radar_male"
+car_thefts = "radar_car"
+drug_deliveries = "radar_littlejacob"
+tlad_gang_wars = "tlad/radar_gangwar"
+tlad_bike_races = "tlad/radar_roadrage"
+tlad_dirty_laundry = "tlad/episode_blip_8"
+tlad_random_characters = "radar_male"
+tlad_war_weapons = "tlad/radar_jimsweapon"
+tbogt_drug_wars = "tbogt/episode_blip_14"
+tbogt_base_jumps = "tbogt/episode_blip_12"
+tbogt_triathlons = "radar_raceflag"
+tbogt_random_characters = "radar_female"
+# The game shows no mark for these, or a plain dot. They have the one that comes nearest.
+exotic_exports = "radar_car"
+vigilante = "radar_police"
+most_wanted = "radar_police"
+taxi_jobs = "radar_taxi"
+tlad_bike_thefts = "tlad/radar_motorcycle"
+tbogt_club_management = "tbogt/episode_blip_7"
+tbogt_war_weapons = "radar_weapons"
+
+[icons.people]
+Roman = "radar_roman"
+Vlad = "radar_vlad"
+Michelle = "radar_michelle"
+"Little Jacob" = "radar_littlejacob"
+Faustin = "radar_faustin"
+Dimitri = "radar_dimitri"
+Manny = "radar_manny"
+Elizabeta = "radar_elizabeta"
+Brucie = "radar_brucie"
+"Playboy X" = "radar_playboyx"
+Dwayne = "radar_dwayne"
+Francis = "radar_mcfrancis"
+"United Liberty Paper" = "radar_united_liberty_paper"
+Packie = "radar_mcpackie"
+Ray = "radar_rayboccino"
+Gerald = "radar_mcgerry"
+Derrick = "radar_mcderrick"
+Bernie = "radar_berniecrane"
+"Phil Bell" = "radar_philbell"
+Pegorino = "radar_jimmy"
+Gravelli = "radar_gambetti"
+"The Fixer" = "radar_assassin"
+"Ilyena Faustin" = "radar_female"
+Sara = "radar_female"
+"Marnie Allen" = "radar_female"
+"Gracie Ancelotti" = "radar_female"
+"Cherise Glover" = "radar_female"
+Billy = "tlad/episode_blip_7"
+Jim = "tlad/episode_blip_12"
+Stubbs = "tlad/episode_blip_8"
+Ashley = "tlad/episode_blip_11"
+Tony = "tbogt/episode_blip_3"
+Mori = "tbogt/episode_blip_2"
+Yusuf = "tbogt/episode_blip_6"
+# Their missions start at the house of Luis' mother, with her mark.
+"Armando and Henrique" = "tbogt/episode_blip_8"
+"Luis' mother" = "tbogt/episode_blip_8"
+Bulgarin = "tbogt/episode_blip_1"
+Rocco = "tbogt/episode_blip_5"
+Arnaud = "radar_male"
+
+# Before they are known, the first contact of each of them is a question mark.
+[[icons.items]]
+icon = "radar_cia"
+items = ["story_missions/mission-47", "story_missions/mission-54"]
+
+# The last mission has no contact. Which ending it is, is decided at Pegorino's.
+[[icons.items]]
+icon = "radar_jimmy"
+items = ["story_missions/mission-91"]
+
+# These two have another letter in the episode than in the game.
+[[icons.items]]
+icon = "tlad/episode_blip_9"
+items = [
+    "tlad_story_missions/tlad-mission-101", "tlad_story_missions/tlad-mission-115",
+    "tlad_story_missions/tlad-mission-116", "tlad_story_missions/tlad-mission-117",
+]
+
+[[icons.items]]
+icon = "tlad/episode_blip_10"
+items = [
+    "tlad_story_missions/tlad-mission-118", "tlad_story_missions/tlad-mission-119",
+    "tlad_story_missions/tlad-mission-120",
+]
+
+# What a person gives beside the missions has the mark of what it is.
+[[icons.items]]
+icon = "radar_raceflag"
+items = ["races/*"]
+
+[[icons.items]]
+icon = "radar_car"
+items = ["exotic_exports/*"]
+
+[[icons.items]]
+icon = "tbogt/episode_blip_14"
+items = ["tbogt_drug_wars/*"]
+
+[[icons.items]]
+icon = "radar_8ball"
+items = [
+    "minigames/pool", "friend_activities/*-pool", "tlad_minigames/tlad-pool",
+    "tlad_friend_activities/*-pool", "tbogt_minigames/tbogt-pool", "tbogt_friend_activities/*-pool",
+]
+
+[[icons.items]]
+icon = "radar_darts"
+items = [
+    "minigames/darts", "friend_activities/*-darts", "tlad_minigames/tlad-darts",
+    "tlad_friend_activities/*-darts", "tbogt_minigames/tbogt-darts", "tbogt_friend_activities/*-darts",
+]
+
+[[icons.items]]
+icon = "radar_bowling"
+items = ["minigames/bowling", "friend_activities/*-bowling"]
+
+[[icons.items]]
+icon = "radar_bar"
+items = [
+    "friend_activities/*-drinking", "tlad_friend_activities/*-drinking",
+    "tbogt_friend_activities/*-drinking",
+]
+
+# The place shown is the first of its kind: Cluckin' Bell, and the cabaret.
+[[icons.items]]
+icon = "radar_chicken"
+items = [
+    "friend_activities/*-eating", "tlad_friend_activities/*-eating",
+    "tbogt_friend_activities/*-eating",
+]
+
+[[icons.items]]
+icon = "radar_cabaret"
+items = ["friend_activities/*-show", "tlad_friend_activities/*-show"]
+
+[[icons.items]]
+icon = "radar_stripclub"
+items = [
+    "friend_activities/*-strip_club", "tlad_friend_activities/*-strip_club",
+    "tbogt_friend_activities/*-strip_club",
+]
+
+[[icons.items]]
+icon = "radar_boattour"
+items = ["friend_activities/friend-brucie-boating"]
+
+[[icons.items]]
+icon = "radar_helitour"
+items = ["friend_activities/friend-brucie-helicopter"]
+
+[[icons.items]]
+icon = "tlad/radar_airhockey"
+items = ["tlad_minigames/tlad-air_hockey", "tlad_friend_activities/*-airhockey"]
+
+[[icons.items]]
+icon = "tbogt/radar_airhockey"
+items = ["tbogt_minigames/tbogt-air_hockey", "tbogt_friend_activities/*-airhockey"]
+
+[[icons.items]]
+icon = "tlad/radar_armwrestling"
+items = ["tlad_minigames/tlad-arm_wrestling"]
+
+[[icons.items]]
+icon = "tbogt/episode_blip_15"
+items = ["tbogt_minigames/tbogt-golf", "tbogt_friend_activities/*-golf"]
+
+[[icons.items]]
+icon = "radar_club"
+items = ["tbogt_minigames/tbogt-champagne", "tbogt_minigames/tbogt-dancing"]
+
+[[icons.items]]
+icon = "tbogt/territory_1"
+items = ["tbogt_minigames/tbogt-cage_fighting"]
 
 # The character that stands for each category on a marker that is large enough.
 [symbols]

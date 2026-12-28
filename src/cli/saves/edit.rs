@@ -1,7 +1,10 @@
 //! `saves edit`: write an edited copy of a save with its checksum recalculated; the original is never modified.
 
+use super::checked_writing::{WriteChecks, print_findings};
 use super::fields::refuse_layout_save;
 use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, open_save_document, print_json_report};
+use crate::capabilities::progress::ChangeFinding;
+use crate::prelude::Path;
 
 pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -10,9 +13,14 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
     let mut output: Option<PathBuf> = None;
     let mut edits: Vec<(String, String)> = Vec::new();
     let mut json = false;
+    let mut checks = WriteChecks::default();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
+        if checks.take(&argument, &mut iter)?
+        {
+            continue;
+        }
         match argument.as_str()
         {
             "--json" => json = true,
@@ -75,7 +83,13 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
         let value = document.typed_value(field, text);
         document.set(field, value)?;
     }
-    let report = document.write_derived(&output)?;
+    let findings = document.findings()?;
+    if checks.is_dry_run
+    {
+        return look_at(&path, &document.changes(), &findings, json);
+    }
+    checks.require(&findings)?;
+    let report = document.write_derived(&output, &checks.consent())?;
     if json
     {
         print_json_report(&report)?;
@@ -87,5 +101,22 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
     {
         println!("  {change}");
     }
+    print_findings(&report.findings);
+    return Ok(());
+}
+
+/// Tell what the command would do.
+fn look_at(save: &Path, changes: &[String], findings: &[ChangeFinding], json: bool) -> Result<(), AppError>
+{
+    if json
+    {
+        return print_json_report(&serde_json::json!({ "dry_run": true, "source": save, "changes": changes, "findings": findings }));
+    }
+    println!("dry run, nothing is written: {}", save.display());
+    for change in changes
+    {
+        println!("  {change}");
+    }
+    print_findings(findings);
     return Ok(());
 }

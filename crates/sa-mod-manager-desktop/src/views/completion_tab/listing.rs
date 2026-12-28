@@ -155,6 +155,12 @@ impl ItemGroup
         return self.key == NEAREST;
     }
 
+    /// Who gives what is in it, when it is put together by that.
+    pub(super) fn person(&self) -> Option<&str>
+    {
+        return self.key.strip_prefix(PERSON_KEY).filter(|name| return !name.is_empty());
+    }
+
     /// When what is left of it can be done.
     pub(super) fn when(&self) -> When
     {
@@ -680,15 +686,18 @@ fn by_story(parts: &[PartStanding], request: &ListingRequest<'_>, seen: &[Seen<'
     return groups;
 }
 
+/// What the key of a group begins with that has what one person gives.
+const PERSON_KEY: &str = "person:";
+
 /// The items by who gives them, in the order in which the package names them.
 fn by_person(people: &[String], request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
 {
     let given = |person: Option<&str>| return seen.iter().filter(|item| return item.person == person).collect::<Vec<_>>();
     let mut groups: Vec<ItemGroup> = people
         .iter()
-        .map(|person| return mixed_group(format!("person:{person}"), person.clone(), request, &given(Some(person))))
+        .map(|person| return mixed_group(format!("{PERSON_KEY}{person}"), person.clone(), request, &given(Some(person))))
         .collect();
-    groups.push(mixed_group("person:".to_string(), NO_PERSON.to_string(), request, &given(None)));
+    groups.push(mixed_group(PERSON_KEY.to_string(), NO_PERSON.to_string(), request, &given(None)));
     return groups;
 }
 
@@ -1039,7 +1048,7 @@ mod tests
     fn what_can_be_done_now_stands_before_what_is_nearer_and_waits()
     {
         let (far, near) = (known(Some("Airport"), 900.0), known(Some("Harbour"), 20.0));
-        let waiting = Waiting { after: vec!["The Bridge".to_string()], away: 1, missions: 1, ends: None, only_without: false };
+        let waiting = Waiting { after: vec!["The Bridge".to_string()], away: 1, missions: 1, from: None, ends: None, only_without: false };
         let (now, later) = (standing(Availability::Now { ends: None }), standing(Availability::Later(waiting)));
         let items = [
             Seen { standing: Some(&later), ..seen("Quay", MarkerState::Missing, Some(&near)) },

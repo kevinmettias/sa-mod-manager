@@ -16,11 +16,12 @@ struct Layer
 
 /// From the lowest up. The core knows what a game is and never which games
 /// exist, so no crate that names a game or a tool is in any of these lists.
-const LAYERS: [Layer; 5] = [
+const LAYERS: [Layer; 6] = [
     Layer {
         manifest: "crates/sa-mod-manager-foundation/Cargo.toml",
         may_use: &["sa-mod-manager-content-identity", "sa-mod-manager-file-system"],
     },
+    Layer { manifest: "crates/sa-mod-manager-steam/Cargo.toml", may_use: &["sa-mod-manager-foundation"] },
     Layer {
         manifest: "crates/sa-mod-manager-packages/Cargo.toml",
         may_use: &[
@@ -40,6 +41,7 @@ const LAYERS: [Layer; 5] = [
             "sa-mod-manager-plugin-contract",
             "sa-mod-manager-plugin-host",
             "sa-mod-manager-record-log",
+            "sa-mod-manager-steam",
         ],
     },
     Layer { manifest: "crates/sa-mod-manager-desktop/Cargo.toml", may_use: &["sa-mod-manager-engine"] },

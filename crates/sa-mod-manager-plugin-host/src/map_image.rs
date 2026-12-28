@@ -18,11 +18,12 @@ struct MapImageResponse
     image: Option<MapImagePayload>,
 }
 
+/// A picture as an answer describes it: its size, and where its pixels are.
 #[derive(Deserialize)]
-struct MapImagePayload
+pub(crate) struct MapImagePayload
 {
-    width: u32,
-    height: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     #[serde(default)]
     rgba_ptr: Option<u32>,
     #[serde(default)]
@@ -40,10 +41,12 @@ pub(crate) fn decode_response(
 {
     let response: MapImageResponse =
         serde_json::from_str(text).map_err(|err| err.to_string())?;
-    let Some(payload) = response.image else
-    {
-        return Ok(None);
-    };
+    return response.image.map(|payload| return picture_of(payload, memory)).transpose();
+}
+
+/// The picture an answer describes, with its pixels copied out of `memory`.
+pub(crate) fn picture_of(payload: MapImagePayload, memory: Option<&[u8]>) -> Result<MapImage, String>
+{
     let expected = expected_rgba_bytes(payload.width, payload.height)?;
     let rgba = match (payload.rgba_ptr, payload.rgba_len, payload.rgba_hex)
     {
@@ -62,11 +65,11 @@ pub(crate) fn decode_response(
     {
         return Err(format!("rgba has {} bytes, expected {expected}", rgba.len()));
     }
-    return Ok(Some(MapImage {
+    return Ok(MapImage {
         width: payload.width,
         height: payload.height,
         rgba,
-    }));
+    });
 }
 
 fn expected_rgba_bytes(width: u32, height: u32) -> Result<usize, String>

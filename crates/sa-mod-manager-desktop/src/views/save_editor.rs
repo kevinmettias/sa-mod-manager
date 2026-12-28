@@ -3,9 +3,9 @@
 use eframe::egui;
 use super::super::window::ManagerWindow;
 use super::super::window::{
-    ComparedSave, FieldDifference, RawTreeLine, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace, WaitingSave,
+    ComparedSave, FieldDifference, RawTreeLine, ReviewFrom, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace, WaitingSave,
 };
-use super::{BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppError, enumerate};
+use super::{BTreeMap, FieldKind, PathBuf, resolve, preset_edits, AppError, enumerate};
 use crate::prelude::{PluginSave, SaveCodec, unix_now};
 use crate::capabilities::raw_view::{RawFieldNode, RawView};
 use std::path::Path;
@@ -26,6 +26,7 @@ mod staging;
 mod value_check;
 mod writing;
 
+pub(super) use self::save_bar::changes;
 pub(super) use self::window_frame::save_editor_draw_window;
 pub(super) use self::raw_tab::save_editor_raw_tab;
 pub(super) use self::edit_controls::save_editor_controls;
@@ -58,6 +59,8 @@ pub(super) enum SaveEditorAction
     SaveAs(PathBuf),
     /// Make the save what it was before the last edit that was written.
     TakeBack,
+    /// Say whether the open save may be changed.
+    TurnProtection,
     Undo,
     Redo,
     Discard,
@@ -138,6 +141,8 @@ impl ManagerWindow
         let mut editor = std::mem::take(&mut self.save_editor);
         let mut action: Option<SaveEditorAction> = None;
         let mut open_window = true;
+        let is_changing = editor.loaded.as_ref().is_none_or(|loaded| return self.protection.may_change(&loaded.place));
+        editor.edits.protect(!is_changing);
         self::save_bar::undo_keys(ctx, &mut editor);
         if let Some(loaded) = &editor.loaded
         {
@@ -150,9 +155,13 @@ impl ManagerWindow
         let title = editor.loaded.as_ref().and_then(|loaded| return self.save_titles.of(&loaded.place, loaded.read_unix));
         save_editor_draw_window(ctx, &mut editor, title, &mut open_window, &mut action);
         self.save_titles.read_wanted(ctx, &self.game_root());
-        editor.open = open_window;
         self.save_editor = editor;
+        if !open_window
+        {
+            self.close_editor();
+        }
         self.save_editor_handle_action(action);
+        self.ask_for_held_edits();
     }
 
     pub(super) fn save_editor_handle_action(&mut self, action: Option<SaveEditorAction>)
@@ -168,8 +177,17 @@ impl ManagerWindow
                     let _ = self.save_editor_load(waiting.place, waiting.shown);
                 }
             }
-            Some(SaveEditorAction::Apply) => self.save_editor_apply(None),
-            Some(SaveEditorAction::SaveAs(path)) => self.save_editor_apply(Some(&path)),
+            Some(SaveEditorAction::Apply) => self.review_staged(ReviewFrom::Editor, None),
+            Some(SaveEditorAction::SaveAs(path)) => self.review_staged(ReviewFrom::Editor, Some(path)),
+            Some(SaveEditorAction::TurnProtection) =>
+            {
+                let shown = self.save_editor.loaded.as_ref().map(|loaded| return (loaded.place.clone(), loaded.path.clone()));
+                if let Some((place, path)) = shown
+                {
+                    let name = path.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.turn_protection(&place, &name);
+                }
+            }
             Some(SaveEditorAction::TakeBack) => self.save_editor_take_back(),
             Some(step @ (SaveEditorAction::Undo | SaveEditorAction::Redo | SaveEditorAction::Discard)) =>
             {
@@ -467,6 +485,7 @@ fn load_package_save_editor(
         reader,
         presets,
         package: Some(super::super::window::SaveEditorPackage {
+            #[cfg(test)]
             route,
             annotated,
             original: bytes,
@@ -571,6 +590,11 @@ mod tests
         let mut ui = ManagerWindow::new(root.to_path_buf(), crate::preferences::UiPreferences::default());
         ui.open_save_editor_for(&SavePlace::File(path.clone()), &path);
         assert!(ui.save_editor.loaded.is_some(), "{:?}", ui.save_editor.error);
+        // The user has said that the saves of these tests may be changed.
+        for name in ["GTASAsf1.b", "GTASAsf2.b", "GTASAsf3.b"]
+        {
+            ui.protection.allow(SavePlace::File(root.join(name)), true);
+        }
         return (ui, path);
     }
 
@@ -736,7 +760,7 @@ mod tests
             marks: &[],
             options: crate::workspace::save_editing::edit::LayoutPatchOptions {
                 output: Some(output.clone()),
-                backup_dir: None,
+                ..Default::default()
             },
         };
         let report = crate::workspace::save_editing::edit::edit_layout_save(&request)
@@ -760,8 +784,8 @@ mod tests
             edits: &in_place,
             marks: &[],
             options: crate::workspace::save_editing::edit::LayoutPatchOptions {
-                output: None,
                 backup_dir: Some(root.join("backups")),
+                ..Default::default()
             },
         };
         let in_place_report = crate::workspace::save_editing::edit::edit_layout_save(&in_place_request)

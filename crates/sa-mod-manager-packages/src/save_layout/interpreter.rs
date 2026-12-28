@@ -110,6 +110,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         checksum: checksum_report,
         unmapped_ranges,
         lists_every_field: format.route,
+        written_along: format.written_along.clone(),
         is_not_whole,
     });
 }

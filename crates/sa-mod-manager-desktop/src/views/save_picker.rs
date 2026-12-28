@@ -171,6 +171,10 @@ impl ManagerWindow
             {
                 choice = Some(SaveChoice::Reload);
             }
+            if let Some(save) = status.shown
+            {
+                self.protection_of(ui, &save.place, &save.file_name());
+            }
             if status.is_loading
             {
                 ui.spinner();
@@ -193,18 +197,19 @@ impl ManagerWindow
         match choice
         {
             None => {}
-            Some(SaveChoice::Newest) => self.save_source.follow_newest(),
-            Some(SaveChoice::Save(path)) => self.save_source.pick(path),
+            Some(SaveChoice::Newest) => self.choose_save(None),
+            Some(SaveChoice::Save(place)) => self.choose_save(Some(place)),
             Some(SaveChoice::Browse) =>
             {
                 if let Some(path) = rfd::FileDialog::new().set_title("Select a save file").pick_file()
                 {
-                    self.save_source.pick(path);
+                    self.choose_save(Some(path.into()));
                 }
             }
             Some(SaveChoice::Reload) =>
             {
                 self.map_panel.reload_from_files();
+                self.game_icons.read_again();
                 self.saves_changed_on_disk();
             }
         }

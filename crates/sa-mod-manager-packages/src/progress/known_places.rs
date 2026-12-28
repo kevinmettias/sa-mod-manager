@@ -1,7 +1,7 @@
 //! Where the checklist's items are in the game's world, by the game's own files.
 
 use crate::save_layout::AnnotatedLayout;
-use crate::world_map::{ChecklistPlaces, PlayerPlace};
+use crate::world_map::{ChecklistPlaces, PlaceNumbers, PlayerPlace};
 use super::schema::ProgressLayout;
 
 /// Where an item is in the game's world.
@@ -32,14 +32,17 @@ impl PlacedItems
     {
         let players = places.players(progress, annotated);
         let by_item = places.by_item();
+        let steps = progress.item_steps(annotated);
         let of_category = |category: &super::schema::ProgressCategory| {
             return category
                 .items
                 .iter()
                 .map(|item| {
                     let mut marker = (*by_item.get(&(category.id.as_str(), item.id.as_str()))?).clone();
+                    // The places may have been read with an earlier save.
+                    marker.go_to_its_place(PlaceNumbers { steps: &steps, annotated });
                     marker.begin_near(&players);
-                    let distance = marker.world.and_then(|world| return distance_to_nearest(&players, world));
+                    let distance = distance_to_nearest(&players, marker.world?);
                     return Some(KnownPlace { area: marker.area, region: marker.region, distance });
                 })
                 .collect();
