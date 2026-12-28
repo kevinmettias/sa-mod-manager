@@ -45,6 +45,7 @@ pub(crate) fn collect_saints_row_juiced_log_findings(
         Severity::Info,
         &format!("{} Juiced log file(s) found", log_files.len()),
     )
+    .fact("Juiced logs", log_files.len().to_string())
     .detail(format!(
         "Newest: {} in {}",
         log_files

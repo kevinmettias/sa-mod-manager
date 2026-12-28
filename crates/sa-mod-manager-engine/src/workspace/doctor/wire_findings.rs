@@ -2,7 +2,7 @@
 //! the report could not show as a plain finding refuses the whole answer, and
 //! the refusal is itself reported.
 
-use super::{Finding, FindingDraft, Path, Severity};
+use super::{Fact, Finding, FindingDraft, Path, Severity};
 use crate::capabilities::{PluginOperation, resolve_tool_plugin};
 use crate::prelude::AppError;
 use serde_json::Value;
@@ -15,6 +15,13 @@ const MAX_EVIDENCE_LINES: usize = 4096;
 const MAX_TEXT_CHARS: usize = 32 * 1024;
 /// The longest id or category.
 const MAX_ID_CHARS: usize = 512;
+
+#[derive(serde::Deserialize)]
+struct WireFact
+{
+    label: String,
+    value: String,
+}
 
 /// One finding as a plugin writes it.
 #[derive(serde::Deserialize)]
@@ -31,6 +38,8 @@ struct WireFinding
     suppressed: bool,
     #[serde(default)]
     suggested_fix: Option<String>,
+    #[serde(default)]
+    fact: Option<WireFact>,
 }
 
 /// The findings of a plugin's answer, or why the answer is refused.
@@ -92,6 +101,20 @@ fn parse_one(item: &Value) -> Result<Finding, String>
             return Err(format!("has a `{field}` longer than {MAX_ID_CHARS} characters"));
         }
     }
+    if let Some(fact) = &raw.fact
+    {
+        for (field, text) in [("label", &fact.label), ("value", &fact.value)]
+        {
+            if text.trim().is_empty() || text.chars().any(char::is_control) || text.chars().count() > MAX_ID_CHARS
+            {
+                return Err(format!("has a `fact` that needs a `{field}` of one line and at most {MAX_ID_CHARS} characters"));
+            }
+        }
+        if severity != Severity::Info
+        {
+            return Err("has a `fact` and is no `info`".to_string());
+        }
+    }
     if raw.evidence.len() > MAX_EVIDENCE_LINES
     {
         return Err(format!("has more than {MAX_EVIDENCE_LINES} evidence lines"));
@@ -112,6 +135,8 @@ fn parse_one(item: &Value) -> Result<Finding, String>
         detail: raw.detail,
         evidence: raw.evidence,
         suppressed: raw.suppressed,
+        put_aside: false,
+        fact: raw.fact.map(|fact| return Fact::new(fact.label, fact.value)),
         install_from: None,
         suggested_fix: raw.suggested_fix,
     });
@@ -187,6 +212,20 @@ mod tests
         });
         change(item.as_object_mut().expect("the fixture is an object"));
         return json!({ "findings": [item] });
+    }
+
+    #[test]
+    fn a_fact_belongs_to_a_finding_with_nothing_wrong()
+    {
+        let with_fact = |severity: &str, value: &str| return parse(&finding(|item| {
+            item.insert("severity".to_string(), json!(severity));
+            item.insert("fact".to_string(), json!({ "label": "Program", "value": value }));
+        }));
+        let parsed = with_fact("info", "Game.exe").expect("the answer is accepted");
+        assert_eq!(parsed.first().and_then(|finding| return finding.fact.clone()), Some(Fact::new("Program", "Game.exe")));
+        assert!(with_fact("warning", "Game.exe").is_err());
+        assert!(with_fact("info", "two\nlines").is_err());
+        assert!(with_fact("info", " ").is_err());
     }
 
     #[test]

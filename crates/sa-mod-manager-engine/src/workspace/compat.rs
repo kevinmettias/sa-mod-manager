@@ -11,7 +11,7 @@ mod mod_folder_conflicts;
 mod semantic_merge;
 mod merge_deployment;
 
-pub use self::catalog_rules::{check_profile_compat, apply_compat_fixes, has_compat_rules};
+pub use self::catalog_rules::{check_profile_compat, apply_compat_fixes, has_compat_rules, waiting_compat_fixes};
 pub(crate) use self::catalog_rules::{CompatFinding, is_id_match};
 pub use self::file_conflicts::{
     group_conflicts_by_asset_family, collect_profile_conflicts, collect_mod_conflict_summary,

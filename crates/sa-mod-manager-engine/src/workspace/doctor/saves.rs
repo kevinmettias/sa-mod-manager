@@ -66,6 +66,8 @@ pub(super) fn collect_bound_save_set_findings(
         ),
         evidence: vec![set, active.to_string()],
         suppressed: false,
+        put_aside: false,
+        fact: None,
         install_from: None,
         suggested_fix: Some("Make another revision active, or bind another set: \"Save sets and sessions\" on the Health page, or `saves set bind`.".to_string()),
     });
@@ -154,6 +156,8 @@ pub(super) fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Fin
             ),
             evidence: missing_artifacts,
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some("Put the file back, or link it again with `saves set link`.".to_string()),
         });
@@ -173,6 +177,8 @@ pub(super) fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Fin
         ),
         evidence: damaged,
         suppressed: false,
+        put_aside: false,
+        fact: None,
         install_from: None,
         suggested_fix: Some("Keep the saves you have now: \"Save sets and sessions\" on the Health page, or `saves set capture`.".to_string()),
     });
@@ -272,6 +278,8 @@ pub(super) fn collect_save_session_findings(game_root: &Path, findings: &mut Vec
             .chain(session.roots.iter().map(|root| root.path.clone()))
             .collect(),
         suppressed: false,
+        put_aside: false,
+        fact: None,
         install_from: None,
         suggested_fix: Some("\"Recover interrupted session\" under \"Save sets and sessions\" on the Health page, or `saves session recover`, keeps that progress and puts the earlier saves back.".to_string()),
     });
@@ -339,6 +347,7 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
             Severity::Info,
             "There are no saves yet",
         )
+        .fact("Saves", "none yet")
         .detail(root.display().to_string())
         .push(findings);
         return;
@@ -349,6 +358,7 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
         Severity::Info,
         &if saves.len() == 1 { "1 save found".to_string() } else { format!("{} saves found", saves.len()) },
     )
+    .fact("Saves", saves.len().to_string())
     .detail(root.display().to_string())
     .push(findings);
 }

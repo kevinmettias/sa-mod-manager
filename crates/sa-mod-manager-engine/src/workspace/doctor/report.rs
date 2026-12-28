@@ -9,6 +9,22 @@ pub(super) const WARNING_EXIT_CODE: i32 = 2;
 /// JSON report but do not affect the summary or exit code.
 pub use crate::model::Severity;
 
+/// A label with its value, as "Program" with "Game.exe".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Fact
+{
+    pub label: String,
+    pub value: String,
+}
+
+impl Fact
+{
+    pub fn new(label: impl Into<String>, value: impl Into<String>) -> Self
+    {
+        return Self { label: label.into(), value: value.into() };
+    }
+}
+
 /// One evidence-backed health finding. `id` is stable so the UI can group or
 /// link findings; `evidence` holds paths/log excerpts rather than prose only.
 #[derive(Clone, Debug, Serialize)]
@@ -20,7 +36,14 @@ pub struct Finding
     pub title: String,
     pub detail: String,
     pub evidence: Vec<String>,
+    /// It does not count: its doctor knows it as harmless, or the user put it aside.
     pub suppressed: bool,
+    /// The user put it aside, and can bring it back.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub put_aside: bool,
+    /// What this only states about the game as it is, where nothing is to be done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fact: Option<Fact>,
     pub suggested_fix: Option<String>,
     /// The mod whose loader files mend this when `bootstrap-install` puts them
     /// into the game folder.
@@ -52,11 +75,13 @@ pub struct DoctorReport
 {
     pub version: u32,
     pub game_root: String,
-    pub(crate) generated_unix: u64,
+    pub generated_unix: u64,
     pub profile: String,
     pub activated_profile: Option<String>,
     pub summary: DoctorSummary,
     pub findings: Vec<Finding>,
+    /// What the safe fixes would change now, one line for each.
+    pub safe_fixes: Vec<String>,
     pub latest_journal: Option<String>,
     pub last_run: Option<RunOutcome>,
     /// The newest managed save session for the active profile. Environment
@@ -97,6 +122,7 @@ impl DoctorReport
             activated_profile,
             summary: summarize_findings(&findings),
             findings,
+            safe_fixes: Vec::new(),
             latest_journal,
             last_run,
             latest_session: None,
@@ -162,6 +188,10 @@ impl DoctorReport
             {
                 println!("  fix: {fix}");
             }
+        }
+        for fix in &self.safe_fixes
+        {
+            println!("safe fix waiting (`doctor --fix`): {fix}");
         }
         if let Some(root) = &self.environment_root
         {

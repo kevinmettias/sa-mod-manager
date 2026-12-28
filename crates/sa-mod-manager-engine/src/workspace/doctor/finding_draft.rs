@@ -1,6 +1,6 @@
 //! The builder that fills in the boilerplate of a doctor finding.
 
-use super::{Severity, Finding};
+use super::{Fact, Severity, Finding};
 
 pub(super) struct FindingDraft
 {
@@ -12,6 +12,7 @@ pub(super) struct FindingDraft
     pub(super) evidence: Vec<String>,
     pub(super) suggested_fix: Option<String>,
     pub(super) install_from: Option<String>,
+    pub(super) fact: Option<Fact>,
 }
 
 impl FindingDraft
@@ -34,6 +35,13 @@ impl FindingDraft
         return self;
     }
 
+    /// This only states how things are: nothing is wrong, and nothing is to be done.
+    pub(super) fn fact(mut self, label: &str, value: impl Into<String>) -> Self
+    {
+        self.fact = Some(Fact::new(label, value));
+        return self;
+    }
+
     /// Installing the loader files of this mod mends it.
     pub(super) fn install_from(mut self, mod_id: Option<String>) -> Self
     {
@@ -52,6 +60,7 @@ impl FindingDraft
             evidence: Vec::new(),
             suggested_fix: None,
             install_from: None,
+            fact: None,
         };
     }
 
@@ -65,6 +74,8 @@ impl FindingDraft
             detail: self.detail,
             evidence: self.evidence,
             suppressed: false,
+            put_aside: false,
+            fact: self.fact,
             install_from: self.install_from,
             suggested_fix: self.suggested_fix,
         });

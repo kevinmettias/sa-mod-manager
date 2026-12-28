@@ -3086,9 +3086,14 @@ A **finding** is what `doctor` prints:
 ```
 
 `id`, `severity` (`info`, `warning` or `error`), `category`, `title` and `detail` are needed. `evidence`,
-`suppressed` and `suggested_fix` can be missing. `id`, `category` and `title` are one line that is not empty;
-`id` and `category` have at most 512 characters, any text at most 32,768. At most 2048 findings, and at most
-4096 lines of evidence. **One bad finding makes the whole answer invalid.** The user then sees a single
+`suppressed`, `suggested_fix` and `fact` can be missing. `id`, `category` and `title` are one line that is not empty;
+`id` and `category` have at most 512 characters, any text at most 32,768.
+
+An `info` that only states how the game is set up, where nothing is to be done, gets a `fact`: a label and a value of
+one line each, as `"fact": { "label": "Program", "value": "Skylark.exe" }`. The Health page lists the facts in one
+small table. An `info` without one stands among the notes, which somebody is meant to read.
+
+At most 2048 findings, and at most 4096 lines of evidence. **One bad finding makes the whole answer invalid.** The user then sees a single
 warning that the check failed.
 
 ### Tool operations

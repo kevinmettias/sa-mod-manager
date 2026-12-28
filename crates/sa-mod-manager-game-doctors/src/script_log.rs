@@ -26,6 +26,7 @@ pub(crate) fn collect_scripthook_log_findings(
             Severity::Info,
             &format!("{} present", file.name),
         )
+        .fact(file.name.as_str(), format!("{} lines", file.lines))
         .detail(format!("{} line(s), {} bytes", file.lines, file.bytes))
         .push(findings);
     }

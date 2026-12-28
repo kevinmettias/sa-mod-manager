@@ -3,21 +3,28 @@
 use super::{Path, AppError, check_profile_compat, state_directory, read_profile_json, read_priority_overrides, folders_named_by, write_priority_overrides, write_profile_json_file, fs, unix_now, Write};
 use crate::model::CompatRuleFixKind;
 
-/// Apply every rule fix that can be expressed safely in the profile: currently
-/// `ignore_file` entries land in the profile's `ignore_files` list, which is
-/// written into the config of the game's priority loader on the next run.
-pub fn apply_compat_fixes(
-    game_root: &Path,
-    profile_name: &str,
-) -> Result<Vec<String>, AppError>
+/// What the rules ask of a profile and it does not have yet, ready to be written.
+struct CompatFixes
+{
+    /// One line for each.
+    fixed: Vec<String>,
+    path: std::path::PathBuf,
+    profile: crate::prelude::ProfileJson,
+    /// The priorities of the loader's folders with those that the rules ask for.
+    overrides: std::collections::BTreeMap<String, i32>,
+}
+
+/// Every rule fix that can be expressed safely in the profile: `ignore_file` entries
+/// for its `ignore_files` list, which is written into the config of the game's
+/// priority loader on the next run, and the order of two folders of that loader.
+fn compat_fixes(game_root: &Path, profile_name: &str) -> Result<CompatFixes, AppError>
 {
     let findings = check_profile_compat(game_root, profile_name)?;
     let mut fixed = Vec::new();
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let mut changed = false;
+    let state = state_directory(game_root);
+    let path = state.join("profiles").join(format!("{profile_name}.json"));
     let mut profile = read_profile_json(&path)?;
+    let mut overrides = read_priority_overrides(&state, profile_name);
     for finding in &findings
     {
         let Some(fix) = &finding.fix else {
@@ -36,8 +43,7 @@ pub fn apply_compat_fixes(
                 continue;
             };
             let highest = crate::planning::LoaderRules::of_game(game_root).scale().limit;
-            let state = state_directory(game_root);
-            let mut overrides = read_priority_overrides(&state, profile_name);
+            let before = overrides.clone();
             for (folder, _) in folders_named_by(&priorities, above)
             {
                 super::super::super::loader_priority::set_folder_priority(&mut overrides, &folder, Some(highest));
@@ -46,12 +52,10 @@ pub fn apply_compat_fixes(
             {
                 super::super::super::loader_priority::set_folder_priority(&mut overrides, &folder, Some(1));
             }
-            write_priority_overrides(&state, profile_name, &overrides)?;
-            fixed.push(format!(
-                "priority {above} above {below} ({})",
-                finding.rule
-            ));
-            changed = true;
+            if overrides != before
+            {
+                fixed.push(format!("priority {above} above {below} ({})", finding.rule));
+            }
             continue;
         }
         if fix.kind != CompatRuleFixKind::IgnoreFile
@@ -76,15 +80,33 @@ pub fn apply_compat_fixes(
         {
             items.push(serde_json::Value::String(file.clone()));
             fixed.push(format!("ignore {file} ({})", finding.rule));
-            changed = true;
         }
     }
-    if changed
+    return Ok(CompatFixes { fixed, path, profile, overrides });
+}
+
+/// What [`apply_compat_fixes`] would change now, one line for each.
+pub fn waiting_compat_fixes(game_root: &Path, profile_name: &str) -> Result<Vec<String>, AppError>
+{
+    return Ok(compat_fixes(game_root, profile_name)?.fixed);
+}
+
+/// Write what the rules ask of the profile. Tells what was changed.
+pub fn apply_compat_fixes(game_root: &Path, profile_name: &str) -> Result<Vec<String>, AppError>
+{
+    let fixes = compat_fixes(game_root, profile_name)?;
+    if fixes.fixed.is_empty()
     {
-        write_profile_json_file(&path, game_root, &profile)?;
-        record_fix(game_root, profile_name, &fixed)?;
+        return Ok(fixes.fixed);
     }
-    return Ok(fixed);
+    let state = state_directory(game_root);
+    if fixes.overrides != read_priority_overrides(&state, profile_name)
+    {
+        write_priority_overrides(&state, profile_name, &fixes.overrides)?;
+    }
+    write_profile_json_file(&fixes.path, game_root, &fixes.profile)?;
+    record_fix(game_root, profile_name, &fixes.fixed)?;
+    return Ok(fixes.fixed);
 }
 
 pub(in crate::workspace::compat) fn record_fix(game_root: &Path, profile_name: &str, fixed: &[String]) -> Result<(), AppError>

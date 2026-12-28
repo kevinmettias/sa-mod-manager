@@ -16,8 +16,9 @@ mod package_checks;
 mod wire_findings;
 mod last_run;
 mod run_content;
+mod put_aside;
 
-pub use self::report::{Severity, Finding, DoctorReport};
+pub use self::report::{Severity, Fact, Finding, DoctorReport};
 use self::report::{DoctorReportSeed, summarize_findings};
 use self::finding_draft::FindingDraft;
 use self::environment_profile::{collect_orphaned_environment_findings,
@@ -111,6 +112,8 @@ pub fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
         report_special_k_local(&mut report, game_root);
     // These collectors append directly so they can see (and not repeat) the
     // adapter's findings; recompute the summary so it counts them too.
+    report.safe_fixes = crate::workspace::waiting_safe_fixes(game_root, &report.profile);
+    self::put_aside::mark_put_aside(game_root, &mut report.findings);
     report.summary = summarize_findings(&report.findings);
     return Ok(report);
 }

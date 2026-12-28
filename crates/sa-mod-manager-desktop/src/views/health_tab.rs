@@ -4,6 +4,8 @@ use super::{BootstrapInstallStatus, WIDE_FIELD_WIDTH, collect_local_packages, hu
 
 mod dashboard;
 mod findings;
+mod verdict;
+mod setup_facts;
 mod loader_files;
 mod completion_gate;
 mod dev_links;

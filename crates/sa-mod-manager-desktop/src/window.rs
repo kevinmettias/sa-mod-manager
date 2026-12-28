@@ -381,7 +381,6 @@ pub(super) struct ManagerWindow
     /// What the last health check of this game found. `None` until one has ended.
     pub(super) doctor: Option<DoctorReport>,
     pub(super) health_check: self::health_check::HealthCheck,
-    pub(super) doctor_show_suppressed: bool,
     /// The finding that the Health page opens when it is drawn next, by its id.
     pub(super) asked_finding: Option<String>,
     /// Dependency id awaiting a second click before an explicit fetch.

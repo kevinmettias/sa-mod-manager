@@ -1,31 +1,111 @@
-//! What the doctor found: the worst first, each with what mends it.
+//! What the health check found: what has to be mended and what needs a look as cards
+//! that say all of it, then the notes, and at the end what was put aside.
 
-use eframe::egui;
+use eframe::egui::{self, Color32, Sense, Vec2};
+use std::path::{Path, PathBuf};
 use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
-use super::super::chips::{choice, toggle};
+use super::super::cards::{card, fold, overline};
 use super::super::compact_text::{plainly, with_commands};
-use super::super::icons::{ICON_SIDE, Icon};
-use super::super::page_parts::{FoldCommand, fold_card, told};
-use crate::prelude::{Finding, Severity};
+use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
+use super::super::overview_tab::enabled_profile_count;
+use super::super::page_parts::{LongList, counted, fold_card};
+use super::super::paths::show_in_folder;
+use crate::prelude::{DoctorReport, Finding, Severity};
 use crate::theme::{self, colors};
 
-/// The severities, the worst first, each with the word for several of them.
-const SEVERITIES: [(Severity, &str); 3] = [(Severity::Error, "Errors"), (Severity::Warning, "Warnings"), (Severity::Info, "Notes")];
-
-/// The findings to list: the worst first, of those the ones that can be mended
-/// here, and otherwise in the order they were found.
-fn listed(findings: &[Finding], only: Option<Severity>, with_suppressed: bool) -> Vec<&Finding>
+/// How a finding stands on the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Told
 {
-    let mut listed: Vec<&Finding> = SEVERITIES
-        .iter()
-        .filter(|(severity, _)| return only.is_none_or(|only| return only == *severity))
-        .flat_map(|(severity, _)| return findings.iter().filter(|finding| return finding.severity == *severity))
-        .filter(|finding| return with_suppressed || !finding.suppressed)
-        .collect();
-    let rank = |finding: &Finding| return SEVERITIES.iter().position(|(severity, _)| return *severity == finding.severity);
-    listed.sort_by_key(|finding| return (rank(finding), finding.install_from.is_none()));
-    return listed;
+    Error,
+    Warning,
+    /// What only mods need, while none is on.
+    ForMods,
+    /// Something to read, with nothing wrong.
+    Note,
+    /// Only how the game is set up. These have a table of their own.
+    Fact,
+    PutAside,
+}
+
+impl Told
+{
+    fn of(finding: &Finding, has_mods_on: bool) -> Self
+    {
+        return match finding.severity
+        {
+            _ if finding.suppressed => Self::PutAside,
+            Severity::Error => Self::Error,
+            Severity::Warning if !has_mods_on && finding.is_need_of_mods() => Self::ForMods,
+            Severity::Warning => Self::Warning,
+            Severity::Info if finding.fact.is_some() => Self::Fact,
+            Severity::Info => Self::Note,
+        };
+    }
+
+    fn mark(self, ui: &egui::Ui) -> (Icon, Color32)
+    {
+        let colors = colors(ui);
+        return match self
+        {
+            Self::Error => (Icon::Warning, colors.danger),
+            Self::Warning => (Icon::Warning, colors.warning),
+            Self::ForMods => (Icon::Library, colors.accent),
+            Self::Note | Self::Fact => (Icon::Flag, colors.muted),
+            Self::PutAside => (Icon::EyeOff, colors.muted),
+        };
+    }
+}
+
+/// The findings of one kind with their places in the report, those that can be mended
+/// here first.
+pub(super) fn of_kind(report: &DoctorReport, kind: Told, has_mods_on: bool) -> impl Iterator<Item = (usize, &Finding)>
+{
+    let mut found: Vec<(usize, &Finding)> = report.findings.iter().enumerate().filter(|(_, finding)| return Told::of(finding, has_mods_on) == kind).collect();
+    found.sort_by_key(|(_, finding)| return finding.install_from.is_none());
+    return found.into_iter();
+}
+
+/// What somebody asked for at a finding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum FindingAsk
+{
+    /// Put the loader files of this mod into the game folder.
+    Install(String),
+    Recover,
+    Open(UiTab),
+    ShowFile(PathBuf),
+    /// Do not tell it again, or tell it again.
+    PutAside(usize, bool),
+}
+
+/// The page where more of a finding stands, by what it is about, and the words that lead there.
+fn page_of(category: &str) -> Option<(UiTab, Icon, &'static str)>
+{
+    return match category
+    {
+        "run" => Some((UiTab::Telemetry, Icon::Telemetry, "See the runs")),
+        "saves" => Some((UiTab::Saves, Icon::Saves, "Open the saves")),
+        "library" | "local-packages" => Some((UiTab::Mods, Icon::Library, "Open the library")),
+        _ => None,
+    };
+}
+
+/// The first file that a finding names and that is there.
+fn file_of(finding: &Finding, game_root: &Path) -> Option<PathBuf>
+{
+    let named = finding.evidence.iter().chain([&finding.detail]).map(|line| return line.trim().trim_start_matches("path: "));
+    let is_path = |line: &&str| return line.contains(['/', '\\']) && !line.contains('\n') && line.len() < 260;
+    return named.filter(is_path).map(|line| return game_root.join(line)).find(|path| return path.exists());
+}
+
+/// What the page needs besides the report.
+struct FindingLook<'a>
+{
+    game_root: PathBuf,
+    window: &'a ManagerWindow,
+    has_mods_on: bool,
 }
 
 impl ManagerWindow
@@ -40,157 +120,212 @@ impl ManagerWindow
 
     pub(in crate::views) fn findings_list(&mut self, ui: &mut egui::Ui)
     {
+        if self.doctor.is_none()
+        {
+            return;
+        }
+        let asked = self.asked_finding.take();
         let Some(report) = &self.doctor else
         {
-            match self.health_check.failure()
-            {
-                Some(reason) => told(ui, &format!("The game could not be checked: {reason}")),
-                None => told(ui, "Looking at the game, its mods and its saves."),
-            }
             return;
         };
-        let id = ui.make_persistent_id("shown_severity");
-        let mut only: Option<Severity> = ui.data(|data| return data.get_temp(id)).flatten();
-        let mut asked = self.asked_finding.take();
-        // It has to be on the list to be shown there.
-        only = only.filter(|_| return asked.is_none());
-        let count = |severity: Option<Severity>| return listed(&report.findings, severity, self.doctor_show_suppressed).len();
-        let counts = SEVERITIES.map(|(severity, word)| return (severity, word, count(Some(severity))));
-        let all = count(None);
-        ui.horizontal_wrapped(|ui| {
-            choice(ui, &mut only, None, "All", Some(all));
-            for (severity, word, count) in counts
-            {
-                choice(ui, &mut only, Some(severity), word, Some(count));
-            }
-            ui.add_space(8.0);
-            toggle(ui, &mut self.doctor_show_suppressed, Icon::EyeOff, "Suppressed").on_hover_text("Also list what was put aside");
-        });
-        ui.data_mut(|data| data.insert_temp(id, only));
-        let findings = listed(&report.findings, only, self.doctor_show_suppressed);
-        if findings.is_empty()
+        let has_mods_on = enabled_profile_count(self) > 0;
+        let look = FindingLook { game_root: self.game_root(), window: self, has_mods_on };
+        let mut asks = Vec::new();
+        for (kind, title) in [(Told::Error, "Has to be mended"), (Told::Warning, "Needs a look"), (Told::ForMods, "Before the first mod")]
         {
-            told(ui, if all == 0 { "Everything looks right." } else { "None of this kind." });
+            let found: Vec<(usize, &Finding)> = of_kind(report, kind, has_mods_on).collect();
+            if found.is_empty()
+            {
+                continue;
+            }
+            overline(ui, title);
+            let list = LongList::new(ui, title, [found.len(), super::HEALTH_LIST_LIMIT]);
+            let shown = if asked.is_some() { found.len() } else { list.shown(ui) };
+            for (place, finding) in found.into_iter().take(shown)
+            {
+                let is_asked_for = asked.as_deref() == Some(finding.id.as_str());
+                asks.extend(open_card(ui, &look, (place, finding), is_asked_for));
+            }
+            list.more_button(ui);
         }
-        let mut installed = None;
+        let notes: Vec<(usize, &Finding)> = of_kind(report, Told::Note, has_mods_on).collect();
+        if !notes.is_empty()
+        {
+            overline(ui, "Worth knowing");
+        }
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
-            for (place, finding) in findings.into_iter().enumerate()
+            let list = LongList::new(ui, "notes", [notes.len(), super::HEALTH_LIST_LIMIT]);
+            for (place, finding) in notes.into_iter().take(list.shown(ui))
             {
-                let source = finding.install_from.as_deref().map(|mod_id| return self.title_of_mod(mod_id));
-                let is_asked_for = asked.take_if(|asked| return *asked == finding.id).is_some();
-                if finding_card(ui, finding, source.as_deref(), &format!("{} {place}", finding.id), is_asked_for)
-                {
-                    installed.clone_from(&finding.install_from);
-                }
+                let (icon, color) = Told::Note.mark(ui);
+                let [title, about] = [&finding.title, &finding.detail].map(|text| return plainly(text));
+                let key = format!("{} {place}", finding.id);
+                let is_asked_for = asked.as_deref() == Some(finding.id.as_str());
+                fold_card(icon, &title, &about).keyed(&key).colored(color).asked_for(is_asked_for).told_inside().show(ui, |ui| {
+                    asks.extend(body(ui, &look, (place, finding)));
+                });
             }
+            list.more_button(ui);
+            put_aside(ui, report, &mut asks);
         });
-        if let Some(mod_id) = installed
+        for ask in asks
         {
-            self.request_install_loader_files(&mod_id);
+            self.follow_finding_ask(ask);
+        }
+    }
+
+    fn follow_finding_ask(&mut self, ask: FindingAsk)
+    {
+        match ask
+        {
+            FindingAsk::Install(mod_id) => self.request_install_loader_files(&mod_id),
+            FindingAsk::Recover => self.request_recover_install(),
+            FindingAsk::Open(tab) => self.tab = tab,
+            FindingAsk::ShowFile(path) => show_in_folder(&path),
+            FindingAsk::PutAside(place, is_aside) => self.put_finding_aside(place, is_aside),
         }
     }
 }
 
-/// Show one finding, open when somebody was led to it. `source` names the mod whose
-/// files mend it; whether they are asked for is the answer.
-fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key: &str, is_open: bool) -> bool
+/// A finding that somebody has to act on, with all it says.
+fn open_card(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Finding), is_asked_for: bool) -> Option<FindingAsk>
 {
-    let mut is_asked_for = false;
-    let colors = colors(ui);
-    let (icon, color) = match finding.severity
-    {
-        Severity::Error => (Icon::Warning, colors.danger),
-        Severity::Warning => (Icon::Warning, colors.warning),
-        Severity::Info => (Icon::Flag, colors.muted),
-    };
-    let about = source.map(|source| {
-        return format!("Put what is missing into the game folder, from {source}. You are asked first, and it can be taken out again.");
-    });
-    let command = about.as_deref().map(|about| return FoldCommand { icon: Icon::Import, label: "Install…", about, is_asked: &mut is_asked_for });
-    let [title, about] = [&finding.title, &finding.detail].map(|text| return plainly(text));
-    fold_card(icon, &title, &about).keyed(key).colored(color).commanded(command).asked_for(is_open).told_inside().show(ui, |ui| {
-        ui.add(egui::Label::new(with_commands(ui, &finding.detail)).wrap());
-        if let Some(fix) = &finding.suggested_fix
-        {
+    let (icon, color) = Told::of(finding, look.has_mods_on).mark(ui);
+    let drawn = ui.scope(|ui| {
+        return card(ui, |ui| {
             ui.horizontal_top(|ui| {
-                Icon::Check.show(ui, ICON_SIDE, colors.accent);
-                ui.add(egui::Label::new(with_commands(ui, fix)).wrap());
+                let (tile, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                let ground = theme::mixed(colors(ui).surface, color, 0.2);
+                ui.painter().rect_filled(tile, egui::CornerRadius::same(theme::CONTROL_CORNER), ground);
+                icon.paint(ui.painter(), tile.center(), ICON_SIDE, theme::ink(ui, color));
+                ui.add_space(4.0);
+                return ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    ui.add(egui::Label::new(theme::strong(ui, plainly(&finding.title), theme::SUBTITLE_SIZE)).wrap());
+                    return body(ui, look, (place, finding));
+                }).inner;
+            }).inner
+        });
+    });
+    if is_asked_for
+    {
+        ui.scroll_to_rect(drawn.response.rect, Some(egui::Align::Center));
+    }
+    return drawn.inner;
+}
+
+/// What a finding tells below its title, what helps, and what can be done from here.
+fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Finding)) -> Option<FindingAsk>
+{
+    let mut ask = None;
+    if !finding.detail.is_empty()
+    {
+        ui.add(egui::Label::new(with_commands(ui, &finding.detail)).wrap());
+    }
+    if let Some(fix) = &finding.suggested_fix
+    {
+        ui.horizontal_top(|ui| {
+            Icon::Check.show(ui, ICON_SIDE, colors(ui).accent);
+            ui.add(egui::Label::new(with_commands(ui, fix)).wrap());
+        });
+    }
+    // Names of files and numbers, for whoever looks closer.
+    let evidence: Vec<&String> = finding.evidence.iter().filter(|line| return !finding.detail.contains(line.as_str())).collect();
+    if evidence.len() > EVIDENCE_AT_ONCE
+    {
+        let title = theme::muted(ui, counted(evidence.len(), "line", "lines"));
+        fold(title).id_salt(("evidence", place)).show(ui, |ui| lines_of(ui, &evidence));
+    }
+    else
+    {
+        lines_of(ui, &evidence);
+    }
+    ui.horizontal_wrapped(|ui| {
+        if let Some(mod_id) = &finding.install_from
+        {
+            let from = look.window.title_of_mod(mod_id);
+            let hint = format!("Put what is missing into the game folder, from {from}. You are asked first, and it can be taken out again");
+            if labeled_button(ui, Icon::Import, "Install\u{2026}", Weight::Main).on_hover_text(hint).clicked()
+            {
+                ask = Some(FindingAsk::Install(mod_id.clone()));
+            }
+        }
+        if finding.id == "install.interrupted"
+            && labeled_button(ui, Icon::Undo, "Undo the install\u{2026}", Weight::Main).on_hover_text("Put the game's folder back as it was before the install that was broken off").clicked()
+        {
+            ask = Some(FindingAsk::Recover);
+        }
+        if let Some((tab, icon, words)) = page_of(&finding.category)
+            && labeled_button(ui, icon, words, Weight::Plain).clicked()
+        {
+            ask = Some(FindingAsk::Open(tab));
+        }
+        // The disk is asked once for each finding, and not in every frame.
+        let known = egui::Id::new(("file of finding", place, &finding.id, &look.game_root));
+        let file = ui.data_mut(|data| return data.get_temp_mut_or_insert_with(known, || return file_of(finding, &look.game_root)).clone());
+        if let Some(file) = file
+            && labeled_button(ui, Icon::Folder, "Show the file", Weight::Plain).on_hover_text(file.display().to_string()).clicked()
+        {
+            ask = Some(FindingAsk::ShowFile(file));
+        }
+        if finding.severity != Severity::Error
+            && labeled_button(ui, Icon::EyeOff, "Put aside", Weight::Plain)
+                .on_hover_text("You know this and it does not matter. It no longer counts, on any page, until it says something else. You can bring it back at the end of this list")
+                .clicked()
+        {
+            ask = Some(FindingAsk::PutAside(place, true));
+        }
+    });
+    return ask;
+}
+
+/// More lines than this are folded.
+const EVIDENCE_AT_ONCE: usize = 3;
+
+fn lines_of(ui: &mut egui::Ui, lines: &[&String])
+{
+    let color = colors(ui).muted;
+    for line in lines
+    {
+        ui.add(egui::Label::new(egui::RichText::new(line.as_str()).monospace().size(theme::SMALL_SIZE).color(color)).wrap());
+    }
+}
+
+/// What does not count: what the user put aside, and what is known as harmless.
+fn put_aside(ui: &mut egui::Ui, report: &DoctorReport, asks: &mut Vec<FindingAsk>)
+{
+    let found: Vec<(usize, &Finding)> = of_kind(report, Told::PutAside, true).collect();
+    if found.is_empty()
+    {
+        return;
+    }
+    let state = counted(found.len(), "finding that does not count", "findings that do not count");
+    let (icon, color) = Told::PutAside.mark(ui);
+    fold_card(icon, "Put aside", &state).keyed("put_aside").colored(color).show(ui, |ui| {
+        let list = LongList::new(ui, "put_aside", [found.len(), super::HEALTH_LIST_LIMIT]);
+        for (place, finding) in found.into_iter().take(list.shown(ui))
+        {
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !finding.put_aside
+                    {
+                        ui.label(theme::muted(ui, "known as harmless"));
+                    }
+                    else if labeled_button(ui, Icon::Undo, "Tell it again", Weight::Plain).clicked()
+                    {
+                        asks.push(FindingAsk::PutAside(place, false));
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add(egui::Label::new(plainly(&finding.title)).truncate()).on_hover_text(plainly(&finding.detail));
+                    });
+                });
             });
         }
-        // Names of files and numbers, for whoever looks closer.
-        for evidence in finding.evidence.iter().filter(|evidence| return !finding.detail.contains(evidence.as_str()))
-        {
-            let evidence = egui::RichText::new(evidence).monospace().size(theme::SMALL_SIZE).color(colors.muted);
-            ui.add(egui::Label::new(evidence).wrap());
-        }
+        list.more_button(ui);
     });
-    return is_asked_for;
 }
 
 #[cfg(test)]
-mod tests
-{
-    use super::*;
-    use crate::preferences::UiPreferences;
-    use crate::prelude::{FixtureValue, collect_doctor_report};
-    use crate::test_support::test_fixture_root;
-
-    fn finding(id: &str, severity: Severity, suppressed: bool) -> Finding
-    {
-        return Finding {
-            id: id.to_string(),
-            severity,
-            category: String::new(),
-            title: id.to_string(),
-            detail: String::new(),
-            evidence: Vec::new(),
-            suppressed,
-            suggested_fix: None,
-            install_from: None,
-        };
-    }
-
-    #[test]
-    fn a_finding_that_was_asked_for_is_opened_once()
-    {
-        let root = test_fixture_root("asked-finding");
-        std::fs::create_dir_all(&root).fixture("create the game folder");
-        let mut window = ManagerWindow::new(root.clone(), UiPreferences::default());
-        window.open_finding("warning");
-        assert_eq!(window.tab, UiTab::Health);
-        let context = egui::Context::default();
-        let mut draw = |window: &mut ManagerWindow| {
-            let _ = context.run(egui::RawInput::default(), |context| {
-                egui::CentralPanel::default().show(context, |ui| window.findings_list(ui));
-            });
-        };
-        window.doctor = None;
-        draw(&mut window);
-        assert_eq!(window.asked_finding.as_deref(), Some("warning"), "it waits until the game was checked");
-        let mut report = collect_doctor_report(&root).fixture("the game is checked");
-        report.findings = vec![finding("note", Severity::Info, false), finding("warning", Severity::Warning, false)];
-        window.doctor = Some(report);
-        draw(&mut window);
-        assert_eq!(window.asked_finding, None);
-        std::fs::remove_dir_all(root).fixture("remove the game folder");
-    }
-
-    #[test]
-    fn the_worst_comes_first_and_what_was_put_aside_only_on_request()
-    {
-        let findings = [
-            finding("note", Severity::Info, false),
-            finding("warning", Severity::Warning, false),
-            finding("put aside", Severity::Error, true),
-            finding("error", Severity::Error, false),
-        ];
-        let names = |only, with_suppressed| return listed(&findings, only, with_suppressed).iter().map(|finding| return finding.id.as_str()).collect::<Vec<_>>();
-        assert_eq!(names(None, false), ["error", "warning", "note"]);
-        assert_eq!(names(None, true), ["put aside", "error", "warning", "note"]);
-        assert_eq!(names(Some(Severity::Warning), true), ["warning"]);
-        let [first, second] = ["found first", "can be mended"].map(|id| return finding(id, Severity::Warning, false));
-        let findings = [first, Finding { install_from: Some("essentials".to_string()), ..second }];
-        assert_eq!(listed(&findings, None, false).first().map(|finding| return finding.id.as_str()), Some("can be mended"));
-    }
-}
+mod tests;

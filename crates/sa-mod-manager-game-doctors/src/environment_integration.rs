@@ -93,6 +93,7 @@ pub fn special_k_local_finding(input: &SpecialKLocalInput<'_>) -> Finding
         Severity::Info,
         "Special K runs locally in this environment",
     )
+    .fact("Special K", "runs in the isolated copy")
     .detail(
         "The environment loads Special K as a d3d9.dll proxy with a tuned config (D3D9 only; D3D11/DDraw and Steam API hooks off), so global injection is bypassed.",
     )
@@ -125,6 +126,7 @@ pub fn special_k_integration_findings(
             Severity::Info,
             "Special K blacklists this game",
         )
+        .fact("Special K", "stays out of this game")
         .detail(format!(
             "Special K at {special_k_root} will not inject into {}; the blacklist names {}.",
             instance.root,

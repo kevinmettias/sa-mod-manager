@@ -86,7 +86,9 @@ impl RunContent
             return;
         };
         let title = if others.is_empty() { format!("{last} comes with a run") } else { format!("{} and {last} come with a run", others.join(", ")) };
+        let names = others.iter().chain([last]).map(|name| return name.to_string()).collect::<Vec<_>>().join(", ");
         FindingDraft::new("bootstrap", "bootstrap.comes_with_a_run", Severity::Info, &title)
+            .fact("Comes with a run", names)
             .detail("Mods of this profile bring what the game needs here, so it is in the game folder only while you play.")
             .evidence(evidence)
             .push(findings);

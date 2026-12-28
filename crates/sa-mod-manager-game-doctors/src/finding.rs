@@ -10,6 +10,14 @@ pub enum Severity
     Error,
 }
 
+/// A label with its value, as "Program" with "Game.exe".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fact
+{
+    pub label: String,
+    pub value: String,
+}
+
 /// One evidence-backed health finding.
 #[derive(Clone, Debug)]
 pub struct Finding
@@ -22,6 +30,9 @@ pub struct Finding
     pub evidence: Vec<String>,
     pub suppressed: bool,
     pub suggested_fix: Option<String>,
+    /// What this only states about the game as it is. The window lists it with the
+    /// other facts instead of among what is to be read.
+    pub fact: Option<Fact>,
 }
 
 /// The builder that fills in the boilerplate of a doctor finding.
@@ -35,6 +46,7 @@ pub struct FindingDraft
     evidence: Vec<String>,
     suppressed: bool,
     suggested_fix: Option<String>,
+    fact: Option<Fact>,
 }
 
 impl FindingDraft
@@ -50,6 +62,7 @@ impl FindingDraft
             evidence: Vec::new(),
             suppressed: false,
             suggested_fix: None,
+            fact: None,
         };
     }
 
@@ -77,6 +90,13 @@ impl FindingDraft
         return self;
     }
 
+    /// This only states how things are: nothing is wrong, and nothing is to be done.
+    pub fn fact(mut self, label: impl Into<String>, value: impl Into<String>) -> Self
+    {
+        self.fact = Some(Fact { label: label.into(), value: value.into() });
+        return self;
+    }
+
     pub fn push(self, findings: &mut Vec<Finding>)
     {
         findings.push(Finding {
@@ -88,6 +108,7 @@ impl FindingDraft
             evidence: self.evidence,
             suppressed: self.suppressed,
             suggested_fix: self.suggested_fix,
+            fact: self.fact,
         });
     }
 }

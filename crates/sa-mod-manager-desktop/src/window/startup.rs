@@ -209,7 +209,6 @@ impl ManagerWindow
             script_diagnostics: None,
             doctor: None,
             health_check: super::health_check::HealthCheck::default(),
-            doctor_show_suppressed: false,
             asked_finding: None,
             pending_fetch: None,
             preflight_blocked: false,

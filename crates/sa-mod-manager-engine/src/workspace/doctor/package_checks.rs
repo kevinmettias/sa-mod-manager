@@ -56,12 +56,13 @@ pub(super) fn collect_declared_findings(
             (false, false) => Severity::Warning,
         };
         let state = if present { "present" } else { "missing" };
-        FindingDraft::new(
+        let draft = FindingDraft::new(
             "package",
             &format!("package.{}", check.id),
             severity,
             &format!("{} is {state}", check.label),
-        )
+        );
+        (if present { draft.fact(&check.label, "present") } else { draft })
         .detail(format!("{} ({state})", check.path))
         .evidence(vec![format!("path: {}", path.display())])
         .push(findings);

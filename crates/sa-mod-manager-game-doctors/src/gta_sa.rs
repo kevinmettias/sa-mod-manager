@@ -2,6 +2,7 @@
 //! the vanilla baseline and catalog dependencies.
 
 use sa_mod_manager_file_system::sandbox_fs as fs;
+use crate::files::file_name;
 use crate::finding::{Finding, FindingDraft, Severity};
 use sa_mod_manager_cleo_runtime::{CleoDiagnostics, CleoRuntime};
 use sa_mod_manager_gta_sa_version::{GameVersion, detect_game_version_bytes};
@@ -255,6 +256,7 @@ fn collect_version_findings(context: &GtaSaContext<'_>, findings: &mut Vec<Findi
         Severity::Info,
         &format!("Executable version: {version}"),
     )
+    .fact("Program", format!("{}, {version}", file_name(&exe)))
     .detail(format!("{}", exe.display()))
     .push(findings);
 }

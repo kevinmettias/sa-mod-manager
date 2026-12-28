@@ -1,7 +1,7 @@
 //! Findings for environment-mode profiles: their built tree, their save session and their local Special K wrapper.
 
 use super::in_words::how_it_ended;
-use super::{state_directory, FindingDraft, human_bytes, Path, Finding, load_profile_for_edit, profile_deployment, DeploymentMode, environment_status, Severity, SaveSession, list_sessions, DoctorReport, fs, UNIX_EPOCH, PathBuf, read_active_profile};
+use super::{state_directory, FindingDraft, human_bytes, Path, Finding, load_profile_for_edit, profile_deployment, DeploymentMode, environment_status, Fact, Severity, SaveSession, list_sessions, DoctorReport, fs, UNIX_EPOCH, PathBuf, read_active_profile};
 
 /// Environment-mode profiles are diagnosed before Play tries to use the
 /// environment: missing, stale, hardlink-based or recipe-less builds are named
@@ -37,6 +37,8 @@ pub(super) fn collect_environment_deployment_findings(
                 .to_string(),
             evidence: vec![status.environment_root],
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some(format!("Press Play, or build it now: \"Isolated environment\" on the Play page, or `environment build {profile_name}`.")),
         });
@@ -60,6 +62,8 @@ pub(super) fn collect_environment_deployment_findings(
             .to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some(format!("Rebuild it before you play: \"Isolated environment\" on the Play page, or `environment rebuild {profile_name}`.")),
         });
@@ -74,6 +78,8 @@ pub(super) fn collect_environment_deployment_findings(
             detail: "Archives, models and sounds are the same files on the disk as those of the game, which saves room. Files that the game writes are copies of their own.".to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
+            put_aside: false,
+            fact: Some(Fact::new("Isolated copy", "shares its large files with the game")),
             install_from: None,
             suggested_fix: Some(format!("`environment rebuild {profile_name} --copy` makes one that shares nothing.")),
         });
@@ -92,6 +98,8 @@ pub(super) fn collect_environment_deployment_findings(
                 .to_string(),
             evidence: vec![status.environment_root],
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some(format!("Rebuild it when you have the time: \"Isolated environment\" on the Play page, or `environment rebuild {profile_name}`.")),
         });
@@ -148,6 +156,8 @@ pub(super) fn report_environment_session_as_last_run(report: &mut DoctorReport)
         detail: how_it_ended(session.game.exit_code),
         evidence: vec![format!("session {} ({})", session.session_id, session.state)],
         suppressed: false,
+        put_aside: false,
+        fact: succeeded.then(|| return Fact::new("Last run", "ended well")),
         install_from: None,
         suggested_fix: if succeeded
         {

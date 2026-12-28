@@ -40,3 +40,9 @@ pub(crate) fn count_files(root: &Path) -> usize
         .map(|files| files.len())
         .unwrap_or(0);
 }
+
+/// The last part of a path, for a line that has no room for all of it.
+pub(crate) fn file_name(path: &Path) -> String
+{
+    return path.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
+}

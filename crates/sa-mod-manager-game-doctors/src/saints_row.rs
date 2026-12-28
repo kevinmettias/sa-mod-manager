@@ -56,6 +56,7 @@ pub fn collect_saints_row_findings(
                 Severity::Info,
                 &format!("{executable} found"),
             )
+            .fact("Program", executable.as_str())
             .detail(path.display().to_string())
             .push(&mut findings);
         }
@@ -81,6 +82,7 @@ pub fn collect_saints_row_findings(
             Severity::Info,
             "Packed game archives found",
         )
+        .fact("Packed archives", archives.to_string())
         .detail(format!(
             "{archives} .vpp_pc archive(s) under {}; the manager does not edit VPP/xdelta archives — import loose results instead",
             packfiles.display()
@@ -108,6 +110,7 @@ pub fn collect_saints_row_findings(
             Severity::Info,
             "Remastered cache archives found",
         )
+        .fact("Remastered archives", archives.to_string())
         .detail(format!(
             "{archives} .vpp_pc archive(s) under {}; archive edits stay manual (OpenIV is not used for Saints Row)",
             remastered_cache.display()
@@ -180,6 +183,7 @@ pub fn collect_saints_row_findings(
             Severity::Info,
             "Loose mods folder found",
         )
+        .fact("Loose mods", format!("{} files in {} folders", count_files(&mods), folder_names.len()))
         .detail(format!(
             "{} file(s) across {} folder(s) ({} Juiced core) under {}",
             count_files(&mods),
@@ -204,6 +208,7 @@ pub fn collect_saints_row_findings(
                 Severity::Info,
                 "Juiced patch detected",
             )
+            .fact("Juiced", "installed")
             .detail("SR2 loads Mods/<folder> content through Juiced.")
             .push(&mut findings);
         }
@@ -217,6 +222,7 @@ pub fn collect_saints_row_findings(
                 Severity::Info,
                 "Unpatched executable backup present",
             )
+            .fact("Unpatched program", "kept as a backup")
             .detail(
                 "A patch replaced SR2_pc.exe and kept the original as SR2_pc.exe.bak / sr2_pc_unpatched.exe.",
             )
@@ -232,6 +238,7 @@ pub fn collect_saints_row_findings(
                 Severity::Info,
                 "Juiced patch assets present",
             )
+            .fact("Patch files", "present")
             .detail(
                 "patches/ holds the xdelta patcher and .vcdiff data; the manager never edits the executable or applies patches itself.",
             )
@@ -248,6 +255,7 @@ pub fn collect_saints_row_findings(
                     Severity::Info,
                     "SR2_pc.exe is large-address-aware",
                 )
+                .fact("4 GB patch", "applied")
                 .detail("The 4GB address-space patch is applied.")
                 .push(&mut findings);
             }
@@ -328,6 +336,7 @@ pub fn collect_saints_row_findings(
                 Severity::Info,
                 &format!("Steam changelist {changelist}"),
             )
+            .fact("Steam changelist", changelist)
             .detail("Build marker shipped beside SaintsRowTheThird.exe.")
             .push(&mut findings);
         }
@@ -354,6 +363,7 @@ pub fn collect_saints_row_findings(
                     Severity::Info,
                     &format!("{exe} is large-address-aware"),
                 )
+                .fact(format!("4 GB patch, {exe}"), "applied")
                 .detail("The 4GB address-space patch is applied.")
                 .push(&mut findings);
             }
@@ -381,6 +391,7 @@ pub fn collect_saints_row_findings(
                 Severity::Info,
                 &format!("{proxy} present (proxy/loader)"),
             )
+            .fact(proxy, "present")
             .detail("Treated as a bootstrap file; the manager will not overwrite it automatically.")
             .push(&mut findings);
         }

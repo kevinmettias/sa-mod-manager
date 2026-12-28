@@ -336,6 +336,8 @@ pub(super) mod tests
             detail: String::new(),
             evidence: Vec::new(),
             suppressed: false,
+            put_aside: false,
+            fact: None,
             suggested_fix: None,
             install_from: install_from.map(str::to_string),
         };

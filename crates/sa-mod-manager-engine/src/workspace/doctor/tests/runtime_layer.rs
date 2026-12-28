@@ -166,6 +166,8 @@ fn doctor_reports_missing_runtime_layer_files_for_the_active_profile()
         detail: String::new(),
         evidence: Vec::new(),
         suppressed: false,
+        put_aside: false,
+        fact: None,
         install_from: None,
         suggested_fix: None,
     }];

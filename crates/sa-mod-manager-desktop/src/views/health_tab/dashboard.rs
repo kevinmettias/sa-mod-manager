@@ -4,10 +4,14 @@
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
 use super::super::cards::CARD_GAP;
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::super::page_columns::{PageColumn, page_columns};
+use super::super::icons::{Icon, icon_button};
+use super::super::page_columns::{PageColumn, columns_from};
 use super::super::page_parts::{card_group, fact_line, fold_card, left_label, page_head, titled_card, told};
+use super::super::moments::ago;
 use crate::theme::colors;
+
+/// Two columns of this width still hold a finding and its commands.
+const LEAST_COLUMN: f32 = 470.0;
 
 /// The names of the groups of tools stand in a column this wide.
 const TOOL_GROUP: f32 = 130.0;
@@ -29,19 +33,32 @@ impl ManagerWindow
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         self.health_head(ui);
-        page_columns(ui, self, [
-            PageColumn::new(1.0, |window, ui| window.findings_list(ui)),
-            PageColumn::new(1.0, |window, ui| window.tools_and_copies(ui)),
+        self.verdict_card(ui);
+        // Below each other, what is wrong and how the game is set up stand above the rest.
+        let page = ui.available_width();
+        let is_beside = |ui: &egui::Ui| return ui.available_width() < page - CARD_GAP;
+        columns_from(LEAST_COLUMN, ui, self, [
+            PageColumn::new(1.15, |window, ui| {
+                window.findings_list(ui);
+                if is_beside(ui)
+                {
+                    window.kept_copies(ui);
+                }
+            }),
+            PageColumn::new(1.0, |window, ui| {
+                window.setup_facts(ui);
+                window.tools(ui);
+                if !is_beside(ui)
+                {
+                    window.kept_copies(ui);
+                }
+                window.sources_and_progress(ui);
+            }),
         ]);
     }
 
-    /// The tools, what is kept, and where updates come from.
-    fn tools_and_copies(&mut self, ui: &mut egui::Ui)
+    fn kept_copies(&mut self, ui: &mut egui::Ui)
     {
-        card_group(ui, "Tools", |ui| {
-            self.health_tools(ui);
-            self.bootstrap_components(ui);
-        });
         card_group(ui, "Kept and can be brought back", |ui| {
             self.loader_files_card(ui);
             fold_card(Icon::Remove, "Trash", "Removed mods, old runs and backups").show(ui, |ui| self.trash_panel(ui));
@@ -49,6 +66,19 @@ impl ManagerWindow
             self.health_save_sets_panel(ui);
             fold_card(Icon::Clock, "Update retention", "How many earlier versions of a mod are kept").show(ui, |ui| self.update_retention_panel(ui));
         });
+    }
+
+    fn tools(&mut self, ui: &mut egui::Ui)
+    {
+        card_group(ui, "Tools", |ui| {
+            self.health_tools(ui);
+            self.bootstrap_components(ui);
+        });
+    }
+
+    /// Where mods and updates come from, and how far the profile is.
+    fn sources_and_progress(&mut self, ui: &mut egui::Ui)
+    {
         card_group(ui, "Sources and progress", |ui| {
             self.health_update_status_panel(ui);
             // The body runs only while the card is open, so the catalog check is not
@@ -56,8 +86,8 @@ impl ManagerWindow
             fold_card(Icon::Import, "Dependencies", "What the package and your settings say the game needs").show(ui, |ui| self.dependency_catalog_panel(ui));
             fold_card(Icon::Folder, "Development links", "Working folders that take part in this profile where they lie").show(ui, |ui| self.dev_links_panel(ui));
             fold_card(Icon::Completion, "Completion gate", "How far this profile is from being called finished").show(ui, |ui| self.completion_gate_panel(ui));
+            self.latest_run(ui);
         });
-        self.latest_run(ui);
     }
 
     fn health_head(&mut self, ui: &mut egui::Ui)
@@ -65,11 +95,9 @@ impl ManagerWindow
         let categories = self.content_categories();
         let loader_label = categories.loader_folders().label();
         let mut about = "What stands in the way of a good run, and how to mend it".to_string();
-        let mut is_interrupted = false;
         if let Some(report) = &self.doctor
         {
-            is_interrupted = report.findings.iter().any(|finding| return finding.id == "install.interrupted");
-            about = format!("Profile {}", self.profile_label(&report.profile));
+            about = format!("Profile {}, checked {}", self.profile_label(&report.profile), ago(report.generated_unix));
             if let Some(activated) = &report.activated_profile
             {
                 about = format!("{about}  ·  {loader_label} profile {activated}");
@@ -83,23 +111,6 @@ impl ManagerWindow
             else if icon_button(ui, Icon::Reload, "Look again").clicked()
             {
                 self.refresh_doctor();
-            }
-            if labeled_button(ui, Icon::Check, "Apply safe fixes", Weight::Main)
-                .on_hover_text(format!(
-                    "Like `doctor --fix`: prune stale {loader_label} profiles and apply catalog fixes \
-                     (IgnoreFiles + priorities) to the active profile. Journaled; never deletes \
-                     mod files."
-                ))
-                .clicked()
-            {
-                self.apply_doctor_fixes();
-            }
-            if is_interrupted
-                && labeled_button(ui, Icon::Warning, "Recover interrupted install", Weight::Plain)
-                    .on_hover_text("Roll back the crashed install from its journal and clear the install lock")
-                    .clicked()
-            {
-                self.request_recover_install();
             }
         });
     }
@@ -219,14 +230,20 @@ impl ManagerWindow
         {
             return;
         };
-        if let Some(run) = &report.last_run
+        if report.last_run.is_none() && report.latest_journal.is_none()
         {
-            let code = run.exit_code.map(|code| return format!(", exit code {code}")).unwrap_or_default();
-            told(ui, &format!("Last run: {}{code} ({})", run.result, run.txid));
+            return;
         }
-        if let Some(journal) = &report.latest_journal
-        {
-            told(ui, &format!("Latest journal: {journal}"));
-        }
+        fold_card(Icon::Text, "Records of the last run", "Its number and its journal, for whoever looks closer").show(ui, |ui| {
+            if let Some(run) = &report.last_run
+            {
+                let code = run.exit_code.map(|code| return format!(", exit code {code}")).unwrap_or_default();
+                told(ui, &format!("Last run: {}{code} ({})", run.result, run.txid));
+            }
+            if let Some(journal) = &report.latest_journal
+            {
+                told(ui, &format!("Latest journal: {journal}"));
+            }
+        });
     }
 }

@@ -173,6 +173,7 @@ pub(super) fn collect_run_findings(
                 Severity::Info,
                 "The last run ended well",
             )
+            .fact("Last run", format!("{}, ended well", played_for(outcome.duration_ms.unwrap_or(0))))
             .detail(format!("The game ran for {}.", played_for(outcome.duration_ms.unwrap_or(0))))
             .evidence(vec![outcome.txid.clone()])
             .push(findings);

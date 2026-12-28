@@ -2,7 +2,7 @@
 
 use sa_mod_manager_file_system::sandbox_fs as fs;
 use crate::DoctorContext;
-use crate::files::collect_files_recursive;
+use crate::files::{collect_files_recursive, file_name};
 use crate::finding::{Finding, FindingDraft, Severity};
 use crate::script_log::collect_scripthook_log_findings;
 
@@ -20,6 +20,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "GTA V (Legacy) executable found",
         )
+        .fact("Program", "GTA5.exe")
         .detail(game_root.join("GTA5.exe").display().to_string())
         .push(&mut findings);
     }
@@ -31,6 +32,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "GTA V Enhanced executable found",
         )
+        .fact("Program", "GTA5_Enhanced.exe")
         .detail(game_root.join("GTA5_Enhanced.exe").display().to_string())
         .push(&mut findings);
     }
@@ -68,6 +70,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "GTAVLauncher.exe present",
         )
+        .fact("Launcher", "GTAVLauncher.exe")
         .detail("The Social Club launcher; PlayGTAV.exe/GTA5.exe are used for direct launches.")
         .push(&mut findings);
     }
@@ -85,6 +88,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
                 Severity::Info,
                 "ASI loader found",
             )
+            .fact("ASI loader", file_name(&path))
             .detail(path.display().to_string())
             .push(&mut findings);
         }
@@ -112,6 +116,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "ScriptHookV.dll found",
         )
+        .fact("ScriptHookV", "installed")
         .detail(game_root.join("ScriptHookV.dll").display().to_string())
         .push(&mut findings);
     }
@@ -139,6 +144,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             &format!("{} file(s) under scripts/", script_files.len()),
         )
+        .fact("Script files", script_files.len().to_string())
         .detail(game_root.join("scripts").display().to_string())
         .push(&mut findings);
     }
@@ -175,6 +181,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "mods/ folder present",
         )
+        .fact("mods folder", "present")
         .detail(if fs::is_file(&mods_update_rpf)
         {
             "OpenIV mods folder is active (mods/update/update.rpf); the game loads it over update/."
@@ -194,6 +201,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "update/ overlay present",
         )
+        .fact("update folder", "present")
         .detail(game_root.join("update").display().to_string())
         .push(&mut findings);
     }
@@ -205,6 +213,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "x64/ data folder present",
         )
+        .fact("x64 folder", "present")
         .detail(game_root.join("x64").display().to_string())
         .push(&mut findings);
     }

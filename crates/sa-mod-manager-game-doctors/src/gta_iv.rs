@@ -1,7 +1,7 @@
 //! Game-specific findings for a GTA IV / EFLC install.
 
 use crate::DoctorContext;
-use crate::files::{collect_files_recursive, count_files};
+use crate::files::{collect_files_recursive, count_files, file_name};
 use crate::finding::{Finding, FindingDraft, Severity};
 use crate::script_log::collect_scripthook_log_findings;
 use sa_mod_manager_file_system::sandbox_fs as fs;
@@ -21,6 +21,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
             Severity::Info,
             "GTA IV executable found",
         )
+        .fact("Program", "GTAIV.exe")
         .detail(format!("{} ({} bytes)", exe.display(), bytes))
         .push(&mut findings);
     }
@@ -45,6 +46,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
             Severity::Info,
             "GTA IV Complete Edition detected",
         )
+        .fact("Edition", "Complete Edition")
         .detail("update/update.txt reports Complete Edition.")
         .push(&mut findings);
     }
@@ -59,6 +61,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
             Severity::Info,
             "GTAIV.EFLC.FusionFix is installed",
         )
+        .fact("FusionFix", "installed")
         .detail(fusion.display().to_string())
         .push(&mut findings);
     }
@@ -87,6 +90,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
                 Severity::Info,
                 "ASI loader found",
             )
+            .fact("ASI loader", file_name(&path))
             .detail(path.display().to_string())
             .push(&mut findings);
         }
@@ -131,6 +135,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
         Severity::Info,
         "DXVK proxy files",
     )
+    .fact("DXVK", format!("{dxvk} of 2 files"))
     .detail(format!("{dxvk} of 2 present (d3d9.dll, vulkan.dll)"))
     .push(&mut findings);
     if !episode_variants.is_empty()
@@ -141,6 +146,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
             Severity::Info,
             "Episode data present",
         )
+        .fact("Episodes", episode_variants.join(", "))
         .detail(episode_variants.join(", "))
         .push(&mut findings);
     }
@@ -150,6 +156,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
         Severity::Info,
         "plugins/ inventory",
     )
+    .fact("Plugin files", count_files(&game_root.join("plugins")).to_string())
     .detail(format!(
         "{} file(s)",
         count_files(&game_root.join("plugins"))
@@ -164,6 +171,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
             Severity::Info,
             "commandline.txt is present",
         )
+        .fact("commandline.txt", "in use")
         .detail(command_line.trim().to_string())
         .push(&mut findings);
     }
@@ -190,6 +198,7 @@ fn collect_gta_iv_script_findings(context: &DoctorContext<'_>, findings: &mut Ve
         Severity::Info,
         &format!("{} file(s) under scripts/", script_files.len()),
     )
+    .fact("Script files", script_files.len().to_string())
     .detail(scripts.display().to_string())
     .push(findings);
 

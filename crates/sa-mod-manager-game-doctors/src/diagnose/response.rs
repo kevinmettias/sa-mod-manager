@@ -83,6 +83,7 @@ pub fn findings_json(findings: Vec<Finding>) -> Value
                 "evidence": finding.evidence.into_iter().map(bounded).collect::<Vec<String>>(),
                 "suppressed": finding.suppressed,
                 "suggested_fix": finding.suggested_fix,
+                "fact": finding.fact.map(|fact| return json!({ "label": one_line(&fact.label), "value": one_line(&fact.value) })),
             });
         })
         .collect();

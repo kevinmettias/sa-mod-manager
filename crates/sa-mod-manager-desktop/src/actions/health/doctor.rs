@@ -95,6 +95,21 @@ impl ManagerWindow
     /// Apply the same safe fixes as `doctor --fix`: prune the program's stale
     /// profiles from the loader's config (journaled) and apply the catalog's
     /// fixes to the active profile. Never deletes mod files.
+    pub(crate) fn put_finding_aside(&mut self, place: usize, is_aside: bool)
+    {
+        let game_root = self.game_root();
+        let Some(report) = &mut self.doctor else
+        {
+            return;
+        };
+        let title = report.findings.get(place).map(|finding| return finding.title.clone()).unwrap_or_default();
+        match report.put_aside(&game_root, place, is_aside)
+        {
+            Ok(()) => self.status = format!("{}: {title}", if is_aside { "put aside" } else { "told again" }),
+            Err(error) => self.record_error(error),
+        }
+    }
+
     pub(crate) fn apply_doctor_fixes(&mut self)
     {
         let game_root = self.game_root();

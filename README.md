@@ -639,6 +639,13 @@ again. Beside the list stand the files that several folders have, with the one t
 the data files that the loader puts together line by line, and what it wrote about the last run. A click on a folder
 narrows this to what is about it. The numbers belong to the profile, and every run from the manager uses them.
 
+The **Health** page says at the top what the check of the game, its mods and its saves comes to. Below stand what has to
+be mended, what needs a look (or, while no mod is on, what is to be set up before the first one) and a few notes, each
+with what helps and the way to the page or the file it is about. What only states how the game is set up is a small table
+beside it. "Put aside" is for a warning or a note that you know and that does not matter: it no longer counts, on any
+page or in `doctor`, until it says something else, and it can be brought back at the end of the list. Safe fixes are
+offered only while some are waiting; `doctor` names them too, and `doctor --fix` applies them.
+
 The **Import** page takes any number of packages at once: drop them on the window, choose them, or click them in the
 list of your Downloads folder (another folder can be chosen for it). Each is read straight away and nothing is written
 yet: the page shows which files would go where in the game, which of them the mods that are on bring too and who would

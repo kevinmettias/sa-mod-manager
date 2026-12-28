@@ -15,7 +15,7 @@ pub(super) use self::findings::rule_evidence;
 pub(super) use self::findings::rule_finding;
 pub(super) use self::id_matching::is_rule_match;
 pub(crate) use self::id_matching::is_id_match;
-pub use self::fixes::apply_compat_fixes;
+pub use self::fixes::{apply_compat_fixes, waiting_compat_fixes};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct CompatFix

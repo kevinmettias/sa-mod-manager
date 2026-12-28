@@ -78,6 +78,7 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
                 Severity::Info,
                 "modloader.ini comes with a run",
             )
+            .fact("modloader.ini", "comes with a run")
             .detail("The manager writes this file when your mods need an order of their own, and takes it out again after the game.")
             .push(&mut findings);
         }

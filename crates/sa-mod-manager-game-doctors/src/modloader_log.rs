@@ -35,6 +35,7 @@ pub fn collect_modloader_log_fields(
             Severity::Info,
             &format!("ModLoader version: {version}"),
         )
+        .fact("ModLoader", version)
         .detail("Read from the current modloader.log banner.")
         .push(&mut findings);
     }

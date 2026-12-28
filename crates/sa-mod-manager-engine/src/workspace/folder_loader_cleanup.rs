@@ -70,6 +70,20 @@ pub fn apply_safe_doctor_fixes(
     return Ok(fixes);
 }
 
+/// What [`apply_safe_doctor_fixes`] would change now, one line for each. What cannot
+/// be worked out is not promised.
+pub fn waiting_safe_fixes(game_root: &Path, profile: &str) -> Vec<String>
+{
+    let label = crate::workspace::loader_label(game_root);
+    let stale = prune_stale_managed_profiles(game_root).map(|prune| return prune.removed_profiles).unwrap_or_default();
+    let mut waiting: Vec<String> = stale.into_iter().map(|name| return format!("take out the {label} profile {name}, which nothing uses")).collect();
+    if super::has_compat_rules(game_root)
+    {
+        waiting.extend(super::waiting_compat_fixes(game_root, profile).unwrap_or_default());
+    }
+    return waiting;
+}
+
 /// Whether the package of the game at `game_root` declares anything the safe
 /// fixes work from: rules of the catalog, a loader whose config keeps profiles,
 /// or checks of its own. A folder no package claims has none.

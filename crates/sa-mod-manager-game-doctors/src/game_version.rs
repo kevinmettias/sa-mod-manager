@@ -41,6 +41,7 @@ pub fn collect_game_version_findings(input: &GameVersionDoctorInput<'_>) -> Vec<
         Severity::Info,
         "Installed game version",
     )
+    .fact("Game version", input.build_id.map_or_else(|| return input.display.to_string(), |build| return format!("{}, Steam build {build}", input.display)))
     .detail(detail)
     .evidence(input.evidence.to_vec())
     .push(&mut findings);

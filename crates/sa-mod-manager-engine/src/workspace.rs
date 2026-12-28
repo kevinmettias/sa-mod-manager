@@ -170,7 +170,7 @@ pub use compose::{ProfileConfig, compose_command_line};
 pub use completion_gate::{collect_completion_gate, render_completion_gate_markdown};
 pub use completion_gate::CompletionGateReport;
 pub use compat::{
-    apply_compat_fixes, check_profile_compat, collect_conflict_differences, has_compat_rules,
+    apply_compat_fixes, check_profile_compat, collect_conflict_differences, has_compat_rules, waiting_compat_fixes,
     group_conflicts_by_asset_family, collect_cross_kind_collisions, collect_manual_step_collisions,
     collect_manual_step_inventory, collect_bootstrap_collisions, BootstrapCollision,
     collect_manual_step_targets, collect_profile_conflicts, collect_profile_folder_loader_conflicts,
@@ -201,7 +201,7 @@ pub use dependencies::{
     DependencyFetch, DependencyStatus,
 };
 pub use doctor::{collect_doctor_report, print_last_run};
-pub use doctor::{DoctorReport, Finding, Severity};
+pub use doctor::{DoctorReport, Fact, Finding, Severity};
 pub use engine_inspect::inspect_engine;
 pub use experiment::{
     ExperimentDesign, ExperimentResults, compare_experiment_files, export_experiment,
@@ -270,7 +270,7 @@ pub use vortex::{
 };
 pub use mod_remove::{LibraryRetention, plan_mod_removal, remove_mod};
 pub use mod_remove::ModRemoval;
-pub use folder_loader_cleanup::{apply_safe_doctor_fixes, offers_safe_fixes, prune_stale_managed_profiles};
+pub use folder_loader_cleanup::{apply_safe_doctor_fixes, offers_safe_fixes, prune_stale_managed_profiles, waiting_safe_fixes};
 pub use loader_priority::{
     apply_folder_loader_priorities, folder_priorities_by_order, read_priority_overrides, write_priority_overrides,
 };

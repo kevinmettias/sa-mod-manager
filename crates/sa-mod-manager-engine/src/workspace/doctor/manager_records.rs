@@ -65,6 +65,8 @@ pub(super) fn collect_version_history_findings(game_root: &Path, findings: &mut 
         ),
         evidence: damaged,
         suppressed: false,
+        put_aside: false,
+        fact: None,
         install_from: None,
         suggested_fix: Some("Take them off the list with `update gc`.".to_string()),
     });
@@ -92,6 +94,8 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
                     .map(|file| format!("{}: {}", file.state, file.destination))
                     .collect(),
                 suppressed: false,
+                put_aside: false,
+                fact: None,
                 install_from: None,
                 suggested_fix: Some(format!(
                     "Bring back what was there before, and then install them again: \"Loader files in the game folder\" on the Health page, or `bootstrap-uninstall {}`.",
@@ -119,6 +123,8 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
                 .map(|file| format!("{}: {}", file.state, file.destination))
                 .collect(),
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some(format!(
                 "Install them again with `bootstrap-install {}`, or put the files back as they were and take them out with `bootstrap-uninstall {}`.",
@@ -154,6 +160,8 @@ pub(super) fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Findin
                 .map(|entry| entry.original.clone())
                 .collect(),
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some(format!(
                 "Bring them back: \"Trash\" on the Health page, or `trash restore {}`.",
@@ -191,6 +199,8 @@ pub(super) fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec
             detail: format!("{which} {problem}. Your mods and profiles are as they were, and other backups are not affected."),
             evidence: vec![backup.id.clone()],
             suppressed: false,
+            put_aside: false,
+            fact: None,
             install_from: None,
             suggested_fix: Some(
                 "Make a new one: \"State backups\" on the Health page, or `backup create`."
