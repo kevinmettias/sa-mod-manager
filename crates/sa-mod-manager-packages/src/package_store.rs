@@ -100,6 +100,7 @@ use self::hazards::parse_hazards_spec;
 pub use self::infrastructure::{InfrastructureRuntimeSpec, InfrastructureSpec};
 use self::infrastructure::{merge_infrastructure_dependencies, parse_infrastructure_spec};
 use self::known_names::{KnownFields, nearest_name, parse_known_fields};
+pub use self::known_names::misspelled_name;
 pub use self::launch::LaunchSpec;
 pub use self::special_k::SpecialKSpec;
 use self::special_k::{merge_special_k_dependencies, parse_special_k_spec};

@@ -277,6 +277,7 @@ cargo run -- map --install <game> --open                  # the map in the app
 cargo run -- map --install <game> --route                 # a way through what is missing, from where you saved
 cargo run -- map --install <game> --route --by air        # in straight lines; also by fastest or shortest over the roads
 cargo run -- map --install <game> --route --order by-kind # all of one category before the next, and how much longer that is
+cargo run -- map --install <game> --now --region Harbour  # what can be done now in one city, region or district of the map
 cargo run -- map --install <game> --regions               # how much of each category is done in each city or region
 cargo run -- map --install <game> --picture map.png       # the game's map as a picture in 8K, drawn sharp; --side 4k, 16k or a number
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to

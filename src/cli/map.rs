@@ -1,5 +1,6 @@
 //! `map`: the world map model, category counts and the `--marker` deep link.
 
+use std::collections::BTreeSet;
 use crate::capabilities::progress::{ItemStanding, ManualMarks, SaveToCheck};
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
@@ -106,7 +107,13 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         if !model.markers.iter().any(|marker| return marker.category == *category)
         {
-            return Err(AppError::Usage(format!("this map has no category `{category}`")));
+            let known: BTreeSet<&str> = model.markers.iter().map(|marker| return marker.category.as_str()).collect();
+            let instead = match crate::capabilities::package_store::misspelled_name(category, known.iter().copied())
+            {
+                Some(meant) => format!("did you mean `{meant}`?"),
+                None => format!("it has {}", known.into_iter().collect::<Vec<_>>().join(", ")),
+            };
+            return Err(AppError::Usage(format!("this map has no category `{category}`; {instead}")));
         }
     }
     let mut filtered = filtered_markers(&model, arguments.search.as_deref(), arguments.only_missing);
@@ -116,8 +123,8 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(region) = &arguments.region
     {
-        let region = self::regions::region_named(&model, region)?;
-        filtered.retain(|marker| return marker.is_in_region(&region));
+        let part = self::regions::part_named(&model, region)?;
+        filtered.retain(|marker| return part.holds(marker));
     }
     if arguments.now
     {
@@ -214,9 +221,12 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(explored) = &model.explored
     {
-        let left = explored.left_in_words().map_or("everything".to_string(), |left| return format!("all but {left}"));
         let names = explored.names_left().map_or(String::new(), |names| return format!(": {names}"));
-        println!("explored: {left}{names}");
+        match explored.left_in_words()
+        {
+            Some(left) => println!("not explored yet: {left}{names}"),
+            None => println!("explored: everything"),
+        }
     }
     for (category, total, done, missing) in model.category_counts()
     {
@@ -224,6 +234,10 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         println!(
             "{category}: {total} marker(s), {done} done, {missing} missing, {placed} with a position"
         );
+    }
+    if filtered.is_empty()
+    {
+        println!("no marker fits what was asked for");
     }
     for marker in filtered
     {
@@ -314,7 +328,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             }
             "--region" =>
             {
-                region = Some(iter.next().ok_or_else(|| return usage_error("--region requires the name of a city or region"))?);
+                region = Some(iter.next().ok_or_else(|| return usage_error("--region requires the name of a city, region or district"))?);
             }
             "--regions" => regions = true,
             "--route" => route = true,
@@ -636,7 +650,7 @@ mod tests
         assert_eq!(newest.window(), crate::ui::MapOpening::default());
     }
 
-    fn sample_map_model() -> WorldMapModel
+    pub(super) fn sample_map_model() -> WorldMapModel
     {
         let layout = crate::capabilities::world_map::schema::parse_world_map(
             r#"

@@ -126,13 +126,22 @@ fn collect_unknown(
 
 fn unknown_field(key: &str, place: &str, known: &[&str]) -> String
 {
-    let misspelled = nearest_name(key, known.iter().copied())
-        .filter(|name| return edit_distance(key, name) <= allowed_slips(key));
-    return match misspelled
+    return match misspelled_name(key, known.iter().copied())
     {
         Some(name) => format!("field `{key}`{place} is not known; did you mean `{name}`?"),
         None => format!("field `{key}`{place} is not known; use {}", known.join(", ")),
     };
+}
+
+/// The known name that somebody meant who wrote this one, in capitals or not.
+pub fn misspelled_name<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> Option<&'a str>
+{
+    let name = name.to_lowercase();
+    return known
+        .map(|candidate| return (edit_distance(&name, &candidate.to_lowercase()), candidate))
+        .filter(|(slips, _)| return *slips <= allowed_slips(&name))
+        .min_by_key(|(slips, _)| return *slips)
+        .map(|(_, candidate)| return candidate);
 }
 
 /// How many letters a misspelled name of this length may have wrong and still be recognised.

@@ -107,11 +107,13 @@ pub(super) fn print_route(
     }
     if !closed.is_empty()
     {
-        println!("{} more lie where the police hunts you now; --through-closed takes them in", closed.len());
+        let lie = if closed.len() == 1 { "lies" } else { "lie" };
+        println!("{} more {lie} where the police hunts you now; --through-closed takes in what does", closed.len());
     }
     if !beyond.is_empty()
     {
-        println!("without {} that need more money or skill than this save has", beyond.len());
+        let need = if beyond.len() == 1 { "needs" } else { "need" };
+        println!("without {} that {need} more money or skill than this save has", beyond.len());
     }
     if stops.is_empty()
     {
