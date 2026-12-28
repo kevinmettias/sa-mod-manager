@@ -243,7 +243,7 @@ impl ManagerWindow
     pub(super) fn view_now(&self) -> GameView
     {
         let map = &self.map_panel;
-        let center = map.camera.center;
+        let camera = map.live.view_to_keep(map.camera);
         return GameView {
             hidden: map.hidden_categories.clone(),
             only_missing: map.only_missing,
@@ -267,7 +267,7 @@ impl ManagerWindow
             listed_region: self.completion.region.clone(),
             map_character: map.character.clone(),
             listed_character: self.completion.character.clone(),
-            looked_at: (!map.is_home()).then_some((map.camera.zoom, [center.x, center.y])),
+            looked_at: (!map.is_home()).then_some((camera.zoom, [camera.center.x, camera.center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
             card_order: self.completion.order.id().to_string(),

@@ -59,6 +59,15 @@ pub(super) fn day_named(unix: u64) -> String
     return day_seen_from(unix, now);
 }
 
+/// A time in the middle of the day before this one. A day on which the clock is changed
+/// has an hour less or more, so the same time a day earlier can be of another day.
+fn day_before(unix: u64) -> u64
+{
+    const HOUR: u64 = 60 * 60;
+    let hour = time_of(unix).and_then(|time| return time.split(':').next()?.parse::<u64>().ok()).unwrap_or(0);
+    return unix.saturating_sub(DAY / 2).saturating_sub(hour.saturating_mul(HOUR));
+}
+
 fn day_seen_from(unix: u64, now: u64) -> String
 {
     let (day, today) = (day_of(unix), day_of(now));
@@ -66,7 +75,7 @@ fn day_seen_from(unix: u64, now: u64) -> String
     {
         _ if unix == 0 => "At an unknown time".to_string(),
         _ if day == today => "Today".to_string(),
-        _ if day == day_of(now.saturating_sub(DAY)) => "Yesterday".to_string(),
+        _ if day == day_of(day_before(now)) => "Yesterday".to_string(),
         Some((short, year)) if today.ends_with(year) => short.to_string(),
         _ => day,
     };
@@ -158,6 +167,17 @@ mod tests
         assert!(!this_year.contains("20") && day_of(now - 9 * DAY).starts_with(&this_year), "{this_year}");
         assert_eq!(day_seen_from(now - 2 * YEAR, now), day_of(now - 2 * YEAR), "another year is told");
         assert_eq!(day_seen_from(0, now), "At an unknown time");
+    }
+
+    #[test]
+    fn the_day_before_is_the_day_before_all_year()
+    {
+        let new_year = 1_767_225_600;
+        for now in (new_year..new_year + YEAR).step_by(usize::try_from(HOUR * 5).expect("five hours"))
+        {
+            let days: std::collections::BTreeSet<String> = (day_before(now)..=now).step_by(usize::try_from(HOUR / 2).expect("half an hour")).map(day_of).collect();
+            assert_eq!(days.len(), 2, "{} and {}", local_datetime(day_before(now)), local_datetime(now));
+        }
     }
 
     #[test]

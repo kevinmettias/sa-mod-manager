@@ -15,6 +15,10 @@ use crate::workspace::steam_play::{SteamGame, steam_game};
 /// game runs. Reading them takes a fraction of a second.
 const LOOK_AGAIN: Duration = Duration::from_secs(45);
 
+/// For so long they are looked at more often once the game was closed.
+const LOOK_AFTER: Duration = Duration::from_secs(100);
+const LOOK_AGAIN_AFTER: Duration = Duration::from_secs(10);
+
 /// Which achievements are listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AwardFilter
@@ -65,6 +69,8 @@ pub(crate) struct SteamPanelState
     root: PathBuf,
     revision: u64,
     looked: Option<Instant>,
+    /// When somebody last wanted to see it, or the game ran.
+    watched: Option<Instant>,
     /// The next look asks what is public on the web too.
     is_online_wanted: bool,
     /// The look that runs does.
@@ -87,13 +93,24 @@ impl SteamPanelState
         {
             self.take(result);
         }
+        // Steam writes down how long the game was played once it is closed.
+        let is_after = !is_watching && self.watched.is_some();
         if is_watching
         {
-            if self.looked.is_some_and(|looked| return looked.elapsed() >= LOOK_AGAIN) && !self.load.is_running()
+            self.watched = Some(Instant::now());
+        }
+        else if self.watched.is_some_and(|watched| return watched.elapsed() >= LOOK_AFTER)
+        {
+            self.watched = None;
+        }
+        if self.watched.is_some()
+        {
+            let again = if is_after { LOOK_AGAIN_AFTER } else { LOOK_AGAIN };
+            if self.looked.is_some_and(|looked| return looked.elapsed() >= again) && !self.load.is_running()
             {
                 self.read_again(false);
             }
-            context.request_repaint_after(LOOK_AGAIN);
+            context.request_repaint_after(again);
         }
         if self.load.is_behind(self.revision)
         {

@@ -28,8 +28,8 @@ pub struct MovedItem
     pub category: String,
     pub id: String,
     pub name: String,
-    /// How much of it the earlier save had.
-    pub was: usize,
+    /// How much of it the earlier save had; `None` when it had no figure for it.
+    pub was: Option<usize>,
     /// How far the later save is.
     pub now: ItemSteps,
 }
@@ -46,7 +46,7 @@ impl MovedItem
     #[must_use]
     pub fn has_more(&self) -> bool
     {
-        return self.now.done > self.was;
+        return self.was.is_none_or(|was| return self.now.done > was);
     }
 }
 
@@ -154,9 +154,10 @@ pub fn moved_items(then: Evaluated<'_>, now: Evaluated<'_>) -> Vec<MovedItem>
 impl ProgressReport
 {
     /// How much of an item the save of `then` had, and how far it is in this one. Nothing
-    /// when that is the same, or when the item has not opened yet.
+    /// when that is the same, or when the item has not opened yet. The save of `then` can
+    /// have had no figure for it: the game gives one to a girlfriend at the first date.
     #[must_use]
-    pub fn moved_since(&self, then: &Self, category: &str, item: &str) -> Option<(usize, &ItemSteps)>
+    pub fn moved_since(&self, then: &Self, category: &str, item: &str) -> Option<(Option<usize>, &ItemSteps)>
     {
         let key = item_key(category, item);
         let steps = self.steps.get(&key)?;
@@ -165,8 +166,8 @@ impl ProgressReport
         {
             return None;
         }
-        let was = then.steps.get(&key).map_or(0, |steps| return steps.done);
-        return (was != steps.done).then_some((was, steps));
+        let was = then.steps.get(&key).map(|steps| return steps.done);
+        return (was.unwrap_or(0) != steps.done).then_some((was, steps));
     }
 
     /// How far an item is that is done in steps, or counts up to an amount.

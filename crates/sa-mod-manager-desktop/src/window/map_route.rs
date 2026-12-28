@@ -198,7 +198,7 @@ impl MapRoute
     {
         if self.travel != travel
         {
-            self.found.clear();
+            self.forget_ways();
         }
         (self.travel, self.order) = (travel, order);
         let ways = model.ways(travel);
@@ -295,13 +295,27 @@ impl MapRoute
         return &self.ahead;
     }
 
+    /// The ways that were found lead no longer as they did.
+    fn forget_ways(&mut self)
+    {
+        self.found.clear();
+        self.guidance.from_here.clear();
+    }
+
     /// The way from one place to another, found once. One from where the player is now
-    /// is not kept: they will be somewhere else.
+    /// is kept until they are somewhere else.
     fn leg(&mut self, ways: &Ways<'_>, from: [f64; 2], to: [f64; 2]) -> Arc<Leg>
     {
         if self.guidance.place.is_some_and(|place| return place.map(f64::to_bits) == from.map(f64::to_bits))
         {
-            return Arc::new(ways.leg(from, to));
+            let end = to.map(f64::to_bits);
+            if let Some((_, leg)) = self.guidance.from_here.iter().find(|(known, _)| return *known == end)
+            {
+                return Arc::clone(leg);
+            }
+            let leg = Arc::new(ways.leg(from, to));
+            self.guidance.from_here.push((end, Arc::clone(&leg)));
+            return leg;
         }
         let ends = [from.map(f64::to_bits), to.map(f64::to_bits)];
         return self.found.entry(ends).or_insert_with(|| return Arc::new(ways.leg(from, to))).clone();
@@ -417,6 +431,7 @@ impl MapRoute
     pub(crate) fn step(&mut self, model: &WorldMapModel, forward: bool)
     {
         self.next = self.neighbour(forward).unwrap_or(self.next);
+        self.guidance.begin_anew();
         self.find_legs(&model.ways(self.travel));
     }
 
@@ -429,6 +444,7 @@ impl MapRoute
             return false;
         }
         self.next = index;
+        self.guidance.begin_anew();
         self.find_legs(&model.ways(self.travel));
         return true;
     }
@@ -458,6 +474,7 @@ impl MapRoute
         }
         self.next = self.next.min(self.stops.len());
         self.stops.insert(self.next, stop);
+        self.guidance.begin_anew();
         self.find_legs(&model.ways(self.travel));
     }
 
@@ -507,7 +524,7 @@ impl MapRoute
         }
         self.go_to_an_open_stop();
         // The save may have opened an area that the way went around.
-        self.found.clear();
+        self.forget_ways();
         self.find_legs(&map.model.ways(self.travel));
         return done;
     }

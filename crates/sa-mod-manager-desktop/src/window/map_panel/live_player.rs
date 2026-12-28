@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use eframe::egui;
 use super::{MARKER_ZOOM, MapPanelState, ShownMap};
+use super::super::graphics_memory::is_covered;
+use super::super::map_camera::MapCamera;
 use crate::capabilities::world_map::{LivePlayer, LiveProgram};
 use crate::game_launch::RunningGame;
 
@@ -18,8 +20,10 @@ const LOOK_FOR_GAME: Duration = Duration::from_secs(3);
 /// is drawn every few seconds.
 const LEFT_ALONE: Duration = Duration::from_secs(10);
 
-/// The time between two pictures while the player moves.
+/// The time between two pictures while the player moves, and when the game lies over the
+/// window: nobody sees them then, but a route still has to go on.
 const FRAME: Duration = Duration::from_millis(33);
+const FRAME_BEHIND: Duration = Duration::from_secs(1);
 
 /// How fast the mark goes to where the player was seen last: the larger, the sooner.
 const FOLLOW_SPEED: f64 = 9.0;
@@ -38,6 +42,8 @@ struct Watched
     player: Option<LivePlayer>,
     /// The least way that can be seen on the screen, in units of the world.
     least: f64,
+    /// The time until the next picture of something new.
+    pause: Duration,
     is_over: bool,
 }
 
@@ -62,6 +68,8 @@ pub(crate) struct LiveState
     drawn: Option<Instant>,
     /// The map goes along with the player.
     pub(crate) is_followed: bool,
+    /// What the map showed when it began to go along.
+    began_at: Option<MapCamera>,
     /// A picture of the window shows this place, whatever runs.
     pub(super) posed: Option<LivePlayer>,
 }
@@ -106,7 +114,7 @@ fn watch(watched: &Mutex<Watched>, root: &Path, programs: &[LiveProgram], contex
             if is_other(watched.player, player, watched.least)
             {
                 watched.player = player;
-                context.request_repaint();
+                context.request_repaint_after(watched.pause);
             }
         }
         std::thread::sleep(if game.is_some() { LOOK } else { LOOK_FOR_GAME });
@@ -146,9 +154,14 @@ impl LiveState
         };
         let seconds = self.drawn.replace(Instant::now()).map_or(0.0, |drawn| return drawn.elapsed().as_secs_f64());
         let seconds = if context.style().animation_time <= 0.0 { f64::INFINITY } else { seconds };
+        let is_covered = is_covered(context);
+        if let Some(watched) = &self.watched
+        {
+            watched.lock().unwrap_or_else(PoisonError::into_inner).pause = if is_covered { FRAME_BEHIND } else { Duration::ZERO };
+        }
         if self.go_on(seconds)
         {
-            context.request_repaint_after(FRAME);
+            context.request_repaint_after(if is_covered { FRAME_BEHIND } else { FRAME });
         }
     }
 
@@ -164,7 +177,7 @@ impl LiveState
             }
         }
         let until = Instant::now().checked_add(LEFT_ALONE)?;
-        let watched = Arc::new(Mutex::new(Watched { until, player: None, least: 1.0, is_over: false }));
+        let watched = Arc::new(Mutex::new(Watched { until, player: None, least: 1.0, pause: Duration::ZERO, is_over: false }));
         self.watched = Some(Arc::clone(&watched));
         let (root, programs, context) = (root.to_path_buf(), programs.to_vec(), context.clone());
         std::thread::spawn(move || watch(&watched, &root, &programs, &context));
@@ -172,7 +185,7 @@ impl LiveState
     }
 
     /// The game was closed, or nobody wants to see the player.
-    fn end(&mut self)
+    pub(super) fn end(&mut self)
     {
         if let Some(watched) = self.watched.take()
         {
@@ -236,6 +249,13 @@ impl LiveState
         return self.mark;
     }
 
+    /// The view to open the map with another time: one that goes along with the player
+    /// is another one every second, and that is nothing to write down.
+    pub(crate) fn view_to_keep(&self, camera: MapCamera) -> MapCamera
+    {
+        return self.began_at.filter(|_| return self.is_followed).unwrap_or(camera);
+    }
+
     /// A smaller way than this many units is less than a point of the screen.
     pub(crate) fn see_no_less_than(&self, units: f64)
     {
@@ -297,6 +317,11 @@ impl MapPanelState
             self.map = Some(Arc::new(map.with_player_at(stand)));
         }
         self.lead_on(&map);
+        // Whoever looks at something else no longer goes along. Closer or farther is no other place.
+        if self.camera.take_sent()
+        {
+            self.live.is_followed = false;
+        }
         let now = self.live.mark().and_then(|mark| return map.place_of(mark.world));
         if let (true, Some(before), Some(now)) = (self.live.is_followed, before, now)
         {
@@ -330,6 +355,8 @@ impl MapPanelState
         if let Some(place) = place.filter(|_| return is_wanted)
         {
             self.camera.look_at(place, MARKER_ZOOM);
+            self.camera.take_sent();
+            self.live.began_at = Some(self.camera);
         }
     }
 
@@ -430,10 +457,50 @@ mod tests
         panel.follow_player(&context, Some(root));
         let after = panel.camera.center;
         assert!(after.x > before.x && (after.y - before.y).abs() < 1.0e-5, "{before:?} {after:?}");
+        assert_eq!(panel.live.view_to_keep(panel.camera).center, before, "the way is not written down");
         panel.go_along(&map, false);
         std::thread::sleep(Duration::from_millis(20));
         panel.follow_player(&context, Some(root));
         assert_eq!(panel.camera.center, after);
+        assert_eq!(panel.live.view_to_keep(panel.camera).center, after);
+    }
+
+    #[test]
+    fn whoever_looks_at_something_else_no_longer_goes_along()
+    {
+        let context = egui::Context::default();
+        let (canvas, picture) = (egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)), egui::vec2(100.0, 100.0));
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(sample_map()));
+        let root = Path::new("X:/game");
+        panel.pose_player([0.0, 0.0], None);
+        panel.follow_player(&context, Some(root));
+        let map = panel.map.clone().expect("the map is shown");
+        let mut goes_along_after = |act: &dyn Fn(&mut MapPanelState)| {
+            panel.go_along(&map, true);
+            panel.follow_player(&context, Some(root));
+            assert!(panel.live.is_followed, "nothing was done yet");
+            act(&mut panel);
+            panel.follow_player(&context, Some(root));
+            return panel.live.is_followed;
+        };
+        assert!(goes_along_after(&|panel| panel.camera.zoom_about(canvas, picture, canvas.center(), 1.4)));
+        assert!(!goes_along_after(&|panel| panel.camera.look_at(egui::pos2(0.1, 0.1), 2.0)));
+        assert!(!goes_along_after(&|panel| panel.camera.drag(canvas, picture, egui::vec2(9.0, 0.0))));
+        assert!(!goes_along_after(&MapPanelState::go_home));
+    }
+
+    #[test]
+    fn the_player_of_one_game_is_not_on_the_map_of_the_next()
+    {
+        let context = egui::Context::default();
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(sample_map()));
+        panel.pose_player([10.0, 10.0], None);
+        panel.follow_player(&context, Some(Path::new("X:/game")));
+        assert!(panel.live.mark().is_some());
+        panel.close_game();
+        assert!(panel.live.mark().is_none() && !panel.live.is_followed);
     }
 
     #[test]

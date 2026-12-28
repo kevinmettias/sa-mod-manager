@@ -87,7 +87,8 @@ fn time_in_words(session: &SessionProgress) -> [String; 2]
 {
     let length = match session.time
     {
-        Some(time) => time.seconds().map_or_else(|| return "playing now".to_string(), lasting),
+        Some(time) if time.ended_unix.is_none() => "playing now".to_string(),
+        Some(time) => time.lasted.map(lasting).unwrap_or_default(),
         None => String::new(),
     };
     return [moment_named(session.started_unix()), length];

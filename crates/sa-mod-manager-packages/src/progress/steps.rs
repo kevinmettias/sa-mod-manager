@@ -339,9 +339,10 @@ impl ItemSteps
 
     /// How far it is and was before: `0 → 11`, or `12% → 18%`.
     #[must_use]
-    pub fn in_words_from(&self, was: usize) -> String
+    pub fn in_words_from(&self, was: Option<usize>) -> String
     {
-        return format!("{} → {}", self.figure(was), self.figure(self.done));
+        let now = self.figure(self.done);
+        return was.map_or_else(|| return format!("now {now}"), |was| return format!("{} → {now}", self.figure(was)));
     }
 
     /// So many of them by themselves: `1,240`, or `12%`.

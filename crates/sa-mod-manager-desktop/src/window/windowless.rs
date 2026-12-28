@@ -103,7 +103,13 @@ impl Graphics
             return RenderState::create(&setup, &instance, None, None, 1, true).await;
         });
         let state = state.map_err(|err| return format!("the graphics card cannot draw the picture: {err}"))?;
-        return Ok(Self { state, screen: ScreenDescriptor { size_in_pixels: sheet.pixels(), pixels_per_point: sheet.scale } });
+        let (pixels, longest) = (sheet.pixels(), state.device.limits().max_texture_dimension_2d);
+        if pixels.iter().any(|side| return *side > longest)
+        {
+            let [width, height] = pixels;
+            return Err(format!("the graphics card draws at most {longest} pixels a side, and the picture would have {width} by {height}: take a smaller size or scale"));
+        }
+        return Ok(Self { state, screen: ScreenDescriptor { size_in_pixels: pixels, pixels_per_point: sheet.scale } });
     }
 
     fn longest_texture(&self) -> usize

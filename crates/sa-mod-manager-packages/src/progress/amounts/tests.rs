@@ -151,6 +151,8 @@ fn two_saves_tell_what_is_further_along_without_being_done()
     assert_eq!(moved((7, 0.0), (8, 1240.0)), first, "the twenty wars come later, and count the same wars");
     assert_eq!(moved((7, 1240.0), (12, 1240.0)), ["Twenty wars 7 → 12 true"], "ten wars are done, which is told as that");
     assert_eq!(moved((12, 2000.0), (11, 2000.0)), ["Twenty wars 12 → 11 false", "Friend 12% → 11% false"]);
+    let met = ["Burglar 0 → 2,000 true", "Friend now 7% true"];
+    assert_eq!(moved((7, 0.0), (7, 2000.0)), met, "the save before had no figure for somebody who was not met");
 }
 
 #[test]

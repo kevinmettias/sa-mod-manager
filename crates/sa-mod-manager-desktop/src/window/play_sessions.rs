@@ -83,7 +83,7 @@ fn times_of_runs(runs: &[PlayedRun]) -> Vec<PlayTime>
         .zip(next)
         .map(|(run, next)| {
             let ended_unix = ended(run).map(|ended| return next.map_or(ended, |next| return next.min(ended)));
-            return PlayTime { started_unix: run.created_unix, ended_unix };
+            return PlayTime { started_unix: run.created_unix, ended_unix, lasted: run.lasted.filter(|_| return !run.is_now) };
         })
         .collect();
 }
@@ -142,13 +142,13 @@ impl ManagerWindow
         let mut times: Vec<PlayTime> = match &known.steam
         {
             // Steam's record has the runs of the manager in it.
-            Some(game) => game.history.plays().map(|play| return PlayTime { started_unix: play.started_unix, ended_unix: Some(play.ended_unix) }).collect(),
+            Some(game) => game.history.plays().map(|play| return PlayTime::between(play.started_unix, play.ended_unix)).collect(),
             None => times_of_runs(&runs),
         };
         if let Some(started_unix) = playing_since
         {
             times.retain(|time| return time.started_unix < started_unix);
-            times.push(PlayTime { started_unix, ended_unix: None });
+            times.push(PlayTime::since(started_unix));
         }
         let nothing = HistoryProgress::default();
         let progress = self.completion.history.shown.as_ref().unwrap_or(&nothing);
@@ -186,5 +186,7 @@ mod tests
         let runs = [run(1000, Some(60), false), run(1200, None, false), run(100_000, Some(50), true)];
         let ends: Vec<Option<u64>> = times_of_runs(&runs).into_iter().map(|time| return time.ended_unix).collect();
         assert_eq!(ends, [Some(1200), Some(1200 + LONGEST_UNKNOWN), None], "the last is played now");
+        let lengths: Vec<Option<u64>> = times_of_runs(&runs).into_iter().map(|time| return time.lasted).collect();
+        assert_eq!(lengths, [Some(60), None, None], "what is not known is not told");
     }
 }

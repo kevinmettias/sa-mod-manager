@@ -6,6 +6,7 @@ use std::sync::Arc;
 use eframe::egui;
 use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use eframe::wgpu::{DeviceDescriptor, MemoryHints};
+use crate::game_launch::is_behind_front_window;
 
 /// A window side shorter than this shows nothing.
 const LEAST_SIDE: f32 = 1.0;
@@ -42,6 +43,18 @@ pub(super) fn is_out_of_sight(context: &egui::Context) -> bool
         let has_no_area = |area: egui::Rect| return area.width() < LEAST_SIDE || area.height() < LEAST_SIDE;
         return window.minimized == Some(true) || window.inner_rect.is_some_and(has_no_area);
     });
+}
+
+/// Whether another window lies over all of this one, as a game that fills the screen does.
+pub(super) fn is_covered(context: &egui::Context) -> bool
+{
+    let (is_focused, area) = context.input(|input| return (input.viewport().focused, input.viewport().inner_rect));
+    let Some(area) = area.filter(|_| return is_focused != Some(true)) else
+    {
+        return false;
+    };
+    let scale = context.pixels_per_point();
+    return is_behind_front_window([area.min.x, area.min.y, area.max.x, area.max.y].map(|side| return f64::from(side * scale)));
 }
 
 /// Where the focus is kept while the window is out of sight.

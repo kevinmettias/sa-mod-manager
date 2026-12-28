@@ -50,7 +50,9 @@ pub(crate) struct GameWatch
     look: u64,
     looked: Option<Instant>,
     now: Option<GameNow>,
-    load: PanelLoad<Option<GameNow>>,
+    /// Since when its program runs, where Windows says so.
+    running_since: Option<u64>,
+    load: PanelLoad<Option<(Option<u64>, GameNow)>>,
 }
 
 impl GameWatch
@@ -64,17 +66,20 @@ impl GameWatch
         if let Some(found) = self.load.take_finished()
         {
             self.looked = Some(Instant::now());
-            self.now = found.unwrap_or_default();
+            (self.running_since, self.now) = found.unwrap_or_default().map_or((None, None), |(since, now)| return (since, Some(now)));
         }
         if !self.load.is_running() && self.looked.is_some_and(|looked| return looked.elapsed() >= LOOK_AGAIN)
         {
             self.look = self.look.wrapping_add(1);
         }
-        // How it was started does not change while it runs, so it is read once.
-        let (root, known) = (self.root.clone(), self.now.clone());
+        // How it was started does not change while it runs, so it is read once. No look is
+        // taken while the window is minimised: it can be another run by now.
+        let (root, known, known_since) = (self.root.clone(), self.now.clone(), self.running_since);
         self.load.start_if_behind(context, self.look, move || {
-            let is_running = running_game(Some(&root), None).is_some();
-            return Ok(is_running.then(|| return known.unwrap_or_else(|| return GameNow::read(&root))));
+            let since = install_running_since(&root);
+            let is_running = since.is_some() || running_game(Some(&root), None).is_some();
+            let known = known.filter(|_| return since == known_since);
+            return Ok(is_running.then(|| return (since, known.unwrap_or_else(|| return GameNow::read(&root)))));
         });
         context.request_repaint_after(LOOK_AGAIN);
     }

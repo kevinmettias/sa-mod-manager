@@ -12,6 +12,7 @@ mod crash_report;
 mod focus_watch;
 mod play_signal;
 mod program_memory;
+mod front_window;
 
 pub use self::install_guard::ensure_supported_install;
 pub use self::executable_resolution::{game_executable_path, game_executable_path_for_launch, game_executable_path_for_variant};
@@ -28,6 +29,7 @@ pub use self::crash_dumps::{
 pub use self::crash_report::{CrashSummary, crash_in_words, report_crash_since};
 pub use self::focus_watch::watch_game_focus;
 pub use self::program_memory::RunningGame;
+pub use self::front_window::is_behind_front_window;
 pub use self::play_signal::{ask_launcher_to_play, is_play_awaited};
 
 /// Launch with an explicit launcher preference (profile > CLI > config is

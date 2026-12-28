@@ -17,8 +17,11 @@ pub struct PlayTime
 {
     /// Seconds since the Unix epoch.
     pub started_unix: u64,
-    /// `None` while it is played.
+    /// By when it was over; `None` while it is played.
     pub ended_unix: Option<u64>,
+    /// How long it lasted, where that was recorded: `ended_unix` alone can be the latest
+    /// that it may have ended.
+    pub lasted: Option<u64>,
 }
 
 impl PlayTime
@@ -28,11 +31,18 @@ impl PlayTime
         return self.started_unix <= unix && self.ended_unix.is_none_or(|ended| return unix <= ended.saturating_add(SLACK_SECONDS));
     }
 
-    /// How long it lasted, once it is over.
+    /// A time whose begin and end were both recorded.
     #[must_use]
-    pub fn seconds(&self) -> Option<u64>
+    pub fn between(started_unix: u64, ended_unix: u64) -> Self
     {
-        return self.ended_unix.map(|ended| return ended.saturating_sub(self.started_unix));
+        return Self { started_unix, ended_unix: Some(ended_unix), lasted: Some(ended_unix.saturating_sub(started_unix)) };
+    }
+
+    /// A time that goes on.
+    #[must_use]
+    pub fn since(started_unix: u64) -> Self
+    {
+        return Self { started_unix, ended_unix: None, lasted: None };
     }
 }
 
@@ -123,7 +133,7 @@ impl SessionProgress
         }
         let changed = &self.changed;
         self.moved.retain(|item| {
-            return item.has_more() && !changed.iter().any(|done| return done.category_id == item.category_id && done.id == item.id);
+            return !changed.iter().any(|done| return done.category_id == item.category_id && done.id == item.id);
         });
         let percent = |save: &ProgressAtSave| return save.game_percent.as_ref().map(|(percent, _)| return *percent);
         if let Some((now, then)) = percent(save).zip(before.and_then(percent))
@@ -159,6 +169,11 @@ pub fn progress_by_session(progress: &HistoryProgress, times: &[PlayTime]) -> Ve
         }
         before = Some(save);
     }
+    // Only now: what falls first and rises again is told from where it was at first.
+    for session in &mut sessions
+    {
+        session.moved.retain(MovedItem::has_more);
+    }
     return sessions;
 }
 
@@ -166,6 +181,7 @@ pub fn progress_by_session(progress: &HistoryProgress, times: &[PlayTime]) -> Ve
 mod tests
 {
     use super::*;
+    use crate::capabilities::progress::ItemSteps;
     use crate::prelude::PathBuf;
     use crate::workspace::saves::save_history::KeptSave;
 
@@ -197,7 +213,14 @@ mod tests
 
     fn time(started_unix: u64, ended_unix: Option<u64>) -> PlayTime
     {
-        return PlayTime { started_unix, ended_unix };
+        return ended_unix.map_or_else(|| return PlayTime::since(started_unix), |ended_unix| return PlayTime::between(started_unix, ended_unix));
+    }
+
+    fn at_percent(written_unix: u64, was: Option<usize>, now: usize) -> ProgressAtSave
+    {
+        let now = ItemSteps { called: "%".to_string(), done: now, count: 100, next: None };
+        let moved = MovedItem { category_id: "friends".to_string(), category: "Friends".to_string(), id: "kate".to_string(), name: "Kate".to_string(), was, now };
+        return ProgressAtSave { moved: vec![moved], ..save(written_unix, 1.0, &[]) };
     }
 
     fn names(session: &SessionProgress) -> Vec<&str>
@@ -236,6 +259,18 @@ mod tests
         let sessions = progress_by_session(&HistoryProgress { saves, left_out: Vec::new() }, &[]);
         assert_eq!(sessions.iter().map(|session| return session.saves).collect::<Vec<_>>(), [2, 1]);
         assert!(sessions.iter().all(|session| return session.time.is_none()));
+    }
+
+    #[test]
+    fn what_falls_and_rises_again_is_told_from_where_it_was_at_first()
+    {
+        let told = |last: usize| {
+            let saves = vec![save(1000, 1.0, &[]), at_percent(2000, Some(80), 70), at_percent(2100, Some(70), last)];
+            let sessions = progress_by_session(&HistoryProgress { saves, left_out: Vec::new() }, &[time(1900, Some(2200))]);
+            return sessions.last().expect("a session").moved.iter().map(MovedItem::in_words).collect::<Vec<_>>();
+        };
+        assert_eq!(told(85), ["80% → 85%"]);
+        assert!(told(75).is_empty(), "that is less than there was");
     }
 
     #[test]

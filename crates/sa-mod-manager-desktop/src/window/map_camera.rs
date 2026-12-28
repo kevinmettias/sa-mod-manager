@@ -26,7 +26,7 @@ const SHORE_SHARE: f32 = 0.03;
 
 const MIDDLE: Pos2 = pos2(0.5, 0.5);
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct MapCamera
 {
     /// 1 shows the whole map.
@@ -35,6 +35,17 @@ pub(crate) struct MapCamera
     pub(crate) center: Pos2,
     /// Screen points one picture pixel may cover at the closest zoom.
     pub(crate) closest_pixel: f32,
+    /// It was sent to a place, and not only closer or farther away.
+    was_sent: bool,
+}
+
+/// Two that show the same are the same, however they came there.
+impl PartialEq for MapCamera
+{
+    fn eq(&self, other: &Self) -> bool
+    {
+        return (self.zoom, self.center, self.closest_pixel) == (other.zoom, other.center, other.closest_pixel);
+    }
 }
 
 impl Default for MapCamera
@@ -45,6 +56,7 @@ impl Default for MapCamera
             zoom: WHOLE_MAP,
             center: MIDDLE,
             closest_pixel: CLOSEST_PIXEL,
+            was_sent: false,
         };
     }
 }
@@ -65,6 +77,7 @@ impl MapCamera
     {
         let size = self.placed(canvas, picture).size();
         self.set_center(pos2(self.center.x - moved.x / size.x, self.center.y - moved.y / size.y));
+        self.was_sent = true;
     }
 
     /// Zoom by `factor` while the picture point under `pointer` stays there.
@@ -90,6 +103,19 @@ impl MapCamera
     {
         self.zoom = self.zoom.max(zoom);
         self.set_center(point);
+        self.was_sent = true;
+    }
+
+    /// The same view, sent there by the user.
+    pub(crate) fn sent(self) -> Self
+    {
+        return Self { was_sent: true, ..self };
+    }
+
+    /// Whether it was sent to a place since somebody asked last.
+    pub(crate) fn take_sent(&mut self) -> bool
+    {
+        return std::mem::take(&mut self.was_sent);
     }
 
     /// Show this part of the picture, 0 to 1 on both axes, as large as the
@@ -106,6 +132,7 @@ impl MapCamera
         let size = self.placed(canvas, picture).size();
         let (middle, all, free) = (part.center(), canvas.center(), room.center());
         self.set_center(pos2(middle.x + (all.x - free.x) / size.x, middle.y + (all.y - free.y) / size.y));
+        self.was_sent = true;
     }
 
     /// The view a map opens with: its land as large as the canvas has room for.

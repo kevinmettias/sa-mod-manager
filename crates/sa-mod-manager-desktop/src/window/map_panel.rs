@@ -888,6 +888,7 @@ impl MapPanelState
         (self.changes, self.changes_wanted, self.changes_in_view) = (None, false, false);
         self.forget_view();
         self.glide.arrive();
+        self.live.end();
         self.calibrating = false;
         self.from_files = true;
     }
@@ -906,7 +907,7 @@ impl MapPanelState
 
     pub(crate) fn go_home(&mut self)
     {
-        self.camera = self.home.unwrap_or_default();
+        self.camera = self.home.unwrap_or_default().sent();
     }
 
     /// Keep all the land in view while the size of the canvas changes, unless

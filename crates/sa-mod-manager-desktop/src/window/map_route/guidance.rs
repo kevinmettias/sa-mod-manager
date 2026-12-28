@@ -2,8 +2,9 @@
 //! last stop, gets shorter as they go along it, and goes on to the next stop once they
 //! were at one. Whether something was done there only a save can tell.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
-use super::{MapRoute, PlaceBits};
+use super::{Leg, MapRoute, PlaceBits};
 use crate::capabilities::world_map::WorldMapModel;
 use crate::capabilities::world_map::route::{OrderFigures, Travel, distance};
 
@@ -17,13 +18,34 @@ const BESIDE: f64 = 25.0;
 const AT_STOP: f64 = 30.0;
 const LEFT_STOP: f64 = 60.0;
 
+/// Nobody goes so far from one look to the next: another save was loaded, or the player
+/// woke up at a hospital. That is not to go on from a stop.
+const JUMP: f64 = 150.0;
+
+/// After so much of the way it is looked for anew: the orders to choose from have
+/// become longer or shorter by then, and so may the way itself.
+const LOOK_ANEW: f64 = 250.0;
+
 /// Where the player of the running game is.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Guidance
 {
     pub(super) place: Option<[f64; 2]>,
-    /// The stop they were at.
-    been_at: Option<PlaceBits>,
+    /// The next stop when they were at it, and those close behind it.
+    been_at: BTreeSet<PlaceBits>,
+    /// Where they were when the way was looked for last.
+    looked_at: Option<[f64; 2]>,
+    /// The ways from the place, until they are at another one.
+    pub(super) from_here: Vec<(PlaceBits, Arc<Leg>)>,
+}
+
+impl Guidance
+{
+    /// The user chose where to go on, whatever stop they were at before.
+    pub(super) fn begin_anew(&mut self)
+    {
+        self.been_at.clear();
+    }
 }
 
 impl MapRoute
@@ -41,43 +63,54 @@ impl MapRoute
         {
             return false;
         }
-        let was_led = self.guidance.place.is_some();
-        self.guidance.place = place;
-        if let Some(place) = place
-        {
-            if self.has_been_at_stop(place)
-            {
-                self.step(model, true);
-                return true;
-            }
-            if was_led && self.shorten_way(place)
-            {
-                return false;
-            }
-        }
-        self.find_legs(&model.ways(self.travel));
-        return false;
-    }
-
-    /// Whether the player was at the next stop and has gone on from there, and there is
-    /// another stop to go to.
-    fn has_been_at_stop(&mut self, place: [f64; 2]) -> bool
-    {
-        let Some(stop) = self.next_stop().map(|stop| return stop.world) else
+        let before = std::mem::replace(&mut self.guidance.place, place);
+        self.guidance.from_here.clear();
+        if self.next_stop().is_none()
         {
             return false;
-        };
-        let (away, stop) = (distance(place, stop), stop.map(f64::to_bits));
-        if away <= AT_STOP
-        {
-            self.guidance.been_at = Some(stop);
         }
-        let is_over = away >= LEFT_STOP && self.guidance.been_at == Some(stop) && self.can_step(true);
-        if is_over
+        if before.zip(place).is_some_and(|(before, now)| return distance(before, now) >= JUMP)
         {
-            self.guidance.been_at = None;
+            self.guidance.been_at.clear();
         }
-        return is_over;
+        let goes_on = place.is_some_and(|place| return self.go_on_from_stops(place));
+        let is_on_way = !goes_on && before.is_some() && place.is_some_and(|place| {
+            let is_near = self.guidance.looked_at.is_some_and(|looked_at| return distance(looked_at, place) < LOOK_ANEW);
+            return is_near && self.shorten_way(place);
+        });
+        if !is_on_way
+        {
+            self.guidance.looked_at = place;
+            self.find_legs(&model.ways(self.travel));
+        }
+        return goes_on;
+    }
+
+    /// Go on past every stop that the player was at and has left. The last one stays the
+    /// next one. Returns whether there was one.
+    fn go_on_from_stops(&mut self, place: [f64; 2]) -> bool
+    {
+        // Two stops can be so close that whoever is at one is at the other as well. One
+        // that lies farther on is not there yet: the way may only lead past it.
+        let mut last = self.next_stop().map(|stop| return stop.world);
+        let side_by_side = self.way_ahead().map(|(_, stop)| return stop.world).take_while(|world| {
+            return last.replace(*world).is_some_and(|last| return distance(last, *world) < LEFT_STOP);
+        });
+        let at_now: Vec<PlaceBits> =
+            side_by_side.filter(|world| return distance(place, *world) <= AT_STOP).map(|world| return world.map(f64::to_bits)).collect();
+        self.guidance.been_at.extend(at_now);
+        let mut goes_on = false;
+        while let Some(world) = self.next_stop().map(|stop| return stop.world)
+        {
+            let has_left = distance(place, world) >= LEFT_STOP && self.guidance.been_at.contains(&world.map(f64::to_bits));
+            let Some(next) = self.neighbour(true).filter(|_| return has_left) else
+            {
+                break;
+            };
+            self.next = next;
+            goes_on = true;
+        }
+        return goes_on;
     }
 
     /// Take what the player has behind them off the way to the next stop. Returns false
@@ -173,5 +206,64 @@ mod tests
             assert!(!route.lead_from(&map.model, Some([x, 0.0])));
         }
         assert_eq!((route.next_index(), route.next_leg().map(|leg| return leg.length)), (2, Some(100.0)));
+    }
+
+    #[test]
+    fn a_stop_that_the_user_goes_back_to_is_the_next_one_until_they_were_there()
+    {
+        let map = sample_map();
+        let mut route = route(&map.model);
+        route.lead_from(&map.model, Some([95.0, 0.0]));
+        route.step(&map.model, true);
+        route.lead_from(&map.model, Some([170.0, 0.0]));
+        route.step(&map.model, false);
+        assert!(!route.lead_from(&map.model, Some([172.0, 0.0])));
+        assert_eq!(route.next_index(), 0);
+        route.lead_from(&map.model, Some([110.0, 0.0]));
+        assert!(route.lead_from(&map.model, Some([165.0, 0.0])));
+        assert_eq!(route.next_index(), 1);
+    }
+
+    #[test]
+    fn stops_side_by_side_are_visited_together()
+    {
+        let map = sample_map();
+        let marker = |item: &str, x: f64| -> MapMarker {
+            let mut marker = map.model.markers.first().expect("the sample has markers").clone();
+            (marker.item_id, marker.world, marker.state) = (item.to_string(), Some([x, 0.0]), MarkerState::Missing);
+            return marker;
+        };
+        let markers = [marker("one", 100.0), marker("beside", 120.0), marker("three", 300.0)];
+        let mut route = MapRoute::plan(&map.model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("there is a way");
+        for x in [80.0, 110.0, 150.0]
+        {
+            assert!(!route.lead_from(&map.model, Some([x, 0.0])));
+        }
+        assert!(route.lead_from(&map.model, Some([165.0, 0.0])));
+        assert_eq!(route.next_index(), 1, "they may still be at the second");
+        assert!(route.lead_from(&map.model, Some([185.0, 0.0])));
+        assert_eq!(route.next_index(), 2);
+    }
+
+    #[test]
+    fn a_stop_farther_on_that_the_way_leads_past_is_still_to_come()
+    {
+        let map = sample_map();
+        let mut route = route(&map.model);
+        route.lead_from(&map.model, Some([190.0, 0.0]));
+        route.lead_from(&map.model, Some([95.0, 0.0]));
+        assert!(route.lead_from(&map.model, Some([20.0, 0.0])));
+        assert_eq!(route.next_index(), 1);
+    }
+
+    #[test]
+    fn whoever_wakes_up_somewhere_else_has_not_gone_on_from_the_stop()
+    {
+        let map = sample_map();
+        let mut route = route(&map.model);
+        route.lead_from(&map.model, Some([95.0, 0.0]));
+        assert!(!route.lead_from(&map.model, Some([900.0, 0.0])));
+        assert!(!route.lead_from(&map.model, Some([905.0, 0.0])));
+        assert_eq!(route.next_index(), 0);
     }
 }
