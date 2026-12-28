@@ -306,6 +306,23 @@ What the codec finds in the installed game, against the lists of public wikis (g
 | Pimping | 1 | the gas station in Idlewood |
 | Taxi driver | 10 | the business districts |
 
+### How far a job is
+
+The save also has how far the player came with a job that is not finished. The checklist tells it as "So far", and the
+names are the game's own, `STAT157` for example (script).
+
+| Item | Number | What it counts |
+|---|---|---|
+| Vigilante, Paramedic, Firefighter | `stats.int[37]`, `[38]`, `[39]`, stats 157 to 159 | the highest level finished, "Highest Paramedic Mission level". All 12 have to be done in one run, so a new run starts at 1 again |
+| Pimping | `stats.int[90]`, stat 210 | the same for its 10 levels |
+| Taxi driver | `script.global[180]` | fares of all runs together, of 50 |
+| Trucking | `script.global[8159]` | deliveries, of 8 |
+| Quarry | `script.global[8171]` | missions, of 7. It starts again from 0 once all are done |
+| Shooting range | `script.global[1861]` | rounds of all four weapons, three each |
+| Import/Export | `stats.int[93]`, stat 213 | vehicles delivered for all lists. The script pays for a list at 10, 20 and 30 |
+
+`script.global[180]` was seen to count: 0 in one save of a real game and 11 in the next (measured, 2026-12-27).
+
 ### Burglary
 
 Block 125 (`BURGJB`) is a job like the ones above, but it awards no point, so its category is outside the game's

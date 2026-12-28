@@ -73,12 +73,18 @@ state = { array = "scores", where = { field = "id", any = [6, 7] }, field = "bes
 amount = { called = "%" }
 "#;
 
+const EVERY: &str = "[[available]]\nitems = [\"wars/*\", \"jobs/*\"]\nplace = \"Town\"";
+
 fn told_of(category: &str, item: &str, wars: i32, loot: f32) -> String
+{
+    return told_in(EVERY, [category, item], wars, loot);
+}
+
+fn told_in(story: &str, [category, item]: [&str; 2], wars: i32, loot: f32) -> String
 {
     let layout = parse_save_layout(SAVE).expect("the layout is valid");
     let mut progress = parse_progress(CHECKLIST).expect("the checklist is valid");
-    let every = "[[available]]\nitems = [\"wars/*\", \"jobs/*\"]\nplace = \"Town\"";
-    progress.story = Some(parse_story(every, &progress).expect("the story is valid"));
+    progress.story = Some(parse_story(story, &progress).expect("the story is valid"));
     let save = [wars.to_le_bytes(), loot.to_le_bytes(), [6, 20, 7, 80]].concat();
     let annotated = layout.match_file("slot", 12).expect("the format fits").interpret(&save).expect("the save reads");
     let report = evaluate_progress(&progress, &annotated, &ManualMarks::default());
@@ -111,6 +117,16 @@ fn an_amount_can_wait_for_a_condition()
     let friend = |loot: f32| return told_of("jobs", "friend", 7, loot);
     assert_eq!(friend(1999.0), "Where: Town.", "nobody was met yet");
     assert_eq!(friend(2000.0), "So far: 7%. Where: Town.");
+}
+
+#[test]
+fn what_has_not_opened_yet_does_not_say_that_nothing_is_done()
+{
+    let story = "[[available]]\nitems = [\"wars/twenty\"]\nafter = [\"wars/ten\"]\nplace = \"Town\"";
+    let twenty = |wars: i32| return told_in(story, ["wars", "twenty"], wars, 0.0);
+    assert_eq!(twenty(0), "Where: Town.");
+    assert_eq!(twenty(3), "So far: 3 of 20 wars won. Where: Town.");
+    assert_eq!(told_of("wars", "twenty", 0, 0.0), "So far: 0 of 20 wars won. Where: Town.", "it is open, and followed");
 }
 
 #[test]

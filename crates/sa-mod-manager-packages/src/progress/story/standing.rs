@@ -302,9 +302,13 @@ impl StoryStanding
             .map(|(key, item)| {
                 let (availability, facts) = reading.availability(key);
                 let steps = steps.get(key);
+                let availability = availability.with_steps(steps);
+                // Nothing done of what has not opened yet goes without saying.
+                let is_told = |steps: &&ItemSteps| return steps.done > 0 || steps.next.is_some() || !availability.is_shut();
+                let steps = steps.filter(is_told).cloned();
                 let standing = ItemStanding {
-                    availability: availability.with_steps(steps),
-                    facts: Facts { steps: steps.cloned(), ..facts },
+                    availability,
+                    facts: Facts { steps, ..facts },
                     name: item.name.to_string(),
                     category: item.category.to_string(),
                 };

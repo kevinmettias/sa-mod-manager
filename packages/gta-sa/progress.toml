@@ -241,11 +241,11 @@ mark = { done = 1, undone = 0 }
 early = { level = "fine" }
 item = [
     { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" }, amount = { called = "fares", field = "script.global[180]", of = 50 }, mark = { done = 1, undone = 0, with = [ { field = "header.taxis_have_nitro", done = true, undone = false } ] } },
-    { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" }, mark = { done = 2, undone = 0, with = [ { field = "stats.float[24]", done = 1000.0 }, { field = "player_info.max_health", done = 176 } ] } },
-    { id = "firefighter", name = "Firefighter (level 12)", state = { field = "script.global[1489]" }, mark = { done = 2, undone = 0, with = [ { field = "player_info.fireproof", done = true, undone = false } ] } },
-    { id = "vigilante", name = "Vigilante (level 12)", state = { field = "script.global[1488]" }, mark = { done = 1, undone = 0, with = [ { field = "player_info.max_armor", done = 150, undone = 100 } ] } },
+    { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" }, amount = { called = "levels in one run", field = "stats.int[38]", of = 12 }, mark = { done = 2, undone = 0, with = [ { field = "stats.float[24]", done = 1000.0 }, { field = "player_info.max_health", done = 176 } ] } },
+    { id = "firefighter", name = "Firefighter (level 12)", state = { field = "script.global[1489]" }, amount = { called = "levels in one run", field = "stats.int[39]", of = 12 }, mark = { done = 2, undone = 0, with = [ { field = "player_info.fireproof", done = true, undone = false } ] } },
+    { id = "vigilante", name = "Vigilante (level 12)", state = { field = "script.global[1488]" }, amount = { called = "levels in one run", field = "stats.int[37]", of = 12 }, mark = { done = 1, undone = 0, with = [ { field = "player_info.max_armor", done = 150, undone = 100 } ] } },
     { id = "freight-train", name = "Freight train (level 2)", state = { field = "script.global[8239]" } },
-    { id = "pimping", name = "Pimping (level 10)", state = { field = "script.global[1991]" }, mark = { done = 1, undone = 0, with = [ { field = "header.prostitutes_pay", done = true, undone = false } ] } },
+    { id = "pimping", name = "Pimping (level 10)", state = { field = "script.global[1991]" }, amount = { called = "levels in one run", field = "stats.int[90]", of = 10 }, mark = { done = 1, undone = 0, with = [ { field = "header.prostitutes_pay", done = true, undone = false } ] } },
 ]
 
 [[category]]
@@ -254,8 +254,8 @@ name = "Assets"
 counts_toward_game_percent = true
 mark = { never = "the game also puts a daily income on the map then, which only its own script can create" }
 item = [
-    { id = "trucking", name = "Trucking (8 deliveries)", state = { field = "script.global[1492]" } },
-    { id = "quarry", name = "Quarry (7 missions)", state = { field = "script.global[1493]" } },
+    { id = "trucking", name = "Trucking (8 deliveries)", state = { field = "script.global[1492]" }, amount = { called = "deliveries", field = "script.global[8159]", of = 8 } },
+    { id = "quarry", name = "Quarry (7 missions)", state = { field = "script.global[1493]" }, amount = { called = "missions", field = "script.global[8171]", of = 7 } },
     { id = "valet-parking", name = "Valet parking", state = { field = "script.global[1900]" } },
     { id = "courier-los-santos", name = "Courier: Los Santos", state = { field = "script.global[1992]" } },
     { id = "courier-san-fierro", name = "Courier: San Fierro", state = { field = "script.global[1994]" } },
@@ -297,6 +297,7 @@ name = "Shooting range"
 counts_toward_game_percent = true
 # A round won out of order leaves the ones before it, which the range gives first.
 early = { level = "note" }
+amount = { called = "rounds of the range" }
 item = [
     { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 }, mark = { done = 3, undone = 2, with = [ { field = "stats.int[54]", same = true } ] } },
     { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 }, mark = { done = 6, undone = 5, with = [ { field = "stats.int[54]", same = true } ] } },
@@ -311,9 +312,9 @@ name = "Import/Export"
 counts_toward_game_percent = true
 mark = { never = "a list is finished by ten delivered cars, each of which has a place on the board, and no edit can say which cars those were" }
 item = [
-    { id = "list-1", name = "First export list (10 vehicles)", state = { field = "script.global[1093]", equals = 555 } },
-    { id = "list-2", name = "Second export list (10 vehicles)", state = { field = "script.global[1105]", equals = 451 } },
-    { id = "list-3", name = "Third export list (10 vehicles)", state = { field = "script.global[1117]", equals = 541 } },
+    { id = "list-1", name = "First export list (10 vehicles)", state = { field = "script.global[1093]", equals = 555 }, amount = { called = "vehicles", field = "stats.int[93]", of = 10 } },
+    { id = "list-2", name = "Second export list (10 vehicles)", state = { field = "script.global[1105]", equals = 451 }, amount = { called = "vehicles", field = "stats.int[93]", of = 20 } },
+    { id = "list-3", name = "Third export list (10 vehicles)", state = { field = "script.global[1117]", equals = 541 }, amount = { called = "vehicles", field = "stats.int[93]", of = 30 } },
 ]
 
 # The script keeps the handle of each property's sale pickup. The game removes
