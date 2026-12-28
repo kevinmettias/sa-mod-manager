@@ -61,7 +61,7 @@ pub(super) fn day_named(unix: u64) -> String
 
 /// A time in the middle of the day before this one. A day on which the clock is changed
 /// has an hour less or more, so the same time a day earlier can be of another day.
-fn day_before(unix: u64) -> u64
+pub(super) fn day_before(unix: u64) -> u64
 {
     const HOUR: u64 = 60 * 60;
     let hour = time_of(unix).and_then(|time| return time.split(':').next()?.parse::<u64>().ok()).unwrap_or(0);

@@ -11,6 +11,7 @@ use crate::prelude::{Finding, Severity};
 use crate::theme;
 
 mod next_step;
+mod play_figures;
 mod progress_card;
 mod state_cards;
 

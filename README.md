@@ -107,7 +107,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   to have it done, or not done, in the save itself. "What changed" lists what you have done since the save
   before, or since any other you pick, what is further along without being done, such as "Taxi driver 0 → 11", and what
   you can do now and could not then. "Your sessions" lists each time you played with what it brought, also on the
-  Overview, and from the last hours you played follows roughly how long the rest of the game's 100% takes. "Only what the game counts" hides what its own
+  Overview, and from the last hours you played follows roughly how long the rest of the game's 100% takes. The first
+  card of the Overview tells that too, beside how much you played on each of the last 14 days and in all. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.

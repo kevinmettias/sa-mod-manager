@@ -6,13 +6,20 @@ use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::game_facts::GameFacts;
 use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::completion_tab::TimeLeft;
 use super::super::moments::{ago, lasting};
+use super::play_figures::{FIGURES_SIZE, PlayFigures};
 use super::{enabled_profile_count, findings_to_mend, has_cleanable_pending_run};
-use crate::prelude::{Finding, Severity};
+use crate::prelude::{Finding, Severity, unix_now};
 use crate::theme::{self, colors};
 
 const TILE_SIDE: f32 = 52.0;
 const TITLE_SIZE: f32 = 23.0;
+
+/// The least room for the words of the card beside how much was played, and what is
+/// between the two.
+const LEAST_WORDS: f32 = 400.0;
+const BEFORE_FIGURES: f32 = 24.0;
 
 /// What a button of a step does.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -189,9 +196,16 @@ impl ManagerWindow
             .stroke(Stroke::new(1.0_f32, theme::mixed(colors.line, ink, 0.35)))
             .corner_radius(CornerRadius::same(theme::CARD_CORNER))
             .inner_margin(Margin::symmetric(20, 18));
+        let is_wide = ui.available_width() - 40.0 >= LEAST_WORDS + BEFORE_FIGURES + FIGURES_SIZE.x;
+        let figures = if is_wide { PlayFigures::of(&self.every_run(), unix_now()) } else { None };
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
+            let whole = ui.max_rect();
             ui.horizontal(|ui| {
+                if figures.is_some()
+                {
+                    ui.set_max_width(whole.width() - FIGURES_SIZE.x - BEFORE_FIGURES);
+                }
                 ui.spacing_mut().item_spacing = vec2(16.0, 4.0);
                 let (tile, _) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), egui::Sense::hover());
                 ui.painter().rect_filled(tile, CornerRadius::same(theme::CARD_CORNER), theme::mixed(colors.surface, ink, 0.24));
@@ -216,6 +230,17 @@ impl ManagerWindow
                     });
                 });
             });
+            if let Some(figures) = figures
+            {
+                let sessions = self.play_sessions();
+                let left = self.completion.checklist.as_ref().and_then(|checklist| return TimeLeft::of(&checklist.report, &sessions));
+                let middle = ui.min_rect().center().y;
+                let area = egui::Rect::from_center_size(egui::pos2(whole.right() - FIGURES_SIZE.x / 2.0, middle), FIGURES_SIZE);
+                if figures.show(ui, area, left.as_ref())
+                {
+                    self.tab = UiTab::Telemetry;
+                }
+            }
         });
     }
 
