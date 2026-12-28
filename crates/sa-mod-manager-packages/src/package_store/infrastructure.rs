@@ -2,7 +2,7 @@
 
 use super::{
     KnownFields, LoadedPackage, RuntimeDestinations, RuntimeGenerationSpec, RuntimePriorityScale, RuntimeProfilesSpec,
-    optional_string_list, optional_text, parse_known_fields, refuse_unknown_fields, required_text,
+    optional_string_list, optional_text, parse_known_fields, required_text,
     runtime_generations, runtime_identity, runtime_settings, validate_relative_destination,
 };
 use crate::model::Severity;
@@ -50,6 +50,12 @@ const FIELDS: &KnownFields = &[
             "missing_title",
         ],
     ),
+    ("runtime", &RUNTIME_FIELDS),
+    ("runtime.priorities", &runtime_settings::PRIORITY_FIELDS),
+    ("runtime.profiles", &runtime_settings::PROFILE_FIELDS),
+    ("runtime.destinations", &runtime_generations::DESTINATION_ROLES),
+    ("runtime.generation", &runtime_generations::GENERATION_FIELDS),
+    ("runtime.generation.destinations", &runtime_generations::DESTINATION_ROLES),
 ];
 
 const RUNTIME_FIELDS: [&str; 26] = [
@@ -335,7 +341,6 @@ pub(super) fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpe
                 ));
             }
             let named = |reason: String| return format!("{} runtime `{name}`: {reason}", path.display());
-            refuse_unknown_fields(table, &RUNTIME_FIELDS).map_err(named)?;
             validate_relative_destination(&format!("runtime {name} library"), &library)?;
             validate_relative_destination(&format!("runtime {name} folder"), &folder)?;
             let runtime_identity::RuntimeIdentity { kind, capabilities, load_roles, missing_severity } =

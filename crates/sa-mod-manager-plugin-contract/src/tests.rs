@@ -40,6 +40,8 @@ fn a_host_accepts_what_was_written_for_it_or_for_an_older_minor_version()
         Err("contract `2.0` is not supported (host contract is `1.2`)".to_string())
     );
     assert!(host.check("latest").is_err());
+    assert!(host.reads(version("1.3")), "data for a later minor version is read without what it added");
+    assert!(!host.reads(version("2.0")));
     assert!(!version("1.0-draft").accepts(version("1.0")), "a release is newer than its draft");
 }
 

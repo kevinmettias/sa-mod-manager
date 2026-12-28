@@ -134,15 +134,33 @@ capabilities = ["game", "discovery", "placement", "launch"]
 |---|---|---|---|
 | `id` | string | yes | The package id. It has to be the name of the folder. |
 | `version` | string | yes | Your version, not empty. Write `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`: anything else is accepted, but no other package can then ask for a version of yours. |
-| `contract` | string | yes | The version of these rules the package was written for. Write `"1.0"`. |
+| `contract` | string | yes | The version of these rules the package was written for. Write `"1.0"`, or the version that a field you use needs; see below. |
 | `adapter` | string | yes | The game id. Usually the same as `id`. No two loaded packages may have the same one; see [below](#conflicts-between-packages). |
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.0`. A package loads
-when its contract has the same first number and is not newer than the host's. Under the same contract as the
-host's an unknown key in `package.toml` is refused, which catches typing mistakes. Under an older contract
-unknown keys are ignored. (Modules have a contract version of their own; see
+**The contract version.** The host has one contract version for packages, at present `1.1`. A package loads
+when its contract has the same first number. The second number grows when a field is added that a package can
+do without:
+
+| Contract | Added |
+|---|---|
+| `1.1` | `run_in_window` in the `[game]` table of [`game.toml`](#gametoml) |
+
+So a package can be newer than the manager it is used with, and the other way round:
+
+- **The package is made for this version or an earlier one.** A field that the manager does not know is a
+  typing mistake, and the package is refused with the name it is nearest to. In `package.toml` itself this
+  holds only for the version of the manager; under an earlier one unknown keys are ignored.
+- **The package is made for a later version**, `1.2` for example. A field that the manager does not know is
+  left out, and the package works without it. `doctor` and `preflight` say that a later manager would use
+  more of it. If something else cannot be read, the package is refused with both versions and the reason.
+- The files that are read later, such as `progress.toml` and `world-map.toml`, are read whole or not at all,
+  because a condition left out would tick off or change the wrong thing. When one of them has a field of a
+  later version, the checklist or the map says so, and everything else of the game works.
+- **Another first number** is always refused.
+
+State the lowest version that has every field you use. (Modules have a contract version of their own; see
 [Contract version](#contract-version).)
 
 ### Ids
@@ -557,7 +575,8 @@ start a program or use the network. It answers; the host acts.
 - The files are TOML, except `compatibility-rules.json`. A file that is not valid TOML or JSON, a missing
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
-  exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
+  exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`. In a
+  package for a [later contract](#packagetoml) the field is left out instead.
 - `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml`, `prices.toml`, `achievements.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 

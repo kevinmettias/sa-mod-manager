@@ -279,5 +279,5 @@ pub fn sheet_of_package(id: &str) -> Result<Option<SaveSheet>, AppError>
         return Ok(None);
     }
     let text = fs::read_to_string(&path).map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())))?;
-    return parse_save_sheet(&text).map(Some).map_err(|err| return AppError::Usage(format!("package `{id}`: {err}")));
+    return parse_save_sheet(&text).map(Some).map_err(|err| return record.file_problem(&err));
 }

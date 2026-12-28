@@ -21,7 +21,6 @@ fn a_default_priority_outside_the_scale_is_refused()
     assert!(refused("priorities = { default = 0, limit = 40 }").contains("from 1 to the `limit` 40"));
     assert!(refused("priorities = { default = 1, limit = 1 }").contains("must be 2 or more"));
     assert!(refused("priorities = { default = 20 }").contains("`limit` must be a whole number"));
-    assert!(refused("priorities = { default = 20, limit = 40, step = 1 }").contains("step"));
     let scale = parse_priorities(&runtime("priorities = { default = 20, limit = 40 }")).fixture("a usable scale");
     assert_eq!(scale, RuntimePriorityScale { default: 20, limit: 40 });
 }

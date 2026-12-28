@@ -164,8 +164,9 @@ depends = ["volition-vpp >= 0.1.0"]
 - `capabilities` names exactly the data files present. A file without its name
   here, or a name without its file, is refused.
 - `depends` names shared packages. A game package never refers to another game's.
-- A package written for a newer contract than the program's is refused as skew. An
-  unknown key in the three files described below is refused.
+- A package written for a later minor contract than the program's loads without the
+  fields that contract added; one for another major contract is refused as skew. An
+  unknown key in the three files described below is always refused.
 - Packages are searched in this order, and the first one with an id wins: the
   folders in the `package_roots` setting (or `SA_MOD_MANAGER_PACKAGE_ROOTS`),
   `%APPDATA%\sa-mod-manager\packages`, then `packages` beside the executable. A

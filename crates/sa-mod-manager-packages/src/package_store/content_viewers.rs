@@ -2,7 +2,7 @@
 //! the one it uses.
 
 use super::{
-    optional_bool_flag, optional_extension_vocabulary, optional_string_list, refuse_unknown_fields, required_text,
+    optional_bool_flag, optional_extension_vocabulary, optional_string_list, required_text,
 };
 use crate::model::{
     CompanionFiles, ContentViewer, DEFAULT_VIEWER_ID, RuntimeCapability, ViewerBadge, ViewerColumn,
@@ -16,8 +16,8 @@ const MAX_TEXT_CHARS: usize = 400;
 /// The companion list that takes every file with the row's name.
 const ANY_EXTENSION: &str = "*";
 
-const VIEWER_FIELDS: [&str; 5] = ["id", "group_by", "priority_source", "badges", "section"];
-const SECTION_FIELDS: [&str; 9] = [
+pub(super) const VIEWER_FIELDS: [&str; 5] = ["id", "group_by", "priority_source", "badges", "section"];
+pub(super) const SECTION_FIELDS: [&str; 9] = [
     "title",
     "note",
     "empty_text",
@@ -28,7 +28,7 @@ const SECTION_FIELDS: [&str; 9] = [
     "companion_extensions",
     "columns",
 ];
-const COLUMN_FIELDS: [&str; 3] = ["show", "label", "hint"];
+pub(super) const COLUMN_FIELDS: [&str; 3] = ["show", "label", "hint"];
 
 /// The viewers one package describes, by id.
 pub(super) struct DeclaredViewers
@@ -113,7 +113,6 @@ fn parse_viewer(path: &Path, table: &toml::Table) -> Result<ContentViewer, Strin
         return Err(format!("viewer `{id}` is the host's own; describe yours under another id"));
     }
     let named = |reason: String| return format!("viewer `{id}`: {reason}");
-    refuse_unknown_fields(table, &VIEWER_FIELDS).map_err(named)?;
     let group_by = match table.get("group_by")
     {
         None => ViewerGrouping::None,
@@ -192,7 +191,6 @@ fn parse_sections(path: &Path, table: &toml::Table) -> Result<Vec<ViewerSection>
 
 fn parse_section(path: &Path, table: &toml::Table, title: &str) -> Result<ViewerSection, String>
 {
-    refuse_unknown_fields(table, &SECTION_FIELDS)?;
     let empty_text = one_line(table, "empty_text")?;
     let show_empty = optional_bool_flag(table, "show_empty")? || empty_text.is_some();
     let mut match_roles = Vec::new();
@@ -259,7 +257,6 @@ fn parse_columns(table: &toml::Table) -> Result<Vec<ViewerColumn>, String>
         {
             toml::Value::Table(settings) =>
             {
-                refuse_unknown_fields(settings, &COLUMN_FIELDS)?;
                 let show = settings.get("show").ok_or_else(|| return "a column needs a `show` id".to_string())?;
                 let mut column =
                     ViewerColumn::of(selected(show, "show", ViewerColumnKind::from_id, &known)?);

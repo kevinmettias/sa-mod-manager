@@ -20,7 +20,10 @@ const REASONS_MAX_HEIGHT: f32 = 160.0;
 /// The packages on disk that did not load.
 fn unloaded_packages(problems: &[PackageProblem]) -> Vec<&PackageProblem>
 {
-    return problems.iter().filter(|problem| return problem.package.is_some()).collect();
+    return problems
+        .iter()
+        .filter(|problem| return matches!(problem.kind, PackageProblemKind::Refused | PackageProblemKind::TooNew))
+        .collect();
 }
 
 /// The same with the command line or the settings file.

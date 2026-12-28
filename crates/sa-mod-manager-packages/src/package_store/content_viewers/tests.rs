@@ -129,7 +129,6 @@ fn an_unknown_viewer_is_a_package_error_that_names_the_known_ones()
 fn a_viewer_the_host_cannot_show_is_refused()
 {
     for (name, viewer, expected) in [
-        ("typo", "colums = [\"target\"]", "field `colums` is not known"),
         ("grouping", "group_by = \"colour\"", "`group_by` value `colour` is not supported"),
         ("badge", "group_by = \"winner\"\nbadges = [\"stars\"]", "badge `stars` is not supported"),
         ("loose_badge", "badges = [\"conflicts\"]", "name a `group_by`"),

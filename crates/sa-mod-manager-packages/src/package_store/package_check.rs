@@ -82,9 +82,17 @@ impl PackageOutcome
         {
             PackageOutcome::Loaded(_) => None,
             PackageOutcome::Rejected { reason } => Some(reason.clone()),
-            PackageOutcome::Skew { package_contract, host_contract } => Some(format!(
-                "it is made for package contract {package_contract}, and this manager supports {host_contract}"
-            )),
+            PackageOutcome::Skew { package_contract, host_contract, reason } =>
+            {
+                let versions = format!(
+                    "it is made for package contract {package_contract}, and this manager supports {host_contract}"
+                );
+                Some(match reason
+                {
+                    Some(reason) => format!("{versions}: {reason}"),
+                    None => versions,
+                })
+            }
         };
     }
 }

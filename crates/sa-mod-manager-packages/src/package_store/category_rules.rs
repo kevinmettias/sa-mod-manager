@@ -24,6 +24,9 @@ const FIELDS: &KnownFields = &[
             "capabilities", "viewer",
         ],
     ),
+    ("viewer", &content_viewers::VIEWER_FIELDS),
+    ("viewer.section", &content_viewers::SECTION_FIELDS),
+    ("viewer.section.columns", &content_viewers::COLUMN_FIELDS),
 ];
 
 pub(super) fn parse_content_categories_spec(path: &Path) -> Result<ContentCategoriesSpec, String>

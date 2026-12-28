@@ -2,7 +2,8 @@
 
 use super::{
     CompatibilitySpec, ContractCheckFailure, LoadedPackage, PackageOutcome,
-    PackageRecord, PackageShadow, PackageSourceKind, check_contract, list_package_directories,
+    PACKAGE_CONTRACT, PackageRecord, PackageShadow, PackageSourceKind, check_contract, is_later_contract,
+    list_package_directories,
     optional_string_list, package_content_identity, parse_adopt_spec, parse_bootstrap_spec,
     parse_codecs_spec, parse_compatibility_rules_file, parse_compatibility_spec, parse_components_spec,
     parse_conflicts_spec, parse_content_categories_spec, parse_context_rules_spec,
@@ -106,12 +107,19 @@ pub(super) fn load_package_record(location: PackageLocation) -> PackageRecord
             return location.record(PackageOutcome::Skew {
                 package_contract,
                 host_contract,
+                reason: None,
             });
         }
     }
+    let contract = required_text(&table, "contract").unwrap_or_default();
     return match parse_loaded_package(&location, &table)
     {
         Ok(package) => location.record(PackageOutcome::Loaded(package)),
+        Err(reason) if is_later_contract(contract) => location.record(PackageOutcome::Skew {
+            package_contract: contract.to_string(),
+            host_contract: PACKAGE_CONTRACT.to_string(),
+            reason: Some(reason),
+        }),
         Err(reason) => location.rejected(reason),
     };
 }

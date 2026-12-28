@@ -2,7 +2,7 @@
 //! has to say it: `doctor`, `preflight`, `games` and the window.
 
 use crate::capabilities::package_store::{
-    PackageOutcome, PackageRecord, PackageSet, PackageSourceKind, platform_packages,
+    PACKAGE_CONTRACT, PackageOutcome, PackageRecord, PackageSet, PackageSourceKind, platform_packages,
 };
 use crate::game::{GameResolution, resolve_game_at};
 use crate::prelude::*;
@@ -16,8 +16,10 @@ pub enum PackageProblemKind
 {
     /// A package on disk did not load.
     Refused,
-    /// A package on disk is made for a later manager.
+    /// A package on disk is made for a later manager, and this one cannot read it.
     TooNew,
+    /// A loaded package is made for a later manager: what that one added is left out.
+    LaterPackage,
     /// Not one game package loaded.
     NoGamePackage,
     /// No loaded package claims a game folder.
@@ -32,6 +34,7 @@ impl PackageProblemKind
         {
             Self::Refused => "refused",
             Self::TooNew => "too-new",
+            Self::LaterPackage => "later-package",
             Self::NoGamePackage => "no-game-package",
             Self::UnrecognizedFolder => "unrecognized-folder",
         };
@@ -60,7 +63,7 @@ impl PackageProblem
     }
 }
 
-/// Every package that did not load, and every one of `game_folders` that no
+/// Every package that did not load or only in part, and every one of `game_folders` that no
 /// loaded package recognizes.
 pub fn collect_package_problems(game_folders: &[PathBuf]) -> Vec<PackageProblem>
 {
@@ -107,6 +110,10 @@ fn has_game_package(packages: &PackageSet) -> bool
 
 fn problem_of(record: &PackageRecord) -> Option<PackageProblem>
 {
+    if let PackageOutcome::Loaded(package) = &record.outcome
+    {
+        return package.is_for_later_manager().then(|| return later_package(record, &package.contract));
+    }
     let reason = record.outcome.refusal()?;
     let is_too_new = matches!(record.outcome, PackageOutcome::Skew { .. });
     let mut detail = reason;
@@ -139,6 +146,20 @@ fn problem_of(record: &PackageRecord) -> Option<PackageProblem>
         detail,
         remedy,
     });
+}
+
+fn later_package(record: &PackageRecord, contract: &str) -> PackageProblem
+{
+    return PackageProblem {
+        kind: PackageProblemKind::LaterPackage,
+        package: Some(record.id.clone()),
+        folder: Some(record.directory.clone()),
+        title: format!("package `{}` is made for a later manager", record.id),
+        detail: format!(
+            "it works, without what package contract {contract} added; this manager supports {PACKAGE_CONTRACT}"
+        ),
+        remedy: "update the manager".to_string(),
+    };
 }
 
 fn unrecognized_folder(folder: &Path, packages: &PackageSet, has_game: bool) -> Option<PackageProblem>

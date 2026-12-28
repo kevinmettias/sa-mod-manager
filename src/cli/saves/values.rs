@@ -6,6 +6,7 @@ use crate::prelude::{AppError, BTreeMap, PathBuf, PluginSave, SaveCodec, enumera
 use crate::workspace::resolve_default_save;
 use crate::workspace::save_editing::display::display_field;
 use crate::workspace::save_editing::route::{SaveCommandRoute, SaveRoute, load_route, resolve_save_command_route, unread_save_error};
+use crate::cli::asked_save::no_save_found;
 use super::{GAME_FLAG, default_game_root_path, game_flag_value, print_json_report, usage_error};
 
 pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -36,8 +37,7 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
         None =>
         {
             let root = game.unwrap_or_else(default_game_root_path);
-            let save = resolve_default_save(&root)?
-                .ok_or_else(|| return AppError::Usage("no save of the active profile was found; name the save file to read".to_string()))?;
+            let save = resolve_default_save(&root)?.ok_or_else(|| return no_save_found(&root))?;
             game = Some(root);
             // A save set keeps its saves apart from the game's folder.
             let place = save.place();

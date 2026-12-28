@@ -627,17 +627,17 @@ fn package_world_map(package_id: &str) -> Result<WorldMapLayout, AppError>
 {
     let packages = platform_packages()
         .ok_or_else(|| AppError::Usage("the package folders cannot be read".to_string()))?;
-    let path = packages
+    let (record, path) = packages
         .records()
         .iter()
         .find(|record| record.id == package_id)
-        .map(|record| record.directory.join("world-map.toml"))
-        .filter(|path| path.is_file())
+        .map(|record| (record, record.directory.join("world-map.toml")))
+        .filter(|(_, path)| path.is_file())
         .ok_or_else(|| AppError::Usage(format!("package `{package_id}` has no world-map.toml")))?;
     let text = fs::read_to_string(&path)
         .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())))?;
     return parse_world_map(&text)
-        .map_err(|err| AppError::Usage(format!("package `{package_id}`: {err}")));
+        .map_err(|err| record.file_problem(&err));
 }
 
 struct MarkerContext<'a>

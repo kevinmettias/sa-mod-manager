@@ -4,6 +4,7 @@
 use super::{Path, PathBuf};
 use crate::prelude::{AppError, SaveRootLookup};
 pub(crate) use crate::workspace::SavePlace;
+use crate::workspace::package_problems::missing_support_for;
 use crate::workspace::{
     DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, read_active_profile, resolve_profile_default_save,
     resolve_save_policy,
@@ -264,9 +265,12 @@ fn no_save_found(install_root: &Path, profile: &str) -> String
     {
         SaveRootLookup::Failed(reason) => reason,
         SaveRootLookup::Found(root) => format!("No save of this game was found in {}.", root.display()),
-        SaveRootLookup::Missing => "This game's save folder was not found. Set it on the Saves tab under \
+        // Without its package nothing is known of the game, and the save folder is not to blame.
+        SaveRootLookup::Missing => missing_support_for(install_root).unwrap_or_else(|| {
+            return "This game's save folder was not found. Set it on the Saves tab under \
                  \"Backup policy and save folder\", or pick a save file."
-            .to_string(),
+                .to_string();
+        }),
     };
 }
 

@@ -23,8 +23,6 @@ fn generations_the_host_could_not_tell_apart_are_refused()
     let reason = refused(two_fallbacks);
     assert!(reason.contains("`old` and `new`"), "{reason}");
     assert!(refused("[[generation]]\nid = \"absent\"\nlabel = \"None\"\n").contains("must not be absent or present"));
-    let misspelled = refused("[[generation]]\nid = \"old\"\nlabel = \"Old\"\nmarker = [\"a.dll\"]\n");
-    assert!(misspelled.contains("generation `old`") && misspelled.contains("marker"), "{misspelled}");
     let without_extension = "[[generation]]\nid = \"new\"\nlabel = \"New\"\nbundled_plugin_prefix = \"nx.\"\n";
     assert!(refused(without_extension).contains("`plugin_extension`"));
 }

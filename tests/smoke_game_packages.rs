@@ -383,6 +383,43 @@ fn a_package_that_did_not_load_is_named_by_doctor_preflight_and_games()
 }
 
 #[test]
+fn a_package_for_a_later_manager_works_without_what_that_one_added()
+{
+    let user = User::new("package-for-later");
+    let game = user.game_argument();
+    user.works(&["packages", "install", &user.package_folder("1.0.0")]);
+    // As if the package were updated, and the manager were not.
+    let mut files = package_files("2.0.0");
+    let manifest = String::from_utf8(files.remove("package.toml").expect("a manifest")).expect("text");
+    files.insert("package.toml", manifest.replace("\"1.0-draft\"", "\"1.999\"").into_bytes());
+    let described = b"[game]\nname = \"Moon Lander\"\nof_a_later_manager = \"text\"\n[later_table]\nnumber = 1\n";
+    files.insert("game.toml", described.to_vec());
+    write_folder(&user.installed(), &files);
+
+    user.works(&["init", "--game", &game]);
+    user.works(&["prepare-run", "default", "--game", &game]);
+    let preflight = user.works(&["preflight", "default", "--game", &game]);
+    // The made-up game has no save folder, which doctor warns about.
+    let doctor = user.fails(&["doctor", "--game", &game]);
+    for (command, said) in [("preflight", &preflight), ("doctor", &doctor)]
+    {
+        for expected in ["`moon-lander` is made for a later manager", "contract 1.999", "update the manager"]
+        {
+            assert!(said.contains(expected), "{command} does not say `{expected}`: {said}");
+        }
+        assert!(!said.contains("is not loaded"), "{command}: {said}");
+    }
+    assert_eq!(user.doctor_severity(&game, "packages.later-package.moon-lander").as_deref(), Some("info"));
+
+    // What cannot be left out refuses it, with both versions and the reason.
+    write_folder(&user.installed(), &BTreeMap::from([("discovery.toml", b"[discovery]\nexecutables = 7\n".to_vec())]));
+    let refused = user.works(&["packages"]);
+    assert!(refused.contains("made for package contract 1.999") && refused.contains("executables"), "{refused}");
+    let no_save = user.fails(&["saves", "mark", "--game", &game, "--done", "a:b"]);
+    assert!(no_save.contains("no loaded game package recognizes this folder"), "{no_save}");
+}
+
+#[test]
 fn a_profile_outlives_the_package_of_its_game()
 {
     let user = User::new("package-remove-profile");

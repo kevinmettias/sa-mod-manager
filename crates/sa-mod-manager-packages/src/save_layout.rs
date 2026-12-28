@@ -282,7 +282,7 @@ fn loaded_layouts(packages: &PackageSet) -> (Vec<(&PackageRecord, SaveLayout)>, 
             .map_err(|err| return AppError::Usage(format!("read {}: {err}", layout_path.display())))
             .and_then(|text| {
                 return parse_save_layout(&text)
-                    .map_err(|err| return AppError::Usage(format!("package `{}`: {err}", record.id)));
+                    .map_err(|err| return record.file_problem(&err));
             });
         match parsed
         {

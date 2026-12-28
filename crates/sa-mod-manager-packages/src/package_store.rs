@@ -81,7 +81,7 @@ use self::content_identity::package_content_identity;
 use self::context_rules::{ContextRulesSpec, merge_context_rules_dependencies, parse_context_rules_spec};
 use self::contract::{
     ContractCheckFailure, PackageVersion, check_contract, dependency_ids,
-    parse_dependency,
+    is_later_contract, parse_dependency,
 };
 pub use self::dependencies::DependencySpec;
 use self::dependencies::{DependenciesSpec, merge_dependencies_dependencies, parse_dependencies_spec};
@@ -99,7 +99,7 @@ pub use self::hazards::{HazardRuleSpec, HazardsSpec};
 use self::hazards::parse_hazards_spec;
 pub use self::infrastructure::{InfrastructureRuntimeSpec, InfrastructureSpec};
 use self::infrastructure::{merge_infrastructure_dependencies, parse_infrastructure_spec};
-use self::known_names::{KnownFields, nearest_name, parse_known_fields, refuse_unknown_fields};
+use self::known_names::{KnownFields, nearest_name, parse_known_fields};
 pub use self::launch::LaunchSpec;
 pub use self::special_k::SpecialKSpec;
 use self::special_k::{merge_special_k_dependencies, parse_special_k_spec};
@@ -235,6 +235,12 @@ pub struct LoadedPackage
 
 impl LoadedPackage
 {
+    /// Whether the package is made for a later manager: it works here, without what that one added.
+    pub fn is_for_later_manager(&self) -> bool
+    {
+        return is_later_contract(&self.contract);
+    }
+
     /// Whether this package describes a game of its own, rather than data other
     /// packages build on.
     pub fn is_game_package(&self) -> bool
@@ -249,7 +255,9 @@ pub enum PackageOutcome
 {
     Loaded(LoadedPackage),
     Rejected { reason: String },
-    Skew { package_contract: String, host_contract: String },
+    /// Made for a contract this manager cannot read: another major version, or a later one of
+    /// which `reason` says what could not be read.
+    Skew { package_contract: String, host_contract: String, reason: Option<String> },
 }
 
 /// One package candidate discovered under a root.
@@ -262,6 +270,19 @@ pub struct PackageRecord
     pub directory: PathBuf,
     pub outcome: PackageOutcome,
     pub shadows: Vec<PackageShadow>,
+}
+
+impl PackageRecord
+{
+    /// What is wrong with a file of the package that is read after it is loaded. Such a file is
+    /// read whole or not at all: leaving out a condition of a checklist or of an edit would make
+    /// it say something else.
+    pub(crate) fn file_problem(&self, problem: &AppError) -> AppError
+    {
+        let is_for_later = matches!(&self.outcome, PackageOutcome::Loaded(package) if package.is_for_later_manager());
+        let advice = if is_for_later { "; the package is made for a later manager, so update the manager" } else { "" };
+        return AppError::Usage(format!("package `{}`: {problem}{advice}", self.id));
+    }
 }
 
 #[cfg(test)]

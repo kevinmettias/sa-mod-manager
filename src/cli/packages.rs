@@ -89,6 +89,7 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
         PackageOutcome::Skew {
             package_contract,
             host_contract,
+            reason,
         } => serde_json::json!({
             "id": record.id,
             "status": "skew",
@@ -97,6 +98,7 @@ fn package_entry(record: &PackageRecord) -> serde_json::Value
             "directory": record.directory.display().to_string(),
             "package_contract": package_contract,
             "host_contract": host_contract,
+            "reason": reason,
             "shadows": record.shadows,
         }),
     };
@@ -144,16 +146,12 @@ fn print_package_record(record: &PackageRecord)
             );
             print_shadows(record);
         }
-        PackageOutcome::Skew {
-            package_contract,
-            host_contract,
-        } =>
+        PackageOutcome::Skew { .. } =>
         {
             println!(
-                "{} skew: package contract {} is newer than host contract {} [{}] {}",
+                "{} skew: {} [{}] {}",
                 record.id,
-                package_contract,
-                host_contract,
+                record.outcome.refusal().unwrap_or_default(),
                 source,
                 record.source_root.display()
             );

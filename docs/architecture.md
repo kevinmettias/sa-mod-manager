@@ -504,7 +504,8 @@ What the design promises, and the test that shows it:
 | Two codecs with one id are refused | `two_codecs_of_a_package_for_the_same_id_are_refused`, `a_package_and_what_it_depends_on_share_one_owner_per_id` |
 | A module reads nothing outside what it was given | `an_executable_plugin_cannot_read_outside_the_install_through_the_binary`, `a_codec_reads_only_contained_install_files` |
 | A module cannot have a file placed where its package does not allow it | `a_proposal_outside_the_package_or_the_declared_destinations_is_refused` |
-| A package or module for a newer contract is refused | `a_host_accepts_what_was_written_for_it_or_for_an_older_minor_version`, `package_store_refuses_newer_contract_as_skew_naming_both_versions` |
+| A package for a later minor contract works without what that contract added; another major one is refused | `what_a_later_manager_added_is_left_out_of_a_package_made_for_it`, `package_store_refuses_another_major_contract_as_skew_naming_both_versions` |
+| A module for a newer contract is refused | `a_host_accepts_what_was_written_for_it_or_for_an_older_minor_version` |
 | The program's own packages use the public contract | `bundled_package_plugins_use_checked_in_wasm_modules`, `tests/shipped_modules.rs` |
 
 ## XVPE boundary

@@ -5,6 +5,7 @@ use crate::prelude::{AppError, Path, PathBuf, SaveRootLookup, fs};
 use crate::workspace::{
     DefaultSave, DefaultSaveOrigin, SavePlace, SavePolicyOverrides, read_active_profile, resolve_default_save, resolve_save_policy,
 };
+use crate::workspace::package_problems::missing_support_for;
 use crate::workspace::save_editing::beside::{read_beside_default_save, read_beside_file};
 
 #[derive(Debug)]
@@ -59,17 +60,23 @@ impl AskedSave
 /// The save that the active profile goes on from.
 fn default_save(game_root: &Path) -> Result<DefaultSave, AppError>
 {
-    return resolve_default_save(game_root)?.ok_or_else(|| {
-        let policy = resolve_save_policy(game_root, &read_active_profile(game_root), &SavePolicyOverrides::default());
-        return AppError::Usage(match policy.save_root
-        {
-            SaveRootLookup::Failed(reason) => reason,
-            SaveRootLookup::Found(root) => format!(
-                "no save of this game was found in {}; save in the game first, or name a save file",
-                root.display()
-            ),
-            SaveRootLookup::Missing => "this game's save folder was not found; name a save file".to_string(),
-        });
+    return resolve_default_save(game_root)?.ok_or_else(|| return no_save_found(game_root));
+}
+
+/// Why the active profile of the game has no save to go on from.
+pub(super) fn no_save_found(game_root: &Path) -> AppError
+{
+    let policy = resolve_save_policy(game_root, &read_active_profile(game_root), &SavePolicyOverrides::default());
+    return AppError::Usage(match policy.save_root
+    {
+        SaveRootLookup::Failed(reason) => reason,
+        SaveRootLookup::Found(root) => format!(
+            "no save of this game was found in {}; save in the game first, or name a save file",
+            root.display()
+        ),
+        // Without its package nothing is known of the game, and the save folder is not to blame.
+        SaveRootLookup::Missing => missing_support_for(game_root)
+            .unwrap_or_else(|| return "this game's save folder was not found; name a save file".to_string()),
     });
 }
 

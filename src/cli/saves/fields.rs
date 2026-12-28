@@ -6,6 +6,7 @@ use crate::prelude::{AppError, BTreeSet, PluginSave, Serialize, SaveCodec, enume
 use crate::workspace::save_editing::change_plan::ChangeRequest;
 use crate::workspace::save_editing::route::{SaveCommandRoute, load_route, resolve_save_command_route};
 use crate::workspace::save_editing::display::display_field;
+use crate::cli::asked_save::no_save_found;
 use super::checked_writing::{Outcome, WriteChecks, WriteTo, change_save, print_findings};
 use super::presets::{edits_of_builtin_presets, edits_of_presets};
 use super::{default_game_root_path, GAME_FLAG, game_flag_value, usage_error, print_json_report};
@@ -296,9 +297,7 @@ pub(super) fn save_to_play_on(game_root: &Path) -> Result<(PathBuf, Vec<u8>, Opt
 {
     // A play that was cut off holds its saves as a running one does, until it is ended.
     crate::workspace::finish_cut_off_play(game_root)?;
-    let save = resolve_default_save(game_root)?.ok_or_else(|| {
-        return usage_error("no save of the active profile was found; name the save file to edit");
-    })?;
+    let save = resolve_default_save(game_root)?.ok_or_else(|| return no_save_found(game_root))?;
     return match save.origin
     {
         DefaultSaveOrigin::Vault(stored) => Ok((save.path, save.bytes, Some(stored))),

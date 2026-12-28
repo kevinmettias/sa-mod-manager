@@ -178,26 +178,23 @@ fn package_store_content_identity_is_the_tree_digest_and_changes_with_content()
 }
 
 #[test]
-fn package_store_refuses_newer_contract_as_skew_naming_both_versions()
+fn package_store_refuses_another_major_contract_as_skew_naming_both_versions()
 {
     let root = temp_root("skew");
     let roots = roots_under(&root);
-    let adapter = ADAPTER_SA;
-    write_manifest_package(&roots.bundled, "newer", adapter, "1.1");
-    write_manifest_package(&roots.bundled, "next", adapter, "2.0");
+    write_manifest_package(&roots.bundled, "next", ADAPTER_SA, "2.0");
 
     let set = load_packages(&roots).expect("load packages");
 
-    let newer = set.records().first().expect("newer record");
+    let next = set.records().first().expect("next record");
     assert_eq!(
-        newer.outcome,
+        next.outcome,
         PackageOutcome::Skew {
-            package_contract: "1.1".to_string(),
+            package_contract: "2.0".to_string(),
             host_contract: PACKAGE_CONTRACT.to_string(),
+            reason: None,
         }
     );
-    let next = set.records().get(1).expect("next record");
-    assert!(matches!(next.outcome, PackageOutcome::Skew { .. }), "another major version: {:?}", next.outcome);
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -213,8 +210,12 @@ fn package_store_rejects_unknown_keys_only_under_host_contract()
     let mut older_text = manifest_text("older", adapter, "1.0-draft");
     older_text.push_str("mystery = true\n");
     write_package(&roots.bundled, "older", &older_text);
+    let mut later_text = manifest_text("later", ADAPTER_IV, "1.999");
+    later_text.push_str("mystery = true\n");
+    write_package(&roots.bundled, "later", &later_text);
 
     let set = load_packages(&roots).expect("load packages");
+    assert_eq!(loaded_record(&set, "later").contract, "1.999");
 
     let strict_record = set
         .records()

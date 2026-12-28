@@ -2,15 +2,15 @@
 //! an install holds, and the placement destinations a runtime's folders are.
 
 use super::{
-    LoadedPackage, optional_bool_flag, optional_string_list, optional_text, refuse_unknown_fields,
+    LoadedPackage, optional_bool_flag, optional_string_list, optional_text,
     required_text, validate_relative_destination,
 };
 use crate::model::DestinationId;
 
-const GENERATION_FIELDS: [&str; 6] =
+pub(super) const GENERATION_FIELDS: [&str; 6] =
     ["id", "label", "markers", "bundled_plugin_prefix", "plugins_destination", "legacy"];
 
-const DESTINATION_ROLES: [&str; 4] = ["plugins", "modules", "text", "saves"];
+pub(super) const DESTINATION_ROLES: [&str; 4] = ["plugins", "modules", "text", "saves"];
 
 /// What a runtime's plugin answers when it names no generation.
 const RESERVED_IDS: [&str; 2] = ["absent", "present"];
@@ -103,7 +103,6 @@ fn parse_generation(entry: &toml::Table) -> Result<RuntimeGenerationSpec, String
             RESERVED_IDS.join(" or ")
         )));
     }
-    refuse_unknown_fields(entry, &GENERATION_FIELDS).map_err(named)?;
     let label = required_text(entry, "label").map_err(named)?.trim().to_string();
     if label.is_empty() || label.chars().any(char::is_control)
     {
@@ -149,7 +148,6 @@ pub(super) fn parse_destinations(table: &toml::Table) -> Result<RuntimeDestinati
         return Err("`destinations` must be a table of folder role and destination".to_string());
     };
     let named = |reason: String| return format!("`destinations`: {reason}");
-    refuse_unknown_fields(roles, &DESTINATION_ROLES).map_err(named)?;
     return Ok(RuntimeDestinations {
         plugins: destination(roles, "plugins").map_err(named)?,
         modules: destination(roles, "modules").map_err(named)?,

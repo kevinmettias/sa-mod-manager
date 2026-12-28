@@ -1,7 +1,7 @@
 //! How a `folder-priorities` runtime in `infrastructure.toml` numbers its mod
 //! folders, and how it keeps named profiles in its config file.
 
-use super::{optional_string_list, optional_text, refuse_unknown_fields, required_text};
+use super::{optional_string_list, optional_text, required_text};
 
 /// Stands for a profile's name in `section_prefix`.
 pub(crate) const PROFILE_PLACEHOLDER: &str = "{profile}";
@@ -9,9 +9,9 @@ pub(crate) const PROFILE_PLACEHOLDER: &str = "{profile}";
 /// Two folders can be ordered only with two priorities.
 pub const LEAST_PRIORITY_LIMIT: i32 = 2;
 
-const PRIORITY_FIELDS: [&str; 2] = ["default", "limit"];
+pub(super) const PRIORITY_FIELDS: [&str; 2] = ["default", "limit"];
 
-const PROFILE_FIELDS: [&str; 6] = [
+pub(super) const PROFILE_FIELDS: [&str; 6] = [
     "default",
     "managed_prefix",
     "section_prefix",
@@ -84,7 +84,6 @@ pub(super) fn parse_priorities(table: &toml::Table) -> Result<RuntimePrioritySca
         return Err("`priorities` must be a table".to_string());
     };
     let named = |reason: String| return format!("`priorities`: {reason}");
-    refuse_unknown_fields(scale, &PRIORITY_FIELDS).map_err(named)?;
     let limit = whole_number(scale, "limit").map_err(named)?;
     if limit < LEAST_PRIORITY_LIMIT
     {
@@ -119,7 +118,6 @@ pub(super) fn parse_profiles(table: &toml::Table) -> Result<Option<RuntimeProfil
         return Err("`profiles` must be a table".to_string());
     };
     let named = |reason: String| return format!("`profiles`: {reason}");
-    refuse_unknown_fields(profiles, &PROFILE_FIELDS).map_err(named)?;
     if !table.contains_key("config_file")
     {
         return Err(named("the runtime needs a `config_file` to keep them in".to_string()));

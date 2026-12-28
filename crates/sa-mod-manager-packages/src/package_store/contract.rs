@@ -11,6 +11,14 @@ pub(super) enum ContractCheckFailure
     Skew { package_contract: String, host_contract: String },
 }
 
+/// Whether data written against `contract` is made for a later manager than this one, which can
+/// still read it without what the later one added.
+pub(super) fn is_later_contract(contract: &str) -> bool
+{
+    return ContractVersion::parse(contract)
+        .is_ok_and(|stated| return PACKAGE_CONTRACT.reads(stated) && stated > PACKAGE_CONTRACT);
+}
+
 /// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct PackageVersion
@@ -173,7 +181,7 @@ pub(super) fn check_contract(table: &toml::Table) -> Result<(), ContractCheckFai
             reason: format!("invalid contract `{contract_text}`: {reason}"),
         }
     })?;
-    if !PACKAGE_CONTRACT.accepts(package_version)
+    if !PACKAGE_CONTRACT.reads(package_version)
     {
         return Err(ContractCheckFailure::Skew {
             package_contract: contract_text.to_string(),

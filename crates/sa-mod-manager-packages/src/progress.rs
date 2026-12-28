@@ -197,7 +197,7 @@ fn read_progress(
         return fs::read_to_string(path)
             .map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())));
     };
-    let in_package = |err: AppError| return AppError::Usage(format!("package `{}`: {err}", record.id));
+    let in_package = |err: AppError| return record.file_problem(&err);
     let mut progress =
         parse_progress_with_codecs(&read(&path)?, Some(codecs), Some(install_root)).map_err(in_package)?;
     let story = record.directory.join("story.toml");

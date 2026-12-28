@@ -6,7 +6,9 @@ use std::fmt;
 pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 0);
 
 /// What a package's data files are written against.
-pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 0);
+///
+/// 1.1 added `run_in_window` to the `[game]` table of `game.toml`.
+pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Stage
@@ -59,6 +61,15 @@ impl ContractVersion
     pub fn accepts(self, other: Self) -> bool
     {
         return self.major == other.major && other <= self;
+    }
+
+    /// Whether a host that implements this version can read data written against
+    /// `other`: the same major version. What a later minor version added is
+    /// optional, so the host leaves it out.
+    #[must_use]
+    pub fn reads(self, other: Self) -> bool
+    {
+        return self.major == other.major;
     }
 
     /// As [`Self::accepts`] for the version a package states, with the reason
