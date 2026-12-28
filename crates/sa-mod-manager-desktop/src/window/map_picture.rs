@@ -5,9 +5,11 @@
 //! at every size, and then nothing has to be enlarged.
 
 use eframe::egui::{Color32, ColorImage};
+use super::coast::{Coast, LONGEST_SIDE};
 use super::map_enlarged::{Patch, PixelArea};
 use crate::capabilities::world_map::MapImage;
 use crate::capabilities::world_map::drawing::MapDrawing;
+use std::sync::OnceLock;
 
 mod drawn;
 mod whole_picture;
@@ -67,6 +69,8 @@ pub(crate) struct MapPicture
     levels: Vec<ColorImage>,
     /// What most of the picture's edge looks like: the sea around an island.
     edge: Option<Color32>,
+    /// Where the land ends, once somebody asked. None where no colour is the sea.
+    coast: OnceLock<Option<Coast>>,
     /// How the sides look where they are not quite of that colour.
     rim: Option<Rim>,
     /// It is made of flat colours, whose edges can be drawn steep at every size.
@@ -124,13 +128,23 @@ impl MapPicture
         }
         let edge = levels.last().and_then(edge_color);
         let rim = levels.last().zip(edge).and_then(|(level, edge)| return rim_of(level, edge));
-        return Some(Self { levels, edge, rim, is_drawing, drawing, ground });
+        return Some(Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground });
     }
 
     /// The colour that goes on around the picture.
     pub(crate) fn edge(&self) -> Option<Color32>
     {
         return self.edge;
+    }
+
+    /// Where the land ends on this picture. The first time it takes a moment.
+    pub(crate) fn coast(&self) -> Option<&Coast>
+    {
+        let find = || {
+            let level = self.levels.iter().find(|level| return level.width().max(level.height()) <= LONGEST_SIDE)?;
+            return Coast::find(level, self.edge?);
+        };
+        return self.coast.get_or_init(find).as_ref();
     }
 
     /// What has to go over into that colour around the picture; none when the

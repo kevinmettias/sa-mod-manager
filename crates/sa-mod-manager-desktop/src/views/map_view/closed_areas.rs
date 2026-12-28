@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2, pos2, 
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
 use super::MapAction;
-use super::ground_overlays::tint_part;
+use super::ground_overlays::{glow, on_canvas, tint_part};
 use super::lettering::{Obstacles, covered_share};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ClosedShape, MapPanelState, ShownMap};
@@ -18,8 +18,13 @@ const YELLOW: Color32 = Color32::from_rgb(238, 203, 66);
 
 /// How much of the colour lies over the map: little, as at the start of a story
 /// most of the map is closed. The edge says it in full.
-const TINT: f32 = 0.16;
-const EDGE: f32 = 0.95;
+const TINT: f32 = 0.14;
+const EDGE: f32 = 0.9;
+/// The colour grows stronger towards the edge from so far inside, and from no more
+/// than this share of a small part.
+const GLOW: f32 = 0.55;
+const GLOW_WIDTH: f32 = 12.0;
+const MOST_OF_PART: f32 = 0.25;
 
 /// A part narrower than this on the screen has no word on it.
 const NARROWEST_NAMED: f32 = 190.0;
@@ -96,8 +101,11 @@ fn on_screen(placed: Rect, part: Rect) -> Rect
 
 fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Color32)
 {
-    let points = tint_part(painter, part, placed, color.gamma_multiply(TINT));
-    painter.add(egui::Shape::closed_line(points, Stroke::new(2.0_f32, color.gamma_multiply(EDGE))));
+    tint_part(painter, part, placed, color.gamma_multiply(TINT));
+    let line = on_canvas(&part.corners, placed);
+    let width = GLOW_WIDTH.min(on_screen(placed, part.bounds).size().min_elem() * MOST_OF_PART);
+    painter.add(glow(&line, true, width, color.gamma_multiply(GLOW)));
+    painter.add(egui::Shape::closed_line(line, Stroke::new(1.5_f32, color.gamma_multiply(EDGE))));
 }
 
 /// How far a word steps aside from marks that would cover it, in quarters of
@@ -166,9 +174,8 @@ pub(super) fn barrier_marks(shapes: &[ClosedShape], placed: Rect) -> impl Iterat
     return barriers.map(move |barrier| return Rect::from_center_size(placed.lerp_inside(barrier.to_vec2()), Vec2::splat(BARRIER * 2.0)));
 }
 
-/// The barriers and the words. They lie over the names of the districts and
-/// under the markers.
-pub(super) fn draw_closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect, labels: Vec<ClosedLabel>)
+/// The barriers. They lie over the names of the districts and under the markers.
+pub(super) fn draw_barriers(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect)
 {
     for shape in shapes
     {
@@ -177,6 +184,11 @@ pub(super) fn draw_closed_labels(painter: &egui::Painter, shapes: &[ClosedShape]
             draw_barrier(painter, placed.lerp_inside(barrier.to_vec2()), closed_color(&shape.area));
         }
     }
+}
+
+/// The words. They lie over the markers, which would cut them to pieces.
+pub(super) fn draw_closed_labels(painter: &egui::Painter, labels: Vec<ClosedLabel>)
+{
     for label in labels
     {
         draw_label(painter, label);

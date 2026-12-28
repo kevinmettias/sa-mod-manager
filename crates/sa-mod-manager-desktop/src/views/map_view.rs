@@ -11,6 +11,7 @@ use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
 mod area_boundary;
+mod bubble;
 mod canvas;
 mod category_list;
 mod category_spotlight;

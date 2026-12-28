@@ -2,8 +2,9 @@
 //! is there, with a few words beside it.
 
 use eframe::egui::{self, Pos2, pos2, vec2};
+use super::bubble::draw_sample_bubble;
 use super::category_list::tells_when;
-use super::markers::{draw_count, draw_marker, draw_sample_bubble, look_of_marker};
+use super::markers::{draw_count, draw_marker, look_of_marker};
 use super::super::state_marks::{Standing, ending_ring};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;

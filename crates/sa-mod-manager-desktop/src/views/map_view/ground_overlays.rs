@@ -106,7 +106,7 @@ fn inwards(line: &[Pos2], is_closed: bool) -> Vec<Vec2>
 }
 
 /// The colour of a gang along the inside of its border, less and less of it.
-fn glow(line: &[Pos2], is_closed: bool, width: f32, color: Color32) -> egui::Mesh
+pub(super) fn glow(line: &[Pos2], is_closed: bool, width: f32, color: Color32) -> egui::Mesh
 {
     let mut mesh = egui::Mesh::default();
     let inwards = inwards(line, is_closed);
@@ -136,7 +136,7 @@ fn glow(line: &[Pos2], is_closed: bool, width: f32, color: Color32) -> egui::Mes
 
 /// The line of a border on the screen, without places that lie on each other: they
 /// have no direction.
-fn on_canvas(line: &[Pos2], placed: Rect) -> Vec<Pos2>
+pub(super) fn on_canvas(line: &[Pos2], placed: Rect) -> Vec<Pos2>
 {
     let mut places: Vec<Pos2> = Vec::with_capacity(line.len());
     for place in line.iter().map(|place| return placed.lerp_inside(place.to_vec2()))

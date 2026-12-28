@@ -93,7 +93,7 @@ fn push_side(sides: &mut Vec<Side>, [from, to]: [Pos2; 2], near: &[&AreaPart])
 }
 
 /// The corners in the order in which the ground lies on the right of every side.
-fn clockwise(mut corners: Vec<Pos2>) -> Vec<Pos2>
+pub(super) fn clockwise(mut corners: Vec<Pos2>) -> Vec<Pos2>
 {
     let next = corners.iter().cycle().skip(1);
     let twice_surface: f32 = corners.iter().zip(next).map(|(one, two)| return one.x * two.y - two.x * one.y).sum();

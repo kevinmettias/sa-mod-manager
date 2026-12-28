@@ -4,7 +4,7 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use super::MapAction;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
-use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
+use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_closed_areas, draw_closed_labels};
 use super::floating_windows::WindowsOverMap;
 use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend};
@@ -151,7 +151,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     };
     if !panel.closed_hidden
     {
-        draw_closed_labels(&painter, &map.closed, placed, closed_words);
+        draw_barriers(&painter, &map.closed, placed);
     }
 
     if let Some(route) = &panel.route
@@ -163,6 +163,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     landings.draw(&painter, map, asked);
     further.draw(&painter, map);
     marks.draw(&painter, panel, map, &people, hovered);
+    draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
     draw_pointed(&painter, panel, map, placed, marks.radius());
     if let Some(route) = &panel.route

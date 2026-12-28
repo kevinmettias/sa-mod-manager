@@ -3,6 +3,7 @@
 
 use eframe::egui::{Color32, Pos2};
 use super::area_part::AreaPart;
+use super::coast::parts_ashore;
 use super::map_panel::ShownMap;
 use super::turf_border::{GroundBorder, borders_of};
 use crate::capabilities::world_map::{Explored, ExploredSquares, Gang, Territories};
@@ -51,18 +52,19 @@ pub(super) fn turf_shapes(map: &ShownMap) -> Vec<TurfShape>
     {
         return Vec::new();
     };
+    let coast = map.picture.as_ref().and_then(|picture| return picture.coast());
     let mut shapes: Vec<TurfShape> = territories
         .held
         .iter()
         .map(|territory| {
             let outlines = territory.outlines.iter();
-            let corners = outlines.map(|outline| return outline.iter().filter_map(|world| return map.place_of(*world)).collect::<Vec<Pos2>>());
+            let corners = outlines.map(|outline| return outline.iter().filter_map(|world| return map.place_of(*world)).collect::<Vec<Pos2>>()).collect();
             let holder = territories.holder_of(territory);
             return TurfShape {
                 color: holder.map(|gang| return turf_color(territories, gang)),
                 is_yours: holder.is_some_and(|gang| return gang.is_yours),
                 is_muted: territories.not_counted.is_some(),
-                parts: corners.filter_map(AreaPart::new).collect(),
+                parts: parts_ashore(coast, corners),
                 borders: Vec::new(),
             };
         })

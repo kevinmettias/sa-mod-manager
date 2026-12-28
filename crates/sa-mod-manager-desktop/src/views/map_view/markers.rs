@@ -4,12 +4,11 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
+use super::bubble::draw_bubble;
 use super::category_spotlight::Spotlight;
 use super::mark_motion::{Travel, beat};
 use super::person_names::PersonNames;
-use super::super::icons::arc;
-use super::super::progress_marks::share_of;
-use super::super::state_marks::{CategoryLook, Standing, category_color, ending_ring, state_color};
+use super::super::state_marks::{CategoryLook, Standing, ending_ring};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::world_map::tally::Tally;
@@ -37,10 +36,6 @@ const LEAST_GROUP: usize = 3;
 /// From this zoom on, every place is drawn by itself.
 const UNGROUPED_ZOOM: f32 = 7.0;
 
-/// The bubble of the legend: so many colours, and how large it is beside the words.
-const SAMPLE_CATEGORIES: usize = 5;
-const SAMPLE_SIZE: f32 = 0.7;
-
 const SMALLEST_BUBBLE: f32 = 14.0;
 const LARGEST_BUBBLE: f32 = 25.0;
 /// The room between two bubbles, and around the mark of the player.
@@ -48,14 +43,9 @@ const BUBBLE_GAP: f32 = 1.0;
 const PLAYER_ROOM: f32 = 13.0;
 /// A single place this close to the edge of a bubble is covered by it.
 const COVERED: f32 = 3.0;
-/// How far the colours of a bubble go towards its plate where all of it has to wait.
-const WAITING: f32 = 0.5;
-const BUBBLE_RING: f32 = 3.5;
-/// The gap between two colours of a bubble's ring, in turns.
-const RING_GAP: f32 = 0.012;
 
-const PLATE: Color32 = Color32::from_rgb(20, 25, 33);
-const PLATE_TEXT: Color32 = Color32::from_rgb(238, 242, 248);
+pub(super) const PLATE: Color32 = Color32::from_rgb(20, 25, 33);
+pub(super) const PLATE_TEXT: Color32 = Color32::from_rgb(238, 242, 248);
 
 /// One place with the items that are shown there.
 #[derive(Clone, Debug)]
@@ -130,6 +120,15 @@ impl DrawnSpot<'_>
             (false, false) => urgency_of(self.marker).saturating_add(1),
             (false, true) => urgency_of(self.marker).saturating_add(BROUGHT_OUT),
         };
+    }
+}
+
+impl Spot
+{
+    /// A place of the legend, with one item to do.
+    pub(super) fn sample(at: Pos2, item: usize) -> Self
+    {
+        return Self { at, front: item, items: vec![item], missing: 1, is_faded: false, is_done: false };
     }
 }
 
@@ -694,52 +693,11 @@ fn without_overlap(mut bubbles: Vec<Bubble>, apart: impl Fn(Pos2, Pos2) -> f32) 
     return kept;
 }
 
-fn bubble_radius(bubble: &Bubble) -> f32
+pub(super) fn bubble_radius(bubble: &Bubble) -> f32
 {
     // cast: allow a map has far fewer places than an f32 counts exactly
     let open = bubble.spots.iter().filter(|spot| return !spot.is_done).count().max(1) as f32;
     return (SMALLEST_BUBBLE + open.log2() * 1.8).min(LARGEST_BUBBLE);
-}
-
-/// The number of items that are left, in a ring of the colours of their
-/// categories. Of each colour the part that can be done now is full and the rest
-/// dull, as on the single marks. The green part of the ring is what is done.
-/// `near` says how far the pointer has woken it, `grown` how far it has grown in.
-fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubble, point: Pos2, [near, grown]: [f32; 2])
-{
-    let radius = bubble_radius(bubble) * grown + HOVER_GROWTH * near;
-    let shares = shares_of(map, bubble);
-    let all: usize = shares.iter().map(|share| return share.tally.total).sum();
-    let open: usize = shares.iter().map(|share| return share.tally.left()).sum();
-    let has_now = shares.iter().any(|share| return share.now > 0) || open == 0;
-    let dull = if has_now { 0.0 } else { WAITING };
-    painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100));
-    painter.circle_filled(point, radius, PLATE);
-    let parts = shares.iter().map(|share| return ([share.now, share.tally.left().saturating_sub(share.now)], category_color(share.index)));
-    let done = ([all.saturating_sub(open), 0], theme::mixed(state_color(MarkerState::Done), PLATE, dull));
-    let parts = parts.chain([done]).filter(|([full, waits], _)| return full.saturating_add(*waits) > 0);
-    let gap = if parts.clone().count() > 1 { RING_GAP } else { 0.0 };
-    let mut from = -0.25;
-    for ([full, waits], color) in parts
-    {
-        let to = from + share_of(full.saturating_add(waits), all);
-        let (first, last) = (from + gap / 2.0, (to - gap / 2.0).max(from + gap / 2.0));
-        let turn = egui::lerp(first..=last, share_of(full, full.saturating_add(waits)));
-        for (count, ends, color) in [(full, [first, turn], color), (waits, [turn, last], theme::mixed(color, PLATE, WAITING))]
-        {
-            if count > 0
-            {
-                painter.add(egui::Shape::line(arc(point, radius - BUBBLE_RING / 2.0, ends[0], ends[1]), Stroke::new(BUBBLE_RING, color)));
-            }
-        }
-        from = to;
-    }
-    let font = theme::strong_font(&painter.ctx().style(), radius * 0.78);
-    painter.text(point, egui::Align2::CENTER_CENTER, open, font, theme::mixed(PLATE_TEXT, PLATE, dull * 0.6));
-    if near > 0.0
-    {
-        painter.circle_stroke(point, radius + 2.5, Stroke::new(1.5_f32, Color32::WHITE.gamma_multiply(near)));
-    }
 }
 
 pub(super) fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
@@ -764,23 +722,6 @@ pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
     let symbol = map.model.layout.symbols.get(category).map(String::as_str);
     let icon = map.icons.as_ref().and_then(|icons| return icons.of_category(category));
     return CategoryLook::new(map.category_index(category), symbol).with_icon(icon);
-}
-
-/// A bubble as a sample: what is left of the first categories of the map.
-pub(super) fn draw_sample_bubble(painter: &egui::Painter, map: &ShownMap, at: Pos2)
-{
-    let mut spots: Vec<Spot> = Vec::new();
-    let mut categories: Vec<&str> = Vec::new();
-    let all = || return map.model.markers.iter().enumerate();
-    for (index, marker) in all().filter(|(_, marker)| return marker.can_be_done_now()).chain(all())
-    {
-        if categories.len() < SAMPLE_CATEGORIES && !categories.contains(&marker.category.as_str())
-        {
-            categories.push(&marker.category);
-            spots.push(Spot { at, front: index, items: vec![index], missing: 1, is_faded: false, is_done: false });
-        }
-    }
-    draw_bubble(painter, map, &Bubble { middle: at, spots }, at, [0.0, SAMPLE_SIZE]);
 }
 
 /// How many items are missing at a place that has several.

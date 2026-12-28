@@ -1,8 +1,10 @@
-//! The closed areas as they lie on the picture.
+//! The closed areas as they lie on the picture. One that reaches over the water ends
+//! at the coast: the boxes a game gives for it would be all one sees of the sea.
 
 use eframe::egui::Pos2;
 use super::area_part::AreaPart;
 use super::map_panel::ShownMap;
+use super::coast::parts_ashore;
 use crate::capabilities::world_map::ClosedArea;
 use std::sync::Arc;
 
@@ -10,6 +12,7 @@ use std::sync::Arc;
 pub(crate) struct ClosedShape
 {
     pub(crate) area: Arc<ClosedArea>,
+    /// The ground of each lies on the right of its sides.
     pub(crate) parts: Vec<AreaPart>,
     pub(crate) barriers: Vec<Pos2>,
 }
@@ -18,15 +21,17 @@ pub(crate) struct ClosedShape
 pub(super) fn closed_shapes(map: &ShownMap) -> Vec<ClosedShape>
 {
     let place = |world: &[f64; 2]| return map.place_of(*world);
+    // Only a map with something closed has to know its coast.
+    let coast = map.picture.as_ref().filter(|_| return !map.model.closed.is_empty()).and_then(|picture| return picture.coast());
     return map
         .model
         .closed
         .iter()
         .map(|area| {
-            let outlines = area.outlines.iter().map(|outline| return outline.iter().filter_map(place).collect::<Vec<Pos2>>());
+            let outlines: Vec<Vec<Pos2>> = area.outlines.iter().map(|outline| return outline.iter().filter_map(place).collect()).collect();
             return ClosedShape {
                 area: area.clone(),
-                parts: outlines.filter_map(AreaPart::new).collect(),
+                parts: parts_ashore(coast, outlines),
                 barriers: area.barriers.iter().filter_map(place).collect(),
             };
         })

@@ -174,13 +174,15 @@ checklist instead. Without a word typed, the search offers what you opened with 
   ground ends; the number each gang has is at the foot of the map while any of it is in view (San Andreas and
   Saints Row 2). Unexplored parts can be covered in blue: the
   squares of the map in San Andreas and GTA V, the neighborhoods in Saints Row 2.
-  Closed areas are orange until the story opens them and red where they are guarded for good. Routes keep
+  Closed areas are orange until the story opens them and red where they are guarded for good. They are drawn
+  up to the coast; the water in front of it is closed as well where the game says so. Routes keep
   out of both; the warning sign above the stops takes what lies there into the route, and out of it again.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
   categories then says how many there are of each, and folds away the categories without any.
   Markers that crowd each other are one bubble with the number of what is left there, dull where all of it
-  has to wait, and a click on it goes closer. Point at a category in the list, and its places come out on
-  the map while the rest steps back. What is done is a small green dot.
+  has to wait, and a click on it goes closer. Its ring is green as far as it is done, then has the colors of
+  the up to three categories with the most left, and is gray for all others. Point at a category in the
+  list, and its places come out on the map while the rest steps back. What is done is a small green dot.
   The marks are the icons of the game's own map, such as the one of the person who gives a mission. They are
   read from your installed game and redrawn sharp, and the checklist and the search show the same ones.
   "Icons of the game" under the eye at the right edge changes them for plain symbols. The eye also turns the

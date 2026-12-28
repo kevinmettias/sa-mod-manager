@@ -27,6 +27,7 @@ mod completion_panel;
 mod area_part;
 mod game_icons;
 mod graphics_memory;
+mod coast;
 mod map_closed;
 mod map_overlays;
 mod turf_border;
