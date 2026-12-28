@@ -94,7 +94,8 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(picture) = &arguments.picture
     {
-        return self::picture::write_picture(&model, picture, arguments.json);
+        let folders = self::picture::GameFolders { game_root: &install_root, files_root: &codec_root };
+        return self::picture::write_picture(&model, &folders, picture, arguments.json);
     }
     if arguments.open
     {
