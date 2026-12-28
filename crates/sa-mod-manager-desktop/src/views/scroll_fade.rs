@@ -29,6 +29,12 @@ pub(super) fn fade_ends<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>)
     fade(ui, list, FadedEnds::Both, ui.visuals().panel_fill);
 }
 
+/// The same for a list on a ground of its own, such as a window's or a card's.
+pub(super) fn fade_ends_on<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>, ground: Color32)
+{
+    fade(ui, list, FadedEnds::Both, ground);
+}
+
 fn fade<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>, ends: FadedEnds, ground: Color32)
 {
     // The line around a card lies on the very edge of the list.

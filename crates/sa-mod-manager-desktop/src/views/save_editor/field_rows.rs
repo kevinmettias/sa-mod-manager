@@ -5,6 +5,7 @@ use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
 use super::super::cards::card_frame;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::thousands;
+use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::super::switch::switch;
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, SAVE_EDITOR_VALUE_WIDTH};
 use crate::theme::{self, colors};
@@ -79,11 +80,13 @@ pub(super) fn save_editor_list(ui: &mut egui::Ui, id: &str, count: usize, draw: 
 {
     card_frame(ui).inner_margin(Margin::same(6)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = LINE_GAP;
-        egui::ScrollArea::vertical()
+        end_exactly(ui);
+        let list = egui::ScrollArea::vertical()
             .id_salt(id)
             .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
             .auto_shrink([false, false])
             .show_rows(ui, SAVE_EDITOR_ROW_HEIGHT, count, draw);
+        fade_ends_on(ui, &list, colors(ui).surface);
     });
 }
 

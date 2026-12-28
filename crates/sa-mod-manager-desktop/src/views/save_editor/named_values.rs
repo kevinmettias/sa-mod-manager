@@ -6,6 +6,7 @@ use super::super::super::window::{EditReview, SaveEditorLoaded, SaveEditorRow, S
 use super::super::cards::{CARD_GAP, card};
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{picker, told};
+use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT};
 use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames};
@@ -74,7 +75,8 @@ pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEdito
     }
     let mut page = NamedPage { loaded, review: &editor.review, edits: &mut editor.edits, sought: None };
     let height = ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT);
-    egui::ScrollArea::vertical().id_salt("save_editor_named_values").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
+    end_exactly(ui);
+    let list = egui::ScrollArea::vertical().id_salt("save_editor_named_values").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         for part in parts(&sheet.groups)
         {
@@ -98,6 +100,8 @@ pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEdito
             }
         }
     });
+    let ground = colors(ui).window;
+    fade_ends_on(ui, &list, ground);
     if let Some(address) = page.sought
     {
         editor.show_in_list(&address);

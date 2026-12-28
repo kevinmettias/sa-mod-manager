@@ -81,10 +81,11 @@ impl ManagerWindow
         {
             return;
         };
-        let (name, place) = (question.name.clone(), question.place.describe());
+        let (name, place) = (question.name.clone(), question.place.in_short());
+        let whole_place = question.place.describe();
         let not_again = &mut question.not_again;
         let (answer, is_left) = dialog(context, ("start_changing", QUESTION_WIDTH), (Icon::Lock, "Change this save?"), |ui| {
-            ui.label(theme::strong(ui, &name, theme::BODY_SIZE)).on_hover_text(&place);
+            ui.label(theme::strong(ui, &name, theme::BODY_SIZE)).on_hover_text(&whole_place);
             told(ui, &place);
             for (icon, step) in STEPS
             {

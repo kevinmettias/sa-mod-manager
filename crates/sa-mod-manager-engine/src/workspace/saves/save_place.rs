@@ -41,6 +41,17 @@ impl SavePlace
         };
     }
 
+    /// The same for a line with little room: of a save set its name says enough, and
+    /// the number of the revision tells a player nothing.
+    pub fn in_short(&self) -> String
+    {
+        return match self
+        {
+            Self::File(path) => path.display().to_string(),
+            Self::InSet(save) => format!("{} in the save set \u{201c}{}\u{201d}", save.file_name(), save.set),
+        };
+    }
+
     /// The path that names the save: its file, or what its set calls it.
     pub fn path(&self) -> PathBuf
     {

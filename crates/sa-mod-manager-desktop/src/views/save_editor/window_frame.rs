@@ -39,7 +39,7 @@ pub(in crate::views) fn save_editor_draw_window(
 {
     let place = editor.loaded.as_ref().map_or_else(|| return "No save is open".to_string(), |loaded| {
         let known = title.map(|title| return [title.line(), title.played.clone()]).unwrap_or_default();
-        let parts: Vec<String> = known.into_iter().flatten().chain([loaded.place.describe()]).collect();
+        let parts: Vec<String> = known.into_iter().flatten().chain([loaded.place.in_short()]).collect();
         return parts.join("  ·  ");
     });
     let sheet = Sheet {
@@ -233,7 +233,7 @@ fn waiting_save(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
     };
     // With all of them taken back it still asks: they can be done again.
     let count = editor.review.count;
-    let place = waiting.place.describe();
+    let place = waiting.place.in_short();
     let (question, answer) = match count
     {
         0 => (format!("No edit is left to save. Open {place}?"), "Open"),
