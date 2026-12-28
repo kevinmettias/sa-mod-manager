@@ -52,6 +52,8 @@ pub(super) struct BoundaryChoice<'n>
     pub(super) is_all: bool,
     /// The place whose ground the pointer is on, when that is worth showing.
     pub(super) pointed: Option<&'n str>,
+    /// The ground of the picked places keeps its colour, which says something already.
+    pub(super) is_untinted: bool,
 }
 
 /// One closed line, and how it is drawn.
@@ -95,7 +97,10 @@ pub(super) fn draw_boundaries(painter: &egui::Painter, map: &ShownMap, picked: &
     {
         let shown = drawn_part(painter.ctx(), egui::Id::new(("map_boundary", &area.name)), &area.name);
         let (width, tint) = if area.is_region { (REGION_LINE, REGION_TINT) } else { (LINE, TINT) };
-        draw_ground(painter, area, placed, GROUND.gamma_multiply(tint * shown));
+        if !choice.is_untinted
+        {
+            draw_ground(painter, area, placed, GROUND.gamma_multiply(tint * shown));
+        }
         lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width, edge: EDGE, ink, strength: shown }));
     }
     // Neighbours share their sides, so the edges of all lie below every line.
@@ -111,7 +116,7 @@ pub(super) fn draw_boundaries(painter: &egui::Painter, map: &ShownMap, picked: &
 }
 
 /// The lines around an area as they lie on the screen, those that can be seen.
-fn lines_of<'a>(painter: &egui::Painter, area: &'a OutlinedArea, placed: Rect) -> impl Iterator<Item = Vec<Pos2>> + use<'a>
+pub(super) fn lines_of<'a>(painter: &egui::Painter, area: &'a OutlinedArea, placed: Rect) -> impl Iterator<Item = Vec<Pos2>> + use<'a>
 {
     let seen = painter.clip_rect();
     // Each ends where it begins.
@@ -120,7 +125,7 @@ fn lines_of<'a>(painter: &egui::Painter, area: &'a OutlinedArea, placed: Rect) -
     return area.lines.iter().filter(is_boundary).map(on_screen).filter(move |line| return Rect::from_points(line).intersects(seen));
 }
 
-fn draw_ground(painter: &egui::Painter, area: &OutlinedArea, placed: Rect, tint: Color32)
+pub(super) fn draw_ground(painter: &egui::Painter, area: &OutlinedArea, placed: Rect, tint: Color32)
 {
     let mut ground = egui::Mesh::default();
     for piece in &area.pieces

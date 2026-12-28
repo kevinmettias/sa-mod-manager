@@ -98,6 +98,8 @@ pub(super) enum Icon
     Dumbbell,
     Star,
     StarFilled,
+    /// The parts of a city, one of them shaded.
+    Districts,
 }
 
 impl Icon
@@ -223,6 +225,12 @@ impl Icon
             ],
             Icon::Star => &[Loop(STAR)],
             Icon::StarFilled => &[Solid(STAR)],
+            Icon::Districts => &[
+                Solid(&[[3.5, 5.0], [13.0, 3.5], [11.0, 11.5], [12.0, 20.5], [3.5, 18.5]]),
+                Loop(&[[3.5, 5.0], [13.0, 3.5], [20.5, 6.0], [20.5, 18.0], [12.0, 20.5], [3.5, 18.5]]),
+                Path(&[[13.0, 3.5], [11.0, 11.5], [12.0, 20.5]]),
+                Path(&[[11.0, 11.5], [20.5, 13.0]]),
+            ],
             Icon::Award => &[
                 Ring(12.0, 9.0, 6.2),
                 Path(&[[8.4, 14.2], [6.8, 21.5], [12.0, 18.4], [17.2, 21.5], [15.6, 14.2]]),
@@ -478,14 +486,14 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 55] = [
+    const ALL: [Icon; 56] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
-        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts,
     ];
 
     #[test]

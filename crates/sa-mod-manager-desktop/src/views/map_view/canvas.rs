@@ -6,6 +6,7 @@ use super::MapAction;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
 use super::category_spotlight::opacity_behind;
 use super::changed_places::ChangedPlaces;
+use super::district_shares::{DistrictShares, SharesLegend, shaded_ground};
 use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_closed_areas, draw_closed_labels};
 use super::floating_windows::WindowsOverMap;
 use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
@@ -24,7 +25,7 @@ use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
-use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, sessions_button};
+use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
 use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
@@ -55,6 +56,9 @@ enum Under
     Name(String),
     /// The ground of one, which a click adds to those that are picked.
     Ground(String),
+    /// The same where the shade of the ground stands for what lies on it: a click goes
+    /// there.
+    Shaded(String),
 }
 
 pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
@@ -84,15 +88,19 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     draw_open_sea(&painter, &picture, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, &picture, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
-    if panel.unseen_covered
+    let shares = DistrictShares::follow(ui.ctx(), panel, map, (placed, canvas));
+    panel.marks_seen = opacity_behind(ui.ctx(), panel.is_about_session()).min(shares.marks_seen());
+    // One colour on the ground at a time, or none of them can be read.
+    let [is_turf_shown, are_closed_shown] = [panel.turf_hidden, panel.closed_hidden].map(|is_hidden| return !is_hidden && !panel.shares_shown);
+    if panel.unseen_covered && !panel.shares_shown
     {
         draw_unseen(&painter, &map.unseen, placed);
     }
-    if !panel.turf_hidden
+    if is_turf_shown
     {
         draw_turf(&painter, &map.turf, placed);
     }
-    if !panel.closed_hidden
+    if are_closed_shown
     {
         draw_closed_areas(&painter, &map.closed, placed);
     }
@@ -100,30 +108,41 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let windows = WindowsOverMap::of(ui.ctx(), panel, map);
     let small = SmallMap::of(ui, panel, map, (canvas, placed), &windows);
     // Away from the gangs' ground their numbers would only cover the map.
-    let turf = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden);
+    let turf = map.model.territories.as_ref().filter(|_| return is_turf_shown);
     let turf_presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), turf.is_some() && is_turf_in_view(&map.turf, placed, canvas));
     let legend = turf.filter(|_| return turf_presence > 0.0).zip(windows.floor(canvas));
     let seen_at = |height: egui::Rangef| return SmallMap::seen_beside(small.as_ref(), windows.seen_beside_card(canvas, height), height);
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
-    let top_note = TopNote::of(panel, map, canvas, &windows);
-    let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
+    let shares_legend = windows.floor(canvas).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
+    let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
+    // Names need not go around marks that nobody sees.
+    let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
+    let mut obstacles = Obstacles { marks: covered, plates: controls.all().to_vec() };
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
     let landings = Landings::lay_out(canvas, panel, map, placed, marks.radius());
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
-    obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()).chain(changed.covered()));
+    if !shares.is_instead_of_marks()
+    {
+        obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()));
+    }
+    obstacles.marks.extend(changed.covered());
     let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, &obstacles.marks);
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));
-    obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
+    let legend_plate = shares_legend.as_ref().map(|legend| return legend.plate).or(legend.as_ref().map(|legend| return legend.plate));
+    obstacles.plates.extend(legend_plate);
     // Who gives a mission is named first: the name of a district finds room beside it.
     let people = PersonNames::lay_out(&painter, &marks, map, &obstacles);
-    obstacles.marks.extend(people.covered());
-    let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &obstacles) };
+    if !shares.is_instead_of_marks()
+    {
+        obstacles.marks.extend(people.covered());
+    }
+    let closed_words = if are_closed_shown { closed_labels(&painter, &map.closed, placed, &obstacles) } else { Vec::new() };
     obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
-    if !panel.closed_hidden
+    if are_closed_shown
     {
         obstacles.marks.extend(barrier_marks(&map.closed, placed));
     }
@@ -134,11 +153,15 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let ground = pointer.and_then(|pointer| return ground_at(map, picture_point(placed, pointer), held_keys.shift));
     let is_shown = panel.boundaries_shown;
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || is_shown);
-    draw_boundaries(&painter, map, &panel.outlined, (placed, look), BoundaryChoice { is_all: is_shown, pointed: pointed_ground });
+    let shaded = pointer.filter(|_| return shares.is_instead_of_marks() && !is_picking && !panel.calibrating);
+    let shaded = shaded.and_then(|pointer| return shaded_ground(map, &shares, picture_point(placed, pointer)));
+    shares.draw(&painter, map, placed, shaded);
+    draw_boundaries(&painter, map, &panel.outlined, (placed, look), BoundaryChoice { is_all: is_shown, pointed: pointed_ground, is_untinted: panel.shares_shown });
     let under = pointer.filter(|_| return !is_picking).and_then(|pointer| {
         return match pin_at(map, &panel.pins, placed, pointer)
         {
             Some(pin) => Some(Under::Pin(pin.id, pin_text(pin))),
+            None if shares.is_instead_of_marks() => None,
             None =>
             {
                 let mark = marks.at(pointer).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
@@ -156,6 +179,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         outlined: &picked,
         pointer: pointer.filter(|_| return under.is_none() && !panel.calibrating),
         only_outlined: panel.names_hidden,
+        figures: Some(&shares.figures),
     };
     let hovered = if held.is_some() { None } else { on };
     marks.draw_done(&painter, panel, map, hovered);
@@ -165,9 +189,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         Some(Under::Name(name)) if is_picking => Some(Under::Ground(name)),
         None if is_picking => ground.map(Under::Ground),
+        None => shaded.map(|name| return Under::Shaded(name.to_string())),
         under => under,
     };
-    if !panel.closed_hidden
+    if are_closed_shown
     {
         draw_barriers(&painter, &map.closed, placed);
     }
@@ -179,7 +204,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let at_player = pointer.filter(|_| return held.is_none());
     let player = players.draw(&painter, false, at_player);
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
-    let behind = at_opacity(&painter, opacity_behind(ui.ctx(), panel.is_about_session()));
+    let behind = at_opacity(&painter, panel.marks_seen);
     useful.draw(&behind, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
     landings.draw(if asked.is_some() { &painter } else { &behind }, map, asked);
     further.draw(&behind, map);
@@ -252,6 +277,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
                 }),
                 Some(Under::Name(name)) => Some(MapAction::Outline(name.clone())),
                 Some(Under::Ground(name)) => Some(MapAction::OutlineToo(name.clone())),
+                Some(Under::Shaded(name)) => Some(MapAction::Visit(name.clone())),
                 // Beside an icon of the ring, or on the sea with Ctrl held, is no wish.
                 Some(Under::Ring(_)) => None,
                 // Else the click would take all of them from the map.
@@ -263,7 +289,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     if let Some(place) = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)))
     {
-        place_note(&painter, panel, map, canvas, place, [small.as_ref().map(SmallMap::plate), legend.as_ref().map(|legend| return legend.plate)]);
+        let share = shares.told(panel, map, map.model.district_at(place));
+        place_note(&painter, panel, map, canvas, (place, share), [small.as_ref().map(SmallMap::plate), legend_plate]);
     }
     if let Some((point, text)) = player
     {
@@ -279,6 +306,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         faded.multiply_opacity(turf_presence);
         draw_turf_legend(ui, &faded, legend);
     }
+    if let Some(legend) = shares_legend
+    {
+        legend.draw(ui, &painter);
+    }
     let is_told = !is_ring_coming || !matches!(under, Some(Under::Mark(_)));
     hover_text(&response, panel, map, (&marks, ring.as_ref()), under.filter(|_| return is_told));
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
@@ -286,7 +317,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         action = Some(clicked);
     }
     fold_button(ui, panel, &controls);
-    sessions_button(ui, panel, &controls);
+    subject_buttons(ui, panel, map, &controls);
     if let Some(small) = small
     {
         small.show(ui, panel, map, look, canvas);
@@ -397,6 +428,9 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         }
         Under::Ring(_) =>
         {}
+        // The note in the corner says what is there.
+        Under::Shaded(_) =>
+        {}
         // With the line under the name, the hand says that it can be clicked.
         Under::Name(_) | Under::Ground(_) =>
         {
@@ -409,7 +443,6 @@ fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Respon
 {
     if response.dragged()
     {
-        panel.live.is_followed = false;
         panel.glide.by_hand(&mut panel.camera, |camera| camera.drag(canvas, picture, response.drag_delta()));
     }
     let Some(pointer) = response.hover_pos() else
@@ -523,7 +556,7 @@ struct TopNote
 impl TopNote
 {
     /// What is worth saying there, the most urgent first.
-    fn of(panel: &MapPanelState, map: &ShownMap, canvas: Rect, windows: &WindowsOverMap) -> Option<Self>
+    fn of(panel: &MapPanelState, map: &ShownMap, (canvas, corner): (Rect, Pos2), windows: &WindowsOverMap) -> Option<Self>
     {
         let markers = &map.model.markers;
         let text = if let Some(notice) = &panel.notice
@@ -554,7 +587,6 @@ impl TopNote
         {
             return None;
         };
-        let corner = ControlPlates::beside_upper_left(canvas);
         let (corner, room) = windows.place_beside_card(corner, canvas);
         return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text });
     }

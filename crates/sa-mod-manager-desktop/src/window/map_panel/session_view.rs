@@ -90,6 +90,7 @@ impl MapPanelState
             (view.each, view.is_reading) = (open.each, open.is_reading);
         }
         self.session = Some(view);
+        self.shares_shown = false;
         (self.changes, self.changes_wanted) = (None, false);
         self.selected = None;
         self.pins.selected = None;
@@ -182,7 +183,6 @@ impl MapPanelState
         if is_another
         {
             self.changes_in_view = true;
-            self.live.is_followed = false;
         }
         if !self.load.is_running()
             && let Some(map) = self.map.clone()

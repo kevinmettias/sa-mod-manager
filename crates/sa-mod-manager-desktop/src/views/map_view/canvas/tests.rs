@@ -192,7 +192,7 @@ fn the_sessions_open_with_their_button_and_go_with_the_keys()
     let map = sample_map();
     let mut panel = MapPanelState::default();
     panel.map = Some(std::sync::Arc::new(sample_map()));
-    let button = pos2(ControlPlates::beside_upper_left(SCREEN).x - 20.0, OVERLAY_MARGIN + 10.0);
+    let button = pos2(ControlPlates::on(SCREEN, &map).beside_upper_left().x - 20.0, OVERLAY_MARGIN + 10.0);
     assert!(click(&context, &mut panel, &map, button).is_none(), "the button takes the click");
     panel.take_sessions(&sample_sessions(), (false, None));
     let shown = |panel: &MapPanelState| return panel.session.as_ref().and_then(SessionView::at);
@@ -327,6 +327,35 @@ fn clicking_a_name_shows_its_boundary_and_clicking_it_again_takes_it_away()
     panel.outline(outlined);
     frame(&context, &mut panel, &map, Vec::new());
     assert!(panel.outlined.is_empty());
+}
+
+#[test]
+fn from_afar_the_shades_of_the_districts_stand_for_the_markers()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_harbour();
+    let mut panel = MapPanelState::default();
+    let marker = on_screen(&context, &mut panel, &map, SECOND_MARKER);
+    frame(&context, &mut panel, &map, vec![key(egui::Key::D)]);
+    assert!(!panel.shares_shown, "nothing is shaded on a map that is still read");
+    panel.map = Some(std::sync::Arc::new(map_with_a_harbour()));
+    panel.open_last_session(0);
+    frame(&context, &mut panel, &map, vec![key(egui::Key::D)]);
+    assert!(panel.shares_shown && panel.session.is_none(), "the map is about one of the two");
+    for _ in 0..30
+    {
+        frame(&context, &mut panel, &map, Vec::new());
+    }
+    assert!(panel.marks_seen <= 0.0);
+    assert!(!matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(_))), "nobody clicks what is not seen");
+    let button = pos2(ControlPlates::on(SCREEN, &map).beside_upper_left().x - 20.0, OVERLAY_MARGIN + 10.0);
+    for is_shown in [false, true]
+    {
+        click(&context, &mut panel, &map, button);
+        assert_eq!(panel.shares_shown, is_shown);
+    }
+    frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]);
+    assert!(!panel.shares_shown);
 }
 
 #[test]

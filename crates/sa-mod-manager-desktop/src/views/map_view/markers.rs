@@ -513,7 +513,7 @@ impl Marks
         let single = self.spots.iter().flat_map(|spot| return spot.items.iter().copied());
         let items = single.chain(self.bubbles.iter().flat_map(Bubble::items));
         let drawn: BTreeSet<&str> = items.filter_map(|item| return map.model.markers.get(item)).map(|marker| return marker.category.as_str()).collect();
-        return Spotlight::follow(context, (panel.pointed_category.as_deref(), panel.is_about_session()), drawn.into_iter());
+        return Spotlight::follow(context, (panel.pointed_category.as_deref(), panel.marks_seen), drawn.into_iter());
     }
 
     /// A place that is in no bubble.
@@ -759,7 +759,7 @@ mod tests
         let shared = Spot { items: vec![0, other], ..spot(0, 0.5, 0.5) };
         let context = egui::Context::default();
         let brought_out = |pointed: Option<&str>| {
-            let spotlight = Spotlight::follow(&context, (pointed, false), [category(0), category(other)].into_iter());
+            let spotlight = Spotlight::follow(&context, (pointed, 1.0), [category(0), category(other)].into_iter());
             return shared.brought_out(&spotlight, &map).map(|(marker, out)| return (marker.category.clone(), out));
         };
         assert_eq!(brought_out(None), None);

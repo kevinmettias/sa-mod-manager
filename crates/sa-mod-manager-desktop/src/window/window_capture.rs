@@ -139,6 +139,8 @@ fn apply_view(
         // Planned once the map is read, from where the player saved.
         "route" => ui.map_panel.route_wanted = value == "true",
         "changes" => ui.map_panel.changes_wanted = value == "true",
+        // How much is done in each district.
+        "shares" => ui.map_panel.shares_shown = value == "true",
         // What the last time of playing brought, or one so many before it.
         "session" => ui.map_panel.open_last_session(value.parse().unwrap_or_default()),
         // Shown and not kept: a picture sets no pin.
@@ -415,6 +417,7 @@ impl ManagerWindow
             || self.map_panel.is_sharpening()
             || self.map_panel.changes_wanted
             || (self.tab == UiTab::Map && self.map_panel.is_waiting_for_session())
+            || (self.map_panel.shares_shown && self.map_panel.map.as_ref().is_some_and(|map| return !map.has_all_boundaries()))
             || self.map_panel.textures.is_waiting()
             || self.game_icons.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)

@@ -195,6 +195,10 @@ checklist instead. Without a word typed, the search offers what you opened with 
   adds the neighborhood under the pointer to those that are outlined, or takes it out, and `Ctrl+Shift` does so
   for the whole city. A neighborhood inside an outlined city has the stronger tint of the two. `B`, or the
   switch under the eye, draws the boundaries of all of them at once.
+  The button beside the clock, or the D key, shades every neighborhood by how much is done there: dark where nothing
+  is, bright where all is, with the count under its name. It counts what the list shows, so leaving one category
+  there shows where the most of that is left. Rest the pointer on a neighborhood to read what is left there by
+  kind, and click it to go there: the marks come back up close.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang

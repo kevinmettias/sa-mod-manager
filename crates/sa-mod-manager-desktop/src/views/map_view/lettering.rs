@@ -2,6 +2,7 @@
 //! plates that can be read on any part of the picture.
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
+use std::collections::BTreeMap;
 use super::super::super::theme;
 use super::super::super::window::{DistrictLabel, MapLook};
 
@@ -172,6 +173,55 @@ pub(super) struct NameChoice<'n>
     /// Where the pointer is, when a click there would be one on a name.
     pub(super) pointer: Option<Pos2>,
     pub(super) only_outlined: bool,
+    /// What is written under a name, by the name.
+    pub(super) figures: Option<&'n BTreeMap<String, Figure>>,
+}
+
+/// A figure that belongs to a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Figure
+{
+    pub(super) words: String,
+    /// Whether it says what the ground under it does, so that it can stand alone where
+    /// the name is too long for the place.
+    pub(super) is_of_ground: bool,
+}
+
+/// The size of a figure by that of the name over it.
+const FIGURE_SIZE: f32 = 0.92;
+
+/// A name with its figure, or one of the two.
+struct Words
+{
+    /// Each with its left upper corner, from that of all of them.
+    lines: Vec<(egui::Vec2, std::sync::Arc<egui::Galley>)>,
+    size: egui::Vec2,
+}
+
+impl Words
+{
+    /// Lines under each other, each in the middle.
+    fn stacked(lines: impl IntoIterator<Item = std::sync::Arc<egui::Galley>>) -> Self
+    {
+        let lines: Vec<std::sync::Arc<egui::Galley>> = lines.into_iter().collect();
+        let width = lines.iter().map(|line| return line.size().x).fold(0.0, f32::max);
+        let mut height = 0.0;
+        let placed = lines.into_iter().map(|line| {
+            let corner = vec2((width - line.size().x) / 2.0, height);
+            height += line.size().y;
+            return (corner, line);
+        });
+        let lines = placed.collect();
+        return Self { lines, size: vec2(width, height) };
+    }
+
+    fn write(&self, painter: &egui::Painter, at: Pos2, inks: [Color32; 2])
+    {
+        for (corner, line) in &self.lines
+        {
+            write_name(painter, pos2(at.x + corner.x, at.y + corner.y), line, inks);
+        }
+    }
 }
 
 /// Name the districts that are large enough on the screen, the larger ones
@@ -207,20 +257,29 @@ pub(super) fn draw_district_names<'d>(
         // A long island that lies upright is as much of a place as a flat one.
         let (across, largest) = if district.is_region { (size.max_elem(), LARGEST_NAME) } else { (size.x, LARGEST_PART) };
         let letters = (across * NAME_SHARE).clamp(SMALLEST_NAME, largest);
-        let format = egui::TextFormat {
-            font_id: theme::strong_font(&style, letters),
-            color: Color32::PLACEHOLDER,
-            extra_letter_spacing: letters * NAME_SPACING,
-            ..Default::default()
+        let laid = |text: &str, letters: f32| {
+            let format = egui::TextFormat {
+                font_id: theme::strong_font(&style, letters),
+                color: Color32::PLACEHOLDER,
+                extra_letter_spacing: letters * NAME_SPACING,
+                ..Default::default()
+            };
+            return painter.layout_job(egui::text::LayoutJob::single_section(text.to_string(), format));
         };
-        let galley = painter.layout_job(egui::text::LayoutJob::single_section(district.name.clone(), format));
-        if galley.size().x > size.x * NAME_OVERHANG && !is_outlined
+        let name = laid(&district.name, letters);
+        let figure = choice.figures.and_then(|figures| return figures.get(&district.name));
+        let can_stand_alone = figure.is_some_and(|figure| return figure.is_of_ground);
+        let figure = figure.map(|figure| return laid(&figure.words, letters * FIGURE_SIZE));
+        let fits = |line: &std::sync::Arc<egui::Galley>| return line.size().x <= size.x * NAME_OVERHANG;
+        let words = match figure
         {
-            continue;
-        }
+            figure if is_outlined || fits(&name) => Words::stacked(std::iter::once(name).chain(figure)),
+            Some(figure) if can_stand_alone && fits(&figure) => Words::stacked([figure]),
+            _ => continue,
+        };
         let most = if is_outlined { 1.0 } else if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
-        let middle = whole_on(canvas, middle, galley.size());
-        let Some(area) = free_place(canvas, middle, size, galley.size(), &taken, obstacles, most) else
+        let middle = whole_on(canvas, middle, words.size);
+        let Some(area) = free_place(canvas, middle, size, words.size, &taken, obstacles, most) else
         {
             continue;
         };
@@ -234,7 +293,7 @@ pub(super) fn draw_district_names<'d>(
         {
             underline(painter, area, inks);
         }
-        write_name(painter, area.min, &galley, inks);
+        words.write(painter, area.min, inks);
     }
     return pointed;
 }

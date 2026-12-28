@@ -58,7 +58,8 @@ fn plate(ui: &mut egui::Ui, area: Rect, draw: impl FnOnce(&mut egui::Ui))
 pub(super) struct ControlPlates
 {
     fold: Rect,
-    sessions: Rect,
+    /// What the map can be about instead of all markers.
+    subjects: Rect,
     places: Rect,
     zoom: Rect,
 }
@@ -68,38 +69,53 @@ impl ControlPlates
     pub(super) fn on(canvas: Rect, map: &ShownMap) -> Self
     {
         let fold = Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
-        let sessions = fold.translate(vec2(PLATE_SIDE + PLATE_GAP, 0.0));
+        let subjects = if map.districts.is_empty() { 1.0 } else { 2.0 };
+        let subjects = Rect::from_min_size(pos2(fold.right() + PLATE_GAP, fold.top()), vec2(subjects * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING, PLATE_SIDE));
         let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
         let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
         let zoom = Rect::from_min_size(pos2(right, canvas.bottom() - OVERLAY_MARGIN - zoom_height), vec2(PLATE_SIDE, zoom_height));
         let count: f32 = if map.model.players.is_empty() { 2.0 } else { 3.0 };
         let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
         let places = Rect::from_min_size(pos2(right, zoom.top() - PLATE_GAP - height), vec2(PLATE_SIDE, height));
-        return Self { fold, sessions, places, zoom };
+        return Self { fold, subjects, places, zoom };
     }
 
     pub(super) fn all(&self) -> [Rect; 4]
     {
-        return [self.fold, self.sessions, self.places, self.zoom];
+        return [self.fold, self.subjects, self.places, self.zoom];
     }
 
     /// Where something may stand beside the buttons in the upper left corner.
-    pub(super) fn beside_upper_left(canvas: Rect) -> egui::Pos2
+    pub(super) fn beside_upper_left(&self) -> egui::Pos2
     {
-        return pos2(canvas.left() + OVERLAY_MARGIN + 2.0 * (PLATE_SIDE + PLATE_GAP), canvas.top() + OVERLAY_MARGIN);
+        return pos2(self.subjects.right() + PLATE_GAP, self.subjects.top());
     }
 }
 
-/// Opens what each time of playing brought, and closes it.
-pub(super) fn sessions_button(ui: &mut egui::Ui, panel: &mut MapPanelState, plates: &ControlPlates)
+/// Opens what each time of playing brought or how much is done in each district, and
+/// closes it.
+pub(super) fn subject_buttons(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, plates: &ControlPlates)
 {
     let is_open = panel.session.is_some();
     let hint = if is_open { "Close your sessions (S)" } else { "Your sessions: what each time you played brought, and where (S)" };
-    let mut is_clicked = false;
-    plate(ui, plates.sessions, |ui| is_clicked = icon_toggle(ui, Icon::Clock, hint, is_open).clicked());
-    if is_clicked
+    let [mut are_sessions, mut are_shares] = [false; 2];
+    plate(ui, plates.subjects, |ui| {
+        ui.horizontal(|ui| {
+            are_sessions = icon_toggle(ui, Icon::Clock, hint, is_open).clicked();
+            if !map.districts.is_empty()
+            {
+                let hint = if panel.shares_shown { "Show the markers again (D)" } else { "How much is done in each district (D)" };
+                are_shares = icon_toggle(ui, Icon::Districts, hint, panel.shares_shown).clicked();
+            }
+        });
+    });
+    if are_sessions
     {
         panel.turn_sessions();
+    }
+    if are_shares
+    {
+        panel.turn_shares();
     }
 }
 
@@ -173,6 +189,13 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
     overline(ui, "Over the map");
     if !map.districts.is_empty()
     {
+        let mut is_shown = panel.shares_shown;
+        switch_line(ui, &mut is_shown, "Done in each district")
+            .on_hover_text("Key: D. Counts what the list shows: leave one category there to see only that. A click on a district goes there");
+        if is_shown != panel.shares_shown
+        {
+            panel.turn_shares();
+        }
         switch_line(ui, &mut panel.boundaries_shown, "Boundaries of all districts")
             .on_hover_text("Key: B. To see only some of them, hold Ctrl and click each on the map");
     }

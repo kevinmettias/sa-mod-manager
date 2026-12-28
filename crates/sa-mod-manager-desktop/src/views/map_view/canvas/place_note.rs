@@ -43,13 +43,13 @@ struct Line
 
 /// It stands between the small map and the legend at the foot of the map, where those
 /// are.
-pub(super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, place: [f64; 2], [small_map, legend]: [Option<Rect>; 2])
+pub(super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, (place, share): ([f64; 2], Option<(Option<Color32>, String)>), [small_map, legend]: [Option<Rect>; 2])
 {
     let style = painter.ctx().style();
     let small = |text: String| return egui::text::LayoutJob::simple(text, FontId::proportional(theme::SMALL_SIZE), PLATE_TEXT, f32::INFINITY);
     let mut lines = vec![Line { mark: None, words: heading(&style, map.model.district_at(place), place) }];
-    let turf = if panel.turf_hidden { None } else { turf_note(map, place) };
-    lines.extend(turf.map(|(color, text)| return Line { mark: color.map(Mark::Swatch), words: small(text) }));
+    let turf = if panel.turf_hidden || share.is_some() { None } else { turf_note(map, place) };
+    lines.extend(share.into_iter().chain(turf).map(|(color, text)| return Line { mark: color.map(Mark::Swatch), words: small(text) }));
     lines.extend(map.model.closed_at(place).map(|area| {
         let effect = area.effect_in_words();
         let text = if effect.is_empty() { label_of(area) } else { format!("{}: {effect}", label_of(area)) };

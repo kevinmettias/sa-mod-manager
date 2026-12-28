@@ -20,6 +20,7 @@ mod category_list;
 mod category_spotlight;
 mod closed_areas;
 mod closed_line;
+mod district_shares;
 mod floating_windows;
 mod further_places;
 mod ground_overlays;
@@ -75,6 +76,8 @@ enum MapAction
     GoTo(usize),
     /// Select it where it is.
     Select(usize),
+    /// Go to the district of this name.
+    Visit(String),
     /// The same for one item of several at a place.
     SelectAlone(usize),
     /// Let this place stand for what can be begun there, and select this marker of
@@ -346,6 +349,7 @@ impl ManagerWindow
                 self.map_panel.notice = None;
             }
             MapAction::Outline(name) => self.map_panel.outline(name),
+            MapAction::Visit(name) => self.map_panel.outline_all(vec![name]),
             MapAction::OutlineToo(name) => self.map_panel.outline_too(map, &name),
             MapAction::SelectPin(id) =>
             {

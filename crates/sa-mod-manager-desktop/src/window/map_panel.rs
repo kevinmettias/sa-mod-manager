@@ -592,6 +592,10 @@ pub(crate) struct MapPanelState
     pub(crate) unseen_covered: bool,
     /// The boundaries of all districts are drawn, not only of those that were picked.
     pub(crate) boundaries_shown: bool,
+    /// The ground of each district is shaded by how much is done there.
+    pub(crate) shares_shown: bool,
+    /// How visible the markers are: less while the map is about something else.
+    pub(crate) marks_seen: f32,
     /// The categories the player goes for, as the checklist has them.
     pub(crate) goals: BTreeSet<String>,
     /// Bring every shown marker into view when the map is next drawn.
@@ -1008,6 +1012,31 @@ impl MapPanelState
         return !self.hidden_categories.contains(&marker.category) && self.lets_through(map, marker);
     }
 
+    /// What the list is about, in a few words.
+    pub(crate) fn subject(&self, map: &ShownMap) -> String
+    {
+        let shown: BTreeSet<&str> = map.model.markers.iter().map(|marker| return marker.category.as_str()).filter(|category| return !self.hidden_categories.contains(*category)).collect();
+        let is_narrowed = self.person.is_some() || self.character.is_some() || self.region.is_some() || !self.search.trim().is_empty();
+        return match shown.first().filter(|_| return shown.len() == 1 && !is_narrowed)
+        {
+            Some(category) => map.category_name(category).to_string(),
+            None if is_narrowed || !self.hidden_categories.is_empty() => "What the list shows".to_string(),
+            None => "Everything on the map".to_string(),
+        };
+    }
+
+    /// Shade the districts by how much is done there, or stop that.
+    pub(crate) fn turn_shares(&mut self)
+    {
+        let is_shown = !self.shares_shown;
+        if is_shown
+        {
+            // The map can be about one of the two at a time.
+            self.close_session();
+        }
+        self.shares_shown = is_shown;
+    }
+
     /// How many items of each category the filters let through, whether the
     /// category is shown or not.
     pub(crate) fn let_through<'m>(&self, map: &'m ShownMap) -> BTreeMap<&'m str, usize>
@@ -1032,16 +1061,28 @@ impl MapPanelState
         return counts;
     }
 
+    /// Whether a marker is one of those the list is about, done or not.
+    pub(crate) fn counts(&self, map: &ShownMap, marker: &MapMarker) -> bool
+    {
+        return !self.hidden_categories.contains(&marker.category) && self.is_asked_for(map, marker);
+    }
+
     /// Whether the filters let a marker be seen, whatever its category.
     fn lets_through(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
-        if marker.is_left_out
-            || (self.only_missing && !marker.is_open())
+        let is_hidden = (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
+            || self.pins.hiding(marker) == Some(Hiding::Invisible);
+        return !is_hidden && self.is_asked_for(map, marker);
+    }
+
+    /// Whether it fits what was chosen in the list, however far the player is with it.
+    fn is_asked_for(&self, map: &ShownMap, marker: &MapMarker) -> bool
+    {
+        if marker.is_left_out
             || (self.person.is_some() && self.person != marker.person)
             || self.character.as_ref().is_some_and(|character| return !marker.can_be_done_by(character))
             || self.region.as_ref().is_some_and(|region| return !marker.is_in_region(region))
-            || self.pins.hiding(marker) == Some(Hiding::Invisible)
         {
             return false;
         }

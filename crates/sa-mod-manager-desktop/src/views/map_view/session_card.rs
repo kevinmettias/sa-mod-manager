@@ -23,7 +23,7 @@ fn in_words(session: &SessionProgress, length: String) -> String
         Some(length).filter(|length| return !length.is_empty()),
         (done > 0).then(|| return format!("{done} done")),
         points_in_figures(session),
-        (further > 0).then(|| return format!("{further} further along")),
+        (further > 0).then(|| return format!("{further} further")),
     ];
     return words.into_iter().flatten().collect::<Vec<String>>().join(" \u{b7} ");
 }
@@ -148,7 +148,7 @@ mod tests
     {
         let sessions = sample_sessions();
         let words = |number: usize, length: &str| return sessions.get(number).map(|session| return in_words(session, length.to_string()));
-        assert_eq!(words(0, "25 min").as_deref(), Some("25 min \u{b7} 1 done \u{b7} 1 further along"));
+        assert_eq!(words(0, "25 min").as_deref(), Some("25 min \u{b7} 1 done \u{b7} 1 further"));
         assert_eq!(words(1, "").as_deref(), Some(""));
         assert_eq!(words(2, "").as_deref(), Some("2 done"));
     }
