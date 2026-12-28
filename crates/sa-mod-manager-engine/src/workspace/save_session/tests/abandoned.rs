@@ -134,3 +134,44 @@ fn the_next_launch_continues_from_the_progress_it_recovered()
     end_save_session(&root, Some(&second.session_id), LiveSaves::Restore).fixture("end second");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_play_that_was_cut_off_is_ended_without_another_launch()
+{
+    let SessionFixture { root, live } = fixture();
+    make_set(&root, &live);
+    let first = begin(&root, &live).fixture("the launch");
+    fs::write(live.join("GTASAsf3.b"), b"progress").fixture("the game saved");
+    assert!(matches!(finish_cut_off_play(&root).fixture("look while it is played"), CutOffPlay::None));
+    abandon(&root, &first.session_id);
+
+    let lock = crate::planning::acquire_run_lock(&root).fixture("a launch holds the lock");
+    assert!(matches!(finish_cut_off_play(&root).fixture("look beside a launch"), CutOffPlay::StillBusy));
+    drop(lock);
+
+    let CutOffPlay::Ended { profile, report } = finish_cut_off_play(&root).fixture("end it") else
+    {
+        panic!("the play that was cut off was not found");
+    };
+    assert!(profile == "p" && report.finished, "{profile}: {:?}", report.notes);
+    assert_eq!(read_session(&root, &first.session_id).fixture("the session").state, "finalized");
+    let kept = report.recovered_revision.fixture("the progress was kept");
+    assert!(read_save_set_index(&root, "main").fixture("index").revisions.iter().any(|revision| return revision.id == kept));
+    assert!(matches!(finish_cut_off_play(&root).fixture("look again"), CutOffPlay::None));
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn a_session_begun_by_hand_is_left_to_whoever_began_it()
+{
+    let SessionFixture { root, live } = fixture();
+    make_set(&root, &live);
+    let begun = begin(&root, &live).fixture("begin");
+    abandon(&root, &begun.session_id);
+    let mut session = read_session(&root, &begun.session_id).fixture("read session");
+    session.game.pid = None;
+    write_session(&root, &session).fixture("write session");
+    assert!(matches!(finish_cut_off_play(&root).fixture("look"), CutOffPlay::None));
+    assert!(!read_session(&root, &begun.session_id).fixture("read session again").is_finalized());
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

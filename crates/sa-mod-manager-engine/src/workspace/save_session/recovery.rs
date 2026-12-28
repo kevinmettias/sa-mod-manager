@@ -161,39 +161,43 @@ pub fn recover_abandoned_sessions(
     let mut reports = Vec::new();
     for session in oldest_first(game_root)
     {
-        if !is_session_abandoned(&session)
+        if is_session_abandoned(&session)
         {
-            continue;
+            reports.push(recover_abandoned_session(game_root, session)?);
         }
-        let session_id = session.session_id.clone();
-        let was_waiting = session.waiting;
-        let report = recover_session(game_root, session)?;
-        if !report.finished
-        {
-            let message = format!(
-                "save session `{session_id}` of {}, which an earlier launch left unfinished, could not be recovered yet: {}",
-                game_root.display(),
-                report.notes.join("; ")
-            );
-            log_warn!("{message}");
-            if !was_waiting
-            {
-                crate::logging::record_shared_problem("not recovered", &message);
-            }
-            reports.push(report);
-            continue;
-        }
-        let message = format!(
-            "recovered save session `{session_id}` of {}, which an earlier launch left \
-             unfinished: {}",
-            game_root.display(),
-            recovery_summary(&report)
-        );
-        log_warn!("{message}");
-        crate::logging::record_shared_problem("recovered", &message);
-        reports.push(report);
     }
     return Ok(reports);
+}
+
+/// Recover one abandoned session, and keep in the logs what became of it.
+pub(super) fn recover_abandoned_session(game_root: &Path, session: SaveSession) -> Result<SaveSessionRecovery, AppError>
+{
+    let session_id = session.session_id.clone();
+    let was_waiting = session.waiting;
+    let report = recover_session(game_root, session)?;
+    if !report.finished
+    {
+        let message = format!(
+            "save session `{session_id}` of {}, which an earlier launch left unfinished, could not be recovered yet: {}",
+            game_root.display(),
+            report.notes.join("; ")
+        );
+        log_warn!("{message}");
+        if !was_waiting
+        {
+            crate::logging::record_shared_problem("not recovered", &message);
+        }
+        return Ok(report);
+    }
+    let message = format!(
+        "recovered save session `{session_id}` of {}, which an earlier launch left \
+         unfinished: {}",
+        game_root.display(),
+        recovery_summary(&report)
+    );
+    log_warn!("{message}");
+    crate::logging::record_shared_problem("recovered", &message);
+    return Ok(report);
 }
 
 /// One line on what a recovery did, for the logs.

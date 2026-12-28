@@ -61,6 +61,7 @@ mod save_watch;
 mod steam_handoff;
 mod open_game;
 mod game_watch;
+mod cut_off_play;
 mod play_sessions;
 mod display_labels;
 
@@ -266,6 +267,7 @@ pub(super) struct ManagerWindow
     pub(super) game_child: Option<std::process::Child>,
     /// Whether the game runs, whoever started it.
     pub(super) game_watch: GameWatch,
+    pub(super) cut_off_watch: self::cut_off_play::CutOffWatch,
     pub(super) active_run: Option<ActiveRun>,
     pub(super) recovery_focus_applied: bool,
     pub(super) last_pending_watch: Instant,

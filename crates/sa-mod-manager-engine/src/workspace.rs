@@ -399,7 +399,7 @@ pub use save_session::{
     list_sessions, preflight_save_session, SessionPreflight, recover_save_sessions,
     record_session_game_exit, record_session_game_pid, run_managed_save_session,
 };
-pub use save_session::{SaveSession, cut_off_session, recover_abandoned_sessions, read_session, SaveSessionRecovery, session_in_play};
+pub use save_session::{CutOffPlay, SaveSession, cut_off_session, finish_cut_off_play, recover_abandoned_sessions, read_session, SaveSessionRecovery, session_in_play};
 pub use save_sets::{
     FolderHolder, SetSave, NewSaveSetSource, SaveRootSource, branch_save_set, CaptureOptions,
     CaptureRequest, capture_save_set, create_save_set, diff_save_revisions, ensure_environment_vault,

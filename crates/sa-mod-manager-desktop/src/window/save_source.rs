@@ -235,11 +235,19 @@ fn origin_text(origin: &DefaultSaveOrigin, profile: &str) -> String
 {
     return match origin
     {
-        DefaultSaveOrigin::LiveSession { profile: played } if played == profile =>
+        DefaultSaveOrigin::LiveSession { profile: played, is_cut_off: true } if played == profile =>
+        {
+            "newest save of the last play, which was cut off".to_string()
+        }
+        DefaultSaveOrigin::LiveSession { profile: played, .. } if played == profile =>
         {
             "newest save of the running game session".to_string()
         }
-        DefaultSaveOrigin::LiveSession { profile: played } =>
+        DefaultSaveOrigin::LiveSession { profile: played, is_cut_off: true } =>
+        {
+            format!("newest save in the game's save folder, where the last play of profile `{played}` was cut off")
+        }
+        DefaultSaveOrigin::LiveSession { profile: played, .. } =>
         {
             format!("newest save in the game's save folder, where profile `{played}` is being played")
         }

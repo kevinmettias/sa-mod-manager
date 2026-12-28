@@ -581,6 +581,7 @@ Capability `game`. The name of the game, and how other sites and tools call it.
 |---|---|---|---|
 | `[game] name` | string | the adapter id | The name shown to the user. Not empty. |
 | `[game] acronyms` | list | empty | Short names in the names of mods, spelled as they should be shown, such as `SKY`. One of two words, such as `SKY II`, also says how `skyii` is written. |
+| `[game] run_in_window` | text | none | How the player keeps this game on the screen while another window is in front: the names of its settings, in whole sentences. Shown while the game is minimized. |
 | `[integrations] nexus` | string | – | The game's name in Nexus Mods addresses. At most 64 letters, digits, `-`, `_`. |
 | `[integrations] vortex` | string | – | The game's name in the Vortex mod manager. Same form. |
 | `[integrations] vortex_aliases` | list | empty | Other Vortex names for it. |

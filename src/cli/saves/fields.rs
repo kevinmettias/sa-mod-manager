@@ -294,6 +294,8 @@ pub(super) fn refuse_layout_save(command: &str, path: &Path, game: Option<&Path>
 /// the game runs that save is the game's, so it is not edited then.
 pub(super) fn save_to_play_on(game_root: &Path) -> Result<(PathBuf, Vec<u8>, Option<SetSave>), AppError>
 {
+    // A play that was cut off holds its saves as a running one does, until it is ended.
+    crate::workspace::finish_cut_off_play(game_root)?;
     let save = resolve_default_save(game_root)?.ok_or_else(|| {
         return usage_error("no save of the active profile was found; name the save file to edit");
     })?;

@@ -52,7 +52,7 @@ pub fn write_example_config(force: bool) -> Result<PathBuf, AppError>
             backup_mode: Some(SaveBackupMode::Snapshot.label().to_string()),
             backup_dir: None,
             retention: Some(DEFAULT_SAVE_RETENTION),
-            auto_recover: Some(false),
+            auto_recover: Some(true),
         },
         dependency_catalog: None,
         compatibility_rules: None,

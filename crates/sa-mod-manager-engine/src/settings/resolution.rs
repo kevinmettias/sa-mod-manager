@@ -146,7 +146,7 @@ pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) ->
         .unwrap_or(0)
         .min(UPDATE_CHECK_MAX_INTERVAL_MINUTES);
     let update_stop_on_error = file.update.stop_on_error.unwrap_or(false);
-    let save_auto_recover = file.save.auto_recover.unwrap_or(false);
+    let save_auto_recover = file.save.auto_recover.unwrap_or(true);
     let state_backup_mode = file
         .state_backup_mode
         .map(|mode| mode.trim().to_ascii_lowercase())

@@ -154,10 +154,7 @@ An unfinished session is surfaced at manager start, as a `doctor` warning
 (`saves.interrupted`), and in the Health tab's **Save sets and sessions**
 section, which also lists revisions and recent sessions and offers **Recover
 interrupted session** behind a confirmation. `saves session recover` is the CLI
-equivalent. Recovery is explicit by default; setting `save_auto_recover: true`
-in the user config makes the UI recover on startup (progress is still captured
-before the live set is restored). It is off by default because it assumes no
-other managed session or game is running.
+equivalent. A session begun by hand is only recovered when somebody asks for it.
 
 A session whose launch was killed before it could end it is different: every
 journal records the manager process that began the session (`owner_pid`, with
@@ -166,6 +163,10 @@ Stop, or the launch prompt closed while the run was cleaning up), nothing is
 left to end the session, so the next managed launch recovers it automatically
 before it begins, with the same steps, and records the
 recovery in the shared log (see [Steam launch prompt](steam-launch-prompt.md)).
+The window does the same when it opens on that game or sees the game end, so that
+the saves can be edited again without a launch: once no program of the game runs
+and no launch holds the run lock. `save_auto_recover: false` in the user config
+leaves it to the next launch.
 A session whose game or owner is still running is never recovered this way;
 the launch is refused with the process that holds it. Journals written before
 owners were recorded are judged by the process id in their session id.

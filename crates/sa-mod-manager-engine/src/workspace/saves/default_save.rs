@@ -19,8 +19,9 @@ use super::{SaveFile, SavePolicyOverrides, resolve_save_policy, scan_saves_for_r
 pub enum DefaultSaveOrigin
 {
     /// The live save folder while a managed session is running, and the
-    /// profile that session plays: the saves there are that profile's.
-    LiveSession { profile: String },
+    /// profile that session plays: the saves there are that profile's. A session
+    /// that was cut off plays no more, but has not kept its saves yet either.
+    LiveSession { profile: String, is_cut_off: bool },
     /// The active revision of a bound save set, read from the object store.
     Vault(SetSave),
     /// The newest save in the live save root.
@@ -51,9 +52,11 @@ impl DefaultSave
             {
                 format!("{}, the newest in the profile's save set `{}`", stored.file_name(), stored.set)
             }
-            DefaultSaveOrigin::LiveSession { profile } =>
+            DefaultSaveOrigin::LiveSession { profile, is_cut_off } =>
             {
-                format!("{}, the newest in the save folder, where profile `{profile}` is being played", self.path.display())
+                let how = if *is_cut_off { "the last play of profile" } else { "profile" };
+                let state = if *is_cut_off { "was cut off" } else { "is being played" };
+                format!("{}, the newest in the save folder, where {how} `{profile}` {state}", self.path.display())
             }
             DefaultSaveOrigin::LiveRoot => format!("{}, the newest in the save folder", self.path.display()),
         };
@@ -81,6 +84,11 @@ pub fn resolve_profile_default_save(
 fn played_session(game_root: &Path) -> Option<SaveSession>
 {
     return active_session(game_root).filter(|session| return session.state == "materialized");
+}
+
+fn origin_of(session: &SaveSession) -> DefaultSaveOrigin
+{
+    return DefaultSaveOrigin::LiveSession { profile: session.profile.clone(), is_cut_off: !session.is_in_play() };
 }
 
 /// Whether a file lies in the folder a running session plays in, by whichever
@@ -137,7 +145,7 @@ pub(super) fn resolve_default_save_with_policy(
                 path,
                 bytes,
                 written_unix,
-                origin: DefaultSaveOrigin::LiveSession { profile: session.profile.clone() },
+                origin: origin_of(session),
             }));
         }
     }
@@ -159,9 +167,7 @@ pub(super) fn resolve_default_save_with_policy(
             written_unix,
             // The folder is shared: while another profile is played, what lies
             // there is what that one is playing.
-            origin: session.map_or(DefaultSaveOrigin::LiveRoot, |session| {
-                return DefaultSaveOrigin::LiveSession { profile: session.profile };
-            }),
+            origin: session.as_ref().map_or(DefaultSaveOrigin::LiveRoot, origin_of),
         }));
     }
 
@@ -505,9 +511,10 @@ mod tests
         write_profile(&root, "q");
         let sessions = crate::reporting::state_directory(&root).join("sessions");
         fs::create_dir_all(&sessions).fixture("create sessions directory");
-        let session = serde_json::json!({
+        let mut session = serde_json::json!({
             "version": 1,
             "session_id": "active",
+            "owner_pid": std::process::id(),
             "state": "materialized",
             "save_set": "main",
             "revision": "r",
@@ -537,7 +544,7 @@ mod tests
         let save = resolve_default_save_with_policy(&root, "p", &policy)
             .fixture("resolve default save")
             .expect("live session default save");
-        assert_eq!(save.origin, DefaultSaveOrigin::LiveSession { profile: "p".to_string() });
+        assert_eq!(save.origin, DefaultSaveOrigin::LiveSession { profile: "p".to_string(), is_cut_off: false });
         assert_eq!(save.path, save_path);
         assert_eq!(save.bytes, b"live session bytes");
         assert!(is_in_running_session(&root, &save_path).fixture("ask about the played save"));
@@ -550,9 +557,17 @@ mod tests
             .expect("the shared live folder holds a save");
         assert_eq!(
             shared.origin,
-            DefaultSaveOrigin::LiveSession { profile: "p".to_string() },
+            DefaultSaveOrigin::LiveSession { profile: "p".to_string(), is_cut_off: false },
             "the save says which profile is being played"
         );
+
+        session["owner_pid"] = serde_json::json!(u32::MAX);
+        fs::write(sessions.join("active.json"), session.to_string()).fixture("write the session whose launch is gone");
+        let left = resolve_default_save_with_policy(&root, "p", &policy)
+            .fixture("resolve the save of a play that was cut off")
+            .expect("its save is still there");
+        assert_eq!(left.origin, DefaultSaveOrigin::LiveSession { profile: "p".to_string(), is_cut_off: true });
+        assert!(left.place().contains("the last play of profile `p` was cut off"), "{}", left.place());
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

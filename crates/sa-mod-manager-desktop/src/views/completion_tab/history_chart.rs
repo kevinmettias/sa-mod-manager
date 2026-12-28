@@ -214,15 +214,11 @@ fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, h
             {
                 continue;
             };
-            let mut figure = match (line, &newest.game_percent)
+            let figure = match (line, &newest.game_percent)
             {
                 (Line::Game, Some((_, text))) => format!("{text}%"),
                 _ => format!("{value:.2}%"),
             };
-            if !is_newest_shown
-            {
-                figure.push_str(" in the newest of these");
-            }
             let color = line.color(ui.visuals().dark_mode);
             legend_entry(ui, line.name(), &figure, |painter, center| {
                 let reach = LEGEND_MARK / 2.0;
@@ -238,6 +234,10 @@ fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, h
             });
         }
     });
+    if !is_newest_shown
+    {
+        ui.add(egui::Label::new(egui::RichText::new("The figures are those of the newest save in the chart, not of the one shown above.").weak()).wrap());
+    }
     if has_own_marks
     {
         ui.weak("The chart is without your own marks: no save holds them.");

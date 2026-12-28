@@ -207,6 +207,7 @@ impl eframe::App for ManagerWindow
         self.tick_pending_run_watcher();
         self.tick_save_watcher();
         self.follow_open_game();
+        self.end_cut_off_play(context);
         self.ask_before_closing(context);
         self.watch_content(context);
         context.request_repaint_after(Duration::from_millis(250));

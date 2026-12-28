@@ -156,7 +156,7 @@ fn update_check_settings_default_and_normalize()
     assert_eq!(s.update.interval_minutes, 0);
     assert!(!s.update.stop_on_error);
 
-    assert!(!s.save.auto_recover);
+    assert!(s.save.auto_recover);
     let file = SettingsFile {
         update: UpdateDefaultsFile {
             scope: Some("PROFILE".to_string()),
@@ -165,7 +165,7 @@ fn update_check_settings_default_and_normalize()
             stop_on_error: Some(true),
         },
         save: SaveDefaultsFile {
-            auto_recover: Some(true),
+            auto_recover: Some(false),
             ..Default::default()
         },
         state_backup_mode: Some("destructive-only".to_string()),
@@ -179,7 +179,7 @@ fn update_check_settings_default_and_normalize()
     assert!(s.update.on_start);
     assert_eq!(s.update.interval_minutes, SAMPLE_INTERVAL_MINUTES);
     assert!(s.update.stop_on_error);
-    assert!(s.save.auto_recover);
+    assert!(!s.save.auto_recover);
     assert_eq!(
         s.vfs_provider_sha256.as_deref(),
         Some("sha256:abc123")
