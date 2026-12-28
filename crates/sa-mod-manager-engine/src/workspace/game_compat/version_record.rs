@@ -65,13 +65,31 @@ pub fn refresh_game_version(
     {
         info.changed_unix = Some(unix_now());
     }
-    info.detected_unix = unix_now();
-    write_game_version_info(game_root, &info)?;
+    match &previous
+    {
+        Some(old) if is_same_record(old, &info) => info.detected_unix = old.detected_unix,
+        _ =>
+        {
+            info.detected_unix = unix_now();
+            write_game_version_info(game_root, &info)?;
+        }
+    }
     return Ok(GameVersionRefresh {
         info,
         changed,
         previous_display: previous.map(|old| old.display),
     });
+}
+
+/// Whether `current` says nothing `old` does not, apart from when it was found.
+fn is_same_record(old: &GameVersionInfo, current: &GameVersionInfo) -> bool
+{
+    let mut current = current.clone();
+    current.detected_unix = old.detected_unix;
+    return matches!(
+        (serde_json::to_value(old), serde_json::to_value(&current)),
+        (Ok(old), Ok(current)) if old == current
+    );
 }
 
 pub(super) fn write_game_version_info(game_root: &Path, info: &GameVersionInfo) -> Result<(), AppError>

@@ -3,6 +3,7 @@
 use super::super::content_identity::sha256_bytes;
 use std::sync::atomic::{AtomicU64, Ordering};
 use super::{log_warn, Path, StateWriteKind, AppError, StateBackupTarget, StateBackupEntry, RESTORING, plan_files, latest_complete_manifest, object_store, entry_from_manifest, snapshot_directory, fs, scope_key, StateBackupManifest, MANIFEST_VERSION, game_root_string, unix_now, StateBackupFile, write_manifest, prune_state_backups, PlannedFile, SystemTime, UNIX_EPOCH};
+use super::super::ContentStore;
 
 // scope: allow: the counter only makes generated names unique within this process and carries no other state
 pub(super) static SNAPSHOT_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -98,18 +99,16 @@ pub(super) fn create_state_backup_inner(
 ) -> Result<StateBackupEntry, AppError>
 {
     let plan = plan_files(target)?;
-    let digest = aggregate_digest(&plan);
+    let planned: Vec<StateBackupFile> = plan.iter().map(PlannedFile::as_backup_file).collect();
+    let digest = aggregate_digest(&planned);
+    let store = object_store(target);
     if let Some(latest) = latest_complete_manifest(target)?
         && latest.digest == digest
+        && plan.iter().all(|file| return store.holds_intact(&file.sha256))
     {
-        // The latest snapshot already holds this state, but it is only as
-        // good as its objects: check and repair them from the live files, as
-        // a new snapshot would, before a write (or a restore) relies on it.
-        let store = object_store(target);
-        for file in &plan
-        {
-            store.ensure(&file.source, &file.sha256)?;
-        }
+        // The latest snapshot already holds this state and its objects are
+        // whole. A damaged object falls through to a new snapshot, which
+        // copies the live file again and so repairs the object as well.
         return Ok(entry_from_manifest(&latest));
     }
     let id = snapshot_id();
@@ -125,24 +124,14 @@ pub(super) fn create_state_backup_inner(
         created_unix: unix_now(),
         trigger: trigger.to_string(),
         in_progress: true,
-        files: plan
-            .iter()
-            .map(|file| StateBackupFile {
-                scope: file.scope.clone(),
-                path: file.path.clone(),
-                sha256: file.sha256.clone(),
-                size: file.size,
-            })
-            .collect(),
-        digest: digest.clone(),
+        files: planned,
+        digest,
     };
     write_manifest(&directory, &manifest)?;
-    let store = object_store(target);
-    for file in &plan
-    {
-        store.ensure(&file.source, &file.sha256)?;
-    }
+    let captured = capture_files(&store, &plan)?;
     let mut complete = manifest;
+    complete.digest = aggregate_digest(&captured);
+    complete.files = captured;
     complete.in_progress = false;
     write_manifest(&directory, &complete)?;
     if let Some(keep) = pruning.keep_newest()
@@ -155,7 +144,37 @@ pub(super) fn create_state_backup_inner(
     return Ok(entry_from_manifest(&complete));
 }
 
-pub(super) fn aggregate_digest(files: &[PlannedFile]) -> String
+/// Copy each planned file into the store and say what was copied.
+///
+/// The state folder is live: another copy of the manager (the window, a
+/// command, a launch from Steam) may rewrite a file between the walk that
+/// planned the snapshot and the copy here, or remove it. Each entry records
+/// the file as it was copied, so the snapshot is true to its objects instead
+/// of failing the write it guards; a file gone by then is not in it.
+pub(super) fn capture_files(
+    store: &ContentStore,
+    plan: &[PlannedFile],
+) -> Result<Vec<StateBackupFile>, AppError>
+{
+    let mut captured = Vec::with_capacity(plan.len());
+    for file in plan
+    {
+        match store.capture(&file.source)
+        {
+            Ok(object) => captured.push(StateBackupFile {
+                scope: file.scope.clone(),
+                path: file.path.clone(),
+                sha256: object.sha256,
+                size: object.size,
+            }),
+            Err(_) if !file.source.exists() => continue,
+            Err(err) => return Err(err),
+        }
+    }
+    return Ok(captured);
+}
+
+pub(super) fn aggregate_digest(files: &[StateBackupFile]) -> String
 {
     let mut lines: Vec<String> = files
         .iter()

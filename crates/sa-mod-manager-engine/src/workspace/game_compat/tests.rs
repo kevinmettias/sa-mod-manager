@@ -159,6 +159,32 @@ fn a_field_added_to_the_record_is_not_a_game_update()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+#[test]
+fn a_check_that_finds_the_same_game_leaves_the_record_as_it_is()
+{
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-game-compat-same-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).fixture("create root");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write exe");
+    let path = state_directory(&root).join("game").join("version.json");
+    let first = refresh_game_version(&root).fixture("first");
+    // Backdate the record, as a check on an earlier day would have left it.
+    let mut value: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).fixture("record")).fixture("json");
+    value.as_object_mut().fixture("object").insert("detected_unix".to_string(), serde_json::json!(1));
+    let backdated = serde_json::to_string_pretty(&value).fixture("json");
+    fs::write(&path, &backdated).fixture("write backdated");
+    let second = refresh_game_version(&root).fixture("second");
+    assert!(!second.changed);
+    assert_eq!(second.info.generation, first.info.generation);
+    assert_eq!(second.info.detected_unix, 1);
+    assert_eq!(fs::read_to_string(&path).fixture("record again"), backdated);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
 /// Imported mods and the compatibility fragment each config carries.
 const SAMPLE_COMPAT_PAYLOADS: [(&str, &str); 2] = [
     (

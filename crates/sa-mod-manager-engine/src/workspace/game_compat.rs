@@ -36,6 +36,9 @@ pub struct GameVersionInfo
     pub(crate) exe_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) exe_fingerprint: Option<String>,
+    /// When the record was last written: first found, or found to differ.
+    /// A check that finds the same game leaves the file as it is, because
+    /// the manager's own state backups copy it and every rewrite is a change.
     pub(crate) detected_unix: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) changed_unix: Option<u64>,

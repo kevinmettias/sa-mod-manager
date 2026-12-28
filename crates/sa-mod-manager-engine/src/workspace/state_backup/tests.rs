@@ -200,6 +200,37 @@ fn a_snapshot_of_unchanged_state_repairs_the_snapshot_it_reuses()
 }
 
 #[test]
+fn a_file_rewritten_or_removed_during_a_snapshot_is_recorded_as_copied()
+{
+    // Another copy of the manager rewrote the game's version record between
+    // the walk and the copy, and the snapshot refused the write it guarded:
+    // "content hash mismatch for ...\game\version.json".
+    test_backup_root();
+    let root = test_fixture("rewritten");
+    let target = StateBackupTarget::Game(&root);
+    let state = root.join(".sa-mod-manager");
+    let plan = plan_files(target).fixture("plan");
+    fs::write(state.join("profiles").join("p.json"), b"two").fixture("rewrite profile");
+    fs::remove_file(state.join("active-profile")).fixture("remove active profile");
+    let store = object_store(target);
+
+    let captured = super::capture::capture_files(&store, &plan).fixture("capture");
+
+    let profile = captured
+        .iter()
+        .find(|file| return file.path.ends_with("profiles/p.json"))
+        .expect("the rewritten profile is in the snapshot");
+    assert_eq!(profile.sha256, sha256_file(&state.join("profiles").join("p.json")).fixture("hash"));
+    assert_eq!(profile.size, 3);
+    assert!(store.holds_intact(&profile.sha256));
+    assert!(
+        !captured.iter().any(|file| return file.path.ends_with("active-profile")),
+        "a file gone before its copy is not in the snapshot"
+    );
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn a_write_is_not_refused_when_old_snapshots_cannot_be_pruned()
 {
     // The snapshot a write needs is taken before old ones are pruned. A

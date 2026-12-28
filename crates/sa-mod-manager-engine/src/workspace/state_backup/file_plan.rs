@@ -1,6 +1,6 @@
 //! The files a snapshot of a target would hold, with their sizes and hashes.
 
-use super::{PathBuf, StateBackupTarget, AppError, state_directory, global_paths, sha256_file, fs, Path, is_blocked_file, is_blocked_directory};
+use super::{PathBuf, StateBackupTarget, AppError, state_directory, global_paths, sha256_file, fs, Path, is_blocked_file, is_blocked_directory, StateBackupFile};
 
 pub(super) struct PlannedFile
 {
@@ -9,6 +9,20 @@ pub(super) struct PlannedFile
     pub(super) source: PathBuf,
     pub(super) sha256: String,
     pub(super) size: u64,
+}
+
+impl PlannedFile
+{
+    /// The manifest entry for this file as the walk found it.
+    pub(super) fn as_backup_file(&self) -> StateBackupFile
+    {
+        return StateBackupFile {
+            scope: self.scope.clone(),
+            path: self.path.clone(),
+            sha256: self.sha256.clone(),
+            size: self.size,
+        };
+    }
 }
 
 pub(super) fn plan_files(target: StateBackupTarget<'_>) -> Result<Vec<PlannedFile>, AppError>
