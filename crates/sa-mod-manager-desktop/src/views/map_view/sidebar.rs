@@ -4,16 +4,15 @@
 use eframe::egui::{self, vec2};
 use std::path::Path;
 use super::MapAction;
-use super::canvas::player_text;
-use super::category_list::{ListedCategories, category_list};
+use super::category_list::{ListedCategories, category_list, category_tools, tools_width};
 use super::hidden_list::{hidden_list, hidden_markers};
 use super::keys::search_id;
 use super::marker_list::marker_list;
 use super::own_map::{about_this_map, own_map_hint};
 use super::own_pins::pin_list;
 use super::stop_list::stop_list;
-use super::super::chips::{NamePicker, choice, toggle};
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::chips::{Chip, NamePicker, choice, toggle};
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, ShownMap};
 use crate::capabilities::world_map::regions::Tally;
@@ -32,6 +31,9 @@ const CONTROLS_SHARE: f32 = 0.5;
 
 /// The boxes that pick a person and a region.
 const PICKER_WIDTH: f32 = 128.0;
+
+/// How three of them share a line of the sidebar: region, person and character.
+const THREE_BOXES: [f32; 3] = [0.335, 0.36, 0.305];
 
 /// The room that both of them need beside the filters.
 const ONE_LINE: f32 = 476.0;
@@ -89,7 +91,7 @@ pub(super) fn map_sidebar(
         return marker_list(ui, panel, map).or(action);
     }
     action = filter_chips(ui, panel, map).or(action);
-    action = people_line(ui, map).or(action);
+    unplaced_people(ui, map);
     ui.add_space(2.0);
     ui.separator();
     if panel.route.is_none() && panel.listing == MapListing::Stops
@@ -97,9 +99,9 @@ pub(super) fn map_sidebar(
         panel.listing = MapListing::Categories;
     }
     let categories = ListedCategories::of(panel, map);
-    listing_choice(ui, panel, map, categories.fitting.len());
     // What is searched for, and what is placed by hand, is in the markers.
     let is_picking = panel.calibrating || !panel.search.trim().is_empty();
+    listing_choice(ui, panel, map, &categories, is_picking);
     let clicked = match panel.listing
     {
         _ if is_picking => marker_list(ui, panel, map),
@@ -173,15 +175,22 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
     if !is_one_line
     {
         ui.horizontal(|ui| {
-            let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-            region_choice(ui, panel, map, width);
-            person_choice(ui, panel, map, width);
+            let are_three = !map.model.characters().is_empty();
+            if are_three
+            {
+                let spacing = ui.spacing_mut();
+                spacing.item_spacing.x = 4.0;
+                spacing.button_padding.x = 8.0;
+                spacing.icon_spacing = 2.0;
+            }
+            let gap = ui.spacing().item_spacing.x;
+            let room = ui.available_width();
+            // Of three each gets as much as its words need when nothing is picked.
+            let [region, person, character] = if are_three { THREE_BOXES.map(|share| return share * (room - gap * 2.0)) } else { [(room - gap) / 2.0; 3] };
+            region_choice(ui, panel, map, region);
+            person_choice(ui, panel, map, person);
+            character_choice(ui, panel, map, character);
         });
-        if !map.model.characters().is_empty()
-        {
-            let width = ui.available_width();
-            character_choice(ui, panel, map, width);
-        }
     }
     return action;
 }
@@ -253,35 +262,19 @@ fn character_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
         return map.model.tally(map.model.markers.iter().filter(|marker| return marker.can_be_done_by(name)));
     };
     let characters: Vec<(&str, Tally)> = characters.iter().map(|name| return (name.as_str(), done_by(name))).collect();
-    let picker = NamePicker { id: "map_character", width, any: "Any character", before: "" };
+    let picker = NamePicker { id: "map_character", width, any: "As anyone", before: "" };
     picker.show(ui, &mut panel.character, &characters).on_hover_text("Only what this character can do, with what anyone can do");
 }
 
-/// Going to each of the people one plays, by name. For a single one the button at the
-/// right edge of the map does it.
-fn people_line(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
+/// Who of the people one plays is not on the map. The button at its right edge goes to
+/// the others.
+fn unplaced_people(ui: &mut egui::Ui, map: &ShownMap)
 {
-    let mut action = None;
-    // Without a map there is nowhere to go to.
-    if map.model.players.len() > 1 && map.can_place_markers()
-    {
-        ui.horizontal_wrapped(|ui| {
-            for (index, player) in map.model.players.iter().enumerate()
-            {
-                let name = player.name.as_deref().unwrap_or(if player.is_start { "Where the game goes on" } else { "Where you saved" });
-                if labeled_button(ui, Icon::Locate, name, Weight::Plain).on_hover_text(player_text(player)).clicked()
-                {
-                    action = Some(MapAction::GoToPlayer(index));
-                }
-            }
-        });
-    }
     let unplaced = map.model.unplaced_players();
     if !unplaced.is_empty()
     {
         ui.label(theme::muted(ui, format!("The save has no place for {}", unplaced.join(" and "))));
     }
-    return action;
 }
 
 /// Plan a route through what is shown and missing.
@@ -327,30 +320,54 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
     return action;
 }
 
-fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, categories: usize)
+/// Which list stands below, and at the end of the line the buttons for all categories
+/// where those are listed.
+fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, categories: &ListedCategories<'_>, is_picking: bool)
 {
     let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker)).count();
     let pins = panel.pins.pins().len();
     let hidden = hidden_markers(panel, map).len();
     let stops = panel.route.as_ref().map(|route| return route.stops().len());
-    ui.horizontal_wrapped(|ui| {
+    let line = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         if stops.is_some()
         {
             choice(ui, &mut panel.listing, MapListing::Stops, "Stops", stops)
                 .on_hover_text("Where the planned route leads, one stop after the other.");
         }
-        choice(ui, &mut panel.listing, MapListing::Categories, "Categories", Some(categories));
+        let listed = Chip::new("Categories", panel.listing == MapListing::Categories).count(categories.counted(panel)).show(ui);
+        if listed.clicked()
+        {
+            panel.listing = MapListing::Categories;
+        }
         choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown));
-        choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins))
+        let mut last = choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins))
             .on_hover_text("Places you marked yourself. They are kept for this game, whatever the save.");
         // Things are hidden on their cards; until then there is nothing to list.
         if hidden > 0 || panel.listing == MapListing::Hidden
         {
-            choice(ui, &mut panel.listing, MapListing::Hidden, "Hidden", Some(hidden))
+            last = choice(ui, &mut panel.listing, MapListing::Hidden, "Hidden", Some(hidden))
                 .on_hover_text("What you hid from the map. It is kept for this game, whatever the save.");
         }
+        return last.rect;
     });
+    if is_picking || panel.listing != MapListing::Categories
+    {
+        return;
+    }
+    let edge = ui.max_rect().right();
+    let room = egui::Rect::from_center_size(
+        egui::pos2(edge - tools_width(panel, map) / 2.0, line.inner.center().y),
+        vec2(tools_width(panel, map), ICON_BUTTON_SIDE),
+    );
+    let to_the_right = egui::Layout::right_to_left(egui::Align::Center);
+    if room.left() >= line.inner.right() + 4.0
+    {
+        // Beside the line, which is as high: nothing below moves for it.
+        category_tools(&mut ui.new_child(egui::UiBuilder::new().max_rect(room).layout(to_the_right)), panel, map, categories);
+        return;
+    }
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), ICON_BUTTON_SIDE), to_the_right, |ui| category_tools(ui, panel, map, categories));
 }
 
 #[cfg(test)]

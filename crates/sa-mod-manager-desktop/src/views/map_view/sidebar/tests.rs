@@ -1,6 +1,7 @@
 use super::*;
 use eframe::egui::{Rect, pos2};
 use super::super::super::super::window::sample_map;
+use super::super::category_list::tests::counted_map;
 use crate::capabilities::world_map::model::PlayerPlace;
 
 /// The room the Map tab has in the smallest window, 640 by 480.
@@ -143,7 +144,7 @@ fn words_beside(map: &ShownMap) -> Vec<(String, Rect)>
 }
 
 #[test]
-fn a_route_is_planned_beside_the_filters_and_only_more_than_one_person_is_named()
+fn a_route_is_planned_beside_the_filters_and_nobody_takes_a_line_of_the_list()
 {
     let mut map = sample_map();
     let person = |name: Option<&str>| {
@@ -154,9 +155,48 @@ fn a_route_is_planned_beside_the_filters_and_only_more_than_one_person_is_named(
     let at = |words: &[(String, Rect)], wanted: &str| return words.iter().find(|(text, _)| return text == wanted).map(|(_, rect)| return rect.center().y);
     let (filter, route) = (at(&words, "Missing").expect("the filter"), at(&words, "Plan a route").expect("the route"));
     assert!((filter - route).abs() < 3.0, "on one line: {filter} and {route}");
-    assert_eq!(at(&words, "Where you saved"), None, "the button on the map goes there");
+    let list = at(&words, "Categories").expect("the list");
     map.model.players = vec![person(Some("Ann")), person(Some("Ben"))];
     let words = words_beside(&map);
-    let below = at(&words, "Ann").zip(at(&words, "Ben")).expect("both are named");
-    assert!(below.0 > filter + 20.0 && (below.0 - below.1).abs() < 3.0, "under the filters: {below:?}");
+    assert!(at(&words, "Ann").is_none() && at(&words, "Ben").is_none(), "the button on the map goes to them");
+    assert_eq!(at(&words, "Categories"), Some(list), "the list begins where it did");
+}
+
+/// The eye beside the lists hides every category and brings them back, and nothing in the
+/// sidebar moves for it.
+#[test]
+fn one_button_hides_every_category_and_shows_them_again()
+{
+    let map = counted_map();
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let mut drawn = |panel: &mut MapPanelState, events: Vec<egui::Event>| {
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(342.0, 800.0))), events, ..Default::default() };
+        let output = context.run(input, |context| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| map_sidebar(ui, panel, &map, Path::new("X:/no-such-game")));
+        });
+        return output.shapes.iter().filter_map(|shape| {
+            return if let egui::Shape::Text(text) = &shape.shape { Some((text.galley.text().to_string(), text.visual_bounding_rect())) } else { None };
+        }).collect::<Vec<_>>();
+    };
+    let line_of = |words: &[(String, Rect)], wanted: &str| return words.iter().find(|(text, _)| return text == wanted).map(|(_, rect)| return rect.center().y);
+    let _ = drawn(&mut panel, Vec::new());
+    let words = drawn(&mut panel, Vec::new());
+    let line = line_of(&words, "Categories").expect("the lists");
+    let next_up = line_of(&words, "Next up");
+    let eye = pos2(342.0 - ICON_BUTTON_SIDE / 2.0, line);
+    let all = ListedCategories::of(&panel, &map).fitting.len();
+    for is_hidden in [true, false]
+    {
+        for pressed in [true, false]
+        {
+            let press = egui::Event::PointerButton { pos: eye, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::default() };
+            let _ = drawn(&mut panel, vec![egui::Event::PointerMoved(eye), press]);
+        }
+        let words = drawn(&mut panel, Vec::new());
+        assert_eq!(panel.hidden_categories.len(), if is_hidden { all } else { 0 });
+        let told = if is_hidden { format!("0/{all}") } else { all.to_string() };
+        assert!(words.iter().any(|(text, _)| return *text == told), "{told} in {words:?}");
+        assert_eq!((line_of(&words, "Categories"), line_of(&words, "Next up")), (Some(line), next_up), "nothing moves");
+    }
 }

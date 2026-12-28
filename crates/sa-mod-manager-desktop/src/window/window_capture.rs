@@ -220,6 +220,7 @@ fn apply_view(
         }
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
+        "people" => ui.map_panel.people_wanted = value == "true",
         "names" => ui.map_panel.names_hidden = value != "true",
         "grouped" => ui.map_panel.ungrouped = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",

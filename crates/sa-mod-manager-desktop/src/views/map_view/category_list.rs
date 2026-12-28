@@ -10,7 +10,7 @@ use super::pointed::light_row;
 use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::completion_tab::goal_star;
-use super::super::icons::{Icon, icon_toggle};
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_toggle};
 use super::super::progress_marks::{paint_bar, share_of};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
@@ -22,8 +22,8 @@ use std::collections::BTreeSet;
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
 
-/// The line over the rows: how many are shown, and the buttons for all of them.
-const HEAD_ROOM: f32 = 38.0;
+/// Between the buttons for all categories.
+const TOOLS_GAP: f32 = 2.0;
 
 /// The room of the eye at the right of a row.
 const EYE_ROOM: f32 = 26.0;
@@ -103,13 +103,21 @@ impl<'m> ListedCategories<'m>
         listed.goals = listed.fitting.iter().filter(|category| return is_ahead(category)).count();
         return listed;
     }
+
+    /// How many there are, and first how many of them are shown where some are not.
+    pub(super) fn counted(&self, panel: &MapPanelState) -> String
+    {
+        let shown = self.fitting.iter().filter(|category| return !panel.hidden_categories.contains(&category.report.id)).count();
+        let all = self.fitting.len();
+        return if shown == all { all.to_string() } else { format!("{shown}/{all}") };
+    }
 }
 
 /// Whether the list counts what can be done now. What is left is told by the figures
 /// of a category, so the filter "Missing" alone does not count that once more.
 fn counts_now(panel: &MapPanelState, map: &ShownMap) -> bool
 {
-    let looks_for_some = panel.person.is_some() || panel.character.is_some() || !panel.search.trim().is_empty();
+    let looks_for_some = panel.person.is_some() || !panel.search.trim().is_empty();
     return !panel.only_now && !looks_for_some && tells_when(map);
 }
 
@@ -140,31 +148,13 @@ pub(super) fn category_list(
 ) -> Option<MapAction>
 {
     // cast: allow a game has a few dozen categories
-    let next_up = NextUp::within(ui.available_height() - HEAD_ROOM, map.model.layout.layers.len() as f32 * (ROW_HEIGHT + 2.0));
+    let next_up = NextUp::within(ui.available_height(), map.model.layout.layers.len() as f32 * (ROW_HEIGHT + 2.0));
     let next = match next_up
     {
         NextUp::Above => next_above(ui, panel, map),
         NextUp::InOneLine => next_in_one_line(ui, panel, map),
         NextUp::Below | NextUp::Nowhere => None,
     };
-    let is_hidden = |panel: &MapPanelState, listed: &ListedCategory<'_>| return panel.hidden_categories.contains(&listed.report.id);
-    let hidden = listed.fitting.iter().filter(|category| return is_hidden(panel, category)).count();
-    ui.horizontal(|ui| {
-        let shown = listed.fitting.len().saturating_sub(hidden);
-        ui.label(theme::muted(ui, format!("{shown} of {} shown", listed.fitting.len())));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add_enabled(shown > 0, egui::Button::new("None")).on_hover_text("Hide every category").clicked()
-            {
-                let all = listed.fitting.iter().chain(&listed.idle);
-                panel.hidden_categories.extend(all.map(|category| return category.report.id.clone()));
-            }
-            if ui.add_enabled(!panel.hidden_categories.is_empty(), egui::Button::new("All")).on_hover_text("Show every category").clicked()
-            {
-                panel.hidden_categories.clear();
-            }
-            goals_alone(ui, panel, map);
-        });
-    });
     end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_categories").auto_shrink([false, false]).min_scrolled_height(0.0);
     let drawn = rows.show(ui, |ui| {
@@ -195,11 +185,45 @@ pub(super) fn category_list(
     return drawn.inner.or(next);
 }
 
+/// The buttons for all the categories, from the right: the eye that hides or shows every
+/// one, and the star for the goals.
+pub(super) fn category_tools(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &ListedCategories<'_>)
+{
+    ui.spacing_mut().item_spacing.x = TOOLS_GAP;
+    let is_any_hidden = !panel.hidden_categories.is_empty();
+    let (icon, hint) = if is_any_hidden { (Icon::EyeOff, "Show every category") } else { (Icon::Eye, "Hide every category") };
+    if icon_toggle(ui, icon, hint, is_any_hidden).clicked()
+    {
+        if is_any_hidden
+        {
+            panel.hidden_categories.clear();
+        }
+        else
+        {
+            let all = listed.fitting.iter().chain(&listed.idle);
+            panel.hidden_categories.extend(all.map(|category| return category.report.id.clone()));
+        }
+    }
+    goals_alone(ui, panel, map);
+}
+
+/// The width of these buttons.
+pub(super) fn tools_width(panel: &MapPanelState, map: &ShownMap) -> f32
+{
+    return if goals_of(panel, map).is_empty() { ICON_BUTTON_SIDE } else { ICON_BUTTON_SIDE * 2.0 + TOOLS_GAP };
+}
+
+/// The categories of this map that the player gave a star.
+fn goals_of(panel: &MapPanelState, map: &ShownMap) -> Vec<String>
+{
+    let layers = map.model.layout.layers.iter().filter(|layer| return panel.goals.contains(&layer.category));
+    return layers.map(|layer| return layer.category.clone()).collect();
+}
+
 /// The switch that leaves only the goals on the map, where the player has some.
 fn goals_alone(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 {
-    let layers = map.model.layout.layers.iter().filter(|layer| return panel.goals.contains(&layer.category));
-    let goals: Vec<String> = layers.map(|layer| return layer.category.clone()).collect();
+    let goals = goals_of(panel, map);
     if goals.is_empty()
     {
         return;
@@ -520,6 +544,9 @@ pub(super) mod tests
         assert_eq!(told(&panel, &map), now_of(&map, |_| return true));
         panel.only_missing = true;
         assert_eq!(told(&panel, &map), now_of(&map, MapMarker::is_open), "without those the save does not record; the figures tell what is left");
+        (panel.only_missing, panel.character) = (false, Some("Ann".to_string()));
+        assert_eq!(told(&panel, &map), now_of(&map, |marker| return marker.can_be_done_by("Ann")), "what she can do now, not how much there is for her");
+        (panel.only_missing, panel.character) = (true, None);
         panel.search = "a".to_string();
         assert!(told(&panel, &map).iter().flatten().all(|(_, word)| return *word == "left"), "the search counts what it finds");
     }

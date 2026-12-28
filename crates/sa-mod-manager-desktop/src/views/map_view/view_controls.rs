@@ -4,6 +4,7 @@
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
+use super::canvas::player_text;
 use super::mark_legend::mark_legend;
 use super::closed_areas::{can_hold_up_a_route, closed_legend, turn_through_closed};
 use super::ground_overlays::UNSEEN;
@@ -11,6 +12,7 @@ use super::keys::KEYS_HINT;
 use super::super::compact_text::as_sentence;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::cards::overline;
+use super::super::chips::noted_row;
 use super::super::state_marks::legend_entry;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap, turf_color};
@@ -24,6 +26,7 @@ const PLATE_PADDING: f32 = 4.0;
 pub(super) const ZOOM_STEP: f32 = 1.6;
 
 const OPTIONS_WIDTH: f32 = 250.0;
+const PEOPLE_WIDTH: f32 = 210.0;
 
 /// The usual sizes of large pictures, by their longer side.
 const PICTURE_SIZES: [(&str, usize); 3] = [("4K", 4096), ("8K", 8192), ("16K", 16_384)];
@@ -142,7 +145,6 @@ pub(super) fn corner_buttons(
 ) -> Option<MapAction>
 {
     let mut action = None;
-    let has_player = !map.model.players.is_empty();
     plate(ui, plates.zoom, |ui| {
         for (icon, hint, factor) in [(Icon::Plus, "Zoom in (+)", ZOOM_STEP), (Icon::Minus, "Zoom out (-)", 1.0 / ZOOM_STEP)]
         {
@@ -162,9 +164,9 @@ pub(super) fn corner_buttons(
                 panel.go_along(map, !is_followed);
             }
         }
-        else if has_player && icon_button(ui, Icon::Locate, &format!("Go to {}", map.from_where())).clicked()
+        else
         {
-            action = Some(MapAction::GoToPlayer(0));
+            action = go_to_player(ui, panel, map);
         }
         if icon_button(ui, Icon::WholeMap, &format!("Show the whole map (0)\n\n{KEYS_HINT}")).clicked()
         {
@@ -173,6 +175,57 @@ pub(super) fn corner_buttons(
         action = draw_options(ui, panel, map).or(action.take());
     });
     return action;
+}
+
+/// Goes to where the player is. In a game with several people to play it asks to whom, and
+/// tells where each of them is.
+fn go_to_player(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let players = &map.model.players;
+    if players.len() < 2
+    {
+        let is_asked = !players.is_empty() && icon_button(ui, Icon::Locate, &format!("Go to {}", map.from_where())).clicked();
+        return is_asked.then_some(MapAction::GoToPlayer(0));
+    }
+    let id = ui.id().with("map_go_to_player");
+    if std::mem::take(&mut panel.people_wanted)
+    {
+        ui.memory_mut(|memory| memory.open_popup(id));
+    }
+    let is_open = ui.memory(|memory| return memory.is_popup_open(id));
+    let button = icon_toggle(ui, Icon::Locate, "Go to one of the people you play", is_open);
+    if button.clicked()
+    {
+        ui.memory_mut(|memory| memory.toggle_popup(id));
+    }
+    if !is_open
+    {
+        return None;
+    }
+    let corner = pos2(button.rect.left() - PLATE_PADDING - 8.0, button.rect.top() - PLATE_PADDING);
+    let area = egui::Area::new(id).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner);
+    let shown = area.show(ui.ctx(), |ui| {
+        return egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.set_width(PEOPLE_WIDTH);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let mut chosen = None;
+            for (index, player) in players.iter().enumerate()
+            {
+                let name = player.name.as_deref().unwrap_or(if player.is_start { "Where the game goes on" } else { "Where you saved" });
+                if noted_row(ui, name, player.area.as_deref().unwrap_or_default()).on_hover_text(player_text(player)).clicked()
+                {
+                    chosen = Some(MapAction::GoToPlayer(index));
+                }
+            }
+            return chosen;
+        }).inner;
+    });
+    let is_outside = shown.response.clicked_elsewhere() && !button.clicked();
+    if is_outside || shown.inner.is_some() || ui.input(|input| return input.key_pressed(egui::Key::Escape))
+    {
+        ui.memory_mut(|memory| memory.close_popup());
+    }
+    return shown.inner;
 }
 
 /// What can be laid over the map, each with its colours: only what this game and

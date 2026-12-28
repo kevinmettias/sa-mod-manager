@@ -578,6 +578,8 @@ pub(crate) struct MapPanelState
     pub(crate) icons_hidden: bool,
     /// Open what is drawn on the map with the next frame.
     pub(crate) options_wanted: bool,
+    /// Open the menu of those whom the player can go to with the next frame.
+    pub(crate) people_wanted: bool,
     pub(crate) calibrating: bool,
     /// The user's own pins and notes.
     pub(crate) pins: PinBoard,

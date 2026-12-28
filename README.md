@@ -207,7 +207,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   "Show on the map" at "Your sessions" on the checklist opens the same.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done. In GTA V a third one leaves only what one
-  of the characters can do.
+  of the characters can do, and the location button at the edge of the map asks to whom it goes and says where each
+  of them is. The eye over the categories hides all of them, to show single ones, and brings them back.
   Where several items share a place, rest the pointer on their mark: they open in a ring around it, each with
   its name, to point at and click one by one. A click on the mark itself shows all of them on one card.
   What can be begun at several places, such as a taxi fare or an ambulance run, has its mark at the nearest one

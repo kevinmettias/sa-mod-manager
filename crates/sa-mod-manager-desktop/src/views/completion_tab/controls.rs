@@ -173,7 +173,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         }
         if !offered.characters.is_empty()
         {
-            let picker = NamePicker { id: "completion_character", width: CHARACTER_WIDTH - 20.0, any: "Any character", before: "" };
+            let picker = NamePicker { id: "completion_character", width: CHARACTER_WIDTH - 20.0, any: "As anyone", before: "" };
             ui.allocate_ui(vec2(CHARACTER_WIDTH - 20.0, height), |ui| {
                 picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
             });

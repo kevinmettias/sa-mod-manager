@@ -168,7 +168,9 @@ impl NamePicker<'_>
     {
         let text = picked.as_ref().map_or_else(|| return self.any.to_string(), |name| return format!("{}{name}", self.before));
         let list = picker(self.id).selected_text(text).width(self.width).truncate().height(PICKER_LIST.y);
-        let shown = list.show_ui(ui, |ui| {
+        // A box shortens its text to the room it is in, and grows with it otherwise.
+        let room = vec2(self.width, ui.spacing().interact_size.y);
+        let shown = ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| return list.show_ui(ui, |ui| {
             ui.set_min_width(PICKER_LIST.x);
             ui.spacing_mut().item_spacing.y = 1.0;
             if picker_row(ui, self.any, None, picked.is_none()).clicked()
@@ -182,7 +184,7 @@ impl NamePicker<'_>
                     *picked = Some((*name).to_string());
                 }
             }
-        });
+        })).inner;
         return shown.response;
     }
 }
@@ -198,6 +200,12 @@ fn picker_row(ui: &mut egui::Ui, name: &str, tally: Option<&Tally>, is_picked: b
 pub(super) fn counted_row(ui: &mut egui::Ui, name: &str, count: Option<usize>, is_picked: bool) -> egui::Response
 {
     return figured_row(ui, name, count.map(|count| return (thousands(count), false)), is_picked);
+}
+
+/// One name with a word on it at the right.
+pub(super) fn noted_row(ui: &mut egui::Ui, name: &str, note: &str) -> egui::Response
+{
+    return figured_row(ui, name, Some((note.to_string(), false)), false);
 }
 
 /// One name with figures at the right, and whether they say that all is done.
@@ -289,6 +297,29 @@ mod tests
             };
             frame(vec![egui::Event::PointerMoved(at), button(true)]);
             assert_eq!(frame(vec![button(false)]).0, 2);
+        }
+    }
+
+    /// Boxes side by side share the room of a sidebar, which would grow with every frame if
+    /// one asked for more.
+    #[test]
+    fn a_box_with_names_shortens_the_picked_one_and_stays_as_wide_as_it_was_told()
+    {
+        for name in ["Ann", "Somebody with a name that is far too long for a box like this one"]
+        {
+            let mut widths = Vec::new();
+            let _ = egui::Context::default().run(egui::RawInput::default(), |context| {
+                egui::CentralPanel::default().show(context, |ui| {
+                    ui.horizontal(|ui| {
+                        for id in ["one", "two", "three"]
+                        {
+                            let picker = NamePicker { id, width: 110.0, any: "Everywhere", before: "From " };
+                            widths.push(picker.show(ui, &mut Some(name.to_string()), &[]).rect.width());
+                        }
+                    });
+                });
+            });
+            assert!(!widths.is_empty() && widths.iter().all(|width| return (width - 110.0).abs() < 1.0), "{name}: {widths:?}");
         }
     }
 

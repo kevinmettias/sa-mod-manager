@@ -82,7 +82,7 @@ fn turn_of(marker: &MapMarker) -> Turn
 
 /// Less than this is too little for the categories with the block over them, and with
 /// one line over them.
-const ROOM_FOR_LIST: f32 = 440.0;
+const ROOM_FOR_LIST: f32 = 560.0;
 const ROOM_FOR_SHORT_LIST: f32 = 220.0;
 
 /// The one row, where there is no room for more.
