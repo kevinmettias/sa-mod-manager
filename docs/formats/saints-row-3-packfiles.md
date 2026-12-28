@@ -6,7 +6,9 @@ read-only on the owner's Steam install of Saints Row: The Third Remastered on
 in these layouts.
 
 Companion pages: [saints-row-2-packfiles.md](saints-row-2-packfiles.md) (the
-version 4 archives and the older texture header) and
+version 4 archives and the older texture header),
+[saints-row-3-city.md](saints-row-3-city.md) (what the picture lies over, and where
+everything is) and
 [saints-row-3-save.md](saints-row-3-save.md) (the save file).
 
 ## Where the map is
@@ -58,10 +60,14 @@ it (2,645).*
 
 *Observed on all 2,645 entries of the 981 archives inside `interface.vpp_pc`.*
 
-- Packed entries are stored one after another in index order, with no padding. In
-  `misc_tables.vpp_pc` (flags `0x4801`) each one starts at the next multiple of 4,096 bytes
+- Packed entries are stored one after another in index order, with no padding when the
+  flags have the bit `0x2`. Without it, as in `misc.vpp_pc` and `misc_tables.vpp_pc` (flags
+  `0x4801`), each one starts at the next multiple of 4,096 bytes
   in the Remastered, and of 2,048 bytes in the original, which packs with zlib.
   The offset in the row does not say where they are.
+- An entry of such an archive can be stored as it is: its packed size is all ones, and it
+  takes its own size in the row. *Observed* on empty files, in 87 of the 363 containers of
+  the city and the expansions.
 - Each one is a 16-byte header, then one LZ4 block:
 
   | Offset | Meaning |
@@ -103,7 +109,6 @@ byte for byte to the one an independent decoder makes from the same file.
 
 ## Open questions
 
-1. The world-to-map transform; the map has no calibration yet.
-2. Whether the Remastered loads loose or patched copies of these files before the
+1. Whether the Remastered loads loose or patched copies of these files before the
    archive.
-3. The original game's archive on a real install.
+2. The original game's archive on a real install.

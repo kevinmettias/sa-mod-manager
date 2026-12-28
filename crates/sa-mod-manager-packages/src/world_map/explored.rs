@@ -2,6 +2,7 @@
 //! save has a grid of squares over the world, or a mark for each part of the city.
 
 use super::NamedArea;
+use super::record_items::IdsOf;
 use super::territories::OutlinesSchema;
 use crate::prelude::*;
 use crate::progress::{ProgressLayout, ProgressReport};
@@ -56,6 +57,7 @@ pub struct PartsSpec
     pub category: String,
     /// The codec whose areas are their outlines, by the ids of the items.
     pub codec: String,
+    pub ids: IdsOf,
 }
 
 impl ExploredSpec
@@ -67,6 +69,16 @@ impl ExploredSpec
         {
             Self::Squares(_) => None,
             Self::Parts(parts) => Some(&parts.codec),
+        };
+    }
+
+    /// What that codec names the outlines by.
+    pub(super) fn ids(&self) -> IdsOf
+    {
+        return match self
+        {
+            Self::Squares(_) => IdsOf::Items,
+            Self::Parts(parts) => parts.ids,
         };
     }
 
@@ -337,11 +349,12 @@ pub(super) fn parse_explored(schema: ExploredSchema, map: Option<Bounds>) -> Res
     let is_named = |text: &String| return !text.is_empty();
     if let Some(category) = schema.category.filter(is_named)
     {
+        let ids = schema.outlines.as_ref().map(|outlines| return outlines.ids).unwrap_or_default();
         let codec = schema.outlines.map(|outlines| return outlines.codec).filter(is_named);
         let has_squares = schema.array.is_some() || schema.bytes.is_some() || schema.grid.is_some();
         return match codec
         {
-            Some(codec) if !has_squares => Ok(ExploredSpec::Parts(PartsSpec { category, codec })),
+            Some(codec) if !has_squares => Ok(ExploredSpec::Parts(PartsSpec { category, codec, ids })),
             _ => Err(wrong("with a `category` needs `outlines` with a `codec`, and no squares")),
         };
     }

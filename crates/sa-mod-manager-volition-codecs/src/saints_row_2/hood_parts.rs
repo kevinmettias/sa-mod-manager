@@ -44,7 +44,7 @@ pub(super) fn hood_parts(city: &[u8], hoods: &BTreeSet<&str>) -> Vec<HoodPart>
 
 /// Whether a place is inside a border: a line from it along x then crosses the
 /// border an odd number of times.
-pub(super) fn is_inside(corners: &[[f64; 2]], [x, z]: [f64; 2]) -> bool
+pub(crate) fn is_inside(corners: &[[f64; 2]], [x, z]: [f64; 2]) -> bool
 {
     return crossings(corners, z).filter(|crossed| return x < *crossed).count() % 2 == 1;
 }

@@ -18,6 +18,7 @@ mod numbered_places;
 pub mod own_files;
 pub mod pins;
 mod places;
+mod record_items;
 pub mod regions;
 pub mod roads;
 pub mod route;

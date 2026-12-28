@@ -112,34 +112,81 @@ fn read_entry<R>(file_len: u64, name: &str, read: &mut R) -> Result<Option<Vec<u
 where
     R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
 {
-    let key = name.to_ascii_lowercase();
-    let found = match remastered::read_index(file_len, read)?
-    {
-        Some(entries) => entries.get(&key).copied(),
-        None => parse_vpp6_index(file_len, &mut *read)?
-            .get(&key)
-            .map(|&(offset, length)| Entry {
-                offset,
-                stored_length: length,
-                unpacked_length: None,
-            }),
-    };
-    let Some(entry) = found else
+    let Some(entry) = read_index(file_len, read)?.remove(&name.to_ascii_lowercase()) else
     {
         return Ok(None);
     };
+    return read_stored(entry, name, read).map(Some);
+}
+
+/// The entries of an archive in either layout, by their names in lower case.
+fn read_index<R>(file_len: u64, read: &mut R) -> Result<BTreeMap<String, Entry>, String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+{
+    if let Some(entries) = remastered::read_index(file_len, read)?
+    {
+        return Ok(entries);
+    }
+    let plain = |(offset, length)| return Entry { offset, stored_length: length, unpacked_length: None };
+    return Ok(parse_vpp6_index(file_len, &mut *read)?.into_iter().map(|(name, range)| return (name, plain(range))).collect());
+}
+
+fn read_stored<R>(entry: Entry, name: &str, read: &mut R) -> Result<Vec<u8>, String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+{
     let stored = read(entry.offset, entry.stored_length)?;
     return match entry.unpacked_length
     {
-        None => Ok(Some(stored)),
-        Some(length) => remastered::unpack(&stored, length)
-            .map(Some)
-            .map_err(|reason| format!("entry `{name}`: {reason}")),
+        None => Ok(stored),
+        Some(length) => remastered::unpack(&stored, length).map_err(|reason| format!("entry `{name}`: {reason}")),
     };
 }
 
+/// Hand over every file of a kind that the containers of an archive hold, a
+/// container after the other. False when there is no such archive.
+pub(super) fn each_nested_file<S: FileSource>(
+    source: &S,
+    archive: &str,
+    extension: &str,
+    mut take: impl FnMut(&[u8]) -> Result<(), String>,
+) -> Result<bool, String>
+{
+    let Some(file_len) = source.archive_len(archive)? else
+    {
+        return Ok(false);
+    };
+    let mut read = |offset, length| source.read_archive_range(archive, offset, length);
+    let is_kind = |name: &str, kind: &str| return name.rsplit_once('.').is_some_and(|(_, extension)| return extension == kind);
+    let containers = read_index(file_len, &mut read).map_err(|reason| format!("parse packfile {archive}: {reason}"))?;
+    for (container, place) in containers.into_iter().filter(|(name, _)| return is_kind(name, CONTAINER_EXTENSION))
+    {
+        let context = |reason| format!("parse packfile {archive}, `{container}`: {reason}");
+        if place.unpacked_length.is_some()
+        {
+            return Err(context("a packed container is not supported".to_string()));
+        }
+        // Only the index and the files that are wanted: the models beside them are large.
+        let mut inner = |offset: u64, length: u64| {
+            let is_within = offset.checked_add(length).is_some_and(|end| return end <= place.stored_length);
+            let start = place.offset.checked_add(offset).filter(|_| return is_within);
+            return read(start.ok_or_else(|| "truncated range".to_string())?, length);
+        };
+        for (name, entry) in read_index(place.stored_length, &mut inner).map_err(context)?
+        {
+            if is_kind(&name, extension)
+            {
+                let file = read_stored(entry, &name, &mut inner).map_err(context)?;
+                take(&file).map_err(|reason| return context(format!("`{name}`: {reason}")))?;
+            }
+        }
+    }
+    return Ok(true);
+}
+
 /// Read one entry of an archive that is an entry itself.
-fn read_nested_entry(archive: &[u8], name: &str) -> Result<Option<Vec<u8>>, String>
+pub(super) fn read_nested_entry(archive: &[u8], name: &str) -> Result<Option<Vec<u8>>, String>
 {
     let file_len = u64::try_from(archive.len()).unwrap_or(u64::MAX);
     return read_entry(file_len, name, &mut |offset, length| {

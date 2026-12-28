@@ -339,6 +339,23 @@ impl WorldMapModel
         });
     }
 
+    /// The least and the greatest place of the part of the world that the picture and
+    /// everything on the map lie in. None without a picture.
+    pub fn reach(&self) -> Option<[[f64; 2]; 2]>
+    {
+        let image = self.image.as_ref()?;
+        let [width, height] = [f64::from(image.width), f64::from(image.height)];
+        let transform = MapTransform::fit(&self.layout.transform, width, height).ok()?;
+        let corners = [[0.0, 0.0], [width, 0.0], [0.0, height], [width, height]];
+        let corners = corners.into_iter().filter_map(|corner| return transform.pixel_to_world(corner).ok());
+        let players = self.players.iter().map(|player| return player.world);
+        let places = corners.chain(self.markers.iter().filter_map(|marker| return marker.world)).chain(players);
+        return places.fold(None, |reach, [x, y]| {
+            let [least, greatest] = reach.unwrap_or([[x, y]; 2]);
+            return Some([[least[0].min(x), least[1].min(y)], [greatest[0].max(x), greatest[1].max(y)]]);
+        });
+    }
+
     /// The district that a place of the world is in.
     pub fn district_at(&self, world: [f64; 2]) -> Option<&str>
     {
@@ -722,17 +739,39 @@ fn load_picture(context: &MarkerContext<'_>) -> Result<LoadedPicture, AppError>
     return Ok(LoadedPicture { image: Some(image), identity });
 }
 
+/// The places that the layers of a checklist name codecs for, by the codec, or why
+/// there are none. One that several layers name is asked once.
+fn read_codec_places<'l>(context: &MarkerContext<'_>, layers: &[&'l LayerSpec]) -> BTreeMap<&'l str, Result<Vec<MarkerPosition>, String>>
+{
+    let codec_of = |layer: &&'l LayerSpec| -> Option<&'l str> {
+        return match &layer.positions
+        {
+            PositionSource::Codec(codec) => Some(codec),
+            PositionSource::Own(_) => None,
+        };
+    };
+    let codecs: Vec<&str> = layers.iter().filter_map(codec_of).collect::<BTreeSet<_>>().into_iter().collect();
+    let read = each_of(&codecs, |codec| {
+        return read_positions(context, &PositionSource::Codec((*codec).to_string())).map_err(|reason| return own_words(&reason));
+    });
+    return codecs.into_iter().zip(read).collect();
+}
+
 /// One marker for every checklist item that has a layer. A layer whose
 /// positions cannot be read keeps its markers and adds a note with the reason.
 fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<MapMarker>
 {
     let mut markers = Vec::new();
     let category_of = |layer: &LayerSpec| return context.progress.categories.iter().find(|category| return category.id == layer.category);
-    let read = each_of(&context.layout.layers, |layer| {
-        return category_of(layer).map(|_| return read_positions(context, &layer.positions));
-    });
-    for (layer, positions) in context.layout.layers.iter().zip(read)
+    let listed: Vec<&LayerSpec> = context.layout.layers.iter().filter(|layer| return category_of(layer).is_some()).collect();
+    let read = read_codec_places(context, &listed);
+    for layer in &context.layout.layers
     {
+        let positions = match &layer.positions
+        {
+            PositionSource::Own(places) => Some(Ok(places.clone())),
+            PositionSource::Codec(codec) => read.get(codec.as_str()).cloned(),
+        };
         // Games that share a package and a map do not share every category.
         let (Some(definition), Some(positions)) = (category_of(layer), positions) else
         {
@@ -750,13 +789,14 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         {
             Ok(positions) =>
             {
+                let positions = layer.ids.places(definition, positions);
                 if let Some(chosen_by) = &layer.chosen_by
                 {
                     numbered = NumberedPlaces::of_items(chosen_by, &ids, &positions, layer.is_shared);
                 }
                 place_items(&ids, &names, &positions, layer.is_shared)
             }
-            Err(reason) => ItemPlaces::unknown(own_words(&reason)),
+            Err(reason) => ItemPlaces::unknown(reason),
         };
         if let Some(reason) = places.gap
         {
@@ -847,8 +887,8 @@ pub struct Landmarks
     pub(super) doors: BTreeMap<String, Vec<MarkerPosition>>,
     /// Every area that is closed at some point, or always.
     pub closed: Vec<Arc<ClosedArea>>,
-    /// The outlines of the gang territories, by the ids of their items.
-    pub(super) turf: Vec<NamedArea>,
+    /// The outlines of the gang territories, by the category and the ids of their items.
+    pub(super) turf: BTreeMap<String, Vec<NamedArea>>,
     /// The outlines of the parts of the city that can be explored, in the same way.
     pub(super) quarters: Vec<NamedArea>,
     pub(super) roads: Option<RoadNetwork>,
@@ -911,6 +951,16 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
         codec if codec.is_some() && codec == turf_codec => turf.clone(),
         Some(codec) => outlines_by(codec, "parts of the city to explore"),
         None => Vec::new(),
+    };
+    let category = |id: &str| return context.progress.categories.iter().find(|category| return category.id == id);
+    let turf = context.layout.territories.iter().flat_map(|spec| {
+        return spec.categories.iter().map(|id| return (id.clone(), spec.ids.borders(category(id), turf.clone())));
+    });
+    let turf = turf.collect();
+    let quarters = match &context.layout.explored
+    {
+        Some(spec) => spec.ids().borders(spec.category().and_then(category), quarters),
+        None => quarters,
     };
     let useful_places = read_useful_places(context, &mut notes);
     let landmarks = Landmarks { districts, doors, closed, turf, quarters, roads: None, useful_places };

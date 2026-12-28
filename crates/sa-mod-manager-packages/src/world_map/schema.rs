@@ -5,6 +5,7 @@ use super::drawing::DrawingSource;
 use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
 use super::live::{LiveProgram, LiveSchema};
 use super::icons::{IconsSchema, IconsSpec, parse_icons};
+use super::record_items::IdsOf;
 use super::roads::Speeds;
 use super::territories::{TerritoriesSchema, TerritorySpec, parse_territories};
 use super::useful_places::{UsefulPlacesSchema, UsefulPlacesSpec, parse_useful_places};
@@ -64,6 +65,7 @@ pub struct LayerSpec
 {
     pub category: String,
     pub positions: PositionSource,
+    pub ids: IdsOf,
     /// A position also stands for every item whose id is its own, a dash and a
     /// number.
     pub is_shared: bool,
@@ -432,6 +434,8 @@ struct ChosenByFields
 struct PositionSchema
 {
     codec: Option<String>,
+    #[serde(default)]
+    ids: IdsOf,
 }
 
 pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
@@ -475,6 +479,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         layers.push(LayerSpec {
             category: schema.category.clone(),
             positions: PositionSource::Codec(codec.to_string()),
+            ids: schema.position.ids,
             is_shared: schema.shared,
             chosen_by: schema.chosen_by.as_ref().map(|chosen| return parse_chosen_by(&schema.category, chosen)).transpose()?,
         });

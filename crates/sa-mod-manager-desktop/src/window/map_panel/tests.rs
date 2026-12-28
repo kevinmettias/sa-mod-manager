@@ -167,11 +167,11 @@ fn gang_territory_and_unseen_squares_lie_where_the_world_has_them()
     let mut map = sample_map();
     let square = |from: f64, to: f64| return vec![vec![[from, from], [to, from], [to, to], [from, to]]];
     let turf = |item: &str, holder: Option<usize>, outlines: Vec<Vec<[f64; 2]>>| {
-        return Territory { item: item.to_string(), name: item.to_string(), holder, outlines };
+        return Territory { category: "turf".to_string(), item: item.to_string(), name: item.to_string(), holder, outlines };
     };
     let gang = |name: &str, color: [u8; 3], is_yours: bool| return Gang { name: name.to_string(), color, is_yours };
     map.model.territories = Some(Territories {
-        category: "turf".to_string(),
+        category: Some("turf".to_string()),
         gangs: vec![gang("Us", [0, 200, 0], true), gang("Them", [200, 0, 0], false)],
         held: vec![turf("ours", Some(0), square(-100.0, 0.0)), turf("theirs", Some(1), square(0.0, 100.0)), turf("cave", Some(1), Vec::new())],
         not_counted: None,
@@ -209,7 +209,10 @@ fn the_marker_of_a_territory_stands_on_its_ground()
     use crate::capabilities::world_map::{Territories, Territory};
     let mut map = sample_map();
     let square = vec![vec![[-100.0, -100.0], [0.0, -100.0], [0.0, 0.0], [-100.0, 0.0]]];
-    let turf = |marker: &MapMarker| return Territory { item: marker.item_id.clone(), name: marker.item_name.clone(), holder: None, outlines: square.clone() };
+    let turf = |marker: &MapMarker| {
+        let (item, name) = (marker.item_id.clone(), marker.item_name.clone());
+        return Territory { category: "turf".to_string(), item, name, holder: None, outlines: square.clone() };
+    };
     let (outside, inside) = ([60.0, 60.0], [-90.0, -10.0]);
     for (marker, world) in map.model.markers.iter_mut().zip([outside, inside])
     {
@@ -217,7 +220,11 @@ fn the_marker_of_a_territory_stands_on_its_ground()
         marker.world = Some(world);
     }
     let held = map.model.markers.iter().take(2).map(turf).collect();
-    map.model.territories = Some(Territories { category: "turf".to_string(), gangs: Vec::new(), held, not_counted: None });
+    // Ground that is won by something to do leaves the marker at the place to do it.
+    map.model.territories = Some(Territories { category: None, gangs: Vec::new(), held, not_counted: None });
+    map.lay_overlays();
+    assert_eq!(map.model.markers.first().and_then(|marker| return marker.world), Some(outside));
+    map.model.territories.as_mut().expect("set above").category = Some("turf".to_string());
     map.lay_overlays();
     let places: Vec<[f64; 2]> = map.model.markers.iter().take(2).filter_map(|marker| return marker.world).collect();
     let [moved, kept] = places.as_slice() else { panic!("{places:?}") };

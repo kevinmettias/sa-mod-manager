@@ -3,6 +3,7 @@
 //! puts them in groups, and names the values that are only numbers in the file.
 
 mod condition;
+mod figures;
 mod named_differences;
 mod schema;
 #[cfg(test)]
@@ -13,6 +14,7 @@ use crate::prelude::*;
 use std::sync::Arc;
 
 pub use self::condition::SheetCondition;
+pub use self::figures::figure;
 pub use self::named_differences::{NamedDifference, ToldValue, named_differences};
 pub(crate) use self::schema::parse_save_sheet;
 

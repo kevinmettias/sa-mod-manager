@@ -6,3 +6,24 @@ id = "saints-row-3-saves.vbm-pc"
 module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
+
+# Where everything the save counts is in the city, by the numbers of the save.
+[[codec]]
+id = "saints-row-3-saves.city-places"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "marker_positions"]
+
+# The hoods, by the names the game shows.
+[[codec]]
+id = "saints-row-3-saves.areas"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "areas"]
+
+# The borders of the hoods and of the blocks, by the numbers of the save.
+[[codec]]
+id = "saints-row-3-saves.outlines"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "areas"]

@@ -9,7 +9,7 @@ use super::super::page_parts::{picker, told};
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT};
-use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames};
+use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames, figure};
 use crate::theme::{self, colors};
 
 /// A group with more fields beside each other takes the whole width.
@@ -276,7 +276,8 @@ impl NamedPage<'_>
         let effective = self.edits.get(&row.address).unwrap_or(&row.value).to_string();
         if !row.editable
         {
-            let words = theme::muted(ui, called(field, &effective));
+            let is_number = field.names.is_none() && !field.is_switch;
+            let words = theme::muted(ui, if is_number { figure(&effective) } else { called(field, &effective) });
             save_editor_cell(ui, width + FIELD_GAP + ICON_BUTTON_SIDE, words).on_hover_text("This can only be looked at");
             return;
         }

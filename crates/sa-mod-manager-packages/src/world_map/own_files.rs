@@ -8,6 +8,7 @@ use std::path::Component;
 
 use crate::prelude::*;
 use super::{MapImage, MarkerPosition, NamedArea};
+use super::record_items::IdsOf;
 use super::schema::{AreaSource, ImageSource, LayerSpec, PositionSource, WorldMapLayout};
 
 /// The longest side of a picture that is loaded: 256 MiB of pixels when square.
@@ -116,7 +117,7 @@ impl OwnLayer
         {
             return Err(format!("layer `{category}` has a place that is no number"));
         }
-        return Ok(LayerSpec { category, positions: PositionSource::Own(positions), is_shared: self.shared, chosen_by: None });
+        return Ok(LayerSpec { category, positions: PositionSource::Own(positions), ids: IdsOf::Items, is_shared: self.shared, chosen_by: None });
     }
 }
 

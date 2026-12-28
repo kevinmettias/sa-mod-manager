@@ -128,6 +128,20 @@ fn open_ids(markers: &[MapMarker]) -> Vec<&str>
 }
 
 #[test]
+fn a_map_reaches_to_the_edge_of_its_picture_and_to_what_lies_beyond_it()
+{
+    let (_, progress, report) = read(&[0; 4]);
+    let mut model = model(report.clone(), markers(&progress, &report));
+    model.markers.iter_mut().for_each(|marker| marker.world = None);
+    assert_eq!(model.reach(), None, "without a picture nobody knows");
+    model.image = Some(crate::world_map::MapImage { width: 200, height: 100, rgba: Vec::new() });
+    let rounded = |reach: Option<[[f64; 2]; 2]>| return reach.expect("a picture").map(|place| return place.map(f64::round));
+    assert_eq!(rounded(model.reach()), [[-10.0, -10.0], [10.0, 10.0]]);
+    model.markers.first_mut().expect("a marker").world = Some([25.0, -3.0]);
+    assert_eq!(rounded(model.reach()), [[-10.0, -10.0], [25.0, 10.0]], "an island beyond the edge");
+}
+
+#[test]
 fn a_marker_moves_when_a_newer_save_has_another_place_for_its_item()
 {
     let (first, progress, report) = read(&[0; 4]);

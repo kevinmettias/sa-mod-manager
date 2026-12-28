@@ -111,11 +111,67 @@ fn keep_what_can_be_done(categories: &mut Vec<PrintedCategory>, story: &StorySta
     categories.retain(|category| return !category.report.missing_items.is_empty() || !category.report.unknown_items.is_empty());
 }
 
-/// When an item can be done and what the package advises, to stand behind its name.
-fn when(story: Option<&StoryStanding>, category: &str, item: &str) -> String
+/// When an item can be done and what the package advises.
+fn hint_of(story: Option<&StoryStanding>, category: &str, item: &str) -> Option<String>
 {
-    let hint = story.and_then(|story| return story.of(category, item)).and_then(ItemStanding::hint_and_advice);
-    return hint.map_or_else(String::new, |hint| return format!(" — {hint}"));
+    return story.and_then(|story| return story.of(category, item)).and_then(ItemStanding::hint_and_advice);
+}
+
+/// What there is to say of each open item of a category, behind its name.
+struct OpenItems<'r>
+{
+    /// Each line, as far as its item, with what is said of the item alone.
+    lines: Vec<(String, Option<String>)>,
+    /// What would stand behind every one of them, to be told once.
+    of_all: Option<String>,
+    category: &'r CategoryProgress,
+}
+
+impl<'r> OpenItems<'r>
+{
+    fn of(category: &'r CategoryProgress, story: Option<&StoryStanding>) -> Self
+    {
+        let missing = category.missing_items.iter().map(|item| return ("missing", item, hint_of(story, &category.id, &item.id)));
+        let unknown = category.unknown_items.iter().map(|item| {
+            let why = category.unknown_reason.clone().or_else(|| return hint_of(story, &category.id, &item.id));
+            return ("unknown", item, why);
+        });
+        let lines = missing.chain(unknown).map(|(state, item, hint)| return (format!("{state} {} ({})", item.id, item.name), hint));
+        let mut lines: Vec<(String, Option<String>)> = lines.collect();
+        let of_all = told_of_all(&lines);
+        if of_all.is_some()
+        {
+            lines.iter_mut().for_each(|(_, hint)| *hint = None);
+        }
+        return Self { lines, of_all, category };
+    }
+
+    fn print(&self)
+    {
+        if let Some(hint) = &self.of_all
+        {
+            println!("  all that are open: {hint}");
+        }
+        for (item, hint) in &self.lines
+        {
+            println!("  {item}{}", hint.as_ref().map_or_else(String::new, |hint| return format!(" — {hint}")));
+        }
+        for item in &self.category.left_out_items
+        {
+            println!("  left out {} ({}) — this save has no record of it", item.id, item.name);
+        }
+    }
+}
+
+/// The hint that every line has; nothing when there is one line only.
+fn told_of_all(lines: &[(String, Option<String>)]) -> Option<String>
+{
+    let [(_, first), others @ ..] = lines else
+    {
+        return None;
+    };
+    let is_shared = !others.is_empty() && others.iter().all(|(_, hint)| return hint == first);
+    return first.clone().filter(|_| return is_shared);
 }
 
 /// Every category, or with `only_needed` those the game's own 100% needs, with
@@ -208,22 +264,7 @@ fn print_for_people(
         {
             println!("  {}", list.in_words());
         }
-        for item in &category.missing_items
-        {
-            println!("  missing {} ({}){}", item.id, item.name, when(report.story.as_ref(), &category.id, &item.id));
-        }
-        for item in &category.unknown_items
-        {
-            match &category.unknown_reason
-            {
-                Some(reason) => println!("  unknown {} ({}) — {reason}", item.id, item.name),
-                None => println!("  unknown {} ({}){}", item.id, item.name, when(report.story.as_ref(), &category.id, &item.id)),
-            }
-        }
-        for item in &category.left_out_items
-        {
-            println!("  left out {} ({}) — this save has no record of it", item.id, item.name);
-        }
+        OpenItems::of(category, report.story.as_ref()).print();
     }
 }
 
@@ -232,4 +273,26 @@ fn needs_in_words(part: &NeededPart) -> Option<String>
 {
     let any_of = part.any_of?;
     return Some(format!(", the game needs any {} of the {any_of}: {} done", part.total, part.done));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn lines(hints: &[Option<&str>]) -> Vec<(String, Option<String>)>
+    {
+        return hints.iter().map(|hint| return ("missing a (A)".to_string(), hint.map(str::to_string))).collect();
+    }
+
+    #[test]
+    fn what_stands_behind_every_open_item_is_told_once()
+    {
+        assert_eq!(told_of_all(&lines(&[Some("Call them"), Some("Call them")])).as_deref(), Some("Call them"));
+        assert_eq!(told_of_all(&lines(&[Some("Call them"), Some("Go there")])), None, "each its own");
+        assert_eq!(told_of_all(&lines(&[Some("Call them"), None])), None, "one has nothing to say");
+        assert_eq!(told_of_all(&lines(&[Some("Call them")])), None, "one line needs no line above it");
+        assert_eq!(told_of_all(&lines(&[None, None])), None);
+        assert_eq!(told_of_all(&[]), None);
+    }
 }

@@ -152,19 +152,31 @@ pub(super) fn on_canvas(line: &[Pos2], placed: Rect) -> Vec<Pos2>
     return places;
 }
 
+/// How strongly a gang's colour lies over its ground. Not at all once every part of the
+/// city is the player's: the colour would tell nothing apart, and only cover the map.
+fn turf_tint(shape: &TurfShape, is_all_yours: bool) -> Option<f32>
+{
+    return match (shape.is_muted, shape.is_yours)
+    {
+        _ if is_all_yours => None,
+        (true, _) => Some(MUTED_TINT),
+        (false, true) => Some(OWN_TINT),
+        (false, false) => Some(RIVAL_TINT),
+    };
+}
+
 pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: Rect)
 {
     let screen = painter.clip_rect();
     let near = closeness(shapes, placed, screen);
     let in_view = |shape: &&TurfShape| return shape.parts.iter().any(|part| return on_screen(placed, part).intersects(screen));
     let held: Vec<(&TurfShape, Color32)> = shapes.iter().filter(in_view).filter_map(|shape| return Some((shape, shape.color?))).collect();
+    let is_all_yours = shapes.iter().all(|shape| return shape.is_yours);
     for (shape, color) in &held
     {
-        let tint = match (shape.is_muted, shape.is_yours)
+        let Some(tint) = turf_tint(shape, is_all_yours) else
         {
-            (true, _) => MUTED_TINT,
-            (false, true) => OWN_TINT,
-            (false, false) => RIVAL_TINT,
+            continue;
         };
         let tint = tint * egui::lerp(1.0..=LEFT_UP_CLOSE, near);
         let between = Stroke::new(BETWEEN_WIDTH, theme::mixed(*color, Color32::WHITE, 0.35).gamma_multiply(BETWEEN_STRENGTH));
@@ -340,12 +352,24 @@ mod tests
     }
 
     #[test]
+    fn a_city_that_is_all_the_players_keeps_the_colours_of_its_map()
+    {
+        let shape = |is_yours: bool, is_muted: bool| {
+            return TurfShape { item: "ground".to_string(), color: Some(Color32::GREEN), is_yours, is_muted, parts: Vec::new(), borders: Vec::new() };
+        };
+        assert_eq!(turf_tint(&shape(true, false), true), None);
+        assert_eq!(turf_tint(&shape(true, false), false), Some(OWN_TINT), "somebody else still has a part");
+        assert_eq!(turf_tint(&shape(false, false), false), Some(RIVAL_TINT));
+        assert_eq!(turf_tint(&shape(false, true), false), Some(MUTED_TINT));
+    }
+
+    #[test]
     fn a_gang_is_shown_in_a_quiet_shade_while_no_territory_can_change_hands()
     {
         let gang = |color: [u8; 3]| return Gang { name: "One".to_string(), color, is_yours: false };
         let territories = |reason: Option<&str>| {
             return Territories {
-                category: "territories".to_string(),
+                category: Some("territories".to_string()),
                 gangs: vec![gang([200, 0, 200]), gang([70, 200, 0])],
                 held: Vec::new(),
                 not_counted: reason.map(str::to_string),

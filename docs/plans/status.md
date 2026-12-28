@@ -5349,3 +5349,22 @@ edges on copies of real saves of San Andreas, GTA IV, GTA V and Saints Row 2.
 Known and left: taking back San Andreas territories leaves the gang strength of the
 zones as the mark set it, and taking back the stunt jumps of GTA IV and GTA V leaves
 them found. The checklist and the percentage are as before in both cases.
+
+### 2026-12-28 — the map of Saints Row: The Third has everything on it
+
+- The map of the Remastered shows all 471 places of 14 categories, in 5 districts with their
+  neighborhoods. It was a picture without a mark. `map`, `map --regions` and `map --route --by air` work for
+  it, and what a new save brought can be shown on the map. The places are read from the zone files of the
+  installed game and are not in the package ([saints-row-3-city.md](../formats/saints-row-3-city.md)).
+- Its 154 blocks have the color of the gang that holds them. A block belongs to the player when the
+  shop, activity, gang operation or crib in it is done.
+- A package can say `ids = "records"` where a codec knows things by the numbers of the save, and `won_by`
+  and `districts` where ground is won by what is done on it (`docs/package-authors.md`).
+- A city that is all the player's keeps the colors of its map; only the outline of the ground is drawn.
+- `map --route --from` refuses a place that is not on the map, and says how far the map goes.
+- `progress` says advice that all open items of a category share once, above them.
+- Figures of the save editor that can only be read have their thousands apart and two decimals at most.
+
+Not checked: the original game, whose archives are packed with zlib and are refused, and a save with a part of
+the city taken. In the three saves at hand all of the blocks are taken, or none. The save has no place of the
+player, so a route needs `--from`. The game's roads are not read, so there are only ways through the air.

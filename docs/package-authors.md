@@ -2344,7 +2344,8 @@ An unknown field is an error in this file.
 | `[transform] world_min`, `world_max` | `[x, y]` | – | The corners of the picture in the game world. Both or neither. |
 | `[transform] calibration` | list of `{ world = [x, y], pixel = [x, y] }` | – | At least two points that are known in both, instead of the corners. |
 | `[[layer]] category` | category id | **required** in the table | A category of `progress.toml`, once. |
-| `[[layer]] position` | `{ codec = "…" }` | **required** in the table | The codec that gives the places with [`marker_positions`](#codec-operations). |
+| `[[layer]] position` | `{ codec = "…" }` | **required** in the table | The codec that gives the places with [`marker_positions`](#codec-operations). Several layers can name the same codec, which is then asked once. |
+| `[[layer]] position` with `ids = "records"` | in the same table | `"items"` | The codec's ids are the numbers of the save's records and not the ids of the checklist. A place goes to the item whose state finds its record by that value: `equals` or `any` of its `where` in `progress.toml`. `outlines` below can have it too. |
 | `[[layer]] shared` | true/false | false | One place stands for several items: `docks` for `docks-1`, `docks-2` and so on. |
 | `[[layer]] chosen_by` | `"step"` or `{ place = "…", end = "…" }` | – | For items that are not always at the same place. The codec numbers the places with `choices`, and this says which number counts. `"step"`: the number of the item's next step, from 1, by its `steps` in `progress.toml`. A table names fields of the save with the number of the place and, when it is another one, of the place whose end counts; `{}` stands for the item's place in its category, from 0: `rides[{}].customer`. A number below 0 means none. The mark moves when the save changes. |
 | `[symbols]` | table of category id to string | empty | Exactly one character for a category. It is drawn in the category's markers when they are large enough, and beside its name in the list of categories. |
@@ -2369,13 +2370,15 @@ An unknown field is an error in this file.
 | `[[closed]] effect` | string | – | What happens there when it is not the police: "Raiders shoot at once". An area needs `stars`, `barred`, `barriers` or an `effect`. |
 | `[[closed]] only_with` | category id | – | Only a save whose checklist has this category has the area, such as one of an episode. |
 | `[[closed]] note` | string | – | What else to know about it. |
-| `[territories] category` | category id | **required** in the table | The category with an item for each part of the city that gangs hold. The save has to have a record for each. |
+| `[territories] category` | category id | this or `won_by` | The category with an item for each part of the city that gangs hold. The save has to have a record for each. |
+| `[territories] won_by` | list of category ids | this or `category` | Things to do that win the ground around them, in one or more categories. Their markers stay at their own places. An item without an outline wins none. |
 | `[territories] outlines` | `{ codec = "…" }` | **required** in the table | The codec that gives their outlines with [`areas`](#codec-operations), by the ids of the items. |
 | `[territories] owner` | field of the record | – | The number of the gang that holds it. |
 | `[[territories.gang]] name`, `color` | string, `#RRGGBB` | **required** in the table | A gang and its color on the map. |
 | `[[territories.gang]] yours` | true/false | false | The player's own. Exactly one is. |
 | `[[territories.gang]] owner_is` | number | **required** with `owner` | The gang's number in that field. |
-| `[[territories.gang]] strength` | field of the record | **required** without `owner` | How strong the gang is there. The strongest holds it. |
+| `[[territories.gang]] strength` | field of the record | without `owner`, this or `districts` | How strong the gang is there. The strongest holds it. |
+| `[[territories.gang]] districts` | list of strings | without `owner`, this or `strength` | The gang holds everything there that the player has not won: every outline whose `region` is one of these names. The player's own gang needs none. |
 | `[explored] array`, `field` | array path, field of an element | – | The squares of the map the player has been to; 0 is not yet. |
 | `[explored] bytes`, `seen_from` | field of type `bytes`, 1 to 255 | –, 1 | The same in one field, with a byte for each square. A square counts as seen from this value on. |
 | `[explored] grid` | `[columns, rows]` | **required** with squares | At most 256 each way. |

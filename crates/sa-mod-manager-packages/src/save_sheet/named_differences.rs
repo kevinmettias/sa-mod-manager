@@ -2,6 +2,7 @@
 //! uses. A record in no fixed place, such as a weapon carried, is told by what it
 //! is, and found in the other save by that as well.
 
+use super::figures::short;
 use super::{SaveSheet, SheetCondition, other_spelling};
 use crate::save_layout::annotated::AnnotatedLayout;
 use std::collections::{BTreeMap, VecDeque};
@@ -93,23 +94,6 @@ impl SaveSheet
         }
         return told;
     }
-}
-
-/// A number with two decimals at most. The game counts in fractions that a player
-/// never sees, and what is not a number stays as it is.
-fn short(value: &str) -> String
-{
-    // Two decimals are cents, and a sum of money keeps them.
-    let has_other = value.split_once('.').is_some_and(|(_, decimals)| return decimals.len() != 2);
-    return match value.parse::<f64>()
-    {
-        Ok(number) if has_other && number.is_finite() =>
-        {
-            let rounded = format!("{number:.2}");
-            rounded.trim_end_matches('0').trim_end_matches('.').to_string()
-        }
-        _ => value.to_string(),
-    };
 }
 
 /// How two saves of a game differ, group by group: the values of the first save in

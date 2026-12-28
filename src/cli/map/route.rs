@@ -31,6 +31,25 @@ fn is_in_closed_area(model: &WorldMapModel, marker: &MapMarker) -> bool
     return area.is_some_and(|area| return area.danger >= Danger::Police);
 }
 
+/// A start far from everything on the map is a slip of the keys, and would only add the
+/// way back to it.
+fn require_on_map(from: [f64; 2], reach: Option<[[f64; 2]; 2]>) -> Result<(), AppError>
+{
+    let Some([least, greatest]) = reach else
+    {
+        return Ok(());
+    };
+    let is_on_map = (least[0]..=greatest[0]).contains(&from[0]) && (least[1]..=greatest[1]).contains(&from[1]);
+    if is_on_map
+    {
+        return Ok(());
+    }
+    return Err(usage_error(&format!(
+        "{},{} is not on this map, which goes from {:.0},{:.0} to {:.0},{:.0}",
+        from[0], from[1], least[0], least[1], greatest[0], greatest[1]
+    )));
+}
+
 /// The way through the missing markers among `shown`, stop by stop.
 pub(super) fn print_route(
     model: &WorldMapModel,
@@ -39,6 +58,10 @@ pub(super) fn print_route(
     arguments: &MapArguments,
 ) -> Result<(), AppError>
 {
+    if let Some(from) = arguments.from
+    {
+        require_on_map(from, model.reach())?;
+    }
     let saved_at = model.players.first().map(|player| return player.world);
     let start = arguments.from.or(saved_at).ok_or_else(|| {
         return usage_error("this save does not say where the player is; name the start with --from X,Y");
@@ -180,6 +203,20 @@ fn time_in_words(seconds: Option<f64>) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_way_starts_on_the_map()
+    {
+        let reach = Some([[-10.4, -20.0], [30.0, 40.0]]);
+        assert!(require_on_map([30.0, -20.0], reach).is_ok(), "the edge is on it");
+        assert!(require_on_map([99.0, 0.0], None).is_ok(), "nobody knows how far a map without a picture goes");
+        for place in [[30.5, 0.0], [0.0, 41.0], [-11.0, 0.0]]
+        {
+            assert!(require_on_map(place, reach).is_err(), "{place:?}");
+        }
+        let reason = require_on_map([99999.0, 0.5], reach).expect_err("far away").to_string();
+        assert!(reason.contains("99999,0.5 is not on this map, which goes from -10,-20 to 30,40"), "{reason}");
+    }
 
     #[test]
     fn a_way_is_named_by_how_it_is_travelled()

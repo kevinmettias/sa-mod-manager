@@ -251,9 +251,10 @@ checklist instead. Without a word typed, the search offers what you opened with 
   it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang
   territory has the color of the gang that holds it, a shade calmer than in the game, and a border where its
-  ground ends; the number each gang has is at the foot of the map while any of it is in view (San Andreas and
-  Saints Row 2). Unexplored parts can be covered in blue: the
-  squares of the map in San Andreas and GTA V, the neighborhoods in Saints Row 2.
+  ground ends; the number each gang has is at the foot of the map while any of it is in view (San Andreas,
+  Saints Row 2 and the Remastered of Saints Row: The Third). Once all of it is yours only the outline stays, and
+  the map keeps its own colors. Unexplored parts can be covered in blue: the
+  squares of the map in San Andreas and GTA V, the neighborhoods in the Saints Row games.
   Closed areas are orange until the story opens them and red where they are guarded for good. They are drawn
   up to the coast; the water in front of it is closed as well where the game says so. Routes keep
   out of both; the warning sign above the stops takes what lies there into the route, and out of it again.

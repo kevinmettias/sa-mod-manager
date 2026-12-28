@@ -352,7 +352,7 @@ fn read_world_map(directory: &Path, path: &Path) -> Result<(), String>
         return Ok(());
     };
     let closed = map.closed.iter().flat_map(|closed| return closed.categories());
-    let overlays = map.territories.iter().map(|spec| return spec.category.as_str());
+    let overlays = map.territories.iter().flat_map(|spec| return &spec.categories).map(String::as_str);
     let overlays = overlays.chain(map.explored.iter().filter_map(|spec| return spec.category()));
     let named = map.layers.iter().map(|layer| return &layer.category).chain(map.symbols.keys()).chain(closed);
     let named = named.map(String::as_str).chain(overlays);

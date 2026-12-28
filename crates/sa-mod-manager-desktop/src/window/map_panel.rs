@@ -334,7 +334,7 @@ impl ShownMap
     /// to it leads there.
     fn put_territories_on_their_ground(&mut self)
     {
-        let Some(category) = self.model.territories.as_ref().map(|territories| return territories.category.clone()) else
+        let Some(category) = self.model.territories.as_ref().and_then(|territories| return territories.category.clone()) else
         {
             return;
         };

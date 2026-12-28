@@ -18,5 +18,7 @@ mod marker_positions;
 mod radar_tiles;
 #[path = "shipped_modules/remastered_map.rs"]
 mod remastered_map;
+#[path = "shipped_modules/steelport.rs"]
+mod steelport;
 #[path = "shipped_modules/zone_areas.rs"]
 mod zone_areas;

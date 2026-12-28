@@ -67,6 +67,7 @@ fn own_places_give_markers_to_a_map_that_had_none()
                 MarkerPosition { id: None, world: [1.5, 2.0], end: None, number: None },
                 MarkerPosition { id: None, world: [-3.0, 4.0], end: None, number: None },
             ]),
+            ids: IdsOf::Items,
             is_shared: false,
             chosen_by: None,
         }]
@@ -91,6 +92,7 @@ fn own_places_can_name_their_items()
                 MarkerPosition { id: Some("a".to_string()), world: [-3.0, 4.0], end: None, number: None },
                 MarkerPosition { id: Some("b".to_string()), world: [1.5, 2.0], end: None, number: None },
             ]),
+            ids: IdsOf::Items,
             is_shared: true,
             chosen_by: None,
         }]

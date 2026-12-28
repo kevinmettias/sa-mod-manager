@@ -1,13 +1,124 @@
-# Saints Row: The Third world-map data: the pause-map texture from the
-# interface VPP_PC v6 archive. The world-to-image transform is not yet
-# located, so the map is uncalibrated until OD6-style calibration pairs or
-# a decompiled transform are supplied.
-
-no_markers = "No file that places the collectibles of Saints Row: The Third has been read yet."
+# The world map of Saints Row: The Third: its picture, and where everything of the
+# checklist is. Both are read from the files of the installed game. The page of the city in
+# docs/formats has the evidence, in the parts named below.
 
 [image]
 source = { codec = "saints-row-3-saves.vbm-pc", name = "ui_map_world_city" }
 
+# No file of the game that has been read says what the picture lies over, so this was
+# measured: the borders of the 154 blocks run along the streets, and these corners bring
+# them to the middle of the streets of the picture. The game has x from east to west.
+# Each half of the blocks gives the same within 3 metres, which is one pixel ("The
+# picture and the world"). World points are [x, z].
 [transform]
 image_y_down = true
-calibration = []
+calibration = [
+    { world = [2845.0, -2972.0], pixel = [0.0, 0.0] },
+    { world = [-2604.0, 2477.0], pixel = [2048.0, 2048.0] },
+]
+
+# The game measures in metres: its table of weapons says so of their range (weapons.xtbl,
+# "in meters"). The speed is assumed, for a helicopter from one place to the other.
+[routes]
+air_speed = 150
+
+# The hoods as the game's own map names them, each in its district ("Hoods").
+[areas]
+source = { codec = "saints-row-3-saves.areas" }
+
+# The hoods the player has been to.
+[explored]
+category = "hoods"
+outlines = { codec = "saints-row-3-saves.outlines", ids = "records" }
+
+# The city is taken block by block. Each of its 154 blocks is won by one thing of the
+# checklist, and until then the gang of its district has it ("Blocks"). The colors are
+# those of the gangs' clothes and cars in the game's own tables.
+[territories]
+won_by = ["stores", "activities", "gang-operations", "cribs"]
+outlines = { codec = "saints-row-3-saves.outlines", ids = "records" }
+gang = [
+    { name = "Third Street Saints", color = "#8A3FD1", yours = true },
+    { name = "Morningstar", color = "#C8283C", districts = ["Downtown", "New Colvin"] },
+    { name = "Luchadores", color = "#3FA64B", districts = ["Carver Island"] },
+    { name = "Deckers", color = "#199DE5", districts = ["Stanfield"] },
+]
+
+# The files of the city have the same numbers as the save, and the checklist finds an
+# item in the save by its number. So every place comes from the same list ("The numbers
+# of the save").
+
+[[layer]]
+category = "missions"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "crew-missions"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "activities"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+# A store is marked at its door.
+[[layer]]
+category = "stores"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "gang-operations"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "survivals"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "cribs"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "collectibles"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "stunt-jumps"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "barnstorming"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+# A hood is marked in its middle.
+[[layer]]
+category = "hoods"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "genki-bowl"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "gangstas-in-space"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+[[layer]]
+category = "trouble-with-clones"
+position = { codec = "saints-row-3-saves.city-places", ids = "records" }
+
+# The character that stands for each category on a marker that is large enough.
+[symbols]
+missions = "🎬"
+crew-missions = "📱"
+activities = "🎮"
+stores = "🛒"
+gang-operations = "🔥"
+survivals = "🛡"
+cribs = "🏠"
+collectibles = "📦"
+stunt-jumps = "🚗"
+barnstorming = "✈"
+hoods = "👣"
+genki-bowl = "🐱"
+gangstas-in-space = "👽"
+trouble-with-clones = "👥"

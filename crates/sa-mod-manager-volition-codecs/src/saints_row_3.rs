@@ -2,10 +2,19 @@
 //! Saints Row: The Third codecs: VPP_PC v6 interface archives, of the original
 //! game and of the Remastered, and the GEKV v13 pause-map texture.
 
+mod city;
+mod city_files;
+mod hood_tree;
 mod peg;
 mod remastered;
+mod string_table;
+#[cfg(test)]
+mod test_archives;
 pub mod vpp;
+mod zone_objects;
 
+pub use city::{City, CityPlace};
+pub use city_files::{CityFiles, city_identity, read_city};
 pub use vpp::{parse_vpp6_index, read_vpp6_entry_from};
 use crate::MapImage;
 use crate::prelude::AppError;

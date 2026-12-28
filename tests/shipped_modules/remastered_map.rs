@@ -55,7 +55,7 @@ fn pack_entry(bytes: &[u8]) -> Vec<u8>
 }
 
 /// Archive bytes in the Remastered's VPP_PC version 6 framing.
-fn pack_archive(entries: &[(&str, &[u8])], is_compressed: bool) -> Vec<u8>
+pub(crate) fn pack_archive(entries: &[(&str, &[u8])], is_compressed: bool) -> Vec<u8>
 {
     let mut names = Vec::new();
     let mut data = Vec::new();
@@ -85,6 +85,8 @@ fn pack_archive(entries: &[(&str, &[u8])], is_compressed: bool) -> Vec<u8>
     let mut archive = vec![0u8; ALIGN];
     put(&mut archive, 0, &0x5189_0ACEu32.to_le_bytes());
     put(&mut archive, 4, &6u32.to_le_bytes());
+    // Packed files follow each other without a gap.
+    put(&mut archive, 0x14c, &(if is_compressed { 0x4803u32 } else { 0 }).to_le_bytes());
     put_u64(&mut archive, 0x158, entries.len());
     put_u64(&mut archive, 0x168, rows.len());
     put_u64(&mut archive, 0x170, names.len());
@@ -167,6 +169,7 @@ fn a_remastered_archive_that_cannot_give_the_map_is_refused_with_the_reason()
     let error = refusal(&container, b"no archive");
     assert!(error.contains("ui_map_world_city.str2_pc"), "{error}");
 
+    // A file that is not packed takes its own size, and the next is looked for behind it.
     let mut mixed = good.clone();
     put_u64(&mut mixed, FIRST_ROW_COMPRESSED_LENGTH, usize::MAX);
     let mut long = good.clone();
@@ -177,7 +180,7 @@ fn a_remastered_archive_that_cannot_give_the_map_is_refused_with_the_reason()
     let mut wrong_index = good.clone();
     put_u64(&mut wrong_index, 0x170, 1 << 40);
     for (nested, reason) in [
-        (mixed, "not packed like the rest"),
+        (mixed, "not one LZ4 block"),
         (long, "past the end of the file"),
         (unmarked, "not one LZ4 block"),
         (wrong_index, "index lies past the end"),

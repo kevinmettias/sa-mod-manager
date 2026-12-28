@@ -57,7 +57,7 @@ pub(super) fn middles(parts: &[HoodPart]) -> Vec<Navpoint>
 }
 
 /// The centre of the area inside a border.
-fn middle(corners: &[[f64; 2]]) -> Option<[f64; 2]>
+pub(crate) fn middle(corners: &[[f64; 2]]) -> Option<[f64; 2]>
 {
     let next = corners.iter().cycle().skip(1);
     let mut area = 0.0;

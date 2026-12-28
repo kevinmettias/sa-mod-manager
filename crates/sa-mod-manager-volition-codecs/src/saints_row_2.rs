@@ -29,6 +29,8 @@ pub use start_places::{START_PLACES, StartPlaces, StartTable};
 pub use string_table::ENGLISH_TEXT;
 pub use territories::{TERRITORY_AREA_CODEC, TERRITORY_CODEC, territory_areas, territory_places};
 pub use vpp::{FileSource, parse_vpp_index, read_effective_file_from};
+pub(crate) use hood_parts::is_inside;
+pub(crate) use territories::middle;
 use crate::MapImage;
 use crate::prelude::{AppError, Path};
 

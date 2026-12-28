@@ -90,7 +90,8 @@ fn read_with(explored: &str, bytes: &[u8; 11]) -> (Territories, Explored)
     let map = parse_world_map(&format!("{MAP}\n{explored}")).expect("the map parses");
     let square = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
     let outlines = [NamedArea { name: "dock".to_string(), region: None, outline: square }];
-    let territories = map.territories.as_ref().and_then(|spec| return territories_in(spec, &outlines, &progress, &report, &annotated));
+    let turf = [("quarters".to_string(), outlines.to_vec())].into_iter().collect();
+    let territories = map.territories.as_ref().and_then(|spec| return territories_in(spec, &turf, &progress, &report, &annotated));
     let explored = map.explored.as_ref().and_then(|spec| return explored_in(spec, &outlines, &progress, &report, &annotated, map.transform.bounds));
     return (territories.expect("the package names the gangs"), explored.expect("the save has the squares"));
 }

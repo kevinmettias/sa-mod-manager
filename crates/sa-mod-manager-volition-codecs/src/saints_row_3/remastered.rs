@@ -10,7 +10,12 @@ use crate::prelude::*;
 
 /// Bytes of the header that hold fields.
 const HEADER_BYTES: u64 = 0x188;
+const FLAGS_OFFSET: usize = 0x14C;
+/// The files of a packed archive follow each other without a gap. Without this
+/// each starts at a multiple of [`ALIGN`].
+const FLAG_CONDENSED: u32 = 0x2;
 const COUNT_OFFSET: usize = 0x158;
+const ARCHIVE_SIZE_OFFSET: usize = 0x160;
 const INDEX_SIZE_OFFSET: usize = 0x168;
 const NAMES_SIZE_OFFSET: usize = 0x170;
 const COMPRESSED_SIZE_OFFSET: usize = 0x180;
@@ -44,6 +49,12 @@ where
     let field = |offset| read_u64(&header, offset).unwrap_or(0);
     let index_size = field(INDEX_SIZE_OFFSET);
     let expected = field(COUNT_OFFSET).checked_mul(u64::try_from(ROW_BYTES).unwrap_or(0));
+    // An archive without files has no index that tells the layout, but this one
+    // says how large it is.
+    if index_size == 0 && field(COUNT_OFFSET) == 0 && field(ARCHIVE_SIZE_OFFSET) == file_len
+    {
+        return Ok(Some(BTreeMap::new()));
+    }
     if index_size == 0 || Some(index_size) != expected
     {
         return Ok(None);
@@ -55,6 +66,7 @@ where
     let mut stored_offset = next_section(names_offset, names_size)?;
     let data_offset = stored_offset;
     let is_compressed = field(COMPRESSED_SIZE_OFFSET) != NOT_COMPRESSED;
+    let has_gaps = is_compressed && read_u32(&header, FLAGS_OFFSET).unwrap_or(0) & FLAG_CONDENSED == 0;
     let mut entries = BTreeMap::new();
     for row in table.as_chunks::<ROW_BYTES>().0
     {
@@ -62,18 +74,20 @@ where
         let name = c_string(&names, usize::try_from(field(ROW_NAME)).unwrap_or(usize::MAX))?;
         let length = field(ROW_LENGTH);
         let compressed_length = field(ROW_COMPRESSED_LENGTH);
-        if (compressed_length != NOT_COMPRESSED) != is_compressed
+        let is_packed = compressed_length != NOT_COMPRESSED;
+        if is_packed && !is_compressed
         {
-            return Err(format!("entry `{name}` is not packed like the rest of its archive"));
+            return Err(format!("entry `{name}` is packed in an archive that is not"));
         }
         // A compressed archive stores its entries one after another. The offset
-        // in the row counts unpacked bytes there.
+        // in the row counts unpacked bytes there. One that packing would not make
+        // smaller, such as an empty file, stands between the others as it is.
         let entry = if is_compressed
         {
             Entry {
                 offset: stored_offset,
-                stored_length: compressed_length,
-                unpacked_length: Some(length),
+                stored_length: if is_packed { compressed_length } else { length },
+                unpacked_length: is_packed.then_some(length),
             }
         }
         else
@@ -93,6 +107,10 @@ where
         if stored_offset > file_len
         {
             return Err(format!("entry `{name}` lies past the end of the file"));
+        }
+        if has_gaps
+        {
+            stored_offset = stored_offset.checked_next_multiple_of(ALIGN).ok_or_else(overflow)?;
         }
         entries.insert(name.to_ascii_lowercase(), entry);
     }

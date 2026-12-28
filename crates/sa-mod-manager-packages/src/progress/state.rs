@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 use super::achievements::whole;
-use super::element_state::ElementState;
+use super::element_state::{ElementSearch, ElementState};
 use super::save_fields::{ElementIndexKey, ElementMatch, SaveFields, element_path};
 
 /// A literal condition value declared in package data.
@@ -97,6 +97,13 @@ impl ElementKey
             ConditionValue::Float(_) => return None,
         };
         return Some(ElementKey(json.to_string()));
+    }
+
+    /// The value alone: a text without the quotes that JSON puts around it.
+    fn as_plain_text(&self) -> String
+    {
+        let text = serde_json::from_str::<String>(&self.0);
+        return text.unwrap_or_else(|_| return self.0.clone());
     }
 
     pub(super) fn as_json_text(&self) -> &str
@@ -226,6 +233,25 @@ pub enum StateSpec
 
 impl StateSpec
 {
+    /// The values by which the record of the item at `index` is found, as text.
+    pub(crate) fn record_keys(&self, index: usize) -> Vec<String>
+    {
+        let StateSpec::PerItem { states, .. } = self else
+        {
+            return Vec::new();
+        };
+        let Some(ItemState::Element(element)) = states.get(index) else
+        {
+            return Vec::new();
+        };
+        let keys = match &element.search
+        {
+            ElementSearch::One(key) | ElementSearch::Gone(key) => std::slice::from_ref(key),
+            ElementSearch::Any(keys) => keys,
+        };
+        return keys.iter().map(ElementKey::as_plain_text).collect();
+    }
+
     /// Whether a save can turn out to have no record of the item at `index`.
     pub(super) fn can_lack_record(&self, index: usize) -> bool
     {
