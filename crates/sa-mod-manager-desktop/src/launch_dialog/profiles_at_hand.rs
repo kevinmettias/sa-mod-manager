@@ -8,27 +8,27 @@ use crate::workspace::steam_play::last_play;
 
 /// One profile, as the launch window names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ProfileAtHand
+pub(crate) struct ProfileAtHand
 {
-    pub(super) id: String,
-    pub(super) name: String,
-    pub(super) mods_on: usize,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) mods_on: usize,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct ProfilesAtHand
+pub(crate) struct ProfilesAtHand
 {
-    pub(super) all: Vec<ProfileAtHand>,
+    pub(crate) all: Vec<ProfileAtHand>,
     /// The place of the active one among them.
-    pub(super) active: Option<usize>,
+    pub(crate) active: Option<usize>,
     /// When the game was played last, and for how long.
-    pub(super) last_played: Option<String>,
+    pub(crate) last_played: Option<String>,
 }
 
 impl ProfilesAtHand
 {
     /// Read them from the folder of a game. Nothing is written.
-    pub(super) fn read(game_root: &Path) -> Self
+    pub(crate) fn read(game_root: &Path) -> Self
     {
         let folder = state_directory(game_root).join("profiles");
         let mut all: Vec<ProfileAtHand> = list_profile_names(game_root)
@@ -54,14 +54,19 @@ pub(super) fn name_of_profile(game_root: &Path, id: &str) -> String
     return read_profile_json(&file).map_or_else(|_| return id.to_string(), |profile| return profile_label(&profile));
 }
 
-/// Runs whose files stay in place are only in Steam's record, and what was started
+/// When the game was closed last, and how long it had run, in seconds. Runs whose files stay in place are only in Steam's record, and what was started
 /// without Steam only among the runs. The later one counts.
-fn last_played(game_root: &Path) -> Option<String>
+pub(crate) fn last_time_played(game_root: &Path) -> Option<(u64, Option<u64>)>
 {
     let run = load_telemetry_summary(game_root, 0).ok().and_then(|summary| return summary.runs.last().cloned());
     let run = run.map(|run| return (run.created_unix.saturating_add(run.lasted.unwrap_or(0)), run.lasted));
     let play = last_play(game_root).map(|play| return (play.ended_unix, Some(play.seconds())));
-    let (ended, lasted) = run.into_iter().chain(play).max_by_key(|(ended, _)| return *ended)?;
+    return run.into_iter().chain(play).max_by_key(|(ended, _)| return *ended);
+}
+
+fn last_played(game_root: &Path) -> Option<String>
+{
+    let (ended, lasted) = last_time_played(game_root)?;
     return Some(match lasted
     {
         Some(lasted) => format!("played {} for {}", ago(ended), lasting(lasted)),
@@ -70,7 +75,7 @@ fn last_played(game_root: &Path) -> Option<String>
 }
 
 /// How many mods are on, in words.
-pub(super) fn mods_told(count: usize) -> String
+pub(crate) fn mods_told(count: usize) -> String
 {
     return match count
     {

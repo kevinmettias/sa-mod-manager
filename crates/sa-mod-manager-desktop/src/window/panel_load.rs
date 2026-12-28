@@ -50,6 +50,13 @@ impl<T: Send + 'static> PanelLoad<T>
         self.receiver = Some(receiver);
     }
 
+    /// Take a revision as read, for tests that bring what it would have found.
+    #[cfg(test)]
+    pub(super) fn answer(&mut self, revision: u64)
+    {
+        self.answered = Some(revision);
+    }
+
     /// The result of a read that has just ended.
     pub(crate) fn take_finished(&mut self) -> Option<Result<T, String>>
     {

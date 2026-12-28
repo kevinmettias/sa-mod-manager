@@ -62,6 +62,7 @@ mod lookout;
 mod beat;
 mod opening;
 mod game_art;
+mod game_shelf;
 mod steam_handoff;
 mod open_game;
 mod game_watch;
@@ -120,6 +121,7 @@ pub(super) use self::map_route::{MapRoute, RouteStop, StopOnWay, StopStanding};
 pub(super) use self::remembered_views::GameView;
 pub(super) use self::save_source::{SaveLabel, SavePlace, SaveSource};
 pub use self::window_capture::{CaptureRequest, run_ui_capture};
+pub(crate) use self::window_capture::GAME_MENU;
 pub(super) use self::save_watch::SaveWatchState;
 pub(super) use self::steam_handoff::{PlayAsked, SteamHandoff};
 pub(super) use self::profile_panel::ProfilePanelState;
@@ -134,6 +136,7 @@ pub(crate) use self::telemetry::load_telemetry_summary;
 use self::opening::{GameRead, OpeningWindow};
 pub(crate) use self::program_icon::with_program_icon;
 pub(crate) use self::game_art::{ArtShelf, GameArt, fade_shape, paint_fade};
+pub(crate) use self::game_shelf::{GameProgress, GameShelf, ShelfGame};
 pub(crate) use self::panel_load::PanelLoad;
 
 /// A window size is a width and a height.
@@ -327,6 +330,8 @@ pub(super) struct ManagerWindow
     pub(super) game_icons: GameIcons,
     /// The pictures that Steam's library shows of the open game.
     pub(super) art: ArtShelf,
+    /// Every game on this computer.
+    pub(super) shelf: GameShelf,
     /// Which save the Completion and Map panels read.
     pub(super) save_source: SaveSource,
     /// Polls the live save root and object store for settled save writes.

@@ -1,7 +1,7 @@
 //! Installing, removing and checking the Steam launch prompt that intercepts the game's Steam launch.
 
 use super::super::super::window::ManagerWindow;
-use super::{SteamInterceptRequest, install_steam_intercept, remove_steam_intercept, status_steam_intercept, PathBuf, AppError};
+use super::{SteamInterceptRequest, install_steam_intercept, remove_steam_intercept, PathBuf, AppError};
 
 impl ManagerWindow
 {
@@ -85,48 +85,8 @@ impl ManagerWindow
         }
     }
 
-    pub(crate) fn check_steam_launch_prompt(&mut self)
-    {
-        let (manager, shim) = match Self::steam_intercept_request()
-        {
-            Ok(paths) => paths,
-            Err(err) =>
-            {
-                self.record_error(err);
-                return;
-            }
-        };
-        let request = SteamInterceptRequest {
-            game_roots: &[],
-            shim: &shim,
-            manager: &manager,
-            account: None,
-            steam_root: None,
-            localconfig: None,
-            replace: false,
-            dry_run: true,
-        };
-        match status_steam_intercept(&request)
-        {
-            Ok(report) =>
-            {
-                self.last_error = None;
-                self.summaries.steam_intercept = Some(format!(
-                    "{} supported app(s); Steam {}; {} already wrapped",
-                    report.targets.len(),
-                    if report.steam_running { "is running" } else { "is closed" },
-                    report
-                        .targets
-                        .iter()
-                        .filter(|target| target.current.contains("sa-mod-manager-shim"))
-                        .count()
-                ));
-            }
-            Err(err) => self.record_error(err),
-        }
-    }
-
-    pub(in crate::actions) fn steam_intercept_request() -> Result<(PathBuf, PathBuf), AppError>
+    /// This program and the one that asks before a game from Steam starts.
+    pub(crate) fn steam_intercept_request() -> Result<(PathBuf, PathBuf), AppError>
     {
         let manager = std::env::current_exe()?;
         let shim = manager

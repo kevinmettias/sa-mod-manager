@@ -424,7 +424,11 @@ package for the game's modding tool from a mod's source and never edits the game
 the format belongs to the package with that tool's `tool-package.toml`. Dependency
 fetching is catalog/URL-explicit and hash-verified.
 
-The UI mirrors the descriptors: the Game tab renders the discovered adapter,
+The window finds the installed games by itself, in the Steam libraries and beside the
+open and the registered ones, and registers none; only a game outside of them has to be
+registered to be found again.
+
+The UI mirrors the descriptors: the Games page renders the discovered adapter,
 variants, strategy ids, placement rules and dependency status; the tab of the folder loader
 appears for a game whose package has a runtime with the capability
 `folder-priorities`.

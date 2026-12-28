@@ -11,6 +11,7 @@ use super::region_table::WantedList;
 use super::sections::{When, when_of};
 use super::super::cards::CARD_GAP;
 use super::super::icons::Icon;
+use super::super::mod_tile::cut;
 use super::super::state_marks::missed_color;
 use super::super::super::theme::{self, Colors, colors};
 use super::super::super::window::{Checklist, ManagerWindow};
@@ -235,9 +236,7 @@ fn place_marks<'a, 'm>(ui: &egui::Ui, marks: &'m [Mark<'a>], width: f32) -> (Vec
         before = mark.lead();
         let (words, count) = mark.words();
         let most = (width - MARK_TILE - 30.0).max(40.0);
-        let mut job = egui::text::LayoutJob::simple_singleline(words.to_string(), small.clone(), colors.text);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(most);
-        let words = ui.fonts(|fonts| return fonts.layout_job(job));
+        let words = cut(ui, words, small.clone(), colors.text, most);
         let count = count.map(|count| return lay(count.to_string(), colors.muted));
         let lead_width = lead.as_ref().map_or(0.0, |lead| return lead.size().x + 8.0);
         let mark_width = MARK_TILE + 20.0 + words.size().x + count.as_ref().map_or(0.0, |count| return count.size().x + 6.0);
@@ -522,9 +521,7 @@ fn write_name(ui: &egui::Ui, checklist: &Checklist, story: &StoryStanding, (miss
     let small = FontId::proportional(theme::SMALL_SIZE);
     let font = if when == When::Now { theme::strong_font(ui.style(), theme::BODY_SIZE) } else { FontId::proportional(theme::BODY_SIZE) };
     let color = if when == When::Done { ink.muted } else { ink.text };
-    let mut job = egui::text::LayoutJob::simple_singleline(mission.name.clone(), font, color);
-    job.wrap = egui::text::TextWrapping::truncate_at_width(line.width().max(0.0));
-    let name = ui.fonts(|fonts| return fonts.layout_job(job));
+    let name = cut(ui, &mission.name, font, color, line.width());
     let mut end = line.left() + name.size().x;
     ui.painter().galley(pos2(line.left(), line.center().y - name.size().y / 2.0), name, color);
     let gain = checklist.gains.of_item(&mission.category_id, &mission.id).filter(|gain| return gain.items == 1);
@@ -568,9 +565,7 @@ fn run_row(ui: &mut egui::Ui, missions: &[Milestone], when: When, is_open: bool)
     if !is_open
     {
         let names: Vec<&str> = missions.iter().map(|milestone| return milestone.mission.name.as_str()).collect();
-        let mut job = egui::text::LayoutJob::simple_singleline(names.join(", "), FontId::proportional(theme::SMALL_SIZE), colors.faint);
-        job.wrap = egui::text::TextWrapping::truncate_at_width((cell.right() - count.right() - 24.0).max(0.0));
-        let names = ui.fonts(|fonts| return fonts.layout_job(job));
+        let names = cut(ui, &names.join(", "), FontId::proportional(theme::SMALL_SIZE), colors.faint, cell.right() - count.right() - 24.0);
         let height = names.size().y;
         painter.galley(pos2(count.right() + 12.0, middle - height / 2.0 + 1.0), names, colors.faint);
     }

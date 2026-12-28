@@ -23,6 +23,9 @@ const SCALES: std::ops::RangeInclusive<f32> = 0.5..=4.0;
 /// Frames drawn after the last panel finished, so layout and textures settle.
 const SETTLED_FRAMES: u32 = 4;
 
+/// Under this name the bar at the top keeps where the menu of the games is opened.
+pub(crate) const GAME_MENU: &str = "game_menu_button";
+
 /// How long a list takes to come to rest after it was scrolled.
 const SCROLLED_TIME: Duration = Duration::from_millis(700);
 
@@ -56,6 +59,8 @@ pub(super) struct WindowCapture
     scrolled: Option<Instant>,
     /// The menu of a route is open in the picture.
     opens_route_menu: bool,
+    /// The menu of the games is to be opened, which takes a click.
+    opens_game_menu: bool,
     /// Pixels to a point.
     scale: f32,
     settled: u32,
@@ -94,6 +99,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         scroll: None,
         scrolled: None,
         opens_route_menu: false,
+        opens_game_menu: false,
         scale: USUAL_SCALE,
         settled: 0,
         is_requested: false,
@@ -144,6 +150,7 @@ fn apply_view(
         // Planned once the map is read, from where the player saved.
         "route" => ui.map_panel.route_wanted = value == "true",
         // The menu that asks what a route leads through.
+        "game-menu" => capture.opens_game_menu = value == "true",
         "route-menu" => capture.opens_route_menu = value == "true",
         "changes" => ui.map_panel.changes_wanted = value == "true",
         // How much is done in each district.
@@ -409,8 +416,17 @@ fn view_point(key: &str, value: &str) -> Result<egui::Pos2, AppError>
 impl WindowCapture
 {
     /// Hold the pointer where the picture wants it.
-    pub(super) fn hold_pointer(&mut self, input: &mut egui::RawInput)
+    pub(super) fn hold_pointer(&mut self, context: &egui::Context, input: &mut egui::RawInput)
     {
+        if self.opens_game_menu
+            && let Some(at) = context.data(|data| return data.get_temp::<egui::Pos2>(egui::Id::new(GAME_MENU)))
+        {
+            self.opens_game_menu = false;
+            let button = |pressed: bool| {
+                return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            };
+            input.events.extend([egui::Event::PointerMoved(at), button(true), button(false)]);
+        }
         input.events.extend(self.pointer.map(egui::Event::PointerMoved));
         if self.settled > SETTLED_FRAMES && let Some(way) = self.scroll.take()
         {
@@ -445,6 +461,7 @@ impl ManagerWindow
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
             || self.art.is_loading()
+            || self.shelf.is_loading()
             || self.map_panel.is_sharpening()
             || self.map_panel.changes_wanted
             || (self.tab == UiTab::Map && self.map_panel.is_waiting_for_session())

@@ -43,7 +43,7 @@ pub(super) fn page_look(tab: UiTab) -> (Icon, &'static str)
         UiTab::Completion => (Icon::Completion, "Completion"),
         UiTab::Map => (Icon::Map, "Map"),
         UiTab::Steam => (Icon::Award, "Steam"),
-        UiTab::Game => (Icon::Game, "Game"),
+        UiTab::Game => (Icon::Game, "Games"),
     };
 }
 

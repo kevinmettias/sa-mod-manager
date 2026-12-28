@@ -114,7 +114,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   you can do now and could not then. "Your sessions" lists each time you played with what it brought, also on the
   Overview, and from the last hours you played follows roughly how long the rest of the game's 100% takes. The first
   card of the Overview tells that too, beside how much you played on each of the last 14 days and in all, over the picture and
-  the name of the game that Steam's library shows. "Only what the game counts" hides what its own
+  the name of the game that Steam's library shows. "Games" puts every supported game of this computer on a shelf by its
+  cover, with how far you are in it, the mods that are on and when you played it; a click opens it, and the menu at the top
+  lists the same games. Without a game the manager begins there. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
@@ -461,7 +463,7 @@ cargo run -- steam game                          # what Steam knows of the selec
 cargo run -- steam intercept status
 cargo run -- steam intercept install --yes        # all discovered supported installs
 cargo run -- steam intercept remove --yes         # restore previous launch options
-# The Game tab has the same Install / Check / Remove buttons. The previous
+# The Games page says for how many games it is on, and turns it on or off. The previous
 # localconfig.vdf is backed up under %APPDATA%\sa-mod-manager\steam-backups.
 # The release zip also ships sa-mod-manager-shim.exe, which performs the prompt.
 cargo run -- launch-active --game "F:\...\Game" --dry-run --json

@@ -167,7 +167,7 @@ fn next_step(window: &ManagerWindow, game: &str) -> NextStep
             title: "The game was not found in this folder".to_string(),
             about: window.inputs.game_root.trim().to_string(),
             is_warning: true,
-            button: StepButton::open(Icon::Game, "Look at the game", UiTab::Game),
+            button: StepButton::open(Icon::Game, "Choose a game", UiTab::Game),
             other: None,
         };
     }

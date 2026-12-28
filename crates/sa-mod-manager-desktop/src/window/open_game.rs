@@ -81,6 +81,8 @@ impl ManagerWindow
         self.vfs_accept_writes = false;
         self.summaries.baseline = None;
         self.summaries.steam_intercept = None;
+        // The game that was open may have been played since the shelf was read.
+        self.shelf.read_again();
     }
 
     /// The save set chosen for one launch is used up: the next one asks for the

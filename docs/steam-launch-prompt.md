@@ -131,8 +131,8 @@ the `LaunchOptions` value under
 `localconfig.vdf` to `%APPDATA%\sa-mod-manager\steam-backups` and recording the
 previous values in `%APPDATA%\sa-mod-manager\steam-launch-options.json`.
 
-The same actions are on the **Game** tab: **Install for all Steam games**,
-**Check status**, and **Remove**.
+The **Games** page has the same: it says for how many of your games from Steam the
+choice is on, and **Turn on for all Steam games** and **Turn off** change it.
 
 ## Remove
 

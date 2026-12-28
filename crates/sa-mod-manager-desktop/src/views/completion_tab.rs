@@ -63,6 +63,7 @@ pub(super) mod session_list;
 mod story_card;
 mod story_road;
 mod summary;
+pub(super) use self::summary::item_totals;
 mod time_left;
 
 /// From this width on, the figures stand beside the checklist.

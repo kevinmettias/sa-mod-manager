@@ -51,7 +51,12 @@ pub fn game_folders(default_root: &Path) -> Vec<PathBuf>
 /// first, and those without a save to tell about at the end.
 pub fn game_standings(folders: &[PathBuf]) -> Vec<GameStanding>
 {
-    let installs = discover_installs(folders);
+    return standings_of(discover_installs(folders));
+}
+
+/// The same for games that were found before.
+pub fn standings_of(installs: Vec<GameInstall>) -> Vec<GameStanding>
+{
     // Reading one save takes up to some seconds, and no game waits for another.
     let mut standings: Vec<GameStanding> = std::thread::scope(|scope| {
         let reads: Vec<_> = installs
@@ -94,6 +99,6 @@ fn standing_of(game_root: &Path) -> Result<Option<SaveStanding>, AppError>
     return Ok(Some(SaveStanding {
         place: checklist.annotated.place_in_words(save.place()),
         written_unix: save.written_unix,
-        report: checklist.report(&ManualMarks::default()),
+        report: checklist.report(&ManualMarks::load(game_root)?),
     }));
 }

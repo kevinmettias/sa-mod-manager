@@ -1,5 +1,5 @@
 //! What the bars of the window say about the open game. It is read from the
-//! packages and the list of registered installs, so it is kept for a moment
+//! packages and the list of registered games, so it is kept for a moment
 //! and not read again for every frame.
 
 use eframe::egui;
@@ -11,13 +11,6 @@ use super::{ContentCategory, RuntimeCapability, load_instances};
 /// After this many seconds the facts are read again.
 const KEPT_SECONDS: f64 = 2.0;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct KnownInstall
-{
-    pub(super) name: String,
-    pub(super) root: String,
-}
-
 #[derive(Debug)]
 pub(super) struct GameFacts
 {
@@ -25,7 +18,6 @@ pub(super) struct GameFacts
     read_at: f64,
     /// The install's own name, or that of its folder.
     pub(super) name: String,
-    pub(super) installs: Vec<KnownInstall>,
     /// The name and the id of each variant the install has.
     pub(super) variants: Vec<(String, String)>,
     /// The name of the loader with folder priorities, when the package has one.
@@ -58,11 +50,7 @@ impl GameFacts
         let game = crate::game::GameContext::resolve(Path::new(root));
         let runtime = game.infrastructure_spec().and_then(|spec| return spec.runtime_with(RuntimeCapability::FolderPriorities));
         let loader = runtime.map(|runtime| return runtime.name.clone());
-        let installs: Vec<KnownInstall> = load_instances()
-            .into_iter()
-            .map(|instance| return KnownInstall { name: instance.display_name, root: instance.root })
-            .collect();
-        let registered = installs.iter().find(|install| return install.root == root).map(|install| return install.name.clone());
+        let registered = load_instances().into_iter().find(|install| return install.root == root).map(|install| return install.display_name);
         let found = game.install.as_ref();
         let name = registered.or_else(|| return found.map(|install| return install.display_name.clone()));
         let variants = found.map(|install| {
@@ -72,7 +60,6 @@ impl GameFacts
             root: root.to_string(),
             read_at: now,
             name: name.unwrap_or_else(|| return folder_name(root)),
-            installs,
             variants: variants.unwrap_or_default(),
             loader,
             run_in_window: game.metadata().and_then(|metadata| return metadata.run_in_window.clone()),

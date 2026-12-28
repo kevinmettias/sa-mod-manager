@@ -193,7 +193,7 @@ fn read_art(pictures: &[Picture]) -> ReadArt
     };
 }
 
-fn at_most(picture: RgbaImage, widest: u32) -> RgbaImage
+pub(super) fn at_most(picture: RgbaImage, widest: u32) -> RgbaImage
 {
     let (width, height) = picture.dimensions();
     if width <= widest
@@ -214,7 +214,7 @@ fn without_edges(picture: &RgbaImage) -> Option<RgbaImage>
     return Some(crop_imm(picture, left, top, width, height).to_image());
 }
 
-fn as_drawn(picture: &RgbaImage) -> ColorImage
+pub(super) fn as_drawn(picture: &RgbaImage) -> ColorImage
 {
     let size = [picture.width(), picture.height()].map(|side| return usize::try_from(side).unwrap_or(0));
     return ColorImage::from_rgba_unmultiplied(size, picture.as_raw());

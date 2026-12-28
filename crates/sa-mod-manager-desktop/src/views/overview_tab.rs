@@ -8,6 +8,7 @@ use super::super::widgets::selected_profile_entries;
 use super::cards::CARD_GAP;
 use super::map_view::land_around::LandCard;
 use super::page_columns::{PageColumn, columns_from};
+use super::page_parts::{page_head, told};
 use crate::prelude::{Finding, Severity};
 
 mod next_step;
@@ -52,6 +53,11 @@ impl ManagerWindow
     pub(crate) fn home_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
+        if !self.state.has_game_program && !has_cleanable_pending_run(self)
+        {
+            self.choose_a_game(ui);
+            return;
+        }
         let top = ui.cursor().top();
         // The list says anew what the pointer is on.
         self.map_panel.pointed = None;
@@ -110,6 +116,21 @@ impl ManagerWindow
                 window.game_card(ui);
             });
             columns_from(LEAST_OF_TWO, ui, self, [progress(1.0), state]);
+        }
+    }
+}
+
+impl ManagerWindow
+{
+    /// What the page is without a game: the way to one.
+    fn choose_a_game(&mut self, ui: &mut egui::Ui)
+    {
+        let folder = self.inputs.game_root.trim().to_string();
+        page_head(ui, "Choose a game", "The supported games on this computer. A click opens one", |_| {});
+        self.games_shelf(ui);
+        if !folder.is_empty()
+        {
+            told(ui, &format!("No supported game is in {folder}."));
         }
     }
 }

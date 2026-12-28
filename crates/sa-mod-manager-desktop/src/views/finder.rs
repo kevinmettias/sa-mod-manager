@@ -124,7 +124,7 @@ fn about(tab: UiTab) -> &'static str
         UiTab::Completion => "What is left for a true 100%",
         UiTab::Map => "Where everything is, and routes through it",
         UiTab::Steam => "Play time, achievements, and what Steam keeps about the game",
-        UiTab::Game => "The install, its variants and its folders",
+        UiTab::Game => "Every game on this computer, and the folders of the open one",
     };
 }
 
@@ -277,6 +277,8 @@ impl ManagerWindow
     {
         let facts = GameFacts::of(context, &self.inputs.game_root);
         let library = self.library_entries();
+        let open = self.game_root();
+        self.shelf.find(context, &open);
         let mut entries: Vec<Entry> = UiTab::ALL
             .into_iter()
             .filter(|tab| return *tab != UiTab::Profiles && (*tab != UiTab::Loader || facts.loader.is_some()))
@@ -308,10 +310,11 @@ impl ManagerWindow
             entry.end = if entry.is_done { "in use".to_string() } else { String::new() };
             entries.push(entry);
         }
-        for install in &facts.installs
+        for game in self.shelf.games().iter().filter(|game| return game.is_there)
         {
-            let mut entry = Entry::new((Kind::Game, Goal::Game(install.root.clone())), Sign::Icon(Icon::Game), &install.name, &install.root);
-            entry.is_done = install.root == self.inputs.game_root.trim();
+            let root = game.root.display().to_string();
+            let mut entry = Entry::new((Kind::Game, Goal::Game(root.clone())), Sign::Icon(Icon::Game), &game.name, &root);
+            entry.is_done = game.root == open;
             entry.end = if entry.is_done { "open".to_string() } else { String::new() };
             entries.push(entry);
         }

@@ -6,7 +6,7 @@ use crate::views::page_parts::picker;
 use super::game_facts::GameFacts;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::theme::{self, colors};
-use super::super::window::{ManagerWindow, ROW_HEIGHT, TypedFolder};
+use super::super::window::{GAME_MENU, ManagerWindow, ROW_HEIGHT, TypedFolder};
 
 const BAR_HEIGHT: f32 = 52.0;
 const NEW_PROFILE_FIELD_WIDTH: f32 = 170.0;
@@ -14,6 +14,9 @@ const RUN_TARGET_COMBO_WIDTH: f32 = 180.0;
 const GAME_ROOT_FIELD_WIDTH: f32 = 420.0;
 const GAME_MENU_WIDTH: f32 = 460.0;
 const PROFILE_MENU_WIDTH: f32 = 300.0;
+/// The room that is kept in the menu for what stands below the games, and the least for them.
+const BELOW_GAMES: f32 = 300.0;
+const LEAST_OF_GAMES: f32 = 130.0;
 
 /// The most a name in the bar takes before it is cut off.
 const NAME_WIDTH: f32 = 240.0;
@@ -46,29 +49,19 @@ impl ManagerWindow
         });
     }
 
-    /// The registered installs, the game's folder and its variants.
+    /// Every game on this computer, the open one's folder and its variants.
     fn game_menu(&mut self, ui: &mut egui::Ui)
     {
         let facts = GameFacts::of(ui.ctx(), &self.inputs.game_root);
         let title = bar_title(ui, "Game", &facts.name);
         let menu = ui.menu_button(title, |ui| {
             ui.set_width(GAME_MENU_WIDTH);
-            let current = self.inputs.game_root.trim().to_string();
-            for install in &facts.installs
+            // What stands below the games has its place in a low window too.
+            let room = (ui.ctx().screen_rect().height() - BELOW_GAMES).max(LEAST_OF_GAMES);
+            let games = egui::ScrollArea::vertical().max_height(room);
+            if games.show(ui, |ui| return self.games_menu(ui)).inner
             {
-                let text = RichText::new(&install.name);
-                let line = ui.selectable_label(install.root == current, text).on_hover_text(&install.root);
-                if line.clicked()
-                {
-                    self.inputs.game_root = install.root.clone();
-                    self.inputs.variant.clear();
-                    self.refresh();
-                    ui.close_menu();
-                }
-            }
-            if facts.installs.is_empty()
-            {
-                ui.label(theme::muted(ui, "No installs are registered yet. Choose the game's folder below."));
+                ui.close_menu();
             }
             ui.separator();
             self.folder_field(ui);
@@ -105,9 +98,16 @@ impl ManagerWindow
                 });
             }
         });
+        ui.data_mut(|data| data.insert_temp(egui::Id::new(GAME_MENU), menu.response.rect.center()));
         if menu.inner.is_none()
         {
             self.inputs.typed_folder = TypedFolder::default();
+            if menu.response.hovered()
+            {
+                // The games are there when the menu opens.
+                let open = self.game_root();
+                self.shelf.find(ui.ctx(), &open);
+            }
         }
         menu.response.on_hover_text(self.inputs.game_root.trim());
     }

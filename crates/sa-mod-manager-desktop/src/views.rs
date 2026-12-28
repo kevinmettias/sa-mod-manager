@@ -62,6 +62,7 @@ mod sheet;
 pub(crate) mod moments;
 mod map_view;
 mod game_tab;
+mod games_shelf;
 mod steam_tab;
 
 use self::layout_metrics::{

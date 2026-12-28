@@ -93,7 +93,7 @@ mod prelude
         SaveRootSource, BeginSaveSession, read_save_set_index, is_save_set_present, set_mod_game_compatibility,
         set_nexus_api_key, verify_environment, VfsLaunchOptions, VfsLaunchReport, launch_profile_via_vfs,
         launch_environment_with_pid_hook, LaunchWait, vfs_provider_status, write_update_plan,
-        SteamInterceptRequest, install_steam_intercept, remove_steam_intercept, status_steam_intercept,
+        SteamInterceptRequest, install_steam_intercept, remove_steam_intercept,
         StateBackupEntry, StateBackupRestoreReport, StateBackupTarget, create_state_backup, list_state_backups,
         prune_state_backups, restore_state_backup, verify_state_backup, ScriptDiagnostics, Executable,
         ModDisplayOverride, ModMeta, Separator, set_mod_display_override, set_profile_display,

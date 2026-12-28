@@ -1,44 +1,49 @@
-//! The Game tab: the selected install, its variants, placement rules and known installs.
+//! The page of the games: every one on this computer, and below that the open one with its
+//! folder, its variants, where its mods go and how Steam starts it.
 
 use eframe::egui;
 use std::path::Path;
 use crate::views::switch::switch_line;
-use super::cards::CARD_GAP;
+use super::cards::{CARD_GAP, overline};
 use super::chips::badge;
 use super::compact_text::as_sentence;
-use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::icons::{Icon, Weight, labeled_button};
 use super::page_columns::{PageColumn, page_columns};
 use super::paths::path_fact;
 use super::page_parts::{ListLine, card_group, fact_line, fold_card, page_head, picker, titled_card, told, text_field};
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
-use super::{load_instances, mark_instance_used, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, collect_dependency_status};
+use super::{load_instances, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, collect_dependency_status};
 use crate::game::GameContext;
 use crate::theme::colors;
 
 impl ManagerWindow
 {
-    /// Descriptor-driven Game page: the selected install, its variants, the
-    /// placement rules currently in force, and known installs to switch to.
+    /// The shelf of the games, and what a package says of the open one.
     pub(crate) fn game_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        page_head(ui, "Game", "Where the game is, how it is started, and where mods go", |_| {});
+        page_head(ui, "Games", "Every supported game on this computer. A click opens one", |ui| {
+            if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).on_hover_text("Look for games in your Steam libraries, and read their saves again").clicked()
+            {
+                self.shelf.read_again();
+            }
+        });
+        self.games_shelf(ui);
         let context = GameContext::resolve(&self.game_root());
         if context.install.is_none()
         {
-            self.known_installs(ui);
-            titled_card(ui, Icon::Warning, "No game found", |ui| {
+            titled_card(ui, Icon::Warning, "No game is open", |ui| {
                 let reason = context.ambiguity_error().map_or_else(|| return "No game that a package knows is in the chosen folder.".to_string(), |err| return err.to_string());
                 ui.add(egui::Label::new(egui::RichText::new(reason).color(colors(ui).warning)).wrap());
-                told(ui, "Choose the install folder in the bar at the top, or record installs with `games --register`.");
+                told(ui, "Click one of the games above, or choose the folder of another in the bar at the top.");
             });
             return;
         }
+        overline(ui, "The open game");
         page_columns(ui, self, [
             PageColumn::new(1.0, |window, ui| {
-                window.known_installs(ui);
                 window.install_card(ui, &context);
                 card_group(ui, "About this game", |ui| window.about_game(ui, &context));
             }),
@@ -69,55 +74,6 @@ impl ManagerWindow
         }
     }
 
-    /// The installs the manager knows, to switch to one of them.
-    fn known_installs(&mut self, ui: &mut egui::Ui)
-    {
-        let instances = load_instances();
-        if instances.is_empty()
-        {
-            return;
-        }
-        let current_root = self.inputs.game_root.trim().to_string();
-        let mut forget: Option<String> = None;
-        let mut chosen = None;
-        titled_card(ui, Icon::Library, "Known installs", |ui| {
-            for instance in &instances
-            {
-                let is_chosen = instance.root == current_root;
-                let color = if is_chosen { colors(ui).accent } else { colors(ui).muted };
-                let line = ListLine { icon: Icon::Game, color, title: &instance.display_name, told: &instance.root, is_chosen };
-                let response = line.show(ui, |ui| {
-                    if icon_button(ui, Icon::Remove, "Forget it: only the note about it goes, never a file of the game").clicked()
-                    {
-                        forget = Some(instance.id.clone());
-                    }
-                    if is_chosen
-                    {
-                        badge(ui, "Open now", color);
-                    }
-                    else if labeled_button(ui, Icon::ChevronRight, "Open", Weight::Plain).clicked()
-                    {
-                        chosen = Some(instance.clone());
-                    }
-                });
-                response.on_hover_text(&instance.root);
-            }
-        });
-        if let Some(instance) = chosen
-        {
-            self.inputs.game_root = instance.root.clone();
-            self.inputs.variant.clear();
-            // Keep the registry's last-used install in step with the
-            // UI, so a later CLI invocation resolves the same root.
-            mark_instance_used(&instance.id);
-            self.refresh();
-        }
-        if let Some(id) = forget
-        {
-            self.forget_instance(&id);
-        }
-    }
-
     /// The install that is open, with the ways it can be started.
     fn install_card(&mut self, ui: &mut egui::Ui, context: &GameContext)
     {
@@ -143,10 +99,13 @@ impl ManagerWindow
             }
             fact_line(ui, "Package", install.adapter.as_str());
             let is_known = load_instances().iter().any(|known| return known.id == install.id);
-            let hint = "Keep this folder in the list of known installs, to switch to it with one click";
-            if !is_known && labeled_button(ui, Icon::Pin, "Remember this install", Weight::Plain).on_hover_text(hint).clicked()
+            // Games from Steam are found by themselves.
+            let is_from_steam = self.shelf.games().iter().any(|game| return game.asks_before.is_some() && game.root == Path::new(&install.root));
+            let hint = "It is not in a Steam library, so it is only found again when its folder is remembered";
+            if !is_known && !is_from_steam && labeled_button(ui, Icon::Pin, "Keep it on the shelf", Weight::Plain).on_hover_text(hint).clicked()
             {
                 self.register_current_install();
+                self.shelf.read_again();
             }
         });
         for variant in &install.variants
@@ -191,32 +150,47 @@ impl ManagerWindow
         }
     }
 
+    /// Whether Steam opens the manager's choice, for how many of the games, and the way to
+    /// change that.
     fn steam_prompt_card(&mut self, ui: &mut egui::Ui)
     {
+        let answers: Vec<bool> = self.shelf.games().iter().filter_map(|game| return game.asks_before).collect();
+        let asking = answers.iter().filter(|asks| return **asks).count();
         titled_card(ui, Icon::Play, "Ask when Steam starts a game", |ui| {
+            if !answers.is_empty()
+            {
+                let (color, text) = match asking
+                {
+                    0 => (colors(ui).muted, "Off".to_string()),
+                    all if all == answers.len() => (colors(ui).done, format!("On for all {all} games from Steam")),
+                    some => (colors(ui).warning, format!("On for {some} of {} games from Steam", answers.len())),
+                };
+                ui.horizontal(|ui| badge(ui, &text, color));
+            }
             told(
                 ui,
                 "Each time a supported game is started from Steam, a small window offers to play the active profile, \
-                 to play without mods, or to open the manager. Close Steam before installing it. Steam's own settings are backed up first.",
+                 to play without mods, or to open the manager. Close Steam before you change this. Steam's own settings are backed up first.",
             );
             ui.horizontal_wrapped(|ui| {
-                if labeled_button(ui, Icon::Check, "Install for all Steam games", Weight::Plain)
-                    .on_hover_text("Writes the launch option for every supported install Steam knows about")
-                    .clicked()
+                let is_known = !answers.is_empty();
+                if !is_known || asking < answers.len()
                 {
-                    self.install_steam_launch_prompt();
+                    let button = labeled_button(ui, Icon::Check, "Turn on for all Steam games", Weight::Plain);
+                    if button.on_hover_text("Writes the launch option for every supported game Steam knows about").clicked()
+                    {
+                        self.install_steam_launch_prompt();
+                        self.shelf.read_again();
+                    }
                 }
-                if labeled_button(ui, Icon::Search, "Check status", Weight::Plain)
-                    .on_hover_text("Show how many supported apps currently point at the prompt")
-                    .clicked()
+                if !is_known || asking > 0
                 {
-                    self.check_steam_launch_prompt();
-                }
-                if labeled_button(ui, Icon::Remove, "Remove", Weight::Plain)
-                    .on_hover_text("Restore the launch options recorded before installation")
-                    .clicked()
-                {
-                    self.remove_steam_launch_prompt();
+                    let button = labeled_button(ui, Icon::Remove, "Turn off", Weight::Plain);
+                    if button.on_hover_text("Puts back the launch options from before").clicked()
+                    {
+                        self.remove_steam_launch_prompt();
+                        self.shelf.read_again();
+                    }
                 }
             });
             if let Some(summary) = &self.summaries.steam_intercept
