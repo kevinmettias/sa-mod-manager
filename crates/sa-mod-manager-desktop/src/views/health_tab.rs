@@ -14,5 +14,4 @@ mod dependency_catalog;
 mod save_sets;
 mod update_status;
 
-
 pub(super) const HEALTH_LIST_LIMIT: usize = 20;

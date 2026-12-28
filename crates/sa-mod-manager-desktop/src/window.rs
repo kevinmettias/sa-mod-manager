@@ -346,6 +346,8 @@ pub(super) struct ManagerWindow
     pub(super) doctor: Option<DoctorReport>,
     pub(super) health_check: self::health_check::HealthCheck,
     pub(super) doctor_show_suppressed: bool,
+    /// The finding that the Health page opens when it is drawn next, by its id.
+    pub(super) asked_finding: Option<String>,
     /// Dependency id awaiting a second click before an explicit fetch.
     pub(super) pending_fetch: Option<String>,
     /// Whether that result blocked the run (drives the summary's colour).

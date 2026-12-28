@@ -314,6 +314,7 @@ fn apply_view(
             ui.save_editor.comparison.choose(PathBuf::from(value).into(), PathBuf::from(value));
         }
         "mod" => ui.open_mod_details(value),
+        "finding" => ui.open_finding(value),
         "mod-tab" =>
         {
             let tab = match value

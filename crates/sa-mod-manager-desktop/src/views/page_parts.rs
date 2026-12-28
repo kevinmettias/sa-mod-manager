@@ -140,6 +140,9 @@ pub(super) struct FoldCard<'a>
     key: &'a str,
     color: Option<Color32>,
     command: Option<FoldCommand<'a>>,
+    is_asked_for: bool,
+    /// What is told of it is the beginning of what it holds.
+    is_told_inside: bool,
 }
 
 /// A command that stands on the card whether it is open or not.
@@ -155,7 +158,7 @@ pub(super) struct FoldCommand<'a>
 /// `title` says what the card holds and `told` what it is for or how it stands.
 pub(super) fn fold_card<'a>(icon: Icon, title: &'a str, told: &'a str) -> FoldCard<'a>
 {
-    return FoldCard { icon, title, told, key: title, color: None, command: None };
+    return FoldCard { icon, title, told, key: title, color: None, command: None, is_asked_for: false, is_told_inside: false };
 }
 
 impl<'a> FoldCard<'a>
@@ -179,10 +182,28 @@ impl<'a> FoldCard<'a>
         return self;
     }
 
+    /// Somebody was led to this card: open it, and bring it into view.
+    pub(super) fn asked_for(mut self, is_asked_for: bool) -> Self
+    {
+        self.is_asked_for = is_asked_for;
+        return self;
+    }
+
+    /// The open card says what is told of it in full, so its head need not.
+    pub(super) fn told_inside(mut self) -> Self
+    {
+        self.is_told_inside = true;
+        return self;
+    }
+
     pub(super) fn show<Drawn>(mut self, ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Option<Drawn>
     {
         let id = ui.make_persistent_id(("fold_card", self.key));
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
+        if self.is_asked_for
+        {
+            state.set_open(true);
+        }
         let shown = card_frame(ui).inner_margin(Margin::ZERO).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             let gap = ui.spacing().item_spacing;
@@ -204,6 +225,15 @@ impl<'a> FoldCard<'a>
             });
             return body.map(|body| return body.inner);
         });
+        if self.is_asked_for
+        {
+            // It opens step by step, and is not yet as tall as it will be.
+            let opened = shown.response.rect.with_max_y(shown.response.rect.top() + FOLD_HEIGHT * 4.0);
+            if !ui.clip_rect().y_range().contains(opened.top()) || !ui.clip_rect().y_range().contains(opened.bottom())
+            {
+                ui.scroll_to_rect(opened, Some(Align::Center));
+            }
+        }
         return shown.inner;
     }
 
@@ -237,7 +267,8 @@ impl<'a> FoldCard<'a>
             *command.is_asked |= button.clicked();
             words.max.x = (button.rect.left() - 12.0).max(words.min.x);
         }
-        paint_words(ui, words, [self.title, self.told], theme::BODY_SIZE);
+        let told = if is_open && self.is_told_inside { "" } else { self.told };
+        paint_words(ui, words, [self.title, told], theme::BODY_SIZE);
         return response.on_hover_cursor(egui::CursorIcon::PointingHand);
     }
 }

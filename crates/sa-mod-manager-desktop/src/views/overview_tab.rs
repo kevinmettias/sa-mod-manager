@@ -15,7 +15,7 @@ mod play_figures;
 mod progress_card;
 mod state_cards;
 
-use self::state_cards::LOW_CARD;
+use self::state_cards::{LOW_CARD, attention_height};
 
 /// The least the narrowest column takes: of two beside each other, and of three.
 const LEAST_OF_TWO: f32 = 355.0;
@@ -56,9 +56,13 @@ impl ManagerWindow
         // What stands beside a card may be as tall as it is; below it, it need not.
         let is_beside = |ui: &egui::Ui| return ui.available_width() < page - CARD_GAP;
         let drawn = Cell::new(0.0_f32);
+        let notices = self.notices();
         columns_from(LEAST_OF_TWO, ui, self, [
-            PageColumn::new(0.6, |window, ui| drawn.set(height_of(ui, |ui| window.next_step_card(ui)))),
-            PageColumn::new(0.4, |window, ui| window.attention_card(ui, if is_beside(ui) { drawn.get() } else { 0.0 })),
+            PageColumn::new(0.6, |window, ui| {
+                let least = if is_beside(ui) { attention_height(notices.len()) } else { 0.0 };
+                drawn.set(height_of(ui, |ui| window.next_step_card(ui, least)));
+            }),
+            PageColumn::new(0.4, |window, ui| window.attention_card(ui, if is_beside(ui) { drawn.get() } else { 0.0 }, &notices)),
         ]);
         // Measured from the top of the page, so that scrolling changes nothing.
         let height = ui.clip_rect().height();

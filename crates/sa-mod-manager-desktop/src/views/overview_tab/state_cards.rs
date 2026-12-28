@@ -11,7 +11,10 @@ use super::{findings_to_mend, needs_of_later_mods};
 use crate::prelude::{Finding, Severity};
 use crate::theme::{self, colors};
 
-const LINE_HEIGHT: f32 = 34.0;
+const LINE_HEIGHT: f32 = 27.0;
+
+/// The heading of a card, up to its first line.
+const HEADING: f32 = 27.0;
 
 /// What the edges of a card take from its height.
 pub(super) const CARD_EDGE: f32 = 30.0;
@@ -26,11 +29,30 @@ const NOTICES_TOLD: usize = 2;
 
 /// Something that wants to be looked at, and the page where that is done.
 #[derive(Debug, PartialEq)]
-struct Notice
+pub(super) struct Notice
 {
     text: String,
+    /// What else is known of it, for whoever points at it.
+    about: String,
     tab: UiTab,
+    /// The one that the page opens, by its id.
+    finding: Option<String>,
     weight: NoticeWeight,
+}
+
+impl Notice
+{
+    fn new(text: String, tab: UiTab, weight: NoticeWeight) -> Self
+    {
+        return Self { text, about: String::new(), tab, finding: None, weight };
+    }
+
+    fn of(finding: &Finding) -> Self
+    {
+        let weight = if finding.severity == Severity::Error { NoticeWeight::Error } else { NoticeWeight::Warning };
+        let about = finding.detail.clone();
+        return Self { about, finding: Some(finding.id.clone()), ..Self::new(finding.title.clone(), UiTab::Health, weight) };
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +73,16 @@ fn counted(count: usize, one: &str, several: &str) -> String
 fn notices_told(count: usize, is_unfolded: bool) -> usize
 {
     return if is_unfolded || count <= NOTICES_TOLD.saturating_add(1) { count } else { NOTICES_TOLD };
+}
+
+/// How tall the card with so many notices is before it is unfolded, so that the card
+/// beside it can end with it.
+pub(super) fn attention_height(notices: usize) -> f32
+{
+    // The line that says how many more there are is as tall as one of them.
+    let lines = notices.clamp(1, NOTICES_TOLD.saturating_add(1));
+    // cast: allow there are three at the most
+    return HEADING + LINE_HEIGHT * lines as f32 + CARD_EDGE;
 }
 
 /// A low card: what it is about, a line about that, and its buttons at the end.
@@ -76,23 +108,18 @@ fn low_card(ui: &mut egui::Ui, icon: Icon, name: &str, about: egui::RichText, hi
 
 impl ManagerWindow
 {
-    /// What the last health check found: each error and each warning that can be
-    /// mended here by its name, and how many warnings there are besides.
+    /// What the last health check found: each error, each warning that can be mended
+    /// here, and the other warnings, all by their names.
     fn health_notices(&self) -> Vec<Notice>
     {
-        let named = |text: String, weight: NoticeWeight| return Notice { text, tab: UiTab::Health, weight };
-        let by_severity = |finding: &Finding| return if finding.severity == Severity::Error { NoticeWeight::Error } else { NoticeWeight::Warning };
-        let mut notices: Vec<Notice> = findings_to_mend(self).into_iter().map(|finding| return named(finding.title.clone(), by_severity(finding))).collect();
+        let named = |text: String, weight: NoticeWeight| return Notice::new(text, UiTab::Health, weight);
+        let mut notices: Vec<Notice> = findings_to_mend(self).into_iter().map(Notice::of).collect();
         let for_mods = needs_of_later_mods(self);
         let is_other = |finding: &&Finding| {
             let is_told_apart = for_mods.iter().any(|need| return std::ptr::eq(*need, *finding));
             return finding.severity == Severity::Warning && !finding.suppressed && finding.install_from.is_none() && !is_told_apart;
         };
-        let others = self.doctor.iter().flat_map(|report| return report.findings.iter()).filter(is_other).count();
-        if others > 0
-        {
-            notices.push(named(counted(others, "warning about the game", "warnings about the game"), NoticeWeight::Warning));
-        }
+        notices.extend(self.doctor.iter().flat_map(|report| return report.findings.iter()).filter(is_other).map(Notice::of));
         if self.health_check.failure().is_some()
         {
             notices.push(named("The game could not be checked".to_string(), NoticeWeight::Error));
@@ -106,12 +133,12 @@ impl ManagerWindow
     }
 
     /// What is not as it should be, each with the page that mends it.
-    fn notices(&self) -> Vec<Notice>
+    pub(super) fn notices(&self) -> Vec<Notice>
     {
         let newer = self.content.updates.as_ref().map_or(0, |badges| return badges.values().filter(|badge| return badge.own).count());
-        let last_run = self.every_run().pop();
+        let has_run_failed = self.every_run().pop().is_some_and(|run| return run.has_failed);
         let told = [
-            (last_run.is_some_and(|run| return run.has_failed), "The last run ended badly".to_string(), UiTab::Telemetry),
+            (has_run_failed, "The last run ended with an error".to_string(), UiTab::Telemetry),
             (!self.pending_runs.is_empty(), counted(self.pending_runs.len(), "run to clean up", "runs to clean up"), UiTab::Run),
             (
                 !self.readme_proposals.is_empty(),
@@ -130,21 +157,24 @@ impl ManagerWindow
                 UiTab::Telemetry,
             ),
         ];
-        let others = told.into_iter().filter(|(is_told, _, _)| return *is_told).map(|(_, text, tab)| return Notice { text, tab, weight: NoticeWeight::Warning });
-        return self.health_notices().into_iter().chain(others).collect();
+        let others = told.into_iter().filter(|(is_told, _, _)| return *is_told).map(|(_, text, tab)| return Notice::new(text, tab, NoticeWeight::Warning));
+        // The health check knows of the last run too, which is told only once.
+        let is_told_below = |notice: &Notice| return has_run_failed && notice.finding.as_deref().is_some_and(|id| return id.starts_with("run."));
+        return self.health_notices().into_iter().filter(|notice| return !is_told_below(notice)).chain(others).collect();
     }
 
     /// What wants to be looked at, on a card that is at least so tall.
-    pub(super) fn attention_card(&mut self, ui: &mut egui::Ui, least: f32)
+    pub(super) fn attention_card(&mut self, ui: &mut egui::Ui, least: f32, notices: &[Notice])
     {
-        let notices = self.notices();
         let unfolded = ui.id().with("all-notices");
         let is_unfolded = ui.data(|data| return data.get_temp(unfolded).unwrap_or(false));
         let told = notices_told(notices.len(), is_unfolded);
         card(ui, |ui| {
             ui.set_min_height(least - CARD_EDGE);
-            ui.spacing_mut().item_spacing.y = 4.0;
+            let heading_at = ui.cursor().top();
+            ui.spacing_mut().item_spacing.y = 0.0;
             ui.horizontal(|ui| heading(ui, Icon::Health, "What needs you"));
+            ui.add_space(HEADING - (ui.cursor().top() - heading_at));
             if self.doctor.is_none() && self.health_check.is_running()
             {
                 ui.horizontal(|ui| {
@@ -164,7 +194,11 @@ impl ManagerWindow
             {
                 if notice_line(ui, notice).clicked()
                 {
-                    self.tab = notice.tab;
+                    match &notice.finding
+                    {
+                        Some(finding) => self.open_finding(finding),
+                        None => self.tab = notice.tab,
+                    }
                 }
             }
             let others = notices.len().saturating_sub(told);
@@ -264,7 +298,8 @@ fn notice_line(ui: &mut egui::Ui, notice: &Notice) -> egui::Response
     side.add(egui::Label::new(text).truncate().selectable(false));
     let ink = if is_near { colors.text } else { colors.faint };
     Icon::ChevronRight.paint(ui.painter(), pos2(line.right() - ICON_SIDE / 2.0, middle), ICON_SIDE, ink);
-    return response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    return if notice.about.is_empty() { response } else { response.on_hover_text(notice.about.as_str()) };
 }
 
 #[cfg(test)]
@@ -273,12 +308,35 @@ mod tests
     use super::*;
     use super::super::next_step::tests::{finding, window_with_mod};
     use crate::prelude::{FixtureValue, collect_doctor_report};
+    use crate::window::PlayedRun;
 
     #[test]
     fn a_line_that_says_more_never_stands_for_a_single_notice()
     {
         assert_eq!([0, 1, 2, 3, 4, 9].map(|count| return notices_told(count, false)), [0, 1, 2, 3, 2, 2]);
         assert_eq!(notices_told(9, true), 9);
+    }
+
+    #[test]
+    fn a_run_that_failed_is_told_once()
+    {
+        let mut window = window_with_mod("notices-failed-run", true);
+        let mut report = collect_doctor_report(&window.game_root()).fixture("the game is checked");
+        report.findings = vec![finding("run.failed", Severity::Warning, None), finding("another", Severity::Warning, None)];
+        window.doctor = Some(report);
+        let told = |window: &ManagerWindow| return window.notices().into_iter().map(|notice| return notice.text).collect::<Vec<String>>();
+        assert_eq!(told(&window), ["run.failed", "another"], "nothing else knows of the run");
+        window.telemetry.runs = vec![PlayedRun { created_unix: 1, profile: String::new(), lasted: Some(60), has_failed: true, told: String::new(), is_now: false }];
+        assert_eq!(told(&window), ["another", "The last run ended with an error"]);
+        std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
+    }
+
+    #[test]
+    fn the_card_beside_the_notices_grows_with_them_up_to_three()
+    {
+        assert_eq!(attention_height(0), attention_height(1));
+        assert!(attention_height(3) > attention_height(2));
+        assert_eq!(attention_height(3), attention_height(9));
     }
 
     #[test]
@@ -295,11 +353,11 @@ mod tests
             let told: Vec<(String, NoticeWeight)> = window.health_notices().into_iter().map(|notice| return (notice.text, notice.weight)).collect();
             let expected = if has_mod_on
             {
-                [("no loader", NoticeWeight::Error), ("1 warning about the game", NoticeWeight::Warning)]
+                [("no loader", NoticeWeight::Error), ("a warning", NoticeWeight::Warning)]
             }
             else
             {
-                [("1 warning about the game", NoticeWeight::Warning), ("1 thing to set up before the first mod", NoticeWeight::Hint)]
+                [("a warning", NoticeWeight::Warning), ("1 thing to set up before the first mod", NoticeWeight::Hint)]
             };
             assert_eq!(told, expected.map(|(text, weight)| return (text.to_string(), weight)));
             std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");

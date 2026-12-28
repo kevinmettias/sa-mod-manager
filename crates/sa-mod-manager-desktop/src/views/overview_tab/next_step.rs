@@ -16,6 +16,9 @@ use crate::theme::{self, colors};
 const TILE_SIDE: f32 = 52.0;
 const TITLE_SIZE: f32 = 23.0;
 
+/// Above and below what stands on the card.
+const EDGE: i8 = 18;
+
 /// The least room for the words of the card beside how much was played, and what is
 /// between the two.
 const LEAST_WORDS: f32 = 400.0;
@@ -185,7 +188,8 @@ fn next_step(window: &ManagerWindow, game: &str) -> NextStep
 
 impl ManagerWindow
 {
-    pub(in crate::views) fn next_step_card(&mut self, ui: &mut egui::Ui)
+    /// What to do next, on a card that is at least so tall.
+    pub(in crate::views) fn next_step_card(&mut self, ui: &mut egui::Ui, least: f32)
     {
         let mut step = next_step(self, &GameFacts::of(ui.ctx(), &self.inputs.game_root).name);
         // A page does not lead to itself.
@@ -196,11 +200,12 @@ impl ManagerWindow
             .fill(theme::mixed(colors.surface, ink, 0.09))
             .stroke(Stroke::new(1.0_f32, theme::mixed(colors.line, ink, 0.35)))
             .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-            .inner_margin(Margin::symmetric(20, 18));
+            .inner_margin(Margin::symmetric(20, EDGE));
         let is_wide = ui.available_width() - 40.0 >= LEAST_WORDS + BEFORE_FIGURES + FIGURES_SIZE.x;
         let figures = if is_wide { PlayFigures::of(&self.every_run(), unix_now()) } else { None };
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
+            ui.set_min_height(least - f32::from(EDGE) * 2.0);
             let whole = ui.max_rect();
             ui.horizontal(|ui| {
                 if figures.is_some()

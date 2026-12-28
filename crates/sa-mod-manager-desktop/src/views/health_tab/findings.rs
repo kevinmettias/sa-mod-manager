@@ -1,6 +1,7 @@
 //! What the doctor found: the worst first, each with what mends it.
 
 use eframe::egui;
+use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::chips::{choice, toggle};
 use super::super::icons::{ICON_SIDE, Icon};
@@ -28,6 +29,14 @@ fn listed(findings: &[Finding], only: Option<Severity>, with_suppressed: bool) -
 
 impl ManagerWindow
 {
+    /// Go to the Health page and open the finding with this id there, as soon as the
+    /// game was checked.
+    pub(crate) fn open_finding(&mut self, finding: &str)
+    {
+        self.asked_finding = Some(finding.to_string());
+        self.tab = UiTab::Health;
+    }
+
     pub(in crate::views) fn findings_list(&mut self, ui: &mut egui::Ui)
     {
         let Some(report) = &self.doctor else
@@ -41,6 +50,9 @@ impl ManagerWindow
         };
         let id = ui.make_persistent_id("shown_severity");
         let mut only: Option<Severity> = ui.data(|data| return data.get_temp(id)).flatten();
+        let mut asked = self.asked_finding.take();
+        // It has to be on the list to be shown there.
+        only = only.filter(|_| return asked.is_none());
         let count = |severity: Option<Severity>| return listed(&report.findings, severity, self.doctor_show_suppressed).len();
         let counts = SEVERITIES.map(|(severity, word)| return (severity, word, count(Some(severity))));
         let all = count(None);
@@ -65,7 +77,8 @@ impl ManagerWindow
             for (place, finding) in findings.into_iter().enumerate()
             {
                 let source = finding.install_from.as_deref().map(|mod_id| return self.title_of_mod(mod_id));
-                if finding_card(ui, finding, source.as_deref(), &format!("{} {place}", finding.id))
+                let is_asked_for = asked.take_if(|asked| return *asked == finding.id).is_some();
+                if finding_card(ui, finding, source.as_deref(), &format!("{} {place}", finding.id), is_asked_for)
                 {
                     installed.clone_from(&finding.install_from);
                 }
@@ -78,9 +91,9 @@ impl ManagerWindow
     }
 }
 
-/// Show one finding. `source` names the mod whose files mend it; whether they are
-/// asked for is the answer.
-fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key: &str) -> bool
+/// Show one finding, open when somebody was led to it. `source` names the mod whose
+/// files mend it; whether they are asked for is the answer.
+fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key: &str, is_open: bool) -> bool
 {
     let mut is_asked_for = false;
     let colors = colors(ui);
@@ -94,9 +107,9 @@ fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key:
         return format!("Put what is missing into the game folder, from {source}. You are asked first, and it can be taken out again.");
     });
     let command = about.as_deref().map(|about| return FoldCommand { icon: Icon::Import, label: "Install…", about, is_asked: &mut is_asked_for });
-    fold_card(icon, &finding.title, &finding.detail).keyed(key).colored(color).commanded(command).show(ui, |ui| {
+    fold_card(icon, &finding.title, &finding.detail).keyed(key).colored(color).commanded(command).asked_for(is_open).told_inside().show(ui, |ui| {
         ui.add(egui::Label::new(&finding.detail).wrap());
-        for evidence in &finding.evidence
+        for evidence in finding.evidence.iter().filter(|evidence| return !finding.detail.contains(evidence.as_str()))
         {
             ui.add(egui::Label::new(egui::RichText::new(evidence).monospace()).wrap());
         }
@@ -115,6 +128,9 @@ fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key:
 mod tests
 {
     use super::*;
+    use crate::preferences::UiPreferences;
+    use crate::prelude::{FixtureValue, collect_doctor_report};
+    use crate::test_support::test_fixture_root;
 
     fn finding(id: &str, severity: Severity, suppressed: bool) -> Finding
     {
@@ -129,6 +145,31 @@ mod tests
             suggested_fix: None,
             install_from: None,
         };
+    }
+
+    #[test]
+    fn a_finding_that_was_asked_for_is_opened_once()
+    {
+        let root = test_fixture_root("asked-finding");
+        std::fs::create_dir_all(&root).fixture("create the game folder");
+        let mut window = ManagerWindow::new(root.clone(), UiPreferences::default());
+        window.open_finding("warning");
+        assert_eq!(window.tab, UiTab::Health);
+        let context = egui::Context::default();
+        let mut draw = |window: &mut ManagerWindow| {
+            let _ = context.run(egui::RawInput::default(), |context| {
+                egui::CentralPanel::default().show(context, |ui| window.findings_list(ui));
+            });
+        };
+        window.doctor = None;
+        draw(&mut window);
+        assert_eq!(window.asked_finding.as_deref(), Some("warning"), "it waits until the game was checked");
+        let mut report = collect_doctor_report(&root).fixture("the game is checked");
+        report.findings = vec![finding("note", Severity::Info, false), finding("warning", Severity::Warning, false)];
+        window.doctor = Some(report);
+        draw(&mut window);
+        assert_eq!(window.asked_finding, None);
+        std::fs::remove_dir_all(root).fixture("remove the game folder");
     }
 
     #[test]

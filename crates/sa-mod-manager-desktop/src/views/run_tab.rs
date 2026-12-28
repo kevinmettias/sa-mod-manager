@@ -40,7 +40,7 @@ impl ManagerWindow
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         let top = ui.cursor().top();
         page_head(ui, "Play", "How the selected profile is launched, and which of its files take part", |_| {});
-        self.next_step_card(ui);
+        self.next_step_card(ui, 0.0);
         let has_loader = GameFacts::of(ui.ctx(), &self.inputs.game_root).loader.is_some();
         if !self.pending_runs.is_empty()
         {
