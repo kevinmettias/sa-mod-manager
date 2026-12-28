@@ -63,6 +63,20 @@ fn is_read_again(ui: &mut ManagerWindow) -> bool
 }
 
 #[test]
+fn a_game_without_a_save_is_told_from_one_that_was_not_looked_at()
+{
+    let root = game("watch-no-save");
+    let mut ui = window(&root);
+    assert!(!ui.has_no_save(), "nobody has looked into the folder yet");
+    ui.refresh_saves();
+    assert!(ui.has_no_save());
+    put_save(&root.join("saves-default").join("GTASAsf1.b"));
+    ui.refresh_save_files();
+    assert!(!ui.has_no_save());
+    fs::remove_dir_all(&root).fixture("remove the game folder");
+}
+
+#[test]
 fn a_save_folder_set_while_the_window_is_open_is_read_at_once()
 {
     let root = game("watch-new-root");

@@ -206,13 +206,24 @@ impl ManagerWindow
                     self.choose_save(Some(path.into()));
                 }
             }
-            Some(SaveChoice::Reload) =>
-            {
-                self.map_panel.reload_from_files();
-                self.game_icons.read_again();
-                self.saves_changed_on_disk();
-            }
+            Some(SaveChoice::Reload) => self.read_all_again(),
         }
+    }
+
+    /// Read the save and the game's files again, also when they have not changed.
+    pub(super) fn read_all_again(&mut self)
+    {
+        self.map_panel.reload_from_files();
+        self.game_icons.read_again();
+        self.saves_changed_on_disk();
+    }
+
+    /// Whether it is known that there is no save that could be shown.
+    pub(crate) fn has_no_save(&self) -> bool
+    {
+        let is_listed = self.save_panel.policy.is_some() && self.save_panel.files_error.is_none();
+        let is_empty = self.save_panel.files.is_empty() && self.set_saves().is_none_or(|saves| return saves.is_empty());
+        return is_listed && is_empty && self.save_source.picked().is_none();
     }
 
     /// The newest save of each story that has any, in the order of the package.

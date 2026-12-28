@@ -4,9 +4,10 @@
 
 use eframe::egui;
 use super::cards::fold;
+use super::failure_card::lone_card;
+use super::icons::{Icon, Weight, labeled_button};
+use super::super::theme::{self, Colors, colors};
 use super::super::window::ManagerWindow;
-use super::CARD_VERTICAL_GAP;
-use super::error_banner::{ERROR_BANNER_BLUE, ERROR_BANNER_GREEN, ERROR_BANNER_RED};
 use crate::settings::config_file_path;
 use crate::workspace::package_problems::{PackageProblem, PackageProblemKind, collect_package_problems};
 
@@ -22,6 +23,19 @@ fn unloaded_packages(problems: &[PackageProblem]) -> Vec<&PackageProblem>
     return problems.iter().filter(|problem| return problem.package.is_some()).collect();
 }
 
+/// The same with the command line or the settings file.
+fn by_hand(ui: &mut egui::Ui)
+{
+    ui.add(egui::Label::new(theme::muted(ui, "Install a package with this command:")).wrap());
+    ui.monospace("packages install <folder or zip>");
+    ui.add(egui::Label::new(theme::muted(ui, "Or name the folder that holds the packages in the settings file, and start the manager again:")).wrap());
+    if let Some(path) = config_file_path()
+    {
+        ui.monospace(path.display().to_string());
+    }
+    ui.monospace(format!("\"{PACKAGE_ROOTS_SETTING}\": [\"D:\\\\sa-mod-manager\\\\packages\"]"));
+}
+
 impl ManagerWindow
 {
     /// The line under the toolbar that names every package on disk that is not
@@ -35,7 +49,7 @@ impl ManagerWindow
             return;
         }
         let names: Vec<&str> = unloaded.iter().filter_map(|problem| return problem.package.as_deref()).collect();
-        let color = egui::Color32::from_rgb(ERROR_BANNER_RED, ERROR_BANNER_GREEN, ERROR_BANNER_BLUE);
+        let color = Colors::of(&ctx.style().visuals).danger;
         let heading = egui::RichText::new(format!("Game packages that are not loaded: {}", names.join(", "))).color(color);
         egui::TopBottomPanel::top("unloaded_packages").show(ctx, |ui| {
             fold(heading).id_salt("unloaded_packages_reasons").show(ui, |ui| {
@@ -60,40 +74,23 @@ impl ManagerWindow
         }
         let unloaded = unloaded_packages(&problems);
         let mut chosen = None;
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.strong("No game packages are loaded");
-            ui.add_space(CARD_VERTICAL_GAP);
-            ui.label(
-                "The manager reads saves, checklists and maps with the data in game packages. \
-                 Without them it cannot open the saves of any game.",
-            );
-            ui.add_space(CARD_VERTICAL_GAP);
-            ui.horizontal_wrapped(|ui| {
-                ui.label("To fix it, install a package with");
-                ui.monospace("packages install <folder or zip>");
-                ui.label("or set");
-                ui.monospace(PACKAGE_ROOTS_SETTING);
-                ui.label("in the settings file to the folder that holds the packages, then start the manager again:");
-            });
-            if let Some(path) = config_file_path()
-            {
-                ui.monospace(path.display().to_string());
-            }
-            ui.monospace(format!("\"{PACKAGE_ROOTS_SETTING}\": [\"D:\\\\sa-mod-manager\\\\packages\"]"));
-            ui.add_space(CARD_VERTICAL_GAP);
-            if ui.button("Choose the packages folder...").clicked()
+        let warning = colors(ui).warning;
+        lone_card(ui, Icon::Warning, warning, "No game packages are loaded", |ui| {
+            let about = "The manager reads saves, checklists and maps with the data in game packages. Without them it cannot open the saves of any game.";
+            ui.add(egui::Label::new(about).wrap());
+            if labeled_button(ui, Icon::Folder, "Choose the packages folder\u{2026}", Weight::Main).clicked()
             {
                 chosen = rfd::FileDialog::new().set_title("Select the folder that holds the game packages").pick_folder();
             }
             if !unloaded.is_empty()
             {
-                ui.add_space(CARD_VERTICAL_GAP);
-                ui.label("These packages were found but not loaded:");
+                ui.label(theme::strong(ui, "Found, but not loaded", theme::BODY_SIZE));
                 for problem in &unloaded
                 {
-                    ui.label(problem.line());
+                    ui.add(egui::Label::new(theme::muted(ui, problem.line())).wrap());
                 }
             }
+            fold("Do it by hand").id_salt("packages_by_hand").show(ui, by_hand);
         });
         if let Some(folder) = chosen
         {

@@ -1,34 +1,26 @@
-//! The dismissible banner that keeps the most recent error on screen.
+//! The banner that keeps the most recent error on screen until it is closed.
 
-use eframe::egui;
+use eframe::egui::{self, Frame, Margin};
+use super::failure_card::failure_strip;
+use super::super::theme::Colors;
 use super::super::window::ManagerWindow;
-
-pub(super) const ERROR_BANNER_RED: u8 = 200;
-
-pub(super) const ERROR_BANNER_GREEN: u8 = 64;
-
-pub(super) const ERROR_BANNER_BLUE: u8 = 64;
 
 impl ManagerWindow
 {
-    /// A dismissible banner for the most recent error, so it persists instead of
-    /// being overwritten by the next transient status line.
+    /// The most recent error, so that it stays and is not replaced by the next
+    /// line of the status bar.
     pub(crate) fn error_banner(&mut self, ctx: &egui::Context)
     {
-        let Some(message) = self.last_error.to_owned() else {
+        let Some(message) = self.last_error.to_owned() else
+        {
             return;
         };
-        let color =
-            egui::Color32::from_rgb(ERROR_BANNER_RED, ERROR_BANNER_GREEN, ERROR_BANNER_BLUE);
-        egui::TopBottomPanel::top("error_banner").show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Dismiss").clicked()
-                {
-                    self.last_error = None;
-                }
-                ui.colored_label(color, "⚠");
-                ui.colored_label(color, message);
-            });
+        let frame = Frame::new().fill(Colors::of(&ctx.style().visuals).window).inner_margin(Margin::symmetric(14, 6));
+        egui::TopBottomPanel::top("error_banner").frame(frame).show(ctx, |ui| {
+            if failure_strip(ui, &message, Some("Close the message"))
+            {
+                self.last_error = None;
+            }
         });
     }
 }

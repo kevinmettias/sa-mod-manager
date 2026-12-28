@@ -66,6 +66,7 @@ impl ManagerWindow
         let name = self.completion.checklist.as_ref().map(|checklist| return self.name_of_shown(&checklist.save));
         self.save_titles.read_wanted(ui.ctx(), &root);
         let has_map_below = self.has_land_to_show();
+        let is_without_save = self.has_no_save();
         let mut asked = None;
         let mut pointed = None;
         card(ui, |ui| {
@@ -81,8 +82,19 @@ impl ManagerWindow
                     });
                     return;
                 }
-                let told = self.completion.error.clone().unwrap_or_else(|| return "There is no save to read yet.".to_string());
-                ui.add(egui::Label::new(theme::muted(ui, told)).wrap());
+                if is_without_save || self.completion.error.is_none()
+                {
+                    let told = "There is no save to read yet. Play the game and save once, and what you have done shows here.";
+                    ui.add(egui::Label::new(theme::muted(ui, told)).wrap());
+                }
+                else
+                {
+                    ui.add(egui::Label::new(theme::muted(ui, "The checklist could not be read.")).wrap());
+                    if labeled_button(ui, Icon::Warning, "See why", Weight::Plain).clicked()
+                    {
+                        asked = Some(Asked::Checklist);
+                    }
+                }
                 return;
             };
             let changes = progress_figures(ui, checklist, &name.unwrap_or_default(), &self.completion.since);

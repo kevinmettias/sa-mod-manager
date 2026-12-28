@@ -18,6 +18,7 @@ mod chips;
 mod progress_marks;
 mod status_bar;
 mod error_banner;
+mod failure_card;
 mod modals;
 mod file_drops;
 mod finder;

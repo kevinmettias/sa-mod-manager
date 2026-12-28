@@ -306,9 +306,10 @@ impl ManagerWindow
             self.save_marks_bar(ui);
         });
         ui.add_space(4.0);
-        if let Some(error) = &self.completion.error
+        if let Some(error) = self.completion.error.clone()
         {
-            ui.colored_label(ui.visuals().error_fg_color, error);
+            let is_shown = self.completion.checklist.is_some();
+            self.page_failure(ui, "The checklist cannot be shown", &error, is_shown);
         }
         let Some(checklist) = &self.completion.checklist else
         {
