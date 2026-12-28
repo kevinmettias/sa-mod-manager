@@ -170,7 +170,7 @@ impl ManagerWindow
         let is_unfolded = ui.data(|data| return data.get_temp(unfolded).unwrap_or(false));
         let told = notices_told(notices.len(), is_unfolded);
         card(ui, |ui| {
-            ui.set_min_height(least - CARD_EDGE);
+            ui.set_min_height((least - CARD_EDGE).max(0.0));
             let heading_at = ui.cursor().top();
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.horizontal(|ui| heading(ui, Icon::Health, "What needs you"));

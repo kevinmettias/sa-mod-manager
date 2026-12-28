@@ -205,7 +205,7 @@ impl ManagerWindow
         let figures = if is_wide { PlayFigures::of(&self.every_run(), unix_now()) } else { None };
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.set_min_height(least - f32::from(EDGE) * 2.0);
+            ui.set_min_height((least - f32::from(EDGE) * 2.0).max(0.0));
             let whole = ui.max_rect();
             ui.horizontal(|ui| {
                 if figures.is_some()

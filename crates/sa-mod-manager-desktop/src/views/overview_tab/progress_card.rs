@@ -85,7 +85,7 @@ impl ManagerWindow
         let mut asked = None;
         let mut pointed = None;
         card(ui, |ui| {
-            ui.set_min_height(least - CARD_EDGE);
+            ui.set_min_height((least - CARD_EDGE).max(0.0));
             let foot = ui.min_rect().top() + least - CARD_EDGE - ROW_HEIGHT;
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| heading(ui, Icon::Completion, "Your progress"));
