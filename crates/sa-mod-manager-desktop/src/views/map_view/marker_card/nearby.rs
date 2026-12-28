@@ -1,10 +1,11 @@
-//! What else can be done close to the item of a card: a line of tiles, the nearest first.
+//! What else can be done close to the item of a card: a line of tiles, one for the nearest
+//! of each kind, with how many there are where there are more.
 //! A click goes on to one of them, and the one under the pointer is ringed on the map.
 
-use eframe::egui::{self, CornerRadius, Stroke, StrokeKind, vec2};
+use eframe::egui::{self, CornerRadius, Stroke, StrokeKind, pos2, vec2};
 use std::collections::HashSet;
 use super::super::MapAction;
-use super::super::markers::look_of_marker;
+use super::super::markers::{draw_count, look_of_marker};
 use super::super::super::compact_text::distance_in_words;
 use super::super::super::super::theme::colors;
 use super::super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
@@ -20,7 +21,7 @@ const REACH: f32 = 0.07;
 pub(super) const TILE_SIDE: f32 = 26.0;
 const TILE_GAP: f32 = 7.0;
 
-/// Something to do close to an item.
+/// The nearest of one kind of thing to do close to an item.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in super::super) struct Near
 {
@@ -28,10 +29,13 @@ pub(in super::super) struct Near
     pub(super) index: usize,
     /// How far away it is, in the units of the game.
     pub(super) away: f64,
+    /// How many of the kind are close, with this one.
+    pub(super) count: usize,
 }
 
-/// What can be done now around `marker` and is shown on the map: of each place one item,
-/// and nothing at its own place, which the card tells of anyway.
+/// What can be done now around `marker` and is shown on the map, by what it is and who
+/// gives it: of each place one item, and nothing at its own place, which the card tells
+/// of anyway.
 pub(in super::super) fn near_to(panel: &MapPanelState, map: &ShownMap, marker: &MapMarker) -> Vec<Near>
 {
     let Some(((world, at), size)) = marker.world.zip(map.place(marker)).zip(map.picture_size()) else
@@ -54,12 +58,26 @@ pub(in super::super) fn near_to(panel: &MapPanelState, map: &ShownMap, marker: &
         .filter_map(|(index, other)| {
             let place = other.world?;
             let key = place.map(f64::to_bits);
-            return (key != world.map(f64::to_bits)).then(|| return (Near { index, away: distance(world, place) }, key));
+            return (key != world.map(f64::to_bits)).then(|| return (Near { index, away: distance(world, place), count: 1 }, key));
         })
         .collect();
     near.sort_by(|(one, _), (other, _)| return one.away.total_cmp(&other.away));
     let mut told = HashSet::new();
-    return near.into_iter().filter(|(_, place)| return told.insert(*place)).map(|(near, _)| return near).take(MOST).collect();
+    let mut kinds: Vec<(Near, (&str, Option<&str>))> = Vec::new();
+    for (near, _) in near.into_iter().filter(|(_, place)| return told.insert(*place))
+    {
+        let Some(other) = map.model.markers.get(near.index) else
+        {
+            continue;
+        };
+        let kind = (other.category.as_str(), other.person.as_deref());
+        match kinds.iter_mut().find(|(_, known)| return *known == kind)
+        {
+            Some((nearest, _)) => nearest.count = nearest.count.saturating_add(1),
+            None => kinds.push((near, kind)),
+        }
+    }
+    return kinds.into_iter().map(|(near, _)| return near).take(MOST).collect();
 }
 
 /// The tiles of what is near.
@@ -68,7 +86,7 @@ pub(super) fn near_tiles(ui: &mut egui::Ui, map: &ShownMap, near: &[Near]) -> Op
     let mut action = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = TILE_GAP;
-        for Near { index, away } in near
+        for Near { index, away, count } in near
         {
             let Some(marker) = map.model.markers.get(*index) else
             {
@@ -77,6 +95,10 @@ pub(super) fn near_tiles(ui: &mut egui::Ui, map: &ShownMap, near: &[Near]) -> Op
             let tile = look_of_marker(map, marker).tile(ui, TILE_SIDE);
             let tile = ui.interact(tile.rect, ui.id().with(("near", index)), egui::Sense::click());
             tile.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &marker.item_name));
+            if *count > 1
+            {
+                draw_count(ui.painter(), pos2(tile.rect.right() - 1.0, tile.rect.top() + 2.0), *count);
+            }
             if tile.hovered() || tile.has_focus()
             {
                 let edge = Stroke::new(2.0_f32, colors(ui).accent);
@@ -88,7 +110,8 @@ pub(super) fn near_tiles(ui: &mut egui::Ui, map: &ShownMap, near: &[Near]) -> Op
                 action = Some(MapAction::Select(*index));
             }
             let far = distance_in_words(*away, map.model.layout.routes.is_in_metres).map(|far| return format!(", {far} from here")).unwrap_or_default();
-            let hint = format!("{}\n{}{far}", marker.item_name, map.category_name(&marker.category));
+            let more = count.checked_sub(1).filter(|more| return *more > 0).map(|more| return format!("\nand {more} more around here"));
+            let hint = format!("{}\n{}{far}{}", marker.item_name, map.category_name(&marker.category), more.unwrap_or_default());
             tile.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint);
         }
     });
@@ -128,7 +151,7 @@ mod tests
     }
 
     #[test]
-    fn of_several_things_at_one_place_one_is_told_and_nothing_far_away()
+    fn of_several_things_of_one_kind_the_nearest_is_told_with_their_number_and_nothing_far_away()
     {
         let mut map = sample_map();
         let first = map.model.markers.first().expect("a marker").clone();
@@ -140,8 +163,11 @@ mod tests
         };
         let mut done = at("done", [x + 1.0, y]);
         done.state = MarkerState::Done;
-        map.model.markers = vec![at("far", [x + 1.0e9, y]), at("beside", [x + 3.0, y]), at("same place", [x + 3.0, y]), at("next", [x, y + 2.0]), done];
+        let mut from_another = at("from another", [x + 4.0, y]);
+        from_another.person = Some("Somebody else".to_string());
+        let (beside, at_the_same_place) = (at("beside", [x + 3.0, y]), at("same place", [x + 3.0, y]));
+        map.model.markers = vec![at("far", [x + 1.0e9, y]), beside, at_the_same_place, at("next", [x, y + 2.0]), done, from_another];
         let near = near_to(&MapPanelState::default(), &map, &first);
-        assert_eq!(near, [Near { index: 3, away: 2.0 }, Near { index: 1, away: 3.0 }]);
+        assert_eq!(near, [Near { index: 3, away: 2.0, count: 2 }, Near { index: 5, away: 4.0, count: 1 }]);
     }
 }

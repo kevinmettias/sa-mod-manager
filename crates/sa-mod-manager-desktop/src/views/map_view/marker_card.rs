@@ -1,12 +1,11 @@
 //! The card of the selected marker, over the top right corner of the map.
 
 use std::path::Path;
-use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
+use eframe::egui::{self, Color32, pos2};
 use super::MapAction;
-use super::category_list::shortened_line;
 use super::closed_areas::closed_strip;
 use super::floating_windows::MARKER_CARD;
-use super::hover_card::{closed_unsaid, own_part};
+use super::hover_card::closed_unsaid;
 use super::markers::look_of_marker;
 use super::place::Place;
 use super::useful_spots::{count_in_words, serving};
@@ -36,7 +35,6 @@ const LEAST_HEIGHT: f32 = 160.0;
 const ITEMS_SHARE: f32 = 0.4;
 
 const TILE_SIDE: f32 = 36.0;
-const ITEM_ROW: f32 = 28.0;
 
 /// With less of the map than this beside it, the card of a stop opens folded: the
 /// way to the stop is what a route is about.
@@ -400,71 +398,6 @@ fn mark_in_save(
     return button.clicked().then_some(MapAction::WantSelected(done));
 }
 
-/// Everything at the place of the selected item; clicking one selects it. The list
-/// opens where the selected one is, below those that are done.
-fn place_items(
-    ui: &mut egui::Ui,
-    map: &ShownMap,
-    place: &Place<'_>,
-    selected: &MapMarker,
-    height: f32,
-) -> Option<MapAction>
-{
-    let mut action = None;
-    let name = place.name(selected);
-    let is_of_one_category = place.is_of_one_category();
-    let mut headed: Option<&str> = None;
-    let shown_last = ui.id().with("map_place_items_shown");
-    let key = MarkerKey::of(selected);
-    let is_new = !ui.is_sizing_pass() && ui.data(|data| return data.get_temp::<MarkerKey>(shown_last)).as_ref() != Some(&key);
-    show_faded_in_card(ui, egui::ScrollArea::vertical().id_salt("map_place_items").max_height(height), |ui| {
-        ui.spacing_mut().item_spacing.y = 1.0;
-        for (index, item) in &place.items
-        {
-            if !is_of_one_category && headed != Some(item.category.as_str())
-            {
-                headed = Some(&item.category);
-                ui.add_space(3.0);
-                ui.label(egui::RichText::new(map.category_name(&item.category)).size(theme::TINY_SIZE).color(colors(ui).faint));
-            }
-            let is_selected = std::ptr::eq(*item, selected);
-            let row = item_row(ui, map, item, own_part(&item.item_name, name), is_selected);
-            if is_selected && is_new
-            {
-                // One more on either side says that the list goes on.
-                ui.scroll_to_rect(row.rect.expand2(vec2(0.0, ITEM_ROW)), None);
-            }
-            if row.clicked()
-            {
-                action = Some(MapAction::Select(*index));
-            }
-        }
-    });
-    if is_new
-    {
-        ui.data_mut(|data| return data.insert_temp(shown_last, key));
-    }
-    return action;
-}
-
-fn item_row(ui: &mut egui::Ui, map: &ShownMap, item: &MapMarker, text: &str, is_selected: bool) -> egui::Response
-{
-    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ITEM_ROW), egui::Sense::click());
-    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, text));
-    let colors = colors(ui);
-    if is_selected || response.hovered() || response.has_focus()
-    {
-        let fill = if is_selected { colors.chosen } else { colors.hovered };
-        ui.painter().rect_filled(row, CornerRadius::same(theme::CONTROL_CORNER), fill);
-    }
-    let middle = row.center().y;
-    look_of_marker(map, item).paint_marker(ui.painter(), pos2(row.left() + 15.0, middle), 8.0, Standing::of(item));
-    let ink = if item.state == MarkerState::Done { colors.muted } else { colors.text };
-    let galley = shortened_line(ui, text, row.width() - 40.0, ink);
-    ui.painter().galley(pos2(row.left() + 32.0, middle - galley.size().y / 2.0), galley, ink);
-    return response;
-}
-
 /// The command that opens this marker again: in this game, and in this save
 /// when the user picked it.
 fn marker_command(game_root: &Path, map: &ShownMap, marker: &MapMarker) -> String
@@ -496,9 +429,11 @@ fn quoted(text: &str) -> String
 }
 
 mod nearby;
+mod place_items;
 mod tools;
 pub(super) use self::nearby::{Near, near_to};
 use self::nearby::near_tiles;
+use self::place_items::place_items;
 use self::tools::{note_field, tools};
 
 #[cfg(test)]
