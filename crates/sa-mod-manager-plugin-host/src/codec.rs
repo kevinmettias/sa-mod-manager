@@ -2,17 +2,18 @@
 //! not what the operation promises.
 
 use crate::map_drawing::DrawingPart;
-use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_drawing, map_icons, map_image, module_error};
+use crate::kept_answers::{Answer, Place, is_kept};
+use crate::{ModuleCall, PluginError, ReadableFolder, execute_module, map_drawing, map_icons, map_image, module_error};
 use sa_mod_manager_map_drawing::MapDrawing;
 use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 /// A codec a package declares, opened for one game folder.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Codec<'a>
 {
     /// The id asked for. A module that answers for a family sees it in the
@@ -23,6 +24,9 @@ pub struct Codec<'a>
     pub contract: &'a str,
     /// The folder the codec reads the game's files from.
     pub install_root: &'a Path,
+    /// The folder for the answers that stay the same until the game's files change.
+    /// Without one the module is asked every time.
+    pub kept_in: Option<PathBuf>,
 }
 
 /// Where one checklist item is in the game world.
@@ -179,7 +183,7 @@ impl Codec<'_>
     {
         let fields = Fields { file: Some(file), prefix: Some(prefix), ..Fields::default() };
         let run = self.ask(CodecOperation::ItemNames, fields)?;
-        return self.item_names_in(&run.text);
+        return self.item_names_in(run.text());
     }
 
     /// A value that changes when the files the codec reads change.
@@ -191,7 +195,7 @@ impl Codec<'_>
     -> Result<Option<String>, PluginError>
     {
         let run = self.ask(CodecOperation::SourceIdentity, Fields { grid, name, ..Fields::default() })?;
-        let response: SourceIdentityResponse = self.read(CodecOperation::SourceIdentity, &run.text)?;
+        let response: SourceIdentityResponse = self.read(CodecOperation::SourceIdentity, run.text())?;
         return Ok(response.identity);
     }
 
@@ -204,7 +208,7 @@ impl Codec<'_>
     -> Result<Option<MapImage>, PluginError>
     {
         let run = self.ask(CodecOperation::MapImage, Fields { grid, name, ..Fields::default() })?;
-        return map_image::decode_response(&run.text, Some(run.memory()))
+        return map_image::decode_response(run.text(), Some(run.memory()))
             .map_err(|reason| return self.invalid(CodecOperation::MapImage, reason));
     }
 
@@ -253,7 +257,7 @@ impl Codec<'_>
     fn drawing_part(&self, part: Option<usize>) -> Result<DrawingPart, PluginError>
     {
         let run = self.ask(CodecOperation::MapDrawing, Fields { part, ..Fields::default() })?;
-        return map_drawing::decode_response(&run.text, run.memory()).map_err(|reason| return self.invalid(CodecOperation::MapDrawing, reason));
+        return map_drawing::decode_response(run.text(), run.memory()).map_err(|reason| return self.invalid(CodecOperation::MapDrawing, reason));
     }
 
     /// The marks the game puts on its map, by the names of their textures: those
@@ -265,7 +269,7 @@ impl Codec<'_>
     pub fn map_icons(&self, names: Option<&[&str]>) -> Result<Option<BTreeMap<String, MapImage>>, PluginError>
     {
         let run = self.ask(CodecOperation::MapIcons, Fields { names, ..Fields::default() })?;
-        return map_icons::decode_response(&run.text, names, Some(run.memory()))
+        return map_icons::decode_response(run.text(), names, Some(run.memory()))
             .map_err(|reason| return self.invalid(CodecOperation::MapIcons, reason));
     }
 
@@ -298,7 +302,7 @@ impl Codec<'_>
     pub fn marker_positions(&self) -> Result<Option<Vec<MarkerPosition>>, PluginError>
     {
         let run = self.ask(CodecOperation::MarkerPositions, Fields::default())?;
-        return self.marker_positions_in(&run.text);
+        return self.marker_positions_in(run.text());
     }
 
     /// The named districts of the game's world.
@@ -309,7 +313,7 @@ impl Codec<'_>
     pub fn areas(&self) -> Result<Option<Vec<NamedArea>>, PluginError>
     {
         let run = self.ask(CodecOperation::Areas, Fields::default())?;
-        return self.areas_in(&run.text);
+        return self.areas_in(run.text());
     }
 
     /// The roads of the game's world.
@@ -320,13 +324,13 @@ impl Codec<'_>
     pub fn roads(&self) -> Result<Option<Vec<Road>>, PluginError>
     {
         let run = self.ask(CodecOperation::Roads, Fields::default())?;
-        return self.roads_in(&run.text);
+        return self.roads_in(run.text());
     }
 
     fn convert_save(&self, operation: CodecOperation, bytes: &[u8]) -> Result<Option<Vec<u8>>, PluginError>
     {
         let run = self.ask(operation, Fields { bytes_hex: Some(encode_hex(bytes)), ..Fields::default() })?;
-        let response: SaveBytesResponse = self.read(operation, &run.text)?;
+        let response: SaveBytesResponse = self.read(operation, run.text())?;
         return response
             .bytes_hex
             .map(|text| {
@@ -336,7 +340,7 @@ impl Codec<'_>
             .transpose();
     }
 
-    fn ask(&self, operation: CodecOperation, fields: Fields<'_>) -> Result<ModuleRun, PluginError>
+    fn ask(&self, operation: CodecOperation, fields: Fields<'_>) -> Result<Answer, PluginError>
     {
         let request = Request {
             contract: MODULE_CONTRACT.to_string(),
@@ -347,12 +351,19 @@ impl Codec<'_>
         let label = self.label();
         let input = serde_json::to_string(&request)
             .map_err(|reason| return module_error(&label, format!("cannot encode request: {reason}")))?;
-        return execute_module(self.module, self.contract, ModuleCall {
-            label: &label,
-            operation: operation.id(),
-            folder: crate::ReadableFolder::plain(self.install_root),
-            input: &input,
-        });
+        let folder = ReadableFolder::plain(self.install_root);
+        let place = self.kept_in.as_deref().filter(|_| return is_kept(operation));
+        let place = place.and_then(|kept_in| return Place::of(kept_in, (self.module, self.contract), (self.id, operation), &input));
+        if let Some(kept) = place.as_ref().and_then(|place| return place.read(folder))
+        {
+            return Ok(Answer::Kept(kept));
+        }
+        let run = execute_module(self.module, self.contract, ModuleCall { label: &label, operation: operation.id(), folder, input: &input })?;
+        if let Some(place) = place
+        {
+            place.keep(&run);
+        }
+        return Ok(Answer::Run(run));
     }
 
     fn label(&self) -> String

@@ -2,7 +2,7 @@ use super::*;
 
 fn codec(contract: &str) -> Codec<'_>
 {
-    return Codec { id: "seventh.items", module: Path::new("absent.wasm"), contract, install_root: Path::new(".") };
+    return Codec { id: "seventh.items", module: Path::new("absent.wasm"), contract, kept_in: None, install_root: Path::new(".") };
 }
 
 #[test]

@@ -50,7 +50,7 @@ impl Fixture
 
     fn codec(&self) -> Codec<'_>
     {
-        return Codec { id: "seventh.map", module: &self.module, contract: "1.0", install_root: &self.root };
+        return Codec { id: "seventh.map", module: &self.module, contract: "1.0", install_root: &self.root, kept_in: None };
     }
 
     fn map_image(&self) -> Result<Option<MapImage>, PluginError>

@@ -7,6 +7,7 @@ use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use crate::progress::{item_key, matches_pattern};
 use super::MapImage;
+use super::at_once::each_of;
 use icon_drawing::PartSchema;
 pub use icon_drawing::IconDrawing;
 
@@ -106,13 +107,10 @@ impl IconsSpec
     /// The icons of the game, with the drawing in the place of each small one that has one.
     fn drawn_anew(&self, mut icons: Icons) -> Icons
     {
-        for (name, picture) in icons.iter_mut().filter(|(_, picture)| return IconDrawing::stands_for(picture))
-        {
-            if let Some(drawing) = self.drawings.get(name)
-            {
-                *picture = drawing.picture();
-            }
-        }
+        let is_small = |name: &String| return icons.get(name).is_some_and(IconDrawing::stands_for);
+        let drawings: Vec<(&String, &IconDrawing)> = self.drawings.iter().filter(|(name, _)| return is_small(name)).collect();
+        let pictures = each_of(&drawings, |(name, drawing)| return ((*name).clone(), drawing.picture()));
+        icons.extend(pictures);
         return icons;
     }
 

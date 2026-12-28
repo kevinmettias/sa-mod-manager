@@ -18,12 +18,15 @@ use wasmi::{Instance, Linker, Memory, Module, Store, TrapCode, TypedFunc};
 mod codec;
 mod compiled_modules;
 mod host_calls;
+mod kept_answers;
 mod limits;
+mod looks;
 mod map_drawing;
 mod map_icons;
 mod map_image;
 mod module_check;
 mod open_folder;
+mod pixel_runs;
 
 pub use codec::{Codec, MapImage, MarkerPosition, NamedArea, Road, RoadKind};
 pub use sa_mod_manager_map_drawing::MapDrawing;
@@ -87,6 +90,12 @@ impl ModuleRun
     fn memory(&self) -> &[u8]
     {
         return self.memory.data(&self.store);
+    }
+
+    /// What the module looked at to answer.
+    fn looks(&self) -> looks::Looks
+    {
+        return self.store.data().folder.looks.borrow().clone();
     }
 }
 

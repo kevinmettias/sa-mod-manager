@@ -20,6 +20,7 @@ moved or copied keeps using its own mods.
 | `mod_meta.json` | Owner presentation overrides and annotations (title, author, summary, description, thumbnail, categories, color, note), keyed by mod id. |
 | `display_meta.json` | Cached provider/local presentation metadata (hosted name, author, version, summary, description, page URL, thumbnail record, fingerprint), keyed by mod id. Not mod identity. |
 | `cache/map/*.shapes` | Maps that a package draws from the game's files, kept until those files change; made again when they are gone. `calibration.toml` beside them is the user's own. |
+| `cache/answers/*.answer` | What the packages' codecs read out of the game's files: roads, places, icons, the map's picture. Each is kept until its codec changes or a file or folder that the codec looked at, and made again when it is gone. |
 | `cache/thumbnails/` | Normalized PNG thumbnails referenced by `display_meta.json`; cache-only, never part of state backups. |
 | `library/<id>/source/` | Extracted/copied mod files the profile materializes. |
 | `library/<id>/import.json` | Import manifest: archive/tree hashes, file count, bytes. |

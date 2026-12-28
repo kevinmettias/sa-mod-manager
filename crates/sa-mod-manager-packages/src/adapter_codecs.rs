@@ -13,10 +13,24 @@ use crate::world_map::drawing::MapDrawing;
 use crate::world_map::icons::Icons;
 use crate::world_map::roads::Road;
 use crate::world_map::{MapImage, MarkerPosition, NamedArea};
-use crate::prelude::{AppError, CodecId, Path};
+use crate::prelude::{AppError, CodecId, Path, PathBuf};
+use sa_mod_manager_foundation::state::state_directory;
 use sa_mod_manager_plugin_contract::{CodecOperation, decode_hex, encode_hex};
 use sa_mod_manager_plugin_host::Codec;
 pub use sa_mod_manager_plugin_host::{LaidOver, ReadableFolder};
+
+/// The folder inside a game's state folder where the answers of codecs are kept.
+const KEPT_ANSWERS: [&str; 2] = ["cache", "answers"];
+
+/// Where the answers about the game in `install_root` are kept: with the other state of
+/// the game, also when the folder is the game as a profile has it, which lies in there.
+/// Nothing is kept for a folder that the manager has no state of.
+fn kept_answers_of(install_root: &Path) -> Option<PathBuf>
+{
+    let state = install_root.ancestors().map(state_directory).find(|state| return state.is_dir())?;
+    let is_its_own = state.parent() == Some(install_root) || install_root.starts_with(&state);
+    return is_its_own.then(|| return KEPT_ANSWERS.iter().fold(state, |folder, name| return folder.join(name)));
+}
 
 /// The codecs of one package and of the packages it depends on.
 #[derive(Clone, Debug, Default)]
@@ -58,6 +72,7 @@ impl CodecSet
                     module: &codec.module_path,
                     contract: &codec.contract,
                     install_root,
+                    kept_in: kept_answers_of(install_root),
                 };
             });
     }

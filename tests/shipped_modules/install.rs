@@ -70,7 +70,7 @@ impl ShippedCodec
     /// The codec, asked about this game folder.
     pub(super) fn of<'a>(&'a self, install: &'a Install) -> Codec<'a>
     {
-        return Codec { id: &self.id, module: &self.module, contract: "1.0", install_root: install.root() };
+        return Codec { id: &self.id, module: &self.module, contract: "1.0", install_root: install.root(), kept_in: None };
     }
 }
 

@@ -41,14 +41,23 @@ pub(crate) fn offered() -> [(&'static str, FuncType); 6]
 }
 
 #[derive(Debug)]
-enum ReadFileError
+pub(crate) enum ReadFileError
 {
     NotFound,
     Denied,
     TooLarge,
 }
 
-fn contained_entry_path(
+/// Where a file is that the module asks for, and the note that it did.
+fn contained_entry_path(folder: &OpenFolder, relative: &str) -> Result<PathBuf, ReadFileError>
+{
+    let place = entry_path(folder, relative, false);
+    folder.looks.borrow_mut().at(relative, &place);
+    return place;
+}
+
+/// The place of a path in the folder, which itself is one with `allow_root`.
+pub(crate) fn entry_path(
     folder: &OpenFolder,
     relative: &str,
     allow_root: bool,
@@ -96,7 +105,7 @@ fn contained_entry_path(
 
 fn read_contained_file(folder: &OpenFolder, relative: &str) -> Result<Vec<u8>, ReadFileError>
 {
-    let canonical = contained_entry_path(folder, relative, false)?;
+    let canonical = contained_entry_path(folder, relative)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -116,7 +125,7 @@ fn read_contained_file(folder: &OpenFolder, relative: &str) -> Result<Vec<u8>, R
 
 fn contained_file_size(folder: &OpenFolder, relative: &str) -> Result<u64, ReadFileError>
 {
-    let canonical = contained_entry_path(folder, relative, false)?;
+    let canonical = contained_entry_path(folder, relative)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -130,7 +139,7 @@ fn sha256_contained_file(
     relative: &str,
 ) -> Result<String, ReadFileError>
 {
-    let canonical = contained_entry_path(folder, relative, false)?;
+    let canonical = contained_entry_path(folder, relative)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -153,7 +162,7 @@ fn find_contained_sha256_window(
     {
         return Err(ReadFileError::Denied);
     }
-    let canonical = contained_entry_path(folder, relative, false)?;
+    let canonical = contained_entry_path(folder, relative)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -214,7 +223,7 @@ fn read_contained_range(
     {
         return Err(ReadFileError::Denied);
     }
-    let canonical = contained_entry_path(folder, relative, false)?;
+    let canonical = contained_entry_path(folder, relative)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -243,13 +252,21 @@ fn read_contained_range(
     return Ok(bytes);
 }
 
+/// What is in a folder that the module asks for, and the note that it did.
 fn list_contained_directory(
     folder: &OpenFolder,
     relative: &str,
 ) -> Result<Vec<u8>, ReadFileError>
 {
+    let listing = listing_of(folder, relative);
+    folder.looks.borrow_mut().listed(relative, listing.as_deref().ok());
+    return listing;
+}
+
+pub(crate) fn listing_of(folder: &OpenFolder, relative: &str) -> Result<Vec<u8>, ReadFileError>
+{
     let laid = folder.laid_over.entries_of(relative);
-    let listing = match contained_entry_path(folder, relative, true)
+    let listing = match entry_path(folder, relative, true)
     {
         Ok(canonical) if canonical.is_dir() => Some(fs::read_dir(&canonical).map_err(|_| ReadFileError::NotFound)?),
         // A folder that is only laid over the other one.

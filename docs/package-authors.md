@@ -2567,6 +2567,12 @@ path, a `\` and `..` are refused, and so is a link that leads out of the folder.
 folder is the game root; part 6 names the exceptions. A module can only read. There is no function to write
 a file, start a program, open a network connection or ask the time.
 
+**Answers are kept.** The host notes every path that a codec asks for and every folder that it lists. It
+gives the same answer again without running the module, also after a restart, until the module, the request
+or one of those files and folders is another one. A file counts as another one when its place, its size or
+its times change. Saves and `map_drawing` are left out: a save is never kept, and a drawing is kept by its
+`source_identity`. You have nothing to do for this, and an error is never kept.
+
 ### Limits
 
 | | Most operations | `map_image` | `map_icons` | `source_identity` |

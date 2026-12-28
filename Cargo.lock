@@ -3058,6 +3058,7 @@ name = "sa-mod-manager-plugin-host"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
  "sa-mod-manager-map-drawing",
  "sa-mod-manager-plugin-contract",
  "serde",

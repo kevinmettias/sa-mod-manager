@@ -32,6 +32,23 @@ fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
     return worlds.iter().map(|world| MarkerPosition { id: None, world: *world, end: None, number: None }).collect();
 }
 
+#[test]
+fn answers_are_kept_with_the_other_state_of_the_game()
+{
+    let root = std::env::temp_dir().join(format!("sa-mod-manager-kept-answers-of-{}", std::process::id()));
+    let [game, unmanaged] = ["game", "game/episodes"].map(|name| return root.join(name));
+    std::fs::create_dir_all(&unmanaged).expect("the game's folder");
+    assert_eq!(kept_answers_of(&game), None, "the manager has no state of it");
+    let state = state_directory(&game);
+    let as_played = state.join("deployments").join("default").join("root");
+    std::fs::create_dir_all(&as_played).expect("the game as a profile has it");
+    let kept = Some(state.join("cache").join("answers"));
+    assert_eq!(kept_answers_of(&game), kept);
+    assert_eq!(kept_answers_of(&as_played), kept);
+    assert_eq!(kept_answers_of(&unmanaged), None, "a game inside another one has a state of its own");
+    std::fs::remove_dir_all(&root).expect("remove the folder");
+}
+
 /// The declaration of a package that answers every operation with one module.
 fn codec(id: &str, module_path: PathBuf) -> CodecSpec
 {

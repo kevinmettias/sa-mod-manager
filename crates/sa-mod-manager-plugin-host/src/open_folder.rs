@@ -3,6 +3,8 @@
 //! the files first.
 
 use std::collections::BTreeMap;
+use crate::looks::Looks;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 /// Files that a module finds in its folder although they lie elsewhere. The
@@ -89,7 +91,8 @@ impl<'a> ReadableFolder<'a>
 
     pub(crate) fn opened(self) -> OpenFolder
     {
-        return OpenFolder { root: self.root.canonicalize().ok(), laid_over: self.laid_over.cloned().unwrap_or_default() };
+        let laid_over = self.laid_over.cloned().unwrap_or_default();
+        return OpenFolder { root: self.root.canonicalize().ok(), laid_over, looks: RefCell::default() };
     }
 }
 
@@ -99,6 +102,8 @@ pub(crate) struct OpenFolder
     /// Nothing for a folder that is not there: a module then finds no file.
     pub(crate) root: Option<PathBuf>,
     pub(crate) laid_over: LaidOver,
+    /// What the module looked at so far.
+    pub(crate) looks: RefCell<Looks>,
 }
 
 #[cfg(test)]
