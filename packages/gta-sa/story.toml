@@ -890,6 +890,49 @@ items = ["skills/combat-shotgun"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
 place = "The weapon lies in Las Venturas"
 
+[[available]]
+items = ["skills/gambling"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+place = "The casinos stand in Las Venturas"
+
+# ------------------
+# Feats and trophies
+# ------------------
+
+[[available]]
+items = ["feats/dancing"]
+place = "A club, such as the Alhambra in Idlewood"
+note = "The save keeps the last dance only, so save right after a good one."
+
+[[available]]
+items = ["feats/basketball"]
+place = "Any basketball court with a ball"
+note = "Look back while you hold the ball to start the challenge. Each hoop adds time, and one from far away counts twice."
+
+[[available]]
+items = ["feats/insane-stunt"]
+note = "In one jump: more than 4 m high and 40 m far, two flips, and more than a full turn."
+
+[[available]]
+items = ["feats/bench-press", "feats/dumbbells"]
+after = ["missions_los_santos/drive-thru"]
+place = "Any gym"
+
+[[available]]
+items = ["trophies/respect"]
+note = "Missions, gang territory, clothes, fitness and a girlfriend all add to it."
+
+[[available]]
+items = ["trophies/sex-appeal"]
+note = "It follows from clothes, tattoos, muscle and the car you drive, so it can fall again."
+
+[[available]]
+items = ["trophies/invited-in"]
+note = "Take a girlfriend home after a date that went well."
+
+[[available]]
+items = ["trophies/kills", "trophies/busted", "trophies/drowned"]
+
 # -----------------------
 # Gyms and shooting range
 # -----------------------

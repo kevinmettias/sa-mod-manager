@@ -919,6 +919,7 @@ item = [
     { id = "smg", name = "SMG", state = { field = "stats.float[76]", at_least = 1000 } },
     { id = "ak-47", name = "AK-47", state = { field = "stats.float[77]", at_least = 1000 } },
     { id = "m4", name = "M4", state = { field = "stats.float[78]", at_least = 1000 } },
+    { id = "gambling", name = "Gambling", state = { field = "stats.float[81]", at_least = 1000 } },
 ]
 
 # The job in the black van gives no point, but a reward for the rest of the game. The
@@ -940,6 +941,35 @@ mark = { done = 1, undone = 0 }
 early = { level = "fine" }
 item = [
     { id = "beat-the-cock", name = "Beat the Cock! (either triathlon)", state = { field = "script.global[1806]" } },
+]
+
+# Results the game keeps in its statistics. Of dances it keeps the last one only, and
+# opens all tracks of a club as long as that one had 7,500 points.
+[[category]]
+id = "feats"
+name = "Feats"
+early = { level = "fine" }
+item = [
+    { id = "dancing", name = "Dancing: 7,500 points", state = { field = "stats.int[36]", at_least = 7500 }, amount = { called = "points in the last dance" } },
+    { id = "basketball", name = "Basketball: 30 points in the challenge", state = { field = "stats.int[95]", at_least = 30 }, amount = { called = "points" } },
+    { id = "insane-stunt", name = "Quadruple insane stunt", state = { field = "stats.int[23]", at_least = 7 } },
+    { id = "bench-press", name = "Bench press: 320 lbs", state = { field = "stats.float[46]", at_least = 320 }, amount = { called = "lbs" } },
+    { id = "dumbbells", name = "Dumbbells: 110 lbs", state = { field = "stats.float[47]", at_least = 110 }, amount = { called = "lbs" } },
+]
+
+# What the trophies of the console editions and of the Definitive Edition ask for, where
+# the save shows it and no other category has it.
+[[category]]
+id = "trophies"
+name = "Trophies of other editions"
+early = { level = "fine" }
+item = [
+    { id = "respect", name = "Total respect at the maximum", state = { field = "stats.float[64]", at_least = 1000 }, amount = { called = "points" } },
+    { id = "sex-appeal", name = "Sex appeal at the maximum", state = { field = "stats.float[25]", at_least = 1000 }, amount = { called = "points" } },
+    { id = "invited-in", name = "Invited in by a girlfriend", state = { field = "stats.int[67]", at_least = 1 } },
+    { id = "kills", name = "4,000 people wasted", state = { field = "stats.int[1]", at_least = 4000 }, amount = { called = "people" } },
+    { id = "busted", name = "Busted 50 times", state = { field = "stats.int[13]", at_least = 50 }, amount = { called = "times" } },
+    { id = "drowned", name = "Drowned once", state = { field = "stats.int[50]", at_least = 1 } },
 ]
 
 # -------------------------------------------------

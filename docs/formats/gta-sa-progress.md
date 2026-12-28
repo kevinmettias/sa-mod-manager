@@ -623,6 +623,41 @@ a count, that many pairs of item key and price, then the number of flags and the
 flags. Saves 1 and 2 have no such price. The finished save has some, and could not be
 read before 2026-12-26 because the flags were expected directly after the count.
 
+## Feats, gambling and the trophies of other editions
+
+None of this gives a point. All of it is in the statistics (block 16; `stats.float[n]` is statistic n,
+`stats.int[n]` is statistic 120 + n).
+
+| Item | Statistic | What the script does |
+|---|---|---|
+| Dancing | 156, last dance score | `dance.scm` writes the score at the end of every dance. `bar_ambience.scm` reads the statistic when the player enters a club and opens all tracks from 7,500 points; during a visit it asks for 3,500, 6,000 and 7,500 |
+| Basketball | 215, highest score | the main script writes the best score of the timed challenge; a hoop from less than 6 m is one point, from farther away two |
+| Insane stunt | 143, best stunt | 1, 3, 5 or 7 for one to four of these in a jump: higher than 4 m, farther than 40 m, more than one flip, turned by more than 360° |
+| Bench press, dumbbells | 46, 47 | the gym scripts write the heaviest weight; the last steps are 320 and 110 |
+| Gambling | 81 | every bet adds its dollars × 0.001, won or lost; tables ask for 1, 10, 100 or 1,000 |
+| Invited in by a girlfriend | 187 | the main script counts it after a date |
+| Busted, wasted, drowned | 133, 121, 170 | the program counts them |
+| Total respect, sex appeal | 64, 25 | the program works them out, up to 1,000 |
+
+*Confidence: documented by the scripts; verified for dancing, both weights and the stunt, which are 6,120, 320, 110
+and 3 in the owner's save. Source: `main.scm` and `script.img` of the PC version, read with the command table of
+Sanny Builder, 2026-12-28.*
+
+The numbers of the basketball item and of the category "Trophies of other editions" are those of the console trophies
+and of the Definitive Edition (gta.wiki, "Achievements and Trophies in GTA San Andreas"). The version these packages
+are for has none.
+
+What the save does not show, so that nobody has to look again:
+
+- **Lowrider contest:** `lowr.scm` pays the bet and notes no win. The race in lowriders is on the list of races.
+- **A perfect dance** has no mark of its own, and only the last dance is kept.
+- **Pool:** the statistics 195 to 197 exist, but no script writes them.
+- **Bets:** the most won and lost at once (38, 39) are kept for all games together, so a win at the
+  wheel, the races or roulette cannot be told apart.
+- **Other trophies:** meals and resprays are counted without the place or the stars, and clothes, hair and tattoos
+  in three sums. A mission done without being seen, or a day without a crime, leaves nothing. Maximum
+  weight works against sex appeal and is left out.
+
 ## Not in the checklist
 
 - **Arcade records** award no point of their own and have no proven state here.

@@ -323,3 +323,16 @@ note = "A car takes about 25 hits before it burns. Then step back until the gara
 gain = 2
 each = "hit"
 a_minute = 40
+
+# --- Casino ----------------------------------------------------------------
+
+[[skill]]
+item = "skills/gambling"
+group = "Casino"
+good_for = "which tables let you play: they ask for 1, 10, 100 or all 1,000 points"
+
+[[skill.way]]
+do = "Bet at any table or machine of a casino"
+place = "the casinos of Las Venturas"
+note = "Each $1,000 you stake gives a point, whether you win or lose."
+after = ["missions_san_fierro/yay-ka-boom-boom"]
