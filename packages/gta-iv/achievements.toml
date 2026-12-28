@@ -102,6 +102,25 @@ items = ["minigames/pool"]
 id = "QUBBEAT"
 items = ["minigames/qub3d"]
 
+# The tours, the bridges, the darts and the dates can be done in every story; the saves of the base game tell them.
+[[achievement]]
+id = "ALLHELITOURTAKEN"
+items = ["helicopter_tours/*"]
+what = "tours flown"
+
+[[achievement]]
+id = "UNDERALLBRIDGES"
+items = ["bridges/*"]
+what = "bridges flown under"
+
+[[achievement]]
+id = "SCOREDARTGAME"
+items = ["feats/darts-180"]
+
+[[achievement]]
+id = "DATING"
+items = ["feats/invited_in"]
+
 # Friends.
 
 [[achievement]]
@@ -147,6 +166,15 @@ items = ["tlad_story_missions/tlad-mission-102"]
 id = "E1FINISHSTORY"
 items = ["tlad_story_missions/tlad-mission-112"]
 
+[[achievement]]
+id = "E1BUDDYSTAT"
+items = ["tlad_toughness/*"]
+what = "brothers at full toughness"
+
+[[achievement]]
+id = "E1KNOCKOFF"
+items = ["tlad_feats/tlad-racers"]
+
 # The Ballad of Gay Tony.
 
 [[achievement]]
@@ -175,30 +203,30 @@ id = "E2ALLFLAIR"
 items = ["tbogt_full_scores/*"]
 what = "missions at 100%"
 
-[[untied]]
-ids = [
-    "TURKEY", "SCOREDARTGAME", "BIKEWHEELIE", "CARROLLS", "CHAINREACTION", "MELEECOUNTER", "WANTEDLEVEL6STARSURVIVAL",
-    "LOSERATING", "E1KNOCKOFF", "E2GOLF", "E2FREEFALL",
-]
-why = "it is one feat, of which no place in the save is known"
-
-[[untied]]
-ids = ["DATING", "TAXIPASSANGER", "ALLHELITOURTAKEN"]
-why = "the checklist has no item for it, and where the save keeps it is not known"
-
-[[untied]]
-ids = ["UNDERALLBRIDGES"]
-why = "the save counts the bridges flown under, but not which ones they were"
+[[achievement]]
+id = "E2FIGHTC"
+items = ["tbogt_feats/tbogt-cage-championship"]
 
 [[achievement]]
-id = "E1BUDDYSTAT"
-items = ["tlad_toughness/*"]
-what = "brothers at full toughness"
+id = "E2DANCE"
+items = ["tbogt_feats/tbogt-perfect-dance-*"]
+what = "clubs with a perfect dance"
+
+[[achievement]]
+id = "E2GOLF"
+items = ["tbogt_feats/tbogt-golf-flags"]
+
+[[untied]]
+ids = [
+    "TURKEY", "CARROLLS", "CHAINREACTION", "MELEECOUNTER", "WANTEDLEVEL6STARSURVIVAL", "LOSERATING",
+    "TAXIPASSANGER",
+]
+why = "it is one feat, and the game gives it at that moment without a note in the save"
+
+[[untied]]
+ids = ["BIKEWHEELIE", "E2FREEFALL"]
+why = "the save has the longest wheelie and the longest free fall, but in which measure is not known"
 
 [[untied]]
 ids = ["STREETLIGHTSDOWN"]
-why = "it is a race against the clock: the checklist has the missions, but not whether the thirty hours are over"
-
-[[untied]]
-ids = ["E2FIGHTC", "E2DANCE"]
-why = "the save says that the game was played, but not that the championship was won or both dances were perfect"
+why = "it is a race against the clock: the save has the hours the story took, but the checklist cannot ask for so few"

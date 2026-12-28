@@ -1,9 +1,10 @@
 //! Places of missions, activities and side jobs, from made-up scripts.
 
-use super::activities::{friend_activities, minigames, triathlons};
+use super::activities::{booty_calls, friend_activities, gay_tony_feats, minigames, triathlons};
 use super::cab_jobs::cab_jobs;
 use super::characters::{gay_tony_characters, girlfriends, random_characters};
 use super::odd_jobs::{assassinations, base_jumps, bike_thefts, exotic_exports, gang_wars, races};
+use super::script_positions::{bridges, helicopter_tours};
 use super::story_missions::{gay_tony_missions, story_missions};
 use super::*;
 use crate::test_files::{MemoryFiles, TEST_KEY, TestScript, image_archive};
@@ -527,5 +528,99 @@ fn a_category_without_any_place_is_refused_with_the_reason()
     assert_eq!(
         missing.to_string(),
         "`common/data/cdimages/script.img` has no `roman10m.sco`"
+    );
+}
+
+const IS_IN_BOX: u32 = 0x0437_222B;
+const IS_IN_SLANTED_BOX: u32 = 0x6101_57C9;
+
+/// Asks whether the player is in a box around a point.
+fn watch(script: TestScript, middle: [f32; 2]) -> TestScript
+{
+    let size = |script: TestScript| return [50.0, 1.0, 9.0].into_iter().fold(script, TestScript::coordinate);
+    return size(script.small(0).point(middle)).small(0).native_named(IS_IN_BOX, 8);
+}
+
+/// Sets the flag of a bridge, in an array that all scripts share.
+fn flown_under(script: TestScript, bridge: i8) -> TestScript
+{
+    return script.small(1).global_element(bridge, 1, 4000).op(50, &[]);
+}
+
+fn bridge_places(script: TestScript) -> Result<ItemPlaces, CodecError>
+{
+    return read(Edition::Base, vec![("stat_bridge.sco", script)], bridges);
+}
+
+#[test]
+fn a_bridge_is_between_the_boxes_that_were_watched_before_its_flag_was_set()
+{
+    let first = watch(watch(script(), [500.0, 500.0]), [100.0, 20.0]);
+    let first = flown_under(watch(flown_under(first, 0), [100.0, 40.0]), 0);
+    let slanted = first.small(0).point([10.0, 10.0]).point([30.0, 50.0]);
+    let slanted = slanted.coordinate(4.0).small(0).native_named(IS_IN_SLANTED_BOX, 9);
+
+    let places = bridge_places(flown_under(slanted, 1));
+
+    assert_eq!(places, Ok(ItemPlaces::Listed(vec![[100.0, 30.0], [20.0, 30.0]])));
+}
+
+#[test]
+fn bridges_with_a_gap_in_their_numbers_are_refused()
+{
+    let script = flown_under(watch(script(), [100.0, 20.0]), 0);
+
+    let error = bridge_places(flown_under(script, 2)).expect_err("bridge 1 is missing");
+
+    assert_eq!(error.to_string(), "`stat_bridge.sco` has no place for bridge 1");
+}
+
+#[test]
+fn every_helicopter_tour_starts_where_the_helicopters_stand()
+{
+    let code = point_in_local(point_in_local(script(), 217, [345.0, -717.0]), 220, [366.0, -731.0]);
+
+    let tours = read(Edition::Base, vec![("manhat_heli_tours.sco", code)], helicopter_tours);
+
+    assert_eq!(tours, Ok(ItemPlaces::Listed(vec![[345.0, -717.0]; 5])));
+}
+
+#[test]
+fn each_booty_call_is_at_the_door_its_part_of_the_script_stores()
+{
+    let doors = (0_i8..12).fold(script(), |code, number| {
+        return point_in_local(point_in_local(code, 161, [f32::from(number) + 0.5, 7.0]), 300, [900.0, 900.0]);
+    });
+
+    let places = read(Edition::BalladOfGayTony, vec![("bootycall.sco", doors)], booty_calls);
+
+    let Ok(ItemPlaces::Named(homes)) = places else
+    {
+        panic!("{places:?}");
+    };
+    assert_eq!(homes.len(), 10);
+    assert_eq!(homes.first(), Some(&("tbogt-booty_call-jojo".to_string(), [0.5, 7.0])));
+    assert_eq!(homes.last(), Some(&("tbogt-booty_call-domino".to_string(), [9.5, 7.0])));
+}
+
+#[test]
+fn a_feat_is_where_its_game_is_played()
+{
+    let places = [(1, [10.0, 1.0], 120), (2, [20.0, 2.0], 109), (3, [30.0, 3.0], 52), (4, [40.0, 4.0], 49)];
+
+    let club = point_in_local(point_in_local(script(), 10, [0.1, 0.04]), 20, [-430.0, 350.0]);
+    let scripts = vec![("ambnightclubhc2.sco", club), ("main.sco", main_script(&[], &[], &places))];
+
+    let feats = read(Edition::BalladOfGayTony, scripts, gay_tony_feats);
+
+    assert_eq!(
+        feats,
+        named(&[
+            ("tbogt-cage-championship", [10.0, 1.0]),
+            ("tbogt-golf-flags", [20.0, 2.0]),
+            ("tbogt-darts-180", [30.0, 3.0]),
+            ("tbogt-bowling", [40.0, 4.0]),
+            ("tbogt-perfect-dance-hercules", [-430.0, 350.0]),
+        ])
     );
 }

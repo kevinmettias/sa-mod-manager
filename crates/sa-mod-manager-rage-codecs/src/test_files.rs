@@ -310,6 +310,12 @@ impl TestScript
         return self.small(index).small(words).local(array).op(65, &[]);
     }
 
+    /// The address of element `index` of an array that all scripts share.
+    pub(crate) fn global_element(self, index: i8, words: i8, array: i16) -> Self
+    {
+        return self.small(index).small(words).short(array).op(64, &[]).op(65, &[]);
+    }
+
     pub(crate) fn native(self, arguments: u8) -> Self
     {
         return self.op(45, &[arguments, 0, 1, 2, 3, 4]);

@@ -1495,6 +1495,84 @@ count = 26
 stride = 4
 element = { type = "i32", category = "completion", description = "Best score of the mission, 0 to 100; 0 before it is scored. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }
 
+# The five helicopter tours, and the fourteen bridges a helicopter was flown under. Every story has its own.
+[[format.array]]
+path = "completion.helicopter_tours"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 54864 }
+count = 5
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once this tour was flown to its end. Base game only.", edit = { min = 0, max = 1 }, confidence = "verified", source = "manhat_heli_tours.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-28" }
+
+[[format.array]]
+path = "completion.bridges"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 278584 }
+count = 14
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once a helicopter was flown under this bridge. Base game only.", edit = { min = 0, max = 1 }, confidence = "verified", source = "stat_bridge.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-28" }
+
+[[format.array]]
+path = "completion.tlad.helicopter_tours"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 57076 }
+count = 5
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once this tour was flown to its end. The Lost and Damned only.", edit = { min = 0, max = 1 }, confidence = "documented", source = "manhat_heli_tours.sco; SGTA401 saves 2026-12-28" }
+
+[[format.array]]
+path = "completion.tlad.bridges"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 174820 }
+count = 14
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once a helicopter was flown under this bridge. The Lost and Damned only.", edit = { min = 0, max = 1 }, confidence = "documented", source = "stat_bridge.sco; SGTA401 saves 2026-12-28" }
+
+[[format.array]]
+path = "completion.tbogt.helicopter_tours"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 57272 }
+count = 5
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once this tour was flown to its end. The Ballad of Gay Tony only.", edit = { min = 0, max = 1 }, confidence = "documented", source = "manhat_heli_tours.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-28" }
+
+[[format.array]]
+path = "completion.tbogt.bridges"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 191584 }
+count = 14
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once a helicopter was flown under this bridge. The Ballad of Gay Tony only.", edit = { min = 0, max = 1 }, confidence = "verified", source = "stat_bridge.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-28" }
+
+# Maisonette 9, then Hercules.
+[[format.array]]
+path = "completion.tbogt.perfect_dances"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 140772 }
+count = 2
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once the group dance of this club was perfect. The Ballad of Gay Tony only.", edit = { min = 0, max = 1 }, confidence = "verified", source = "busstop.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-28" }
+
+# The ten women who can be called, and two more whom the finished game never brings.
+[[format.array]]
+path = "completion.tbogt.booty_calls"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 195096 }
+count = 12
+stride = 4
+element = { type = "i32", category = "completion", description = "How often Luis was with this woman after a call. The Ballad of Gay Tony only.", edit = { min = 0, max = 99 }, confidence = "verified", source = "bootycall.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-28" }
+
+[[format.field]]
+path = "completion.tbogt.cage_championships"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 62004 }
+type = "i32"
+category = "completion"
+description = "Championships of the L.C. Cage Fighters won. The Ballad of Gay Tony only."
+edit = { min = 0, max = 99 }
+confidence = "verified"
+source = "fightclubring.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-28"
+
 # How much each friend likes and respects the player, from the friend's own record. The
 # statistics of the same names follow it: main.sco copies the numbers when they
 # change. A record is only in use once the contact is a friend.
@@ -2045,6 +2123,113 @@ category = "stats"
 description = "Number of bridges flown under stat (ID 281)."
 confidence = "verified"
 source = "GTAMods Saves (GTA 4) block 13; SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.darts_180s"
+at = { anchor = "block", index = 13, plus = -4561, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Times 180 was scored with three darts (ID 321)."
+edit = { min = 0, max = 9999 }
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400 to SGTA414 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.helicopter_tours"
+at = { anchor = "block", index = 13, plus = -4777, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Helicopter tours taken, repeats too (ID 267)."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400 to SGTA414 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.scored_with_girl"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -4585, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Times a date invited Niko in (ID 315). Base game only."
+edit = { min = 0, max = 9999 }
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tlad.racers_knocked_off"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 13, plus = -5293, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Racers knocked off their bikes (ID 138). The Lost and Damned only."
+edit = { min = 0, max = 9999 }
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tlad.hi_lo_wins"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 13, plus = -5129, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Games of hi-lo won (ID 179). The Lost and Damned only."
+edit = { min = 0, max = 9999 }
+confidence = "documented"
+source = "GTAMods List of statistics (GTA4); SGTA401 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tlad.bowling_wins"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 13, plus = -4545, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Bowling games won (ID 325). The Lost and Damned only."
+edit = { min = 0, max = 9999 }
+confidence = "documented"
+source = "GTAMods List of statistics (GTA4); SGTA401 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tlad.qub3d_high_score"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 13, plus = -4441, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "QUB3D high score (ID 351). The Lost and Damned only."
+edit = { min = 0, max = 9999999 }
+confidence = "documented"
+source = "GTAMods List of statistics (GTA4); SGTA401 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tbogt.golf_flags_hit"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4997, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Flags hit with a golf ball (ID 212). The Ballad of Gay Tony only."
+edit = { min = 0, max = 9999 }
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA402, SGTA403 and SGTA414 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tbogt.bowling_wins"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4545, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Bowling games won (ID 325). The Ballad of Gay Tony only."
+edit = { min = 0, max = 9999 }
+confidence = "documented"
+source = "GTAMods List of statistics (GTA4); SGTA402, SGTA403 and SGTA414 saves 2026-12-28"
+
+[[format.field]]
+path = "stats.tbogt.qub3d_high_score"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4441, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "QUB3D high score (ID 351). The Ballad of Gay Tony only."
+edit = { min = 0, max = 9999999 }
+confidence = "documented"
+source = "GTAMods List of statistics (GTA4); SGTA402, SGTA403 and SGTA414 saves 2026-12-28"
 
 [[format.field]]
 path = "stats.activities_with_brucie"

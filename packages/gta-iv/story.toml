@@ -2221,3 +2221,92 @@ note = "If it does not work out, play the mission again from the phone after the
 items = ["tbogt_full_scores/tbogt-score-*"]
 after = ["tbogt_story_missions/tbogt-mission-132"]
 note = "The missions can be played again from Luis' phone."
+
+# ---------------------
+# Feats and other games
+# ---------------------
+
+# A tour can be taken as soon as Algonquin is open. In the episodes it is from the start.
+[[available]]
+items = ["helicopter_tours/*"]
+after = ["story_missions/mission-33"]
+place = "The heliport in Fishmarket South"
+note = "It costs $150."
+
+[[available]]
+items = ["tlad_helicopter_tours/*", "tbogt_helicopter_tours/*"]
+place = "The heliport in Fishmarket South"
+note = "It costs $150."
+
+[[available]]
+items = ["bridges/bridge-0*"]
+after = ["story_missions/mission-33"]
+needs = ["A helicopter"]
+note = "Fly through under it, in at one side and out at the other."
+
+[[available]]
+items = ["bridges/bridge-1*"]
+after = ["story_missions/mission-60"]
+needs = ["A helicopter"]
+note = "Fly through under it, in at one side and out at the other."
+
+[[available]]
+items = ["tlad_bridges/*", "tbogt_bridges/*"]
+needs = ["A helicopter"]
+note = "Fly through under it, in at one side and out at the other."
+
+[[available]]
+items = ["feats/darts-180", "tlad_feats/tlad-darts-180", "tbogt_feats/tbogt-darts-180"]
+note = "Three times the triple 20 in one turn."
+
+[[available]]
+items = ["feats/invited_in"]
+after = ["story_missions/mission-96"]
+note = "End a date that went well at her door and try your luck. Kate never asks him in."
+
+[[available]]
+items = ["tlad_feats/tlad-racers"]
+after = ["tlad_story_missions/tlad-mission-103"]
+note = "Swing the bat in the bike races. Every race can be run again."
+
+# The clubhouse burns down before the last mission.
+[[available]]
+items = ["tlad_feats/tlad-hi_lo"]
+until = ["tlad_story_missions/tlad-mission-112"]
+place = "The clubhouse of The Lost"
+risk = "Get Lost ends it for good"
+
+[[available]]
+items = ["tlad_feats/tlad-bowling", "tbogt_feats/tbogt-bowling"]
+
+[[available]]
+items = ["tlad_feats/tlad-qub3d", "tbogt_feats/tbogt-qub3d"]
+note = "Score more than 10,950 points, then end the game."
+
+[[available]]
+items = ["tbogt_feats/tbogt-perfect-dance-*"]
+until = ["tbogt_story_missions/tbogt-mission-131"]
+when = "At night"
+note = "Dance well, and hit every step when the whole floor joins in for the Bus Stop."
+
+[[available]]
+items = ["tbogt_feats/tbogt-perfect-dance-*"]
+after = ["tbogt_story_missions/tbogt-mission-132"]
+when = "At night"
+note = "Dance well, and hit every step when the whole floor joins in for the Bus Stop."
+
+[[available]]
+items = ["tbogt_feats/tbogt-cage-championship"]
+after = ["tbogt_story_missions/tbogt-mission-143"]
+note = "Win all six rounds in a row, three fighters in each."
+
+[[available]]
+items = ["tbogt_feats/tbogt-golf-flags"]
+after = ["tbogt_story_missions/tbogt-mission-123"]
+note = "The flags of all games together count."
+
+# Women from the clubs, who leave their number and take it back after some time.
+[[available]]
+items = ["tbogt_booty_calls/*"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+note = "Dance well with a woman in a club until she leaves her number, then ring her."

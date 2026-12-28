@@ -334,6 +334,59 @@ order inside a table is the one the scripts name.*
   to 234 and 237. "Blog This!" has two, one for each part, which makes 26.
   SGTA402 holds 26 times 100; SGTA403 and 414 hold 17 lower scores and nine times -1.
 
+### Feats, tours and bridges
+
+None of this counts toward 100%. The scripts keep it in plain globals, which only `startup.sco`
+sets back, when a new game begins, or in the statistics. Each story has globals of its own:
+
+| What | Script | GTA IV | The Lost and Damned | The Ballad of Gay Tony |
+|---|---|---|---|---|
+| Five helicopter tours, one word each | `manhat_heli_tours.sco` | 8697 | 9250 | 9299 |
+| Fourteen bridges flown under, one word each | `stat_bridge.sco` | 64627 | 38686 | 42877 |
+| Perfect group dance: Maisonette 9, Hercules | `busstop.sco` | | | 30174, 30175 |
+| Championships of the L.C. Cage Fighters | `fightclubring.sco` | | | 10482 |
+| Booty calls, how often for each of twelve women | `bootycall.sco` | | | 43755 |
+
+The scripts give the achievement for each right where they write it, under these conditions:
+
+| Achievement | Condition in the script |
+|---|---|
+| Sightseer | all five tour words are 1 |
+| Under The Radar | all fourteen bridge words are 1 |
+| TBoGT: Catch the Bus | both dance words are 1 |
+| TBoGT: Bear Fight | the counter of championships goes up |
+| TBoGT: Four Play | statistic 212, flags hit with a golf ball, is above 3 |
+| TLAD: Get Good Wood | statistic 138, racers knocked off, is 69 or more |
+| One Hundred And Eighty | statistic 321, darts 180s, goes up |
+| Warm Coffee | statistic 315, scored with a girl, goes up; in The Ballad of Gay Tony after a booty call |
+| Liberty City Minute | globals 9068 and 9069 are 1, which the credits set, and the hours in 9072 are 30 or less |
+
+*Confidence: verified for the bridges, the tours of the base game, the dances, the championship,
+the booty calls and statistics 138, 212, 315 and 321; the rest is documented by the scripts, and
+no save has it.* *Source: the scripts named; the seven saves, 2026-12-28:*
+
+- The bridge words that are 1 are as many as statistic 281 in every save: 14 in SGTA400, 1 in SGTA402,
+  403 and 414, none in the others.
+- SGTA400 has one tour and statistic 267 is 1. That one counts repeats too.
+- SGTA402, 403 and 414 have the perfect dance at Hercules and not at Maisonette 9, one championship
+  each and 7 flags hit. SGTA401 has 22 racers knocked off.
+- The last woman called, global 43725, is the one whose word is 1: number 8, Tami, in SGTA402 and
+  number 5, Cindy, in the other two.
+
+An older save has the same words. They are 0 in it as long as the feat was not done.
+
+The twelve women are Jojo, Taylor, Vikky, Ana, Dana, Cindy, Tania, Lily, Tami, Domino, Heidi and Simone,
+in the order of the script. The last two were cut and nobody meets them (gta.fandom.com, "Booty Call"),
+so the checklist has ten. The words of the five girlfriends for the same thing, from global 33843, are
+taken back when one likes Niko less than 60, so the checklist asks for the statistic.
+
+Hi-lo cards (statistic 179) can only be played in the clubhouse, which is gone after Get Lost
+(gta.wiki, "Hi-Lo"). Bowling and QUB3D can be played in both episodes and count for nothing there.
+
+Not in the save: three strikes in a row, five rolls, ten explosions, ten counters, five minutes at six stars,
+an outrun wanted level of four stars and a taxi ride between islands. Statistics 84 and 89 hold the longest
+wheelie and the longest free fall; in which measure is not known, so nothing is read from them.
+
 ### Random characters
 
 Statistic 286 counts the random characters met: 13 in SGTA400, 1 in the two early
@@ -908,6 +961,8 @@ wars won.
   order. The pigeons equal the 200 pickups of SGTA404 the same way, and the most
   wanted the police database of SGTA400; `mostwanted.sco` places 29 of the 30 targets
   there and the other one 3 units away.
+- The fourteen bridges lie in the middle between the two boxes that `stat_bridge.sco` watches on either
+  side. The same script marks each bridge on the map for a moment, and those points are at most 32 units away.
 - Every place lies inside the map. On the map image all lie on drawn land but for two
   of the nine assassinations, three stunt jumps in each game, four pigeons and one
   seagull of The Ballad of Gay Tony, although three quarters of the image is open sea.

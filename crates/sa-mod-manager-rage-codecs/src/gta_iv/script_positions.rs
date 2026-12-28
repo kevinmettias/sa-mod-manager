@@ -4,16 +4,23 @@
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
-use crate::script::{Action, Operand, Place, Root};
+use crate::script::{Action, Element, Operand, Place, Root};
 use crate::{CodecError, FileSource};
 
 use super::item_places::{ItemPlaces, Span};
-use super::script_places::{Point, constant_point, element_points};
+use super::script_places::{Point, constant_point, element_points, stored_point};
 use super::scripts::Scripts;
 
 const STUNT_JUMP_SCRIPT: &str = "stunt.sco";
 const PICKUP_SCRIPT: &str = "initial.sco";
 const POLICE_DATABASE_SCRIPT: &str = "main.sco";
+const BRIDGE_SCRIPT: &str = "stat_bridge.sco";
+const HELICOPTER_TOUR_SCRIPT: &str = "manhat_heli_tours.sco";
+const HELICOPTER_TOURS: usize = 5;
+/// Whether somebody is in a box: who, then its middle and its size.
+const IS_IN_BOX: u32 = 0x0437_222B;
+/// Whether somebody is in a slanted box: who, then the two ends of its middle line.
+const IS_IN_SLANTED_BOX: u32 = 0x6101_57C9;
 /// The model of a flying rat: the hash of `cj_pigeon_1`.
 pub(super) const PIGEON_MODEL: i32 = 0x9895_2AEB_u32.cast_signed();
 /// The model of a seagull. The episodes have those in place of the pigeons.
@@ -161,4 +168,68 @@ pub fn most_wanted<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces
         })
         .collect();
     return positions.map(ItemPlaces::Listed);
+}
+
+/// The middle of each bridge that can be flown under, in the order of its flags in a save.
+/// The script watches a box on either side of a bridge, and sets the flag of the bridge
+/// right after it saw somebody come out at one of them.
+pub fn bridges<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    let mut sides: BTreeMap<i32, Vec<Point>> = BTreeMap::new();
+    let mut last_box = None;
+    for event in scripts.events(BRIDGE_SCRIPT)?
+    {
+        match event?.action
+        {
+            Action::Native { hash, arguments } => last_box = watched_box(hash, &arguments).or(last_box),
+            Action::Store {
+                place: Place { root: Root::Global(_), element: Element::At(bridge), word: 0 },
+                words,
+            } if words == [Operand::Integer(1)] => sides.entry(bridge).or_default().extend(last_box),
+            _ => (),
+        }
+    }
+    let mut bridges = Vec::with_capacity(sides.len());
+    for (bridge, sides) in &sides
+    {
+        // The flags are numbered from zero without a gap, or a marker would stand at another bridge.
+        let is_next = usize::try_from(*bridge).is_ok_and(|bridge| return bridge == bridges.len());
+        let ends = sides.first().zip(sides.last()).filter(|_| return is_next);
+        let (one, other) = ends.ok_or_else(|| {
+            return CodecError::new(format!("`{BRIDGE_SCRIPT}` has no place for bridge {}", bridges.len()));
+        })?;
+        bridges.push(middle(one, other));
+    }
+    if bridges.is_empty()
+    {
+        return Err(CodecError::new(format!("`{BRIDGE_SCRIPT}` watches no bridges")));
+    }
+    return Ok(ItemPlaces::Listed(bridges));
+}
+
+/// The middle of the box a script asks about.
+fn watched_box(hash: u32, arguments: &[Operand]) -> Option<Point>
+{
+    let position = arguments.get(1..)?;
+    let one = constant_point(position)?;
+    return match hash
+    {
+        IS_IN_BOX => Some(one),
+        IS_IN_SLANTED_BOX => Some(middle(&one, &constant_point(position.get(3..)?)?)),
+        _ => None,
+    };
+}
+
+/// All helicopter tours start at the same landing place. The script begins with the spots
+/// at which its helicopters stand.
+pub fn helicopter_tours<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    for event in scripts.events(HELICOPTER_TOUR_SCRIPT)?
+    {
+        if let Some((_, place)) = stored_point(&event?)
+        {
+            return Ok(ItemPlaces::Listed(vec![place; HELICOPTER_TOURS]));
+        }
+    }
+    return Err(CodecError::new(format!("`{HELICOPTER_TOUR_SCRIPT}` has no place for its helicopters")));
 }

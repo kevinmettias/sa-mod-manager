@@ -36,6 +36,9 @@ const BASE_READERS: &[(&str, Reader)] = &[
     ("pigeon", script_positions::pigeons),
     ("most-wanted", script_positions::most_wanted),
     ("taxi-job", cab_jobs::cab_jobs),
+    ("helicopter-tour", script_positions::helicopter_tours),
+    ("bridge", script_positions::bridges),
+    ("feat", activities::feats),
 ];
 
 const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
@@ -49,6 +52,9 @@ const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
     ("tlad-gang-war", odd_jobs::gang_wars),
     ("tlad-bike-race", odd_jobs::bike_races),
     ("tlad-stunt-jump", script_positions::stunt_jumps),
+    ("tlad-helicopter-tour", script_positions::helicopter_tours),
+    ("tlad-bridge", script_positions::bridges),
+    ("tlad-feat", activities::lost_and_damned_feats),
 ];
 
 const GAY_TONY_READERS: &[(&str, Reader)] = &[
@@ -63,6 +69,10 @@ const GAY_TONY_READERS: &[(&str, Reader)] = &[
     ("tbogt-triathlon", activities::triathlons),
     ("tbogt-base-jump", odd_jobs::base_jumps),
     ("tbogt-stunt-jump", script_positions::stunt_jumps),
+    ("tbogt-helicopter-tour", script_positions::helicopter_tours),
+    ("tbogt-bridge", script_positions::bridges),
+    ("tbogt-feat", activities::gay_tony_feats),
+    ("tbogt-booty-call", activities::booty_calls),
 ];
 
 const EDITIONS: [(Edition, &[(&str, Reader)]); 3] = [

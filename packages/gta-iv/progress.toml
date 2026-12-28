@@ -695,6 +695,39 @@ item = [
 ]
 
 [[category]]
+id = "helicopter_tours"
+name = "Helicopter tours"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+# The statistic counts every flight, repeats too.
+items = { count = 5, id_format = "helicopter_tour-{:02}", name_format = "Helicopter tour {n}" }
+state = { array = "completion.helicopter_tours", equals = 1 }
+mark = { done = 1, undone = 0, with = [ { field = "stats.helicopter_tours", add = 1 } ] }
+early = { level = "fine" }
+
+[[category]]
+id = "bridges"
+name = "Bridges flown under"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+# In the order of stat_bridge.sco. The game counts a bridge only the first time.
+items = { count = 14, id_format = "bridge-{:02}", name_format = "Bridge {n}" }
+state = { array = "completion.bridges", equals = 1, verify_count = "stats.bridges_flown_under" }
+mark = { done = 1, undone = 0 }
+early = { level = "fine" }
+
+[[category]]
+id = "feats"
+name = "Feats"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+early = { level = "note" }
+item = [
+    { id = "darts-180", name = "Darts: 180 with three darts", state = { field = "stats.darts_180s", at_least = 1 } },
+    { id = "invited_in", name = "Invited in by a date", state = { field = "stats.scored_with_girl", at_least = 1 } },
+]
+
+[[category]]
 id = "tlad_story_missions"
 name = "Story missions"
 needed_for_game_percent = true
@@ -961,6 +994,43 @@ mark = { done = 1, undone = 0, with = [
     { sibling = "found", done = 1 },
     { field = "stunt_jump.completed_count", add = 1 },
 ] }
+
+[[category]]
+id = "tlad_helicopter_tours"
+name = "Helicopter tours"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+# The statistic counts every flight, repeats too.
+items = { count = 5, id_format = "tlad-helicopter_tour-{:02}", name_format = "Helicopter tour {n}" }
+state = { array = "completion.tlad.helicopter_tours", equals = 1 }
+mark = { done = 1, undone = 0, with = [ { field = "stats.helicopter_tours", add = 1 } ] }
+early = { level = "fine" }
+
+[[category]]
+id = "tlad_bridges"
+name = "Bridges flown under"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+# In the order of stat_bridge.sco. The game counts a bridge only the first time.
+items = { count = 14, id_format = "tlad-bridge-{:02}", name_format = "Bridge {n}" }
+state = { array = "completion.tlad.bridges", equals = 1, verify_count = "stats.bridges_flown_under" }
+mark = { done = 1, undone = 0 }
+early = { level = "fine" }
+
+[[category]]
+id = "tlad_feats"
+name = "Feats and other games"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+# The game wants more points than the 10,950 that stand first on the list of the machine.
+early = { level = "note" }
+item = [
+    { id = "tlad-racers", name = "69 racers knocked off their bikes", state = { field = "stats.tlad.racers_knocked_off", at_least = 69 }, amount = { called = "racers" } },
+    { id = "tlad-hi_lo", name = "Hi-lo: win a game", state = { field = "stats.tlad.hi_lo_wins", at_least = 1 } },
+    { id = "tlad-darts-180", name = "Darts: 180 with three darts", state = { field = "stats.darts_180s", at_least = 1 } },
+    { id = "tlad-bowling", name = "Bowling: win a game", state = { field = "stats.tlad.bowling_wins", at_least = 1 } },
+    { id = "tlad-qub3d", name = "QUB3D: beat the high score", state = { field = "stats.tlad.qub3d_high_score", at_least = 10951 }, amount = { called = "points" } },
+]
 
 [[category]]
 id = "tbogt_story_missions"
@@ -1354,6 +1424,66 @@ item = [
     { id = "tbogt-score-145", name = "Dropping In", state = { field = "stats.tbogt.best_score.dropping_in", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[23]", done = 100, undone = 0 } ] } },
     { id = "tbogt-score-146", name = "In the Crosshairs", state = { field = "stats.tbogt.best_score.in_the_crosshairs", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[24]", done = 100, undone = 0 } ] } },
     { id = "tbogt-score-147", name = "Party's Over", state = { field = "stats.tbogt.best_score.partys_over", at_least = 100.0 }, mark = { done = 100.0, undone = -1.0, with = [ { field = "completion.tbogt.mission_scores[25]", done = 100, undone = 0 } ] } },
+]
+
+[[category]]
+id = "tbogt_helicopter_tours"
+name = "Helicopter tours"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+# The statistic counts every flight, repeats too.
+items = { count = 5, id_format = "tbogt-helicopter_tour-{:02}", name_format = "Helicopter tour {n}" }
+state = { array = "completion.tbogt.helicopter_tours", equals = 1 }
+mark = { done = 1, undone = 0, with = [ { field = "stats.helicopter_tours", add = 1 } ] }
+early = { level = "fine" }
+
+[[category]]
+id = "tbogt_bridges"
+name = "Bridges flown under"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+# In the order of stat_bridge.sco. The game counts a bridge only the first time.
+items = { count = 14, id_format = "tbogt-bridge-{:02}", name_format = "Bridge {n}" }
+state = { array = "completion.tbogt.bridges", equals = 1, verify_count = "stats.bridges_flown_under" }
+mark = { done = 1, undone = 0 }
+early = { level = "fine" }
+
+[[category]]
+id = "tbogt_feats"
+name = "Feats and other games"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+# The game wants more points than the 10,950 that stand first on the list of the machine.
+early = { level = "note" }
+item = [
+    { id = "tbogt-perfect-dance-maisonette_9", name = "Perfect dance: Maisonette 9", state = { field = "completion.tbogt.perfect_dances[0]", equals = 1 } },
+    { id = "tbogt-perfect-dance-hercules", name = "Perfect dance: Hercules", state = { field = "completion.tbogt.perfect_dances[1]", equals = 1 } },
+    { id = "tbogt-cage-championship", name = "Champion of the L.C. Cage Fighters", state = { field = "completion.tbogt.cage_championships", at_least = 1 } },
+    { id = "tbogt-golf-flags", name = "Golf: hit the flag four times", state = { field = "stats.tbogt.golf_flags_hit", at_least = 4 }, amount = { called = "flags hit" } },
+    { id = "tbogt-darts-180", name = "Darts: 180 with three darts", state = { field = "stats.darts_180s", at_least = 1 } },
+    { id = "tbogt-bowling", name = "Bowling: win a game", state = { field = "stats.tbogt.bowling_wins", at_least = 1 } },
+    { id = "tbogt-qub3d", name = "QUB3D: beat the high score", state = { field = "stats.tbogt.qub3d_high_score", at_least = 10951 }, amount = { called = "points" } },
+]
+
+[[category]]
+id = "tbogt_booty_calls"
+name = "Booty calls"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+# The script has two more, Heidi and Simone, whom nobody meets in the finished game.
+state = { array = "completion.tbogt.booty_calls", at_least = 1 }
+early = { level = "note" }
+item = [
+    { id = "tbogt-booty_call-jojo", name = "Jojo" },
+    { id = "tbogt-booty_call-taylor", name = "Taylor" },
+    { id = "tbogt-booty_call-vikky", name = "Vikky" },
+    { id = "tbogt-booty_call-ana", name = "Ana" },
+    { id = "tbogt-booty_call-dana", name = "Dana" },
+    { id = "tbogt-booty_call-cindy", name = "Cindy" },
+    { id = "tbogt-booty_call-tania", name = "Tania" },
+    { id = "tbogt-booty_call-lily", name = "Lily" },
+    { id = "tbogt-booty_call-tami", name = "Tami" },
+    { id = "tbogt-booty_call-domino", name = "Domino" },
 ]
 
 # --------------------------

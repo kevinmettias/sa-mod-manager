@@ -561,12 +561,17 @@ fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
             save.assert_done_equals("unique_stunt_jumps", "stats.unique_stunt_jumps_completed");
             save.assert_done_equals("car_thefts", "stats.cars_sold_to_stevie");
             save.assert_done_equals("exotic_exports", "stats.exotic_exports_done");
-            save.assert_map(1024, 481, 0);
+            save.assert_done_equals("bridges", "stats.bridges_flown_under");
+            // A date that ends at her door has no place of its own.
+            save.assert_map(1024, 536, 1);
             return;
         }
         let episode = if is_from(LOST_AND_DAMNED) { "tlad" } else { "tbogt" };
         save.assert_done_equals(&format!("{episode}_seagulls"), &format!("{statistics}.seagulls"));
-        save.assert_map(1024, if episode == "tlad" { 186 } else { 216 }, 1);
+        save.assert_done_equals(&format!("{episode}_bridges"), "stats.bridges_flown_under");
+        // The racers and the card game of The Lost have none either.
+        let (placed, unplaced) = if episode == "tlad" { (208, 3) } else { (254, 1) };
+        save.assert_map(1024, placed, unplaced);
     });
 }
 

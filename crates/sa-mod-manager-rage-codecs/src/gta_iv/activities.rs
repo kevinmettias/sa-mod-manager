@@ -7,7 +7,7 @@ use crate::{CodecError, FileSource};
 use crate::script::Operand;
 
 use super::item_places::{ItemPlaces, all_at, named};
-use super::script_places::{Point, constant_point};
+use super::script_places::{Point, constant_point, points_in_turn, stored_point};
 use super::scripts::Scripts;
 use super::world_tables::{MapIcon, WorldTables};
 
@@ -16,6 +16,13 @@ const SHOWS: &[MapIcon] = &[MapIcon::Cabaret, MapIcon::Comedy];
 /// `GET_INTERIOR_AT_COORDS`: a position, then where to keep the interior.
 const INTERIOR_AT: u32 = 0x2921_6610;
 const CLUB_SHIFTS: usize = 8;
+const BOOTY_CALLS_IN_SCRIPT: usize = 12;
+/// In the order of the numbers the game gives them.
+const BOOTY_CALLS: [&str; 10] = [
+    "tbogt-booty_call-jojo", "tbogt-booty_call-taylor", "tbogt-booty_call-vikky", "tbogt-booty_call-ana",
+    "tbogt-booty_call-dana", "tbogt-booty_call-cindy", "tbogt-booty_call-tania", "tbogt-booty_call-lily",
+    "tbogt-booty_call-tami", "tbogt-booty_call-domino",
+];
 /// In the order of their rows in the game's table of places.
 const TRIATHLONS: [&str; 3] =
     ["tbogt-triathlon-boabo", "tbogt-triathlon-charge_island", "tbogt-triathlon-alderney"];
@@ -151,6 +158,61 @@ pub fn gay_tony_friend_activities<S: FileSource>(
         "activities with friends",
         placed(&WorldTables::read(scripts)?, GAY_TONY_FRIENDS),
     );
+}
+
+/// Feats of the base game that belong to a place.
+pub fn feats<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    return named("feats", placed(&WorldTables::read(scripts)?, &[("darts-180", &[MapIcon::Darts])]));
+}
+
+pub fn lost_and_damned_feats<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    let mut places = placed(
+        &WorldTables::read(scripts)?,
+        &[("tlad-darts-180", &[MapIcon::Darts]), ("tlad-bowling", &[MapIcon::Bowling])],
+    );
+    places.push(("tlad-qub3d", arcade(scripts)));
+    return named("feats", places);
+}
+
+pub fn gay_tony_feats<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    let mut places = placed(
+        &WorldTables::read(scripts)?,
+        &[
+            ("tbogt-cage-championship", &[MapIcon::CageFight]),
+            ("tbogt-golf-flags", &[MapIcon::Golf]),
+            ("tbogt-darts-180", &[MapIcon::Darts]),
+            ("tbogt-bowling", &[MapIcon::Bowling]),
+        ],
+    );
+    places.push(("tbogt-qub3d", arcade(scripts)));
+    places.push(("tbogt-perfect-dance-maisonette_9", scripts.first_blip("clubsecurity.sco")));
+    places.push(("tbogt-perfect-dance-hercules", guests_of(scripts, "ambnightclubhc2.sco")));
+    return named("feats", places);
+}
+
+/// The first spot at which the script of a club places something. What it stores before is
+/// how things are held, which is close to nought.
+fn guests_of<S: FileSource>(scripts: &Scripts<'_, S>, club: &str) -> Option<Point>
+{
+    const NEAR_NOUGHT: f64 = 20.0;
+    let script = scripts.script(club).ok()?;
+    return script
+        .events
+        .iter()
+        .filter_map(stored_point)
+        .map(|(_, point)| return point)
+        .find(|[x, y]| return x.abs() > NEAR_NOUGHT && y.abs() > NEAR_NOUGHT);
+}
+
+/// Where each of the women who can be called lives. The script has two more at the end, whom the
+/// finished game never brings.
+pub fn booty_calls<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    let homes = points_in_turn(&scripts.script("bootycall.sco")?, BOOTY_CALLS_IN_SCRIPT).unwrap_or_default();
+    return named("booty calls", BOOTY_CALLS.into_iter().zip(homes.into_iter().map(Some)));
 }
 
 /// All shifts start at the door of the club.

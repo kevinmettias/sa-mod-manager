@@ -253,6 +253,46 @@ position = { codec = "gta-iv.tbogt-stunt-jump-positions" }
 category = "tbogt_full_scores"
 position = { codec = "gta-iv.tbogt-full-score-positions" }
 
+[[layer]]
+category = "helicopter_tours"
+position = { codec = "gta-iv.helicopter-tour-positions" }
+
+[[layer]]
+category = "bridges"
+position = { codec = "gta-iv.bridge-positions" }
+
+[[layer]]
+category = "feats"
+position = { codec = "gta-iv.feat-positions" }
+
+[[layer]]
+category = "tlad_helicopter_tours"
+position = { codec = "gta-iv.tlad-helicopter-tour-positions" }
+
+[[layer]]
+category = "tlad_bridges"
+position = { codec = "gta-iv.tlad-bridge-positions" }
+
+[[layer]]
+category = "tlad_feats"
+position = { codec = "gta-iv.tlad-feat-positions" }
+
+[[layer]]
+category = "tbogt_helicopter_tours"
+position = { codec = "gta-iv.tbogt-helicopter-tour-positions" }
+
+[[layer]]
+category = "tbogt_bridges"
+position = { codec = "gta-iv.tbogt-bridge-positions" }
+
+[[layer]]
+category = "tbogt_feats"
+position = { codec = "gta-iv.tbogt-feat-positions" }
+
+[[layer]]
+category = "tbogt_booty_calls"
+position = { codec = "gta-iv.tbogt-booty-call-positions" }
+
 # The marks of the game's own map, by the names of their textures. Those only an
 # episode has are named with its folder. Who gives a mission, and with which mark,
 # is a table of `main.sco`; so is the mark of each place where friends can be
@@ -287,6 +327,7 @@ taxi_jobs = "radar_taxi"
 tlad_bike_thefts = "tlad/radar_motorcycle"
 tbogt_club_management = "tbogt/episode_blip_7"
 tbogt_war_weapons = "radar_weapons"
+tbogt_booty_calls = "radar_girlfriend"
 
 [icons.people]
 Roman = "radar_roman"
@@ -489,3 +530,13 @@ tbogt_triathlons = "🏃"
 tbogt_base_jumps = "🚁"
 tbogt_unique_stunt_jumps = "🚲"
 tbogt_full_scores = "🏅"
+helicopter_tours = "🚁"
+bridges = "🌉"
+feats = "🏅"
+tlad_helicopter_tours = "🚁"
+tlad_bridges = "🌉"
+tlad_feats = "🏅"
+tbogt_helicopter_tours = "🚁"
+tbogt_bridges = "🌉"
+tbogt_feats = "🏅"
+tbogt_booty_calls = "❤"
