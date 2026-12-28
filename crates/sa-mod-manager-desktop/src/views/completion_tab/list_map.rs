@@ -12,7 +12,7 @@ use crate::capabilities::world_map::MapMarker;
 
 /// How much of the plate the map takes, within these widths.
 const SHARE: f32 = 0.45;
-const LEAST_WIDTH: f32 = 300.0;
+const LEAST_WIDTH: f32 = 280.0;
 const MOST_WIDTH: f32 = 620.0;
 
 /// Between the list and the map.
@@ -43,12 +43,13 @@ fn map_area(column: Rect, shape: f32, seen: Rangef) -> Rect
     return Rect::from_min_size(pos2(column.left(), top), vec2(column.width(), height));
 }
 
-/// How wide the map is beside a list on a plate of this width; none where the names would
-/// have too little room.
-fn width_beside(whole: f32) -> Option<f32>
+/// How wide the map is beside a list on a plate of this width; none where the names, the
+/// widest of which takes so much, would have too little room. What stands behind a name may
+/// be left out: it is mostly the district, and that is seen on the map.
+fn width_beside(whole: f32, names: f32) -> Option<f32>
 {
-    let width = (whole * SHARE).clamp(LEAST_WIDTH, MOST_WIDTH);
-    return (whole - width - GAP >= ITEM_COLUMN_WIDTH).then_some(width);
+    let left = whole - GAP - names.min(ITEM_COLUMN_WIDTH);
+    return (left >= LEAST_WIDTH).then(|| return (whole * SHARE).clamp(LEAST_WIDTH, MOST_WIDTH).min(left));
 }
 
 /// Those of the markers that a list names.
@@ -93,14 +94,14 @@ impl<'a> ListMaps<'a>
 
     /// How wide the map beside this list is; none where there is no room, no picture or
     /// nothing to mark on it.
-    pub(super) fn width_beside(&self, whole: f32, places: &[MarkerKey]) -> Option<f32>
+    pub(super) fn width_beside(&self, (whole, names): (f32, f32), places: &[MarkerKey]) -> Option<f32>
     {
         let has_something = match &self.panel.map
         {
             Some(map) => map.picture.is_some() && !markers_of(map, places).is_empty(),
             None => self.panel.is_loading() && !places.is_empty(),
         };
-        return width_beside(whole).filter(|_| return has_something);
+        return width_beside(whole, names).filter(|_| return has_something);
     }
 
     /// Draw the map of a list in the column beside it.
@@ -155,10 +156,13 @@ mod tests
     #[test]
     fn a_map_stands_beside_a_list_where_the_names_have_room_as_well()
     {
-        assert_eq!(width_beside(600.0), None);
-        assert_eq!(width_beside(1000.0), Some(450.0));
-        assert_eq!(width_beside(2400.0), Some(MOST_WIDTH));
-        assert_eq!(width_beside(ITEM_COLUMN_WIDTH + GAP + LEAST_WIDTH), Some(LEAST_WIDTH), "the narrowest plate with a map");
+        let long = ITEM_COLUMN_WIDTH + 50.0;
+        assert_eq!(width_beside(600.0, long), None);
+        assert_eq!(width_beside(1000.0, long), Some(450.0));
+        assert_eq!(width_beside(2400.0, long), Some(MOST_WIDTH));
+        assert_eq!(width_beside(ITEM_COLUMN_WIDTH + GAP + LEAST_WIDTH, long), Some(LEAST_WIDTH), "the narrowest plate with a map");
+        assert_eq!(width_beside(600.0, 200.0), Some(LEAST_WIDTH), "short names leave it more room");
+        assert_eq!(width_beside(490.0, 200.0), None);
     }
 
     #[test]

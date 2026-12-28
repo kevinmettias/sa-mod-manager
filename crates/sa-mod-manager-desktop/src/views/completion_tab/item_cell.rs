@@ -208,11 +208,22 @@ impl ItemCell<'_>
     /// What the item takes when nothing of its line is left out.
     pub(super) fn whole_width(&self, ui: &egui::Ui) -> f32
     {
+        return self.width_with(ui, &self.pieces(ui));
+    }
+
+    /// What it takes with nothing but its name.
+    pub(super) fn width_of_name(&self, ui: &egui::Ui) -> f32
+    {
+        return self.width_with(ui, self.pieces(ui).get(..1).unwrap_or_default());
+    }
+
+    fn width_with(&self, ui: &egui::Ui, pieces: &[Piece]) -> f32
+    {
         let gap = ui.spacing().item_spacing.x;
         let tile = self.look.map_or(0.0, |_| return TILE_SIDE + gap);
         let distance = self.distance.as_ref().map_or(0.0, |_| return DISTANCE_WIDTH + gap);
         let buttons = if matches!(self.marking, Marking::ByHand(_)) { MARK_BUTTONS_WIDTH } else { 0.0 };
-        let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, &self.pieces(ui))).size().x);
+        let line = ui.fonts(|fonts| return fonts.layout_job(line_of_pieces(fonts, f32::INFINITY, PIECE_GAP, pieces)).size().x);
         // The name has a point less than the room there is.
         return BOX_ROOM + gap + tile + distance + line.ceil() + 2.0 + buttons;
     }

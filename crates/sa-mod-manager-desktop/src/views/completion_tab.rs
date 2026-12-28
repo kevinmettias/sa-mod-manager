@@ -138,6 +138,40 @@ impl LandBelow
     }
 }
 
+/// The items in columns, under the headings that say when they can be done.
+fn item_columns(ui: &mut egui::Ui, sections: Vec<(Section, Vec<ItemCell<'_>>)>) -> Option<ChecklistAction>
+{
+    let mut action = None;
+    ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
+    // Short names stand in more columns, all with the same edges.
+    let widest = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.whole_width(ui)).fold(0.0, f32::max);
+    let (columns, width) = columns_in(ui.available_width(), widest.clamp(LEAST_ITEM_COLUMN, ITEM_COLUMN_WIDTH), ITEM_COLUMN_GAP);
+    for (section, mut cells) in sections
+    {
+        if let Some(head) = &section.head
+        {
+            section_head(ui, head, section.items.len());
+        }
+        if cells.is_empty()
+        {
+            ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
+        }
+        cells.iter_mut().for_each(|cell| cell.width = width);
+        // Down each column, as a list is read.
+        let rows = cells.len().div_ceil(columns);
+        for row in 0..rows
+        {
+            ui.horizontal(|ui| {
+                for cell in cells.iter().skip(row).step_by(rows)
+                {
+                    action = cell.show(ui).or(action.take());
+                }
+            });
+        }
+    }
+    return action;
+}
+
 /// The map with what a list names: a district, what somebody gives, or else its categories.
 fn map_of(group: &ItemGroup) -> ChecklistAction
 {
@@ -872,12 +906,14 @@ impl ManagerWindow
             }
             ui.add_space(4.0);
             let places: Vec<MarkerKey> = drawn.iter().map(|(item, _)| return *item).filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
+            let sections = self.sections_with_cells(checklist, group, &drawn);
+            let names = sections.iter().flat_map(|(_, cells)| return cells).map(|cell| return cell.width_of_name(ui)).fold(0.0, f32::max);
             let plate = ui.available_rect_before_wrap();
-            let map_width = maps.as_ref().and_then(|maps| return maps.width_beside(plate.width(), &places));
+            let map_width = maps.as_ref().and_then(|maps| return maps.width_beside((plate.width(), names), &places));
             let width = map_width.map_or(plate.width(), |map| return plate.width() - map - GAP);
             let list = ui.allocate_ui(vec2(width, 0.0), |ui| {
                 ui.set_width(width);
-                return self.item_columns(ui, checklist, group, &drawn);
+                return item_columns(ui, sections);
             });
             action = list.inner.or(action.take());
             if let (Some(maps), Some(width)) = (maps, map_width)
@@ -901,22 +937,21 @@ impl ManagerWindow
         return action;
     }
 
-    /// The items in columns, under the headings that say when they can be done.
-    fn item_columns(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup, drawn: &[(&ListedItem, Marking<'_>)]) -> Option<ChecklistAction>
+    /// The items by when they can be done, each as the cell that shows it.
+    fn sections_with_cells<'c>(&self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)]) -> Vec<(Section, Vec<ItemCell<'c>>)>
     {
-        let mut action = None;
         // Of all items, so that a heading counts also those that are not drawn.
         let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
         let tells_distance = group.is_by_distance() || (self.completion.nearest_first && group.can_stand_by_distance());
         let lit = self.completion.lit_place.as_ref();
-        let cells_of = |section: &Section| -> Vec<ItemCell<'_>> {
+        let with_cells = sections.into_iter().map(|section| {
             let items = section.items.iter().filter_map(|index| return drawn.get(*index));
             let cells = items.map(|(item, marking)| {
                 // What has no place keeps the column free, so that the names stand below each other.
                 let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
                 let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
                 return ItemCell {
-                    item,
+                    item: *item,
                     width: 0.0,
                     is_mapped: checklist.mapped.contains(&item.category_id),
                     look: category.filter(|_| return group.category.is_none()).map(|index| return look_of(checklist, index, &item.category_id)),
@@ -926,39 +961,11 @@ impl ManagerWindow
                     is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
                 };
             });
-            return cells.collect();
-        };
-        let told: Vec<Vec<ItemCell<'_>>> = sections.iter().map(cells_of).collect();
-        // Short names stand in more columns, all with the same edges.
-        let widest = told.iter().flatten().map(|cell| return cell.whole_width(ui)).fold(0.0, f32::max);
-        let (columns, width) = columns_in(ui.available_width(), widest.clamp(LEAST_ITEM_COLUMN, ITEM_COLUMN_WIDTH), ITEM_COLUMN_GAP);
-        ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
-        for (section, mut cells) in sections.iter().zip(told)
-        {
-            if let Some(head) = &section.head
-            {
-                section_head(ui, head, section.items.len());
-            }
-            if cells.is_empty()
-            {
-                ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
-            }
-            cells.iter_mut().for_each(|cell| cell.width = width);
-            // Down each column, as a list is read.
-            let rows = cells.len().div_ceil(columns);
-            for row in 0..rows
-            {
-                ui.horizontal(|ui| {
-                    for cell in cells.iter().skip(row).step_by(rows)
-                    {
-                        action = cell.show(ui).or(action.take());
-                    }
-                });
-            }
-        }
-        return action;
+            let cells = cells.collect();
+            return (section, cells);
+        });
+        return with_cells.collect();
     }
-
 
     fn marking<'a>(&self, checklist: &'a Checklist, category: &str, item: &str, state: MarkerState) -> Marking<'a>
     {

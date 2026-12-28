@@ -42,8 +42,9 @@ const MARK_RADIUS: f32 = 13.0;
 const MOST_NAMES: usize = 14;
 const SMALL_MARK: f32 = 9.0;
 
-/// So many crowd each other, and are smaller still.
-const CROWD: usize = 60;
+/// With less of the picture than this for each, in square points, they crowd each other
+/// and are smaller still.
+const ROOM_OF_MARK: f32 = 2500.0;
 const CROWDED_MARK: f32 = 7.0;
 
 /// The picture ends so far before the edge of the card: a mark at its very end is whole.
@@ -360,7 +361,9 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     });
     let saved = players.draw(&painter, false, pointer);
     let told = players.draw(&painter, true, pointer).or(saved);
-    let small = if spots.len() > CROWD { CROWDED_MARK } else { SMALL_MARK };
+    // cast: allow a map has some thousand marks at the most
+    let is_crowded = canvas.area() < spots.len() as f32 * ROOM_OF_MARK;
+    let small = if is_crowded { CROWDED_MARK } else { SMALL_MARK };
     // The nearest one is drawn last, over the others.
     for (index, (marker, at)) in spots.iter().enumerate().rev()
     {
