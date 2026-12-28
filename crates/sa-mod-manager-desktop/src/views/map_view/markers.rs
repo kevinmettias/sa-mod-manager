@@ -211,6 +211,8 @@ pub(super) struct Marks
     radius: f32,
     /// The map is close enough for a name under each marker.
     pub(super) is_named: bool,
+    /// Where the selected marker is, which is drawn larger and above all others.
+    chosen: Option<Pos2>,
     travel: Travel,
 }
 
@@ -235,7 +237,8 @@ impl Marks
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
         let players: Vec<Pos2> = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).collect();
         let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom), &players) } else { (spots, Vec::new()) };
-        return Self { spots, bubbles, placed, radius, is_named: zoom >= NAMED_ZOOM, travel: Travel::default() };
+        let chosen = panel.selected_marker(map).and_then(|marker| return map.place(marker));
+        return Self { spots, bubbles, placed, radius, is_named: zoom >= NAMED_ZOOM, chosen, travel: Travel::default() };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -262,6 +265,17 @@ impl Marks
             return Rect::from_center_size(self.on_screen(bubble.middle), Vec2::splat(bubble_radius(bubble) * 2.0));
         });
         return singles.chain(bubbles).filter(|mark| return mark.intersects(canvas)).collect();
+    }
+
+    /// Where the selected marker is drawn, and how far its ring reaches.
+    pub(super) fn chosen(&self) -> Option<(Pos2, f32)>
+    {
+        return self.chosen.map(|at| return (self.on_screen(at), self.chosen_radius() + CHOSEN_RING + CHOSEN_LINE / 2.0));
+    }
+
+    fn chosen_radius(&self) -> f32
+    {
+        return self.radius.max(SMALLEST_MARKER) + 2.0;
     }
 
     /// Where a place is drawn now, and how far it has grown in.
@@ -405,14 +419,14 @@ impl Marks
         if let Some(marker) = panel.selected_marker(map)
             && let Some(at) = map.place(marker)
         {
-            let (point, radius) = (self.on_screen(at), self.radius.max(SMALLEST_MARKER) + 2.0);
+            let (point, radius) = (self.on_screen(at), self.chosen_radius());
             if let Some(part) = beat(painter.ctx(), egui::Id::new("map_selected_beat"), (&marker.category, &marker.item_id))
             {
                 let ring = Stroke::new(3.0 * (1.0 - part), Color32::WHITE.gamma_multiply(0.8 * (1.0 - part)));
-                painter.circle_stroke(point, radius + 6.0 + part * 26.0, ring);
+                painter.circle_stroke(point, radius + CHOSEN_RING + part * 26.0, ring);
             }
-            painter.circle_filled(point, radius + 7.0, Color32::from_black_alpha(90));
-            painter.circle_stroke(point, radius + 6.0, Stroke::new(3.0_f32, Color32::WHITE));
+            painter.circle_filled(point, radius + CHOSEN_RING + 1.0, Color32::from_black_alpha(90));
+            painter.circle_stroke(point, radius + CHOSEN_RING, Stroke::new(CHOSEN_LINE, Color32::WHITE));
             draw_marker(painter, map, marker, point, radius);
         }
     }
@@ -455,6 +469,10 @@ impl Marks
         }
     }
 }
+
+/// The ring of the selected marker: how far from it, and how thick.
+const CHOSEN_RING: f32 = 6.0;
+const CHOSEN_LINE: f32 = 3.0;
 
 /// From here on a category is the one to look at.
 const HALF_OUT: f32 = 0.5;

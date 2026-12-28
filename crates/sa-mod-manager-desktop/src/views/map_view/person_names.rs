@@ -68,7 +68,10 @@ impl<'m> PersonNames<'m>
                 let is_seen = canvas.contains_rect(*plate) && !taken.iter().any(|other| return other.intersects(*plate));
                 return is_seen && covered_share(*plate, &obstacles.marks) <= MOST_UNDER_MARKS;
             };
-            let Some(plate) = name_places(point, marks.radius(), size).into_iter().find(is_free) else
+            // The selected marker is larger, and its name goes outside of its ring.
+            let its_own = marks.chosen().filter(|(at, _)| return at.distance(point) < 1.0);
+            let radius = its_own.map_or(marks.radius(), |(_, reach)| return reach);
+            let Some(plate) = name_places(point, radius, size).into_iter().find(is_free) else
             {
                 continue;
             };
@@ -115,7 +118,7 @@ pub(super) fn name_places(point: Pos2, radius: f32, size: Vec2) -> [Rect; 4]
 mod tests
 {
     use super::*;
-    use super::super::super::super::window::{MapPanelState, sample_map};
+    use super::super::super::super::window::{MapPanelState, MarkerKey, sample_map};
 
     const PICTURE: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(2000.0, 2000.0) };
 
@@ -124,7 +127,12 @@ mod tests
     {
         let mut panel = MapPanelState::default();
         panel.ungrouped = true;
-        let marks = Marks::lay_out(&panel, map, PICTURE, zoom);
+        return plates_in(&panel, map, zoom, canvas, taken);
+    }
+
+    fn plates_in(panel: &MapPanelState, map: &ShownMap, zoom: f32, canvas: Rect, taken: Vec<Rect>) -> Vec<Rect>
+    {
+        let marks = Marks::lay_out(panel, map, PICTURE, zoom);
         let mut plates = Vec::new();
         let _ = egui::Context::default().run(egui::RawInput { screen_rect: Some(PICTURE), ..Default::default() }, |context| {
             let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), canvas);
@@ -166,5 +174,25 @@ mod tests
         let cut = Rect::from_min_max(PICTURE.min, pos2(PICTURE.right(), name.center().y));
         let whole = plates(&map, 8.0, cut, Vec::new());
         assert!(whole.iter().all(|plate| return cut.contains_rect(*plate)), "{whole:?} is cut off");
+    }
+
+    /// The selected marker is larger than the others and lies above the names.
+    #[test]
+    fn the_name_at_the_selected_marker_stands_outside_of_its_ring()
+    {
+        let mut map = sample_map();
+        let missing = map.model.markers.iter_mut().find(|marker| return marker.state == MarkerState::Missing).expect("something is left");
+        missing.person = Some("Giver".to_string());
+        let key = MarkerKey::of(missing);
+        let mut panel = MapPanelState::default();
+        panel.ungrouped = true;
+        panel.selected = Some(key);
+        let marks = Marks::lay_out(&panel, &map, PICTURE, 8.0);
+        let (point, reach) = marks.chosen().expect("it is selected");
+        assert!(reach > marks.radius());
+        let ring = Rect::from_center_size(point, Vec2::splat(reach * 2.0));
+        let told = plates_in(&panel, &map, 8.0, PICTURE, vec![ring]);
+        assert_eq!(told.len(), 1, "it is named still");
+        assert!(told.iter().all(|plate| return !plate.intersects(ring)), "{told:?} is under {ring:?}");
     }
 }
