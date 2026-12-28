@@ -76,7 +76,8 @@ categories and items of the checklist, its cities and districts, the mods, the p
 line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
 checklist instead. Without a word typed, the search offers what you opened with it last.
 
-- **Saves:** the save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
+- **Saves:** each save shows the piece of the map where it was made, how far it is, how long you had played and the
+  district; a click on the picture opens the map with that save. The save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
   ammunition, friends, the clock. In GTA V each of the three characters has weapons and ammunition of his own,
   34 weapons to give or take away and 14 kinds of ammunition. "All fields" has every known field of the save.
   Presets such as "Full ammunition" change many fields

@@ -416,6 +416,15 @@ impl WorldMapModel
         }
     }
 
+    /// Where the player goes on in another save of this game, the character that is played
+    /// first.
+    #[must_use]
+    pub fn players_in(&self, progress: &ProgressLayout, annotated: &AnnotatedLayout) -> Vec<PlayerPlace>
+    {
+        let ground = Grounded { markers: &self.markers, landmarks: &self.landmarks };
+        return player_places(&self.layout.players, annotated, progress, &ground);
+    }
+
     /// The player at a place of the running game.
     #[must_use]
     pub fn live_player(&self, world: [f64; 2]) -> PlayerPlace

@@ -3,7 +3,7 @@
 use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
-use super::{CompletionPanelState, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, TypedFolder, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, LaunchSaveSet, ProfilePanelState, UiContentView};
+use super::{CompletionPanelState, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, TypedFolder, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, SavedSpots, LaunchSaveSet, ProfilePanelState, UiContentView};
 
 /// UI defaults and panel dimensions for the main window.
 pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
@@ -155,6 +155,7 @@ impl ManagerWindow
             },
             pending_vault_choice: None,
             save_titles: SaveTitles::default(),
+            saved_spots: SavedSpots::default(),
             save_panel: SavePanelState {
                 launch: LaunchSaveSet::default(),
                 history: None,

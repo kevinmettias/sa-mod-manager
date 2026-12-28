@@ -2,7 +2,7 @@
 //! for the rest, so that the card covers as little of the map as it can.
 
 use eframe::egui::{self, Id};
-use super::{CardFacts, OnRoute, can_be_gone_to, marker_command, refusal};
+use super::{CardFacts, OnRoute, is_marked_beside, is_way_offered, mark_in_save, marker_command, refusal};
 use super::super::MapAction;
 use super::super::place::Place;
 use super::super::super::chips::noted_row;
@@ -22,7 +22,11 @@ pub(super) fn tools(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, place
 {
     let mut action = None;
     ui.horizontal(|ui| {
-        if card.on_route != OnRoute::Next && can_be_gone_to(map, marker)
+        if is_marked_beside(map, marker, card)
+        {
+            action = mark_in_save(ui, map, marker, (card.wanted, card.refused));
+        }
+        if is_way_offered(map, marker, card)
         {
             let hint = match card.on_route
             {

@@ -15,8 +15,10 @@ const OWN_TINT: f32 = 0.40;
 /// The same while no territory can change hands: a thin veil, the same for all,
 /// that leaves the map as it is.
 const MUTED_TINT: f32 = 0.24;
-/// Between two territories of one gang is only a hairline.
-const BETWEEN: Stroke = Stroke { width: 1.0, color: Color32::from_black_alpha(60) };
+/// Between two territories of one gang is only a hairline, in a light tone of its colour: a
+/// dark one looks like a seam of the picture. Both of them draw it, so each draws half.
+const BETWEEN_WIDTH: f32 = 1.0;
+const BETWEEN_STRENGTH: f32 = 0.26;
 
 /// How large a part of the canvas one territory is across, about, where its
 /// colour begins to make room for the streets, and where it has made all of it.
@@ -165,10 +167,11 @@ pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: R
             (false, false) => RIVAL_TINT,
         };
         let tint = tint * egui::lerp(1.0..=LEFT_UP_CLOSE, near);
+        let between = Stroke::new(BETWEEN_WIDTH, theme::mixed(*color, Color32::WHITE, 0.35).gamma_multiply(BETWEEN_STRENGTH));
         for part in &shape.parts
         {
             let corners = tint_part(painter, part, placed, color.gamma_multiply(tint));
-            painter.add(closed_line(&corners, BETWEEN));
+            painter.add(closed_line(&corners, between));
         }
     }
     // Over all of the ground, so that no neighbour covers half of a border.

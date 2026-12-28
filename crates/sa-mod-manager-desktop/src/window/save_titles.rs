@@ -1,18 +1,12 @@
-//! What the game calls each save of a list and how far it is, read off the
-//! window's thread and only for the saves that are drawn.
+//! What the game calls each save of a list and how far it is.
 
 use eframe::egui;
-use super::BTreeMap;
-use super::panel_load::PanelLoad;
+use super::known_saves::KnownSaves;
 use super::save_source::SavePlace;
 use crate::capabilities::progress::Campaign;
 use crate::prelude::AppError;
 use crate::workspace::{SaveReading, active_environment_root};
-use std::cell::RefCell;
 use std::path::Path;
-
-/// How many saves are read before the ones that are known show.
-const READ_AT_ONCE: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct SaveTitle
@@ -38,17 +32,20 @@ impl SaveTitle
         let parts: Vec<&str> = [&self.name, &self.percent].into_iter().flatten().map(String::as_str).collect();
         return (!parts.is_empty()).then(|| return parts.join("  ·  "));
     }
+
+    /// The percentage as a share of one, for a bar.
+    pub(crate) fn share(&self) -> Option<f32>
+    {
+        let percent = self.percent.as_ref()?.trim_end_matches('%').parse::<f32>().ok()?;
+        return Some((percent / 100.0).clamp(0.0, 1.0));
+    }
 }
 
 /// The titles read so far. A save whose kind no package reads has an empty one.
 #[derive(Default)]
 pub(crate) struct SaveTitles
 {
-    known: BTreeMap<String, SaveTitle>,
-    /// The saves a list showed without knowing their titles.
-    wanted: RefCell<BTreeMap<String, SavePlace>>,
-    asked: Vec<String>,
-    load: PanelLoad<BTreeMap<String, SaveTitle>>,
+    saves: KnownSaves<SaveTitle>,
 }
 
 impl SaveTitles
@@ -56,50 +53,20 @@ impl SaveTitles
     /// The title of a save, or `None` until [`Self::read_wanted`] knows it.
     pub(crate) fn of(&self, place: &SavePlace, written_unix: u64) -> Option<&SaveTitle>
     {
-        // A game writes over its files, so the time belongs to the save.
-        let key = format!("{written_unix} {}", place.describe());
-        let known = self.known.get(&key);
-        if known.is_none()
-        {
-            self.wanted.borrow_mut().insert(key, place.clone());
-        }
-        return known;
+        return self.saves.of(place, written_unix);
     }
 
     /// Whether titles are being read, so that a list still shows names of files.
     pub(crate) fn is_loading(&self) -> bool
     {
-        return self.load.is_running();
+        return self.saves.is_loading();
     }
 
     /// Read what the lists of this frame asked for.
     pub(crate) fn read_wanted(&mut self, context: &egui::Context, install_root: &Path)
     {
-        if let Some(result) = self.load.take_finished()
-        {
-            self.known.extend(result.unwrap_or_default());
-            // What stopped the reader is not read again with every frame.
-            for key in self.asked.drain(..)
-            {
-                self.known.entry(key).or_default();
-            }
-        }
-        let mut wanted = self.wanted.take();
-        wanted.retain(|key, _| return !self.known.contains_key(key));
-        if wanted.is_empty() || self.load.is_running()
-        {
-            return;
-        }
-        let wanted: Vec<(String, SavePlace)> = wanted.into_iter().rev().take(READ_AT_ONCE).collect();
-        self.asked = wanted.iter().map(|(key, _)| return key.clone()).collect();
         let codec_root = active_environment_root(install_root);
-        self.load.forget();
-        self.load.start_if_behind(context, 0, move || {
-            let titles = wanted.into_iter().map(|(key, place)| {
-                return (key, title_of(&SaveReading::of_known_kind(&place, &codec_root)));
-            });
-            return Ok(titles.collect());
-        });
+        self.saves.read_wanted(context, move |place| return title_of(&SaveReading::of_known_kind(place, &codec_root)));
     }
 }
 
@@ -137,6 +104,8 @@ mod tests
         assert_eq!(title(Some("Big Smoke"), Some("1.6%")).line().as_deref(), Some("Big Smoke  ·  1.6%"));
         assert_eq!(title(None, Some("50%")).line().as_deref(), Some("50%"));
         assert_eq!(title(None, None).line(), None);
+        assert_eq!(title(None, Some("25%")).share(), Some(0.25));
+        assert_eq!((title(None, Some("half")).share(), title(None, None).share()), (None, None));
     }
 
     #[test]
@@ -157,7 +126,7 @@ mod tests
         let title = titles.of(&place, 1).expect("it was asked for");
         assert!(title.unread.is_some() && title.line().is_none(), "{title:?}");
         titles.read_wanted(&context, Path::new("no such game"));
-        assert!(!titles.load.is_running(), "nothing is left to read");
+        assert!(!titles.is_loading(), "nothing is left to read");
         assert_eq!(titles.of(&place, 2), None, "the game wrote a new save over it");
     }
 }

@@ -52,6 +52,7 @@ mod pointed;
 mod place;
 pub(super) mod route_line;
 pub(super) mod rows_in_sight;
+pub(super) mod saved_spot;
 mod session_card;
 mod session_strip;
 mod sidebar;

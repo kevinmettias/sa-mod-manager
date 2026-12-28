@@ -144,7 +144,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     obstacles.marks.extend(changed.covered());
     let above: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small.iter().map(SmallMap::plate)).collect();
-    let figures: Vec<Rect> = if shares.is_instead_of_marks() { Vec::new() } else { marks.figures().collect() };
+    let mut figures: Vec<Rect> = numbers.covered().collect();
+    figures.extend(marks.figures().filter(|_| return !shares.is_instead_of_marks()));
     let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&obstacles.marks, &figures, &above));
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));

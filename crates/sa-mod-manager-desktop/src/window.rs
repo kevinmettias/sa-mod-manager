@@ -20,6 +20,8 @@ mod save_history;
 mod save_since;
 mod steam_panel;
 mod save_titles;
+mod saved_spots;
+mod known_saves;
 mod save_source;
 mod panel_load;
 mod health_check;
@@ -98,6 +100,7 @@ pub(super) use self::game_watch::GameWatch;
 pub(super) use self::beat::BEAT_TOLERANCE;
 pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
+pub(super) use self::saved_spots::SavedSpots;
 pub(super) use self::frame_update::TAB_KEYS;
 pub(super) use self::game_icons::{GameIcon, GameIcons};
 #[cfg(test)]
@@ -314,6 +317,7 @@ pub(super) struct ManagerWindow
     pub(super) finder: FinderState,
     /// What the game calls each save that a list shows.
     pub(super) save_titles: SaveTitles,
+    pub(super) saved_spots: SavedSpots,
     /// The floating Save Editor window and its staged edits.
     pub(super) save_editor: SaveEditorState,
     /// Which saves may be changed.

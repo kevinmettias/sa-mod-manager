@@ -289,7 +289,8 @@ fn card_rows(
             }
         });
     }
-    else if let Some(clicked) = mark_in_save(ui, map, marker, (wanted, refused))
+    else if !is_marked_beside(map, marker, card)
+        && let Some(clicked) = mark_in_save(ui, map, marker, (wanted, refused))
     {
         action = Some(clicked);
     }
@@ -361,6 +362,20 @@ fn refusal<'r>(map: &'r ShownMap, marker: &MapMarker, refused: Option<&'static s
 {
     let unmarkable = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()));
     return unmarkable.map(String::as_str).or(refused);
+}
+
+/// Whether the way there is offered: not to the next stop of a route, where it is shown.
+fn is_way_offered(map: &ShownMap, marker: &MapMarker, card: &CardFacts<'_>) -> bool
+{
+    return card.on_route != OnRoute::Next && can_be_gone_to(map, marker);
+}
+
+/// Whether the button that marks the item stands at the begin of the line of tools, where
+/// the way there would be.
+fn is_marked_beside(map: &ShownMap, marker: &MapMarker, card: &CardFacts<'_>) -> bool
+{
+    let is_known = marker.state != MarkerState::Unknown && card.by_hand.is_none() && map.count_only_reason(&marker.category).is_none();
+    return is_known && card.wanted.is_none() && !is_way_offered(map, marker, card);
 }
 
 /// The button that marks the item in the save, where that can be done.
