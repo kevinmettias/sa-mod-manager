@@ -2,6 +2,7 @@
 //! are behind the player, and whether the next one can take place now.
 
 use crate::prelude::*;
+use super::prices::amount;
 use super::save_fields::SaveFields;
 use super::schema::ProgressLayout;
 use super::story::item_key;
@@ -130,7 +131,7 @@ pub struct ItemSteps
     pub called: String,
     pub done: usize,
     pub count: usize,
-    /// Nothing once all are done.
+    /// Nothing once all are done, and for an amount, which has no next one to wait for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<NextStep>,
 }
@@ -294,7 +295,34 @@ impl ItemSteps
                 format!(", the {which} from {until}{away}")
             }
         };
-        return Some(format!("{} of {} {}{next}", self.done, self.count, self.called));
+        let [done, count] = self.figures();
+        let gap = if self.is_percent() { "" } else { " " };
+        return Some(format!("{done} of {count}{gap}{}{next}", self.called));
+    }
+
+    /// The same for a line that has little room: `12%`, `2 of 3`. Nothing before
+    /// anything of it is done.
+    #[must_use]
+    pub fn in_brief(&self) -> Option<String>
+    {
+        if self.count < 2 || self.done == 0
+        {
+            return None;
+        }
+        let [done, count] = self.figures();
+        return Some(if self.is_percent() { format!("{done}%") } else { format!("{done} of {count}") });
+    }
+
+    fn is_percent(&self) -> bool
+    {
+        return self.called == "%";
+    }
+
+    fn figures(&self) -> [String; 2]
+    {
+        return [self.done, self.count].map(|number| {
+            return u64::try_from(number).map_or_else(|_| return number.to_string(), |number| return amount("", number));
+        });
     }
 }
 
@@ -308,7 +336,7 @@ fn nth(number: usize) -> String
 
 impl ProgressLayout
 {
-    /// How far every item with steps is, by its key.
+    /// How far every item with steps or an amount is, by its key.
     #[must_use]
     pub fn item_steps(&self, annotated: &AnnotatedLayout) -> BTreeMap<String, ItemSteps>
     {
@@ -323,6 +351,13 @@ impl ProgressLayout
             for (index, steps) in &category.steps
             {
                 if let (Some(item), Some(steps)) = (category.items.get(*index), steps.read(fields))
+                {
+                    found.insert(item_key(&category.id, &item.id), steps);
+                }
+            }
+            for (index, amount) in &category.amounts
+            {
+                if let (Some(item), Some(steps)) = (category.items.get(*index), amount.read(fields))
                 {
                     found.insert(item_key(&category.id, &item.id), steps);
                 }

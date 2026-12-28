@@ -516,11 +516,17 @@ fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<()
     for other in &marker.others
     {
         let [x, y] = other.world;
-        println!("or at: {x:.3}, {y:.3}{}", in_area(other.area.as_deref()));
+        let end = other.end.map(|[x, y]| return format!(", ends at {x:.3}, {y:.3}")).unwrap_or_default();
+        println!("or at: {x:.3}, {y:.3}{}{end}", in_area(other.area.as_deref()));
     }
     if let Some([x, y]) = marker.end
     {
         println!("ends at: {x:.3}, {y:.3}");
+    }
+    for useful in model.landmarks.useful_places.iter().filter(|useful| return useful.serves(marker))
+    {
+        let note = useful.spec.note.as_ref().map(|note| return format!(" {note}")).unwrap_or_default();
+        println!("{}: {} places.{note}", useful.spec.name, useful.places.len());
     }
     if !marker.characters.is_empty()
     {

@@ -21,6 +21,7 @@ use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::small_map::SmallMap;
+use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
 use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
@@ -46,6 +47,8 @@ enum Under
     Ring(Held),
     /// Another place where the same can be begun.
     Further(FurtherPlace),
+    /// A place that serves the selected item, such as a house to rob.
+    Useful(UsefulSpot),
     /// The name of a city or a district.
     Name(String),
     /// The ground of one, which a click adds to those that are picked.
@@ -101,7 +104,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
     let landings = Landings::lay_out(canvas, panel, map, placed, marks.radius());
-    obstacles.marks.extend(further.covered().chain(landings.covered()));
+    let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
+    obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()));
     let players = PlayerMarks::lay_out(&painter, map, placed, &obstacles.marks);
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
@@ -128,7 +132,11 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         return match pin_at(map, &panel.pins, placed, pointer)
         {
             Some(pin) => Some(Under::Pin(pin.id, pin_text(pin))),
-            None => marks.at(pointer).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further)),
+            None =>
+            {
+                let mark = marks.at(pointer).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
+                mark.or_else(|| return useful.at(pointer).map(Under::Useful))
+            }
         };
     });
     let on = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
@@ -163,6 +171,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     let player = players.draw(&painter, pointer.filter(|_| return held.is_none()));
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
+    useful.draw(&painter, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
     landings.draw(&painter, map, asked);
     further.draw(&painter, map);
     marks.draw(&painter, panel, map, &people, hovered);
@@ -234,6 +243,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
                 Some(Under::Ground(name)) => Some(MapAction::OutlineToo(name.clone())),
                 // Beside an icon of the ring, or on the sea with Ctrl held, is no wish.
                 Some(Under::Ring(_)) => None,
+                // Else the click would take all of them from the map.
+                Some(Under::Useful(_)) => None,
                 None if is_picking => None,
                 Some(Under::Mark(Hit::Bubble(_))) | None => Some(MapAction::Deselect),
             }
@@ -334,6 +345,10 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         Under::Further(place) =>
         {
             response.on_hover_text_at_pointer(further_text(map, &place));
+        }
+        Under::Useful(spot) =>
+        {
+            response.on_hover_text_at_pointer(useful_text(map, &spot));
         }
         Under::Mark(Hit::Marker(index)) =>
         {

@@ -24,6 +24,7 @@ pub mod schema;
 pub mod tally;
 mod territories;
 pub mod transform;
+pub mod useful_places;
 pub mod watcher;
 #[cfg(test)]
 mod tests;

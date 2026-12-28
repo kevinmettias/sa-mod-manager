@@ -48,7 +48,7 @@ impl SkillStanding
     {
         let Some(level) = self.level else
         {
-            return "the save does not hold it".to_string();
+            return self.shut_in_words().unwrap_or_else(|| return "not in this save yet".to_string());
         };
         let rank = self.rank.as_ref().map_or_else(String::new, |rank| return format!(" ({rank})"));
         let left = match (self.is_done(), self.shut_in_words(), self.seconds_left)

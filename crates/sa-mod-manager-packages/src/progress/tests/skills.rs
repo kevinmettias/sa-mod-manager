@@ -78,6 +78,11 @@ fn report_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> Prog
 
 fn report_in(story: &str, training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> ProgressReport
 {
+    return report_of(CHECKLIST, story, training, lungs, aim, missions);
+}
+
+fn report_of(checklist: &str, story: &str, training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> ProgressReport
+{
     let mut bytes = vec![0u8; 32];
     let [low, high] = lungs.to_le_bytes();
     for (at, value) in [(0, 4), (4, aim), (8, low), (9, high), (16, u8::from(missions[0])), (18, u8::from(missions[1]))]
@@ -86,7 +91,7 @@ fn report_in(story: &str, training: &str, lungs: u16, aim: u8, missions: [bool; 
     }
     let layout = parse_save_layout(SAVE_LAYOUT).expect("the layout parses");
     let annotated = layout.match_file("demo.sav", 32).expect("the format fits").interpret(&bytes).expect("the save reads");
-    let mut progress = parse_progress(CHECKLIST).expect("the checklist parses");
+    let mut progress = parse_progress(checklist).expect("the checklist parses");
     progress.story = Some(crate::progress::story::parse_story(story, &progress).expect("the story parses"));
     progress.skills = Some(parse_skills(training, &progress).expect("the skills parse"));
     return evaluate_progress(&progress, &annotated, &ManualMarks::default());
@@ -219,6 +224,19 @@ fn an_item_says_which_skill_is_too_low_for_it()
         words(Some("after “First steps”"), "Opens after “First steps”. Train first: Lung capacity from 150 to 300, about 3 min.")
     );
     assert_eq!(told(150, [true, true]), None, "it is done");
+}
+
+#[test]
+fn a_level_that_has_not_begun_is_not_told_as_none()
+{
+    let begun = "state = { field = \"counters.snapshots\", at_least = 1000 }, amount = { called = \"litres\", when = { field = \"jumps[0].completed\" } } },";
+    let checklist = CHECKLIST.replace("state = { field = \"counters.snapshots\", at_least = 1000 } },", begun);
+    let lungs = |first: bool| {
+        let report = report_of(&checklist, STORY, SKILLS, 150, 0, [first, false]);
+        return report.skills.into_iter().next().expect("the lungs");
+    };
+    assert_eq!((lungs(false).level, lungs(false).level_in_words().as_str()), (None, "not in this save yet"));
+    assert_eq!(lungs(true).level, Some(150.0));
 }
 
 #[test]

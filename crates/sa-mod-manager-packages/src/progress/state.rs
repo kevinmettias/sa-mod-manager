@@ -2,6 +2,7 @@
 //! from, one expression per item, and how it is evaluated against a save.
 
 use crate::prelude::*;
+use super::achievements::whole;
 use super::element_state::ElementState;
 use super::save_fields::{ElementIndexKey, ElementMatch, SaveFields, element_path};
 
@@ -115,6 +116,12 @@ pub struct StateCondition
 
 impl StateCondition
 {
+    /// The whole number that `at_least` asks for.
+    pub(super) fn threshold(&self) -> Option<u64>
+    {
+        return self.at_least.as_ref().and_then(ConditionValue::as_f64).filter(|number| return *number > 0.0).map(whole);
+    }
+
     pub fn evaluate(&self, value: &serde_json::Value) -> Option<bool>
     {
         if let Some(bit) = self.bit

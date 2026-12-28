@@ -9,6 +9,7 @@ use super::floating_windows::MARKER_CARD;
 use super::hover_card::{closed_unsaid, own_part};
 use super::markers::look_of_marker;
 use super::place::Place;
+use super::useful_spots::{count_in_words, serving};
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
 use super::super::compact_text::distance_in_words;
@@ -145,6 +146,7 @@ fn other_starts(ui: &mut egui::Ui, marker: &MapMarker) -> Option<MapAction>
     let mut action = None;
     row(ui, "Or at", |ui| {
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
             for other in marker.others.iter().take(STARTS_NAMED)
             {
                 let [x, y] = other.world;
@@ -245,7 +247,12 @@ fn card_rows(
         let length = distance_in_words(distance(start, end), map.model.layout.routes.is_in_metres);
         let length = length.map(|length| return format!("{length} from there, ")).unwrap_or_default();
         let [x, y] = end;
-        row(ui, "Ends", |ui| value(ui, &format!("{length}at ({x:.0}, {y:.0})"), quiet));
+        let place = map.model.district_at(end).map(|name| return format!("in {name} ")).unwrap_or_else(|| return "at ".to_string());
+        row(ui, "Ends", |ui| value(ui, &format!("{length}{place}({x:.0}, {y:.0})"), quiet));
+    }
+    for (_, useful) in serving(map, marker)
+    {
+        row(ui, &useful.spec.name, |ui| value(ui, &count_in_words(useful), quiet));
     }
     if !marker.characters.is_empty()
     {

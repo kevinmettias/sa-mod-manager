@@ -27,6 +27,7 @@ use super::schema::{
 };
 use super::route::distance;
 use super::transform::MapTransform;
+use super::useful_places::{UsefulPlaces, UsefulPlacesSpec};
 use super::{MapImage, MarkerPosition, NamedArea, NumberedPlaces, PlaceNumbers};
 use std::sync::Arc;
 
@@ -49,6 +50,9 @@ pub struct StartPlace
     pub area: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
+    /// Where the item ends when it is begun here, if not where it begins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<[f64; 2]>,
 }
 
 /// One map marker: a progress item plus its world position when known.
@@ -166,6 +170,7 @@ impl MapMarker
         std::mem::swap(world, &mut other.world);
         std::mem::swap(&mut self.area, &mut other.area);
         std::mem::swap(&mut self.region, &mut other.region);
+        std::mem::swap(&mut self.end, &mut other.end);
         return true;
     }
 
@@ -746,7 +751,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 others: place
                     .iter()
                     .flat_map(|place| return &place.others)
-                    .map(|world| return StartPlace { world: *world, area: None, region: None })
+                    .map(|(world, end)| return StartPlace { world: *world, area: None, region: None, end: *end })
                     .collect(),
                 end: place.and_then(|place| return place.end),
                 numbered: numbered.get(index).cloned().flatten().map(Arc::new),
@@ -817,6 +822,8 @@ pub struct Landmarks
     /// The outlines of the parts of the city that can be explored, in the same way.
     pub(super) quarters: Vec<NamedArea>,
     pub(super) roads: Option<RoadNetwork>,
+    /// Places that are no items but serve some.
+    pub useful_places: Vec<UsefulPlaces>,
 }
 
 fn read_ground(context: &MarkerContext<'_>) -> Ground
@@ -875,8 +882,35 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
         Some(codec) => outlines_by(codec, "parts of the city to explore"),
         None => Vec::new(),
     };
-    let landmarks = Landmarks { districts, doors, closed, turf, quarters, roads: None };
+    let useful_places = read_useful_places(context, &mut notes);
+    let landmarks = Landmarks { districts, doors, closed, turf, quarters, roads: None, useful_places };
     return Ground { markers, landmarks, notes };
+}
+
+/// The places that serve items of this checklist. Those that cannot be read are left
+/// out with a note.
+fn read_useful_places(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<UsefulPlaces>
+{
+    let is_wanted = |spec: &&UsefulPlacesSpec| {
+        let categories = &context.progress.categories;
+        return categories.iter().any(|category| return category.items.iter().any(|item| return spec.serves(&category.id, &item.id)));
+    };
+    let wanted: Vec<&UsefulPlacesSpec> = context.layout.useful_places.iter().filter(is_wanted).collect();
+    let read = each_of(&wanted, |spec| return read_positions(context, &PositionSource::Codec(spec.codec.clone())));
+    let mut found = Vec::new();
+    for (spec, positions) in wanted.into_iter().zip(read)
+    {
+        match positions
+        {
+            Ok(positions) =>
+            {
+                let places = positions.into_iter().map(|position| return position.world).collect();
+                found.push(UsefulPlaces { spec: spec.clone(), places });
+            }
+            Err(reason) => notes.push(format!("{}: {}", spec.name, own_words(&reason))),
+        }
+    }
+    return found;
 }
 
 /// The closed areas of the map. What another story of the package opens or closes

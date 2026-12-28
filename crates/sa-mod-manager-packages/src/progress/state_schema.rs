@@ -157,6 +157,12 @@ pub(super) fn resolve_event_state(event: &str, state: &StateSchema) -> Result<It
     return resolve_item_state(&format!("{EVENT_PREFIX}{event}"), state, 0);
 }
 
+/// The state that decides whether the amount of an item is told.
+pub(super) fn resolve_amount_state(state: &StateSchema) -> Result<ItemState, AppError>
+{
+    return resolve_item_state("amount", state, 0);
+}
+
 fn resolve_item_state(
     category_id: &str,
     state: &StateSchema,

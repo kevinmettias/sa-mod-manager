@@ -207,6 +207,8 @@ impl ItemCell<'_>
         let is_done = self.item.state == MarkerState::Done;
         let mut pieces = vec![Piece::new(&self.item.name, &font, if is_done { colors.muted } else { colors.text })];
         let cost = self.item.standing.as_ref().filter(|_| return !is_done).and_then(ItemStanding::cost_beside_the_hint);
+        let so_far = self.item.standing.as_ref().filter(|_| return !is_done).and_then(|standing| return standing.so_far_in_brief());
+        pieces.extend(so_far.map(|so_far| return Piece::new(so_far, &quiet, colors.accent)));
         // Until when it can be done comes first; what does not fit after it is left out.
         // A price is to fit, so beside one the hint keeps to its short form.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)

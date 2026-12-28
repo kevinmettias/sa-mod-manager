@@ -968,6 +968,7 @@ item = [
 [[category]]
 id = "levels"
 name = "Respect and style"
+amount = { called = "points" }
 early = { level = "fine" }
 item = [
     { id = "respect", name = "Full respect", state = { field = "player.respect_earned", at_least = 792000 }, mark = { done = 792000, undone = 791999 } },

@@ -527,6 +527,12 @@ note = "The reward for burglaries."
 field = "player_info.infinite_run"
 
 [[group.value]]
+name = "Stolen goods, in dollars"
+also_called = ["burglary", "loot"]
+note = "What all burglaries brought so far. The job ends with the first load that brings it to 10,000."
+field = "script.global[1790]"
+
+[[group.value]]
 name = "Cannot be set on fire"
 also_called = ["fireproof"]
 note = "The reward of the firefighter missions."

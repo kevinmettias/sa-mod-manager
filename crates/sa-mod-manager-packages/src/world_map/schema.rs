@@ -6,6 +6,7 @@ use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
 use super::icons::{IconsSchema, IconsSpec, parse_icons};
 use super::roads::Speeds;
 use super::territories::{TerritoriesSchema, TerritorySpec, parse_territories};
+use super::useful_places::{UsefulPlacesSchema, UsefulPlacesSpec, parse_useful_places};
 use super::{ChosenBy, MarkerPosition, NamedArea};
 
 /// Where the map image comes from.
@@ -195,6 +196,8 @@ pub struct WorldMapLayout
     pub drawing: Option<DrawingSource>,
     pub transform: TransformSpec,
     pub layers: Vec<LayerSpec>,
+    /// Places that are no items but serve some.
+    pub useful_places: Vec<UsefulPlacesSpec>,
     /// One character for each checklist category that stands for it on the map.
     pub symbols: BTreeMap<String, String>,
     /// The game's own marks. What has none keeps its symbol.
@@ -222,6 +225,8 @@ struct WorldMapFile
     transform: TransformSchema,
     #[serde(default, rename = "layer")]
     layers: Vec<LayerSchema>,
+    #[serde(default)]
+    places: Vec<UsefulPlacesSchema>,
     #[serde(default)]
     symbols: BTreeMap<String, String>,
     icons: Option<IconsSchema>,
@@ -475,6 +480,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         drawing,
         transform,
         layers,
+        useful_places: parsed.places.into_iter().map(parse_useful_places).collect::<Result<_, _>>()?,
         symbols: parse_symbols(parsed.symbols)?,
         icons: parsed.icons.map(parse_icons).transpose()?,
         areas: parsed.areas.map(parse_areas).transpose()?,

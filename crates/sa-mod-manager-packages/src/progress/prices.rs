@@ -248,7 +248,7 @@ fn held_in_words(sign: &str, held: u64, stashed: Option<&Stashed>) -> String
 }
 
 /// `$1,033,000`.
-fn amount(sign: &str, number: u64) -> String
+pub(super) fn amount(sign: &str, number: u64) -> String
 {
     let digits = number.to_string();
     let mut told = sign.to_string();

@@ -4,11 +4,14 @@
 use super::script::{Argument, IS_NEAR_ON_FOOT, Script};
 use super::{Marker, ReadFile, required};
 use crate::CodecError;
+use std::collections::BTreeSet;
 
 pub(super) const LEVEL_FILE: &str = "data/gta.dat";
 pub(crate) const ZONE_FILE: &str = "data/info.zon";
 /// The object-definition flag of a sprayable gang tag.
 const TAG_FLAG: u32 = 0x0010_0000;
+/// The flag of a door that is shut unless the burglary job runs.
+const BURGLARY_FLAG: u32 = 0x1000;
 
 /// The object definition (`.ide`) and placement (`.ipl`) files the game loads,
 /// in load order.
@@ -93,6 +96,29 @@ fn instance_position(row: &[String]) -> Option<[f64; 2]>
     return Some([row.get(3)?.parse().ok()?, row.get(4)?.parse().ok()?]);
 }
 
+/// The numbers of the models with these names, given in small letters.
+pub(super) fn models_named(read: ReadFile<'_>, names: &[&str]) -> Result<BTreeSet<i32>, CodecError>
+{
+    let mut models = BTreeSet::new();
+    for path in &LevelFile::read(read)?.definitions
+    {
+        for row in section_rows(&required(read, path)?, "objs")
+        {
+            if row.get(1).is_some_and(|name| return names.contains(&name.to_ascii_lowercase().as_str()))
+            {
+                models.extend(row.first().and_then(|number| return number.parse::<i32>().ok()));
+            }
+        }
+    }
+    return Ok(models);
+}
+
+/// The files [`models_named`] reads.
+pub(super) fn definition_sources(read: ReadFile<'_>) -> Result<Vec<String>, CodecError>
+{
+    return Ok([vec![LEVEL_FILE.to_string()], LevelFile::read(read)?.definitions].concat());
+}
+
 /// The comma-separated rows of one section of a definition or placement file.
 /// A section runs from a line with its name to a line `end`.
 fn section_rows(text: &[u8], section: &str) -> Vec<Vec<String>>
@@ -149,6 +175,7 @@ struct Door
     interior: i32,
     /// The doors of one interior share its name.
     name: String,
+    flags: u32,
 }
 
 impl Door
@@ -161,6 +188,7 @@ impl Door
             point: [row.first()?.parse().ok()?, row.get(1)?.parse().ok()?, row.get(2)?.parse().ok()?],
             interior: row.get(11)?.parse().ok()?,
             name: row.get(13)?.trim_matches('"').to_string(),
+            flags: row.get(12)?.parse().ok()?,
         });
     }
 
@@ -196,6 +224,14 @@ pub(super) fn door_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecE
         )));
     }
     return Ok(doors.iter().map(Door::place).collect());
+}
+
+/// The doors of houses that only a burglar gets through.
+pub(super) fn break_in_doors(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
+{
+    let doors = doors(read)?;
+    let locked = doors.iter().filter(|door| return door.is_outside() && door.flags & BURGLARY_FLAG != 0);
+    return Ok(locked.map(Door::place).collect());
 }
 
 /// The interiors of the three gyms, which have one door outside each.

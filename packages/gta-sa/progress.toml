@@ -240,7 +240,7 @@ counts_toward_game_percent = true
 mark = { done = 1, undone = 0 }
 early = { level = "fine" }
 item = [
-    { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" }, mark = { done = 1, undone = 0, with = [ { field = "header.taxis_have_nitro", done = true, undone = false } ] } },
+    { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" }, amount = { called = "fares", field = "script.global[180]", of = 50 }, mark = { done = 1, undone = 0, with = [ { field = "header.taxis_have_nitro", done = true, undone = false } ] } },
     { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" }, mark = { done = 2, undone = 0, with = [ { field = "stats.float[24]", done = 1000.0 }, { field = "player_info.max_health", done = 176 } ] } },
     { id = "firefighter", name = "Firefighter (level 12)", state = { field = "script.global[1489]" }, mark = { done = 2, undone = 0, with = [ { field = "player_info.fireproof", done = true, undone = false } ] } },
     { id = "vigilante", name = "Vigilante (level 12)", state = { field = "script.global[1488]" }, mark = { done = 1, undone = 0, with = [ { field = "player_info.max_armor", done = 150, undone = 100 } ] } },
@@ -833,17 +833,18 @@ item = [
 # The girlfriends give no point. The game keeps the progress with each as a
 # statistic from 0 to 100, which its script writes from a number of its own. That
 # one is -100 for a girlfriend who has left and -999 for one who is dead. The
-# layout reads both without a sign, so only 100 itself is done.
+# layout reads both without a sign, so only 100 itself is done. How far she is comes
+# from the script's number: the statistic is still 0 after the first meeting.
 [[category]]
 id = "girlfriends"
 name = "Girlfriends at 100%"
 item = [
-    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 0, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[359]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and never comes back" } ] } },
-    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 1, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[360]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
-    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 2, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[361]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
-    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 3, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[362]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
-    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 4, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[363]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
-    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 5, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[364]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and never comes back" } ] } },
+    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", equals = 100 }, amount = { called = "%", field = "script.global[359]", of = 100, when = { field = "script.global[406]", bit = 0 } }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 0, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[359]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and never comes back" } ] } },
+    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", equals = 100 }, amount = { called = "%", field = "script.global[360]", of = 100, when = { field = "script.global[406]", bit = 1 } }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 1, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[360]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", equals = 100 }, amount = { called = "%", field = "script.global[361]", of = 100, when = { field = "script.global[406]", bit = 2 } }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 2, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[361]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", equals = 100 }, amount = { called = "%", field = "script.global[362]", of = 100, when = { field = "script.global[406]", bit = 3 } }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 3, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[362]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", equals = 100 }, amount = { called = "%", field = "script.global[363]", of = 100, when = { field = "script.global[406]", bit = 4 } }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 4, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[363]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", equals = 100 }, amount = { called = "%", field = "script.global[364]", of = 100, when = { field = "script.global[406]", bit = 5 } }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 5, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[364]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and never comes back" } ] } },
 ]
 
 # The medals of the four schools give no point either. The script keeps the best
@@ -916,6 +917,17 @@ item = [
     { id = "smg", name = "SMG", state = { field = "stats.float[76]", at_least = 1000 } },
     { id = "ak-47", name = "AK-47", state = { field = "stats.float[77]", at_least = 1000 } },
     { id = "m4", name = "M4", state = { field = "stats.float[78]", at_least = 1000 } },
+]
+
+# The job in the black van gives no point, but a reward for the rest of the game. The
+# loot of all nights adds up, and the flag is set once it is worth enough.
+[[category]]
+id = "burglary"
+name = "Burglary"
+mark = { done = 1, undone = 0, with = [ { field = "player_info.infinite_run", done = true, undone = false } ] }
+early = { level = "fine" }
+item = [
+    { id = "burglar", name = "Burglar ($10,000 of stolen goods)", state = { field = "script.global[1490]" }, amount = { called = "dollars of stolen goods", field = "script.global[1790]", of = 10000 } },
 ]
 
 # Two triathlons are run, and the script notes only that one of them was won.

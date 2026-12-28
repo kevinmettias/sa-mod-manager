@@ -155,7 +155,23 @@ items = [
 
 [[person]]
 name = "Michelle"
-items = ["story_missions/mission-96"]
+items = ["story_missions/mission-96", "girlfriends/girlfriend-michelle"]
+
+[[person]]
+name = "Kate"
+items = ["girlfriends/girlfriend-kate"]
+
+[[person]]
+name = "Alex"
+items = ["girlfriends/girlfriend-alex"]
+
+[[person]]
+name = "Kiki"
+items = ["girlfriends/girlfriend-kiki"]
+
+[[person]]
+name = "Carmen"
+items = ["girlfriends/girlfriend-carmen"]
 
 [[person]]
 name = "Little Jacob"
@@ -855,7 +871,7 @@ after = [
     "story_missions/mission-13", "story_missions/mission-57", "story_missions/mission-53",
     "story_missions/mission-78", "story_missions/mission-87", "story_missions/mission-90",
 ]
-risk = "Once this and Diamonds are a Girl's Best Friend are both done, all friends are away until the story has ended"
+risk = "Kate can no longer be dated afterwards, unless you choose the deal. Once this and Diamonds are a Girl's Best Friend are both done, all friends are away until the story has ended"
 
 [[available]]
 items = ["story_missions/mission-91"]
@@ -1184,6 +1200,66 @@ after = ["story_missions/mission-46", "story_missions/mission-50094"]
 hours = ["11:00", "3:00"]
 call = "Ring Dwayne and choose Activity"
 needs = ["Dwayne spared in The Holland Play", "A kind answer to his email"]
+
+# The girlfriends. `main.sco` switches each of them on and off. The Snow Storm ends it with Michelle for good.
+# Kate rests from Blood Brothers until a day after Undertaker, and again from That Special Someone; after that she only
+# comes back when Niko chose the deal, for the other way ends with her death. No mission ends it with the three from
+# the internet, and one who has left can be written to again.
+
+[[available]]
+items = ["girlfriends/girlfriend-michelle"]
+after = ["story_missions/mission-96"]
+until = ["story_missions/mission-34"]
+hours = ["6:00", "23:00"]
+call = "Ring Michelle and ask her out"
+risk = "The Snow Storm ends it for good"
+
+[[available]]
+items = ["girlfriends/girlfriend-kate"]
+after = ["story_missions/mission-59"]
+until = ["story_missions/mission-52"]
+hours = ["8:00", "0:00"]
+call = "Ring Kate and ask her out"
+note = "Packie rings first and suggests it. She is away from Blood Brothers until a day after Undertaker."
+
+[[available]]
+items = ["girlfriends/girlfriend-kate"]
+after = ["story_missions/mission-53"]
+until = ["story_missions/mission-14"]
+hours = ["8:00", "0:00"]
+call = "Ring Kate and ask her out"
+risk = "That Special Someone ends it, and only the deal brings her back"
+note = "She can be reached a day after Undertaker."
+
+[[available]]
+items = ["girlfriends/girlfriend-kate"]
+after = ["story_missions/mission-50094", "event/deal-chosen"]
+hours = ["8:00", "0:00"]
+call = "Ring Kate and ask her out"
+
+[[available]]
+items = ["girlfriends/girlfriend-alex"]
+after = ["story_missions/mission-41", "story_missions/mission-33"]
+place = "An internet cafe: her ad on craplist.net, women seeking men"
+hours = ["6:00", "2:00"]
+call = "After her email, ring Alex and ask her out"
+reward = "Above 60%, after a night with her: half price in clothes shops for a day"
+
+[[available]]
+items = ["girlfriends/girlfriend-kiki"]
+after = ["story_missions/mission-41", "story_missions/mission-33"]
+place = "An internet cafe: LawChick on love-meet.net"
+hours = ["6:00", "2:00"]
+call = "After her email, ring Kiki and ask her out"
+reward = "Above 60%, after a night with her: she gets you rid of wanted stars"
+
+[[available]]
+items = ["girlfriends/girlfriend-carmen"]
+after = ["story_missions/mission-41"]
+place = "An internet cafe: SoBoHoe on love-meet.net"
+hours = ["13:00", "6:00"]
+call = "After her email, ring Carmen and ask her out"
+reward = "Above 60% after a night with her, or above 90%: she fills your health by phone"
 
 # Brucie's races, by the island they start on. They rest with him in the last missions.
 

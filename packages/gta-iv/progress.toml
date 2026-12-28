@@ -631,6 +631,7 @@ mark = { never = "Roman draws the passengers with the first job, and marking the
 [[category]]
 id = "friendships"
 name = "Friendships"
+amount = { called = "%" }
 weight = 0
 when = { field = "header.globals_size", equals = 65055 }
 # Marking writes the number and nothing else: nobody has tried whether the game then
@@ -644,6 +645,22 @@ item = [
     { id = "friendship-brucie", name = "Brucie: friendship at 75%", state = { field = "friends.brucie.liking", at_least = 75 } },
     { id = "friendship-dwayne", name = "Dwayne: friendship at 75%", state = { field = "friends.dwayne.liking", at_least = 75 } },
     { id = "friendship-packie", name = "Packie: friendship at 75%", state = { field = "friends.packie.liking", at_least = 75 } },
+]
+
+# How much each girlfriend likes Niko. No percentage and no achievement asks for it. Before
+# the first date the save has no number for her, so none is told.
+[[category]]
+id = "girlfriends"
+name = "Girlfriends at 100%"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+mark = { never = "the save holds the number twice, and nobody has tried to write both" }
+item = [
+    { id = "girlfriend-michelle", name = "Michelle", state = { field = "girlfriends.michelle.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.michelle.handle", at_least = 1 } } },
+    { id = "girlfriend-kate", name = "Kate", state = { field = "girlfriends.kate.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kate.handle", at_least = 1 } } },
+    { id = "girlfriend-alex", name = "Alex", state = { field = "girlfriends.alex.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.alex.handle", at_least = 1 } } },
+    { id = "girlfriend-kiki", name = "Kiki", state = { field = "girlfriends.kiki.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kiki.handle", at_least = 1 } } },
+    { id = "girlfriend-carmen", name = "Carmen", state = { field = "girlfriends.carmen.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.carmen.handle", at_least = 1 } } },
 ]
 
 [[category]]
@@ -908,6 +925,7 @@ item = [
 [[category]]
 id = "tlad_war_weapons"
 name = "Weapons for gang wars"
+amount = { called = "gang wars won" }
 weight = 0
 when = { field = "header.globals_size", equals = 39279 }
 # They lie at the safehouse once enough wars are won. The checklist above ends at 25.
@@ -923,6 +941,7 @@ item = [
 [[category]]
 id = "tlad_toughness"
 name = "Terry and Clay as backup"
+amount = { called = "%" }
 weight = 0
 when = { field = "header.globals_size", equals = 39279 }
 mark = { never = "the save keeps his health, armor and aim beside it, and the game works them out when he gets tougher" }
@@ -1274,6 +1293,7 @@ item = [
 [[category]]
 id = "tbogt_war_weapons"
 name = "Weapons for drug wars"
+amount = { called = "drug wars won" }
 weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 # They lie at the safehouse once enough wars are won. The checklist above ends at 25.
@@ -1301,6 +1321,7 @@ mark = { done = 1, undone = 0, with = [
 [[category]]
 id = "tbogt_full_scores"
 name = "Missions with a score of 100%"
+amount = { called = "%" }
 weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 # The best score of each mission, which the game shows as a percentage after it.

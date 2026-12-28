@@ -115,6 +115,17 @@ position = { codec = "gta-sa.school-positions" }
 category = "vehicle_jobs"
 position = { codec = "gta-sa.vehicle-job-positions" }
 
+# A van in each city starts the job, and the garage where its loot goes is the end.
+[[layer]]
+category = "burglary"
+position = { codec = "gta-sa.burglary-positions" }
+
+[[places]]
+name = "Houses to rob"
+items = ["burglary/burglar"]
+position = { codec = "gta-sa.burglary-house-positions" }
+note = "Their doors open only while the job runs. By the game's files that is from 23:00 on for most of them, and from 20:00 on for some in San Fierro."
+
 [[layer]]
 category = "assets"
 position = { codec = "gta-sa.asset-positions" }
@@ -315,6 +326,7 @@ missions_return = "🎬"
 races = "🏁"
 schools = "🎓"
 vehicle_jobs = "🚔"
+burglary = "🔦"
 assets = "💰"
 challenges = "🏆"
 gyms = "💪"

@@ -11,7 +11,7 @@ const POLICE_CAR: i16 = 598;
 const BROADWAY: i16 = 575;
 const SECTOR: usize = 2048;
 
-fn placed_at(x: f32, y: f32) -> Vec<u8>
+pub(super) fn placed_at(x: f32, y: f32) -> Vec<u8>
 {
     return floats(&[x, y, 12.0, 90.0]);
 }
@@ -22,12 +22,12 @@ fn details(model: i16) -> Vec<u8>
     return [short(model), [-1, -1, 0, 0, 0, 0, 10_000].map(short).concat()].concat();
 }
 
-fn generator(place: Vec<u8>, model: i16, handle: u16) -> Vec<u8>
+pub(super) fn generator(place: Vec<u8>, model: i16, handle: u16) -> Vec<u8>
 {
     return call(0x014B, &[place, details(model), global(handle)]);
 }
 
-fn switch(handle: Vec<u8>, amount: i16) -> Vec<u8>
+pub(super) fn switch(handle: Vec<u8>, amount: i16) -> Vec<u8>
 {
     return call(0x014C, &[handle, short(amount)]);
 }
@@ -101,7 +101,7 @@ fn placements(generators: Generators<'_>) -> Vec<u8>
 }
 
 /// An archive with each file in a sector of its own.
-fn archive(files: &[(&str, Vec<u8>)]) -> Vec<u8>
+pub(super) fn archive(files: &[(&str, Vec<u8>)]) -> Vec<u8>
 {
     let mut bytes = [b"VER2".as_slice(), &u32::try_from(files.len()).expect("a few").to_le_bytes()].concat();
     for ((name, _), sector) in files.iter().zip(1u32..)

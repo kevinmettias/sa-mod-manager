@@ -1785,6 +1785,7 @@ An unknown field is an error in this file.
 | `[[field_rule]] reason` | sentence | **required** in the table | Why, as the user reads it. |
 | `[[field_rule]] when` | `{ field = "…", equals = 1 }` | – | Only for such saves. |
 | `[[category.item]] steps`, `[[category]] steps` | table | – | For an item that is done in several steps, such as three meetings with the same person; see below. |
+| `[[category.item]] amount`, `[[category]] amount` | table | – | For an item that grows with a number in the save, such as a skill or money to collect; see below. Not together with `steps`. |
 | `[[category.item]] needed_for_game_percent` | true/false | that of the category | For one item that differs from the others. |
 | `[[category.item]] optional` | true/false | false | A save without this item is all right. Needs a `where` state without `gone`. |
 
@@ -1859,6 +1860,28 @@ item = [
     { id = "ann", name = "Ann", steps = { record = "people[0]", count = 3 } },
     { id = "ben", name = "Ben", steps = { record = "people[1]", count = 1 } },
 ]
+```
+
+`amount` shows how far an item is when the save holds one number for it: "So far: 1,240 of 10,000 dollars" on its
+card, and "1,240 of 10,000" beside its name in the list. For an item whose state is one field with `at_least`,
+`amount = { called = "dollars" }` is enough. On a category it holds for each of its items.
+
+| Key of `amount` | Default | Meaning |
+|---|---|---|
+| `called` | **required** | What is counted: `dollars`, `fares`. With `%` the figure is told as a percentage: "12%". |
+| `field` | the field of the item's state | Holds the number, when the state looks at another field. |
+| `of` | `at_least` of the item's state | How much it takes. |
+| `when` | – | A state, `{ field = "…", bit = 3 }` for example, that has to hold before the number means anything. |
+
+Nothing is shown for a number above `of` while the item is not done: such a field says something else then. A level of
+`skills.toml` whose item has a `when` is told only once that holds.
+
+```toml
+[[category.item]]
+id = "thief"
+name = "Thief"
+state = { field = "job.finished", equals = 1 }
+amount = { called = "dollars of stolen goods", field = "job.worth", of = 10000 }
 ```
 
 #### What a change of a save is held against
@@ -2328,6 +2351,17 @@ does not have becomes a note on the map.
 
 Places are matched with items by id when the codec gives ids for all of them, and by order if not; then
 there have to be as many places as items.
+
+`[[places]]` is for places that serve an item and are no item themselves, such as the houses that can be robbed for a
+job. While the marker of the item is pointed at or selected, they are small dots on the map, and its card says how
+many there are.
+
+| Key of `[[places]]` | Default | Meaning |
+|---|---|---|
+| `name` | **required** | What they are, as the card has it: `Houses to rob`. |
+| `items` | **required** | The items they serve, as `category/item`. |
+| `position` | **required** | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). |
+| `note` | – | One or two sentences, shown at each dot. |
 
 **Do not put pictures, icons or coordinates out of the game into the package.** They belong to the game's maker.
 Let a codec read them from the user's own files. Where that is not possible, the user can supply them in

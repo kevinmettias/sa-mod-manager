@@ -183,6 +183,13 @@ impl ItemStanding
         return self.facts.price.as_ref().filter(|price| return is_open && price.missing().is_some());
     }
 
+    /// How far it is, for a line with little room: `12%`. Nothing once it is missed.
+    pub fn so_far_in_brief(&self) -> Option<String>
+    {
+        let is_missed = matches!(self.availability, Availability::Missed { .. });
+        return self.facts.steps.as_ref().filter(|_| return !is_missed)?.in_brief();
+    }
+
     /// When it opens, for something that is closed at the hour at which the save goes on.
     fn opening_hour(&self) -> Option<String>
     {

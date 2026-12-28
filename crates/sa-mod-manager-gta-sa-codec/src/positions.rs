@@ -2,6 +2,8 @@
 //! script and map files. Sources and proof: `docs/formats/gta-sa-progress.md`,
 //! "Positions".
 
+mod archived_placements;
+mod burglary;
 mod landmarks;
 mod level;
 mod parked_cars;
@@ -11,13 +13,14 @@ mod starts;
 mod vehicle_jobs;
 
 use crate::CodecError;
+pub use burglary::{BURGLARY_HOUSE_CODEC, burglary_house_positions, burglary_house_sources};
 use level::{LEVEL_FILE, LevelFile};
 pub(crate) use level::{ZONE_FILE, Zone, placement_rows, placement_sources, zones};
 use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };
 use starts::Strand;
-pub use vehicle_jobs::{VEHICLE_JOB_CODEC, VehicleJobSources, vehicle_job_positions, vehicle_job_sources};
+pub use vehicle_jobs::{VEHICLE_JOB_CODEC, vehicle_job_positions, vehicle_job_sources};
 
 const SCRIPT_FILE: &str = "data/script/main.scm";
 /// The scripts the game loads when they are needed. The archive keeps them
@@ -39,6 +42,17 @@ pub struct MarkerPositions
     /// Where the item at each position ends: the landing of a stunt jump. `None`
     /// for an item that ends where it begins. Empty when the items have no end.
     pub ends: Vec<Option<[f64; 2]>>,
+}
+
+/// What the places of a codec that reads the archive come from, to notice when it
+/// changes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArchivedSources
+{
+    pub files: Vec<String>,
+    /// What the codec takes from the game's archive. All of it is too much to read
+    /// for that.
+    pub archived: Vec<u8>,
 }
 
 /// One checklist item and its place.
@@ -79,12 +93,14 @@ enum Source
     Properties,
     Zones,
     Girlfriends,
+    /// The vans that start the burglary job, with the garage each belongs to.
+    Burglary,
     /// The doors of all buildings and interiors, in the order in which a save
     /// numbers them.
     Doors,
 }
 
-const CODECS: [(&str, Source); 24] = [
+const CODECS: [(&str, Source); 25] = [
     ("gta-sa.tag-positions", Source::GangTags),
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
@@ -108,6 +124,7 @@ const CODECS: [(&str, Source); 24] = [
     ("gta-sa.girlfriend-positions", Source::Girlfriends),
     ("gta-sa.school-medal-positions", Source::Starts(starts::SCHOOL_MEDALS)),
     ("gta-sa.triathlon-positions", Source::Starts(starts::TRIATHLONS)),
+    ("gta-sa.burglary-positions", Source::Burglary),
     ("gta-sa.door-positions", Source::Doors),
 ];
 
@@ -155,15 +172,23 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
         Source::Properties => landmarks::properties(&script()?),
         Source::Zones => level::zone_markers(read)?,
         Source::Girlfriends => landmarks::girlfriends(&script()?),
+        Source::Burglary =>
+        {
+            let vans = burglary::starts(read)?;
+            return if vans.positions.is_empty() { Err(nothing_found(codec_id, read)?) } else { Ok(vans) };
+        }
     };
     if markers.is_empty()
     {
-        return Err(CodecError::new(format!(
-            "codec `{codec_id}` finds none of its places in {}",
-            quoted(&position_sources(codec_id, read)?)
-        )));
+        return Err(nothing_found(codec_id, read)?);
     }
     return Ok(named(markers));
+}
+
+fn nothing_found(codec_id: &str, read: ReadFile<'_>) -> Result<CodecError, CodecError>
+{
+    let sources = quoted(&position_sources(codec_id, read)?);
+    return Ok(CodecError::new(format!("codec `{codec_id}` finds none of its places in {sources}")));
 }
 
 fn named(markers: Vec<Marker>) -> MarkerPositions
@@ -207,6 +232,10 @@ fn quoted(files: &[String]) -> String
 pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String>, CodecError>
 {
     let source = source(codec_id)?;
+    if matches!(source, Source::Burglary)
+    {
+        return burglary::start_sources(read);
+    }
     let mut sources: Vec<String> = match source
     {
         Source::GangTags | Source::Gyms | Source::Doors => Vec::new(),

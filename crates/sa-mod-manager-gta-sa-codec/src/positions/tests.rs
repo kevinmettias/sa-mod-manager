@@ -1,5 +1,6 @@
 use super::*;
 
+mod burglary;
 mod real_data;
 mod script_places;
 mod vehicle_jobs;

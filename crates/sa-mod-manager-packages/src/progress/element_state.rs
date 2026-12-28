@@ -82,6 +82,27 @@ impl ElementState
         };
     }
 
+    /// The number that decides the item: of several records it may be, the highest.
+    pub(super) fn number(&self, fields: &SaveFields<'_>) -> Option<f64>
+    {
+        let number = |element: usize| return fields.value(&element_path(&self.array, element, self.field.as_deref()))?.as_f64();
+        return match &self.search
+        {
+            ElementSearch::One(key) => match fields.find_element(self.index(), key)
+            {
+                ElementMatch::One(element) => number(element),
+                ElementMatch::Absent | ElementMatch::Several | ElementMatch::Unread => None,
+            },
+            ElementSearch::Any(keys) => keys
+                .iter()
+                .filter_map(|key| return fields.elements_holding(self.index(), key))
+                .flatten()
+                .filter_map(|element| return number(*element))
+                .reduce(f64::max),
+            ElementSearch::Gone(_) => None,
+        };
+    }
+
     fn is_any_done(&self, fields: &SaveFields<'_>, keys: &[ElementKey]) -> Option<bool>
     {
         let mut is_known = true;

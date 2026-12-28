@@ -395,6 +395,48 @@ in SGTA400, 404, 412, 401, 403 and 414. In SGTA402 the statistics say 100 and th
 to 68. *Source: `main.sco`.* Whether a changed
 number also brings the friend's special ability or a new activity was not tried.
 
+### Girlfriends
+
+Five words from global 34043 (plus 156248 in block 3) say where the protected table holds how much each girlfriend
+likes Niko: Michelle, Kate, Alex, Kiki and Carmen, in this order. A word is 0 until she has been dated, and then the
+number read at that place is the empty first one of the table, which is 0. The number is a float from 0 to 100, and
+statistics 36, 38, 32, 34 and 30 hold a copy. *Confidence: verified:* SGTA412 has Michelle at 100 and nobody else,
+SGTA404 has her at 88, and SGTA400 has all five, with Kate at 59. *Source: `main.sco` and the five `dating_*.sco`.* The
+fields are read only, because nobody has tried to write number and copy together. The episodes have no girlfriends.
+
+| Who | From | Until | Rings from |
+|---|---|---|---|
+| Michelle | First Date (96) | The Snow Storm (34), for good | 6 to 23 |
+| Kate | Waste Not Want Knots (59) | Blood Brothers (52) | 8 to 0 |
+| Kate | a day after Undertaker (53) | That Special Someone (14) | 8 to 0 |
+| Kate | the end of the story, after the deal alone | | 8 to 0 |
+| Alex, Kiki | the second half of Out of the Closet (41), and Blow Your Cover (33) | | 6 to 2 |
+| Carmen | the second half of Out of the Closet (41) | | 13 to 6 |
+
+*Confidence: read from the scripts, not tried in the game.* `main.sco` switches the scripts of the dates on and off with
+three of its flags for the course of the story, 38 for Michelle, 37 for Kate and 56 for the three others, and
+`internet_dating.sco` asks for two open islands (statistic 363) with Alex and Kiki. The flags in the three saves agree. The
+hours are two numbers in each `dating_*.sco`, and en.wikigta.org has the same. The wikis agree on what opens each of them
+and on Michelle's end. None mentions Kate's rest after Blood Brothers, and they let her go only with the last choice or with
+Mr. and Mrs. Bellic, where the script has That Special Someone.
+
+- **They begin** at 65 (Michelle), 60 (Kate) and 50 (the others). Below 40 all but Michelle end it by text message.
+  en.wikigta.org has 60 for that. One from the internet can be written to again after some days.
+- **Special help** is offered above 60, after a night with her; Carmen also rings above 90 without one. The scripts have
+  the numbers; what the help is comes from guides: Alex halves the prices of clothes for 24 hours, Carmen fills the
+  health, and Kiki takes away wanted stars, up to three in most guides and one or two in gta4.net. Michelle and Kate
+  have none.
+- **What moves the number**, from the scripts: coming in time 1 to 3, late -1; a car she likes 2, one she does not -2;
+  clothes 2 and -2, and 1 or 2 for single pieces; a game won 2, lost 1, broken off -1; a show 2, a strip club 3; leaving
+  early -2 or -5; not coming, cancelling or ringing while she sleeps -1. A place she goes to brings a quarter of her opinion
+  of it less 5, and gta4.net says that this opinion falls with every visit. A first date that bores or frightens her costs
+  15 and one that is missed 25, and breaking up by phone 100.
+- **What each likes best** comes from guides, and `skills.toml` names only what two of them agree on.
+
+*Sources: [Grand Theft Wiki](https://www.grandtheftwiki.com/Girlfriends_in_GTA_IV),
+[WikiGTA](https://en.wikigta.org/wiki/Dates_(GTA_IV)), [gta4.net](https://www.gta4.net/friends-and-girlfriends/),
+[gta4.tv](https://www.gta4.tv/gta4/guides/girlfriends).*
+
 ### What opens when, and what ends
 
 [`story.toml`](../../packages/gta-iv/story.toml) holds what each item of the three checklists waits for. It
@@ -586,6 +628,7 @@ These stay read-only, with the reason:
 | Assassinations, drug deliveries, bike thefts, dirty laundry | a job script that is saved while it runs holds the job it is at and finishes the series itself (`bell3p.sco`, `jacob3p.sco`, `jim3p.sco`, `stubbs3p.sco`) |
 | Car thefts | `car_theft_texts.sco`, saved while it runs, counts the cars in a variable of its own |
 | Special abilities | the friend's entry in the phone holds the ability too |
+| Girlfriends | the save holds the number twice, and nobody has tried to write both |
 
 ## Save selection at startup and in-game recency
 
@@ -849,8 +892,8 @@ The 25 gang wars and the 25 drug wars are only counted: the save does not say wh
 was won. Their items stand at the ten places in turn.
 
 No place at all: the special abilities of friends (a phone call, wherever the player
-is), the friendships (the friend says on the phone where he waits) and the weapons for
-wars won.
+is), the friendships (the friend says on the phone where he waits), the girlfriends (they
+wait at home, which no codec reads yet) and the weapons for wars won.
 
 *Observed on the Complete Edition install, 2026-12-26.* What holds it up:
 

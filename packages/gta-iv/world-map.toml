@@ -72,7 +72,8 @@ position = ["player.coords.x", "player.coords.y"]
 # Every category with a place in the world has a layer. These have none:
 # `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
 # the player is; an evening that raises `friendships` begins with a call too, and
-# only then does the friend say where he waits; and the weapons of
+# only then does the friend say where he waits; `girlfriends` wait at home, and no
+# codec reads yet where that is; and the weapons of
 # `tlad_war_weapons` and `tbogt_war_weapons` come by themselves.
 # Where one thing can be done at several places, its marker is at the first;
 # the section named above says which place each layer shows.
@@ -273,6 +274,10 @@ tbogt_war_weapons = "radar_weapons"
 Roman = "radar_roman"
 Vlad = "radar_vlad"
 Michelle = "radar_michelle"
+Kate = "radar_girlfriend"
+Alex = "radar_girlfriend"
+Kiki = "radar_girlfriend"
+Carmen = "radar_girlfriend"
 "Little Jacob" = "radar_littlejacob"
 Faustin = "radar_faustin"
 Dimitri = "radar_dimitri"

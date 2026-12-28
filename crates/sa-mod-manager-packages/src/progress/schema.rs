@@ -3,6 +3,7 @@
 
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
+use super::amounts::{AmountSchema, AmountSpec};
 use super::applies::AppliesWhen;
 use super::campaign::{CampaignSchema, Campaigns};
 use super::counts_while::CountsWhile;
@@ -74,6 +75,8 @@ pub struct ProgressCategory
     pub optional: BTreeSet<usize>,
     /// The items, by index, that are done in steps.
     pub(super) steps: BTreeMap<usize, StepsSpec>,
+    /// The items, by index, that the game counts up to.
+    pub(super) amounts: BTreeMap<usize, AmountSpec>,
     /// The saves the category is for, when several games share the format.
     pub when: Option<AppliesWhen>,
     /// When its items count, where a save can hold them before that.
@@ -224,6 +227,8 @@ struct CategorySchema
     early: Option<EarlySchema>,
     /// What the `steps` of its items have in common.
     steps: Option<StepsSchema>,
+    /// The same rule for each item that has none of its own.
+    amount: Option<AmountSchema>,
 }
 
 /// One item listed by hand, with its own state when the category's state does
@@ -242,6 +247,7 @@ struct ItemSchema
     mark: Option<MarkSchema>,
     early: Option<EarlySchema>,
     steps: Option<StepsSchema>,
+    amount: Option<AmountSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -481,11 +487,14 @@ fn validate_category(
             schema.id
         )));
     }
+    let amounts = item_amounts(schema, &state)
+        .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
     return Ok(ProgressCategory {
         id: schema.id.clone(),
         name: schema.name.clone(),
         items,
         state,
+        amounts,
         weight,
         counts_toward_game_percent: schema.counts_toward_game_percent,
         needed,
@@ -535,6 +544,34 @@ fn item_steps(schema: &CategorySchema) -> Result<BTreeMap<usize, StepsSpec>, App
     if schema.steps.is_some() && found.is_empty()
     {
         return Err(AppError::Usage(format!("progress.toml category `{}` has `steps`, and none of its items has", schema.id)));
+    }
+    return Ok(found);
+}
+
+/// The items that the game counts up to.
+fn item_amounts(schema: &CategorySchema, state: &StateSpec) -> Result<BTreeMap<usize, AmountSpec>, String>
+{
+    let states = match state
+    {
+        StateSpec::PerItem { states, .. } => states.as_slice(),
+        StateSpec::Count { .. } => &[],
+    };
+    if schema.amount.is_some() && schema.listed_items.is_empty()
+    {
+        return Err("has an `amount`, which needs items that are listed one by one".to_string());
+    }
+    let mut found = BTreeMap::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
+    {
+        let Some(amount) = item.amount.as_ref().or(schema.amount.as_ref()) else
+        {
+            continue;
+        };
+        if item.steps.is_some()
+        {
+            return Err(format!("item `{}` cannot have both `steps` and an `amount`", item.id));
+        }
+        found.insert(index, amount.resolve(states.get(index)).map_err(|reason| return format!("item `{}`: {reason}", item.id))?);
     }
     return Ok(found);
 }

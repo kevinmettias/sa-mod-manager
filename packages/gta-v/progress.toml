@@ -503,6 +503,7 @@ item = [
 [[category]]
 id = "gold-missions"
 name = "Gold medals: missions"
+amount = { called = "%" }
 early = { level = "note", reason = "it is the medal of a mission that was not played yet" }
 item = [
     { id = "gold-arm1", name = "Franklin and Lamar", state = { array = "results.missions", where = { field = "label", equals = "ARM1" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.missions[0].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
@@ -585,6 +586,7 @@ item = [
 [[category]]
 id = "gold-strangers"
 name = "Gold medals: strangers and freaks"
+amount = { called = "%" }
 early = { level = "note", reason = "it is the medal of a mission that was not played yet" }
 item = [
     { id = "gold-rc_barry_1", name = "Grass Roots - Michael", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_1" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.strangers[2].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },

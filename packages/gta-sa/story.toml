@@ -757,6 +757,16 @@ items = ["vehicle_jobs/pimping"]
 needs = ["A Broadway"]
 place = "Beside the gas station in Idlewood; in traffic in El Corona and Little Mexico"
 
+# docs/formats/gta-sa-progress.md, Burglary: a load is worth $20 times the number of its items, times that
+# number once more.
+[[available]]
+items = ["burglary/burglar"]
+hours = ["20:00", "6:00"]
+needs = ["The black Boxville van"]
+place = "The van is parked near the gym in Ganton, and beside the lock-up garage in San Fierro and Las Venturas"
+reward = "You never get tired when you sprint, and $3,000"
+note = "In the van, press the key for vehicle missions. Carry the goods from a house to the van, then drive it into the garage. A big load pays far more than several small ones: 1 item is worth $20, 10 are worth $2,000, and 23 are enough at once. The loot of every night counts."
+
 [[available]]
 items = ["vehicle_jobs/freight-train"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]

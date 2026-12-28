@@ -351,6 +351,14 @@ fn read_world_map(directory: &Path, path: &Path) -> Result<(), String>
     {
         return Err(format!("world-map.toml: `progress.toml` has no category {}", unknown.join(", ")));
     }
+    if let Some(items) = crate::progress::item_keys(&read_text(&checklist)?)
+    {
+        let strange: Vec<&str> = map.useful_places.iter().flat_map(|places| return places.unknown_items(&items)).map(String::as_str).collect();
+        if !strange.is_empty()
+        {
+            return Err(format!("world-map.toml: places for items that `progress.toml` does not have: {}", strange.join(", ")));
+        }
+    }
     return map.icons.map_or(Ok(()), |icons| return check_icons(directory, &checklist, &known, &icons));
 }
 

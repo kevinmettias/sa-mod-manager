@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use super::{ReadFile, STUNT_JUMP, marker_positions};
 use crate::MAIN_ARCHIVE;
-use crate::positions::vehicle_job_positions;
+use crate::positions::{burglary_house_positions, vehicle_job_positions};
 
 /// The jobs with the number of places the game has for each. Taxis are marked by
 /// ten business districts, the others at buildings that players know the vehicle
@@ -58,4 +58,21 @@ fn a_real_install_gives_the_landings_and_the_vehicles_of_the_jobs()
     }
     let counts: Vec<(&str, usize)> = places.iter().map(|(job, places)| return (*job, places.len())).collect();
     assert_eq!(counts, PLACES);
+    // One van in each city, and the garages of San Fierro and Las Venturas beside it.
+    let vans = marker_positions("gta-sa.burglary-positions", read).expect("the vans of burglary");
+    let ways: Vec<f64> = vans
+        .positions
+        .iter()
+        .zip(vans.ends.iter().flatten())
+        .map(|([x, y], [end_x, end_y])| return (end_x - x).hypot(end_y - y).round())
+        .collect();
+    eprintln!("burglary: garages {ways:?} units from the vans");
+    assert!(matches!(ways.as_slice(), [400.0..600.0, 0.0..30.0, 0.0..30.0]), "{ways:?}");
+    let houses = burglary_house_positions(read, &read_archive).expect("the houses").positions;
+    let within = |west: f64, south: f64, east: f64, north: f64| {
+        return houses.iter().filter(|[x, y]| return (west..east).contains(x) && (south..north).contains(y)).count();
+    };
+    let cities = [within(44.0, -2892.0, 3000.0, -768.0), within(-3000.0, -743.0, -1270.0, 2500.0), within(685.0, 476.0, 3000.0, 3000.0)];
+    eprintln!("burglary: {} houses, by city {cities:?}", houses.len());
+    assert!(houses.len() > 500 && cities.iter().all(|houses| return *houses > 50), "{cities:?}");
 }

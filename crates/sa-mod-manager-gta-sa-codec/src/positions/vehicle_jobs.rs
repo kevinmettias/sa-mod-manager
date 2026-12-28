@@ -7,9 +7,10 @@
 use Found::{AtStations, InBusinessDistricts, Parked};
 
 use super::level::{ZONE_FILE, Zone, placement_sources, zones};
-use super::parked_cars::{COMMANDS, ParkedCar, archived_records, placed, scripted};
+use super::archived_placements::{PARKED_CARS, archived_records};
+use super::parked_cars::{COMMANDS, ParkedCar, placed, scripted};
 use super::script::{Argument, Call, SET_ZONE_POPULATION_TYPE, Script};
-use super::{Marker, MarkerPositions, ReadFile, SCRIPT_FILE, named, required};
+use super::{ArchivedSources, Marker, MarkerPositions, ReadFile, SCRIPT_FILE, named, required};
 use crate::CodecError;
 use crate::archive::ReadArchive;
 use crate::areas::MapArea;
@@ -52,26 +53,17 @@ const YARD: f64 = 100.0;
 /// The population type of a business district, the first of `popcycle.dat`.
 const BUSINESS: i32 = 0;
 
-/// What the places come from, to notice when it changes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VehicleJobSources
-{
-    pub files: Vec<String>,
-    /// The parked cars of the game's archive, as it stores them.
-    pub archived: Vec<u8>,
-}
-
 /// The sources of [`vehicle_job_positions`].
 ///
 /// # Errors
 ///
 /// When the archive or the game's list of map files is missing.
-pub fn vehicle_job_sources(read: ReadFile<'_>, read_archive: ReadArchive<'_>) -> Result<VehicleJobSources, CodecError>
+pub fn vehicle_job_sources(read: ReadFile<'_>, read_archive: ReadArchive<'_>) -> Result<ArchivedSources, CodecError>
 {
     let mut files = [SCRIPT_FILE, ZONE_FILE, TRACK_FILE].map(str::to_string).to_vec();
     files.extend(program_file(read).map(str::to_string));
     files.extend(placement_sources(read)?);
-    return Ok(VehicleJobSources { files, archived: archived_records(read_archive)? });
+    return Ok(ArchivedSources { files, archived: archived_records(read_archive, &PARKED_CARS)? });
 }
 
 /// Where each job can be begun: up to twelve places under the id of its item.

@@ -709,6 +709,10 @@ fn an_item_can_begin_at_several_places_and_end_at_another()
 {
     let jump = MarkerPosition { end: Some([9.0, 9.0]), ..position(Some("jump"), [1.0, 1.0]) };
     let stands = [[2.0, 2.0], [3.0, 3.0], [4.0, 4.0]].map(|world| return position(Some("taxi"), world));
+    let van = |world: [f64; 2]| return MarkerPosition { end: Some(world.map(|side| return side + 0.5)), ..position(Some("van"), world) };
+    let vans = place_items(&["van"], &["Van"], &[van([5.0, 5.0]), van([6.0, 6.0])], false);
+    let van = vans.places.first().and_then(Option::as_ref).expect("the van has a place");
+    assert_eq!((van.end, van.others.as_slice()), (Some([5.5, 5.5]), [([6.0, 6.0], Some([6.5, 6.5]))].as_slice()), "each place has its own end");
     let positions: Vec<MarkerPosition> = std::iter::once(jump).chain(stands).collect();
     let places = place_items(&["jump", "taxi-1", "taxi-2"], &["Jump", "Taxi 1", "Taxi 2"], &positions, true);
     assert_eq!(shown(&places), [Some([1.0, 1.0]), Some([2.0, 2.0]), Some([2.0, 2.0])], "the first is the one shown");
@@ -851,6 +855,22 @@ fn routes_refuse_roads_without_speeds_and_a_speed_of_nothing()
     assert!(without.contains("belong together"), "{without}");
     let standing = with_table("[routes]\nair_speed = 0").expect_err("refused").to_string();
     assert!(standing.contains("air_speed"), "{standing}");
+}
+
+#[test]
+fn places_that_serve_an_item_name_the_items_and_what_they_are()
+{
+    let places = |rest: &str| return with_table(&format!("[[places]]\nposition = {{ codec = \"demo.houses\" }}\n{rest}"));
+    let spec = places("name = \"Houses to rob\"\nitems = [\"jobs/burglar-*\"]\nnote = \"At night only\"").expect("it parses").useful_places.remove(0);
+    assert_eq!((spec.name.as_str(), spec.codec.as_str(), spec.note.as_deref()), ("Houses to rob", "demo.houses", Some("At night only")));
+    assert!(spec.serves("jobs", "burglar-1") && !spec.serves("jobs", "taxi"));
+    let items = ["jobs/taxi".to_string()];
+    assert_eq!(spec.unknown_items(&items).collect::<Vec<_>>(), ["jobs/burglar-*"]);
+    for (rest, word) in [("name = \" \"\nitems = [\"a/b\"]", "empty name"), ("name = \"Houses\"\nitems = []", "`items`")]
+    {
+        let reason = places(rest).expect_err("refused").to_string();
+        assert!(reason.contains(word), "{reason}");
+    }
 }
 
 #[test]

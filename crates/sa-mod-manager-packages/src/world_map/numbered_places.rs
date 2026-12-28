@@ -91,7 +91,7 @@ impl NumberedPlaces
         {
             if let Some(id) = position.id.as_deref()
             {
-                let start = StartPlace { world: position.world, area: None, region: None };
+                let start = StartPlace { world: position.world, area: None, region: None, end: None };
                 by_id.entry(id).or_default().push(NumberedPlace { number: position.number, start, end: position.end });
             }
         }

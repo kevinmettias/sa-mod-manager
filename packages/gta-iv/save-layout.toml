@@ -1818,6 +1818,110 @@ edit = { min = 0, max = 100, when = { field = "friends.henrique.active", equals 
 confidence = "verified"
 source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
+# The five girlfriends of Niko. The number is a decimal one in the protected table, and what
+# the scripts keep in the open is only where it is there: 0 until she has been dated once,
+# and then `liking` reads the empty first place of the table, which is 0. The statistic
+# that is named holds a copy. Read only: nobody has tried to write the two together.
+[[format.field]]
+path = "girlfriends.michelle.handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156248 }
+type = "i32"
+category = "friends"
+description = "Where the protected table holds how much Michelle likes the player; 0 until she has been dated. Base game only."
+confidence = "verified"
+source = "main.sco, dating_michelle.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.michelle.liking"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriends.michelle.handle", mul = 1 } ] }
+type = "f32"
+category = "friends"
+description = "How much Michelle likes the player, 0 to 100; statistic 36 holds a copy. Only means something once girlfriends.michelle.handle is not 0. Base game only."
+confidence = "verified"
+source = "dating_michelle.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.kate.handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156252 }
+type = "i32"
+category = "friends"
+description = "Where the protected table holds how much Kate likes the player; 0 until she has been dated. Base game only."
+confidence = "verified"
+source = "main.sco, dating_kate.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.kate.liking"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriends.kate.handle", mul = 1 } ] }
+type = "f32"
+category = "friends"
+description = "How much Kate likes the player, 0 to 100; statistic 38 holds a copy. Only means something once girlfriends.kate.handle is not 0. Base game only."
+confidence = "verified"
+source = "dating_kate.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.alex.handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156256 }
+type = "i32"
+category = "friends"
+description = "Where the protected table holds how much Alex likes the player; 0 until she has been dated. Base game only."
+confidence = "verified"
+source = "main.sco, dating_alex.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.alex.liking"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriends.alex.handle", mul = 1 } ] }
+type = "f32"
+category = "friends"
+description = "How much Alex likes the player, 0 to 100; statistic 32 holds a copy. Only means something once girlfriends.alex.handle is not 0. Base game only."
+confidence = "verified"
+source = "dating_alex.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.kiki.handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156260 }
+type = "i32"
+category = "friends"
+description = "Where the protected table holds how much Kiki likes the player; 0 until she has been dated. Base game only."
+confidence = "verified"
+source = "main.sco, dating_kiki.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.kiki.liking"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriends.kiki.handle", mul = 1 } ] }
+type = "f32"
+category = "friends"
+description = "How much Kiki likes the player, 0 to 100; statistic 34 holds a copy. Only means something once girlfriends.kiki.handle is not 0. Base game only."
+confidence = "verified"
+source = "dating_kiki.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.carmen.handle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156264 }
+type = "i32"
+category = "friends"
+description = "Where the protected table holds how much Carmen likes the player; 0 until she has been dated. Base game only."
+confidence = "verified"
+source = "main.sco, dating_carmen.sco; SGTA400 save 2026-12-27"
+
+[[format.field]]
+path = "girlfriends.carmen.liking"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriends.carmen.handle", mul = 1 } ] }
+type = "f32"
+category = "friends"
+description = "How much Carmen likes the player, 0 to 100; statistic 30 holds a copy. Only means something once girlfriends.carmen.handle is not 0. Base game only."
+confidence = "verified"
+source = "dating_carmen.sco; SGTA400 save 2026-12-27"
+
 [[format.field]]
 path = "stats.block_size"
 at = { anchor = "block", index = 13, plus = 0x0 }

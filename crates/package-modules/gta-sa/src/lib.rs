@@ -1,5 +1,6 @@
 //! The plugin module of the `gta-sa` package.
 
+mod archived_places;
 mod archives;
 mod areas;
 mod barriers;
@@ -13,10 +14,10 @@ mod roads;
 mod save_codec;
 mod save_metadata;
 mod special_k;
-mod vehicle_jobs;
 
+use archived_places::archived_places;
 use sa_mod_manager_game_doctors::games;
-use sa_mod_manager_gta_sa_codec::{VEHICLE_JOB_CODEC, is_barrier_codec};
+use sa_mod_manager_gta_sa_codec::is_barrier_codec;
 use sa_mod_manager_wasm_codec_guest::request::{grid, operation, refuse_operation, text};
 use sa_mod_manager_wasm_codec_guest::{export_plugin, failure::refuse};
 use serde_json::Value;
@@ -52,8 +53,11 @@ fn answer(request: &Value) -> Value
         {
             barriers::marker_positions(text(request, "codec_id"))
         }
-        "marker_positions" if text(request, "codec_id") == VEHICLE_JOB_CODEC => vehicle_jobs::marker_positions(),
-        "marker_positions" => positions::marker_positions(text(request, "codec_id")),
+        "marker_positions" => match archived_places(text(request, "codec_id"))
+        {
+            Some(places) => places.marker_positions(),
+            None => positions::marker_positions(text(request, "codec_id")),
+        },
         "source_identity" if text(request, "codec_id") == RADAR_CODEC =>
         {
             radar_tiles::source_identity(radar_grid(request))
@@ -67,8 +71,11 @@ fn answer(request: &Value) -> Value
         {
             barriers::source_identity(text(request, "codec_id"))
         }
-        "source_identity" if text(request, "codec_id") == VEHICLE_JOB_CODEC => vehicle_jobs::source_identity(),
-        "source_identity" => positions::source_identity(text(request, "codec_id")),
+        "source_identity" => match archived_places(text(request, "codec_id"))
+        {
+            Some(places) => places.source_identity(),
+            None => positions::source_identity(text(request, "codec_id")),
+        },
         _ => refuse_operation(request),
     };
 }

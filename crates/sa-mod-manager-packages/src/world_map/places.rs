@@ -9,8 +9,8 @@ use super::MarkerPosition;
 pub(super) struct ItemPlace
 {
     pub(super) world: [f64; 2],
-    /// Further places where it can be begun just as well.
-    pub(super) others: Vec<[f64; 2]>,
+    /// Further places where it can be begun just as well, and where it ends then.
+    pub(super) others: Vec<([f64; 2], Option<[f64; 2]>)>,
     /// Where it ends, such as the landing of a jump.
     pub(super) end: Option<[f64; 2]>,
 }
@@ -61,7 +61,7 @@ pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosit
         {
             by_id
                 .entry(id)
-                .and_modify(|place| place.others.extend(position.number.is_none().then_some(position.world)))
+                .and_modify(|place| place.others.extend(position.number.is_none().then_some((position.world, position.end))))
                 .or_insert_with(|| return ItemPlace::at(position));
         }
     }

@@ -114,7 +114,7 @@ pub struct SkillStanding
     pub name: String,
     pub group: String,
     pub max: f64,
-    /// Nothing when the save does not hold it.
+    /// Nothing when the save does not hold it, or not yet.
     pub level: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rank: Option<String>,
@@ -230,8 +230,22 @@ impl ProgressLayout
             .skills
             .iter()
             .filter(|skill| return self.categories.iter().any(|category| return category.id == skill.item.category))
-            .map(|skill| return self.standing_of(skill, fields.value(&skill.path).and_then(serde_json::Value::as_f64), &saved))
+            .map(|skill| {
+                let level = fields.value(&skill.path).and_then(serde_json::Value::as_f64);
+                return self.standing_of(skill, level.filter(|_| return self.is_begun(&skill.item, fields)), &saved);
+            })
             .collect();
+    }
+
+    /// Its figure counts from the state that its `amount` waits for, if it has one.
+    fn is_begun(&self, item: &ItemRef, fields: &SaveFields<'_>) -> bool
+    {
+        let Some(category) = self.categories.iter().find(|category| return category.id == item.category) else
+        {
+            return true;
+        };
+        let index = category.items.iter().position(|known| return known.id == item.item);
+        return index.and_then(|index| return category.amounts.get(&index)).is_none_or(|amount| return amount.is_told(fields));
     }
 
     fn standing_of(&self, skill: &Skill, level: Option<f64>, saved: &SavedItems<'_>) -> SkillStanding

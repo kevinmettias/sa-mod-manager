@@ -14,6 +14,11 @@
 # - the points for a race of Brucie, which only one source has;
 # - the friends of the two episodes: how much they like you opens nothing.
 #
+# The girlfriends have a number of the same kind. Michelle begins at 65, Kate at 60 and the three from the internet
+# at 50; the scripts of their dates (dating_alex.sco and the others) name the points for each thing. Above 60, and
+# after a night with her, one from the internet rings to offer her special help; Carmen also does above 90 without
+# that night. What a place brings depends on how much she likes it and falls with every visit, so no way has a time.
+#
 # Terry and Clay begin at 20 and are at their best at 100. What each thing brings is in the scripts of the episode,
 # the same in all of them (ability_backup.sco, gangwar1.sco and the missions): 8 points for a mission, 4 for a gang
 # war, 0.96 for 30 seconds side by side, and for lost stars 0.64, doubled with each star after the first. With the
@@ -85,6 +90,57 @@ wanted = [{ level = 75, item = "friend_abilities/ability-packie" }]
 do = "Take him out, with three stops before you drive him home"
 place = "a bar, bowling, darts and pool"
 note = "Ring him from 15:00 to 6:00. He never goes out to eat. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."
+
+[[skill]]
+item = "girlfriends/girlfriend-michelle"
+group = "Niko's girlfriends"
+
+[[skill.way]]
+do = "Take her out, and bring her home"
+place = "a place for darts or pool, which she likes best"
+note = "Ring her from 6:00 to 23:00, and wear clothes from the Russian shop. Coming in time brings 1 to 3 points, a car she likes 2, and clothes she likes 2 and more. Coming late, not coming or ringing while she sleeps costs 1 each."
+
+[[skill]]
+item = "girlfriends/girlfriend-kate"
+group = "Niko's girlfriends"
+
+[[skill.way]]
+do = "Take her out, and bring her home"
+place = "a place for darts or pool, which she likes best"
+note = "Ring her from 8:00 to 0:00, and come in a Comet, a Super GT or a Patriot. Coming in time brings 1 to 3 points, a car she likes 2, and clothes she likes 2 and more. Coming late, not coming or ringing while she sleeps costs 1 each. Below 40 she leaves you."
+
+[[skill]]
+item = "girlfriends/girlfriend-alex"
+group = "Niko's girlfriends"
+good_for = "half price in clothes shops for a day"
+ranks = [{ at = 61, name = "Special help" }]
+
+[[skill.way]]
+do = "Take her out, and bring her home"
+place = "Split Sides or the Superstar Cafe, which she likes best"
+note = "Ring her from 6:00 to 2:00, wear clothes from Perseus and come in a Turismo or an Infernus. Coming in time brings 1 to 3 points, a car she likes 2, and clothes she likes 2 and more. Coming late, not coming or ringing while she sleeps costs 1 each. Below 40 she leaves you."
+
+[[skill]]
+item = "girlfriends/girlfriend-kiki"
+group = "Niko's girlfriends"
+good_for = "fewer wanted stars, by phone"
+ranks = [{ at = 61, name = "Special help" }]
+
+[[skill.way]]
+do = "Take her out, and bring her home"
+place = "a place for bowling, darts or pool, which she likes best"
+note = "Ring her from 6:00 to 2:00, wear clothes from the Russian shop but no hat or glasses, and come in a Washington, a Marbella or a Dilettante. Coming in time brings 1 to 3 points, a car she likes 2, and clothes she likes 2 and more. Coming late, not coming or ringing while she sleeps costs 1 each. Below 40 she leaves you."
+
+[[skill]]
+item = "girlfriends/girlfriend-carmen"
+group = "Niko's girlfriends"
+good_for = "full health, by phone"
+ranks = [{ at = 61, name = "Special help" }]
+
+[[skill.way]]
+do = "Take her out, and bring her home"
+place = "a bar or a strip club, which she likes best"
+note = "Ring her from 13:00 to 6:00, wear clothes from Modo or Perseus and come in a sports car. Coming in time brings 1 to 3 points, a car she likes 2, and clothes she likes 2 and more. Coming late, not coming or ringing while she sleeps costs 1 each. Below 40 she leaves you."
 
 [[skill]]
 item = "tlad_toughness/toughness-terry"

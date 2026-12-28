@@ -369,7 +369,7 @@ fn sum_in_save(patterns: &Patterns, needed: u64, fields: &[AnnotatedField]) -> O
 }
 
 /// A figure without what stands behind the point.
-fn whole(figure: f64) -> u64
+pub(super) fn whole(figure: f64) -> u64
 {
     // cast: allow a whole number that is not negative and that the type holds exactly
     return figure.max(0.0).floor().min(LARGEST_COUNT) as u64;

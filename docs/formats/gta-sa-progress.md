@@ -227,7 +227,8 @@ Details:
   the interior. Those the codecs use stand over their own building, within 90 units
   of its door. Interiors that stand elsewhere (gyms, Ammu-Nations) are placed by
   their door.
-- **Vehicle jobs** have places where their vehicle is found, see "Vehicle jobs". The
+- **Vehicle jobs** have places where their vehicle is found, see "Vehicle jobs", and
+  so has **burglary**, see "Burglary". The
   **collection awards** have no place.
 
 **Another script.** The rewritten `main.scm` of the mod "Storyline Improvement"
@@ -305,6 +306,44 @@ What the codec finds in the installed game, against the lists of public wikis (g
 | Pimping | 1 | the gas station in Idlewood |
 | Taxi driver | 10 | the business districts |
 
+### Burglary
+
+Block 125 (`BURGJB`) is a job like the ones above, but it awards no point, so its category is outside the game's
+percentage. It starts in any Boxville of model 609, the black one, with the key for vehicle missions, from 20:00
+to 6:00. Nothing of the story has to be done first (script).
+
+| Field | What it holds |
+|---|---|
+| `script.global[1490]` | 1 once the job is finished |
+| `script.global[1790]` | what all loads were worth so far, in dollars |
+| `script.global[1791]` | how many items they had |
+
+A load of n items is worth 20·n·n dollars: one item $20, ten $2,000 and 23 already $10,580. The job is finished with the
+first load that brings `[1790]` to 10,000. The reward is `player_info.infinite_run`, sprinting without getting tired,
+and $3,000. The van is not unloaded while the player is wanted, and once a sleeper has noticed him he has ten seconds to
+leave the house (script).
+
+`gta-sa.burglary-positions` gives the three vans that the script parks for it, each with the garage that takes the loot
+as its end:
+
+| Van | Garage in the `.ipl` files | From the van |
+|---|---|---|
+| Ganton, near the gym | `burg_lk` in Playa del Seville | 537 units |
+| Doherty | `brgSFSE`, beside it | 16 units |
+| Las Venturas, in Pilgrim | `vgElock`, beside it | 14 units |
+
+The van in Ganton is switched off while the mission Home Invasion runs, and on again after it. So a car generator counts
+here although a command switches it off, when the same part of the script switches it on again.
+
+`gta-sa.burglary-house-positions` gives the houses. There are two kinds:
+
+- 71 models of buildings have a door in the model itself (a 2dfx entry of type "enter and exit"), with the flag 4096
+  among its flags: open only while the job runs. Every placement of such a model, in the text and in the binary
+  placement files, is a house. Most of these doors have the hours 23 to 6.
+- 36 rows of `enex` in the text files of San Fierro have the same flag. 32 of them are open from 20 to 6, four from 23.
+
+Together these are 569 houses in the installed game. That the hours in the files are the hours in the game was not tried.
+
 ## Girlfriends
 
 They award no point, so their category is outside the game's percentage. Statistics
@@ -320,7 +359,10 @@ finished save). Bits 0 to 5 of `script.global[406]` say which of them CJ has met
 (script: the game's own debug commands name the girl of each bit; all six are set
 in the finished save and none in the others). At the first meeting the script
 writes her number anew; before it, saves 1 and 2 hold 15 for Denise, 20 for Millie
-and 0 for the others, beside statistics of 0 (measured). The number is -100 when she
+and 0 for the others, beside statistics of 0 (measured). In a save early in the story,
+with Denise met and dated, the script's number was 12 while her statistic still read 0
+(measured). So the percentage that is shown beside a name is the script's number, and
+only for one CJ has met. The number is -100 when she
 has left and -999 when she is dead. Both fields are read without a sign, so only
 100 itself is done. An edit of either field writes both, unless CJ has not met her
 or the script's number is one of those two.
@@ -525,6 +567,7 @@ categories that count.
 | Races | the flag, and `[2330]`, the number of street races won. When it reaches 25, the next win gives the prize for all of them. 8-Track and Dirt Track have no part in that count and switch on car generators 42, 43 and 44 | the prize money |
 | Schools | the flag; the driving school switches on car generators 150 and 151 | driving and cycling skill |
 | Vehicle jobs | the flag and the reward: nitro for taxis, maximum health (stat 24 at 1000, 176 in `player_info`), fireproof, maximum armor 150, money from prostitutes | the $50,000 for freight |
+| Burglary | the flag, `[1790]` and the reward `player_info.infinite_run` | the $3,000 |
 | Stadium events and challenges | the flag; Blood Ring switches on car generator 152 | prize money |
 | Gym fighting styles | the flag and the style of the player: 5 boxing, 6 kung fu, 7 kickboxing | |
 | Shooting range | `[1861]` and stat 174, the rounds won, 3 for each weapon in order. Both hold the same number, also when one of them is edited | weapon skill |
@@ -566,8 +609,6 @@ read before 2026-12-26 because the flags were expected directly after the count.
 ## Not in the checklist
 
 - **Arcade records** award no point of their own and have no proven state here.
-- **Burglary** (block 125, `BURGJB`) awards no point. Its reward for $10,000 of stolen
-  goods is `player_info.infinite_run`.
 - **Burger Shot deliveries** are the Las Venturas courier missions, which count and
   are in the checklist.
 - **Rampages (stat 168) and hidden packages (stat 321)**: the stats exist, but

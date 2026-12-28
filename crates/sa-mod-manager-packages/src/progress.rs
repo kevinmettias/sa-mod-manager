@@ -2,6 +2,7 @@
 //! one annotated save into per-category counts and true completion figures.
 
 mod achievements;
+mod amounts;
 mod applies;
 mod campaign;
 mod change_check;

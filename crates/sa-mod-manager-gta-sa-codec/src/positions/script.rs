@@ -203,6 +203,12 @@ impl Script
             .collect();
     }
 
+    /// Which of the scripts in the file a call belongs to, by their order.
+    pub(super) fn part_of(&self, call: &Call) -> usize
+    {
+        return self.names.partition_point(|(start, _)| return *start < call.end);
+    }
+
     fn calls_in(&self, range: Range<usize>, wanted: &[&Command]) -> Vec<Call>
     {
         let bytes = self.bytes.get(range.clone()).unwrap_or_default();

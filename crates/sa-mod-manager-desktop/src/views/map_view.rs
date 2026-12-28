@@ -44,6 +44,7 @@ mod route_line;
 mod sidebar;
 mod small_map;
 mod stop_list;
+mod useful_spots;
 mod view_controls;
 
 use self::canvas::map_canvas;
