@@ -259,6 +259,30 @@ impl ShownMap
         self.closed = Arc::new(closed_shapes(self));
         self.turf = Arc::new(turf_shapes(self));
         self.unseen = Arc::new(unseen_ground(self));
+        self.put_territories_on_their_ground();
+    }
+
+    /// The marker of a territory stands on ground that is drawn as its own, and the way
+    /// to it leads there.
+    fn put_territories_on_their_ground(&mut self)
+    {
+        let Some(category) = self.model.territories.as_ref().map(|territories| return territories.category.clone()) else
+        {
+            return;
+        };
+        let turf = Arc::clone(&self.turf);
+        let moved = self.model.markers.iter().enumerate().filter(|(_, marker)| return marker.category == category);
+        let moved = moved.filter_map(|(index, marker)| {
+            let shape = turf.iter().find(|shape| return shape.item == marker.item_id)?;
+            return Some((index, self.world_at(shape.ground_near(self.place(marker)?)?)?));
+        });
+        for (index, world) in moved.collect::<Vec<_>>()
+        {
+            if let Some(marker) = self.model.markers.get_mut(index)
+            {
+                marker.world = Some(world);
+            }
+        }
     }
 
     /// Whether the markers are those of this checklist. Games that share a

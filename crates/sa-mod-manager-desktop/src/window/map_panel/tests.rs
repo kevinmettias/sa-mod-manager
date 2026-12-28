@@ -202,6 +202,28 @@ fn gang_territory_and_unseen_squares_lie_where_the_world_has_them()
 }
 
 #[test]
+fn the_marker_of_a_territory_stands_on_its_ground()
+{
+    use crate::capabilities::world_map::{Territories, Territory};
+    let mut map = sample_map();
+    let square = vec![vec![[-100.0, -100.0], [0.0, -100.0], [0.0, 0.0], [-100.0, 0.0]]];
+    let turf = |marker: &MapMarker| return Territory { item: marker.item_id.clone(), name: marker.item_name.clone(), holder: None, outlines: square.clone() };
+    let (outside, inside) = ([60.0, 60.0], [-90.0, -10.0]);
+    for (marker, world) in map.model.markers.iter_mut().zip([outside, inside])
+    {
+        marker.category = "turf".to_string();
+        marker.world = Some(world);
+    }
+    let held = map.model.markers.iter().take(2).map(turf).collect();
+    map.model.territories = Some(Territories { category: "turf".to_string(), gangs: Vec::new(), held, not_counted: None });
+    map.lay_overlays();
+    let places: Vec<[f64; 2]> = map.model.markers.iter().take(2).filter_map(|marker| return marker.world).collect();
+    let [moved, kept] = places.as_slice() else { panic!("{places:?}") };
+    assert!((moved[0] + 50.0).hypot(moved[1] + 50.0) < 1.0, "in the middle of its ground: {moved:?}");
+    assert_eq!(*kept, inside, "it was on its ground already");
+}
+
+#[test]
 fn a_region_shows_only_what_lies_in_it_and_is_a_filter()
 {
     let mut map = sample_map();

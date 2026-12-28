@@ -21,6 +21,8 @@ const STRONGEST: f32 = 0.155;
 /// One gang territory on the picture.
 pub(crate) struct TurfShape
 {
+    /// The checklist item it is.
+    pub(crate) item: String,
     /// The colour of the gang that has it; nothing when nobody has.
     pub(crate) color: Option<Color32>,
     pub(crate) is_yours: bool,
@@ -45,6 +47,21 @@ pub(crate) struct UnseenGround
     pub(crate) borders: Vec<[Pos2; 2]>,
 }
 
+impl TurfShape
+{
+    /// Where its marker goes when this place is outside of its ground: into the middle of
+    /// its largest part. A game gives the middle of a box, which may lie in the sea.
+    pub(super) fn ground_near(&self, place: Pos2) -> Option<Pos2>
+    {
+        if self.parts.iter().any(|part| return part.holds_place(place))
+        {
+            return None;
+        }
+        let largest = self.parts.iter().max_by(|one, other| return one.bounds.area().total_cmp(&other.bounds.area()))?;
+        return largest.name_places.first().copied();
+    }
+}
+
 /// The territories, the player's own last: their borders lie over the others.
 pub(super) fn turf_shapes(map: &ShownMap) -> Vec<TurfShape>
 {
@@ -61,6 +78,7 @@ pub(super) fn turf_shapes(map: &ShownMap) -> Vec<TurfShape>
             let corners = outlines.map(|outline| return outline.iter().filter_map(|world| return map.place_of(*world)).collect::<Vec<Pos2>>()).collect();
             let holder = territories.holder_of(territory);
             return TurfShape {
+                item: territory.item.clone(),
                 color: holder.map(|gang| return turf_color(territories, gang)),
                 is_yours: holder.is_some_and(|gang| return gang.is_yours),
                 is_muted: territories.not_counted.is_some(),

@@ -328,7 +328,7 @@ mod tests
         let corners = square(0.05);
         let bounds = Rect::from_points(&corners);
         let part = AreaPart { corners, triangles: Vec::new(), bounds, name_places: Vec::new() };
-        let shapes = [TurfShape { color: Some(Color32::GREEN), is_yours: true, is_muted: false, parts: vec![part], borders: Vec::new() }];
+        let shapes = [TurfShape { item: "ground".to_string(), color: Some(Color32::GREEN), is_yours: true, is_muted: false, parts: vec![part], borders: Vec::new() }];
         let seen_at = |zoom: f32| return closeness(&shapes, Rect::from_center_size(CANVAS.center(), vec2(800.0, 800.0) * zoom), CANVAS);
         assert_eq!(seen_at(1.0), 0.0, "the whole map");
         assert!(seen_at(4.0) > 0.0 && seen_at(4.0) < 1.0, "{}", seen_at(4.0));
