@@ -56,8 +56,8 @@ impl<'m> PlayerMarks<'m>
             .rev()
             .filter_map(|player| return Some((player, on_screen(live.map_or(player.world, |live| return live.world))?)))
             .collect();
-        let mut taken: Vec<Rect> = covered.to_vec();
-        taken.extend(dots.iter().map(|(_, point)| return ring_around(*point)));
+        let rings = dots.iter().map(|(_, point)| return ring_around(*point));
+        let mut room = Room { canvas: painter.clip_rect(), marks: covered.iter().copied().chain(rings).collect(), names: Vec::new() };
         let has_names = map.model.players.len() > 1;
         let mut marks = Vec::new();
         for (player, point) in dots
@@ -66,10 +66,10 @@ impl<'m> PlayerMarks<'m>
                 let font = theme::strong_font(&painter.ctx().style(), theme::SMALL_SIZE);
                 let letters = painter.layout_no_wrap(name.to_string(), font, PLATE_TEXT);
                 let size = vec2(letters.size().x + 12.0, letters.size().y + 5.0);
-                let place = freest(&name_places(point, RING - 4.0, size), &taken)?;
+                let place = room.freest(places_around(point, size))?;
                 return Some((place, letters));
             });
-            taken.extend(name.iter().map(|(place, _)| return *place));
+            room.names.extend(name.iter().map(|(place, _)| return *place));
             let facing = live.and_then(|live| {
                 let ([x, y], [across, along]) = (live.world, live.forward?);
                 let ahead = on_screen([x + across * AHEAD, y + along * AHEAD])?;
@@ -179,10 +179,49 @@ fn ring_around(point: Pos2) -> Rect
     return Rect::from_center_size(point, Vec2::splat((RING + 2.0) * 2.0));
 }
 
-/// The place that hides the least, and of equal ones the first.
-fn freest(places: &[Rect], taken: &[Rect]) -> Option<Rect>
+/// How far out a name stands the first time, and where it is looked for after that.
+const NEAR: f32 = RING - 4.0;
+const FURTHER: f32 = RING + 14.0;
+
+/// What covering a whole name of another player is worth, against as much of a marker, and
+/// what one step down the list of places is.
+const OVER_A_NAME: f32 = 6.0;
+const A_STEP: f32 = 0.01;
+
+/// What lies where a name could stand.
+struct Room
 {
-    return places.iter().copied().min_by(|one, other| return covered_share(*one, taken).total_cmp(&covered_share(*other, taken)));
+    canvas: Rect,
+    marks: Vec<Rect>,
+    /// The names of the players who have one already.
+    names: Vec<Rect>,
+}
+
+impl Room
+{
+    /// The place that hides the least, of equal ones the first, and none where the name
+    /// would be cut off: then the player is as good as out of sight.
+    fn freest(&self, places: impl Iterator<Item = Rect>) -> Option<Rect>
+    {
+        let whole = places.filter(|place| return self.canvas.contains_rect(*place));
+        let costs = whole.zip(std::iter::successors(Some(0.0), |step: &f32| return Some(step + A_STEP))).map(|(place, step)| {
+            return (place, covered_share(place, &self.marks) + covered_share(place, &self.names) * OVER_A_NAME + step);
+        });
+        return costs.min_by(|(_, one), (_, other)| return one.total_cmp(other)).map(|(place, _)| return place);
+    }
+}
+
+/// Where the name of a player can stand: on one of the four sides, at a corner between two
+/// of them, and then the same further out.
+fn places_around(point: Pos2, size: Vec2) -> impl Iterator<Item = Rect>
+{
+    return [NEAR, FURTHER].into_iter().flat_map(move |far| {
+        // At a corner the ring goes back, and the name with it.
+        let (aside, along) = (far * 0.72 + size.x / 2.0, far * 0.72 + size.y / 2.0);
+        let corners = [vec2(aside, -along), vec2(aside, along), vec2(-aside, -along), vec2(-aside, along)];
+        let corners = corners.map(|way| return Rect::from_center_size(pos2(point.x + way.x, point.y + way.y), size));
+        return name_places(point, far, size).into_iter().chain(corners);
+    });
 }
 
 /// Where the player is, in words: `Niko saved here, in Hove Beach`.
@@ -221,17 +260,44 @@ mod tests
 {
     use super::*;
 
+    const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 300.0) };
+    const SIZE: Vec2 = vec2(60.0, 18.0);
+
+    fn room(marks: &[Rect], names: &[Rect]) -> Room
+    {
+        return Room { canvas: CANVAS, marks: marks.to_vec(), names: names.to_vec() };
+    }
+
     #[test]
     fn a_name_stands_where_it_hides_the_least()
     {
-        let places = name_places(pos2(100.0, 100.0), 16.0, vec2(60.0, 18.0));
-        let [below, above, right, _] = places;
-        assert_eq!(freest(&places, &[]), Some(below));
-        assert_eq!(freest(&places, &[below]), Some(above));
-        assert_eq!(freest(&places, &[below, above.with_max_x(100.0)]), Some(right));
-        // Where all are taken, it stands on the one with the most room.
-        let taken = [below, above, right, Rect::from_min_max(pos2(0.0, 80.0), pos2(40.0, 120.0))];
-        let least = freest(&places, &taken).expect("a place");
-        assert!(least.right() < 100.0, "{least:?}");
+        let point = pos2(200.0, 150.0);
+        let [below, above, right, left] = name_places(point, NEAR, SIZE);
+        let stands = |room: &Room| return room.freest(places_around(point, SIZE)).expect("a place");
+        assert_eq!(stands(&room(&[], &[])), below);
+        assert_eq!(stands(&room(&[below], &[])), above);
+        assert_eq!(stands(&room(&[below, above.with_max_x(200.0)], &[])), right);
+        // With every side taken it stands at a corner, or further out.
+        let sides = [below, above, right, left];
+        let aside = stands(&room(&sides, &[]));
+        assert!(covered_share(aside, &sides) < 0.2, "{aside:?}");
+    }
+
+    #[test]
+    fn two_names_do_not_lie_on_each_other_and_none_is_cut_off()
+    {
+        // Two who stand close to each other among many markers.
+        let point = pos2(200.0, 150.0);
+        let marks: Vec<Rect> = places_around(point, SIZE).map(|place| return Rect::from_center_size(place.center(), vec2(24.0, 18.0))).collect();
+        let other = Rect::from_center_size(pos2(200.0, 185.0), vec2(120.0, 20.0));
+        let name = room(&marks, &[other]).freest(places_around(point, SIZE)).expect("a place");
+        assert!(!name.intersects(other), "{name:?}");
+
+        for at in [pos2(2.0, 150.0), pos2(398.0, 2.0), pos2(200.0, 299.0), pos2(3.0, 297.0)]
+        {
+            let name = room(&[], &[]).freest(places_around(at, SIZE)).expect("who is in sight has a name");
+            assert!(CANVAS.contains_rect(name), "{name:?} is cut off");
+        }
+        assert_eq!(room(&[], &[]).freest(places_around(pos2(-90.0, 150.0), SIZE)), None);
     }
 }

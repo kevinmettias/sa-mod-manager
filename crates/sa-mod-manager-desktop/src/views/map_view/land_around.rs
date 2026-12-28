@@ -18,7 +18,7 @@ use super::stop_numbers::StopNumbers;
 use super::way_sign::WaySign;
 use super::super::cards::{card, heading};
 use super::super::completion_tab::map_link;
-use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::state::UiTab;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Glide, ManagerWindow, MapCamera, MapLook, MapPanelState, MapRoute, MarkerKey, ShownMap};
@@ -168,6 +168,7 @@ impl ManagerWindow
         }
         let map = self.map_panel.map.clone();
         let mut opened = None;
+        let mut is_ended = false;
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.horizontal(|ui| {
@@ -179,6 +180,9 @@ impl ManagerWindow
                     {
                         opened = Some(Opened::Map);
                     }
+                    // Where the route is seen it can be ended.
+                    let has_route = self.map_panel.route.is_some();
+                    is_ended = has_route && icon_button(ui, Icon::Remove, "End the route").clicked();
                 });
             });
             let width = ui.available_width();
@@ -202,6 +206,10 @@ impl ManagerWindow
                 opened = Some(pointed.map_or(Opened::Map, Opened::Marker));
             }
         });
+        if is_ended
+        {
+            self.end_route();
+        }
         match opened
         {
             None => {}

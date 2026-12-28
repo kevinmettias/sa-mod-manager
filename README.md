@@ -150,7 +150,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   one opens the map there. The checklist has the same picture under its cards where they leave room for it. While
   you search, and under "Ending" and "Missed", it shows where the listed items are. An item you point at lights up on it.
   With a route planned both show the way to the next stop instead, with its name and how far it is, and while a
-  game runs whose map knows where you are, they go along with you.
+  game runs whose map knows where you are, they go along with you. The bin beside "Open the map" ends the route.
   "Next up" beside the map names the nearest place of each kind, and how far away it is where the package
   knows that, out of what the filters and the shown categories leave; in a low window it is one line with the
   nearest of all.

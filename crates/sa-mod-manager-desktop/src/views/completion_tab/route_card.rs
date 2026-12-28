@@ -173,7 +173,7 @@ impl ManagerWindow
         }
     }
 
-    pub(super) fn end_route(&mut self)
+    pub(in super::super) fn end_route(&mut self)
     {
         (self.map_panel.route, self.map_panel.notice) = (None, None);
     }

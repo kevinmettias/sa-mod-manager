@@ -100,7 +100,7 @@ pub(super) struct Figure
 {
     pub(super) words: String,
     /// Whether it says what the ground under it does, so that it can stand alone where
-    /// the name is too long for the place.
+    /// the name is too long for a part of a town.
     pub(super) is_of_ground: bool,
 }
 
@@ -195,7 +195,22 @@ fn ways_to_write(painter: &egui::Painter, district: &DistrictLabel, size: egui::
             }
         }
     }
-    if ways.is_empty()
+    if ways.is_empty() && district.is_region
+    {
+        // The sea beside a coast is long and narrow. Its letters follow its length, and
+        // where they are too wide for it they are as small as it takes. Its figure alone
+        // would say nothing: no edge around the ground shows what it counts.
+        let lines = in_two_lines(&district.name).map_or_else(|| return vec![district.name.as_str()], |lines| return lines.to_vec());
+        let widest = lines.iter().map(|line| return laid(line, letters).size().x).fold(1.0, f32::max);
+        let small = (letters * size.x * NAME_OVERHANG / widest).floor();
+        if small >= SMALLEST_NAME
+        {
+            let lines = lines.iter().map(|line| return laid(line, small)).collect();
+            let figure = figure.map(|figure| return laid(&figure.words, small * FIGURE_SIZE));
+            ways.push((Words::stacked(lines, figure), 0.0));
+        }
+    }
+    else if ways.is_empty()
     {
         let alone = figure.filter(|figure| return figure.is_of_ground).map(|figure| return laid(&figure.words, letters * FIGURE_SIZE)).filter(fits);
         ways.extend(alone.map(|figure| return (Words::stacked(Vec::new(), Some(figure)), 0.0)));
@@ -396,6 +411,32 @@ mod tests
         assert_eq!(written(&districts, SCREEN), ["Town"]);
         let near = Rect::from_center_size(SCREEN.center(), SCREEN.size() * 3.0);
         assert_eq!(written(&districts, near), ["Market", "Dock"]);
+    }
+
+    #[test]
+    fn a_figure_stands_alone_for_a_part_of_a_town_and_never_for_a_region()
+    {
+        let figure = |words: &str| return Figure { words: words.to_string(), is_of_ground: true };
+        let figures = BTreeMap::from([("Pacific Ocean".to_string(), figure("1/62")), ("Rancho Heights".to_string(), figure("0/3"))]);
+        let choice = NameChoice { figures: Some(&figures), ..NameChoice::default() };
+        let context = egui::Context::default();
+        let input = egui::RawInput { screen_rect: Some(SCREEN), ..Default::default() };
+        let _ = context.run(input, |context| {
+            let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), SCREEN);
+            let lines_of = |name: &str, is_region: bool, size: egui::Vec2| {
+                let district = DistrictLabel { name: name.to_string(), middle: SCREEN.center(), size, is_region };
+                let ways = ways_to_write(&painter, &district, size, &choice);
+                return ways.first().map(|(words, _)| return words.lines.iter().map(|(_, line)| return line.text().to_string()).collect::<Vec<_>>());
+            };
+            let told = |lines: &[&str]| return Some(lines.iter().map(|line| return (*line).to_string()).collect::<Vec<_>>());
+            // The letters of a long coast follow its length, and still it has a name.
+            for width in [46.0, 60.0, 90.0]
+            {
+                assert_eq!(lines_of("Pacific Ocean", true, vec2(width, 540.0)), told(&["Pacific", "Ocean", "1/62"]), "{width} wide");
+            }
+            assert_eq!(lines_of("Pacific Ocean", true, vec2(24.0, 540.0)), None, "a figure in the sea says nothing");
+            assert_eq!(lines_of("Rancho Heights", false, vec2(30.0, 30.0)), told(&["0/3"]));
+        });
     }
 
     #[test]

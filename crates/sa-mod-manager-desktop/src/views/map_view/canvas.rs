@@ -232,7 +232,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     numbers.draw(&painter);
     if let Some((route, (leg, presence))) = panel.route.as_ref().zip(asked_leg.now())
     {
-        draw_ends(&at_opacity(&painter, presence), map, route, placed, (marks.radius(), leg));
+        draw_ends(&at_opacity(&painter, presence), map, route, placed, (&numbers, marks.radius(), leg));
     }
     let player = players.draw(&painter, true, at_player).or(player);
     draw_pins(&painter, map, &panel.pins, placed);
