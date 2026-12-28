@@ -115,6 +115,7 @@ pub(in crate::window) fn load_journal_telemetry(
                 lasted: outcome.as_ref().and_then(|record| return record.duration_ms).map(|length| return length / MILLIS_PER_SECOND),
                 has_failed,
                 told: outcome.as_ref().map_or_else(|| return "It is not known how it ended".to_string(), outcome_status_phrase),
+                is_now: false,
             });
             summary.recent_events.push(TelemetryEvent {
                 created_unix,
@@ -258,7 +259,7 @@ pub(in crate::window) fn add_install_mod_telemetry(summary: &mut TelemetrySummar
 }
 
 /// How long a run lasted and how it ended: `Played 29 min`, `Crashed with an
-/// access violation (0xc0000005) after 7s`, `Ended with code 3 after 5s`.
+/// access violation (0xc0000005) after 7 s`, `Ended with code 3 after 5 s`.
 pub(in crate::window) fn outcome_status_phrase(outcome: &RunOutcome) -> String
 {
     let lasted = outcome.duration_ms.map(|length| return lasting(length / MILLIS_PER_SECOND));

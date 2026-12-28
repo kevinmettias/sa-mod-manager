@@ -278,6 +278,14 @@ pub fn running_install_programs(game_root: &Path) -> Vec<u32>
     };
 }
 
+/// Since when this install runs, in seconds since the Unix epoch, however it was
+/// started. `None` while none of its programs runs.
+pub fn install_running_since(game_root: &Path) -> Option<u64>
+{
+    let started = running_install_programs(game_root).into_iter().filter_map(super::program_start_ticks);
+    return started.map(unix_from_file_time).min();
+}
+
 /// A path as text for comparison: resolved while it exists, no verbatim prefix,
 /// backslashes, lowercase, no trailing separator. Windows reports a program
 /// under the path it was started by, which can hold short names (`GRANDT~1`),

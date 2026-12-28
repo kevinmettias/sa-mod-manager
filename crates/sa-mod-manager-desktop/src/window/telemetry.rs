@@ -53,7 +53,7 @@ impl TelemetryEvent
     }
 }
 
-/// A run of the game that is over.
+/// A run of the game.
 #[derive(Clone)]
 pub(crate) struct PlayedRun
 {
@@ -64,6 +64,8 @@ pub(crate) struct PlayedRun
     pub(crate) has_failed: bool,
     /// How it ended, in words.
     pub(crate) told: String,
+    /// The game is played at this moment, and `lasted` is how long so far.
+    pub(crate) is_now: bool,
 }
 
 #[derive(Clone, Default)]

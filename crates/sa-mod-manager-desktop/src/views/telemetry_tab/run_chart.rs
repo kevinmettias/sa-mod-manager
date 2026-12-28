@@ -80,6 +80,10 @@ pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, run
             {
                 legend(ui, colors(ui).faint, "length not known");
             }
+            if runs.iter().any(|run| return run.is_now)
+            {
+                legend(ui, colors(ui).done, "playing now");
+            }
         });
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         bars(ui, area, runs);
@@ -139,6 +143,7 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
         }
         let color = match (run.lasted, run.has_failed)
         {
+            _ if run.is_now => colors.done,
             (_, true) => colors.danger,
             (Some(_), false) => colors.accent,
             (None, false) => colors.faint,
@@ -150,6 +155,10 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
         painter.rect_filled(bar, corner, theme::mixed(color, colors.text, 0.25 * near));
         response.on_hover_ui(|ui| {
             ui.strong(&run.told);
+            if let Some(so_far) = run.lasted.filter(|_| return run.is_now)
+            {
+                ui.label(format!("{} so far", lasting(so_far)));
+            }
             ui.label(&run.profile);
             ui.weak(local_datetime(run.created_unix));
         });
@@ -177,7 +186,7 @@ mod tests
 
     fn run(lasted: Option<u64>, has_failed: bool) -> PlayedRun
     {
-        return PlayedRun { created_unix: 1_790_000_000, profile: "Main".to_string(), lasted, has_failed, told: "Played".to_string() };
+        return PlayedRun { created_unix: 1_790_000_000, profile: "Main".to_string(), lasted, has_failed, told: "Played".to_string(), is_now: false };
     }
 
     #[test]

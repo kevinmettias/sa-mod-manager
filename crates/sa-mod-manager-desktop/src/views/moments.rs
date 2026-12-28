@@ -51,6 +51,20 @@ pub(super) fn day_of(unix: u64) -> String
     return local_datetime(unix).split(',').next().unwrap_or_default().to_string();
 }
 
+/// The day of a moment as it is spoken of: `Today`, `Yesterday` or `24 Dec 2026`.
+pub(super) fn day_named(unix: u64) -> String
+{
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| return time.as_secs());
+    let day = day_of(unix);
+    return match day
+    {
+        _ if unix == 0 => "At an unknown time".to_string(),
+        day if day == day_of(now) => "Today".to_string(),
+        day if day == day_of(now.saturating_sub(DAY)) => "Yesterday".to_string(),
+        day => day,
+    };
+}
+
 /// The days along the axis of a chart. A year is told only where it is another
 /// than that of the day before it, and at the start than that of today.
 pub(super) struct AxisDays
@@ -90,7 +104,7 @@ fn year_of(day: &str) -> &str
     return day.rsplit(' ').next().unwrap_or_default();
 }
 
-/// `42s`, `58 min` or `1 h 5 min`, for a length in seconds.
+/// `42 s`, `58 min` or `1 h 5 min`, for a length in seconds.
 pub(crate) fn lasting(seconds: u64) -> String
 {
     let part = |length: u64, unit: u64| return length.checked_div(unit).unwrap_or(0);
@@ -98,7 +112,7 @@ pub(crate) fn lasting(seconds: u64) -> String
     let minutes = part(seconds.saturating_sub(hours.saturating_mul(HOUR)), MINUTE);
     return match (hours, minutes)
     {
-        (0, 0) => format!("{seconds}s"),
+        (0, 0) => format!("{seconds} s"),
         (0, minutes) => format!("{minutes} min"),
         (hours, 0) => format!("{hours} h"),
         (hours, minutes) => format!("{hours} h {minutes} min"),
@@ -113,8 +127,8 @@ mod tests
     #[test]
     fn a_length_is_told_in_the_units_a_person_would_use()
     {
-        assert_eq!(lasting(0), "0s");
-        assert_eq!(lasting(42), "42s");
+        assert_eq!(lasting(0), "0 s");
+        assert_eq!(lasting(42), "42 s");
         assert_eq!(lasting(3529), "58 min");
         assert_eq!(lasting(HOUR * 2), "2 h");
         assert_eq!(lasting(HOUR + MINUTE * 5 + 30), "1 h 5 min");

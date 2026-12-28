@@ -70,7 +70,7 @@ impl ManagerWindow
                 });
             }),
         ]);
-        let of_this: Vec<_> = self.telemetry.runs.iter().filter(|run| return run.profile == self.selected_profile).cloned().collect();
+        let of_this: Vec<_> = self.runs_until_now().into_iter().filter(|run| return run.profile == self.selected_profile).collect();
         // Measured from the top of the page, so that scrolling changes nothing.
         let room = ui.clip_rect().height() - (ui.cursor().top() - top) - CARD_GAP;
         run_chart(ui, &format!("How long you played {}", self.profile_label(&self.selected_profile)), room, &of_this);

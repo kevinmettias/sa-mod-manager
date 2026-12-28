@@ -1,6 +1,6 @@
 //! Which running programs count as a game of an install.
 
-use super::running_install_programs;
+use super::{install_running_since, running_install_programs};
 use crate::prelude::*;
 use crate::test_support::FixtureValue;
 use std::os::windows::process::CommandExt;
@@ -28,11 +28,14 @@ fn a_game_started_through_a_short_path_counts_as_running()
 
     let by_long_path = running_install_programs(&root);
     let by_short_path = running_install_programs(&short_root);
+    let since = install_running_since(&root);
     let _ = game.kill();
     game.wait().fixture("the game closes");
 
     assert_eq!(by_long_path, [game.id()], "asked with the long path");
     assert_eq!(by_short_path, [game.id()], "asked with the short path");
+    assert!(since.is_some_and(|since| return unix_now().abs_diff(since) < 60), "{since:?}");
+    assert_eq!(install_running_since(&root), None, "it is over");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

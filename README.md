@@ -883,6 +883,11 @@ The UI Telemetry tab is file-based and private to the local manager state. It re
   new files, overwritten files, blocked bootstrap actions, and missing sources.
 - `.sa-mod-manager/pending-runs/*.pending` for cleanup state.
 
+The page shows how long each run lasted, what happened day by day, and a table of what
+each mod did. A click on the head of a column sorts the table, a second click turns the
+order round, and a click on a mod opens it. A run whose game is still played is marked as
+such, with its length so far. A game started without the manager leaves no run here.
+
 Telemetry is refreshed with the rest of the UI state. It does not send data anywhere
 or require a background service.
 

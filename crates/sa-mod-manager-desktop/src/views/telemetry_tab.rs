@@ -6,27 +6,25 @@ use super::cards::CARD_GAP;
 use super::chips::choice;
 use super::local_datetime;
 use super::icons::{Icon, Weight, labeled_button};
-use super::moments::ago;
+use super::moments::{ago, day_named, lasting};
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, page_head, thousands, titled_card, told};
 use super::search_field::search_field;
-use super::super::window::{ModTelemetry, ManagerWindow, TelemetryEvent};
+use super::super::window::{ManagerWindow, PlayedRun, TelemetryEvent};
 use crate::theme::{self, colors};
 
+mod mods_table;
 pub(super) mod run_chart;
 
 const SEARCH_WIDTH: f32 = 280.0;
 
-/// How wide the gap between two columns of the table of mods is.
-const LEAST_BETWEEN: f32 = 16.0;
-const MOST_BETWEEN: f32 = 110.0;
-
-/// How many lines each list shows at the least before somebody asks for all of
-/// them, and how high a line is. A high window shows as many as it has room for.
+/// How many events are shown at the least before somebody asks for all of them, and
+/// how high one is. A high window shows as many as it has room for.
 const FIRST_EVENTS: usize = 10;
 const EVENT_HEIGHT: f32 = 46.0;
-const FIRST_MODS: usize = 15;
-const MOD_HEIGHT: f32 = 34.0;
+
+/// The room above the name of a day, but not of the first one.
+const DAY_ROOM: f32 = 6.0;
 
 /// What stands above the lists, and the head and the end of a list.
 const ABOVE_THE_LISTS: f32 = 650.0;
@@ -47,17 +45,15 @@ fn kind_icon(kind: &str) -> Icon
     return KINDS.iter().find(|(own, _, _)| return *own == kind).map_or(Icon::Clock, |(_, _, icon)| return *icon);
 }
 
-/// A column of figures in the table of mods: its title, and the figure of a mod.
-type ModColumn = (&'static str, fn(&ModTelemetry) -> usize);
-
-const MOD_COLUMNS: [ModColumn; 6] = [
-    ("Imports", |row| return row.imports),
-    ("Runs", |row| return row.runs),
-    ("Installs", |row| return row.installs),
-    ("Copied", |row| return row.copied_files),
-    ("Overwritten", |row| return row.overwritten_files),
-    ("Issues", |row| return row.missing_sources.saturating_add(row.blocked_bootstrap)),
-];
+/// The day over the events of that day.
+fn day_head(ui: &mut egui::Ui, day: &str, is_first: bool)
+{
+    if !is_first
+    {
+        ui.add_space(DAY_ROOM);
+    }
+    ui.label(theme::strong(ui, day, theme::SMALL_SIZE).color(colors(ui).muted));
+}
 
 impl ManagerWindow
 {
@@ -80,7 +76,7 @@ impl ManagerWindow
             }
         });
         self.telemetry_figures(ui);
-        self::run_chart::run_chart(ui, "How long you played", 0.0, &self.telemetry.runs);
+        self::run_chart::run_chart(ui, "How long you played", 0.0, &self.runs_until_now());
         ui.horizontal_wrapped(|ui| {
             search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
@@ -91,7 +87,10 @@ impl ManagerWindow
         });
         page_columns(ui, self, [
             PageColumn::new(1.0, |window, ui| window.recent_activity(ui)),
-            PageColumn::new(1.0, |window, ui| window.history_of_mods(ui)),
+            PageColumn::new(1.0, |window, ui| {
+                let room = lines_in_view(ui, mods_table::LINE_STEP, 0);
+                window.history_of_mods(ui, room);
+            }),
         ]);
     }
 
@@ -134,31 +133,50 @@ impl ManagerWindow
                 return;
             }
             let list = LongList::new(ui, "telemetry_events", [events.len(), lines_in_view(ui, EVENT_HEIGHT, FIRST_EVENTS)]);
+            let playing = self.run_in_play();
+            let mut day_before = String::new();
             list_lines(ui, |ui| {
                 for event in events.iter().take(list.shown(ui))
                 {
-                    self.event_line(ui, event);
+                    let day = day_named(event.created_unix);
+                    if day != day_before
+                    {
+                        day_head(ui, &day, day_before.is_empty());
+                        day_before = day;
+                    }
+                    let playing = playing.as_ref().filter(|run| return event.kind == "run" && run.created_unix == event.created_unix);
+                    self.event_line(ui, event, playing);
                 }
             });
             list.more_button(ui);
         });
     }
 
-    fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent)
+    fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent, playing: Option<&PlayedRun>)
     {
-        let (icon, color) = if event.has_failed { (Icon::Warning, colors(ui).danger) } else { (kind_icon(&event.kind), colors(ui).muted) };
+        let (icon, color) = match (playing.is_some(), event.has_failed)
+        {
+            (true, _) => (Icon::Play, colors(ui).done),
+            (false, true) => (Icon::Warning, colors(ui).danger),
+            (false, false) => (kind_icon(&event.kind), colors(ui).muted),
+        };
         let name = if event.kind == "import" { self.name_of_mod(&event.title) } else { self.profile_label(&event.title) };
         // How it went is what differs from run to run; the profile is mostly the same.
-        let (title, told) = match &event.outcome
+        let so_far = playing.and_then(|run| return run.lasted).map(|length| return format!("Playing now, {} so far", lasting(length)));
+        let outcome = so_far.or_else(|| return event.outcome.clone());
+        let (title, told) = match outcome
         {
-            Some(outcome) => (outcome.clone(), format!("{name}  \u{b7}  {}", event.detail)),
+            Some(outcome) => (outcome, format!("{name}  \u{b7}  {}", event.detail)),
             None => (name, event.detail.clone()),
         };
         let line = ListLine { icon, color, title: &title, told: &told, is_chosen: false };
         let response = line.show(ui, |ui| {
             ui.label(theme::muted(ui, ago(event.created_unix)));
         });
-        response.on_hover_text(format!("{}, {}\n{}", event.kind, local_datetime(event.created_unix), event.told()));
+        response.on_hover_ui(|ui| {
+            ui.label(event.told());
+            ui.weak(local_datetime(event.created_unix));
+        });
     }
 
     /// The name a mod is shown by. One that is no longer here has only its id.
@@ -167,73 +185,6 @@ impl ManagerWindow
         let title = self.mod_display(id).title;
         return if title.is_empty() { id.to_string() } else { title };
     }
-
-    fn history_of_mods(&self, ui: &mut egui::Ui)
-    {
-        let needle = self.telemetry_search.trim().to_lowercase();
-        let is_found = |row: &&ModTelemetry| {
-            return needle.is_empty() || row.id.to_lowercase().contains(&needle) || self.name_of_mod(&row.id).to_lowercase().contains(&needle);
-        };
-        let rows: Vec<&ModTelemetry> = self.telemetry.mod_history.iter().filter(is_found).collect();
-        titled_card(ui, Icon::Content, "By mod", |ui| {
-            if rows.is_empty()
-            {
-                told(ui, if self.telemetry.mod_history.is_empty() { "No mod took part in a run yet." } else { "No mod matches." });
-                return;
-            }
-            let list = LongList::new(ui, "telemetry_mods", [rows.len(), lines_in_view(ui, MOD_HEIGHT, FIRST_MODS)]);
-            let shown = list.shown(ui);
-            // A column of nothing but zeros tells nothing.
-            let columns: Vec<ModColumn> =
-                MOD_COLUMNS.into_iter().filter(|(_, figure)| return self.telemetry.mod_history.iter().any(|row| return figure(row) > 0)).collect();
-            // cast: allow the columns are a handful
-            let gaps = columns.len().saturating_add(1) as f32;
-            egui::ScrollArea::horizontal().id_salt("telemetry_mods").show(ui, |ui| {
-                // The room that is left goes between the columns, by what they took a frame ago.
-                let kept = ui.id().with("telemetry_mods_width");
-                let taken: Option<f32> = ui.data(|data| return data.get_temp(kept));
-                let spare = taken.map_or(0.0, |taken| return ui.available_width() - taken);
-                let between = (spare / gaps).clamp(LEAST_BETWEEN, MOST_BETWEEN);
-                // What few columns leave over is an empty one, so that the stripes go to the end.
-                let rest = Some(spare - between * gaps).filter(|rest| return *rest > between).unwrap_or_default();
-                let grid = egui::Grid::new("telemetry_mod_history").num_columns(columns.len().saturating_add(3)).striped(true).spacing([between, 8.0]).show(ui, |ui| {
-                    ui.label(theme::muted(ui, "Mod"));
-                    for (title, _) in &columns
-                    {
-                        figure_cell(ui, theme::muted(ui, *title));
-                    }
-                    ui.label(theme::muted(ui, "Last seen"));
-                    if rest > 0.0
-                    {
-                        ui.allocate_space(egui::vec2(rest - between, 0.0));
-                    }
-                    ui.end_row();
-                    for row in rows.iter().take(shown)
-                    {
-                        ui.label(self.name_of_mod(&row.id)).on_hover_text(&row.id);
-                        for (_, figure) in &columns
-                        {
-                            let count = figure(row);
-                            // A nothing is quiet, so the figures stand out.
-                            let color = if count == 0 { colors(ui).faint } else { colors(ui).text };
-                            figure_cell(ui, egui::RichText::new(count.to_string()).color(color));
-                        }
-                        ui.label(theme::muted(ui, ago(row.last_seen_unix))).on_hover_text(local_datetime(row.last_seen_unix));
-                        ui.end_row();
-                    }
-                });
-                let taken = grid.response.rect.width() - between * gaps - rest;
-                ui.data_mut(|data| data.insert_temp(kept, taken));
-            });
-            list.more_button(ui);
-        });
-    }
-}
-
-/// A figure at the right side of its column, so that the ones below it line up.
-fn figure_cell(ui: &mut egui::Ui, text: egui::RichText) -> egui::Response
-{
-    return ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| return ui.label(text)).inner;
 }
 
 pub(super) struct TelemetryEventFilter<'a>
