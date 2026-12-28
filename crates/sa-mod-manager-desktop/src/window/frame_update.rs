@@ -205,13 +205,13 @@ impl eframe::App for ManagerWindow
         }
         self.handle_file_drops(context);
         self.tick_pending_run_watcher();
-        self.tick_save_watcher();
+        self.tick_save_watcher(context);
         self.follow_open_game();
         self.end_cut_off_play(context);
         self.ask_before_closing(context);
         self.watch_content(context);
-        context.request_repaint_after(Duration::from_millis(250));
-        context.request_repaint_after(crate::settings::pending_run_watch_interval());
+        let pause = self.beat.next(Instant::now(), crate::settings::pending_run_watch_interval());
+        context.request_repaint_after(pause);
         // A window that is drawn for a picture of it goes on in any case.
         if self.capture.is_none() && is_out_of_sight(context)
         {

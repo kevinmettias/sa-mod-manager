@@ -2,10 +2,10 @@
 //! window, through Steam or by hand.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use eframe::egui;
 use super::ManagerWindow;
-use super::panel_load::PanelLoad;
+use super::lookout::Lookout;
 use super::telemetry::PlayedRun;
 use crate::workspace::save_editing::running_session::running_game;
 use crate::game_launch::{install_running_since, is_install_minimized};
@@ -41,29 +41,39 @@ impl GameNow
     }
 }
 
-/// Looks for the game among the running programs from time to time, off the
-/// window's own thread.
+/// What a look for the game found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FoundGame
+{
+    /// Since when its program runs, where Windows says so.
+    since: Option<u64>,
+    now: GameNow,
+    /// All it shows is in the taskbar.
+    is_minimized: bool,
+}
+
+/// Look for the game among the running programs. `before` is what the last look found.
+fn look_for_game(root: &Path, before: Option<&FoundGame>) -> Option<FoundGame>
+{
+    let since = install_running_since(root);
+    if since.is_none() && running_game(Some(root), None).is_none()
+    {
+        return None;
+    }
+    // How it was started does not change while it runs, so it is read once.
+    let known = before.filter(|before| return before.since == since).map(|before| return before.now.clone());
+    let now = known.unwrap_or_else(|| return GameNow::read(root));
+    return Some(FoundGame { since, now, is_minimized: is_install_minimized(root) });
+}
+
+/// Knows whether the game runs. It is looked for off the window's own thread.
 #[derive(Default)]
 pub(crate) struct GameWatch
 {
     root: PathBuf,
-    look: u64,
-    looked: Option<Instant>,
-    now: Option<GameNow>,
-    /// Since when its program runs, where Windows says so.
-    running_since: Option<u64>,
-    /// All it shows is in the taskbar.
-    is_minimized: bool,
+    found: Option<FoundGame>,
     is_for_picture: bool,
-    load: PanelLoad<Option<FoundGame>>,
-}
-
-/// What a look for the game found.
-struct FoundGame
-{
-    since: Option<u64>,
-    now: GameNow,
-    is_minimized: bool,
+    lookout: Option<Lookout<Option<FoundGame>>>,
 }
 
 impl GameWatch
@@ -74,58 +84,47 @@ impl GameWatch
         {
             return;
         }
-        if self.root != root
+        let Some(lookout) = self.lookout.as_ref().filter(|_| return self.root == root) else
         {
-            *self = Self { root: root.to_path_buf(), look: self.look.wrapping_add(1), ..Self::default() };
-        }
-        if let Some(found) = self.load.take_finished()
+            let (mut before, watched) = (None, root.to_path_buf());
+            let lookout = Lookout::start(context, LOOK_AGAIN, move || {
+                let found = look_for_game(&watched, before.as_ref());
+                return (found != before).then(|| {
+                    before.clone_from(&found);
+                    return found;
+                });
+            });
+            *self = Self { root: root.to_path_buf(), lookout: Some(lookout), ..Self::default() };
+            return;
+        };
+        if let Some(found) = lookout.news().last()
         {
-            self.looked = Some(Instant::now());
-            let found = found.unwrap_or_default();
-            self.is_minimized = found.as_ref().is_some_and(|found| return found.is_minimized);
-            self.running_since = found.as_ref().and_then(|found| return found.since);
-            self.now = found.map(|found| return found.now);
+            self.found = found;
         }
-        if !self.load.is_running() && self.looked.is_some_and(|looked| return looked.elapsed() >= LOOK_AGAIN)
-        {
-            self.look = self.look.wrapping_add(1);
-        }
-        // How it was started does not change while it runs, so it is read once. No look is
-        // taken while the window is minimised: it can be another run by now.
-        let (root, known, known_since) = (self.root.clone(), self.now.clone(), self.running_since);
-        self.load.start_if_behind(context, self.look, move || {
-            let since = install_running_since(&root);
-            let is_running = since.is_some() || running_game(Some(&root), None).is_some();
-            let known = known.filter(|_| return since == known_since);
-            return Ok(is_running.then(|| {
-                let now = known.unwrap_or_else(|| return GameNow::read(&root));
-                return FoundGame { since, now, is_minimized: is_install_minimized(&root) };
-            }));
-        });
-        context.request_repaint_after(LOOK_AGAIN);
     }
 
     pub(crate) fn now(&self) -> Option<&GameNow>
     {
-        return self.now.as_ref();
+        return self.found.as_ref().map(|found| return &found.now);
     }
 
     /// Whether the game runs and has left the screen.
     pub(crate) fn is_minimized(&self) -> bool
     {
-        return self.now.is_some() && self.is_minimized;
+        return self.found.as_ref().is_some_and(|found| return found.is_minimized);
     }
 
     /// As if a game ran and had left the screen, for a picture of the window.
     pub(crate) fn show_as_minimized(&mut self)
     {
-        (self.is_for_picture, self.is_minimized, self.now) = (true, true, Some(GameNow::default()));
+        self.is_for_picture = true;
+        self.found = Some(FoundGame { since: None, now: GameNow::default(), is_minimized: true });
     }
 
     #[cfg(test)]
     pub(crate) fn found(now: GameNow) -> Self
     {
-        return Self { now: Some(now), ..Self::default() };
+        return Self { found: Some(FoundGame { since: None, now, is_minimized: false }), ..Self::default() };
     }
 }
 
@@ -205,21 +204,12 @@ mod tests
     }
 
     #[test]
-    fn a_game_that_does_not_run_is_looked_for_once_and_not_found()
+    fn what_was_found_of_another_game_is_forgotten_at_once()
     {
-        let context = egui::Context::default();
         let mut watch = GameWatch::found(GameNow::default());
         let root = std::env::temp_dir().join("no-game-runs-here");
-        let started = Instant::now();
-        while watch.looked.is_none()
-        {
-            watch.follow(&context, &root);
-            assert!(started.elapsed() < Duration::from_secs(20), "the look never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        assert_eq!(watch.now(), None, "what was found of another game is forgotten");
-        let look = watch.look;
-        watch.follow(&context, &root);
-        assert!(watch.look == look && !watch.load.is_running(), "the next look takes its time");
+        watch.follow(&egui::Context::default(), &root);
+        assert_eq!(watch.now(), None);
+        assert_eq!(look_for_game(&root, None), None);
     }
 }

@@ -58,6 +58,8 @@ mod action_status;
 mod frame_update;
 mod finder_panel;
 mod save_watch;
+mod lookout;
+mod beat;
 mod steam_handoff;
 mod open_game;
 mod game_watch;
@@ -90,6 +92,7 @@ pub(super) use self::steam_panel::{AwardFilter, AwardOrder, SteamPanelState};
 #[cfg(test)]
 pub(super) use self::game_watch::GameNow;
 pub(super) use self::game_watch::GameWatch;
+pub(super) use self::beat::BEAT_TOLERANCE;
 pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::frame_update::TAB_KEYS;
@@ -323,6 +326,8 @@ pub(super) struct ManagerWindow
     pub(super) save_source: SaveSource,
     /// Polls the live save root and object store for settled save writes.
     pub(super) save_watch: Option<SaveWatchState>,
+    /// How soon the window is drawn again by itself.
+    pub(super) beat: self::beat::Beat,
     /// Explicit acknowledgement that a provider without write isolation can
     /// modify existing base and mod-source files.
     pub(super) vfs_accept_writes: bool,

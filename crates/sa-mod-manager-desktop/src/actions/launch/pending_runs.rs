@@ -89,7 +89,8 @@ impl ManagerWindow
     pub(crate) fn tick_pending_run_watcher(&mut self)
     {
         self.poll_game_child();
-        if self.last_pending_watch.elapsed() < crate::settings::pending_run_watch_interval()
+        // At rest the window is drawn as often as this looks, and now and then a little early.
+        if self.last_pending_watch.elapsed().saturating_add(crate::window::BEAT_TOLERANCE) < crate::settings::pending_run_watch_interval()
         {
             return;
         }

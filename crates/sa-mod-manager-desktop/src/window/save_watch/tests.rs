@@ -1,4 +1,5 @@
 use super::*;
+use crate::prelude::Instant;
 use crate::prelude::{FixtureValue, Path, fs};
 use crate::preferences::UiPreferences;
 
@@ -40,7 +41,7 @@ fn window(root: &Path) -> ManagerWindow
 {
     let mut ui = ManagerWindow::new(root.to_path_buf(), UiPreferences::default());
     ui.follow_open_game();
-    ui.tick_save_watcher();
+    ui.tick_save_watcher(&egui::Context::default());
     return ui;
 }
 
@@ -52,7 +53,7 @@ fn is_read_again(ui: &mut ManagerWindow) -> bool
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(4)
     {
-        ui.tick_save_watcher();
+        ui.tick_save_watcher(&egui::Context::default());
         if ui.save_source.revision() != revision
         {
             return true;
@@ -102,7 +103,7 @@ fn the_panels_read_the_profile_the_window_shows_and_say_when_it_is_not_the_activ
     ui.selected_profile = "default".to_string();
     ui.follow_open_game();
     std::thread::sleep(POLL_INTERVAL);
-    ui.tick_save_watcher();
+    ui.tick_save_watcher(&egui::Context::default());
     let label = ui.save_source.newest(&root).read().fixture("the profile's save").label;
     assert_eq!(label.file_name(), "GTASAsf1.b");
     assert!(label.origin.contains("`default`") && label.origin.contains("`other`"), "{}", label.origin);
@@ -166,7 +167,7 @@ fn a_save_picked_outside_the_save_folder_is_followed()
     ui.save_source.pick(picked.clone());
     std::thread::sleep(POLL_INTERVAL);
     let revision = ui.save_source.revision();
-    ui.tick_save_watcher();
+    ui.tick_save_watcher(&egui::Context::default());
     assert_eq!(ui.save_source.revision(), revision, "picking it already had the panels read it");
 
     fs::write(elsewhere.join("notes.txt"), b"nothing").fixture("write another file");
@@ -184,7 +185,7 @@ fn moving_to_another_profile_reads_its_save_once()
     ui.follow_open_game();
     let revision = ui.save_source.revision();
     std::thread::sleep(POLL_INTERVAL);
-    ui.tick_save_watcher();
+    ui.tick_save_watcher(&egui::Context::default());
     assert_eq!(ui.save_source.revision(), revision, "the switch itself had the panels read again");
     put_save(&root.join("saves-other").join("GTASAsf1.b"));
     assert!(is_read_again(&mut ui), "and the other profile's folder is watched");

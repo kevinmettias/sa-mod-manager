@@ -187,6 +187,7 @@ impl ManagerWindow
             game_icons: super::GameIcons::default(),
             save_source: SaveSource::default(),
             save_watch: None,
+            beat: super::beat::Beat::default(),
             vfs_accept_writes: false,
             allow_cloud: false,
             completion_gate: None,

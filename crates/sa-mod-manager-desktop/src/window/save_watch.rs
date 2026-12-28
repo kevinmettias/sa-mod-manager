@@ -3,11 +3,14 @@
 //! profile settings that choose between them. The Saves, Completion and Map
 //! panels are refreshed once a write settles.
 
-use super::{Duration, Instant, PathBuf, ManagerWindow};
+use eframe::egui;
+use super::{Duration, PathBuf, ManagerWindow};
+use super::lookout::Lookout;
 use super::save_source::SavePlace;
 use crate::capabilities::world_map::watcher::SaveWatcher;
 
-const POLL_INTERVAL: Duration = Duration::from_millis(250);
+/// The pause between two looks. A write takes a second to settle in any case.
+const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 /// What the window reads saves for. Whoever changes it has the panels read
 /// again, so the watcher only follows.
@@ -33,92 +36,80 @@ struct SaveOrigins
 pub(crate) struct SaveWatchState
 {
     shown: Shown,
-    origins: SaveOrigins,
-    watcher: SaveWatcher,
-    last_poll: Instant,
+    lookout: Lookout<SaveNews>,
 }
 
-impl SaveWatchState
+/// The saves of what is shown are others now.
+struct SaveNews
 {
-    fn new(shown: Shown, origins: SaveOrigins) -> Result<Self, crate::prelude::AppError>
+    /// They come from other folders as well.
+    has_other_roots: bool,
+}
+
+/// What was seen at the last look.
+struct SaveLook
+{
+    shown: Shown,
+    origins: SaveOrigins,
+    /// None when a folder could not be listed.
+    watcher: Option<SaveWatcher>,
+}
+
+impl SaveLook
+{
+    /// The files there now count as seen.
+    fn new(shown: Shown) -> Self
     {
-        let watcher = SaveWatcher::new(origins.roots.clone())?;
-        return Ok(Self {
-            shown,
-            origins,
-            watcher,
-            last_poll: Instant::now(),
-        });
+        let origins = save_origins(&shown);
+        let watcher = SaveWatcher::new(origins.roots.clone()).ok();
+        return Self { shown, origins, watcher };
+    }
+
+    fn look(&mut self) -> Option<SaveNews>
+    {
+        let origins = save_origins(&self.shown);
+        if let Some(watcher) = self.watcher.as_mut().filter(|_| return origins == self.origins)
+        {
+            let change = watcher.poll().ok().flatten();
+            return change.map(|_| return SaveNews { has_other_roots: false });
+        }
+        // A folder that cannot be listed now is tried again at the next look.
+        let watcher = SaveWatcher::new(origins.roots.clone()).ok()?;
+        let has_other_roots = origins.roots != self.origins.roots;
+        (self.origins, self.watcher) = (origins, Some(watcher));
+        return Some(SaveNews { has_other_roots });
     }
 }
 
 impl ManagerWindow
 {
-    pub(crate) fn tick_save_watcher(&mut self)
+    pub(crate) fn tick_save_watcher(&mut self, context: &egui::Context)
     {
-        if self
-            .save_watch
-            .as_ref()
-            .is_some_and(|state| return state.last_poll.elapsed() < POLL_INTERVAL)
-        {
-            return;
-        }
         let shown = Shown {
             game_root: self.game_root(),
             profile: self.selected_profile.clone(),
             picked: self.save_source.picked().cloned(),
         };
-        let origins = save_origins(&shown);
-        let Some(state) = self.save_watch.as_mut().filter(|state| {
-            return state.shown == shown && state.origins == origins;
-        }) else
+        let Some(state) = self.save_watch.as_ref().filter(|state| return state.shown == shown) else
         {
-            self.watch_saves_of(shown, origins);
+            // Looked at here for the first time, so that nothing written from now on is missed.
+            let mut look = SaveLook::new(shown.clone());
+            let lookout = Lookout::start(context, POLL_INTERVAL, move || return look.look());
+            self.save_watch = Some(SaveWatchState { shown, lookout });
             return;
         };
-        state.last_poll = Instant::now();
-        let changed = match state.watcher.poll()
-        {
-            Ok(change) => change.is_some(),
-            Err(_) => false,
-        };
-        if !changed
+        let news: Vec<SaveNews> = state.lookout.news().collect();
+        if news.is_empty()
         {
             return;
         }
-        self.saves_changed_on_disk();
-    }
-
-    /// Start watching. The files there now count as seen, so when they come
-    /// from another place than before, the panels have to read them.
-    fn watch_saves_of(&mut self, shown: Shown, origins: SaveOrigins)
-    {
-        let before = self.save_watch.as_ref().filter(|state| return state.shown == shown);
-        let is_moved = before.is_some();
-        let has_other_roots = before.is_some_and(|state| return state.origins.roots != origins.roots);
-        match SaveWatchState::new(shown, origins)
-        {
-            Ok(state) => self.save_watch = Some(state),
-            Err(_) =>
-            {
-                // A folder that cannot be listed now is tried again at the next poll.
-                if let Some(state) = self.save_watch.as_mut()
-                {
-                    state.last_poll = Instant::now();
-                }
-                return;
-            }
-        }
-        if has_other_roots
+        if news.iter().any(|news| return news.has_other_roots)
         {
             // The list of saves still names the old folder; the tab that shows
             // it looks the folder up again.
             self.save_panel.policy = None;
         }
-        if is_moved
-        {
-            self.saves_changed_on_disk();
-        }
+        self.saves_changed_on_disk();
     }
 
     /// Show what the save folder holds now. The panels read the save again when
