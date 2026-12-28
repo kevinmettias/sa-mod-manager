@@ -275,11 +275,15 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         ("race_golds", (1, 26, 0, 27)),
         ("optional_activities", (0, 2, 0, 2)),
         ("levels", (0, 2, 0, 2)),
+        ("stores", (0, 90, 0, 90)),
+        // Both are in the profile, which is not beside this save yet.
+        ("tricks", (0, 0, 26, 26)),
+        ("trophies", (0, 0, 7, 7)),
     ]
     {
         assert_eq!(figures(category(&alone, id)), expected, "{id}");
     }
-    assert_eq!(alone.categories.len(), 18);
+    assert_eq!(alone.categories.len(), 21);
     let left_out: Vec<&str> = alone
         .categories
         .iter()
