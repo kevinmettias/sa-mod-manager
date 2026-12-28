@@ -84,7 +84,7 @@ pub(crate) struct ModTelemetry
 
 pub(super) const EVENT_HISTORY_LIMIT: usize = 200;
 
-pub(super) fn load_telemetry_summary(
+pub(crate) fn load_telemetry_summary(
     game_root: &Path,
     pending_cleanup: usize,
 ) -> Result<TelemetrySummary, AppError>

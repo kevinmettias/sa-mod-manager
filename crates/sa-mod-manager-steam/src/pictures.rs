@@ -28,7 +28,7 @@ pub struct Picture
 
 /// The pictures in Steam's cache. Newer ones lie a folder deeper than older
 /// ones, under the hash of their content, and are looked at first.
-pub(crate) fn read_pictures(client: &Path, app_id: &str) -> Vec<Picture>
+pub fn read_pictures(client: &Path, app_id: &str) -> Vec<Picture>
 {
     let folder = client.join("appcache").join("librarycache").join(app_id);
     let outside = entries_of(&folder);

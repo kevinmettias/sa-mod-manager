@@ -61,7 +61,7 @@ pub(super) fn load_ui_state(
     });
 }
 
-fn list_profile_names(game_root: &Path) -> Result<Vec<String>, AppError>
+pub(crate) fn list_profile_names(game_root: &Path) -> Result<Vec<String>, AppError>
 {
     let profiles_root = state_directory(game_root).join("profiles");
     let mut names = Vec::new();

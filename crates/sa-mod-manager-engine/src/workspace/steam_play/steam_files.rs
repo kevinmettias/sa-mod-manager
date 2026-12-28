@@ -2,6 +2,7 @@
 //! and which app the game in a folder is.
 
 use sa_mod_manager_steam::app::{SteamPlaces, read_app};
+use sa_mod_manager_steam::pictures::{Picture, read_pictures};
 use crate::prelude::{AppError, Path, PathBuf, discover_installs};
 use crate::workspace::instances::load_instances;
 use crate::workspace::steam::{collect_steam_library_roots, collect_steam_status, steam_client_roots};
@@ -76,6 +77,17 @@ pub fn app_of_folder(game_root: &Path) -> Option<(String, PathBuf)>
 {
     let status = collect_steam_status(&[(String::new(), game_root.to_path_buf())]).pop()?;
     return status.app_id.zip(status.library.map(PathBuf::from));
+}
+
+/// The pictures that Steam's library shows of the game in a folder. They lie in Steam's
+/// own folder. None for a game that is not from Steam.
+pub fn pictures_of_game(game_root: &Path) -> Vec<Picture>
+{
+    let Some((app_id, library)) = app_of_folder(game_root) else
+    {
+        return Vec::new();
+    };
+    return SteamFiles::find(Some(library)).map(|files| return read_pictures(&files.client, &app_id)).unwrap_or_default();
 }
 
 /// The folder of the game that is the app of this number: a registered one, or

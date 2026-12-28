@@ -1,6 +1,8 @@
-//! What the launch windows share with the manager window: its light or dark palette, and a small centered window kept above the game.
+//! What the launch windows share with each other and with the manager window: its look, and a small centered window kept above the game.
 
 use eframe::egui;
+use crate::preferences::UiPreferences;
+use crate::theme::{self, Colors};
 use super::super::window::with_program_icon;
 
 /// Whether the player can resize a launch window.
@@ -11,17 +13,6 @@ pub(super) enum Resizing
     Fixed,
     /// Can be enlarged to read a long message: the error report.
     Allowed,
-}
-
-/// How an action button stands out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Emphasis
-{
-    /// The action the window leads to, filled with the selection color the
-    /// manager marks such an action with.
-    Primary,
-    /// Any other action.
-    Secondary,
 }
 
 /// Window options for a launch window: centered, sized for its content and
@@ -35,6 +26,7 @@ pub(super) fn launch_window_options(title: &str, size: egui::Vec2, resizing: Res
             .with_inner_size(size)
             .with_min_inner_size(size)
             .with_resizable(resizing == Resizing::Allowed)
+            .with_maximize_button(resizing == Resizing::Allowed)
             .with_active(true)
             .with_always_on_top(),
         centered: true,
@@ -43,40 +35,17 @@ pub(super) fn launch_window_options(title: &str, size: egui::Vec2, resizing: Res
     };
 }
 
-/// The palette the manager window uses, from the owner's saved preference.
-pub(super) fn manager_visuals() -> egui::Visuals
+/// Give a new window the manager's faces, and its light or dark colours from the owner's
+/// saved preference.
+pub(super) fn begin_look(context: &egui::Context)
 {
-    use super::super::preferences::UiPreferences;
-    return if UiPreferences::load().dark_mode
-    {
-        egui::Visuals::dark()
-    }
-    else
-    {
-        egui::Visuals::light()
-    };
+    theme::install(context);
+    theme::apply(context, UiPreferences::load().dark_mode);
 }
 
-/// A full-width button for one of a window's actions.
-pub(super) fn action_button(ui: &mut egui::Ui, label: &str, emphasis: Emphasis) -> egui::Response
+/// Draw over the whole window, up to its edges.
+pub(super) fn whole_window(context: &egui::Context, draw: impl FnOnce(&mut egui::Ui))
 {
-    let width = ui.available_width();
-    return sized_action_button(ui, label, emphasis, width);
+    let colors = Colors::of(&context.style().visuals);
+    egui::CentralPanel::default().frame(egui::Frame::new().fill(colors.window)).show(context, draw);
 }
-
-/// An action button of a fixed width, for a row of them.
-pub(super) fn sized_action_button(ui: &mut egui::Ui, label: &str, emphasis: Emphasis, width: f32) -> egui::Response
-{
-    let text = egui::RichText::new(label).size(ACTION_TEXT_SIZE);
-    let mut button = egui::Button::new(text);
-    if emphasis == Emphasis::Primary
-    {
-        button = button.fill(ui.visuals().selection.bg_fill);
-    }
-    let size = egui::vec2(width, ACTION_HEIGHT);
-    return ui.add_sized(size, button);
-}
-
-/// The height and text size of a window's action buttons.
-const ACTION_HEIGHT: f32 = 36.0;
-const ACTION_TEXT_SIZE: f32 = 15.0;

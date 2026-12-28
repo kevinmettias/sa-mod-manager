@@ -2,15 +2,20 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use eframe::egui;
+use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
 use crate::prelude::*;
-use super::window_style::{Resizing, launch_window_options, manager_visuals};
+use crate::theme::{self, colors};
+use super::banner::{Banner, EDGE};
+use super::profiles_at_hand::name_of_profile;
+use super::window_style::{Resizing, begin_look, launch_window_options, whole_window};
 
 /// What the progress window names.
 pub struct BuildProgressRequest
 {
     /// The game's display name (`GTA IV / EFLC`).
     pub game_name: String,
+    /// The folder of the game, for its pictures.
+    pub game_root: PathBuf,
     /// The profile whose environment is built.
     pub profile: String,
 }
@@ -40,12 +45,15 @@ where
     let title = format!("SA Mod Manager - {}", request.game_name);
     let options = launch_window_options(&title, egui::vec2(WINDOW_WIDTH, WINDOW_HEIGHT), Resizing::Fixed);
     let window_state = Arc::clone(&state);
-    if let Err(err) = crate::graphics::run_window(&title, &options, move |_| {
+    let opened = crate::graphics::run_window(&title, &options, move |creation| {
+        begin_look(&creation.egui_ctx);
         return Box::new(ProgressWindow {
-            profile: request.profile,
+            profile: name_of_profile(&request.game_root, &request.profile),
+            banner: Banner::of(request.game_name, Some(request.game_root)),
             state: window_state,
         });
-    })
+    });
+    if let Err(err) = opened
     {
         log_warn!("could not open the build progress window ({err}); building without it");
     }
@@ -62,14 +70,17 @@ struct SharedProgress
     is_done: bool,
 }
 
-const WINDOW_WIDTH: f32 = 520.0;
-const WINDOW_HEIGHT: f32 = 170.0;
+const WINDOW_WIDTH: f32 = 540.0;
+const WINDOW_HEIGHT: f32 = 310.0;
+const BANNER_HEIGHT: f32 = 150.0;
+const BAR_HEIGHT: f32 = 8.0;
+
 /// How often the window reads the worker's progress.
 const REFRESH: Duration = Duration::from_millis(250);
-const SECTION_SPACE: f32 = 8.0;
 
 struct ProgressWindow
 {
+    banner: Banner,
     profile: String,
     state: Arc<Mutex<SharedProgress>>,
 }
@@ -78,7 +89,6 @@ impl eframe::App for ProgressWindow
 {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame)
     {
-        ctx.set_visuals(manager_visuals());
         let (latest, is_done) = {
             let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
             (state.latest.clone(), state.is_done)
@@ -88,40 +98,60 @@ impl eframe::App for ProgressWindow
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading(format!("Preparing `{}`", self.profile));
-            ui.add_space(SECTION_SPACE);
-            ui.label(
-                "Building the profile's environment: a separate copy of the game. Where the drive \
-                 cannot clone files this copies the whole game, which can take several minutes. \
-                 The game starts when it is done.",
-            );
-            ui.add_space(SECTION_SPACE);
-            ui.add(progress_bar(latest.as_ref()));
-        });
+        whole_window(ctx, |ui| self.draw(ui, latest.as_ref()));
         ctx.request_repaint_after(REFRESH);
     }
 }
 
-/// The bar for the latest report: the share of files done, and the phase.
-fn progress_bar(latest: Option<&CowBuildProgress>) -> egui::ProgressBar
+impl ProgressWindow
 {
-    let Some(progress) = latest.filter(|progress| progress.files_total > 0) else {
-        return egui::ProgressBar::new(0.0).text("starting").animate(true);
-    };
-    #[expect(clippy::cast_precision_loss, reason = "a share of files for a progress bar; exactness is not needed")]
-    let share = progress.files_done.min(progress.files_total) as f32 / progress.files_total as f32;
-    return egui::ProgressBar::new(share).text(progress_text(progress));
+    fn draw(&mut self, ui: &mut egui::Ui, latest: Option<&CowBuildProgress>)
+    {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        self.banner.show(ui, BANNER_HEIGHT);
+        let whole = ui.max_rect();
+        let room = Rect::from_min_max(pos2(whole.left() + EDGE, ui.cursor().top() + 4.0), pos2(whole.right() - EDGE, whole.bottom()));
+        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(room), |ui| {
+            let colors = colors(ui);
+            ui.label(theme::strong(ui, format!("Preparing {}", self.profile), theme::TITLE_SIZE));
+            ui.add_space(6.0);
+            let about = "The game with this profile's mods is put together beside your own copy, which stays as it is. \
+                         On a drive that cannot share files this takes a few minutes. The game starts when it is done.";
+            ui.add(egui::Label::new(theme::muted(ui, about)).wrap());
+            ui.add_space(16.0);
+            let progress = latest.filter(|progress| progress.files_total > 0);
+            let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), BAR_HEIGHT), egui::Sense::hover());
+            let round = CornerRadius::same(4);
+            ui.painter().rect_filled(bar, round, colors.line);
+            let share = ui.ctx().animate_value_with_time(ui.id().with("share"), progress.map_or(0.0, share_done), REFRESH.as_secs_f32());
+            if share > 0.0
+            {
+                let done = Rect::from_min_size(bar.min, vec2((bar.width() * share).max(BAR_HEIGHT), BAR_HEIGHT));
+                ui.painter().rect_filled(done, round, colors.accent);
+            }
+            ui.add_space(8.0);
+            let told = progress.map_or_else(|| return "Looking at what is there already".to_string(), progress_text);
+            ui.label(theme::muted(ui, told).size(theme::SMALL_SIZE));
+        });
+    }
 }
 
-/// `copying the game: 1200 of 5737 files`.
+/// The share of the files that are done.
+fn share_done(progress: &CowBuildProgress) -> f32
+{
+    #[expect(clippy::cast_precision_loss, reason = "a share of files for a progress bar; exactness is not needed")]
+    let share = progress.files_done.min(progress.files_total) as f32 / progress.files_total.max(1) as f32;
+    return share;
+}
+
+/// `Copying the game: 1200 of 5737 files`.
 fn progress_text(progress: &CowBuildProgress) -> String
 {
     let phase = match progress.phase
     {
-        crate::model::CowBuildPhase::Base => "copying the game",
-        crate::model::CowBuildPhase::Overlay => "adding the profile's mods",
-        crate::model::CowBuildPhase::Finalizing => "finishing",
+        crate::model::CowBuildPhase::Base => "Copying the game",
+        crate::model::CowBuildPhase::Overlay => "Adding the profile's mods",
+        crate::model::CowBuildPhase::Finalizing => "Finishing",
     };
     return format!("{phase}: {} of {} files", progress.files_done, progress.files_total);
 }
@@ -139,7 +169,7 @@ mod tests
             files_done: 1200,
             files_total: 5737,
         };
-        assert_eq!(progress_text(&progress), "copying the game: 1200 of 5737 files");
+        assert_eq!(progress_text(&progress), "Copying the game: 1200 of 5737 files");
     }
 }
 

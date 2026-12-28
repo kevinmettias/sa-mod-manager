@@ -71,6 +71,7 @@ use self::layout_metrics::{
 };
 pub(crate) use self::completion_tab::open_route_menu;
 pub(crate) use self::toolbar::paint_program_mark;
+pub(crate) use self::icons::{Icon, Weight, labeled_button};
 use self::palette::{MOD_COLORS, meta_color};
 use self::compact_text::clip_text;
 

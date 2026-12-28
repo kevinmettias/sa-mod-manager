@@ -11,7 +11,7 @@ const YEAR: u64 = 365 * DAY;
 
 /// `3 days ago`, for a time in seconds since 1970. The exact time belongs in a
 /// hint beside it.
-pub(super) fn ago(unix: u64) -> String
+pub(crate) fn ago(unix: u64) -> String
 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| return time.as_secs());
     return between(unix, now);

@@ -32,7 +32,7 @@ pub use sa_mod_manager_steam::sessions::{PlaySession, WhatRan};
 pub use sa_mod_manager_steam::web_pages::{WebPage, build_page, web_page, web_pages};
 pub use crate::capabilities::progress::{AchievementStanding, AchievementTies, LeftForAchievement};
 pub use self::saved_progress::{SavedAchievement, SavedAchievements, achievements_in_saves};
-pub use self::steam_files::{SteamFiles, app_of_folder, folder_of_app};
+pub use self::steam_files::{SteamFiles, app_of_folder, folder_of_app, pictures_of_game};
 pub use self::web_links::{SteamLink, open_in_browser, play_through_steam};
 
 /// One game with everything Steam and the manager's own record say about it.
@@ -58,6 +58,16 @@ pub struct SteamGame
     pub problems: Vec<String>,
     /// How many changes this look added to the history.
     pub new_events: usize,
+}
+
+/// The last time that the game in a folder was played, as far as it was written down by
+/// now. Steam is not looked at again, and nothing is written.
+pub fn last_play(game_root: &Path) -> Option<PlaySession>
+{
+    let (app_id, library) = app_of_folder(game_root)?;
+    let files = SteamFiles::find(Some(library)).ok()?;
+    let history = KeptRecords::of_the_person()?.read_history(files.account.as_deref(), &app_id).ok()??;
+    return history.plays().max_by_key(|play| return play.ended_unix).cloned();
 }
 
 /// What Steam and the manager know of the game in one folder. Notes what changed

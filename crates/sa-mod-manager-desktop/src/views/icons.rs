@@ -38,7 +38,7 @@ const STAR: &[[f32; 2]] = &[
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Icon
+pub(crate) enum Icon
 {
     Overview,
     Content,
@@ -352,7 +352,7 @@ impl Icon
     }
 
     /// Draw the icon as a square of `side` around `center`.
-    pub(super) fn paint(self, painter: &egui::Painter, center: Pos2, side: f32, color: Color32)
+    pub(crate) fn paint(self, painter: &egui::Painter, center: Pos2, side: f32, color: Color32)
     {
         let scale = side / GRID;
         let corner = pos2(center.x - side / 2.0, center.y - side / 2.0);
@@ -459,7 +459,7 @@ pub(super) fn icon_toggle(ui: &mut egui::Ui, icon: Icon, name: &str, is_on: bool
 
 /// How much a button wants to be seen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Weight
+pub(crate) enum Weight
 {
     /// The one thing to do here.
     Main,
@@ -467,7 +467,7 @@ pub(super) enum Weight
 }
 
 /// A button with an icon before its words.
-pub(super) fn labeled_button(ui: &mut egui::Ui, icon: Icon, text: &str, weight: Weight) -> egui::Response
+pub(crate) fn labeled_button(ui: &mut egui::Ui, icon: Icon, text: &str, weight: Weight) -> egui::Response
 {
     let colors = colors(ui);
     let is_main = weight == Weight::Main;

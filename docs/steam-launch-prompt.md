@@ -14,7 +14,15 @@ game still launches from the Steam library, but a small shim asks first:
    that window starts the game, and the window stays open beside it.
 4. **Play without mods** — starts Steam's exact original command for the game.
 
-Enter plays the active profile; Esc closes the prompt without launching.
+Enter plays the active profile, the arrow keys lead to the other choices, and Esc
+closes the prompt without launching. Below the picture stands the profile, with how
+many of its mods are on and when the game was played last. A click on it lists the
+other profiles; the one that is picked becomes the active one when the game is
+played with it, and not before.
+
+The picture and the name of the game are the ones that Steam's library shows. They are
+read from Steam's folder on this PC each time (`--game <folder>` says which game it
+is) and are not copied. A game without them is shown with its name.
 
 The shim is a separate `sa-mod-manager-shim.exe` with a Windows GUI subsystem, so
 no console flashes. The prompt and any error report are drawn by the manager

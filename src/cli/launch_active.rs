@@ -177,6 +177,7 @@ fn prepare_environment_with_window(game_root: &Path, profile: &str) -> Result<Op
     let request = BuildProgressRequest {
         game_name: crate::game::discover_install_at(game_root)
             .map_or_else(|| game_root.display().to_string(), |install| install.display_name),
+        game_root: game_root.to_path_buf(),
         profile: profile.to_string(),
     };
     let owned_root = game_root.to_path_buf();

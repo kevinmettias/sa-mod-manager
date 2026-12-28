@@ -61,6 +61,7 @@ mod save_watch;
 mod lookout;
 mod beat;
 mod opening;
+mod game_art;
 mod steam_handoff;
 mod open_game;
 mod game_watch;
@@ -129,9 +130,11 @@ pub(super) use self::background_task::{BackgroundTask, TaskResult};
 pub(super) use self::game_runs::{ActiveRun, PendingRunRecord, PendingRunStatus};
 pub(super) use self::readme_proposal::{ReadmeProposal, ReadmeProposalState};
 pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry, PlayedRun, export_telemetry_summary};
-use self::telemetry::load_telemetry_summary;
+pub(crate) use self::telemetry::load_telemetry_summary;
 use self::opening::{GameRead, OpeningWindow};
 pub(crate) use self::program_icon::with_program_icon;
+pub(crate) use self::game_art::{ArtShelf, GameArt, paint_fade};
+pub(crate) use self::panel_load::PanelLoad;
 
 /// A window size is a width and a height.
 const WINDOW_DIMENSIONS: usize = 2;

@@ -1,7 +1,9 @@
 //! The windows the Steam launch prompt opens through the manager: the launch choice and the error report, drawn in the manager's own style with text that can be selected and copied.
 
+mod banner;
 mod choice_window;
 mod error_window;
+mod profiles_at_hand;
 mod progress_window;
 mod window_style;
 

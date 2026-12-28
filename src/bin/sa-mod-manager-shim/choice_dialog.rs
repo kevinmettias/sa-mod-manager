@@ -39,7 +39,9 @@ pub(super) fn choose_in_manager(
     let mut command = Command::new(&configuration.manager);
     command
         .args(["launch-dialog", "choose", "--name"])
-        .arg(&configuration.display_name);
+        .arg(&configuration.display_name)
+        .arg("--game")
+        .arg(&configuration.game_root);
     if let Some(profile) = content.profile
     {
         command.arg("--profile").arg(profile);
@@ -68,10 +70,11 @@ pub(super) fn choose_in_manager(
 }
 
 /// The choice the launch window printed: nothing when it was closed without
-/// one.
+/// one. It is the last line: a profile that was made active in the window is
+/// told before it.
 pub(super) fn window_choice(output: &str) -> Result<Option<Choice>, String>
 {
-    let word = output.trim();
+    let word = output.lines().map(str::trim).rfind(|line| return !line.is_empty()).unwrap_or_default();
     if word.is_empty()
     {
         return Ok(None);

@@ -133,6 +133,7 @@ fn the_launch_windows_answer_is_read_back()
 {
     assert_eq!(window_choice("manager\r\n"), Ok(Some(Choice::Manager)));
     assert_eq!(window_choice("no-mods"), Ok(Some(Choice::NoMods)));
+    assert_eq!(window_choice("active profile: night\r\nlast-profile\r\n"), Ok(Some(Choice::LastProfile)), "after another profile was picked");
     assert_eq!(window_choice("  \r\n"), Ok(None), "closed without a choice");
     assert!(window_choice("bogus").is_err());
 }

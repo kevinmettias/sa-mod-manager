@@ -35,6 +35,8 @@ pub(super) fn is_error_shown_in_manager(configuration: &Configuration, title: &s
     command
         .args(["launch-dialog", "error", "--name"])
         .arg(&configuration.display_name)
+        .arg("--game")
+        .arg(&configuration.game_root)
         .arg("--title")
         .arg(title)
         .stdin(Stdio::piped())
