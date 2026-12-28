@@ -7,7 +7,7 @@ use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
 use crate::world_map::tally::Tally;
-use crate::world_map::{ChosenBy, ClosedArea, Danger, MarkerPosition, NumberedPlaces, Opening, PlaceNumbers};
+use crate::world_map::{ChosenBy, ClosedArea, Danger, MarkerPosition, NumberedPlaces, Opening, PlaceNumbers, nearest_player};
 use std::sync::Arc;
 
 /// A save that counts delivered cars and names the homes that are owned.
@@ -340,6 +340,26 @@ fn what_can_be_begun_at_several_places_stands_at_the_one_nearest_to_the_player()
     assert_eq!((first.area.as_deref(), first.end), (Some("Harbour"), Some([1.0, 2.0])), "one that was picked stands for it");
     assert!(!first.begin_at([1.0, 1.0]), "a place it does not have changes nothing");
     assert_eq!(first.world, Some([0.0, 0.0]));
+}
+
+#[test]
+fn the_nearest_player_is_one_who_can_do_it()
+{
+    let player = |name: &str, x: f64, is_played: bool| {
+        return PlayerPlace { name: Some(name.to_string()), world: [x, 0.0], area: None, is_start: false, is_home: false, is_played, is_live: false };
+    };
+    let players = [player("Ann", 0.0, true), player("Ben", 100.0, false)];
+    let nearest = |who_can: &[&str], x: f64| {
+        let who_can: Vec<String> = who_can.iter().map(|name| return (*name).to_string()).collect();
+        let (player, distance) = nearest_player(&players, &who_can, [x, 0.0]).expect("somebody is there");
+        return (player.name.as_deref().unwrap_or_default().to_string(), distance, player.name_of_other().is_some());
+    };
+    assert_eq!(nearest(&[], 90.0), ("Ben".to_string(), 10.0, true), "everybody can do it");
+    assert_eq!(nearest(&["Ann"], 90.0), ("Ann".to_string(), 90.0, false), "Ben is nearer and cannot do it");
+    assert_eq!(nearest(&["Cat"], 90.0), ("Ben".to_string(), 10.0, true), "nobody knows where Cat is");
+    let live = [PlayerPlace { name: None, is_live: true, ..player("", 40.0, true) }];
+    assert_eq!(nearest_player(&live, &["Ann".to_string()], [90.0, 0.0]).map(|(_, distance)| return distance), Some(50.0), "in the running game it is whoever is played");
+    assert_eq!(nearest_player(&[], &[], [0.0, 0.0]), None);
 }
 
 #[test]

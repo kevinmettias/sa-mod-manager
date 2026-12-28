@@ -96,7 +96,8 @@ impl ExportedItem
         }
         if let Some(distance) = self.distance()
         {
-            remarks.push(format!("{distance:.0} away"));
+            let whom = self.place.as_ref().and_then(|place| return place.near.as_ref()).map(|name| return format!(" from {name}"));
+            remarks.push(format!("{distance:.0} away{}", whom.unwrap_or_default()));
         }
         if let Some(when) = self.standing.as_ref().and_then(ItemStanding::hint)
         {

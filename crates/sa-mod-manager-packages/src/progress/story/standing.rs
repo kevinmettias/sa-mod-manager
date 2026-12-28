@@ -415,8 +415,7 @@ impl StoryStanding
     /// The characters who can do an item, when not all of them can; else none.
     pub fn who_can(&self, category: &str, item: &str) -> Vec<&str>
     {
-        let places = self.characters.who_can.get(&item_key(category, item)).map_or(&[][..], Vec::as_slice);
-        return places.iter().filter_map(|place| return self.characters.names.get(*place)).map(String::as_str).collect();
+        return self.characters.who_can(category, item);
     }
 
     /// Everyone the player can be, in the order in which the package names them.

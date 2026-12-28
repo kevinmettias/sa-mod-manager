@@ -173,14 +173,14 @@ impl MapMarker
         return true;
     }
 
-    /// Let the place that is nearest to any of the `players` stand for it.
+    /// Let the place that is nearest to any of the `players` who can do it stand for it.
     pub fn begin_near(&mut self, players: &[PlayerPlace])
     {
         if self.others.is_empty()
         {
             return;
         }
-        let way_to = |place: [f64; 2]| return players.iter().map(|player| return distance(player.world, place)).min_by(f64::total_cmp);
+        let way_to = |place: [f64; 2]| return nearest_player(players, &self.characters, place).map(|(_, way)| return way);
         let ways = self.starts().filter_map(|place| return Some((place, way_to(place)?)));
         if let Some((nearest, _)) = ways.min_by(|left, right| return left.1.total_cmp(&right.1))
         {
@@ -240,6 +240,26 @@ pub struct PlayerPlace
     /// The game runs, and this is where the player is in it. The save says something else.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_live: bool,
+}
+
+/// Who of the players is the nearest to a place, and how far away. Somebody who cannot do
+/// what is there does not count, unless nobody who can has a known place.
+pub fn nearest_player<'p>(players: &'p [PlayerPlace], who_can: &[String], place: [f64; 2]) -> Option<(&'p PlayerPlace, f64)>
+{
+    let can = |player: &&PlayerPlace| return who_can.is_empty() || player.name.as_ref().is_none_or(|name| return who_can.contains(name));
+    let nearest = |players: &mut dyn Iterator<Item = &'p PlayerPlace>| {
+        return players.map(|player| return (player, distance(player.world, place))).min_by(|one, other| return one.1.total_cmp(&other.1));
+    };
+    return nearest(&mut players.iter().filter(can)).or_else(|| return nearest(&mut players.iter()));
+}
+
+impl PlayerPlace
+{
+    /// The name, of one whom the game was not saved with.
+    pub fn name_of_other(&self) -> Option<&str>
+    {
+        return self.name.as_deref().filter(|_| return !self.is_played);
+    }
 }
 
 /// The whole map model for one save and package.

@@ -72,7 +72,7 @@ pub use self::live::{LivePlayer, LiveProgram, ProgramMemory};
 pub use self::explored::{Explored, ExploredPart, ExploredParts, ExploredSquares};
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,
-    load_world_map_model, player_places,
+    load_world_map_model, nearest_player, player_places,
 };
 pub(crate) use self::territories::parse_color;
 pub use self::territories::{Gang, Territories, Territory};

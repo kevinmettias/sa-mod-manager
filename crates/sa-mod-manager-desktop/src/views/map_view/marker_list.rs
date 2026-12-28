@@ -71,7 +71,15 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             let is_faded = panel.pins.hiding(marker).is_some();
             // The order is read off the distances, so they are shown with it.
             let distance = if panel.nearest_first { way_to(map, marker) } else { None };
-            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, is_lit: panel.under_pointer.iter().any(|key| return key.is(marker)), is_news: false, end: distance.as_deref().map(|words| return (words, colors(ui).muted)) });
+            let look = RowLook {
+                is_selected,
+                is_faded,
+                is_lit: panel.under_pointer.iter().any(|key| return key.is(marker)),
+                is_news: false,
+                end: distance.as_deref().map(|words| return (words, colors(ui).muted)),
+                near: map.other_near(marker).filter(|_| return distance.is_some()),
+            };
+            let row = marker_row(ui, map, marker, look);
             if row.hovered()
             {
                 pointed = Some(MarkerKey::of(marker));
@@ -123,11 +131,13 @@ pub(super) struct RowLook<'a>
     /// What the list is about, in few words at the end of the row: how far away it is, or
     /// how much more of it there is.
     pub(super) end: Option<(&'a str, Color32)>,
+    /// Who of the characters the distance counts from, when it is not the one that is played.
+    pub(super) near: Option<&'a str>,
 }
 
 pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook<'_>) -> egui::Response
 {
-    let RowLook { is_selected, is_faded, is_lit, is_news, end } = look;
+    let RowLook { is_selected, is_faded, is_lit, is_news, end, near } = look;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
@@ -181,7 +191,8 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     let ink = if is_faded { colors.faint } else if standing == Standing::Done && !is_news { colors.muted } else { colors.text };
     let name = shortened_line(ui, &marker.item_name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
-    let words = [marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
+    let near = near.map(|name| return format!("Near {name}"));
+    let words = [near.as_deref(), marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
     let place: Vec<&str> = words.into_iter().flatten().collect();
     let below = row.center().y + 2.0;
     let mut start = left;
@@ -206,7 +217,8 @@ fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
     super::hover_card::marker_hint(ui, map, marker, None);
     if let Some(distance) = way_to(map, marker)
     {
-        ui.label(theme::muted(ui, format!("{distance} away from {}", map.from_where())));
+        let whom = map.other_near(marker).unwrap_or(map.from_where());
+        ui.label(theme::muted(ui, format!("{distance} away from {whom}")));
     }
 }
 

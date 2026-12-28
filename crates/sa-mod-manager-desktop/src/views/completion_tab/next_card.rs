@@ -178,6 +178,8 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     let distance = item.place.as_ref().and_then(|place| return place.distance);
 
     // What presses comes first; what does not fit beside it is left out.
+    // Somebody else than the one who is played is to be changed to first.
+    let near = item.place.as_ref().and_then(|place| return place.near.as_deref());
     let hint = item.standing.as_ref().and_then(|standing| {
         let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
         return Some(Piece::new(standing.hint()?, &small, color));
@@ -185,6 +187,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     let mut below: Vec<Piece> = hint.into_iter().collect();
     let shortage = item.standing.as_ref().and_then(shortage_beside_an_ending);
     below.extend(shortage.map(|words| return Piece::new(words, &small, colors.muted)));
+    below.extend(near.map(|name| return Piece::new(format!("Near {name}"), &small, colors.muted)));
     below.push(Piece::new(&item.category, &small, colors.muted));
     let worth = item.worth.and_then(|worth| return worth.of_one_in_brief());
     below.extend(worth.map(|worth| return Piece::new(worth, &small, colors.done)));

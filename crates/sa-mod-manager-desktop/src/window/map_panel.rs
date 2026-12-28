@@ -19,7 +19,8 @@ use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_cali
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
 use crate::capabilities::world_map::{
-    Danger, Grounded, MapMarker, PlayerPlace, PlaceNumbers, WorldMapModel, calibration, load_world_map_model, player_places,
+    Danger, Grounded, MapMarker, PlayerPlace, PlaceNumbers, WorldMapModel, calibration, load_world_map_model, nearest_player,
+    player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
@@ -396,16 +397,22 @@ impl ShownMap
         return self.transform.is_some();
     }
 
-    /// How far a marker is from the nearest place where the player saved.
+    /// How far a marker is from the nearest of the players who can do it.
     pub(crate) fn distance(&self, marker: &MapMarker) -> Option<f64>
     {
-        let [x, y] = marker.world?;
-        return self
-            .model
-            .players
-            .iter()
-            .map(|player| return (x - player.world[0]).hypot(y - player.world[1]))
-            .min_by(f64::total_cmp);
+        return self.nearest_player(marker).map(|(_, distance)| return distance);
+    }
+
+    /// The one who is nearest to a marker of those who can do it, and how far away.
+    pub(crate) fn nearest_player(&self, marker: &MapMarker) -> Option<(&PlayerPlace, f64)>
+    {
+        return nearest_player(&self.model.players, &marker.characters, marker.world?);
+    }
+
+    /// Who is nearest to a marker, when that is not the one the game was saved with.
+    pub(crate) fn other_near(&self, marker: &MapMarker) -> Option<&str>
+    {
+        return self.nearest_player(marker)?.0.name_of_other();
     }
 
     /// The marker of an item; none where this map does not have it.

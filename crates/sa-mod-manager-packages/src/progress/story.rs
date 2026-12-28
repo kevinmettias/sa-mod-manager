@@ -52,6 +52,16 @@ struct Characters
     who_can: BTreeMap<String, Vec<usize>>,
 }
 
+impl Characters
+{
+    /// Those who can do an item, when not all of them can; else none.
+    fn who_can(&self, category: &str, item: &str) -> Vec<&str>
+    {
+        let places = self.who_can.get(&item_key(category, item)).map_or(&[][..], Vec::as_slice);
+        return places.iter().filter_map(|place| return self.names.get(*place)).map(String::as_str).collect();
+    }
+}
+
 /// Who gives the player which items.
 #[derive(Clone, Debug, Default)]
 struct People
@@ -115,6 +125,12 @@ pub(super) type EventStates = BTreeMap<String, Option<bool>>;
 
 impl Story
 {
+    /// The characters who can do an item, when not all of them can; else none.
+    pub(super) fn who_can(&self, category: &str, item: &str) -> Vec<&str>
+    {
+        return self.characters.who_can(category, item);
+    }
+
     pub(super) fn event_states(&self, fields: &SaveFields<'_>) -> EventStates
     {
         return self.events.iter().map(|event| return (event.key.clone(), event.state.evaluate(fields))).collect();

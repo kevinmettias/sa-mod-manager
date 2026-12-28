@@ -186,7 +186,7 @@ mod tests
             id: id.to_string(),
             name: id.to_string(),
             state,
-            place: region.map(|region| return KnownPlace { area: None, region: Some(region.to_string()), distance: Some(1.0) }),
+            place: region.map(|region| return KnownPlace { area: None, region: Some(region.to_string()), distance: Some(1.0), near: None }),
             is_needed: None,
             worth: None,
             hint: String::new(),

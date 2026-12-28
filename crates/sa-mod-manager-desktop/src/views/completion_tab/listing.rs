@@ -1064,7 +1064,7 @@ mod tests
 
     fn known(area: Option<&str>, distance: f64) -> KnownPlace
     {
-        return KnownPlace { area: area.map(str::to_string), region: None, distance: Some(distance) };
+        return KnownPlace { area: area.map(str::to_string), region: None, distance: Some(distance), near: None };
     }
 
     #[test]

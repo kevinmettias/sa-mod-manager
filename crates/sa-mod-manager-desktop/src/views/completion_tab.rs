@@ -1390,7 +1390,7 @@ mod tests
                 note: None,
             };
         };
-        let pier = || return Some(KnownPlace { area: None, region: None, distance: None });
+        let pier = || return Some(KnownPlace { area: None, region: None, distance: None, near: None });
         let groups = [group("one", vec![item("placed", pier()), item("unknown", None)]), group("two", vec![item("other", pier())])];
         let marked: Vec<String> = places_listed(&groups).into_iter().map(|key| return key.item).collect();
         assert_eq!(marked, ["placed", "other"]);

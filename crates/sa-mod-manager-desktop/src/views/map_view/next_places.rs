@@ -259,6 +259,7 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
             is_lit: panel.under_pointer.iter().any(|key| return key.is(marker)),
             is_news: false,
             end: distance.as_deref().map(|words| return (words, colors(ui).muted)),
+            near: map.other_near(marker),
         };
         let row = marker_row(ui, map, marker, look);
         if row.hovered()

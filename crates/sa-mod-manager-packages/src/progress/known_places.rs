@@ -1,7 +1,7 @@
 //! Where the checklist's items are in the game's world, by the game's own files.
 
 use crate::save_layout::AnnotatedLayout;
-use crate::world_map::{ChecklistPlaces, PlaceNumbers, PlayerPlace};
+use crate::world_map::{ChecklistPlaces, PlaceNumbers, PlayerPlace, nearest_player};
 use super::schema::ProgressLayout;
 
 /// Where an item is in the game's world.
@@ -12,8 +12,10 @@ pub struct KnownPlace
     pub area: Option<String>,
     /// The city or county that the district is a part of.
     pub region: Option<String>,
-    /// How far it is from where the player is.
+    /// How far it is from where the player is, or the nearest of those who can do it.
     pub distance: Option<f64>,
+    /// Who that is, when it is not the one the game was saved with.
+    pub near: Option<String>,
 }
 
 /// The items of a checklist where the game's files put them.
@@ -47,23 +49,15 @@ impl PlacedItems
                     let mut marker = (*by_item.get(&(category.id.as_str(), item.id.as_str()))?).clone();
                     // The places may have been read with an earlier save.
                     marker.go_to_its_place(PlaceNumbers { steps: &steps, annotated });
+                    let who_can = progress.story.as_ref().map(|story| return story.who_can(&category.id, &item.id)).unwrap_or_default();
+                    marker.characters = who_can.into_iter().map(str::to_string).collect();
                     marker.begin_near(&players);
-                    let distance = distance_to_nearest(&players, marker.world?);
-                    return Some(KnownPlace { area: marker.area, region: marker.region, distance });
+                    let (nearest, distance) = nearest_player(&players, &marker.characters, marker.world?).unzip();
+                    let near = nearest.and_then(PlayerPlace::name_of_other).map(str::to_string);
+                    return Some(KnownPlace { area: marker.area, region: marker.region, distance, near });
                 })
                 .collect();
         };
         return Self { places: progress.categories.iter().map(of_category).collect(), players };
     }
-}
-
-fn distance_to_nearest(players: &[PlayerPlace], [x, y]: [f64; 2]) -> Option<f64>
-{
-    return players
-        .iter()
-        .map(|player| {
-            let [across, along] = player.world;
-            return (x - across).hypot(y - along);
-        })
-        .min_by(f64::total_cmp);
 }
