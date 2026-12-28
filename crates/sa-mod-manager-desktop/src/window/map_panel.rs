@@ -593,6 +593,8 @@ pub(crate) struct MapPanelState
     home: Option<MapCamera>,
     pub(crate) glide: Glide,
     pub(crate) listing: MapListing,
+    /// What was listed before the search, which lists the markers that it finds.
+    listing_before_search: Option<MapListing>,
     /// Markers that crowd each other are drawn one by one all the same.
     pub(crate) ungrouped: bool,
     /// The names of the districts are not written on the map.
@@ -1018,6 +1020,20 @@ impl MapPanelState
             || self.character.is_some()
             || self.region.is_some()
             || !self.hidden_categories.is_empty();
+    }
+
+    /// A search lists the markers that it finds. Without one the list from before is back,
+    /// unless another was chosen meanwhile.
+    pub(crate) fn list_what_is_found(&mut self)
+    {
+        let is_searching = !self.search.trim().is_empty();
+        match self.listing_before_search.take()
+        {
+            None if is_searching => self.listing_before_search = Some(std::mem::replace(&mut self.listing, MapListing::Markers)),
+            Some(before) if is_searching => self.listing_before_search = Some(before),
+            Some(before) if self.listing == MapListing::Markers => self.listing = before,
+            _ => {}
+        }
     }
 
     /// What the filters are looking for, as a word after a figure: `12 now`.

@@ -256,6 +256,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   out of both; the warning sign above the stops takes what lies there into the route, and out of it again.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
   categories then says how many there are of each, and folds away the categories without any.
+  When a search or a filter leaves a dozen places or fewer, each has a ring and its name, however far away the
+  map is, and a search that finds nothing in sight takes the map to what it found.
   Markers that crowd each other are one bubble with the number of what is left there, and a click on it goes
   closer. Where all of it has to wait the bubble is wider spread, smaller and lets the map through until you
   point at it, so what can be done now is seen first. Its ring is green as far as it is done, then has the colors of

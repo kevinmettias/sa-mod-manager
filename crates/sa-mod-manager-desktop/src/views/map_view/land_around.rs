@@ -403,7 +403,7 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
             names.push((&marker.item_name, corner, anchor));
         }
     }
-    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&taken, &[]));
+    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&taken, &[], &[]));
     taken.extend(players.covered());
     let obstacles = Obstacles { plates: taken, faint: way, ..Obstacles::default() };
     if let Some(route) = route

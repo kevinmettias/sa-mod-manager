@@ -24,6 +24,7 @@ mod closed_areas;
 mod closed_line;
 mod district_shares;
 mod floating_windows;
+mod found_places;
 mod further_places;
 mod ground_overlays;
 mod hidden_list;

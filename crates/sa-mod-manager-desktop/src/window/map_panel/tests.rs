@@ -747,6 +747,33 @@ fn places_for_a_category_that_the_game_does_not_have_are_told()
 }
 
 #[test]
+fn a_search_lists_markers_and_gives_the_list_from_before_back()
+{
+    let mut panel = MapPanelState::default();
+    let before = panel.listing;
+    assert_ne!(before, MapListing::Markers);
+    panel.search = "bar".to_string();
+    panel.list_what_is_found();
+    assert_eq!(panel.listing, MapListing::Markers);
+    // The categories of what was found can be looked at too, for as long as somebody searches.
+    panel.listing = MapListing::Categories;
+    panel.search.push('n');
+    panel.list_what_is_found();
+    assert_eq!(panel.listing, MapListing::Categories);
+    panel.listing = MapListing::Markers;
+    panel.search.clear();
+    panel.list_what_is_found();
+    assert_eq!(panel.listing, before);
+    // Who looked at the markers before still does.
+    panel.listing = MapListing::Markers;
+    panel.search = "barn".to_string();
+    panel.list_what_is_found();
+    panel.search.clear();
+    panel.list_what_is_found();
+    assert_eq!(panel.listing, MapListing::Markers);
+}
+
+#[test]
 fn another_page_can_ask_for_one_category_alone_before_the_map_is_there()
 {
     let mut panel = MapPanelState { region: Some("Los Santos".to_string()), only_now: true, ..MapPanelState::default() };

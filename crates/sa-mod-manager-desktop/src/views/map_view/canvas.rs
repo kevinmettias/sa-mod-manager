@@ -10,6 +10,7 @@ use super::changed_places::ChangedPlaces;
 use super::district_shares::{DistrictShares, SharesLegend, shaded_ground};
 use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_closed_areas, draw_closed_labels};
 use super::floating_windows::WindowsOverMap;
+use super::found_places::follow_search;
 use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend};
 use super::card_beside::MapOnScreen;
@@ -90,6 +91,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         panel.live.see_no_less_than(units);
     }
+    follow_search(ui.ctx(), panel, map, (canvas, placed));
     draw_open_sea(&painter, &picture, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, &picture, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
@@ -142,7 +144,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     obstacles.marks.extend(changed.covered());
     let above: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small.iter().map(SmallMap::plate)).collect();
-    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&obstacles.marks, &above));
+    let figures: Vec<Rect> = if shares.is_instead_of_marks() { Vec::new() } else { marks.figures().collect() };
+    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&obstacles.marks, &figures, &above));
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));

@@ -98,9 +98,10 @@ pub(super) fn map_sidebar(
     {
         panel.listing = MapListing::Categories;
     }
+    panel.list_what_is_found();
     let categories = ListedCategories::of(panel, map);
-    // What is searched for, and what is placed by hand, is in the markers.
-    let is_picking = panel.calibrating || !panel.search.trim().is_empty();
+    // What is placed by hand is picked from the markers.
+    let is_picking = panel.calibrating;
     listing_choice(ui, panel, map, &categories, is_picking);
     let clicked = match panel.listing
     {

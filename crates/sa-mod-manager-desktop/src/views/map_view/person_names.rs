@@ -1,19 +1,25 @@
-//! Who gives what is left to do, named at the marks of a map that is close enough.
+//! Who gives what is left to do, named at the marks of a map that is close enough, and
+//! the names of the few places that were asked for.
 //! Laid out before anything is written on the map, so that the name of a district
 //! goes out of the way of these and is not half covered.
 
 use eframe::egui::{self, Pos2, Rect, Vec2, pos2, vec2};
 use std::sync::Arc;
 use super::category_spotlight::Spotlight;
+use super::found_places::name_of;
 use super::lettering::{PLATE, PLATE_TEXT};
 use super::name_room::{Obstacles, covered_share};
 use super::markers::{Marks, Spot, at_opacity};
+use super::super::compact_text::{fits_in, with_its_end};
 use super::super::super::theme;
 use super::super::super::window::ShownMap;
 use crate::capabilities::world_map::MarkerState;
 
 /// So near to a marker with the same name, a marker needs none of its own.
 const SAME_PERSON_ROOM: f32 = 60.0;
+
+/// A longer name is shortened, but for what it has in brackets.
+const LONGEST: f32 = 190.0;
 
 /// The part of a name that may lie over other markers.
 const MOST_UNDER_MARKS: f32 = 0.12;
@@ -49,12 +55,13 @@ impl<'m> PersonNames<'m>
         let mut named: Vec<(&str, Pos2)> = Vec::new();
         for spot in marks.spots.iter().filter(|spot| return !spot.is_faded)
         {
-            let Some(marker) = map.model.markers.get(spot.front).filter(|marker| return marker.state != MarkerState::Done) else
+            let Some(marker) = map.model.markers.get(spot.front).filter(|marker| return marks.are_few || marker.state != MarkerState::Done) else
             {
                 continue;
             };
             let point = marks.point_of(spot.at);
-            let Some(person) = marker.person.as_ref().filter(|_| return canvas.contains(point)) else
+            let name = if marks.are_few { Some(name_of(map, spot, marker)) } else { marker.person.as_deref() };
+            let Some(person) = name.filter(|_| return canvas.contains(point)) else
             {
                 continue;
             };
@@ -63,7 +70,8 @@ impl<'m> PersonNames<'m>
             {
                 continue;
             }
-            let letters = painter.layout_no_wrap(person.clone(), font.clone(), PLATE_TEXT);
+            let written = painter.fonts(|fonts| return with_its_end(person, fits_in(fonts, &font, LONGEST)));
+            let letters = painter.layout_no_wrap(written, font.clone(), PLATE_TEXT);
             let size = vec2(letters.size().x + 10.0, letters.size().y + 3.0);
             let is_free = |plate: &Rect| {
                 let is_seen = canvas.contains_rect(*plate) && !taken.iter().any(|other| return other.intersects(*plate));
@@ -71,7 +79,7 @@ impl<'m> PersonNames<'m>
             };
             // The selected marker is larger, and its name goes outside of its ring.
             let its_own = marks.chosen().filter(|(at, _)| return at.distance(point) < 1.0);
-            let radius = its_own.map_or(marks.radius(), |(_, reach)| return reach);
+            let radius = its_own.map_or(marks.reach(), |(_, reach)| return reach);
             let Some(plate) = name_places(point, radius, size).into_iter().find(is_free) else
             {
                 continue;

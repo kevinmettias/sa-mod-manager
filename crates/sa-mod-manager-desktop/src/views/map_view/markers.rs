@@ -6,6 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use super::bubble::draw_bubble;
 use super::category_spotlight::Spotlight;
+use super::found_places::{self, are_few, draw_rings};
 use super::making_room::Asides;
 use super::mark_motion::{Travel, beat};
 use super::person_names::PersonNames;
@@ -243,6 +244,8 @@ pub(super) struct Marks
     closeness: f32,
     /// The map is close enough for a name under each marker.
     pub(super) is_named: bool,
+    /// They are the few that were asked for: each has a ring and its own name.
+    pub(super) are_few: bool,
     /// Where the selected marker is, which is drawn larger and above all others.
     chosen: Option<Pos2>,
     /// How far the single marks go aside for each other.
@@ -266,7 +269,8 @@ impl Marks
     pub(super) fn lay_out(panel: &MapPanelState, map: &ShownMap, placed: Rect, zoom: f32) -> Self
     {
         let spots = spots(panel, map);
-        let is_grouped = !panel.ungrouped && !panel.calibrating && panel.route.is_none() && zoom < UNGROUPED_ZOOM;
+        let are_few = are_few(panel, spots.iter().filter(|spot| return !spot.is_faded).count());
+        let is_grouped = !are_few && !panel.ungrouped && !panel.calibrating && panel.route.is_none() && zoom < UNGROUPED_ZOOM;
         let least = if panel.ungrouped { CROWDED_MARKER } else { roomy_marker(vec2(placed.width() / zoom, placed.height() / zoom), spots.len()) };
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
         let chosen = panel.selected_marker(map).and_then(|marker| return map.place(marker));
@@ -285,10 +289,11 @@ impl Marks
         {
             (spots, Vec::new())
         };
-        let closeness = ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0);
+        // What was asked for does not step back, however far away the map is.
+        let closeness = if are_few { 1.0 } else { ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0) };
         // The way of a route leads to the places themselves, and so does a mark that is moved.
         let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), chosen.map(|at| return (at, chosen_reach))) };
-        return Self { spots, bubbles, placed, radius, closeness, is_named: zoom >= NAMED_ZOOM, chosen, asides, travel: Travel::default() };
+        return Self { spots, bubbles, placed, radius, closeness, is_named: are_few || zoom >= NAMED_ZOOM, are_few, chosen, asides, travel: Travel::default() };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -312,10 +317,18 @@ impl Marks
         let singles = self.spots.iter().filter(|spot| return !spot.is_faded && !spot.is_done).flat_map(|spot| {
             let point = self.point_of(spot.at);
             let count = (spot.missing > 1).then(|| return around(count_place(point, self.radius), COUNT_SIDE / 2.0));
-            return std::iter::once(around(point, self.radius * MARKER_EXTENT)).chain(count);
+            return std::iter::once(around(point, self.reach().max(self.radius * MARKER_EXTENT))).chain(count);
         });
         let bubbles = self.bubbles.iter().map(|bubble| return around(self.on_screen(bubble.middle), bubble_radius(bubble) + BUBBLE_SHADE));
         return singles.chain(bubbles).filter(|mark| return mark.intersects(canvas)).collect();
+    }
+
+    /// Where the figures of the bubbles stand. One that is half covered says a wrong count.
+    pub(super) fn figures(&self) -> impl Iterator<Item = Rect>
+    {
+        return self.bubbles.iter().map(|bubble| {
+            return Rect::from_center_size(self.on_screen(bubble.middle), Vec2::splat(bubble_radius(bubble) * FIGURE_SHARE * 2.0));
+        });
     }
 
     /// The parts of the screen that the places take of which nothing is left. A name may
@@ -348,6 +361,12 @@ impl Marks
     pub(super) fn radius(&self) -> f32
     {
         return self.radius;
+    }
+
+    /// How far a mark reaches with the ring that it may have.
+    pub(super) fn reach(&self) -> f32
+    {
+        return if self.are_few { self.radius + found_places::RING } else { self.radius };
     }
 
     pub(super) fn on_screen(&self, at: Pos2) -> Pos2
@@ -480,6 +499,11 @@ impl Marks
                 let near = near(("bubble", first), hovered == Some(Hit::Bubble(index)));
                 draw_bubble(&at_opacity(painter, grown * spotlight.opacity(0.0)), map, bubble, point, [near, grown]);
             }
+        }
+        // Under the marks, whose figures stand on their rims.
+        if self.are_few
+        {
+            draw_rings(painter, self, map, &spotlight);
         }
         self.draw_places(painter, panel, map, (&spotlight, hovered), false);
         people.draw(painter, self, &spotlight);
@@ -838,6 +862,9 @@ fn without_overlap(mut bubbles: Vec<Bubble>, apart: impl Fn(Pos2, Pos2) -> f32) 
     }
     return kept;
 }
+
+/// The part of a bubble that its figure takes.
+const FIGURE_SHARE: f32 = 0.6;
 
 pub(super) fn bubble_radius(bubble: &Bubble) -> f32
 {

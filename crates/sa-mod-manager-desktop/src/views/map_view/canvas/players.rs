@@ -45,8 +45,9 @@ pub(in super::super) struct PlayerMarks<'m>
 impl<'m> PlayerMarks<'m>
 {
     /// `covered` is what the other marks take: a name stands where it hides the
-    /// least of them. What lies `above` the map would hide the name itself.
-    pub(in super::super) fn lay_out(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), placed: Rect, (covered, above): (&[Rect], &[Rect])) -> Self
+    /// least of them, and rather goes aside than over one of the `figures`. What lies
+    /// `above` the map would hide the name itself.
+    pub(in super::super) fn lay_out(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), placed: Rect, (covered, figures, above): (&[Rect], &[Rect], &[Rect])) -> Self
     {
         let on_screen = |world: [f64; 2]| return Some(placed.lerp_inside(map.place_of(world)?.to_vec2()));
         let dots: Vec<(&PlayerPlace, Pos2)> = map
@@ -56,7 +57,7 @@ impl<'m> PlayerMarks<'m>
             .rev()
             .filter_map(|player| return Some((player, on_screen(live.map_or(player.world, |live| return live.world))?)))
             .collect();
-        let mut names: Vec<Rect> = Vec::new();
+        let mut letters_there: Vec<Rect> = figures.to_vec();
         let has_names = map.model.players.len() > 1;
         let mut marks = Vec::new();
         for &(player, point) in &dots
@@ -67,11 +68,11 @@ impl<'m> PlayerMarks<'m>
                 let size = vec2(letters.size().x + 12.0, letters.size().y + 5.0);
                 // Their own ring may lie under the name, that of another one may not.
                 let rings = dots.iter().filter(|(_, other)| return *other != point).map(|(_, other)| return ring_around(*other));
-                let room = Room { canvas: painter.clip_rect(), above, marks: covered.iter().copied().chain(rings).collect(), names: &names };
+                let room = Room { canvas: painter.clip_rect(), above, marks: covered.iter().copied().chain(rings).collect(), letters: &letters_there };
                 let place = room.freest(places_around(point, size))?;
                 return Some((place, letters));
             });
-            names.extend(name.iter().map(|(place, _)| return *place));
+            letters_there.extend(name.iter().map(|(place, _)| return *place));
             let facing = live.and_then(|live| {
                 let ([x, y], [across, along]) = (live.world, live.forward?);
                 let ahead = on_screen([x + across * AHEAD, y + along * AHEAD])?;
@@ -187,9 +188,9 @@ const FURTHER: f32 = RING + 14.0;
 /// How far from the middle of the dot a name begins that lies over the ring.
 const TUCKED: f32 = PLAYER_MARK + 5.0;
 
-/// What covering a whole name of another player is worth, against as much of a marker, and
-/// what one step down the list of places is.
-const OVER_A_NAME: f32 = 6.0;
+/// What it is worth to lie wholly over letters, against as much of a marker, and what one
+/// step down the list of places is.
+const OVER_LETTERS: f32 = 6.0;
 const A_STEP: f32 = 0.01;
 
 /// What lies where a name could stand.
@@ -199,8 +200,8 @@ struct Room<'n>
     /// The buttons and windows that lie over the map.
     above: &'n [Rect],
     marks: Vec<Rect>,
-    /// The names of the players who have one already.
-    names: &'n [Rect],
+    /// The names of the players who have one already, and the figures of the bubbles.
+    letters: &'n [Rect],
 }
 
 impl Room<'_>
@@ -211,7 +212,7 @@ impl Room<'_>
     {
         let whole = places.filter(|place| return self.canvas.contains_rect(*place) && !self.above.iter().any(|plate| return plate.intersects(*place)));
         let costs = whole.zip(std::iter::successors(Some(0.0), |step: &f32| return Some(step + A_STEP))).map(|(place, step)| {
-            return (place, covered_share(place, &self.marks) + covered_share(place, self.names) * OVER_A_NAME + step);
+            return (place, covered_share(place, &self.marks) + covered_share(place, self.letters) * OVER_LETTERS + step);
         });
         return costs.min_by(|(_, one), (_, other)| return one.total_cmp(other)).map(|(place, _)| return place);
     }
@@ -271,9 +272,9 @@ mod tests
     const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 300.0) };
     const SIZE: Vec2 = vec2(60.0, 18.0);
 
-    fn room<'n>(marks: &[Rect], names: &'n [Rect]) -> Room<'n>
+    fn room<'n>(marks: &[Rect], letters: &'n [Rect]) -> Room<'n>
     {
-        return Room { canvas: CANVAS, above: &[], marks: marks.to_vec(), names };
+        return Room { canvas: CANVAS, above: &[], marks: marks.to_vec(), letters };
     }
 
     #[test]
@@ -289,6 +290,16 @@ mod tests
         let sides = [below, above, right, left];
         let aside = stands(&room(&sides, &[]));
         assert!(covered_share(aside, &sides) < 0.2, "{aside:?}");
+    }
+
+    #[test]
+    fn a_name_rather_covers_the_rim_of_a_bubble_than_its_figure()
+    {
+        // Every place lies as much over marks, and the first ones over a figure too.
+        let point = pos2(200.0, 150.0);
+        let [below, above, right, _] = name_places(point, NEAR, SIZE);
+        let figures = [below, above].map(|place| return Rect::from_center_size(place.left_center(), Vec2::splat(20.0)));
+        assert_eq!(room(&[CANVAS], &figures).freest(places_around(point, SIZE)), Some(right));
     }
 
     #[test]
