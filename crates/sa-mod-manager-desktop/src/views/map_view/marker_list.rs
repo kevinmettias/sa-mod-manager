@@ -3,18 +3,20 @@
 use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
-use super::category_list::{shortened_line, shortened_small, whole_words};
+use super::category_list::{shortened_found, shortened_line, shortened_small, whole_words_found};
 use super::card_beside::hint_beside;
 use super::markers::look_of_marker;
 use super::route_line::way_to;
+use super::place::Place;
 use super::pointed::light_row;
+use super::super::found_words::is_found_in;
 use super::super::icons::Icon;
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
 use crate::capabilities::progress::ItemStanding;
-use crate::capabilities::world_map::MapMarker;
+use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 pub(super) const ROW_HEIGHT: f32 = 42.0;
 
@@ -78,6 +80,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
                 is_news: false,
                 end: distance.as_deref().map(|words| return (words, colors(ui).muted)),
                 near: map.other_near(marker).filter(|_| return distance.is_some()),
+                search: panel.search.trim(),
             };
             let row = marker_row(ui, map, marker, look);
             if row.hovered()
@@ -133,11 +136,13 @@ pub(super) struct RowLook<'a>
     pub(super) end: Option<(&'a str, Color32)>,
     /// Who of the characters the distance counts from, when it is not the one that is played.
     pub(super) near: Option<&'a str>,
+    /// What was searched for: it stands out in the name and below it.
+    pub(super) search: &'a str,
 }
 
 pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook<'_>) -> egui::Response
 {
-    let RowLook { is_selected, is_faded, is_lit, is_news, end, near } = look;
+    let RowLook { is_selected, is_faded, is_lit, is_news, end, near, search } = look;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
@@ -189,12 +194,14 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
         right -= 22.0;
     }
     let ink = if is_faded { colors.faint } else if standing == Standing::Done && !is_news { colors.muted } else { colors.text };
-    let name = shortened_line(ui, &marker.item_name, right - left, ink);
+    let name = shortened_found(ui, &marker.item_name, search, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
     let near = near.map(|name| return format!("Near {name}"));
     let words = [near.as_deref(), marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
     let place: Vec<&str> = words.into_iter().flatten().collect();
     let below = row.center().y + 2.0;
+    // What the name has says already why the marker is listed.
+    let below_the_name = if is_found_in(search, &marker.item_name) { "" } else { search };
     let mut start = left;
     if let Some(hint) = hint
     {
@@ -206,20 +213,34 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     }
     if right - start > LEAST_PLACE
     {
-        ui.painter().galley(pos2(start, below), whole_words(ui, &place, right - start, colors.faint), colors.faint);
+        ui.painter().galley(pos2(start, below), whole_words_found(ui, &place, below_the_name, right - start, colors.faint), colors.faint);
     }
     hint_beside(&response, Some((map, marker, None)), |ui| row_hint(ui, map, marker));
     return response;
 }
 
+/// What the row is about, and not all of its place: that comes in a line of its own.
 fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
 {
-    super::hover_card::marker_hint(ui, map, marker, None);
+    super::hover_card::item_hint(ui, map, marker, None);
+    if let Some(others) = left_beside(map, marker)
+    {
+        ui.label(theme::muted(ui, others));
+    }
     if let Some(distance) = way_to(map, marker)
     {
         let whom = map.other_near(marker).unwrap_or(map.from_where());
         ui.label(theme::muted(ui, format!("{distance} away from {whom}")));
     }
+}
+
+/// What else is left at the place of an item: `2 more left here`.
+fn left_beside(map: &ShownMap, marker: &MapMarker) -> Option<String>
+{
+    let place = Place::of(map, marker);
+    let others = place.items.iter().filter(|(_, item)| return !std::ptr::eq(*item, marker) && item.state == MarkerState::Missing).count();
+    let more = if marker.state == MarkerState::Missing { " more" } else { "" };
+    return (others > 0).then(|| return format!("{others}{more} left here"));
 }
 
 /// A distance that lists can be sorted by.
@@ -250,6 +271,24 @@ mod tests
     use super::*;
     use super::super::super::super::window::sample_map;
     use crate::capabilities::world_map::PlayerPlace;
+
+    #[test]
+    fn a_row_tells_how_much_more_is_left_at_its_place()
+    {
+        let mut map = sample_map();
+        let first = map.model.markers.first().expect("a marker").clone();
+        let at_one_place = [MarkerState::Done, MarkerState::Missing, MarkerState::Missing].map(|state| {
+            let mut marker = first.clone();
+            marker.state = state;
+            return marker;
+        });
+        map.model.markers = at_one_place.to_vec();
+        let told = |index: usize| return left_beside(&map, map.model.markers.get(index).expect("a marker"));
+        assert_eq!(told(0).as_deref(), Some("2 left here"));
+        assert_eq!(told(1).as_deref(), Some("1 more left here"));
+        map.model.markers.truncate(1);
+        assert_eq!(left_beside(&map, map.model.markers.first().expect("a marker")), None);
+    }
 
     #[test]
     fn the_nearest_marker_comes_first_and_one_without_a_place_last()

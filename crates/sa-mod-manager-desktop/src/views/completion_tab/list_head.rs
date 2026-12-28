@@ -1,7 +1,7 @@
 //! What stands above the items of a list: its name, what can be done with all of
 //! them, and what is to be known of their category.
 
-use eframe::egui;
+use eframe::egui::{self, text::LayoutJob};
 use super::{ChecklistAction, Checklist, sign_of_list};
 use super::group_cards::{GOAL_WORDS, list_tile};
 use super::item_cell::{Marking, items_to_mark};
@@ -11,6 +11,7 @@ use super::super::super::theme;
 use super::super::chips::Chip;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::compact_text::as_sentence;
+use super::super::found_words::with_found;
 
 /// The room that the button to the map takes with the cross and a route beside it, and
 /// each button that marks everything. With less only the first has words.
@@ -39,6 +40,8 @@ pub(super) struct HeadOf<'a>
     pub(super) is_nearest_first: bool,
     /// Whether they stand on a board; none for a list whose items have names.
     pub(super) has_numbers: Option<bool>,
+    /// What was searched for: it stands out in the name of the list.
+    pub(super) search: &'a str,
 }
 
 impl HeadOf<'_>
@@ -52,7 +55,9 @@ impl HeadOf<'_>
             {
                 list_tile(ui, &sign_of_list(ui.ctx(), checklist, group));
             }
-            ui.label(theme::strong(ui, group.name.as_str(), theme::SUBTITLE_SIZE));
+            let colors = theme::colors(ui);
+            let name = LayoutJob::simple_singleline(group.name.clone(), theme::strong_font(ui.style(), theme::SUBTITLE_SIZE), colors.text);
+            ui.label(with_found(name, self.search, theme::ink(ui, colors.accent)));
             let count = group.items.len();
             let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
             ui.label(theme::muted(ui, listed));

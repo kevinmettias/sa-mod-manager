@@ -7,6 +7,7 @@ use super::listing::ListedItem;
 use super::item_row::{about_item, facts_of_item, has_hint};
 use super::sections::{When, when_of};
 use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
+use super::super::found_words::with_found;
 use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
@@ -82,6 +83,8 @@ pub(super) struct ItemCell<'a>
     pub(super) is_lit: bool,
     /// It stands below the row of its spot, which has this title and says what they share.
     pub(super) below: Option<&'a str>,
+    /// What was searched for: it stands out where the line has it.
+    pub(super) search: &'a str,
 }
 
 /// The icon of an item: hollow when it comes later and green when it is done, as on the cards.
@@ -263,6 +266,7 @@ impl ItemCell<'_>
     fn label(&self, ui: &egui::Ui, room: f32) -> egui::Label
     {
         let text = ui.fonts(|fonts| return line_of_pieces(fonts, room - 1.0, PIECE_GAP, &self.pieces(ui)));
+        let text = with_found(text, self.search, theme::ink(ui, colors(ui).accent));
         return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
     }
 
@@ -435,7 +439,7 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None, search: "" };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");

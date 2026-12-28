@@ -5,7 +5,7 @@
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use std::collections::{BTreeSet, HashSet};
 use self::last_card::{Column, LastCard};
-use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
+use self::card_sections::{CardHead, NearestItem, Together, by_opening, card_sections, put_in_order};
 use self::controls::{ControlClick, Foldable, Offered, ViewSettings, controls};
 pub(super) use self::group_cards::goal_star;
 pub(super) use self::time_left::TimeLeft;
@@ -812,7 +812,7 @@ impl ManagerWindow
         let together = Together::of(self.completion.grouping, filter, checklist.data.progress.tells_needed());
         let order = if together == Together::AsTheyAre { CardOrder::Game } else { self.completion.order };
         put_in_order(&mut shown, order);
-        let row = CardRow { columns, width, order, is_extra_told: false, is_low: false };
+        let row = CardRow { columns, width, order, is_extra_told: false, is_low: false, is_opening_told: false };
         if let Some(regions) = regions
         {
             return self.cards_by_region(ui, checklist, &shown, (row, regions), maps).or(action);
@@ -860,7 +860,16 @@ impl ManagerWindow
             if is_open
             {
                 action = self.card_rows(ui, checklist, &region.ready, row, maps).or(action);
-                action = self.card_rows(ui, checklist, &region.waiting, CardRow { is_low: true, ..row }, maps).or(action);
+                for (opening, waiting) in by_opening(&region.waiting)
+                {
+                    if let Some(opening) = &opening
+                    {
+                        let sign = sign_of_standing(ui, When::Later);
+                        head_line(ui, sign, &opening.over_the_cards(), waiting.len(), |_| {});
+                    }
+                    let row = CardRow { is_low: true, is_opening_told: opening.is_some(), ..row };
+                    action = self.card_rows(ui, checklist, &waiting, row, maps).or(action);
+                }
             }
         }
         if !complete.is_empty()
@@ -876,13 +885,13 @@ impl ManagerWindow
     {
         let mut action = None;
         let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
-        let CardRow { columns, width, order, is_extra_told, is_low } = look;
+        let CardRow { columns, width, order, is_extra_told, is_low, is_opening_told } = look;
         for row in groups.chunks(columns)
         {
             let cards = ui.horizontal(|ui| {
                 for group in row
                 {
-                    let state = CardState { figure: figure_of(checklist, group, order), is_open: is_open(group), is_extra_told, is_low };
+                    let state = CardState { figure: figure_of(checklist, group, order), is_open: is_open(group), is_extra_told, is_low, is_opening_told };
                     match group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                     {
                         Some(CardClick::Toggle) => action = Some(ChecklistAction::Toggle(group.key.clone())),
@@ -930,6 +939,7 @@ impl ManagerWindow
     fn group_items(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup, head: ListHead<'_>, maps: Option<&mut ListMaps<'_>>) -> Option<ChecklistAction>
     {
         let mut action = None;
+        let search = self.completion.search.trim();
         let drawn: Vec<(&ListedItem, Marking<'_>)> = group
             .items
             .iter()
@@ -949,7 +959,7 @@ impl ManagerWindow
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-            let line = HeadOf { checklist, group, listed: &drawn, is_nearest_first: self.completion.nearest_first, has_numbers };
+            let line = HeadOf { checklist, group, listed: &drawn, is_nearest_first: self.completion.nearest_first, has_numbers, search };
             action = line.show(ui, head);
             if let Some(note) = &group.note
             {
@@ -980,7 +990,7 @@ impl ManagerWindow
                 None =>
                 {
                     // What a search finds is shown one by one.
-                    let is_bunched = group.is_by_distance() && self.completion.search.trim().is_empty();
+                    let is_bunched = group.is_by_distance() && search.is_empty();
                     let sections = self.sections_with_cells(checklist, group, &drawn, tells_distance).into_iter().map(|(section, cells)| {
                         let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
                         return (section, rows);
@@ -1029,7 +1039,7 @@ impl ManagerWindow
     }
 
     /// The items by when they can be done, each as the cell that shows it.
-    fn sections_with_cells<'c>(&self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<(Section, Vec<ItemCell<'c>>)>
+    fn sections_with_cells<'c>(&'c self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<(Section, Vec<ItemCell<'c>>)>
     {
         // Of all items, so that a heading counts also those that are not drawn.
         let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
@@ -1043,7 +1053,7 @@ impl ManagerWindow
     }
 
     /// Each of these items as it is shown.
-    fn cells_of<'c>(&self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<ItemCell<'c>>
+    fn cells_of<'c>(&'c self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<ItemCell<'c>>
     {
         let lit = self.completion.lit_place.as_ref();
         let has_boxes = drawn.iter().any(|(_, marking)| return !matches!(marking, Marking::Refused(_)));
@@ -1067,6 +1077,7 @@ impl ManagerWindow
                 distance: tells_distance.then(|| return distance.unwrap_or_default()),
                 is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
                 below: None,
+                search: self.completion.search.trim(),
             };
         });
         return cells.collect();
@@ -1109,6 +1120,7 @@ struct CardRow
     order: CardOrder,
     is_extra_told: bool,
     is_low: bool,
+    is_opening_told: bool,
 }
 
 /// The figure in the corner of a card: what the cards are put in order by, or what

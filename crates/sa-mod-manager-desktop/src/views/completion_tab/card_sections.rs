@@ -219,6 +219,15 @@ impl Opening
         return group.items.iter().filter_map(waiting).min_by_key(|opening| return opening.away);
     }
 
+    /// What stands over the cards that wait for the same: `After “Ann: The Bridge”,
+    /// 3 missions away`.
+    pub(super) fn over_the_cards(&self) -> String
+    {
+        let words = [Some(self.hint.as_str()), self.distance.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+        let mut letters = words.chars();
+        return letters.next().map(|first| return first.to_uppercase().chain(letters).collect()).unwrap_or_default();
+    }
+
     /// The hint for a narrow card, without the one who gives the mission: `after
     /// “The Bridge”`. Nothing where the name does not say who that is.
     pub(super) fn hint_without_giver(&self) -> Option<String>
@@ -228,6 +237,28 @@ impl Opening
         let (_, mission) = name.split_once(": ")?;
         return Some(format!("{before}“{mission}”{behind}"));
     }
+}
+
+/// Cards that wait, by what they wait for, so that it is said once above many of them
+/// and not on each. The few that wait for something else stay together, without it.
+/// All keep the order they had, and the first of them decides where they stand.
+pub(super) fn by_opening<'a>(waiting: &[&'a ItemGroup]) -> Vec<(Option<Opening>, Vec<&'a ItemGroup>)>
+{
+    let openings: Vec<Option<Opening>> = waiting.iter().map(|group| return Opening::of(group)).collect();
+    let alike = |one: &Opening, other: &Option<Opening>| return other.as_ref().is_some_and(|other| return other.hint == one.hint && other.away == one.away);
+    let is_shared = |opening: &Opening| return openings.iter().filter(|other| return alike(opening, other)).count() >= LEAST_THAT_WAIT;
+    let mut parts: Vec<(Option<Opening>, Vec<&ItemGroup>)> = Vec::new();
+    for (group, opening) in waiting.iter().zip(&openings)
+    {
+        let head = opening.as_ref().filter(|opening| return is_shared(opening));
+        let place = parts.iter_mut().find(|(other, _)| return head.map_or(other.is_none(), |head| return alike(head, other)));
+        match place
+        {
+            Some((_, groups)) => groups.push(group),
+            None => parts.push((head.cloned(), vec![group])),
+        }
+    }
+    return parts;
 }
 
 /// Put the cards in the order that was asked for. Those that are equal in it
@@ -325,6 +356,25 @@ pub(super) mod tests
             drawn: usize::MAX,
             note: None,
         };
+    }
+
+    #[test]
+    fn what_many_cards_wait_for_is_said_once_above_them()
+    {
+        let waits = |name: &str, mission: &str, away: usize| {
+            let waiting = Waiting { after: vec![mission.to_string()], away, missions: away, ..Waiting::default() };
+            return ItemGroup { items: vec![item(None, Availability::Later(waiting))], ..group(name, (0, 2), false, 0) };
+        };
+        let groups = [("A", "The Bridge", 3), ("B", "The Key", 4), ("C", "The Bridge", 3), ("D", "The Bridge", 3), ("E", "The Door", 5)];
+        let groups = groups.map(|(name, mission, away)| return waits(name, mission, away));
+        let shown: Vec<&ItemGroup> = groups.iter().collect();
+        let in_words = |(opening, groups): (Option<Opening>, Vec<&ItemGroup>)| {
+            let names = groups.iter().map(|group| return group.name.as_str()).collect::<String>();
+            return opening.map_or(names.clone(), |opening| return format!("{}: {names}", opening.over_the_cards()));
+        };
+        let told: Vec<String> = by_opening(&shown).into_iter().map(in_words).collect();
+        assert_eq!(told, ["After \u{201c}The Bridge\u{201d}, 3 missions away: ACD", "BE"], "one or two say it themselves");
+        assert!(by_opening(&[]).is_empty());
     }
 
     fn told(groups: &[ItemGroup], columns: usize, order: CardOrder, is_told: bool) -> Vec<String>

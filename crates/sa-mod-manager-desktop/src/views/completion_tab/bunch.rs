@@ -328,6 +328,7 @@ mod tests
                 distance: Some("190 m".to_string()),
                 is_lit: false,
                 below: None,
+                search: "",
             };
         };
         return items.iter().map(cell).collect();

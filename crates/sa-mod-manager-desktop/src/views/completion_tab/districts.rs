@@ -24,6 +24,10 @@ const SHARE_AT: f32 = 352.0;
 const NOW_AT: f32 = 396.0;
 const WORTH_AT: f32 = 456.0;
 
+/// A region with fewer than one open district in so many is one that the story has yet
+/// to open.
+const SHUT_BELOW: usize = 4;
+
 /// So many districts are taken in at a glance, and need no regions over them.
 pub(super) const FEW_DISTRICTS: usize = 9;
 
@@ -77,6 +81,13 @@ impl<'a> Region<'a>
         return groups.iter().position(is_here).unwrap_or(usize::MAX);
     }
 
+    /// Nearly all of its districts wait: a bridge to it does not open a city.
+    fn is_shut(&self) -> bool
+    {
+        let districts = self.ready.len().saturating_add(self.waiting.len());
+        return self.ready.len().saturating_mul(SHUT_BELOW) < districts;
+    }
+
     /// Nothing of what lies in no region, which has no districts either.
     fn districts_in_words(&self) -> Option<String>
     {
@@ -112,8 +123,8 @@ fn region_of(group: &ItemGroup) -> &str
 
 /// The districts by region, and those that are complete after all of them. `names`
 /// has the regions in the order of the game, which holds until another is asked
-/// for: then the region with the first district comes first, and what lies in none
-/// still last.
+/// for, with those that the story has yet to open behind the others. In another the
+/// region with the first district comes first, and what lies in none still last.
 pub(super) fn by_region<'a>(groups: &[&'a ItemGroup], names: &[&'a str], order: CardOrder) -> (Vec<Region<'a>>, Vec<&'a ItemGroup>)
 {
     let elsewhere = (!names.contains(&ELSEWHERE)).then_some((ELSEWHERE, false));
@@ -122,7 +133,7 @@ pub(super) fn by_region<'a>(groups: &[&'a ItemGroup], names: &[&'a str], order: 
     let mut regions: Vec<Region<'_>> = all.filter(|region| return !(region.ready.is_empty() && region.waiting.is_empty())).collect();
     match order
     {
-        CardOrder::Game => {}
+        CardOrder::Game => regions.sort_by_key(Region::is_shut),
         CardOrder::Name => regions.sort_by_key(|region| return region.name.to_lowercase()),
         CardOrder::MostNow | CardOrder::NearlyDone | CardOrder::Nearest | CardOrder::MostToGain =>
         {
@@ -267,6 +278,17 @@ mod tests
             "Elsewhere: Place not known / ",
             "Docks",
         ]);
+    }
+
+    #[test]
+    fn a_region_that_the_story_has_yet_to_open_stands_behind_the_others()
+    {
+        let mut groups = sample();
+        let shut = ["G", "H", "I", "J"].map(|name| return district(name, Some("Old Town"), 0, Err(9)));
+        groups.extend(shut);
+        let first = |order: CardOrder| return told(&groups, order).first().cloned().unwrap_or_default();
+        assert_eq!(first(CardOrder::Game), "Harbour: Bay / ", "one open district of seven does not open the town");
+        assert!(first(CardOrder::MostNow).starts_with("Old Town"), "what is asked for holds");
     }
 
     #[test]

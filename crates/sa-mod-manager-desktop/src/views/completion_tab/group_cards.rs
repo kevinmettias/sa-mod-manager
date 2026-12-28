@@ -281,12 +281,21 @@ pub(super) struct CardState
     pub(super) is_extra_told: bool,
     /// It waits below others that can be done, and takes less room.
     pub(super) is_low: bool,
+    /// The heading over the cards says what they wait for.
+    pub(super) is_opening_told: bool,
+}
+
+/// What there is in a group: `Pigeons 3`, `Stunt jumps`.
+fn kinds_beside(kinds: &[KindLeft<'_>], font: &egui::FontId, ink: Color32) -> Vec<Piece>
+{
+    let words = kinds.iter().map(|kind| return if kind.left > 1 { format!("{} {}", kind.name, kind.left) } else { kind.name.to_string() });
+    return words.map(|words| return Piece::new(words, font, ink)).collect();
 }
 
 /// One group, and what a click on it asks for.
 pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> Option<CardClick>
 {
-    let CardState { figure, is_open, is_extra_told, is_low } = state;
+    let CardState { figure, is_open, is_extra_told, is_low, is_opening_told } = state;
     let (height, tile_side) = if is_low { (LOW_HEIGHT, LOW_TILE) } else { (CARD_HEIGHT, TILE_SIDE) };
     let (card, response) = ui.allocate_exact_size(vec2(width, height), egui::Sense::click());
     response.widget_info(|| {
@@ -366,6 +375,12 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let opening = Opening::of(group);
     let mut pieces = match &opening
     {
+        // What waits there is all that the heading does not say.
+        Some(_) if is_opening_told => match sign
+        {
+            GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) => kinds_beside(kinds, &small, colors.muted),
+            GroupSign::Category(..) | GroupSign::Icon(_) => Vec::new(),
+        },
         // The count beside it tells how many are left; what they wait for is news.
         Some(opening) =>
         {
@@ -486,7 +501,7 @@ mod tests
                 let mut clicked = None;
                 let _ = context.run(egui::RawInput { events, ..Default::default() }, |context| {
                     egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
-                        let state = CardState { figure: None, is_open: false, is_extra_told: false, is_low: false };
+                        let state = CardState { figure: None, is_open: false, is_extra_told: false, is_low: false, is_opening_told: false };
                         clicked = group_card(ui, 400.0, group, &GroupSign::Icon(Icon::Flag), state);
                     });
                 });

@@ -28,6 +28,7 @@ mod mod_tile;
 pub(crate) mod mod_words;
 mod scroll_fade;
 mod search_field;
+mod found_words;
 mod switch;
 mod compact_text;
 mod profile_lifecycle;

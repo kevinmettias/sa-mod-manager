@@ -103,8 +103,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
    Where a list mixes categories, and in "Next up", each item tells what it adds, such as "+0.95%".
    Categories the story has not opened yet stand below the others in lower cards, the next to open first.
    Districts stand under their city or county, whose line says how much of it is done and what can be done
-   there now; a click folds it away, and its button opens the map there. "Close every district" folds all
-   of them with a second click, and what is folded stays so the next time.
+   there now; a click folds it away, and its button opens the map there. A city that the story has yet to open
+   stands behind the others, and what many of its districts wait for is said once above them.
+   "Close every district" folds all of them with a second click, and what is folded stays so the next time.
    "Region" is a table of what is done in each city and county, category by category, and of how much of
    the game's percentage is left there, which the cards of districts and people tell too; the box beside the
    search lists and counts one region alone, so you see when Los Santos has no tag left. A click on a

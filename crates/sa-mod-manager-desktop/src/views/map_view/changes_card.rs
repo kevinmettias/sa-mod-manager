@@ -233,7 +233,7 @@ fn rows(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, changes: &
             News::Done | News::Opened => None,
         };
         let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
-        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, is_lit: panel.under_pointer.iter().any(|key| return key.is(marker)), is_news: true, end: gained.as_deref().map(|words| return (words, colors(ui).accent)), near: None });
+        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, is_lit: panel.under_pointer.iter().any(|key| return key.is(marker)), is_news: true, end: gained.as_deref().map(|words| return (words, colors(ui).accent)), near: None, search: "" });
         if row.hovered() || row.has_focus()
         {
             panel.pointed = Some(MarkerKey::of(marker));

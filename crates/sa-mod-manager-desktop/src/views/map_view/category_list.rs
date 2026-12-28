@@ -9,6 +9,7 @@ use super::next_places::{NextUp, next_above, next_below, next_in_one_line};
 use super::pointed::light_row;
 use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
+use super::super::found_words::with_found;
 use super::super::completion_tab::goal_star;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_toggle};
 use super::super::progress_marks::{paint_bar, share_of};
@@ -385,22 +386,34 @@ pub(super) fn tally_line(
 /// One line of text that ends in a dot when it is wider than `width`.
 pub(super) fn shortened_line(ui: &egui::Ui, text: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
-    return shortened_in(ui, text, egui::TextStyle::Body.resolve(ui.style()), width, color);
+    return shortened_found(ui, text, "", width, color);
+}
+
+/// The same with what `search` found in it.
+pub(super) fn shortened_found(ui: &egui::Ui, text: &str, search: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
+{
+    return shortened_in(ui, (text, search), egui::TextStyle::Body.resolve(ui.style()), width, color);
 }
 
 /// The same in small letters: the line under a name in a list.
 pub(super) fn shortened_small(ui: &egui::Ui, text: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
-    return shortened_in(ui, text, egui::FontId::proportional(theme::TINY_SIZE + 0.5), width, color);
+    return shortened_in(ui, (text, ""), egui::FontId::proportional(theme::TINY_SIZE + 0.5), width, color);
 }
 
 /// The line under a name: words with a dot between them, the most important
 /// first. The last ones go where there is no room for all.
 pub(super) fn whole_words(ui: &egui::Ui, words: &[&str], width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
+    return whole_words_found(ui, words, "", width, color);
+}
+
+/// The same with what `search` found in them.
+pub(super) fn whole_words_found(ui: &egui::Ui, words: &[&str], search: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
+{
     let font = egui::FontId::proportional(theme::TINY_SIZE + 0.5);
     let line = ui.fonts(|fonts| return as_many_as_fit(words, fits_in(fonts, &font, width)));
-    return shortened_in(ui, &line, font, width, color);
+    return shortened_in(ui, (&line, search), font, width, color);
 }
 
 /// The first word is there even without the room for it.
@@ -410,13 +423,13 @@ fn as_many_as_fit(words: &[&str], fits: impl Fn(&str) -> bool) -> String
     return lines.find(|line| return fits(line)).unwrap_or_else(|| return words.first().copied().unwrap_or_default().to_string());
 }
 
-fn shortened_in(ui: &egui::Ui, text: &str, font: egui::FontId, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
+fn shortened_in(ui: &egui::Ui, (text, search): (&str, &str), font: egui::FontId, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
     return ui.fonts(|fonts| {
         let text = with_its_end(text, fits_in(fonts, &font, width));
         let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
         job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
-        return fonts.layout_job(job);
+        return fonts.layout_job(with_found(job, search, theme::ink(ui, colors(ui).accent)));
     });
 }
 

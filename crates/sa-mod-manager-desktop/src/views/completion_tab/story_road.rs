@@ -585,7 +585,7 @@ impl ManagerWindow
         let behind = ui.painter().add(Shape::Noop);
         let beside_rail = Rect::from_min_max(pos2(whole.left() + RAIL_ROOM, whole.top()), whole.max);
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(beside_rail), |ui| {
-            let row = CardRow { columns: 1, width: ui.available_width(), order: self.completion.order, is_extra_told: false, is_low: false };
+            let row = CardRow { columns: 1, width: ui.available_width(), order: self.completion.order, is_extra_told: false, is_low: false, is_opening_told: false };
             let mut card = |ui: &mut egui::Ui, group: &ItemGroup| {
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.y = CARD_GAP;
