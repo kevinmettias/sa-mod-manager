@@ -35,7 +35,7 @@ fn an_apostrophe_in_a_folder_is_read_back_by_the_shell()
 fn a_card_knows_whether_the_route_leads_to_its_item_now()
 {
     let mut map = sample_map();
-    map.model.players = vec![PlayerPlace { name: None, world: [1.0, 1.0], area: None, is_start: false, is_home: false, is_played: true }];
+    map.model.players = vec![PlayerPlace { name: None, world: [1.0, 1.0], area: None, is_start: false, is_home: false, is_played: true, is_live: false }];
     for marker in &mut map.model.markers
     {
         marker.state = MarkerState::Missing;

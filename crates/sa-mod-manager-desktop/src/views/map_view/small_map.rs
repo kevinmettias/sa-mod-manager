@@ -179,7 +179,9 @@ impl SmallMap
             painter.circle_filled(*at, DOT, *color);
         }
         let selected = panel.selected_marker(map).and_then(|marker| return Some((map.place(marker)?, look_of_marker(map, marker).color)));
-        let players = map.model.players.iter().filter_map(|player| return Some((map.place_of(player.world)?, PLAYER_COLOR)));
+        let live = panel.live.mark().map(|mark| return mark.world);
+        let players = map.model.players.iter().map(|player| return live.unwrap_or(player.world));
+        let players = players.filter_map(|world| return Some((map.place_of(world)?, PLAYER_COLOR)));
         for (at, color) in players.chain(selected)
         {
             painter.circle_filled(on_it(at), LARGE_DOT + 2.0, FRAME_EDGE);

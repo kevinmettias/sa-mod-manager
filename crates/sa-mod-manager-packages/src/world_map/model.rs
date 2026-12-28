@@ -237,6 +237,9 @@ pub struct PlayerPlace
     pub is_home: bool,
     /// The one the game was saved with. The others are where they were last.
     pub is_played: bool,
+    /// The game runs, and this is where the player is in it. The save says something else.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_live: bool,
 }
 
 /// The whole map model for one save and package.
@@ -388,6 +391,14 @@ impl WorldMapModel
         {
             marker.begin_near(&self.players);
         }
+    }
+
+    /// The player at a place of the running game.
+    #[must_use]
+    pub fn live_player(&self, world: [f64; 2]) -> PlayerPlace
+    {
+        let area = self.landmarks.districts.name_at(world).map(str::to_string);
+        return PlayerPlace { name: None, world, area, is_start: false, is_home: false, is_played: true, is_live: true };
     }
 
     /// Everyone the player can be, where the package says what only some of them can do.
@@ -1065,7 +1076,7 @@ pub fn player_places(
             let area = ground.landmarks.districts.name_at(world).map(str::to_string);
             let is_start = matches!(player.at, PlayerAt::Item { .. });
             let is_played = player.played.is_none() || is_played(player);
-            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start, is_home: known.is_none(), is_played });
+            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start, is_home: known.is_none(), is_played, is_live: false });
         })
         .collect();
 }

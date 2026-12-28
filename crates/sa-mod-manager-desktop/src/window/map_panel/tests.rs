@@ -596,7 +596,7 @@ fn a_route_asked_for_while_a_save_is_read_starts_from_that_save()
     let (before, now) = ([1.0, 1.0], [30.0, 40.0]);
     let map_from = |place: [f64; 2]| {
         let mut map = sample_map();
-        map.model.players = vec![PlayerPlace { name: None, world: place, area: None, is_start: false, is_home: false, is_played: true }];
+        map.model.players = vec![PlayerPlace { name: None, world: place, area: None, is_start: false, is_home: false, is_played: true, is_live: false }];
         return map;
     };
     panel.show(Ok(map_from(before)));
@@ -667,7 +667,7 @@ fn follow(panel: &mut MapPanelState, source: &SaveSource, game_root: &Path)
     let started = std::time::Instant::now();
     loop
     {
-        panel.follow(&context, source, MapReading { install_root: game_root, marks: &marks });
+        panel.follow(&context, source, MapReading { install_root: game_root, marks: &marks, is_running: false });
         if !panel.is_loading()
         {
             return;

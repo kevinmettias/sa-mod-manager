@@ -3,6 +3,7 @@
 use crate::prelude::*;
 use super::drawing::DrawingSource;
 use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
+use super::live::{LiveProgram, LiveSchema};
 use super::icons::{IconsSchema, IconsSpec, parse_icons};
 use super::roads::Speeds;
 use super::territories::{TerritoriesSchema, TerritorySpec, parse_territories};
@@ -209,6 +210,8 @@ pub struct WorldMapLayout
     pub closed: Vec<ClosedSpec>,
     pub territories: Option<TerritorySpec>,
     pub explored: Option<ExploredSpec>,
+    /// Where each known version of the game holds the player while it runs.
+    pub live: Vec<LiveProgram>,
     pub routes: RoutesSpec,
     /// What this map lacks and why, in sentences for the user: the package's
     /// own `no_markers`, and what loading the map on this install found.
@@ -239,6 +242,8 @@ struct WorldMapFile
     closed: Vec<ClosedSchema>,
     territories: Option<TerritoriesSchema>,
     explored: Option<ExploredSchema>,
+    #[serde(default)]
+    live: Vec<LiveSchema>,
     #[serde(default)]
     routes: RoutesSchema,
 }
@@ -491,6 +496,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         closed: parsed.closed.into_iter().map(parse_closed).collect::<Result<_, _>>()?,
         territories: parsed.territories.map(parse_territories).transpose()?,
         explored: explored.transpose()?,
+        live: parsed.live.iter().map(LiveProgram::parse).collect::<Result<_, _>>()?,
         routes: parse_routes(parsed.routes)?,
         notes,
     });

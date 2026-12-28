@@ -207,6 +207,16 @@ fn apply_view(
         "dimmed" => ui.map_panel.dimmed = value == "true",
         "icons" => ui.map_panel.icons_hidden = value != "true",
         "turf" => ui.map_panel.turf_hidden = value != "true",
+        // The player of a running game at `x,y`, facing so many degrees clockwise from north.
+        "live" =>
+        {
+            let numbers: Vec<f64> = value.split(',').filter_map(|number| return number.parse().ok()).collect();
+            if let [x, y, facing @ ..] = numbers.as_slice()
+            {
+                let facing = facing.first().map(|degrees| return degrees.to_radians());
+                ui.map_panel.pose_player([*x, *y], facing.map(|angle| return [angle.sin(), angle.cos()]));
+            }
+        }
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
         "names" => ui.map_panel.names_hidden = value != "true",

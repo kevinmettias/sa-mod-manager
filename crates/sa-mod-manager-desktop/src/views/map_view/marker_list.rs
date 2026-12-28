@@ -39,7 +39,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         if !map.model.players.is_empty()
         {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                switch_line(ui, &mut panel.nearest_first, "Nearest first").on_hover_text("From where you saved outwards");
+                switch_line(ui, &mut panel.nearest_first, "Nearest first").on_hover_text(format!("From {} outwards", map.from_where()));
             });
         }
     });
@@ -197,7 +197,7 @@ fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
     super::hover_card::marker_hint(ui, map, marker, None);
     if let Some(distance) = way_to(map, marker)
     {
-        ui.label(theme::muted(ui, format!("{distance} away from where you saved")));
+        ui.label(theme::muted(ui, format!("{distance} away from {}", map.from_where())));
     }
 }
 
@@ -234,7 +234,7 @@ mod tests
     fn the_nearest_marker_comes_first_and_one_without_a_place_last()
     {
         let mut map = sample_map();
-        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_home: false, is_played: true });
+        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_home: false, is_played: true, is_live: false });
         let mut panel = MapPanelState::default();
         assert_eq!(listed_markers(&panel, &map), [0, 1, 2, 3]);
         panel.nearest_first = true;

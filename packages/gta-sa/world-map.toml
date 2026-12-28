@@ -313,6 +313,20 @@ items = ["vehicle_jobs/firefighter"]
 icon = "radar_police"
 items = ["vehicle_jobs/vigilante"]
 
+# Where the running game holds the player, for the map to go along. The addresses are those
+# of version 1.0 US, the one that mods are written for: the pointer to the player's
+# character and its matrix, the interior that is open (0 is the open world), and the state of
+# the game (9 is play, with the menu open too). Source: gtamods.com/wiki/Memory_Addresses_(SA);
+# checked against a running game. In a car the matrix of the character goes along with it.
+[[live]]
+version = "1.0 US"
+base = 0x400000
+known_by = { at = [0x82457C], is = 0x94BF }
+playing = { at = [0xC8D4C0], is = 9 }
+outdoors = { at = [0xB72914], is = 0 }
+position = [0xB6F5F0, 0x14, 0x30]
+forward = [0xB6F5F0, 0x14, 0x10]
+
 # The character that stands for each category on a marker that is large enough, where
 # the game has no mark of its own.
 [symbols]

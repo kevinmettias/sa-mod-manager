@@ -193,6 +193,16 @@ impl Glide
         self.shown = Some(*camera);
     }
 
+    /// Shift what is shown and where it goes by the same way over the picture: the map
+    /// goes along with something, and glides as it did.
+    pub(crate) fn carry(&mut self, camera: &mut MapCamera, by: Vec2)
+    {
+        for moved in self.shown.iter_mut().chain(std::iter::once(camera))
+        {
+            moved.set_center(pos2(moved.center.x + by.x, moved.center.y + by.y));
+        }
+    }
+
     /// Be where the camera looks at once.
     pub(crate) fn arrive(&mut self)
     {

@@ -111,7 +111,7 @@ fn with_more_than_one_person_the_route_button_asks_who_sets_out()
 {
     let mut map = sample_map();
     let person = |name: &str, x: f64| {
-        return PlayerPlace { name: Some(name.to_string()), world: [x, 0.0], area: None, is_start: false, is_home: false, is_played: false };
+        return PlayerPlace { name: Some(name.to_string()), world: [x, 0.0], area: None, is_start: false, is_home: false, is_played: false, is_live: false };
     };
     map.model.players = vec![person("Ann", 1.0), person("Ben", 2.0)];
     let context = egui::Context::default();
@@ -147,7 +147,7 @@ fn a_route_is_planned_beside_the_filters_and_only_more_than_one_person_is_named(
 {
     let mut map = sample_map();
     let person = |name: Option<&str>| {
-        return PlayerPlace { name: name.map(str::to_string), world: [1.0, 0.0], area: None, is_start: false, is_home: false, is_played: false };
+        return PlayerPlace { name: name.map(str::to_string), world: [1.0, 0.0], area: None, is_start: false, is_home: false, is_played: false, is_live: false };
     };
     map.model.players = vec![person(None)];
     let words = words_beside(&map);

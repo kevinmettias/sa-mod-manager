@@ -2266,6 +2266,14 @@ An unknown field is an error in this file.
 | `[explored] category` | category id | – | Instead of squares: the checklist has an item for each part of the city, done once the player has been there. |
 | `[explored] outlines` | `{ codec = "…" }` | **required** with `category` | The codec that gives their outlines with [`areas`](#codec-operations), by the ids of the items. |
 | `[[player]] played` | `{ field = "…", equals = 0 }` | – | The save field that says who is played, and its value for this character. The one that is played comes first, and routes start there. |
+| `[[live]] version` | string | **required** in the table | One version of the game's program (32-bit), and where it keeps the player while it runs. The map then goes along with them. It only ever reads. |
+| `[[live]] base` | number | **required** in the table | The address the program was built for, which the addresses below count with. Where the system really put it is found by itself. |
+| `[[live]] known_by` | `{ at = […], is = … }` | **required** in the table | An address, and the whole number of four bytes that only this version has there. In any other nothing is read. |
+| `[[live]] position` | list of numbers | **required** in the table | The way to the three numbers (`f32`) of the player's place: a fixed address, and for each further number the pointer that stands there, that many bytes on. |
+| `[[live]] forward` | list of numbers | – | The way to the three numbers of the direction they face. |
+| `[[live]] axes` | two of `x`, `y`, `z`, with `-` when turned | `["x", "y"]` | Which of the three go across the map and up it, in the units of `[transform]`. |
+| `[[live]] playing` | `{ at = […], is = … }` | – | Holds while the player is in the game, and not in its main menu. |
+| `[[live]] outdoors` | `{ at = […], is = … }` | – | Holds in the open, in a game that keeps its houses elsewhere. Else the mark stays at the door. |
 | `[icons] codec` | string | **required** in the table | The codec that gives the marks of the game's own map with [`map_icons`](#codec-operations). |
 | `[icons] player` | name of an icon | – | The mark of the player. |
 | `[icons] categories` | table from category id to icon | none | The mark for the items of a category. |

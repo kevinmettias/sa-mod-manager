@@ -113,7 +113,16 @@ pub(super) fn corner_buttons(
         }
     });
     plate(ui, plates.places, |ui| {
-        if has_player && icon_button(ui, Icon::Locate, "Go to where you saved").clicked()
+        if panel.live.mark().is_some()
+        {
+            let is_followed = panel.live.is_followed;
+            let hint = if is_followed { "Stop going along with you (F)" } else { "Go along with you while you play (F)" };
+            if icon_toggle(ui, Icon::Locate, hint, is_followed).clicked()
+            {
+                panel.go_along(map, !is_followed);
+            }
+        }
+        else if has_player && icon_button(ui, Icon::Locate, &format!("Go to {}", map.from_where())).clicked()
         {
             action = Some(MapAction::GoToPlayer(0));
         }
@@ -142,6 +151,13 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
     {
         switch_line(ui, &mut panel.boundaries_shown, "Boundaries of all districts")
             .on_hover_text("Key: B. To see only some of them, hold Ctrl and click each on the map");
+    }
+    if !map.model.layout.live.is_empty()
+    {
+        let mut is_drawn = !panel.live_hidden;
+        switch_line(ui, &mut is_drawn, "Where you are while you play")
+            .on_hover_text("Reads your place out of the running game, which is not changed in any way. Off: the map shows where you saved");
+        panel.live_hidden = !is_drawn;
     }
     if let Some(territories) = turf
     {

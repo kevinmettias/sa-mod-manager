@@ -10,6 +10,7 @@ mod boundary;
 mod closed;
 pub mod drawing;
 mod explored;
+mod live;
 pub mod icons;
 pub mod measures;
 pub mod model;
@@ -67,6 +68,7 @@ pub use self::areas::DistrictPlace;
 pub use self::boundary::AreaGround;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
 pub use self::numbered_places::{ChosenBy, NumberedPlaces, PlaceNumbers};
+pub use self::live::{LivePlayer, LiveProgram, ProgramMemory};
 pub use self::explored::{Explored, ExploredPart, ExploredParts, ExploredSquares};
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,

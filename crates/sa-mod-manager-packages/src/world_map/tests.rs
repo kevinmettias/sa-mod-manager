@@ -969,7 +969,7 @@ fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
         area: Some("Harbour".to_string()),
         is_start: false,
         is_home: false,
-        is_played: false,
+        is_played: false, is_live: false,
     };
     let dan = PlayerPlace { name: Some("Dan".to_string()), is_home: true, ..ann.clone() };
     assert_eq!(places, vec![ann, dan]);

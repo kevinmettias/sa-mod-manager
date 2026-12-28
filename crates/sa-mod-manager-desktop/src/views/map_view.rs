@@ -133,9 +133,11 @@ impl ManagerWindow
     fn follow_map(&mut self, context: &egui::Context)
     {
         let install_root = self.game_root();
+        let is_running = self.is_game_running();
         self.map_panel.follow(context, &self.save_source, MapReading {
             install_root: &install_root,
             marks: &self.completion.marks,
+            is_running,
         });
     }
 

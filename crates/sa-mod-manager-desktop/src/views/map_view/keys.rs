@@ -12,7 +12,7 @@ const KEY_ZOOM: f32 = 1.35;
 
 /// What the keys do, for the hint of the button that shows the whole map.
 pub(super) const KEYS_HINT: &str = "Keys: arrows move, + and - zoom, 0 shows the whole map, \
-N and P go along the route, L folds the list, Ctrl+F searches, \
+N and P go along the route, F goes along with you while you play, L folds the list, Ctrl+F searches, \
 B shows the boundaries of all districts, O the small map, H fades what is selected and Shift+H hides it, Escape closes the card, then the \
 boundaries.\n\
 Click the name of a city or a district to see its boundary. Ctrl+click picks several districts, by name or by their ground, \
@@ -78,6 +78,11 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     if pressed(Key::B)
     {
         panel.boundaries_shown = !panel.boundaries_shown;
+    }
+    if pressed(Key::F)
+        && let Some(map) = panel.map.clone()
+    {
+        panel.go_along(&map, !panel.live.is_followed);
     }
     if pressed(Key::O)
     {

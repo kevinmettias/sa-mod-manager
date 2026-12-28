@@ -76,6 +76,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     panel.outline_if_wanted(map, canvas, picture_size);
     let shown = glided_camera(ui, panel);
     let placed = shown.placed(canvas, picture_size);
+    if let Some(units) = units_of_a_point(map, placed)
+    {
+        panel.live.see_no_less_than(units);
+    }
     draw_open_sea(&painter, &picture, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, &picture, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
@@ -108,7 +112,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
     obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()).chain(changed.covered()));
-    let players = PlayerMarks::lay_out(&painter, map, placed, &obstacles.marks);
+    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, &obstacles.marks);
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));
@@ -285,6 +289,14 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     return action;
 }
 
+/// How many units of the world one point of the screen is wide.
+fn units_of_a_point(map: &ShownMap, placed: Rect) -> Option<f64>
+{
+    let [left, _] = map.world_at(Pos2::ZERO)?;
+    let [right, _] = map.world_at(pos2(1.0, 0.0))?;
+    return Some((right - left).abs() / f64::from(placed.width().max(1.0)));
+}
+
 /// How much closer a click on a bubble goes at the most, and how close.
 const BUBBLE_ZOOM: f32 = 3.5;
 const BUBBLE_CLOSEST: f32 = 8.0;
@@ -392,6 +404,7 @@ fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Respon
 {
     if response.dragged()
     {
+        panel.live.is_followed = false;
         panel.glide.by_hand(&mut panel.camera, |camera| camera.drag(canvas, picture, response.drag_delta()));
     }
     let Some(pointer) = response.hover_pos() else

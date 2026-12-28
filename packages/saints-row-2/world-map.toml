@@ -58,6 +58,21 @@ outlines = { codec = "saints-row-2.territory-areas" }
 [[player]]
 item = { category = "cribs", array = "cribs.records", index = "player.nearest_crib" }
 
+# Where the running game holds the player, for the map to go along: the pointer to the
+# player's object, their place 0x14 bytes on with the height in the middle, and the row of
+# their matrix that points forward. In a car they go along with it. The version is known by
+# the number its maker gave this build. Sources: github.com/kobraworksmodding/
+# Saints-Row-2-Juiced-Patch (UtilsGlobal.h, MainHooks.cpp) and github.com/16austin16/SR2-Decomp
+# (docs/analysis/12_objects.md), which agree; the build is in github.com/breadkd/
+# sr2-delirium-physics (host/game_build.cpp).
+[[live]]
+version = "Steam"
+base = 0x400000
+known_by = { at = [0xE66944], is = 0x0A2DDA9A }
+position = [0x21703D4, 0x14]
+forward = [0x21703D4, 0x38]
+axes = ["x", "z"]
+
 [[layer]]
 category = "cds"
 position = { codec = "saints-row-2.cds-positions" }

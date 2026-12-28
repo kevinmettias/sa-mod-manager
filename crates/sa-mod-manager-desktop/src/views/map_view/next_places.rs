@@ -214,8 +214,7 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
             whole_list(ui, panel, next.all);
         });
     });
-    let is_start = map.model.players.iter().all(|player| return player.is_start);
-    let from = if is_start { "where the game goes on" } else { "where you saved" };
+    let from = map.from_where();
     let nearest = if next.is_by_kind { "Nearest of its kind to" } else { "Nearest to" };
     ui.label(theme::muted(ui, format!("{nearest} {from}, in a straight line")));
     ui.add_space(2.0);
@@ -271,7 +270,7 @@ mod tests
     fn map_with_a_player() -> ShownMap
     {
         let mut map = sample_map();
-        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_home: false, is_played: true });
+        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_home: false, is_played: true, is_live: false });
         for marker in &mut map.model.markers
         {
             marker.state = MarkerState::Missing;

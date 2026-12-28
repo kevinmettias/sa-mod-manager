@@ -161,6 +161,11 @@ checklist instead. Without a word typed, the search offers what you opened with 
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth. Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
   still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
+  While San Andreas (version 1.0 US), GTA IV (1.2.0.59) or Saints Row 2 runs, the map shows where you are at that
+  moment and which way you face, and "Next up" and the distances count from there. The button with the cross hairs,
+  or `F`, lets the map go along with you until you drag it. For this the manager reads your place out of the running
+  game several times a second while the map is open; it never writes there. "Where you are while you play" under
+  the eye turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
   When you save in the game while the map is open, a card in its corner lists what that save finished, what it
   brought further along and what can be done since. The places are marked with a green tick, or a blue ring that
   is filled as far as you are, until you close the card. Several

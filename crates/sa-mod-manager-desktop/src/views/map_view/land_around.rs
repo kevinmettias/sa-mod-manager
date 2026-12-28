@@ -107,8 +107,9 @@ impl ManagerWindow
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.horizontal(|ui| {
-                let is_start = map.as_ref().is_some_and(|map| return map.model.players.iter().all(|player| return player.is_start));
-                heading(ui, Icon::Map, title.unwrap_or(if is_start { "The map" } else { "Around where you saved" }));
+                let around = map.as_ref().filter(|map| return map.model.players.iter().any(|player| return !player.is_start));
+                let around = around.map(|map| return format!("Around {}", map.from_where()));
+                heading(ui, Icon::Map, title.unwrap_or(around.as_deref().unwrap_or("The map")));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).clicked()
                     {
@@ -182,7 +183,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
             names.push((&marker.item_name, corner, anchor));
         }
     }
-    let players = PlayerMarks::lay_out(&painter, map, placed, &taken);
+    let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, &taken);
     taken.extend(players.covered());
     draw_district_names(&painter, &map.districts, placed, &Obstacles { marks: Vec::new(), plates: taken }, look, NameChoice::default());
 

@@ -48,6 +48,9 @@ pub(crate) struct GameView
     /// Nor is who holds which part of the city.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     turf_hidden: bool,
+    /// The map does not show where the player of the running game is.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    live_hidden: bool,
     /// What the player has not been to is covered.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unseen_covered: bool,
@@ -254,6 +257,7 @@ impl ManagerWindow
             icons_hidden: map.icons_hidden,
             closed_hidden: map.closed_hidden,
             turf_hidden: map.turf_hidden,
+            live_hidden: map.live_hidden,
             unseen_covered: map.unseen_covered,
             boundaries_shown: map.boundaries_shown,
             through_closed: map.through_closed,
@@ -288,6 +292,7 @@ impl ManagerWindow
         self.map_panel.icons_hidden = view.icons_hidden;
         self.map_panel.closed_hidden = view.closed_hidden;
         self.map_panel.turf_hidden = view.turf_hidden;
+        self.map_panel.live_hidden = view.live_hidden;
         self.map_panel.unseen_covered = view.unseen_covered;
         self.map_panel.boundaries_shown = view.boundaries_shown;
         self.map_panel.through_closed = view.through_closed;

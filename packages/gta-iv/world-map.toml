@@ -69,6 +69,19 @@ note = "The guards shoot."
 [[player]]
 position = ["player.coords.x", "player.coords.y"]
 
+# Where the running game holds the player, for the map to go along: the first of its players,
+# their character, its matrix, and there the place and the row that points forward. The
+# offsets are those of github.com/DK22Pac/plugin-sdk (plugin_IV). The address of the players
+# was found in the program by the pattern of the function that looks for the player's vehicle
+# (github.com/ThirteenAG/GTAIV.EFLC.FusionFix, comvars.ixx), which goes the same way. The
+# version is known by the number its maker gave this build. The episodes are the same program.
+[[live]]
+version = "1.2.0.59"
+base = 0x400000
+known_by = { at = [0xFE9024], is = 0xCC7E4BBA }
+position = [0x11A8808, 0x598, 0x20, 0x30]
+forward = [0x11A8808, 0x598, 0x20, 0x10]
+
 # Every category with a place in the world has a layer. These have none:
 # `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
 # the player is; an evening that raises `friendships` begins with a call too, and

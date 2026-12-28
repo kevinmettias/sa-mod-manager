@@ -19,7 +19,7 @@ use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_cali
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
 use crate::capabilities::world_map::{
-    Danger, Grounded, MapMarker, PlaceNumbers, WorldMapModel, calibration, load_world_map_model, player_places,
+    Danger, Grounded, MapMarker, PlayerPlace, PlaceNumbers, WorldMapModel, calibration, load_world_map_model, player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
@@ -27,9 +27,12 @@ use crate::workspace::other_installs_with;
 use std::sync::{Arc, OnceLock};
 
 mod changes;
+mod live_player;
 mod sharpening;
 
 pub(crate) use self::changes::{MapChanges, News};
+use self::live_player::LiveState;
+pub(crate) use self::live_player::LiveMark;
 use self::sharpening::{LateShapes, Shapes, Sharpening};
 
 /// How close a marker opened from a link or the list is shown.
@@ -130,6 +133,8 @@ pub(crate) struct ShownMap
     pub(crate) icons: Option<Arc<IconSource>>,
     /// What makes the picture sharp, when that takes longer than the rest.
     late_shapes: Option<LateShapes>,
+    /// Where the save has the players, while the running game says where they are.
+    saved_players: Option<Vec<PlayerPlace>>,
 }
 
 impl ShownMap
@@ -233,6 +238,7 @@ impl ShownMap
             model,
             icons,
             late_shapes: None,
+            saved_players: None,
             picture,
             transform: None,
             districts: Arc::default(),
@@ -367,6 +373,7 @@ impl ShownMap
             files_root: self.files_root.clone(),
             icons: self.icons.clone(),
             late_shapes: None,
+            saved_players: None,
         };
         map.lay_overlays();
         return map;
@@ -573,6 +580,10 @@ pub(crate) struct MapPanelState
     pub(crate) closed_hidden: bool,
     /// Nor is who holds which part of the city.
     pub(crate) turf_hidden: bool,
+    /// The player of the running game.
+    pub(crate) live: LiveState,
+    /// Nobody looks into the running game for that.
+    pub(crate) live_hidden: bool,
     /// What the player has not been to is covered, as on the game's own map.
     pub(crate) unseen_covered: bool,
     /// The boundaries of all districts are drawn, not only of those that were picked.
@@ -631,6 +642,7 @@ impl MapPanelState
             self.show(result);
         }
         self.follow_sharpening(context);
+        self.follow_player(context, Some(reading.install_root).filter(|_| return reading.is_running));
         let request = source.request(reading.install_root);
         let profile = request.profile().map(str::to_string);
         let marks = reading.marks.clone();
@@ -1393,6 +1405,8 @@ pub(crate) struct MapReading<'a>
 {
     pub(crate) install_root: &'a Path,
     pub(crate) marks: &'a ManualMarks,
+    /// The game of this folder runs.
+    pub(crate) is_running: bool,
 }
 
 #[cfg(test)]
