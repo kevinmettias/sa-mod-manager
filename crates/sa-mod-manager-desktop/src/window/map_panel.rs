@@ -28,9 +28,13 @@ use std::sync::{Arc, OnceLock};
 
 mod changes;
 mod live_player;
+mod session_view;
 mod sharpening;
 
 pub(crate) use self::changes::{MapChanges, News};
+#[cfg(test)]
+pub(crate) use self::session_view::sample_sessions;
+pub(crate) use self::session_view::SessionView;
 use self::live_player::LiveState;
 pub(crate) use self::live_player::LiveMark;
 use self::sharpening::{LateShapes, Shapes, Sharpening};
@@ -606,6 +610,10 @@ pub(crate) struct MapPanelState
     pub(crate) changes_wanted: bool,
     /// Bring the places where something changed into view when the map is next drawn.
     pub(crate) changes_in_view: bool,
+    /// Where the card about them ends, to the right.
+    pub(crate) changes_beside: Option<f32>,
+    /// The times of playing, while the map shows what one of them brought.
+    pub(crate) session: Option<SessionView>,
     /// The profile whose save was read last, and the one before that.
     read_profile: Option<String>,
     shown_profile: Option<String>,
@@ -885,7 +893,7 @@ impl MapPanelState
         (self.outlined, self.area_wanted) = (Vec::new(), None);
         self.fit_wanted = false;
         (self.route_wanted, self.route_start) = (false, None);
-        (self.changes, self.changes_wanted, self.changes_in_view) = (None, false, false);
+        (self.changes, self.changes_wanted, self.changes_in_view, self.session) = (None, false, false, None);
         self.forget_view();
         self.glide.arrive();
         self.live.end();

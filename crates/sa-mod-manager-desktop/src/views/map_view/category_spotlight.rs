@@ -1,6 +1,7 @@
 //! Pointing at a category in the list brings its places out on the map: they
 //! grow a little, those in a bubble come out of it, and everything else steps
-//! back until the pointer leaves the list.
+//! back until the pointer leaves the list. While the map shows one time of playing
+//! all of them stand back behind what that brought.
 
 use eframe::egui::{Context, Id, emath::easing};
 use std::collections::BTreeMap;
@@ -10,6 +11,18 @@ const COMING_OUT: f32 = 0.2;
 
 /// How much is left to be seen of what steps back.
 const STEPPED_BACK: f32 = 0.2;
+
+/// How far all marks have stepped back behind something else, from 0 to 1.
+fn far_back(context: &Context, are_all_back: bool) -> f32
+{
+    return context.animate_bool_with_time_and_easing(Id::new("map_marks_back"), are_all_back, COMING_OUT, easing::quadratic_in_out);
+}
+
+/// How visible that leaves a mark that belongs to no category of the list.
+pub(super) fn opacity_behind(context: &Context, are_all_back: bool) -> f32
+{
+    return 1.0 - far_back(context, are_all_back) * (1.0 - STEPPED_BACK);
+}
 
 /// How far each category is brought out in this frame.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -25,14 +38,16 @@ impl Spotlight
 {
     /// Follow the pointer in the list. Only `drawn` categories can come out:
     /// without a place on the map there is nothing to look at.
-    pub(super) fn follow<'c>(context: &Context, pointed: Option<&str>, drawn: impl Iterator<Item = &'c str>) -> Self
+    pub(super) fn follow<'c>(context: &Context, (pointed, are_all_back): (Option<&str>, bool), drawn: impl Iterator<Item = &'c str>) -> Self
     {
         // A slow start, so that the map stays calm while the pointer only passes.
         let far = |category: &str| {
             let id = Id::new(("map_brought_out", category));
             return context.animate_bool_with_time_and_easing(id, pointed == Some(category), COMING_OUT, easing::quadratic_in_out);
         };
-        return Self::of(drawn.map(|category| return (category, far(category))));
+        let back = far_back(context, are_all_back);
+        let pointed_at = Self::of(drawn.map(|category| return (category, far(category))));
+        return Self { whole: pointed_at.whole.max(back), ..pointed_at };
     }
 
     fn of<'c>(far: impl Iterator<Item = (&'c str, f32)>) -> Self

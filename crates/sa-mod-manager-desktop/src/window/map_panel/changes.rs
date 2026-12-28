@@ -5,7 +5,9 @@
 use eframe::egui;
 use super::{BTreeSet, MARKER_ZOOM, MapPanelState, MarkerKey, ShownMap};
 use super::super::save_since::SinceBefore;
+use crate::capabilities::progress::{ChangedItem, ItemSteps, MovedItem};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
+use crate::workspace::SessionProgress;
 
 /// What a save can have done with a marker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +29,44 @@ pub(crate) struct Change
     pub(crate) news: News,
 }
 
+/// Something that was done or is further along, with its name and that of its kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct NamedItem
+{
+    key: MarkerKey,
+    pub(crate) name: String,
+    pub(crate) category: String,
+    /// How much more of it there is, `0 \u{2192} 11`, where it is not done.
+    pub(crate) gained: Option<String>,
+}
+
+impl NamedItem
+{
+    fn done(item: &ChangedItem) -> Self
+    {
+        let key = MarkerKey { category: item.category_id.clone(), item: item.id.clone() };
+        return Self { key, name: item.name.clone(), category: item.category.clone(), gained: None };
+    }
+
+    fn further(item: &MovedItem) -> Self
+    {
+        let key = MarkerKey { category: item.category_id.clone(), item: item.id.clone() };
+        return Self { key, name: item.name.clone(), category: item.category.clone(), gained: Some(item.in_words()) };
+    }
+}
+
+/// All of what was done and is further along by its name, what was done first.
+fn by_name<'a>(done: impl Iterator<Item = &'a ChangedItem>, further: impl Iterator<Item = &'a MovedItem>) -> Vec<NamedItem>
+{
+    return done.map(NamedItem::done).chain(further.map(NamedItem::further)).collect();
+}
+
+/// The markers of what was done.
+fn keys_of(named: &[NamedItem]) -> Vec<MarkerKey>
+{
+    return named.iter().filter(|item| return item.gained.is_none()).map(|item| return item.key.clone()).collect();
+}
+
 /// What changed between an earlier save and the one that is shown.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct MapChanges
@@ -42,8 +82,16 @@ pub(crate) struct MapChanges
     pub(crate) is_of_several: bool,
     /// The game's own percentage, before and after.
     pub(crate) percent: Option<(String, String)>,
+    /// All of it by its name, where the two saves are more than two maps.
+    named: Vec<NamedItem>,
+    /// How far something was after a time of playing; it may be further by now.
+    steps_then: Vec<(MarkerKey, ItemSteps)>,
+    /// It is what one time of playing brought, whatever became of that later.
+    pub(crate) is_of_session: bool,
     /// Those of them that this map has, what was done first.
     shown: Vec<Change>,
+    /// What has no marker on this map.
+    elsewhere: Vec<NamedItem>,
     /// It is about a save that the map still reads.
     is_ahead: bool,
 }
@@ -102,14 +150,31 @@ impl MapChanges
     /// The same between two saves that the checklist has compared.
     pub(crate) fn of_saves(since: &SinceBefore) -> Self
     {
-        let done = since.items.iter().filter(|item| return item.is_done);
-        let further = since.moved.iter().filter(|item| return item.has_more());
+        let further = || return since.moved.iter().filter(|item| return item.has_more());
+        let named = by_name(since.items.iter().filter(|item| return item.is_done), further());
         return Self {
-            done: done.map(|item| return MarkerKey { category: item.category_id.clone(), item: item.id.clone() }).collect(),
-            further: further.map(|item| return (MarkerKey { category: item.category_id.clone(), item: item.id.clone() }, item.was)).collect(),
+            done: keys_of(&named),
+            named,
+            further: further().map(|item| return (MarkerKey { category: item.category_id.clone(), item: item.id.clone() }, item.was)).collect(),
             opened: since.opened.iter().map(|item| return MarkerKey { category: item.category_id.clone(), item: item.id.clone() }).collect(),
             since: Some(since.written_unix),
             percent: since.game_percent.clone(),
+            ..Self::default()
+        };
+    }
+
+    /// What one time of playing brought.
+    pub(super) fn of_session(session: &SessionProgress) -> Self
+    {
+        let named = by_name(session.done(), session.moved.iter());
+        let key = |category: &String, item: &String| return MarkerKey { category: category.clone(), item: item.clone() };
+        return Self {
+            done: keys_of(&named),
+            named,
+            further: session.moved.iter().map(|item| return (key(&item.category_id, &item.id), item.was)).collect(),
+            steps_then: session.moved.iter().map(|item| return (key(&item.category_id, &item.id), item.now.clone())).collect(),
+            is_of_session: true,
+            is_ahead: true,
             ..Self::default()
         };
     }
@@ -148,10 +213,12 @@ impl MapChanges
         let opened = self.opened.iter().map(|key| return (key, News::Opened));
         let on_map = done.chain(further).chain(opened).filter_map(|(key, news)| {
             let (marker, found) = map.model.markers.iter().enumerate().find(|(_, marker)| return key.is(marker))?;
-            return is_still_so(map, found, news).then_some(Change { marker, news });
+            return (self.is_of_session || is_still_so(map, found, news)).then_some(Change { marker, news });
         });
         let mut seen = BTreeSet::new();
         self.shown = on_map.filter(|change| return seen.insert(change.marker)).collect();
+        let is_elsewhere = |item: &&NamedItem| return !map.model.markers.iter().any(|marker| return item.key.is(marker));
+        self.elsewhere = self.named.iter().filter(is_elsewhere).cloned().collect();
     }
 
     /// A save that did all of these markers of the map.
@@ -176,13 +243,27 @@ impl MapChanges
         return &self.shown;
     }
 
+    pub(crate) fn elsewhere(&self) -> &[NamedItem]
+    {
+        return &self.elsewhere;
+    }
+
+    /// How far the marker was with this: after that time of playing, or in the shown save.
+    pub(crate) fn steps_of<'a>(&'a self, map: &'a ShownMap, marker: &MapMarker) -> Option<&'a ItemSteps>
+    {
+        let then = self.steps_then.iter().find(|(key, _)| return key.is(marker)).map(|(_, steps)| return steps);
+        return then.or_else(|| return map.model.progress.steps_of(&marker.category, &marker.item_id));
+    }
+
     /// How many were done, are further along, and opened.
     pub(crate) fn counts(&self) -> [usize; 3]
     {
         let count = |is_it: fn(News) -> bool| return self.shown.iter().filter(|change| return is_it(change.news)).count();
+        let further = self.elsewhere.iter().filter(|item| return item.gained.is_some()).count();
+        let done = self.elsewhere.len().saturating_sub(further);
         return [
-            count(|news| return news == News::Done),
-            count(|news| return matches!(news, News::Further { .. })),
+            count(|news| return news == News::Done).saturating_add(done),
+            count(|news| return matches!(news, News::Further { .. })).saturating_add(further),
             count(|news| return news == News::Opened),
         ];
     }
@@ -230,6 +311,16 @@ impl MapPanelState
         // After a wish to read all files again only the map on the screen is left.
         let before = self.last_read.clone().or_else(|| return self.map.clone());
         let before = before.filter(|before| return is_same_profile && goes_on(before, map));
+        if self.session.is_some()
+        {
+            // The news belongs to a time of playing, and is told with that.
+            if before.is_some_and(|before| return MapChanges::between(&before, map).is_some())
+            {
+                self.expect_newer_session();
+            }
+            self.settle_changes(map);
+            return;
+        }
         let open = self.changes.take();
         self.changes = match before
         {
@@ -244,14 +335,14 @@ impl MapPanelState
         self.settle_changes(map);
     }
 
-    fn settle_changes(&mut self, map: &ShownMap)
+    pub(super) fn settle_changes(&mut self, map: &ShownMap)
     {
         if let Some(changes) = &mut self.changes
         {
             changes.is_ahead = false;
             changes.find(map);
         }
-        if self.changes.as_ref().is_some_and(|changes| return changes.shown.is_empty())
+        if self.changes.as_ref().is_some_and(|changes| return changes.shown.is_empty() && !changes.is_of_session)
         {
             self.changes = None;
         }
@@ -260,6 +351,7 @@ impl MapPanelState
     /// Show these on the map, and go to where they are.
     pub(crate) fn show_changes(&mut self, changes: MapChanges)
     {
+        self.session = None;
         self.changes = Some(MapChanges { is_ahead: true, ..changes });
         self.selected = None;
         self.pins.selected = None;
@@ -291,7 +383,10 @@ impl MapPanelState
         let part = places.map(|place| return egui::Rect::from_min_max(place, place)).reduce(|one, other| return one.union(other));
         if let Some(part) = part
         {
-            self.camera.show_part(canvas, picture, part, MARKER_ZOOM);
+            // Beside the card that tells of them, where that leaves the larger part.
+            let left = self.changes_beside.filter(|left| return canvas.right() - left > canvas.width() / 2.0);
+            let room = left.map_or(canvas, |left| return canvas.with_min_x(left));
+            self.camera.show_part_in(room, canvas, picture, part, MARKER_ZOOM);
         }
         return part.is_some();
     }

@@ -1,5 +1,6 @@
 use super::*;
-use super::super::super::super::window::{DistrictLabel, sample_map};
+use super::super::view_controls::OVERLAY_MARGIN;
+use super::super::super::super::window::{DistrictLabel, SessionView, sample_map, sample_sessions};
 
 const SCREEN: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
 
@@ -182,6 +183,31 @@ fn the_list_folds_away_and_comes_back_for_a_search()
     };
     frame(&context, &mut panel, &map, vec![search]);
     assert!(!panel.list_folded, "the search field is in the list");
+}
+
+#[test]
+fn the_sessions_open_with_their_button_and_go_with_the_keys()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    panel.map = Some(std::sync::Arc::new(sample_map()));
+    let button = pos2(ControlPlates::beside_upper_left(SCREEN).x - 20.0, OVERLAY_MARGIN + 10.0);
+    assert!(click(&context, &mut panel, &map, button).is_none(), "the button takes the click");
+    panel.take_sessions(&sample_sessions(), (false, None));
+    let shown = |panel: &MapPanelState| return panel.session.as_ref().and_then(SessionView::at);
+    assert_eq!(shown(&panel), Some(2));
+    frame(&context, &mut panel, &map, vec![key(egui::Key::PageUp), key(egui::Key::PageUp)]);
+    assert_eq!(shown(&panel), Some(1), "one press, one step");
+    frame(&context, &mut panel, &map, vec![key(egui::Key::PageDown)]);
+    assert_eq!(shown(&panel), Some(2));
+    panel.selected = map.model.markers.first().map(MarkerKey::of);
+    assert!(matches!(frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]), Some(MapAction::Deselect)), "the card of a place first");
+    panel.selected = None;
+    assert!(frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]).is_none());
+    assert!(panel.session.is_none());
+    frame(&context, &mut panel, &map, vec![key(egui::Key::S)]);
+    assert!(panel.session.is_some());
 }
 
 #[test]

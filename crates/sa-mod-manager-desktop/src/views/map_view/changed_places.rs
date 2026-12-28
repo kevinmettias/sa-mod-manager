@@ -1,7 +1,8 @@
 //! The places where a newer save did something, over all other marks: a green
 //! tick where something was done, a ring round what opened, and one that is filled
 //! as far as it is round what is further along. They are there whatever the filters
-//! hide, until the card about them is closed.
+//! hide, until the card about them is closed. What one time of playing brought is
+//! marked in the same way.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
 use crate::capabilities::progress::ItemSteps;
@@ -49,7 +50,8 @@ pub(super) struct ChangedPlaces
 fn changed_places(panel: &MapPanelState, map: &ShownMap) -> Vec<(Pos2, ChangedPlace)>
 {
     let mut places: BTreeMap<[u64; 2], (Pos2, ChangedPlace)> = BTreeMap::new();
-    for change in panel.changes.iter().flat_map(|changes| return changes.all())
+    let all = panel.changes.iter().flat_map(|changes| return changes.all().iter().map(move |change| return (changes, change)));
+    for (changes, change) in all
     {
         let marker = map.model.markers.get(change.marker);
         let Some((marker, world, at)) = marker.and_then(|marker| return Some((marker, marker.world?, map.place(marker)?))) else
@@ -66,7 +68,7 @@ fn changed_places(panel: &MapPanelState, map: &ShownMap) -> Vec<(Pos2, ChangedPl
             News::Done => place.done = place.done.saturating_add(1),
             News::Further { .. } =>
             {
-                let steps = map.model.progress.steps_of(&marker.category, &marker.item_id);
+                let steps = changes.steps_of(map, marker);
                 place.left = place.left.or_else(|| return Some((change.marker, steps.map_or(0.0, ItemSteps::share))));
             }
             News::Opened => place.left = place.left.or(Some((change.marker, 1.0))),

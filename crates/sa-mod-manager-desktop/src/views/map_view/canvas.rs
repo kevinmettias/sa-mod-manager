@@ -4,6 +4,7 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use super::MapAction;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
+use super::category_spotlight::opacity_behind;
 use super::changed_places::ChangedPlaces;
 use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_closed_areas, draw_closed_labels};
 use super::floating_windows::WindowsOverMap;
@@ -14,7 +15,7 @@ use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
 use super::landings::Landings;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
-use super::markers::{Hit, Marks};
+use super::markers::{Hit, Marks, at_opacity};
 use super::no_map::no_picture_card;
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
@@ -23,7 +24,7 @@ use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
-use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
+use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, sessions_button};
 use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
@@ -178,9 +179,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let at_player = pointer.filter(|_| return held.is_none());
     let player = players.draw(&painter, false, at_player);
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
-    useful.draw(&painter, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
-    landings.draw(&painter, map, asked);
-    further.draw(&painter, map);
+    let behind = at_opacity(&painter, opacity_behind(ui.ctx(), panel.is_about_session()));
+    useful.draw(&behind, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
+    landings.draw(if asked.is_some() { &painter } else { &behind }, map, asked);
+    further.draw(&behind, map);
     marks.draw(&painter, panel, map, &people, hovered);
     draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
@@ -284,6 +286,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         action = Some(clicked);
     }
     fold_button(ui, panel, &controls);
+    sessions_button(ui, panel, &controls);
     if let Some(small) = small
     {
         small.show(ui, panel, map, look, canvas);
@@ -551,7 +554,7 @@ impl TopNote
         {
             return None;
         };
-        let corner = pos2(canvas.left() + OVERLAY_MARGIN + PLATE_SIDE + 8.0, canvas.top() + OVERLAY_MARGIN);
+        let corner = ControlPlates::beside_upper_left(canvas);
         let (corner, room) = windows.place_beside_card(corner, canvas);
         return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text });
     }

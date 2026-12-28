@@ -176,6 +176,10 @@ checklist instead. Without a word typed, the search offers what you opened with 
   is filled as far as you are, until you close the card. Several
   saves add up. "Show what changed" under the eye, or "Show on the map" at "What changed" on the checklist, shows
   the same since the save before.
+  The clock beside the button of the list, or the S key, shows your sessions: what each time you played brought, and
+  where. Each one is a bar as high as much was done; click or drag over them, or press Page Up and Page Down, to
+  go from one to another. All other marks step back meanwhile, and what has no place, such as a skill, is listed too.
+  "Show on the map" at "Your sessions" on the checklist opens the same.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done. In GTA V a third one leaves only what one
   of the characters can do.

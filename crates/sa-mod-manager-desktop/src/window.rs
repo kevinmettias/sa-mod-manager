@@ -97,9 +97,11 @@ pub(super) use self::area_part::AreaPart;
 pub(super) use self::outlined_area::OutlinedArea;
 pub(super) use self::map_closed::ClosedShape;
 pub(super) use self::map_overlays::{TurfShape, UnseenGround, turf_color};
-pub(super) use self::map_panel::{DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, ShownMap};
+pub(super) use self::map_panel::{
+    DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, SessionView, ShownMap,
+};
 #[cfg(test)]
-pub(super) use self::map_panel::tests::sample_map;
+pub(super) use self::map_panel::{sample_sessions, tests::sample_map};
 pub(super) use self::map_camera::MapCamera;
 pub(super) use self::map_look::MapLook;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};

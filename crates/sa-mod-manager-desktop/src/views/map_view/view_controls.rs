@@ -28,6 +28,9 @@ const OPTIONS_WIDTH: f32 = 250.0;
 /// The usual sizes of large pictures, by their longer side.
 const PICTURE_SIZES: [(&str, usize); 3] = [("4K", 4096), ("8K", 8192), ("16K", 16_384)];
 
+/// Between one plate and the next.
+const PLATE_GAP: f32 = 8.0;
+
 /// The side of a plate with one button.
 pub(super) const PLATE_SIDE: f32 = ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
 
@@ -55,6 +58,7 @@ fn plate(ui: &mut egui::Ui, area: Rect, draw: impl FnOnce(&mut egui::Ui))
 pub(super) struct ControlPlates
 {
     fold: Rect,
+    sessions: Rect,
     places: Rect,
     zoom: Rect,
 }
@@ -64,18 +68,38 @@ impl ControlPlates
     pub(super) fn on(canvas: Rect, map: &ShownMap) -> Self
     {
         let fold = Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
+        let sessions = fold.translate(vec2(PLATE_SIDE + PLATE_GAP, 0.0));
         let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
         let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
         let zoom = Rect::from_min_size(pos2(right, canvas.bottom() - OVERLAY_MARGIN - zoom_height), vec2(PLATE_SIDE, zoom_height));
         let count: f32 = if map.model.players.is_empty() { 2.0 } else { 3.0 };
         let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
-        let places = Rect::from_min_size(pos2(right, zoom.top() - 8.0 - height), vec2(PLATE_SIDE, height));
-        return Self { fold, places, zoom };
+        let places = Rect::from_min_size(pos2(right, zoom.top() - PLATE_GAP - height), vec2(PLATE_SIDE, height));
+        return Self { fold, sessions, places, zoom };
     }
 
-    pub(super) fn all(&self) -> [Rect; 3]
+    pub(super) fn all(&self) -> [Rect; 4]
     {
-        return [self.fold, self.places, self.zoom];
+        return [self.fold, self.sessions, self.places, self.zoom];
+    }
+
+    /// Where something may stand beside the buttons in the upper left corner.
+    pub(super) fn beside_upper_left(canvas: Rect) -> egui::Pos2
+    {
+        return pos2(canvas.left() + OVERLAY_MARGIN + 2.0 * (PLATE_SIDE + PLATE_GAP), canvas.top() + OVERLAY_MARGIN);
+    }
+}
+
+/// Opens what each time of playing brought, and closes it.
+pub(super) fn sessions_button(ui: &mut egui::Ui, panel: &mut MapPanelState, plates: &ControlPlates)
+{
+    let is_open = panel.session.is_some();
+    let hint = if is_open { "Close your sessions (S)" } else { "Your sessions: what each time you played brought, and where (S)" };
+    let mut is_clicked = false;
+    plate(ui, plates.sessions, |ui| is_clicked = icon_toggle(ui, Icon::Clock, hint, is_open).clicked());
+    if is_clicked
+    {
+        panel.turn_sessions();
     }
 }
 

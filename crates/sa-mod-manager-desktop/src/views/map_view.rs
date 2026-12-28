@@ -44,6 +44,8 @@ mod person_names;
 mod pointed;
 mod place;
 mod route_line;
+mod session_card;
+mod session_strip;
 mod sidebar;
 mod small_map;
 mod stop_list;
@@ -180,6 +182,21 @@ impl ManagerWindow
         }
     }
 
+    /// Keep the times of playing up to date while the map shows one of them.
+    fn follow_session(&mut self, context: &egui::Context, install_root: &Path)
+    {
+        if self.map_panel.session.is_none()
+        {
+            return;
+        }
+        self.completion.history.is_wanted = true;
+        self.completion.follow(context, &self.save_source, install_root);
+        let each = self.play_sessions();
+        let is_reading = self.completion.is_loading() || self.completion.history.is_loading();
+        let error = self.completion.error.as_ref().or(self.completion.history.error.as_ref());
+        self.map_panel.take_sessions(&each, (is_reading, error));
+    }
+
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.package_notice(ui)
@@ -189,6 +206,7 @@ impl ManagerWindow
         let install_root = self.game_root();
         self.follow_map(ui.ctx());
         self.follow_wanted_changes(ui.ctx(), &install_root);
+        self.follow_session(ui.ctx(), &install_root);
         let map = self.map_panel.map.clone();
         self.save_picker(ui, &PickerStatus {
             shown: map.as_ref().map(|map| return &map.save),

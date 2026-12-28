@@ -2,6 +2,7 @@
 //! that was done in it.
 
 use eframe::egui;
+use super::ChecklistAction;
 use super::group_cards::GroupSign;
 use super::item_row::{ItemRow, sign_of_item, small_font};
 use super::sections::When;
@@ -83,7 +84,7 @@ fn sign_of_session<'c>(checklist: &'c Checklist, session: &SessionProgress) -> O
 }
 
 /// When a session began, and how long it took: `Today, 18:28` and `25 min`.
-fn time_in_words(session: &SessionProgress) -> [String; 2]
+pub(in crate::views) fn time_in_words(session: &SessionProgress) -> [String; 2]
 {
     let length = match session.time
     {
@@ -121,8 +122,18 @@ fn told_line(ui: &mut egui::Ui, kind: &str, names: &str)
     });
 }
 
-/// Everything a session brought. Returns whether it was asked what changed since then.
-fn whole_session(ui: &mut egui::Ui, session: &SessionProgress) -> bool
+/// What somebody wants to see of a session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked
+{
+    /// What changed since the save from before it.
+    Since,
+    /// Where it all was.
+    OnMap,
+}
+
+/// Everything a session brought.
+fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) -> Option<Asked>
 {
     ui.spacing_mut().item_spacing.y = 4.0;
     for group in kinds_done(session)
@@ -144,24 +155,37 @@ fn whole_session(ui: &mut egui::Ui, session: &SessionProgress) -> bool
     let saves = if session.saves == 1 { "One save".to_string() } else { format!("{} saves, the last", session.saves) };
     let at = time_of(session.last_unix).map(|time| return format!(" at {time}")).unwrap_or_default();
     ui.label(theme::muted(ui, format!("{saves}{at}")));
-    let mut is_asked = false;
-    if session.before.is_some()
+    let mut asked = None;
+    let has_places = has_map && (session.done().next().is_some() || !session.moved.is_empty());
+    if session.before.is_none() && !has_places
     {
-        ui.add_space(2.0);
-        let button = labeled_button(ui, Icon::Clock, "What changed since", Weight::Plain);
-        is_asked = button.on_hover_text("Compare the shown save with the one from before this session").clicked();
-        ui.add_space(4.0);
+        return None;
     }
-    return is_asked;
+    ui.add_space(2.0);
+    ui.horizontal_wrapped(|ui| {
+        if has_places
+            && labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Mark where all of this was").clicked()
+        {
+            asked = Some(Asked::OnMap);
+        }
+        let hint = "Compare the shown save with the one from before this session";
+        if session.before.is_some() && labeled_button(ui, Icon::Clock, "What changed since", Weight::Plain).on_hover_text(hint).clicked()
+        {
+            asked = Some(Asked::Since);
+        }
+    });
+    ui.add_space(4.0);
+    return asked;
 }
 
 /// The card with every session that has a save, the last one first.
-pub(super) fn sessions_card(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress], since: &mut SincePanelState)
+pub(super) fn sessions_card(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress], since: &mut SincePanelState) -> Option<ChecklistAction>
 {
+    let mut action = None;
     // One time alone has nothing before it that it could be held against.
     if sessions.len() < 2
     {
-        return;
+        return None;
     }
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -170,16 +194,20 @@ pub(super) fn sessions_card(ui: &mut egui::Ui, checklist: &Checklist, sessions: 
         for session in sessions.iter().rev().take(list.shown(ui))
         {
             let time = time_in_words(session);
-            let mut is_asked = false;
+            let mut asked = None;
             let row = session_row(ui, checklist, session, &time);
-            row.show_fold(ui, ("play_session", session.first_unix), |ui| is_asked = whole_session(ui, session));
-            if is_asked
+            let has_map = !checklist.mapped.is_empty();
+            row.show_fold(ui, ("play_session", session.first_unix), |ui| asked = whole_session(ui, session, has_map));
+            match asked
             {
-                since.choose(session.before.clone());
+                Some(Asked::Since) => since.choose(session.before.clone()),
+                Some(Asked::OnMap) => action = Some(ChecklistAction::ShowSessionOnMap(session.first_unix)),
+                None => {}
             }
         }
         list.more_button(ui);
     });
+    return action;
 }
 
 /// The last few sessions, for a page that only names them. Returns whether one was clicked.

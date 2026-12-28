@@ -256,6 +256,7 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
         let look = RowLook {
             is_selected: panel.selected.as_ref().is_some_and(|key| return key.is(marker)),
             is_faded: panel.pins.hiding(marker).is_some(),
+            is_news: false,
             end: distance.as_deref().map(|words| return (words, colors(ui).muted)),
         };
         let row = marker_row(ui, map, marker, look);

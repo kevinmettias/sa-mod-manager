@@ -1,11 +1,13 @@
 //! What a newer save did, over the upper left corner of the map: each thing that
 //! was done, what is further along, and what opened. It stays until somebody closes
-//! it, for they were playing when it came.
+//! it, for they were playing when it came. The card of one time of playing lists what
+//! that brought in the same way.
 
 use eframe::egui::{self, Rect, pos2, vec2};
 use super::MapAction;
 use super::floating_windows::CHANGES_CARD;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
+use super::session_card::session_card;
 use super::marker_list::{BADGE_COLUMN, ROW_HEIGHT, RowLook, TEXT_COLUMN, marker_row};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 use super::super::cards::{floating_frame, overline};
@@ -21,7 +23,7 @@ const WIDTH: f32 = 300.0;
 const MOST_ROWS: f32 = 6.0;
 const MOST_OF_HEIGHT: f32 = 0.4;
 
-const SIGN_SIDE: f32 = 22.0;
+pub(super) const SIGN_SIDE: f32 = 22.0;
 
 /// Draw it, unless the card of a place needs the room. What the pointer is on is
 /// marked on the map, so this comes before the map is drawn.
@@ -32,32 +34,102 @@ pub(super) fn changes_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelStat
     {
         return None;
     }
-    let changes = panel.changes.take().filter(|changes| return !changes.all().is_empty())?;
+    if panel.session.is_some()
+    {
+        return session_card(ui, canvas, panel, map);
+    }
+    let Some(changes) = panel.changes.take().filter(|changes| return !changes.all().is_empty()) else
+    {
+        panel.changes_beside = None;
+        return None;
+    };
     let mut action = None;
     let mut is_closed = false;
-    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN + PLATE_SIDE + 8.0);
-    egui::Area::new(egui::Id::new(CHANGES_CARD)).fixed_pos(corner).show(ui.ctx(), |ui| {
-        floating_frame(ui).show(ui, |ui| {
-            ui.set_width(WIDTH.min(canvas.width() - 4.0 * OVERLAY_MARGIN));
-            is_closed = head(ui, &changes);
-            let most = (canvas.height() * MOST_OF_HEIGHT).min(MOST_ROWS * ROW_HEIGHT);
-            show_faded_in_card(ui, egui::ScrollArea::vertical().id_salt("map_changes").max_height(most), |ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                action = rows(ui, panel, map, &changes);
-            });
-            if changes.all().len() > 1
-            {
-                ui.add_space(2.0);
-                if labeled_button(ui, Icon::WholeMap, "Show them all", Weight::Plain).on_hover_text("Bring all of these places into view").clicked()
-                {
-                    panel.changes_in_view = true;
-                }
-            }
-        });
+    let right = over_corner(ui, canvas, |ui| {
+        is_closed = head(ui, &changes);
+        action = listed(ui, canvas, panel, map, &changes);
     });
+    panel.changes_beside = Some(right);
     panel.changes = Some(changes).filter(|_| return !is_closed);
     return action;
 }
+
+/// Draw a card in the upper left corner, below the button there. Returns where it ends
+/// to the right.
+pub(super) fn over_corner(ui: &egui::Ui, canvas: Rect, contents: impl FnOnce(&mut egui::Ui)) -> f32
+{
+    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN + PLATE_SIDE + 8.0);
+    let card = egui::Area::new(egui::Id::new(CHANGES_CARD)).fixed_pos(corner).show(ui.ctx(), |ui| {
+        floating_frame(ui).show(ui, |ui| {
+            ui.set_width(WIDTH.min(canvas.width() - 4.0 * OVERLAY_MARGIN));
+            contents(ui);
+        });
+    });
+    return card.response.rect.right();
+}
+
+/// A row for each, and the way to see all of their places.
+pub(super) fn listed(ui: &mut egui::Ui, canvas: Rect, panel: &mut MapPanelState, map: &ShownMap, changes: &MapChanges) -> Option<MapAction>
+{
+    let mut action = None;
+    let most = (canvas.height() * MOST_OF_HEIGHT).min(MOST_ROWS * ROW_HEIGHT);
+    show_faded_in_card(ui, egui::ScrollArea::vertical().id_salt("map_changes").max_height(most), |ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        action = rows(ui, panel, map, changes);
+        without_places(ui, changes);
+    });
+    if changes.all().len() > 1
+    {
+        ui.add_space(2.0);
+        if labeled_button(ui, Icon::WholeMap, "Show them all", Weight::Plain).on_hover_text("Bring all of these places into view").clicked()
+        {
+            panel.changes_in_view = true;
+        }
+    }
+    return action;
+}
+
+/// What lies nowhere: a skill, or a sum of other things.
+fn without_places(ui: &mut egui::Ui, changes: &MapChanges)
+{
+    if changes.elsewhere().is_empty()
+    {
+        return;
+    }
+    if !changes.all().is_empty()
+    {
+        ui.add_space(8.0);
+    }
+    overline(ui, "Not on the map");
+    ui.add_space(2.0);
+    for item in changes.elsewhere()
+    {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.add_space(BADGE_COLUMN - SMALL_SIGN / 2.0);
+            let (sign, color) = if item.gained.is_none() { (Icon::Check, colors(ui).done) } else { (Icon::Telemetry, colors(ui).accent) };
+            sign.show(ui, SMALL_SIGN, color);
+            ui.add_space(TEXT_COLUMN - BADGE_COLUMN - SMALL_SIGN / 2.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(10.0);
+                if let Some(gained) = &item.gained
+                {
+                    ui.label(theme::strong(ui, gained, theme::SMALL_SIZE).color(colors(ui).accent));
+                    ui.add_space(8.0);
+                }
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.add(egui::Label::new(item.name.as_str()).truncate());
+                    ui.add(egui::Label::new(egui::RichText::new(item.category.as_str()).size(theme::SMALL_SIZE).color(colors(ui).faint)).truncate());
+                });
+            });
+        });
+        ui.add_space(4.0);
+    }
+}
+
+/// The side of the tick before what has no marker.
+const SMALL_SIGN: f32 = 16.0;
 
 /// Whether the card of a place, at the other side of the map, leaves room for this one.
 fn fits_beside_a_card(width: f32) -> bool
@@ -137,8 +209,9 @@ fn since(changes: &MapChanges) -> String
 fn rows(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, changes: &MapChanges) -> Option<MapAction>
 {
     let mut action = None;
-    // The title is about the first kind.
-    let mut above = changes.all().first().map(|change| return heading(change.news));
+    // The title is about the first kind, but that of a time of playing says when it was.
+    let mut above = changes.all().first().filter(|_| return !changes.is_of_session).map(|change| return heading(change.news));
+    let mut is_first = true;
     for change in changes.all()
     {
         let Some(marker) = map.model.markers.get(change.marker) else
@@ -148,18 +221,19 @@ fn rows(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, changes: &
         let heading = heading(change.news);
         if above.replace(heading) != Some(heading)
         {
-            ui.add_space(8.0);
+            ui.add_space(if is_first { 0.0 } else { 8.0 });
             overline(ui, heading);
             ui.add_space(2.0);
         }
-        let steps = map.model.progress.steps_of(&marker.category, &marker.item_id);
+        is_first = false;
+        let steps = changes.steps_of(map, marker);
         let gained = match change.news
         {
             News::Further { was } => steps.map(|steps| return steps.in_words_from(was)),
             News::Done | News::Opened => None,
         };
         let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
-        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, end: gained.as_deref().map(|words| return (words, colors(ui).accent)) });
+        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, is_news: true, end: gained.as_deref().map(|words| return (words, colors(ui).accent)) });
         if row.hovered() || row.has_focus()
         {
             panel.pointed = Some(MarkerKey::of(marker));

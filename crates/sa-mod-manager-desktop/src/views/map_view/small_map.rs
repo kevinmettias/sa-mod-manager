@@ -11,7 +11,7 @@ use super::open_sea::draw_open_sea;
 use super::route_line::{LINE_COLOR, points_of};
 use super::view_controls::OVERLAY_MARGIN;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapLook, MapPanelState, ShownMap};
+use super::super::super::window::{MapLook, MapPanelState, News, ShownMap};
 
 /// It comes when less than this share of the land is in sight.
 const LITTLE: f32 = 0.45;
@@ -148,7 +148,7 @@ impl SmallMap
         {
             inner.rect_filled(part, CornerRadius::ZERO, if is_dark { OUT_OF_SIGHT_ON_DARK } else { OUT_OF_SIGHT });
         }
-        self.draw_places(&inner, panel, map);
+        self.draw_places(ui, &inner, (panel, map));
         inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(3.5_f32, FRAME_EDGE), StrokeKind::Middle);
         inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(1.5_f32, FRAME_INK), StrokeKind::Middle);
         // The picture ends square; its plate covers the corners.
@@ -156,7 +156,7 @@ impl SmallMap
     }
 
     /// The route, what is looked for, what is selected and where the player is.
-    fn draw_places(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap)
+    fn draw_places(&self, ui: &egui::Ui, painter: &egui::Painter, (panel, map): (&MapPanelState, &ShownMap))
     {
         let on_it = |point: Pos2| return self.placed.lerp_inside(point.to_vec2());
         // A route through a whole city would hide it here: only the way to the next stop is bright.
@@ -172,7 +172,16 @@ impl SmallMap
         }
         let looked_for = map.model.markers.iter().filter(|marker| return marker.is_open() && panel.shows(map, marker));
         let looked_for = looked_for.filter(|marker| return panel.pins.hiding(marker).is_none());
-        let dots: Vec<(Pos2, Color32)> = looked_for.filter_map(|marker| return Some((on_it(map.place(marker)?), look_of_marker(map, marker).color))).collect();
+        let mut dots: Vec<(Pos2, Color32)> = looked_for.filter_map(|marker| return Some((on_it(map.place(marker)?), look_of_marker(map, marker).color))).collect();
+        if panel.session.is_some()
+        {
+            // The map is about what was done now, not about what is left.
+            let brought = panel.changes.iter().flat_map(|changes| return changes.all());
+            dots = brought.filter_map(|change| {
+                let color = if change.news == News::Done { colors(ui).done } else { colors(ui).accent };
+                return Some((on_it(map.place(map.model.markers.get(change.marker)?)?), color));
+            }).collect();
+        }
         for (at, color) in dots.iter().filter(|_| return dots.len() <= MOST_DOTS)
         {
             painter.circle_filled(*at, DOT + 1.0, FRAME_EDGE);

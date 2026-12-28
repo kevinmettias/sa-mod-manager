@@ -1,5 +1,5 @@
 //! The windows that lie over the map: the bar of the route, the card of a place
-//! and what a newer save did. What the map writes goes around them.
+//! and what a newer save or a time of playing did. What the map writes goes around them.
 
 use eframe::egui::{self, Pos2, Rangef, Rect};
 use super::super::super::window::{MapPanelState, ShownMap};
@@ -53,7 +53,8 @@ impl WindowsOverMap
     pub(super) fn of(context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Self
     {
         let route_bar = panel.route.as_ref().and_then(|_| return place_of(context, ROUTE_BAR));
-        let changes = panel.changes.as_ref().and_then(|_| return place_of(context, CHANGES_CARD));
+        let has_changes = panel.changes.is_some() || panel.session.is_some();
+        let changes = place_of(context, CHANGES_CARD).filter(|_| return has_changes);
         return Self { route_bar, card: card_over_map(context, panel, map), changes };
     }
 

@@ -190,6 +190,8 @@ enum ChecklistAction
     ShowRegionOnMap,
     /// Mark what changed since the save before on the map.
     ShowChangesOnMap,
+    /// Mark what the time of playing brought whose first save was written then.
+    ShowSessionOnMap(u64),
     /// Open the map on these categories alone, with the filter and the region of the list.
     ShowCategoriesOnMap(Vec<String>),
     /// Go for this category, or no longer.
@@ -500,6 +502,11 @@ impl ManagerWindow
             Some(ChecklistAction::ShowChangesOnMap) =>
             {
                 self.map_panel.changes_wanted = true;
+                self.tab = UiTab::Map;
+            }
+            Some(ChecklistAction::ShowSessionOnMap(first_unix)) =>
+            {
+                self.map_panel.open_session(first_unix);
                 self.tab = UiTab::Map;
             }
             Some(ChecklistAction::ShowRegionOnMap) =>
@@ -885,7 +892,7 @@ fn cards(
     }
     // What was just done is what a player comes to see after a session.
     let action = self::since::since_card(ui, checklist, since, past.history).or(action);
-    self::session_list::sessions_card(ui, checklist, past.sessions, since);
+    let action = self::session_list::sessions_card(ui, checklist, past.sessions, since).or(action);
     let action = self::story_card::story_card(ui, checklist).or(action);
     if shape != PageShape::TwoSides
     {
