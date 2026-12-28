@@ -199,6 +199,8 @@ struct Asked
     is_searching: bool,
     /// How many items the search finds, whether the filter lists them or not.
     found: usize,
+    /// One list by the distance, and what has no place below it.
+    is_by_distance: bool,
 }
 
 impl Asked
@@ -227,7 +229,7 @@ impl Asked
     /// not listed.
     fn has_cards(&self, groups: usize) -> bool
     {
-        return groups > 1 && !self.is_handful();
+        return groups > 1 && !self.is_handful() && !self.is_by_distance;
     }
 }
 
@@ -426,7 +428,12 @@ impl ManagerWindow
                 group.put_nearest_first();
             }
         }
-        let asked = Asked { filter, is_searching: !search.is_empty(), found: counts.of(ChecklistFilter::All) };
+        let asked = Asked {
+            filter,
+            is_searching: !search.is_empty(),
+            found: counts.of(ChecklistFilter::All),
+            is_by_distance: grouping == Some(ChecklistGrouping::Nearest),
+        };
         let is_table = |grouping: &ChecklistGrouping| {
             return *grouping == ChecklistGrouping::Region && !asked.is_searching && fits_a_table(offered.regions.len());
         };
@@ -736,7 +743,7 @@ impl ManagerWindow
     ) -> Option<ChecklistAction>
     {
         let mut action = None;
-        let Asked { filter, is_searching, found } = asked;
+        let Asked { filter, is_searching, found, .. } = asked;
         let mut shown: Vec<&ItemGroup> = groups.iter().filter(|group| return asked.shows(group)).collect();
         if shown.is_empty() && asked.is_picked()
         {
@@ -749,7 +756,7 @@ impl ManagerWindow
         if !asked.has_cards(shown.len())
         {
             // A handful has its map below, for all of its lists.
-            let beside = (shown.len() == 1 && !asked.is_handful()).then_some(maps);
+            let beside = (!asked.is_handful()).then_some(maps);
             return self.lists_alone(ui, checklist, &shown, beside).or(action);
         }
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
@@ -1324,7 +1331,7 @@ mod tests
     #[test]
     fn a_handful_is_listed_without_cards_that_would_say_it_twice()
     {
-        let asked = |filter: ChecklistFilter, is_searching: bool| return Asked { filter, is_searching, found: 10 };
+        let asked = |filter: ChecklistFilter, is_searching: bool| return Asked { filter, is_searching, found: 10, is_by_distance: false };
         for filter in [ChecklistFilter::Ending, ChecklistFilter::Missed]
         {
             assert!(!asked(filter, false).has_cards(4), "{filter:?}");
@@ -1334,6 +1341,8 @@ mod tests
             assert!(asked(filter, false).has_cards(4), "{filter:?} can be much");
             assert!(!asked(filter, false).has_cards(1), "a single group can not be closed");
             assert!(!asked(filter, true).has_cards(4), "a search under {filter:?}");
+            let by_distance = Asked { is_by_distance: true, ..asked(filter, false) };
+            assert!(!by_distance.has_cards(2), "the list by distance is open, with what has no place below it");
         }
         let is_picked = |filter: ChecklistFilter| return asked(filter, false).is_picked();
         assert!(is_picked(ChecklistFilter::Now) && is_picked(ChecklistFilter::Done), "a card with nothing of it only stands in the way");
