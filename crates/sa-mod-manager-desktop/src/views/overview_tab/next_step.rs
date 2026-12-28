@@ -218,10 +218,11 @@ impl ManagerWindow
             let height = (least - f32::from(EDGE) * 2.0).max(0.0);
             ui.set_min_height(height);
             let whole = ui.max_rect();
-            let ground = StepGround::begin(ui, art, fill);
+            let ground = StepGround::begin(ui, art, self.art.is_loading(), fill);
             // What stands on a card with room to spare stands in its middle.
             let content_height = ui.id().with("content-height");
-            let known = ui.data(|data| return data.get_temp::<f32>(content_height)).unwrap_or(height);
+            // Before anything was laid out the name of the game is taken for the tallest.
+            let known = ui.data(|data| return data.get_temp::<f32>(content_height)).unwrap_or(NAME_ROOM.y.min(height));
             ui.add_space(((height - known) / 2.0).max(0.0));
             let content = ui.horizontal(|ui| {
                 if figures.is_some()

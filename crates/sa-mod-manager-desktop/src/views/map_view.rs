@@ -7,6 +7,8 @@ use super::super::window::{MapChanges, MapReading, ManagerWindow, MarkerKey, Sho
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::pins::{Hiding, MapPin};
 use crate::capabilities::world_map::route::{StopOrder, Travel};
+use crate::theme;
+use super::page_outline::come_out_of_outline;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use std::path::Path;
@@ -35,6 +37,7 @@ pub(super) mod land_around;
 mod landings;
 mod lettering;
 mod making_room;
+mod map_outline;
 mod mark_legend;
 mod mark_motion;
 mod marker_card;
@@ -67,6 +70,7 @@ pub(super) use self::pointed::light_row;
 
 use self::canvas::map_canvas;
 use self::changes_card::changes_card;
+use self::map_outline::{ground_outline, list_outline};
 use self::marker_card::{CardFacts, OnRoute, marker_card, near_to};
 use self::no_map::{has_no_map, no_map_card};
 use self::own_pins::pin_card;
@@ -80,6 +84,16 @@ const SIDEBAR_WIDTH: f32 = 352.0;
 const WIDEST_SIDEBAR: f32 = 490.0;
 const SIDEBAR_SHARE: f32 = 0.21;
 const NARROWEST_SIDEBAR: f32 = 250.0;
+
+/// The panel at the left for the list, on a page as wide as this.
+fn sidebar_panel(page: f32) -> egui::SidePanel
+{
+    return egui::SidePanel::left("map_sidebar")
+        .resizable(true)
+        .default_width((page * SIDEBAR_SHARE).clamp(SIDEBAR_WIDTH, WIDEST_SIDEBAR))
+        .min_width(NARROWEST_SIDEBAR)
+        .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 10, top: 2, bottom: 0 }));
+}
 
 /// What the user did on the map, applied after it is drawn.
 enum MapAction
@@ -228,7 +242,8 @@ impl ManagerWindow
         self.save_picker(ui, &PickerStatus {
             shown: map.as_ref().map(|map| return &map.save),
             is_loading: self.map_panel.is_loading(),
-            reading: if map.is_some() { "Reading the save..." } else { "Reading the save and the game's map..." },
+            // Without a map its ground says so.
+            reading: map.as_ref().map(|_| return "Reading the save..."),
         });
         if let Some(map) = map.as_ref().filter(|_| return !self.map_panel.is_loading())
         {
@@ -246,8 +261,17 @@ impl ManagerWindow
         {
             self.page_failure(ui, "The map cannot be shown", &error, map.is_some());
         }
+        let page = ui.available_rect_before_wrap();
         let Some(map) = map else
         {
+            if self.map_panel.is_loading()
+            {
+                if !self.map_panel.list_folded
+                {
+                    sidebar_panel(page.width()).show_inside(ui, list_outline);
+                }
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show_inside(ui, ground_outline);
+            }
             return;
         };
         if has_no_map(&map)
@@ -263,15 +287,9 @@ impl ManagerWindow
         self.map_panel.pointed_category = None;
         if !self.map_panel.list_folded || map.picture.is_none()
         {
-            let width = (ui.available_width() * SIDEBAR_SHARE).clamp(SIDEBAR_WIDTH, WIDEST_SIDEBAR);
-            egui::SidePanel::left("map_sidebar")
-                .resizable(true)
-                .default_width(width)
-                .min_width(NARROWEST_SIDEBAR)
-                .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 10, top: 2, bottom: 0 }))
-                .show_inside(ui, |ui| {
-                    action = map_sidebar(ui, &mut self.map_panel, &map, &install_root);
-                });
+            sidebar_panel(page.width()).show_inside(ui, |ui| {
+                action = map_sidebar(ui, &mut self.map_panel, &map, &install_root);
+            });
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show_inside(ui, |ui| {
             let canvas = ui.available_rect_before_wrap();
@@ -313,6 +331,7 @@ impl ManagerWindow
                 self.map_panel.uncover(&map, canvas, (card, floor));
             }
         });
+        come_out_of_outline(ui, map_outline::PAGE, (page, 0), theme::colors(ui).window);
         if let Some(action) = action
         {
             self.apply_map_action(&map, action, ui.ctx());

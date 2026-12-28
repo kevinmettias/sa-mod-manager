@@ -19,6 +19,8 @@ const APPEARING: f32 = 0.18;
 pub(super) struct StepGround
 {
     art: Option<Arc<GameArt>>,
+    /// The pictures are still being read.
+    is_awaited: bool,
     /// Kept free for the picture before anything else is drawn.
     place: egui::layers::ShapeIdx,
     fill: Color32,
@@ -29,21 +31,24 @@ impl StepGround
 {
     /// Before the words are laid out. The picture is drawn at the end, when their place is
     /// known, and lies behind them all the same.
-    pub(super) fn begin(ui: &egui::Ui, art: Option<Arc<GameArt>>, fill: Color32) -> Self
+    pub(super) fn begin(ui: &egui::Ui, art: Option<Arc<GameArt>>, is_awaited: bool, fill: Color32) -> Self
     {
         let strength = ui.ctx().animate_bool_with_time(ui.id().with("art"), art.is_some(), APPEARING);
-        return Self { art, place: ui.painter().add(Shape::Noop), fill, strength };
+        return Self { art, is_awaited, place: ui.painter().add(Shape::Noop), fill, strength };
     }
 
-    /// The name of the game as it is drawn on its box. Returns whether there is one.
+    /// The name of the game as it is drawn on its box. It has the whole room to itself, also
+    /// while it is being read: the words beside it stay where they are. Returns whether
+    /// there is one.
     pub(super) fn show_name(&self, ui: &mut egui::Ui, room: Vec2) -> bool
     {
-        let Some((art, size)) = self.art.as_ref().and_then(|art| return art.name_size(room).map(|size| return (art, size))) else
+        let name = self.art.as_ref().and_then(|art| return art.name_size(room).map(|size| return (art, size)));
+        if name.is_none() && !self.is_awaited
         {
             return false;
-        };
-        let (place, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-        return art.paint_name(ui.painter(), place, self.strength);
+        }
+        let (place, _) = ui.allocate_exact_size(room, egui::Sense::hover());
+        return name.is_none_or(|(art, size)| return art.paint_name(ui.painter(), Rect::from_center_size(place.center(), size), self.strength));
     }
 
     /// Draw the picture into the card, from where the words end to where the figures begin,
@@ -88,7 +93,7 @@ mod tests
         let input = egui::RawInput { screen_rect: Some(card), ..Default::default() };
         let output = context.run(input, |context| {
             egui::CentralPanel::default().show(context, |ui| {
-                let mut ground = StepGround::begin(ui, art.clone(), Color32::BLACK);
+                let mut ground = StepGround::begin(ui, art.clone(), false, Color32::BLACK);
                 ground.strength = 1.0;
                 ground.finish(ui, card, words_end, figures_from);
             });

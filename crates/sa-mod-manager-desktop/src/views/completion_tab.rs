@@ -35,6 +35,7 @@ use super::compact_text::distance_in_words;
 use super::icons::{Icon, Weight, labeled_button};
 use super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::map_view::rows_in_sight::RowsInSight;
+use super::page_outline::come_out_of_outline;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
@@ -58,6 +59,7 @@ mod item_table;
 mod last_card;
 mod list_head;
 mod list_map;
+mod list_outline;
 mod listing;
 mod named_list;
 mod next_card;
@@ -76,6 +78,8 @@ mod story_road;
 mod summary;
 pub(super) use self::summary::item_totals;
 mod time_left;
+
+use self::list_outline::{checklist_outline, next_outline};
 
 /// From this width on, the figures stand beside the checklist.
 const SIDE_BY_SIDE: f32 = 800.0;
@@ -299,6 +303,7 @@ impl ManagerWindow
     {
         let Some(checklist) = self.completion.checklist.take() else
         {
+            next_outline(ui, most);
             return;
         };
         let everywhere = Narrowed {
@@ -370,7 +375,7 @@ impl ManagerWindow
             self.save_picker(ui, &PickerStatus {
                 shown: shown.as_ref(),
                 is_loading: self.completion.is_loading(),
-                reading: "Reading the save...",
+                reading: Some("Reading the save..."),
             });
             self.save_marks_bar(ui);
         });
@@ -385,8 +390,13 @@ impl ManagerWindow
             let is_shown = self.completion.checklist.is_some();
             self.page_failure(ui, "The checklist cannot be shown", &error, is_shown);
         }
+        let page = ui.available_rect_before_wrap();
         let Some(checklist) = &self.completion.checklist else
         {
+            if self.completion.is_loading()
+            {
+                checklist_outline(ui);
+            }
             return;
         };
         let history = self.save_panel.history.as_ref();
@@ -722,6 +732,7 @@ impl ManagerWindow
             }
         }
         self.land_below_the_list(ui, title, has_stops_beside, below);
+        come_out_of_outline(ui, list_outline::PAGE, (page, 0), theme::colors(ui).window);
     }
 
     /// The map in the room that the list leaves.

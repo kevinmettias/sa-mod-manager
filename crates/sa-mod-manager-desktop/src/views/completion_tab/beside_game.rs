@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align, Layout};
 use super::ChecklistAction;
+use super::list_outline::next_outline;
 use super::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use super::route_card::PlannedWay;
 use super::story_card::story_card;
@@ -64,9 +65,8 @@ impl ManagerWindow
                 Some(HeadClick::WholeWindow) => self.leave_beside_game(context, None),
                 None => {}
             }
-            if self.completion.checklist.is_none()
+            if self.completion.checklist.is_none() && self.why_no_checklist(ui)
             {
-                self.why_no_checklist(ui);
                 return;
             }
             if let Some(room) = room_of_map(ui.available_height())
@@ -78,6 +78,11 @@ impl ManagerWindow
             }
             // The list says anew what the pointer is on, for the next picture of the map.
             self.map_panel.pointed = None;
+            if self.completion.checklist.is_none()
+            {
+                next_outline(ui, KINDS);
+                return;
+            }
             if let Some(action) = self.what_is_near(ui)
             {
                 self.act_beside_game(context, action);
@@ -107,9 +112,9 @@ impl ManagerWindow
                     });
                 });
             });
-            if let Some(checklist) = &self.completion.checklist
+            if self.completion.checklist.is_some() || self.completion.is_loading()
             {
-                progress_bar(ui, ui.available_width(), share_done(checklist));
+                progress_bar(ui, ui.available_width(), self.completion.checklist.as_ref().map_or(0.0, share_done));
             }
         });
         return clicked;
@@ -133,22 +138,19 @@ impl ManagerWindow
         ui.add(egui::Label::new(theme::muted(ui, save.clone())).truncate()).on_hover_text(format!("{game}\n{save}\n{done} of {total} done"));
     }
 
-    /// Without a checklist the window says why.
-    fn why_no_checklist(&mut self, ui: &mut egui::Ui)
+    /// Without a checklist the window says why, unless the save is still being read.
+    fn why_no_checklist(&mut self, ui: &mut egui::Ui) -> bool
     {
         if self.package_notice(ui)
         {
-            return;
+            return true;
         }
         if let Some(error) = self.completion.error.clone()
         {
             self.page_failure(ui, "The checklist cannot be shown", &error, false);
-            return;
+            return true;
         }
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.weak("Reading the save...");
-        });
+        return false;
     }
 
     fn what_is_near(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>

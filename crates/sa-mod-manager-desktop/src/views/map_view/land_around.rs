@@ -9,6 +9,7 @@ use super::asked_leg::AskedLeg;
 use super::canvas::{PlayerMarks, begin_tiles, paint_tiles};
 use super::hover_card::marker_hint;
 use super::lettering::{NameChoice, draw_district_names, note, note_size};
+use super::map_outline::READING;
 use super::name_motion::NameMotion;
 use super::name_room::Obstacles;
 use super::markers::{HOVER_GROWTH, at_opacity, draw_marker, look_of_marker};
@@ -20,6 +21,7 @@ use super::way_sign::WaySign;
 use super::super::cards::{card, heading};
 use super::super::completion_tab::map_link;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_outline::{PageOutline, come_out_of_outline};
 use super::super::state_marks::Standing;
 use super::super::super::state::UiTab;
 use super::super::super::theme::{self, colors};
@@ -61,6 +63,9 @@ const LEAST_PART: f32 = 0.12;
 
 /// No closer than this, where the picture has nothing more to show.
 const CLOSEST: f32 = 7.0;
+
+/// The name that the outline of the card is kept by.
+const OUTLINE: &str = "the land around";
 
 /// What the card with the land shows, and how tall it may be.
 pub(in super::super) struct LandCard<'a>
@@ -274,7 +279,7 @@ impl ManagerWindow
             let Some(map) = &map else
             {
                 ui.painter().rect_filled(canvas, CornerRadius::same(theme::CONTROL_CORNER), colors(ui).sunken);
-                ui.put(Rect::from_center_size(canvas.center(), vec2(32.0, 32.0)), egui::Spinner::new().size(24.0));
+                PageOutline::begin(ui, OUTLINE).told(canvas.center(), READING);
                 return;
             };
             let markers: Vec<&MapMarker> = places.iter().filter_map(|key| return map.marker(key)).filter(|marker| return map.place(marker).is_some()).collect();
@@ -286,6 +291,7 @@ impl ManagerWindow
             let pointed = land.draw(ui, &mut textures, canvas, &response, &markers);
             textures.finish();
             self.map_panel.textures = textures;
+            come_out_of_outline(ui, OUTLINE, (canvas, theme::CONTROL_CORNER), colors(ui).sunken);
             if response.clicked()
             {
                 opened = Some(pointed.map_or(Opened::Map, Opened::Marker));

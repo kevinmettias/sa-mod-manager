@@ -57,6 +57,8 @@ pub(super) struct WindowCapture
     /// How far the list under the pointer is scrolled once everything is drawn, and when it was.
     scroll: Option<egui::Vec2>,
     scrolled: Option<Instant>,
+    /// The picture is of the page as it is after `wait`, though it is still being read.
+    is_early: bool,
     /// The menu of a route is open in the picture.
     opens_route_menu: bool,
     /// The menu of the games is to be opened, which takes a click.
@@ -98,6 +100,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         pointer: None,
         scroll: None,
         scrolled: None,
+        is_early: false,
         opens_route_menu: false,
         opens_game_menu: false,
         scale: USUAL_SCALE,
@@ -415,6 +418,7 @@ fn apply_view(
             }
             capture.scale = scale;
         }
+        "early" => capture.is_early = value == "true",
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
     }
@@ -531,7 +535,8 @@ impl ManagerWindow
         }
         let elapsed = capture.opened.elapsed();
         capture.settled = if is_busy { 0 } else { capture.settled.saturating_add(1) };
-        let is_ready = capture.settled > SETTLED_FRAMES && elapsed >= capture.wait && !capture.is_scrolling();
+        let is_settled = capture.is_early || (capture.settled > SETTLED_FRAMES && !capture.is_scrolling());
+        let is_ready = is_settled && elapsed >= capture.wait;
         if !capture.is_requested && (is_ready || elapsed >= LONGEST_WAIT)
         {
             capture.is_requested = true;

@@ -33,13 +33,19 @@ pub(super) fn paint_ring(painter: &egui::Painter, center: Pos2, radius: f32, wid
     painter.add(Shape::line(points, Stroke::new(width, color)));
 }
 
+/// How thick the line of a ring is that is so wide.
+pub(super) fn ring_line(side: f32) -> f32
+{
+    return (side * 0.075).max(3.0);
+}
+
 /// A ring of `side` with a figure and a word under it.
 pub(super) fn figure_ring(ui: &mut egui::Ui, side: f32, share: f32, figure: &str, word: &str) -> egui::Response
 {
     let (cell, response) = ui.allocate_exact_size(Vec2::splat(side), egui::Sense::hover());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::ProgressIndicator, true, format!("{word}: {figure}")));
     let colors = colors(ui);
-    let width = (side * 0.075).max(3.0);
+    let width = ring_line(side);
     paint_ring(ui.painter(), cell.center(), side / 2.0 - width, width, share, [colors.done, colors.line]);
     let figure = ui.painter().layout_no_wrap(figure.to_string(), theme::strong_font(ui.style(), side * 0.2), colors.text);
     let word = ui.painter().layout_no_wrap(word.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);

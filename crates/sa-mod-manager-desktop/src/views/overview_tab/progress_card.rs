@@ -5,18 +5,20 @@
 use eframe::egui::{self, CornerRadius, Rect, Sense, Vec2, pos2, vec2};
 use super::super::super::state::UiTab;
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, MarkerKey, ROW_HEIGHT, SincePanelState};
+use super::progress_outline::{self, progress_outline};
 use super::state_cards::CARD_EDGE;
 use super::super::cards::{card, heading, overline};
 use super::super::chips::Chip;
 use super::super::completion_tab::{gained_line, game_percentage, last_sessions, look_of, map_link};
 use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_outline::come_out_of_outline;
 use super::super::progress_marks::{figure_ring, paint_bar, share_of};
 use super::super::state_marks::CategoryLook;
 use crate::capabilities::progress::{CategoryProgress, PartState, StoryItem};
 use crate::theme::{self, colors};
 use std::collections::BTreeSet;
 
-const RING_SIDE: f32 = 116.0;
+pub(super) const RING_SIDE: f32 = 116.0;
 
 /// The line of a category, with its tile before it and its bar at its foot.
 const CATEGORY_HEIGHT: f32 = 34.0;
@@ -93,10 +95,7 @@ impl ManagerWindow
             {
                 if self.completion.is_loading()
                 {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(theme::muted(ui, "Reading the save\u{2026}"));
-                    });
+                    progress_outline(ui, foot + ROW_HEIGHT - ui.cursor().top());
                     return;
                 }
                 if is_without_save || self.completion.error.is_none()
@@ -114,6 +113,7 @@ impl ManagerWindow
                 }
                 return;
             };
+            let begins = ui.cursor().top();
             let changes = progress_figures(ui, checklist, &name.unwrap_or_default(), &self.completion.since);
             let mission = next_missions(ui, checklist, &mut pointed);
             let named = sessions_in(foot - ABOVE_BUTTONS - ui.cursor().top(), sessions.len());
@@ -141,6 +141,7 @@ impl ManagerWindow
                     asked = Some(Asked::Map);
                 }
             });
+            come_out_of_outline(ui, progress_outline::CARD, (ui.min_rect().with_min_y(begins), 0), colors(ui).surface);
         });
         if pointed.is_some()
         {

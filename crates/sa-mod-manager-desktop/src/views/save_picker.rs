@@ -47,7 +47,7 @@ pub(super) struct PickerStatus<'a>
     pub(super) shown: Option<&'a SaveLabel>,
     pub(super) is_loading: bool,
     /// What is being read, for the text beside the spinner.
-    pub(super) reading: &'static str,
+    pub(super) reading: Option<&'static str>,
 }
 
 /// One save that can be picked.
@@ -211,8 +211,11 @@ impl ManagerWindow
             }
             if status.is_loading
             {
-                ui.spinner();
-                ui.label(theme::muted(ui, status.reading));
+                if let Some(reading) = status.reading
+                {
+                    ui.spinner();
+                    ui.label(theme::muted(ui, reading));
+                }
             }
             else if let Some(save) = status.shown
             {

@@ -59,6 +59,7 @@ mod state_marks;
 mod fact_table;
 mod first_of_kind;
 mod page_columns;
+mod page_outline;
 mod page_parts;
 mod paths;
 mod sheet;
