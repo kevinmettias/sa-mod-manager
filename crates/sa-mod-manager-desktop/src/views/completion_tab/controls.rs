@@ -86,6 +86,20 @@ impl<'a> Offered<'a>
         };
     }
 
+    /// The orders of the cards that this game and this save have the figures for.
+    fn orders(&self) -> impl Iterator<Item = CardOrder>
+    {
+        let (has_story, has_player) = (self.has_story, self.has_player);
+        return CardOrder::ALL.into_iter().filter(move |order| {
+            return match order
+            {
+                CardOrder::MostNow => has_story,
+                CardOrder::Nearest => has_player,
+                CardOrder::Game | CardOrder::NearlyDone | CardOrder::Name => true,
+            };
+        });
+    }
+
     /// The grouping that is shown when `wanted` was chosen; none while the
     /// places it needs are still being read.
     pub(super) fn grouping_to_show(&self, wanted: ChecklistGrouping) -> Option<ChecklistGrouping>
@@ -145,7 +159,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             // The parts of the story follow each other, whatever is left of them.
             if has_cards && *grouping != ChecklistGrouping::Story
             {
-                order_menu(ui, order, offered.has_story);
+                order_menu(ui, order, offered.orders());
             }
         });
     });
@@ -183,13 +197,13 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
 }
 
 /// Which of the cards stand first. The icon is lit up while that is not as usual.
-fn order_menu(ui: &mut egui::Ui, order: &mut CardOrder, has_story: bool)
+fn order_menu(ui: &mut egui::Ui, order: &mut CardOrder, offered: impl Iterator<Item = CardOrder>)
 {
     let button = egui::Button::new("").frame(false).min_size(egui::Vec2::splat(ICON_BUTTON_SIDE));
     let menu = egui::menu::menu_custom_button(ui, button, |ui| {
-        ui.set_min_width(190.0);
+        ui.set_min_width(200.0);
         ui.weak("Which cards stand first");
-        for own in CardOrder::ALL.into_iter().filter(|own| return has_story || *own != CardOrder::MostNow)
+        for own in offered
         {
             if ui.selectable_label(*order == own, order_in_words(own)).clicked()
             {
@@ -217,6 +231,7 @@ fn order_in_words(order: CardOrder) -> &'static str
         CardOrder::Game => "The usual order",
         CardOrder::MostNow => "Most to do now",
         CardOrder::NearlyDone => "Nearest to complete",
+        CardOrder::Nearest => "Nearest to where you saved",
         CardOrder::Name => "By name",
     };
 }
@@ -363,7 +378,7 @@ mod tests
                 });
                 let _ = context.run(egui::RawInput { events: events.unwrap_or_default(), ..Default::default() }, |context| {
                     egui::CentralPanel::default().show(context, |ui| {
-                        button = ui.scope(|ui| order_menu(ui, order, true)).response.rect;
+                        button = ui.scope(|ui| order_menu(ui, order, CardOrder::ALL.into_iter())).response.rect;
                     });
                 });
             }

@@ -3,7 +3,7 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
-use self::card_sections::{CardHead, Together, card_sections, put_in_order};
+use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
@@ -15,7 +15,7 @@ use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, reg
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
 use super::super::theme;
-use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
+use super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
 use super::chips::Chip;
 use super::compact_text::{as_sentence, distance_in_words};
@@ -575,10 +575,12 @@ impl ManagerWindow
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
         let together = Together::of(self.completion.grouping, checklist.data.progress.tells_needed());
-        if together != Together::AsTheyAre
-        {
-            put_in_order(&mut shown, self.completion.order);
-        }
+        let order = if together == Together::AsTheyAre { CardOrder::Game } else { self.completion.order };
+        put_in_order(&mut shown, order);
+        let distance_of = |group: &ItemGroup| {
+            let nearest = NearestItem::of(group).filter(|_| return order == CardOrder::Nearest)?;
+            return distance_in_words(nearest.way()?, checklist.is_in_metres);
+        };
         for section in card_sections(shown, columns, together)
         {
             if let Some(head) = section.head
@@ -591,7 +593,7 @@ impl ManagerWindow
                 let cards = ui.horizontal(|ui| {
                     for group in row
                     {
-                        let state = CardState { is_open: is_open(group), is_extra_told };
+                        let state = CardState { distance: distance_of(group), is_open: is_open(group), is_extra_told };
                         if group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                         {
                             action = Some(ChecklistAction::Toggle(group.key.clone()));

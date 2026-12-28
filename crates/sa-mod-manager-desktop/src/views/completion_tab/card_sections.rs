@@ -4,8 +4,8 @@
 //! stands last.
 
 use super::super::super::window::{CardOrder, ChecklistGrouping};
-use super::listing::ItemGroup;
-use super::sections::When;
+use super::listing::{ItemGroup, ListedItem};
+use super::sections::{When, when_of};
 
 /// So many rows of cards are taken in at a glance, and need no headings.
 const ROWS_WITHOUT_HEADINGS: usize = 3;
@@ -90,15 +90,62 @@ pub(super) struct CardSection<'a>
     pub(super) groups: Vec<&'a ItemGroup>,
 }
 
+/// The nearest item of a group and how far it is: one that does not wait, or
+/// else any that is listed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct NearestItem
+{
+    /// It has to wait, or was missed.
+    is_shut: bool,
+    distance: f64,
+}
+
+impl NearestItem
+{
+    pub(super) fn of(group: &ItemGroup) -> Option<Self>
+    {
+        let nearest = |is_shut: bool| {
+            let is_meant = |item: &&ListedItem| {
+                return matches!(when_of(item.state, item.standing.as_ref()), When::Later | When::Missed) == is_shut;
+            };
+            let distances = group.items.iter().filter(is_meant).filter_map(ListedItem::distance);
+            return distances.min_by(f64::total_cmp).map(|distance| return Self { is_shut, distance });
+        };
+        return nearest(false).or_else(|| return nearest(true));
+    }
+
+    /// How far it is, where the way to it is of use today.
+    pub(super) fn way(&self) -> Option<f64>
+    {
+        return (!self.is_shut).then_some(self.distance);
+    }
+
+    /// First what does not wait, and of that the nearest.
+    fn compare(one: Option<&Self>, other: Option<&Self>) -> std::cmp::Ordering
+    {
+        return match (one, other)
+        {
+            (Some(one), Some(other)) => one.is_shut.cmp(&other.is_shut).then(one.distance.total_cmp(&other.distance)),
+            (one, other) => one.is_none().cmp(&other.is_none()),
+        };
+    }
+}
+
 /// Put the cards in the order that was asked for. Those that are equal in it
 /// keep the one they had.
-pub(super) fn put_in_order(groups: &mut [&ItemGroup], order: CardOrder)
+pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
 {
     match order
     {
         CardOrder::Game => {}
         CardOrder::MostNow => groups.sort_by_key(|group| return std::cmp::Reverse(group.open.now)),
         CardOrder::NearlyDone => groups.sort_by(|one, other| return other.percent.total_cmp(&one.percent)),
+        CardOrder::Nearest =>
+        {
+            let mut placed: Vec<(Option<NearestItem>, &ItemGroup)> = groups.iter().map(|group| return (NearestItem::of(group), *group)).collect();
+            placed.sort_by(|(one, _), (other, _)| return NearestItem::compare(one.as_ref(), other.as_ref()));
+            *groups = placed.into_iter().map(|(_, group)| return group).collect();
+        }
         CardOrder::Name => groups.sort_by_cached_key(|group| return group.name.to_lowercase()),
     }
 }
@@ -130,6 +177,9 @@ mod tests
 {
     use super::*;
     use super::super::listing::OpenNow;
+    use super::super::super::super::window::KnownPlace;
+    use crate::capabilities::progress::{Availability, Facts, ItemStanding, MissedBy};
+    use crate::capabilities::world_map::MarkerState;
 
     fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
     {
@@ -162,6 +212,39 @@ mod tests
             return section.head.map_or(cards.clone(), |head| return format!("{}: {cards}", head.text()));
         };
         return card_sections(shown, columns, Together::ByNeed { is_told }).into_iter().map(in_words).collect();
+    }
+
+    #[test]
+    fn the_nearest_that_can_be_done_now_decides_which_card_stands_first()
+    {
+        let item = |distance: Option<f64>, is_now: bool| {
+            let missed = Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) };
+            let availability = if is_now { Availability::Now { ends: None } } else { missed };
+            let standing = Some(ItemStanding { availability, facts: Facts::default(), name: String::new(), category: String::new() });
+            return ListedItem {
+                category_id: "tags".to_string(),
+                category: "Tags".to_string(),
+                id: String::new(),
+                name: String::new(),
+                state: MarkerState::Missing,
+                place: Some(KnownPlace { area: None, region: None, distance }),
+                is_needed: None,
+                hint: String::new(),
+                standing,
+                person: None,
+                characters: Vec::new(),
+            };
+        };
+        let with = |name: &str, items: Vec<ListedItem>| return ItemGroup { items, ..group(name, (0, 4), false, 0) };
+        let groups = [
+            with("Unplaced", vec![item(None, true)]),
+            with("Shut near by", vec![item(Some(5.0), false)]),
+            with("Far", vec![item(Some(900.0), true), item(Some(1.0), false)]),
+            with("Near", vec![item(Some(700.0), true), item(Some(40.0), true)]),
+        ];
+        assert_eq!(told(&groups, 9, CardOrder::Nearest, true), ["Near, Far, Shut near by, Unplaced"]);
+        let ways = groups.each_ref().map(|group| return NearestItem::of(group).and_then(|nearest| return nearest.way()));
+        assert_eq!(ways, [None, None, Some(900.0), Some(40.0)], "a way that leads to nothing is not told");
     }
 
     #[test]

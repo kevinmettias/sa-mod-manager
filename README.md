@@ -119,8 +119,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   GTA V, each item says who, and one list leaves only what Michael, Franklin or Trevor can do.
   How far you are stands at the left; at the right every category
   is a card, those that the game's own 100% needs first, then the extra content, then what is complete. A menu beside the
-  search puts the cards with the most to do now first, or the nearest to complete, or sorts them by name. A click on a
-  card opens its items below it: first what you can do now, then what waits, under the
+  search puts the cards with the most to do now first, or the nearest to complete, or those that lie nearest to where you
+  saved and says how far that is, or sorts them by name. A click on a card opens its items below it: first what you can
+  do now, then what waits, under the
   mission it waits for. "Nearest first" in the head of an open list begins every list with what lies nearest to where you
   saved, and says how far it is. A list of several categories, as by district or by distance, marks each item with the sign of its
   own; "Show on the map" opens the map on the category, the district or the person that is listed. Each filter says how many items it would list. "Next up" names the nearest item of

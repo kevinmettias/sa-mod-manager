@@ -202,9 +202,11 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
 }
 
 /// How a card stands among the others.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct CardState
 {
+    /// How far its nearest item is, where the cards stand by that.
+    pub(super) distance: Option<String>,
     pub(super) is_open: bool,
     /// The heading over the cards says that they are extra content.
     pub(super) is_extra_told: bool,
@@ -213,7 +215,7 @@ pub(super) struct CardState
 /// One group. Returns whether it was clicked.
 pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> bool
 {
-    let CardState { is_open, is_extra_told } = state;
+    let CardState { distance, is_open, is_extra_told } = state;
     let (card, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, &group.name);
@@ -243,7 +245,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let arrow = pos2(card.right() - PADDING - 5.0, first_line);
     let turned = if is_open { Icon::ChevronUp } else { Icon::ChevronDown };
     turned.paint(&painter, arrow, 14.0, if is_open { colors.accent } else { colors.faint });
-    let (name_right, right) = (arrow.x - 13.0, card.right() - PADDING);
+    let (mut name_right, right) = (arrow.x - 13.0, card.right() - PADDING);
     let line = |text: &str, font: egui::FontId, color: Color32, room: f32| {
         let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, color);
         job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(0.0));
@@ -252,6 +254,13 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let ink = if is_complete { colors.done } else { colors.text };
     let small = egui::FontId::proportional(theme::SMALL_SIZE);
     let count = line(&format!("{} / {}", group.done, group.total), theme::strong_font(ui.style(), theme::BODY_SIZE), ink, 120.0);
+    if let Some(distance) = distance
+    {
+        let distance = line(&distance, small.clone(), colors.muted, 70.0);
+        name_right -= distance.size().x;
+        painter.galley(pos2(name_right, first_line - distance.size().y / 2.0), distance, colors.muted);
+        name_right -= 10.0;
+    }
     // The name has its line for itself, so that it is seen whole on a narrow card.
     let left = tile.right() + 11.0;
     let written = |size: f32| return line(&group.name, theme::strong_font(ui.style(), size), colors.text, name_right - left);
