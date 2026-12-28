@@ -38,6 +38,8 @@ const NARROWEST_NAMED: f32 = 190.0;
 
 const LABEL_PLATE: Color32 = Color32::from_rgba_premultiplied(15, 18, 24, 225);
 const LABEL_TEXT: Color32 = Color32::from_rgb(240, 243, 248);
+/// Until when stands a step behind what is closed.
+const LABEL_UNTIL: Color32 = Color32::from_rgb(190, 197, 208);
 
 /// How far a word stays from the edge of the map.
 const LABEL_ROOM: f32 = 6.0;
@@ -48,6 +50,13 @@ const COVERED_WEIGHT: f32 = 6.0;
 
 /// The same for a word that reaches beyond its part, onto the sea or the next town.
 const BEYOND_WEIGHT: f32 = 1.0;
+
+/// The same for a word on two lines, which stands higher over the streets than one line.
+const TWO_LINES_WEIGHT: f32 = 0.1;
+
+/// The mark of a plate and the room around its words.
+const MARK_ROOM: f32 = 28.0;
+const PLATE_ROOM: [f32; 2] = [MARK_ROOM + 10.0, 10.0];
 
 /// Half the size of a barrier's mark.
 const BARRIER: f32 = 5.5;
@@ -141,16 +150,23 @@ pub(super) struct ClosedLabel
 /// cover where there is room.
 pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect, obstacles: &Obstacles) -> Vec<ClosedLabel>
 {
-    let font = theme::strong_font(&painter.ctx().style(), theme::SMALL_SIZE);
     let mut labels: Vec<ClosedLabel> = Vec::new();
     for shape in shapes
     {
         for part in seen_parts(painter, shape, placed).filter(|part| return on_screen(placed, part.bounds).width() >= NARROWEST_NAMED)
         {
-            let letters = painter.layout_no_wrap(label_of(&shape.area), font.clone(), LABEL_TEXT);
-            let size = vec2(letters.size().x + 38.0, letters.size().y + 10.0);
             let taken: Vec<Rect> = labels.iter().map(|label| return label.plate).chain(obstacles.plates.iter().copied()).collect();
-            if let Some(plate) = label_place(part, placed, painter.clip_rect().shrink(LABEL_ROOM), size, &taken, &obstacles.marks)
+            let canvas = painter.clip_rect().shrink(LABEL_ROOM);
+            let placed_in = |is_folded: bool| {
+                let letters = lettered(painter, &shape.area, is_folded);
+                let size = vec2(letters.size().x + PLATE_ROOM[0], letters.size().y + PLATE_ROOM[1]);
+                let (weight, plate) = label_place(part, placed, canvas, size, &taken, &obstacles.marks)?;
+                return Some((if is_folded { weight + TWO_LINES_WEIGHT } else { weight }, plate, letters));
+            };
+            // On an island narrower than the words they stand on two lines.
+            let forms = [Some(false), shape.area.until.as_ref().map(|_| return true)];
+            let best = forms.into_iter().flatten().filter_map(placed_in).min_by(|one, other| return one.0.total_cmp(&other.0));
+            if let Some((_, plate, letters)) = best
             {
                 labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area) });
             }
@@ -159,9 +175,26 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
     return labels;
 }
 
-/// Where a plate of `size` stands best on a part: whole on the screen, over no
-/// other one, under few marks, with both ends on the part, and near to its middle.
-fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, taken: &[Rect], covered: &[Rect]) -> Option<Rect>
+/// The words on a plate: what is closed, and after it or below it until when.
+fn lettered(painter: &egui::Painter, area: &ClosedArea, is_folded: bool) -> Arc<egui::Galley>
+{
+    let (what, until) = words_of(area);
+    let style = painter.ctx().style();
+    let mut words = egui::text::LayoutJob::default();
+    words.append(&what, 0.0, egui::TextFormat::simple(theme::strong_font(&style, theme::SMALL_SIZE), LABEL_TEXT));
+    if let Some(until) = until
+    {
+        let between = if is_folded { "\n" } else { " " };
+        let font = egui::FontId::proportional(theme::SMALL_SIZE);
+        words.append(&format!("{between}{until}"), 0.0, egui::TextFormat::simple(font, LABEL_UNTIL));
+    }
+    return painter.layout_job(words);
+}
+
+/// Where a plate of `size` stands best on a part, and what speaks against it: whole on
+/// the screen, over no other one, under few marks, with both ends on the part, and near
+/// to its middle.
+fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, taken: &[Rect], covered: &[Rect]) -> Option<(f32, Rect)>
 {
     let middle = placed.lerp_inside(part.name_places.first()?.to_vec2());
     let across = on_screen(placed, part.bounds).size().length().max(1.0);
@@ -176,11 +209,11 @@ fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, ta
     let best = lightest(part, placed, places.filter_map(weigh).collect())?;
     if covered_share(best.1, covered) <= 0.0
     {
-        return Some(best.1);
+        return Some(best);
     }
     let aside = SIDESTEPS.iter().flat_map(|down| return SIDESTEPS.iter().map(move |right| return vec2(right * size.x * 0.25, down * size.y * 0.75)));
     let moved = lightest(part, placed, aside.filter_map(|step| return weigh(best.1.translate(step))).collect());
-    return Some(moved.filter(|(weight, _)| return *weight < best.0).unwrap_or(best).1);
+    return Some(moved.filter(|(weight, _)| return *weight < best.0).unwrap_or(best));
 }
 
 /// The place that weighs least, once what reaches beyond the part weighs too. That takes
@@ -244,21 +277,29 @@ pub(super) fn draw_closed_labels(painter: &egui::Painter, labels: Vec<ClosedLabe
 /// What stands on the map: `San Fierro is closed until “The Green Sabre”`.
 pub(super) fn label_of(area: &ClosedArea) -> String
 {
-    return match area.danger
+    let (what, until) = words_of(area);
+    return until.map_or_else(|| return what.clone(), |until| return format!("{what} {until}"));
+}
+
+/// The same as what is the matter with the area, and until when.
+fn words_of(area: &ClosedArea) -> (String, Option<String>)
+{
+    let what = match area.danger
     {
-        Danger::Barred => format!("{} is closed {}", area.name, area.end_in_words()),
+        Danger::Barred => format!("{} is closed", area.name),
         // Somebody else than the police, whom the line below names.
-        Danger::Caution if area.stars == 0 => format!("{}: beware {}", area.name, area.end_in_words()),
-        Danger::Police | Danger::Caution if area.until.is_some() => format!("{}: police {}", area.name, area.end_in_words()),
-        Danger::Police | Danger::Caution => format!("{}: always guarded", area.name),
+        Danger::Caution if area.stars == 0 => format!("{}: beware", area.name),
+        Danger::Police | Danger::Caution if area.until.is_some() => format!("{}: police", area.name),
+        Danger::Police | Danger::Caution => return (format!("{}: always guarded", area.name), None),
     };
+    return (what, Some(area.end_in_words()));
 }
 
 fn draw_label(painter: &egui::Painter, ClosedLabel { plate, letters, color }: ClosedLabel)
 {
     painter.rect(plate, CornerRadius::same(12), LABEL_PLATE, Stroke::new(1.2_f32, color), egui::StrokeKind::Inside);
     Icon::Warning.paint(painter, pos2(plate.left() + 16.0, plate.center().y), 14.0, color);
-    painter.galley(pos2(plate.left() + 28.0, plate.center().y - letters.size().y / 2.0), letters, LABEL_TEXT);
+    painter.galley(pos2(plate.left() + MARK_ROOM, plate.center().y - letters.size().y / 2.0), letters, LABEL_TEXT);
 }
 
 /// The sign for no entry.
@@ -315,19 +356,45 @@ mod tests
     }
 
     #[test]
-    fn an_area_says_what_it_is_and_until_when()
+    fn on_an_island_narrower_than_the_words_they_stand_on_two_lines()
     {
-        let mut area = ClosedArea {
+        let canvas = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 600.0));
+        let plate_on = |width: f32| {
+            let corners = [pos2(0.0, 0.0), pos2(width, 0.0), pos2(width, 1.0), pos2(0.0, 1.0)].to_vec();
+            let area = closed("The mainland", Some("A bridge too far away"));
+            let shape = ClosedShape { area: area.into(), parts: vec![AreaPart::new(corners).expect("an outline")], barriers: Vec::new() };
+            let mut plate = None;
+            let _ = egui::Context::default().run(egui::RawInput { screen_rect: Some(canvas), ..Default::default() }, |context| {
+                let painter = context.layer_painter(egui::LayerId::background());
+                plate = closed_labels(&painter, std::slice::from_ref(&shape), canvas, &Obstacles::default()).first().map(|label| return label.plate);
+            });
+            return plate.expect("a word");
+        };
+        let (wide, narrow) = (plate_on(1.0), plate_on(0.25));
+        assert!(narrow.height() > wide.height() * 1.4 && narrow.width() < wide.width() * 0.8, "{wide:?} {narrow:?}");
+        assert!(narrow.right() <= 250.0, "it stays on the island: {narrow:?}");
+    }
+
+    /// An area the story opens after `until`, or never.
+    fn closed(name: &str, until: Option<&str>) -> ClosedArea
+    {
+        return ClosedArea {
             after: None,
             effect: None,
-            name: "The mainland".to_string(),
+            name: name.to_string(),
             danger: Danger::Barred,
             stars: 4,
-            until: Some(Opening { category: "missions".to_string(), item: "bridge".to_string(), name: "The Bridge".to_string() }),
+            until: until.map(|name| return Opening { category: "missions".to_string(), item: "bridge".to_string(), name: name.to_string() }),
             note: None,
             outlines: Vec::new(),
             barriers: Vec::new(),
         };
+    }
+
+    #[test]
+    fn an_area_says_what_it_is_and_until_when()
+    {
+        let mut area = closed("The mainland", Some("The Bridge"));
         assert_eq!(label_of(&area), "The mainland is closed until “The Bridge”");
         assert_eq!(closed_color(&area), ORANGE, "the story opens it");
         area.danger = Danger::Police;
@@ -349,7 +416,7 @@ mod tests
         let name_places = [[0.5, 0.5], [0.5, 0.4], [0.2, 0.5], [0.99, 0.5]].map(|[x, y]| return pos2(x, y)).to_vec();
         let part = AreaPart { corners: Vec::new(), triangles: Vec::new(), bounds, name_places };
         let place = |taken: &[Rect], covered: &[Rect]| {
-            return label_place(&part, screen, screen, vec2(200.0, 30.0), taken, covered).map(|plate| return plate.center().round());
+            return label_place(&part, screen, screen, vec2(200.0, 30.0), taken, covered).map(|(_, plate)| return plate.center().round());
         };
         assert_eq!(place(&[], &[]), Some(pos2(400.0, 300.0)));
         let mark = Rect::from_center_size(pos2(400.0, 300.0), vec2(50.0, 50.0));
@@ -358,10 +425,10 @@ mod tests
         assert_eq!(place(&[screen], &[]), None);
 
         let narrow = AreaPart { corners: Vec::new(), triangles: Vec::new(), bounds, name_places: vec![pos2(0.5, 0.5)] };
-        let aside = label_place(&narrow, screen, screen, vec2(200.0, 30.0), &[], &[mark]).expect("a place");
+        let (_, aside) = label_place(&narrow, screen, screen, vec2(200.0, 30.0), &[], &[mark]).expect("a place");
         let tall = [pos2(0.4, 0.0), pos2(0.6, 0.0), pos2(0.6, 0.6), pos2(1.0, 0.6), pos2(1.0, 1.0), pos2(0.4, 1.0)].to_vec();
         let part = AreaPart::new(tall).expect("an outline");
-        let place = label_place(&part, screen, screen, vec2(400.0, 30.0), &[], &[]).expect("a place");
+        let (_, place) = label_place(&part, screen, screen, vec2(400.0, 30.0), &[], &[]).expect("a place");
         assert!(place.center().y > 360.0 && place.left() >= 320.0, "where the part is wide enough for the word: {place:?}");
         assert!(!aside.intersects(mark) && aside.center().distance(mark.center()) < 80.0, "a little aside where no other place is: {aside:?}");
     }
