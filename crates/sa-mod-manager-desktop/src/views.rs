@@ -12,6 +12,7 @@ mod palette;
 mod toolbar;
 mod navigation;
 mod game_facts;
+mod minimized_game;
 mod icons;
 mod cards;
 mod chips;

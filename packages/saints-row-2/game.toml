@@ -1,6 +1,7 @@
 [game]
 name = "Saints Row 2"
 acronyms = ["SR2"]
+run_in_window = "To keep it on the screen, choose windowed mode in the game's display options. With the Juiced patch that window has no border."
 
 [integrations]
 nexus = "saintsrow2"

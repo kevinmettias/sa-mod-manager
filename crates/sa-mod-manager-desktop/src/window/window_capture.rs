@@ -238,6 +238,8 @@ fn apply_view(
         }
         // The small window beside a game, as it would be drawn.
         "beside" if value == "true" => ui.go_beside_game(&egui::Context::default()),
+        // As if the game ran and had left the screen.
+        "minimized-game" if value == "true" => ui.game_watch.show_as_minimized(),
         "goal" =>
         {
             ui.completion.goals.insert(value.to_string());

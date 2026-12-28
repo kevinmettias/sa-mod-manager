@@ -1,6 +1,7 @@
 [game]
 name = "GTA V"
 acronyms = ["GTA", "GTA V"]
+run_in_window = "To keep it on the screen, open Settings, Graphics in the game: set Screen Type to Windowed Borderless, and turn off Pause Game On Focus Loss."
 
 [integrations]
 nexus = "gta5"

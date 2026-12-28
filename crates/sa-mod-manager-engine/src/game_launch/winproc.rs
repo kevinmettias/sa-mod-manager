@@ -340,6 +340,8 @@ unsafe extern "system" {
     fn window_program_id(window: WindowHandle, program_id: *mut u32) -> u32;
     #[link_name = "IsWindowVisible"]
     fn is_window_visible(window: WindowHandle) -> Bool;
+    #[link_name = "IsIconic"]
+    fn is_window_minimized(window: WindowHandle) -> Bool;
     #[link_name = "SendMessageTimeoutW"]
     fn send_message_timeout(
         window: WindowHandle,
@@ -417,6 +419,40 @@ pub(super) fn program_windows_hung(pid: u32) -> Option<bool>
         return None;
     }
     return Some(survey.hung > 0);
+}
+
+/// What the walk over the windows collects of several programs.
+struct MainWindows<'a>
+{
+    programs: &'a [u32],
+    /// Of each main window, whether it is minimized.
+    minimized: Vec<bool>,
+}
+
+unsafe extern "system" fn note_main_window(window: WindowHandle, data: isize) -> Bool
+{
+    // SAFETY: `data` is the address of the `MainWindows` that `main_windows_minimized` lends for this walk.
+    let found = unsafe { &mut *(data as *mut MainWindows<'_>) };
+    let mut owner = 0u32;
+    // SAFETY: `window` comes from EnumWindows and `owner` is storage we own.
+    unsafe { window_program_id(window, &mut owner) };
+    // SAFETY: plain window handle queries.
+    let is_main = unsafe { is_window_visible(window) } != Bool(0) && unsafe { related_window(window, GW_OWNER) }.is_null();
+    if is_main && found.programs.contains(&owner)
+    {
+        // SAFETY: as above.
+        found.minimized.push(unsafe { is_window_minimized(window) } != Bool(0));
+    }
+    return Bool(1);
+}
+
+/// Of each main window that these programs show, whether it is minimized.
+pub(super) fn main_windows_minimized(programs: &[u32]) -> Vec<bool>
+{
+    let mut found = MainWindows { programs, minimized: Vec::new() };
+    // SAFETY: the callback only reads windows and writes to `found`, which outlives the walk.
+    unsafe { enum_windows(note_main_window, &mut found as *mut MainWindows<'_> as isize) };
+    return found.minimized;
 }
 
 /// Write a memory dump of a running program: its threads, stacks, modules,

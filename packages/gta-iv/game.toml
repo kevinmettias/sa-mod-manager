@@ -1,6 +1,7 @@
 [game]
 name = "GTA IV / EFLC"
 acronyms = ["GTA", "GTA IV", "IV", "EFLC", "TLAD", "TBoGT"]
+run_in_window = "To keep it on the screen with FusionFix, open Settings, Game in the game: turn on Windowed and Windowed Borderless, and turn off Pause Game On Focus Loss. Without FusionFix, -windowed in the profile's launch arguments may help."
 
 [integrations]
 nexus = "gta4"

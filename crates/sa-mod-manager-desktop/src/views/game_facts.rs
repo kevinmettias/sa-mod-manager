@@ -30,6 +30,8 @@ pub(super) struct GameFacts
     pub(super) variants: Vec<(String, String)>,
     /// The name of the loader with folder priorities, when the package has one.
     pub(super) loader: Option<String>,
+    /// How this game is kept on the screen beside another window.
+    pub(super) run_in_window: Option<String>,
     /// The kinds of files that mods of this game bring.
     pub(super) kinds: Vec<ContentCategory>,
 }
@@ -73,6 +75,7 @@ impl GameFacts
             installs,
             variants: variants.unwrap_or_default(),
             loader,
+            run_in_window: game.metadata().and_then(|metadata| return metadata.run_in_window.clone()),
             kinds: ContentCategories::of_game(Path::new(root)).all().collect(),
         };
     }

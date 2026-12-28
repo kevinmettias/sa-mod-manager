@@ -1,5 +1,9 @@
 //! Which part of the screen the window in front takes: a game that fills the screen lies
-//! over the manager's own window, which then has nobody to draw for.
+//! over the manager's own window, which then has nobody to draw for. And whether the game
+//! left the screen: one that has the whole screen for itself minimizes as soon as another
+//! window comes to the front.
+
+use std::path::Path;
 
 /// The left, upper, right and lower side of something on the screen, in its pixels.
 type Sides = [f64; 4];
@@ -9,6 +13,32 @@ type Sides = [f64; 4];
 pub fn is_behind_front_window(area: Sides) -> bool
 {
     return front_window().is_some_and(|front| return is_within(area, front));
+}
+
+/// Whether an install's game runs and everything it shows is minimized.
+#[must_use]
+pub fn is_install_minimized(game_root: &Path) -> bool
+{
+    return are_all_minimized(&main_windows_of(game_root));
+}
+
+/// A game that shows no window yet is only starting.
+fn are_all_minimized(windows: &[bool]) -> bool
+{
+    return !windows.is_empty() && windows.iter().all(|is_minimized| return *is_minimized);
+}
+
+#[cfg(not(windows))]
+fn main_windows_of(_game_root: &Path) -> Vec<bool>
+{
+    return Vec::new();
+}
+
+#[cfg(windows)]
+fn main_windows_of(game_root: &Path) -> Vec<bool>
+{
+    let programs = super::running_install_programs(game_root);
+    return if programs.is_empty() { Vec::new() } else { super::winproc::main_windows_minimized(&programs) };
 }
 
 fn is_within([left, upper, right, lower]: Sides, [front_left, front_upper, front_right, front_lower]: Sides) -> bool
@@ -44,7 +74,7 @@ fn front_window() -> Option<Sides>
 #[cfg(test)]
 mod tests
 {
-    use super::is_within;
+    use super::{are_all_minimized, is_within};
 
     #[test]
     fn a_window_is_covered_when_no_side_of_it_shows()
@@ -53,5 +83,13 @@ mod tests
         assert!(is_within([100.0, 100.0, 900.0, 700.0], screen) && is_within(screen, screen));
         assert!(!is_within([-1.0, 100.0, 900.0, 700.0], screen), "it stands out to the left");
         assert!(!is_within([2600.0, 0.0, 3000.0, 700.0], screen), "it is on another screen");
+    }
+
+    #[test]
+    fn a_game_is_away_when_all_it_shows_is_minimized()
+    {
+        assert!(are_all_minimized(&[true]) && are_all_minimized(&[true, true]));
+        assert!(!are_all_minimized(&[true, false]), "one of its windows is still on the screen");
+        assert!(!are_all_minimized(&[]), "it shows nothing yet");
     }
 }

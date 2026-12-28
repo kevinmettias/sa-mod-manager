@@ -224,6 +224,7 @@ impl eframe::App for ManagerWindow
         if self.beside_game.is_open()
         {
             self.error_banner(context);
+            self.minimized_game_notice(context);
             self.beside_game_page(context);
             self.persist_preferences_if_changed(context);
             self.map_panel.textures.let_go_unused();
@@ -234,6 +235,7 @@ impl eframe::App for ManagerWindow
         self.toolbar(context);
         self.error_banner(context);
         self.unloaded_packages_banner(context);
+        self.minimized_game_notice(context);
         let bar = egui::Frame::new().fill(colors.surface).inner_margin(egui::Margin::symmetric(14, 0));
         egui::TopBottomPanel::bottom("status")
             .frame(bar)

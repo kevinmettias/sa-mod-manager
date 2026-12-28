@@ -8,7 +8,7 @@ use super::ManagerWindow;
 use super::panel_load::PanelLoad;
 use super::telemetry::PlayedRun;
 use crate::workspace::save_editing::running_session::running_game;
-use crate::game_launch::install_running_since;
+use crate::game_launch::{install_running_since, is_install_minimized};
 use crate::prelude::unix_now;
 use crate::workspace::session_in_play;
 
@@ -52,13 +52,28 @@ pub(crate) struct GameWatch
     now: Option<GameNow>,
     /// Since when its program runs, where Windows says so.
     running_since: Option<u64>,
-    load: PanelLoad<Option<(Option<u64>, GameNow)>>,
+    /// All it shows is in the taskbar.
+    is_minimized: bool,
+    is_for_picture: bool,
+    load: PanelLoad<Option<FoundGame>>,
+}
+
+/// What a look for the game found.
+struct FoundGame
+{
+    since: Option<u64>,
+    now: GameNow,
+    is_minimized: bool,
 }
 
 impl GameWatch
 {
     pub(crate) fn follow(&mut self, context: &egui::Context, root: &Path)
     {
+        if self.is_for_picture
+        {
+            return;
+        }
         if self.root != root
         {
             *self = Self { root: root.to_path_buf(), look: self.look.wrapping_add(1), ..Self::default() };
@@ -66,7 +81,10 @@ impl GameWatch
         if let Some(found) = self.load.take_finished()
         {
             self.looked = Some(Instant::now());
-            (self.running_since, self.now) = found.unwrap_or_default().map_or((None, None), |(since, now)| return (since, Some(now)));
+            let found = found.unwrap_or_default();
+            self.is_minimized = found.as_ref().is_some_and(|found| return found.is_minimized);
+            self.running_since = found.as_ref().and_then(|found| return found.since);
+            self.now = found.map(|found| return found.now);
         }
         if !self.load.is_running() && self.looked.is_some_and(|looked| return looked.elapsed() >= LOOK_AGAIN)
         {
@@ -79,7 +97,10 @@ impl GameWatch
             let since = install_running_since(&root);
             let is_running = since.is_some() || running_game(Some(&root), None).is_some();
             let known = known.filter(|_| return since == known_since);
-            return Ok(is_running.then(|| return (since, known.unwrap_or_else(|| return GameNow::read(&root)))));
+            return Ok(is_running.then(|| {
+                let now = known.unwrap_or_else(|| return GameNow::read(&root));
+                return FoundGame { since, now, is_minimized: is_install_minimized(&root) };
+            }));
         });
         context.request_repaint_after(LOOK_AGAIN);
     }
@@ -87,6 +108,18 @@ impl GameWatch
     pub(crate) fn now(&self) -> Option<&GameNow>
     {
         return self.now.as_ref();
+    }
+
+    /// Whether the game runs and has left the screen.
+    pub(crate) fn is_minimized(&self) -> bool
+    {
+        return self.now.is_some() && self.is_minimized;
+    }
+
+    /// As if a game ran and had left the screen, for a picture of the window.
+    pub(crate) fn show_as_minimized(&mut self)
+    {
+        (self.is_for_picture, self.is_minimized, self.now) = (true, true, Some(GameNow::default()));
     }
 
     #[cfg(test)]

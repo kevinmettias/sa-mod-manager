@@ -19,6 +19,9 @@ pub struct GameMetadataSpec
     pub online_services: Option<bool>,
     pub offline_launch_args: Vec<String>,
     pub placement_rules: Vec<String>,
+    /// How the player lets this game run in a window without a border, so that it stays on
+    /// the screen while another window is in front.
+    pub run_in_window: Option<String>,
     pub tool_package_export: Option<bool>,
     /// What the packages of the game's modding tool call this game (`ui.tool_package_target`).
     pub tool_package_target: Option<String>,
@@ -60,6 +63,10 @@ pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependen
             {
                 target.vortex_aliases.push(alias.clone());
             }
+        }
+        if target.run_in_window.is_none()
+        {
+            target.run_in_window = metadata.run_in_window.clone();
         }
         if target.online_services.is_none()
         {
@@ -123,6 +130,7 @@ pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependen
                 && metadata.nexus.is_none()
                 && metadata.vortex.is_none()
                 && metadata.vortex_aliases.is_empty()
+                && metadata.run_in_window.is_none()
                 && metadata.online_services.is_none()
                 && metadata.offline_launch_args.is_empty()
                 && metadata.placement_rules.is_empty()
@@ -218,7 +226,7 @@ fn parse_tool_package_archive(table: &toml::Table, path: &Path) -> Result<Option
 /// Every field this file may have.
 const FIELDS: &KnownFields = &[
     ("", &["game", "integrations", "online", "ui", "strategies"]),
-    ("game", &["name", "acronyms"]),
+    ("game", &["name", "acronyms", "run_in_window"]),
     ("integrations", &["nexus", "vortex", "vortex_aliases"]),
     ("online", &["services", "offline_launch_args"]),
     (
@@ -254,6 +262,12 @@ pub(super) fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, 
             spec.name = Some(trimmed.to_string());
         }
         spec.acronyms = parse_acronyms(table, path)?;
+        if let Some(advice) = table.get("run_in_window")
+        {
+            let text = advice.as_str().map(str::trim).filter(|text| return !text.is_empty());
+            let text = text.ok_or_else(|| return format!("{} field `game.run_in_window` must be a text that is not empty", path.display()))?;
+            spec.run_in_window = Some(text.to_string());
+        }
     }
     if let Some(integrations) = root.get("integrations")
     {
