@@ -204,8 +204,11 @@ impl LiveProgram
             return None;
         }
         let on_map = |numbers: [f64; 3]| return self.axes.map(|axis| return axis.of(numbers));
-        let world = on_map(self.position.numbers(memory)?);
-        if world.iter().any(|number| return number.abs() > FARTHEST)
+        let place = self.position.numbers(memory)?;
+        let world = on_map(place);
+        // Three times nothing is a player whom the game has not put anywhere yet.
+        let is_nowhere = place.iter().all(|number| return number.abs() < f64::EPSILON);
+        if is_nowhere || world.iter().any(|number| return number.abs() > FARTHEST)
         {
             return None;
         }
@@ -307,6 +310,7 @@ forward = [0x404000, 0x14, 0x10]
         assert_eq!(program.player(&running(7, 0, [1.0, 2.0, 3.0])), None, "it is loading");
         assert_eq!(program.player(&running(9, 0, [f32::NAN, 2.0, 3.0])), None);
         assert_eq!(program.player(&running(9, 0, [1.0e9, 2.0, 3.0])), None);
+        assert_eq!(program.player(&running(9, 0, [0.0; 3])), None, "nobody was put there");
         let mut memory = running(9, 0, [1.0, 2.0, 3.0]);
         memory.parts.retain(|(at, _)| return *at != 0x70_4000 && *at != 0x70_1000);
         assert!(!program.is_it(&memory));
