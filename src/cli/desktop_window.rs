@@ -15,8 +15,9 @@ pub(super) const STEAM_PROMPT_FLAG: &str = "--steam-prompt";
 pub(super) const STEAM_PROMPT_PLAY_EXIT_CODE: i32 = 0x5341;
 
 /// The launcher that opened the window: it starts the game when Play is pressed
-/// there, and the window stays open.
-const LAUNCHER_FLAG: &str = "--launcher";
+/// there, and the window stays open. The name has to be one that no option of
+/// every command has, as `--launcher` is: such a one never gets here.
+const OPENED_BY_FLAG: &str = "--opened-by";
 
 /// Open the window on the map.
 const MAP_FLAG: &str = "--map";
@@ -59,10 +60,10 @@ fn window_request(arguments: Vec<String>) -> Result<(crate::ui::UiOpener, Option
         {
             STEAM_PROMPT_FLAG => is_from_steam = true,
             MAP_FLAG => map = Some(crate::ui::MapOpening::default()),
-            LAUNCHER_FLAG =>
+            OPENED_BY_FLAG =>
             {
                 let id = arguments.next().and_then(|id| return id.parse().ok());
-                launcher = Some(id.ok_or_else(|| return usage_error(&format!("{LAUNCHER_FLAG} needs the id of a process")))?);
+                launcher = Some(id.ok_or_else(|| return usage_error(&format!("{OPENED_BY_FLAG} needs the id of a process")))?);
             }
             _ => rest.push(argument),
         }
@@ -70,7 +71,7 @@ fn window_request(arguments: Vec<String>) -> Result<(crate::ui::UiOpener, Option
     let opener = match is_from_steam
     {
         true => crate::ui::UiOpener::SteamPrompt { launcher },
-        false if launcher.is_some() => return Err(usage_error(&format!("{LAUNCHER_FLAG} belongs to {STEAM_PROMPT_FLAG}"))),
+        false if launcher.is_some() => return Err(usage_error(&format!("{OPENED_BY_FLAG} belongs to {STEAM_PROMPT_FLAG}"))),
         false => crate::ui::UiOpener::User,
     };
     return Ok((opener, map, rest));
@@ -160,8 +161,8 @@ mod tests
         assert_eq!(asked("--game X:/game"), (UiOpener::User, None, words("--game X:/game")));
         assert_eq!(asked("--game X:/game --steam-prompt"), (UiOpener::SteamPrompt { launcher: None }, None, words("--game X:/game")));
         let beside_the_game = (UiOpener::SteamPrompt { launcher: Some(42) }, Some(MapOpening::default()), words("--game X:/game"));
-        assert_eq!(asked("--game X:/game --steam-prompt --launcher 42 --map"), beside_the_game);
-        for line in ["--launcher 42", "--steam-prompt --launcher", "--steam-prompt --launcher me"]
+        assert_eq!(asked("--game X:/game --steam-prompt --opened-by 42 --map"), beside_the_game);
+        for line in ["--opened-by 42", "--steam-prompt --opened-by", "--steam-prompt --opened-by me"]
         {
             assert!(window_request(words(line)).is_err(), "{line}");
         }

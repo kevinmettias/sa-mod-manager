@@ -13,8 +13,6 @@ pub(super) fn handle_launch_check_command(arguments: Vec<String>) -> Result<(), 
 {
     let mut game_root: Option<PathBuf> = None;
     let mut executable: Option<PathBuf> = None;
-    let mut variant: Option<String> = None;
-    let mut launcher: Option<String> = None;
     let mut game_arguments: Vec<String> = Vec::new();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -39,20 +37,6 @@ pub(super) fn handle_launch_check_command(arguments: Vec<String>) -> Result<(), 
                     .next()
                     .ok_or_else(|| usage_error("--executable needs a path"))?;
                 executable = Some(PathBuf::from(value));
-            }
-            "--variant" =>
-            {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| usage_error("--variant needs an id"))?;
-                variant = Some(value);
-            }
-            "--launcher" =>
-            {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| usage_error("--launcher needs a name"))?;
-                launcher = Some(value);
             }
             other =>
             {
@@ -80,11 +64,13 @@ pub(super) fn handle_launch_check_command(arguments: Vec<String>) -> Result<(), 
             eprintln!("launch warning: {}", problem.line());
         }
     }
+    // `--variant` and `--launcher` are options of every command, and are taken out
+    // of its arguments before it sees them.
     crate::game_launch::validate_launch(
         &game_root,
         &executable,
-        variant.as_deref(),
-        launcher.as_deref(),
+        crate::settings::selected_variant(),
+        crate::settings::launcher_on_the_command_line(),
         &game_arguments,
     )?;
     return Ok(());

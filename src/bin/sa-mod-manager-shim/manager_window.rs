@@ -55,7 +55,7 @@ fn start_window(configuration: &Configuration, more: &[&str]) -> Result<super::o
 {
     let launcher = std::process::id().to_string();
     let mut arguments: Vec<&OsStr> = vec!["ui".as_ref(), "--game".as_ref(), configuration.game_root.as_os_str()];
-    arguments.extend([STEAM_PROMPT_FLAG, "--launcher", &launcher].map(OsStr::new));
+    arguments.extend([STEAM_PROMPT_FLAG, "--opened-by", &launcher].map(OsStr::new));
     arguments.extend(more.iter().map(|word| return OsStr::new(*word)));
     return start_outside_steam(&configuration.manager, &arguments);
 }

@@ -34,7 +34,7 @@ Steam takes every program that the prompt starts for the game, and everything
 those start. A manager window that stayed open would leave the game "running" in
 Steam after it has closed. So the prompt has Windows start the window as a child
 of the desktop, outside of what Steam follows, and gives it its own process id
-(`ui --steam-prompt --launcher <pid>`, with `--map` for the map).
+(`ui --steam-prompt --opened-by <pid>`, with `--map` for the map).
 
 Play in that window makes the chosen profile active and signals the prompt, which
 waits for either Play or the window to close. The prompt then starts the game as

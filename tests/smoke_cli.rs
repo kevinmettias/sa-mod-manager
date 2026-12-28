@@ -26,6 +26,22 @@ fn game_inspects_the_folder_it_is_given()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+#[test]
+fn a_window_hears_which_launcher_opened_it()
+{
+    // The window took the launcher as `--launcher`, which every command has for
+    // the program that starts the game. That one was taken out first, so Play in
+    // a window opened from Steam closed it instead of leaving it open.
+    let root = temp_root("window-opened-by");
+    let game = root.display().to_string();
+
+    let refused = run_failing(&root, &["ui", "--game", &game, "--steam-prompt", "--opened-by", "nobody"]);
+
+    let told = String::from_utf8_lossy(&refused.stderr);
+    assert!(told.contains("--opened-by needs the id of a process"), "{told}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// What the doctor says about a game whose save folder the environment names.
 fn doctor_with_a_save_folder(
     root: &std::path::Path,

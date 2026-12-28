@@ -226,7 +226,7 @@ fn play_in_a_window_that_stays_open_launches_the_active_profile()
     {
         panic!("expected two manager calls, got {calls:?}");
     };
-    let own = format!(" --steam-prompt --launcher {}", std::process::id());
+    let own = format!(" --steam-prompt --opened-by {}", std::process::id());
     assert!(window.starts_with("ui --game ") && window.ends_with(&own), "{window}");
     assert!(launch.starts_with("launch-active --game "), "{launch}");
     // The stand-in writes into the folder when it closes.

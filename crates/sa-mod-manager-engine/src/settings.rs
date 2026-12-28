@@ -27,7 +27,7 @@ pub use self::command_line_overrides::{
     set_cli_game_root, set_cli_variant, set_cli_launcher, set_cli_config_path, set_cli_seven_zip,
     set_cli_mod_roots, default_game_root, default_mod_roots, default_game_root_source,
 };
-pub use self::command_line_overrides::{selected_variant, selected_launcher, configured_seven_zip};
+pub use self::command_line_overrides::{selected_variant, selected_launcher, launcher_on_the_command_line, configured_seven_zip};
 use self::game_root_detection::resolved_default_game_root;
 pub use self::import_options::{
     readme_auto_confidence, readme_review_confidence, is_hosted_metadata_on_import, ReadmeThresholds,

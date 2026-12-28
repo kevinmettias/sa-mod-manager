@@ -71,6 +71,12 @@ pub fn selected_launcher() -> Option<&'static str>
         .or_else(configured_launcher);
 }
 
+/// The launcher this one command was given, whatever the settings prefer.
+pub fn launcher_on_the_command_line() -> Option<&'static str>
+{
+    return CLI_LAUNCHER.get().map(String::as_str);
+}
+
 pub(super) fn configured_launcher() -> Option<&'static str>
 {
     return settings().launcher.as_deref();
