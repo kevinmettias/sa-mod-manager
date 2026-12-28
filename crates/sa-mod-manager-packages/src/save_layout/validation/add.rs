@@ -64,6 +64,10 @@ pub(super) fn validate_when(
 ) -> Result<(), AppError>
 {
     return when.map_or(Ok(()), |when| {
+        if !when.is_whole()
+        {
+            return Err(format_error(format, &format!("{context}: `when` needs either `equals` or `at_least`")));
+        }
         return validate_earlier_integer(format, &when.field, scope, &format!("{context}: `when`"));
     });
 }

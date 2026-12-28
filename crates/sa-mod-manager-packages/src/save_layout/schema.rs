@@ -236,13 +236,15 @@ pub(super) struct EditSchema
 
 /// `when = { field = "<path>", equals = <integer> }`: only a save whose earlier
 /// integer field holds the value has this part. Games that share one format,
-/// such as a game and its episodes, are told apart this way.
+/// such as a game and its episodes, are told apart this way. `at_least` in place
+/// of `equals` is for a field that is 0 until there is something to say.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct WhenSchema
 {
     pub(super) field: String,
-    equals: i64,
+    equals: Option<i64>,
+    at_least: Option<i64>,
 }
 
 impl WhenSchema
@@ -250,14 +252,25 @@ impl WhenSchema
     /// Whether the integers read so far say that the save has the part.
     pub(super) fn holds(&self, integers: &BTreeMap<String, i64>) -> bool
     {
-        return integers.get(&self.field) == Some(&self.equals);
+        return integers.get(&self.field).is_some_and(|number| return self.holds_for(*number));
     }
 
     /// The same of a save that was read already.
     pub(super) fn holds_in(&self, fields: &[AnnotatedField]) -> bool
     {
         let named = fields.iter().find(|field| return field.path == self.field);
-        return named.and_then(AnnotatedField::stored_integer) == Some(self.equals);
+        return named.and_then(AnnotatedField::stored_integer).is_some_and(|number| return self.holds_for(number));
+    }
+
+    /// Whether it says what the field has to hold, and only in one way.
+    pub(super) fn is_whole(&self) -> bool
+    {
+        return self.equals.is_some() != self.at_least.is_some();
+    }
+
+    fn holds_for(&self, number: i64) -> bool
+    {
+        return self.equals.is_none_or(|wanted| return number == wanted) && self.at_least.is_none_or(|least| return number >= least);
     }
 }
 

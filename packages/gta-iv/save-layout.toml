@@ -1821,7 +1821,8 @@ source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 # The five girlfriends of Niko. The number is a decimal one in the protected table, and what
 # the scripts keep in the open is only where it is there: 0 until she has been dated once,
 # and then `liking` reads the empty first place of the table, which is 0. The statistic
-# that is named holds a copy. Read only: nobody has tried to write the two together.
+# that is named holds a copy, which every script that changes the number writes after it and
+# none reads. What a girlfriend offers is decided by the number whenever it is asked for.
 [[format.field]]
 path = "girlfriends.michelle.handle"
 when = { field = "header.globals_size", equals = 65055 }
@@ -1839,6 +1840,7 @@ at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriend
 type = "f32"
 category = "friends"
 description = "How much Michelle likes the player, 0 to 100; statistic 36 holds a copy. Only means something once girlfriends.michelle.handle is not 0. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.michelle.handle", at_least = 1 } }
 confidence = "verified"
 source = "dating_michelle.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-27"
 
@@ -1859,6 +1861,7 @@ at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriend
 type = "f32"
 category = "friends"
 description = "How much Kate likes the player, 0 to 100; statistic 38 holds a copy. Only means something once girlfriends.kate.handle is not 0. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.kate.handle", at_least = 1 } }
 confidence = "verified"
 source = "dating_kate.sco; SGTA400 save 2026-12-27"
 
@@ -1879,6 +1882,7 @@ at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriend
 type = "f32"
 category = "friends"
 description = "How much Alex likes the player, 0 to 100; statistic 32 holds a copy. Only means something once girlfriends.alex.handle is not 0. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.alex.handle", at_least = 1 } }
 confidence = "verified"
 source = "dating_alex.sco; SGTA400 save 2026-12-27"
 
@@ -1899,6 +1903,7 @@ at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriend
 type = "f32"
 category = "friends"
 description = "How much Kiki likes the player, 0 to 100; statistic 34 holds a copy. Only means something once girlfriends.kiki.handle is not 0. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.kiki.handle", at_least = 1 } }
 confidence = "verified"
 source = "dating_kiki.sco; SGTA400 save 2026-12-27"
 
@@ -1919,6 +1924,7 @@ at = { anchor = "block", index = 3, plus = 280304, add = [ { field = "girlfriend
 type = "f32"
 category = "friends"
 description = "How much Carmen likes the player, 0 to 100; statistic 30 holds a copy. Only means something once girlfriends.carmen.handle is not 0. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.carmen.handle", at_least = 1 } }
 confidence = "verified"
 source = "dating_carmen.sco; SGTA400 save 2026-12-27"
 
@@ -1930,6 +1936,61 @@ category = "stats"
 description = "Block 13 stored size; selects the 0x1724 old or 0x173C newer stats header."
 confidence = "verified"
 source = "SGTA400-414 saves 2026-12-15"
+
+[[format.field]]
+path = "stats.girlfriends.michelle"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -5701, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How much Michelle likes the player, as the statistics show it (ID 36). The scripts copy it from girlfriends.michelle.liking. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.michelle.handle", at_least = 1 } }
+confidence = "verified"
+source = "dating_michelle.sco; SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
+path = "stats.girlfriends.kate"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -5693, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How much Kate likes the player, as the statistics show it (ID 38). The scripts copy it from girlfriends.kate.liking. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.kate.handle", at_least = 1 } }
+confidence = "verified"
+source = "dating_kate.sco; SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
+path = "stats.girlfriends.alex"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -5717, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How much Alex likes the player, as the statistics show it (ID 32). The scripts copy it from girlfriends.alex.liking. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.alex.handle", at_least = 1 } }
+confidence = "verified"
+source = "dating_alex.sco; SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
+path = "stats.girlfriends.kiki"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -5709, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How much Kiki likes the player, as the statistics show it (ID 34). The scripts copy it from girlfriends.kiki.liking. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.kiki.handle", at_least = 1 } }
+confidence = "verified"
+source = "dating_kiki.sco; SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
+path = "stats.girlfriends.carmen"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -5725, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "How much Carmen likes the player, as the statistics show it (ID 30). The scripts copy it from girlfriends.carmen.liking. Base game only."
+edit = { min = 0, max = 100, when = { field = "girlfriends.carmen.handle", at_least = 1 } }
+confidence = "verified"
+source = "dating_carmen.sco; SGTA404 and SGTA412 saves 2026-12-27"
 
 [[format.field]]
 path = "stats.missions_passed"

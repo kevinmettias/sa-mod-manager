@@ -758,6 +758,24 @@ fn a_field_is_read_in_a_save_that_does_not_take_an_edit_of_it()
 }
 
 #[test]
+fn an_edit_may_wait_until_a_field_holds_enough()
+{
+    let layout = parse_layout(&FRIEND_FORMAT.replace("equals = 1", "at_least = 4"));
+    let format = layout.match_file("save", 2).expect("format matches");
+    let is_open = |met: u8| {
+        let annotated = format.interpret(&[met, 50]).expect("the save reads");
+        return annotated.fields.iter().any(|field| return field.path == "liking" && field.is_editable());
+    };
+    assert_eq!([0, 3, 4, 200].map(is_open), [false, false, true, true]);
+
+    for neither_or_both in ["", ", equals = 1, at_least = 4"]
+    {
+        let error = parse_error_message(&FRIEND_FORMAT.replace(", equals = 1", neither_or_both));
+        assert!(error.contains("needs either `equals` or `at_least`"), "{error}");
+    }
+}
+
+#[test]
 fn an_edit_may_only_wait_for_a_field_that_stands_before_it()
 {
     let unknown = FRIEND_FORMAT.replace("field = \"met\"", "field = \"gone\"");

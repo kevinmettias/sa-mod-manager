@@ -402,7 +402,13 @@ likes Niko: Michelle, Kate, Alex, Kiki and Carmen, in this order. A word is 0 un
 number read at that place is the empty first one of the table, which is 0. The number is a float from 0 to 100, and
 statistics 36, 38, 32, 34 and 30 hold a copy. *Confidence: verified:* SGTA412 has Michelle at 100 and nobody else,
 SGTA404 has her at 88, and SGTA400 has all five, with Kate at 59. *Source: `main.sco` and the five `dating_*.sco`.* The
-fields are read only, because nobody has tried to write number and copy together. The episodes have no girlfriends.
+episodes have no girlfriends.
+
+An edit writes both. The scripts change the number, keep it between 0 and 100 and write the copy after it
+(`dating_michelle.sco` 3889 to 4128, and the same in `date_activity.sco`, `date_food.sco` and `go_on_date.sco`); no
+script reads the copy. In SGTA400 every one of the statistics is 100 while Kate's number is 59, so the game also takes
+a save where they differ. The limits below are compared with the number each time. *Confidence: verified* in the
+scripts; an edited save was not tried in the game.
 
 | Who | From | Until | Rings from |
 |---|---|---|---|
@@ -610,6 +616,7 @@ in the sections above.
 | Bike races, triathlons, base jumps | the bit or the word, their counters; the entry with the last one | yes |
 | Mission scores of The Ballad of Gay Tony | score and statistic | yes, as never scored |
 | Friendships | the liking in the friend's record, and nothing else; the special help is an item of its own and stays read-only | yes, as one point below |
+| Girlfriends | the number and its statistic, after the first date | yes, as one point below |
 
 - The game's own percentage (statistics 0, 133 and 187) moves by the share of the entry.
 - A random character who is marked before the story brings them up is still brought up
@@ -628,7 +635,6 @@ These stay read-only, with the reason:
 | Assassinations, drug deliveries, bike thefts, dirty laundry | a job script that is saved while it runs holds the job it is at and finishes the series itself (`bell3p.sco`, `jacob3p.sco`, `jim3p.sco`, `stubbs3p.sco`) |
 | Car thefts | `car_theft_texts.sco`, saved while it runs, counts the cars in a variable of its own |
 | Special abilities | the friend's entry in the phone holds the ability too |
-| Girlfriends | the save holds the number twice, and nobody has tried to write both |
 
 ## Save selection at startup and in-game recency
 

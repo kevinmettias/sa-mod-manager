@@ -654,13 +654,13 @@ id = "girlfriends"
 name = "Girlfriends at 100%"
 weight = 0
 when = { field = "header.globals_size", equals = 65055 }
-mark = { never = "the save holds the number twice, and nobody has tried to write both" }
+early = { level = "fine" }
 item = [
-    { id = "girlfriend-michelle", name = "Michelle", state = { field = "girlfriends.michelle.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.michelle.handle", at_least = 1 } } },
-    { id = "girlfriend-kate", name = "Kate", state = { field = "girlfriends.kate.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kate.handle", at_least = 1 } } },
-    { id = "girlfriend-alex", name = "Alex", state = { field = "girlfriends.alex.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.alex.handle", at_least = 1 } } },
-    { id = "girlfriend-kiki", name = "Kiki", state = { field = "girlfriends.kiki.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kiki.handle", at_least = 1 } } },
-    { id = "girlfriend-carmen", name = "Carmen", state = { field = "girlfriends.carmen.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.carmen.handle", at_least = 1 } } },
+    { id = "girlfriend-michelle", name = "Michelle", state = { field = "girlfriends.michelle.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.michelle.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.michelle", same = true } ] } },
+    { id = "girlfriend-kate", name = "Kate", state = { field = "girlfriends.kate.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kate.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.kate", same = true } ] } },
+    { id = "girlfriend-alex", name = "Alex", state = { field = "girlfriends.alex.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.alex.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.alex", same = true } ] } },
+    { id = "girlfriend-kiki", name = "Kiki", state = { field = "girlfriends.kiki.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kiki.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.kiki", same = true } ] } },
+    { id = "girlfriend-carmen", name = "Carmen", state = { field = "girlfriends.carmen.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.carmen.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.carmen", same = true } ] } },
 ]
 
 [[category]]

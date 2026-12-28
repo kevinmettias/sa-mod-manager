@@ -272,6 +272,45 @@ fields = ["friends.henrique.liking", "friends.henrique.respect"]
 min = 0
 max = 100
 
+[[group]]
+name = "Girlfriends"
+note = "From 0 to 100. One is listed after the first date. Below 40 all but Michelle end it by text message."
+
+[[group.value]]
+name = "Michelle"
+also_called = ["girlfriend"]
+field = "girlfriends.michelle.liking"
+min = 0
+max = 100
+
+[[group.value]]
+name = "Kate"
+also_called = ["girlfriend"]
+field = "girlfriends.kate.liking"
+min = 0
+max = 100
+
+[[group.value]]
+name = "Alex"
+also_called = ["girlfriend"]
+field = "girlfriends.alex.liking"
+min = 0
+max = 100
+
+[[group.value]]
+name = "Kiki"
+also_called = ["girlfriend"]
+field = "girlfriends.kiki.liking"
+min = 0
+max = 100
+
+[[group.value]]
+name = "Carmen"
+also_called = ["girlfriend"]
+field = "girlfriends.carmen.liking"
+min = 0
+max = 100
+
 # The minute and the wanted level can only be read; the layout says why.
 [[group]]
 name = "Time and police"
