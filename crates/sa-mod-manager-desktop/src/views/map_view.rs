@@ -33,6 +33,7 @@ mod keys;
 pub(super) mod land_around;
 mod landings;
 mod lettering;
+mod making_room;
 mod mark_legend;
 mod mark_motion;
 mod marker_card;

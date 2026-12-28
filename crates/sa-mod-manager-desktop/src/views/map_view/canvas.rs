@@ -132,7 +132,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
-    let landings = Landings::lay_out(canvas, panel, map, placed, marks.radius());
+    let landings = Landings::lay_out(canvas, panel, map, |place| return marks.point_of(place), marks.radius());
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
     if !shares.is_instead_of_marks()
@@ -227,7 +227,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
     changed.draw(ui, &painter, map);
-    draw_pointed(&painter, panel, map, placed, marks.radius());
+    draw_pointed(&painter, panel, map, &marks);
     MapOnScreen { canvas, placed, small: small.as_ref().map(SmallMap::plate), radius: marks.radius(), has_route: panel.route.is_some() }.remember(ui.ctx());
     numbers.draw(&painter);
     if let Some((route, (leg, presence))) = panel.route.as_ref().zip(asked_leg.now())

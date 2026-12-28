@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::mark_motion::beat;
-use super::markers::look_of_marker;
+use super::markers::{Marks, look_of_marker};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
@@ -18,15 +18,16 @@ const BAR_ROOM: f32 = 86.0;
 const PLATE: f32 = 17.0;
 const BADGE: f32 = 11.0;
 
-pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, placed: Rect, radius: f32)
+pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, marks: &Marks)
 {
+    let radius = marks.radius();
     let marker = panel.pointed.as_ref().and_then(|key| return map.marker(key));
     let Some((marker, place)) = marker.and_then(|marker| return Some((marker, map.place(marker)?))) else
     {
         return;
     };
     let look = look_of_marker(map, marker);
-    let point = placed.lerp_inside(place.to_vec2());
+    let point = marks.point_of(place);
     let room = plate_room(painter.clip_rect(), panel.route.is_some());
     if painter.clip_rect().contains(point)
     {

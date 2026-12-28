@@ -53,7 +53,7 @@ impl<'m> PersonNames<'m>
             {
                 continue;
             };
-            let point = marks.on_screen(spot.at);
+            let point = marks.point_of(spot.at);
             let Some(person) = marker.person.as_ref().filter(|_| return canvas.contains(point)) else
             {
                 continue;
@@ -95,7 +95,7 @@ impl<'m> PersonNames<'m>
         for name in &self.names
         {
             let (point, _) = marks.drawn(name.spot);
-            let home = marks.on_screen(name.spot.at);
+            let home = marks.point_of(name.spot.at);
             let plate = name.plate.translate(vec2(point.x - home.x, point.y - home.y));
             let painter = at_opacity(painter, spotlight.opacity(spotlight.on(name.category)));
             painter.rect_filled(plate, 5.0, PLATE.gamma_multiply(0.88));

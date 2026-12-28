@@ -6,6 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use super::bubble::draw_bubble;
 use super::category_spotlight::Spotlight;
+use super::making_room::Asides;
 use super::mark_motion::{Travel, beat};
 use super::person_names::PersonNames;
 use super::super::state_marks::{CategoryLook, Standing, ending_ring};
@@ -244,6 +245,8 @@ pub(super) struct Marks
     pub(super) is_named: bool,
     /// Where the selected marker is, which is drawn larger and above all others.
     chosen: Option<Pos2>,
+    /// How far the single marks go aside for each other.
+    asides: Asides,
     travel: Travel,
 }
 
@@ -270,7 +273,9 @@ impl Marks
         let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom), &players) } else { (spots, Vec::new()) };
         let chosen = panel.selected_marker(map).and_then(|marker| return map.place(marker));
         let closeness = ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0);
-        return Self { spots, bubbles, placed, radius, closeness, is_named: zoom >= NAMED_ZOOM, chosen, travel: Travel::default() };
+        // The way of a route leads to the places themselves, and so does a mark that is moved.
+        let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, placed, radius) };
+        return Self { spots, bubbles, placed, radius, closeness, is_named: zoom >= NAMED_ZOOM, chosen, asides, travel: Travel::default() };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -291,7 +296,7 @@ impl Marks
     {
         let around = |at: Pos2, radius: f32| return Rect::from_center_size(at, Vec2::splat(radius * 2.0));
         let singles = self.spots.iter().filter(|spot| return !spot.is_faded && !spot.is_done).flat_map(|spot| {
-            let point = self.on_screen(spot.at);
+            let point = self.point_of(spot.at);
             let count = (spot.missing > 1).then(|| return around(count_place(point, self.radius), COUNT_SIDE / 2.0));
             return std::iter::once(around(point, self.radius * MARKER_EXTENT)).chain(count);
         });
@@ -304,14 +309,14 @@ impl Marks
     pub(super) fn below_names(&self, canvas: Rect) -> impl Iterator<Item = Rect>
     {
         let done = self.spots.iter().filter(|spot| return !spot.is_faded && spot.is_done);
-        let places = done.map(|spot| return Rect::from_center_size(self.on_screen(spot.at), Vec2::splat(self.radius * DONE_EXTENT * 2.0)));
+        let places = done.map(|spot| return Rect::from_center_size(self.point_of(spot.at), Vec2::splat(self.radius * DONE_EXTENT * 2.0)));
         return places.filter(move |mark| return mark.intersects(canvas));
     }
 
     /// Where the selected marker is drawn, and how far its ring reaches.
     pub(super) fn chosen(&self) -> Option<(Pos2, f32)>
     {
-        return self.chosen.map(|at| return (self.on_screen(at), self.chosen_radius() + CHOSEN_RING + CHOSEN_LINE / 2.0));
+        return self.chosen.map(|at| return (self.point_of(at), self.chosen_radius() + CHOSEN_RING + CHOSEN_LINE / 2.0));
     }
 
     fn chosen_radius(&self) -> f32
@@ -323,7 +328,7 @@ impl Marks
     pub(super) fn drawn(&self, spot: &Spot) -> (Pos2, f32)
     {
         let (at, grown) = self.travel.now(spot.items.first().copied().unwrap_or(spot.front), spot.at);
-        return (self.on_screen(at), grown);
+        return (self.asides.aside(spot.at, self.on_screen(at)), grown);
     }
 
     pub(super) fn radius(&self) -> f32
@@ -334,6 +339,13 @@ impl Marks
     pub(super) fn on_screen(&self, at: Pos2) -> Pos2
     {
         return self.placed.lerp_inside(at.to_vec2());
+    }
+
+    /// Where the mark of this place of the picture is drawn, which may have made room for
+    /// another one.
+    pub(super) fn point_of(&self, at: Pos2) -> Pos2
+    {
+        return self.asides.aside(at, self.on_screen(at));
     }
 
     /// How large the whole picture is on the screen.
@@ -351,11 +363,11 @@ impl Marks
         {
             Hit::Marker(front) =>
             {
-                let Some(place) = self.spots.iter().find(|spot| return spot.front == front).map(|spot| return self.on_screen(spot.at)) else
+                let Some(place) = self.spots.iter().find(|spot| return spot.front == front).map(|spot| return self.point_of(spot.at)) else
                 {
                     return Vec::new();
                 };
-                let here = self.spots.iter().filter(|spot| return self.on_screen(spot.at).distance(place) < self.radius);
+                let here = self.spots.iter().filter(|spot| return self.point_of(spot.at).distance(place) < self.radius);
                 let mut items: Vec<usize> = here.flat_map(|spot| return spot.items.iter().copied()).collect();
                 items.sort_unstable();
                 return items;
@@ -407,7 +419,7 @@ impl Marks
             Hit::Marker(front) => (self.spots.iter().find(|spot| return spot.front == front)?.at, self.radius),
             Hit::Bubble(index) => self.bubbles.get(index).map(|bubble| return (bubble.middle, bubble_radius(bubble)))?,
         };
-        return Some(Rect::from_center_size(self.on_screen(at), Vec2::splat(radius * 2.0)));
+        return Some(Rect::from_center_size(self.point_of(at), Vec2::splat(radius * 2.0)));
     }
 
     /// What is under the pointer. Of two places it is the nearer one, and a
@@ -415,7 +427,7 @@ impl Marks
     pub(super) fn at(&self, pointer: Pos2) -> Option<Hit>
     {
         let near = |at: Pos2, reach: f32| -> Option<f32> {
-            let distance = self.on_screen(at).distance(pointer);
+            let distance = self.point_of(at).distance(pointer);
             return (distance <= reach).then_some(distance);
         };
         let spots = self.spots.iter().filter_map(|spot| return Some((near(spot.at, self.radius + MARKER_REACH)?, spot.front)));
@@ -460,7 +472,7 @@ impl Marks
         if let Some(marker) = panel.selected_marker(map)
             && let Some(at) = map.place(marker)
         {
-            let (point, radius) = (self.on_screen(at), self.chosen_radius());
+            let (point, radius) = (self.point_of(at), self.chosen_radius());
             if let Some(part) = beat(painter.ctx(), egui::Id::new("map_selected_beat"), (&marker.category, &marker.item_id))
             {
                 let ring = Stroke::new(3.0 * (1.0 - part), Color32::WHITE.gamma_multiply(0.8 * (1.0 - part)));
@@ -606,6 +618,16 @@ pub(super) fn urgency_of(marker: &MapMarker) -> u8
         Standing::Unknown => 3,
         Standing::Open => 4,
     };
+}
+
+/// The room that single marks make for each other and for the bubbles. What is done is
+/// small and lies below them, and what is hidden is hardly there.
+fn asides_of(spots: &[Spot], bubbles: &[Bubble], placed: Rect, radius: f32) -> Asides
+{
+    let on_screen = |at: Pos2| return placed.lerp_inside(at.to_vec2());
+    let single: Vec<(Pos2, Pos2)> = spots.iter().filter(|spot| return !spot.is_done && !spot.is_faded).map(|spot| return (spot.at, on_screen(spot.at))).collect();
+    let bubbles: Vec<(Pos2, f32)> = bubbles.iter().map(|bubble| return (on_screen(bubble.middle), bubble_radius(bubble))).collect();
+    return Asides::of(&single, radius, &bubbles);
 }
 
 fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>

@@ -183,7 +183,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all
   stunt jumps before the first race. All of this is chosen in the bar of the planned route, which shows
   how long what is left takes in both orders; on a narrow map the sliders in the bar open it. A place that
-  its card would cover moves aside. "Nearby" on a card has an icon for each kind of thing that can be done around there, with
+  its card would cover moves aside. Marks that would lie over each other stand a little apart, until you are close enough for
+  each to stand on its place. "Nearby" on a card has an icon for each kind of thing that can be done around there, with
   how many there are: point at one to see where the nearest is, click it to go on to it. The card of somebody with many missions
   lists what is left and folds what is done into one line. "Worth" on a card says what the item adds to the game's own percentage, where the
   package knows that, and with how many others. Right-click the map to set a pin of your own or to start a route there; a marker's
