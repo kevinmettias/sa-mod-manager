@@ -5360,6 +5360,10 @@ them found. The checklist and the percentage are as before in both cases.
   shop, activity, gang operation or crib in it is done.
 - A package can say `ids = "records"` where a codec knows things by the numbers of the save, and `won_by`
   and `districts` where ground is won by what is done on it (`docs/package-authors.md`).
+- Its stunt jumps and barnstormings can be marked in the save. Marked in the older of two real saves, the one
+  jump and the one barnstorming between them give the same bytes that the game wrote. A marked save has not
+  been loaded in the game yet.
+- Five items said to be off Loren Square are named after Sierra Point, where they are.
 - A city that is all the player's keeps the colors of its map; only the outline of the ground is drawn.
 - `map --route --from` refuses a place that is not on the map, and says how far the map goes.
 - `progress` says advice that all open items of a category share once, above them.

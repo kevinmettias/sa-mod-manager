@@ -663,6 +663,51 @@ fn every_game_tells_where_its_player_is_and_which_save_says_so()
     fs::remove_dir_all(set.live.parent().expect("the folder of the test")).expect("remove the fixture");
 }
 
+/// A save of Saints Row: The Third with nothing in it but the records of two stunts.
+fn save_with_two_stunts() -> Vec<u8>
+{
+    const LENGTH: usize = 108_776;
+    const BUFFER: usize = 0x1AA00;
+    const STUNTS: usize = 0xff18;
+    const RECORD: usize = 16;
+    let mut save = vec![0_u8; LENGTH];
+    let mut put = |at: usize, number: u32| {
+        save.get_mut(at..at.saturating_add(4)).expect("inside the save").copy_from_slice(&number.to_le_bytes());
+    };
+    // A jump in Loren Square and a barnstorming in Henry Steel Mills.
+    put(STUNTS, 0x0003_3A1D);
+    put(STUNTS.saturating_add(RECORD), 0x001C_2062);
+    let counted = save.iter().skip(4).copied().chain(std::iter::repeat_n(0, BUFFER.saturating_sub(LENGTH)));
+    let checksum = counted.fold(0_u32, |sum, byte| {
+        return (0..8).fold(sum ^ u32::from(byte), |sum, _| return if sum & 1 == 1 { (sum >> 1) ^ 0xEDB8_8320 } else { sum >> 1 });
+    });
+    save.splice(0..4, checksum.to_le_bytes());
+    return save;
+}
+
+#[test]
+fn a_stunt_is_marked_with_both_of_its_counters_and_taken_back()
+{
+    let root = temp_root("stunts");
+    let save = root.join("sr3save_01.sr3s_pc");
+    fs::write(&save, save_with_two_stunts()).expect("write the save");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let run = |arguments: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, arguments, &env).stdout).trim().to_string();
+    let path = |name: &str| return root.join(name).display().to_string();
+    let (save, done, undone) = (path("sr3save_01.sr3s_pc"), path("done.sr3s_pc"), path("undone.sr3s_pc"));
+    let values = |save: &str| {
+        let fields = ["stunt[0].state", "stats.jumps_found", "statistics.stunt_jumps_found", "stunt[1].state", "stats.aerial_stunts_found", "statistics.barnstorms_found"];
+        return fields.map(|field| return run(&["saves", "get", save, field]));
+    };
+    let (jump, barnstorming) = ("stunt-jumps:loren-square-1", "barnstorming:henry-steel-mills-1");
+    run(&["saves", "mark", &save, "--done", jump, "--done", barnstorming, "--output", &done]);
+    assert_eq!(values(&done), ["2", "1", "1", "2", "1", "1"]);
+    run(&["saves", "mark", &done, "--not-done", jump, "--output", &undone]);
+    assert_eq!(values(&undone), ["0", "0", "0", "2", "1", "1"]);
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
 /// A copy of the packages in which the one of Saints Row 2 has a preset more.
 fn package_with_a_preset(root: &std::path::Path) -> PathBuf
 {

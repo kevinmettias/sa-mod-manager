@@ -3,6 +3,8 @@
 # Which record of the save is which activity, target or upgrade is told by the hash of its
 # name in the tables of the game. The page of this save in docs/formats has the evidence.
 
+mark_note = "Cash and respect stay as they are. Only the game itself gives those."
+
 [game_percent]
 field = "progress.percent_complete"
 
@@ -378,7 +380,7 @@ item = [
     { id = "drug-package-yearwood", name = "Drug package (Yearwood)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613B7] }, field = "handle_low" } },
     { id = "money-pallet-henry-steel-mills", name = "Money pallet (Henry Steel Mills)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4302C] }, field = "handle_low" } },
     { id = "money-pallet-loren-square", name = "Money pallet (Loren Square)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4301A] }, field = "handle_low" } },
-    { id = "money-pallet-water-off-loren-square", name = "Money pallet (water off Loren Square)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8B252] }, field = "handle_low" } },
+    { id = "money-pallet-water-off-loren-square", name = "Money pallet (Sierra Point)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8B252] }, field = "handle_low" } },
     { id = "money-pallet-sunset-park-1", name = "Money pallet (Sunset Park) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43016] }, field = "handle_low" } },
     { id = "money-pallet-sunset-park-2", name = "Money pallet (Sunset Park) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4302A] }, field = "handle_low" } },
     { id = "money-pallet-camano-place-1", name = "Money pallet (Camano Place) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8AA72] }, field = "handle_low" } },
@@ -443,6 +445,7 @@ item = [
 id = "stunt-jumps"
 name = "Stunt jumps"
 state = { verify_count = "stats.jumps_found" }
+mark = { undone = 0, with = [{ field = "statistics.stunt_jumps_found", add = 1 }] }
 item = [
     { id = "henry-steel-mills-1", name = "Stunt jump (Henry Steel Mills) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0248CE83 }, field = "state", equals = 2 } },
     { id = "henry-steel-mills-2", name = "Stunt jump (Henry Steel Mills) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01D23504 }, field = "state", equals = 2 } },
@@ -457,9 +460,9 @@ item = [
     { id = "loren-square-1", name = "Stunt jump (Loren Square) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x00033A1D }, field = "state", equals = 2 } },
     { id = "loren-square-2", name = "Stunt jump (Loren Square) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01DB0EE5 }, field = "state", equals = 2 } },
     { id = "loren-square-3", name = "Stunt jump (Loren Square) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FD01DDB }, field = "state", equals = 2 } },
-    { id = "water-off-loren-square-1", name = "Stunt jump (water off Loren Square) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01C52792 }, field = "state", equals = 2 } },
-    { id = "water-off-loren-square-2", name = "Stunt jump (water off Loren Square) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01C52791 }, field = "state", equals = 2 } },
-    { id = "water-off-loren-square-3", name = "Stunt jump (water off Loren Square) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x03507391 }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square-1", name = "Stunt jump (Sierra Point) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01C52792 }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square-2", name = "Stunt jump (Sierra Point) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01C52791 }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square-3", name = "Stunt jump (Sierra Point) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x03507391 }, field = "state", equals = 2 } },
     { id = "sunset-park-1", name = "Stunt jump (Sunset Park) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x077CC73F }, field = "state", equals = 2 } },
     { id = "sunset-park-2", name = "Stunt jump (Sunset Park) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x077CC73E }, field = "state", equals = 2 } },
     { id = "sunset-park-3", name = "Stunt jump (Sunset Park) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x034B556C }, field = "state", equals = 2 } },
@@ -514,6 +517,7 @@ item = [
 id = "barnstorming"
 name = "Barnstorming"
 state = { verify_count = "stats.aerial_stunts_found" }
+mark = { undone = 0, with = [{ field = "statistics.barnstorms_found", add = 1 }] }
 item = [
     { id = "henry-steel-mills-1", name = "Barnstorming (Henry Steel Mills) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C2062 }, field = "state", equals = 2 } },
     { id = "henry-steel-mills-2", name = "Barnstorming (Henry Steel Mills) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0275A147 }, field = "state", equals = 2 } },
@@ -530,7 +534,7 @@ item = [
     { id = "loren-square-7", name = "Barnstorming (Loren Square) 7", state = { array = "stunt", where = { field = "handle_low", equals = 0x027EFF81 }, field = "state", equals = 2 } },
     { id = "loren-square-8", name = "Barnstorming (Loren Square) 8", state = { array = "stunt", where = { field = "handle_low", equals = 0x027EFF80 }, field = "state", equals = 2 } },
     { id = "loren-square-9", name = "Barnstorming (Loren Square) 9", state = { array = "stunt", where = { field = "handle_low", equals = 0x02784DDB }, field = "state", equals = 2 } },
-    { id = "water-off-loren-square", name = "Barnstorming (water off Loren Square)", state = { array = "stunt", where = { field = "handle_low", equals = 0x001F3C48 }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square", name = "Barnstorming (Sierra Point)", state = { array = "stunt", where = { field = "handle_low", equals = 0x001F3C48 }, field = "state", equals = 2 } },
     { id = "sunset-park-1", name = "Barnstorming (Sunset Park) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C2063 }, field = "state", equals = 2 } },
     { id = "sunset-park-2", name = "Barnstorming (Sunset Park) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205F }, field = "state", equals = 2 } },
     { id = "sunset-park-3", name = "Barnstorming (Sunset Park) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205E }, field = "state", equals = 2 } },

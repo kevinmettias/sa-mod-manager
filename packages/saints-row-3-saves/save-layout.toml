@@ -1604,12 +1604,14 @@ stride = 24
 element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "locked", at = 0x8, type = "u32" }, { path = "level", at = 0xc, type = "u32" }, { path = "look", at = 0x10, type = "u32" } ] }
 
 # The places of the 63 stunt jumps and the 50 barnstormings. The state is 2 once it was done.
+# Between two saves of one session with a jump and a barnstorming in it the game changed the
+# two states, `stats` and `statistics`, and no other number of them.
 [[format.array]]
 path = "stunt"
 at = 0xff18
 count = 113
 stride = 16
-element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "state", at = 0x8, type = "u32" } ] }
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "state", at = 0x8, type = "u32", confidence = "verified", edit = { min = 0, max = 2 } } ] }
 
 # The hoods; 15 of them are water and the inside of the computer. Bit 0 is set once one was explored.
 [[format.array]]

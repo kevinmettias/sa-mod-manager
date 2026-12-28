@@ -218,7 +218,14 @@ of `0` in an older save therefore means "not yet".
 - **Finds.** The numbers of stunt jumps and barnstormings done agree with the counters at `0x3f8`
   and `0x3f0` in all three saves. The hood of a find is the one whose outline it lies in. The
   same method gives the right hood for all 96 stores and gang operations, whose hood is known
-  from their block. What lies over water is named after the nearest hood.
+  from their block. What lies over water is named after the nearest hood. Sierra Point has no
+  blocks, so its five finds go by the outline of [the city](saints-row-3-city.md).
+- **What the game writes for a stunt.** Two of the saves are of one session, with one jump and one
+  barnstorming between them. For each of the two the game set the state from `0` to `2` and added
+  one to the counter at `0x3f8` or `0x3f0` and to the statistic at `0x3640` or `0x3638`. No other
+  number of the save goes from the older count to the newer. Marked in the older save, both give
+  the same bytes in all three places as the newer save has. *Confidence: verified by comparing the
+  saves; a marked save has not been loaded in the game.*
 - **Hoods.** Bit 0 is `0` for all in a new game and `1` for all 18 in the later saves, which agrees
   with challenge 10 and its achievement. What bits 1 and 2 mean is not known.
 
