@@ -40,6 +40,12 @@ pub(crate) enum ReviewedChange
     Mark { category: String, item: String },
 }
 
+/// Whether two findings differ only in the change they are about.
+fn says_the_same(one: &ChangeFinding, other: &ChangeFinding) -> bool
+{
+    return one.level == other.level && one.why == other.why;
+}
+
 impl ReviewRow
 {
     /// Whether what is found under this id is about this change.
@@ -136,6 +142,24 @@ impl ApplyReview
     pub(crate) fn findings_of<'r>(&'r self, row: &'r ReviewRow) -> impl Iterator<Item = &'r ChangeFinding>
     {
         return self.findings().iter().filter(|finding| return row.is_about(&finding.id));
+    }
+
+    /// The one note that every change of a group has, where there are several of them.
+    pub(crate) fn note_of_all(&self, group: &str) -> Option<&ChangeFinding>
+    {
+        let mut rows = self.rows.iter().filter(|row| return row.group == group);
+        let shared = self.findings_of(rows.next()?).find(|finding| return finding.level == FindingLevel::Note)?;
+        let mut others = rows.peekable();
+        others.peek()?;
+        let is_shared = others.all(|row| return self.findings_of(row).any(|finding| return says_the_same(finding, shared)));
+        return is_shared.then_some(shared);
+    }
+
+    /// What stands against one change, without what is said of its whole group.
+    pub(crate) fn own_findings_of<'r>(&'r self, row: &'r ReviewRow) -> impl Iterator<Item = &'r ChangeFinding>
+    {
+        let said = self.note_of_all(&row.group);
+        return self.findings_of(row).filter(move |finding| return !said.is_some_and(|note| return says_the_same(note, finding)));
     }
 
     /// What stands against the save as a whole, or against something that follows

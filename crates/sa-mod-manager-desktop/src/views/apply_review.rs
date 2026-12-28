@@ -146,8 +146,12 @@ fn draw_changes(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAns
             ui.add_space(4.0);
             overline(ui, &row.group);
             group = Some(&row.group);
+            if let Some(note) = review.note_of_all(&row.group)
+            {
+                draw_finding(ui, note, &mut agreed);
+            }
         }
-        let findings: Vec<&ChangeFinding> = review.findings_of(row).collect();
+        let findings: Vec<&ChangeFinding> = review.own_findings_of(row).collect();
         let worst = findings.iter().map(|finding| return finding.level).max();
         let is_left_out = change_frame(ui, worst).show(ui, |ui| {
             let is_left_out = change_line(ui, row);

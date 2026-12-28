@@ -369,7 +369,7 @@ fn marks_reason(marks: &[ItemMark]) -> String
     return parts.join("; ");
 }
 
-pub(crate) fn shortened(names: &[&str]) -> String
+pub fn shortened(names: &[&str]) -> String
 {
     let named = names.iter().take(NAMED_ITEMS).copied().collect::<Vec<_>>().join(", ");
     return match names.len().saturating_sub(NAMED_ITEMS)

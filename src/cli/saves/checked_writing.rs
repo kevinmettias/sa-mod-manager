@@ -5,7 +5,7 @@
 use crate::capabilities::progress::{ChangeFinding, ChangedItem, FindingLevel};
 use crate::prelude::{AppError, PathBuf, Serialize};
 use crate::workspace::save_editing::change_plan::{ChangePlan, ChangeRequest, Consent, unagreed};
-use crate::workspace::save_editing::edit::{LayoutEditChange, LayoutPatchOptions};
+use crate::workspace::save_editing::edit::{LayoutEditChange, LayoutPatchOptions, shortened};
 use super::fields::{PatchSummary, print_patch_summary, summarize_layout_report};
 use super::{print_json_report, usage_error};
 
@@ -180,19 +180,47 @@ impl Preview
     }
 }
 
-/// One line for each finding, with the name that `--accept-risk` takes.
 pub(super) fn print_findings(findings: &[ChangeFinding])
 {
+    for line in finding_lines(findings)
+    {
+        println!("{line}");
+    }
+}
+
+/// One line for each finding, with the name that `--accept-risk` takes. Nobody has to name a
+/// note, so those that say the same share a line.
+fn finding_lines(findings: &[ChangeFinding]) -> Vec<String>
+{
+    let mut told: Vec<(&ChangeFinding, Vec<&str>)> = Vec::new();
     for finding in findings
     {
-        let level = match finding.level
+        let same = told.iter_mut().find(|(first, _)| {
+            return finding.level == FindingLevel::Note && first.level == finding.level && first.why == finding.why;
+        });
+        match same
         {
-            FindingLevel::Stops => "STOPS",
-            FindingLevel::Risky => "RISKY",
-            FindingLevel::Note => "note",
-        };
-        println!("{level}: {} [{}]: {}", finding.what, finding.id, finding.why.join(" "));
+            Some((_, changes)) => changes.push(&finding.what),
+            None => told.push((finding, vec![&finding.what])),
+        }
     }
+    return told
+        .into_iter()
+        .map(|(finding, changes)| {
+            let level = match finding.level
+            {
+                FindingLevel::Stops => "STOPS",
+                FindingLevel::Risky => "RISKY",
+                FindingLevel::Note => "note",
+            };
+            let why = finding.why.join(" ");
+            return match changes.len()
+            {
+                1 => format!("{level}: {} [{}]: {why}", finding.what, finding.id),
+                count => format!("{level}: {count} changes ({}): {why}", shortened(&changes)),
+            };
+        })
+        .collect();
 }
 
 /// Look at a change or make it, as the options of the command say.
@@ -243,6 +271,22 @@ mod tests
         {
             assert!(checks(&["--accept-risk", name]).require(&findings).is_err(), "{name} does not name it");
         }
+    }
+
+    #[test]
+    fn notes_that_say_the_same_share_a_line_and_risks_keep_their_names()
+    {
+        let note = |id: &str| return finding(FindingLevel::Note, id);
+        let lines = finding_lines(&[note("races/one"), finding(FindingLevel::Risky, "races/two"), note("races/three"), finding(FindingLevel::Risky, "races/four")]);
+        assert_eq!(
+            lines,
+            [
+                "note: 2 changes (Races: One, Races: One): Too early.",
+                "RISKY: Races: One [races/two]: Too early.",
+                "RISKY: Races: One [races/four]: Too early.",
+            ]
+        );
+        assert_eq!(finding_lines(&[note("races/one")]), ["note: Races: One [races/one]: Too early."]);
     }
 
     #[test]

@@ -23,6 +23,12 @@ impl Reviewed
     /// A window in which some missions are marked done, with the review open.
     fn with(name: &str, missions: &[(&str, &str)]) -> Self
     {
+        return Self::of(name, "missions", missions);
+    }
+
+    /// The same with items of any category.
+    fn of(name: &str, category: &str, items: &[(&str, &str)]) -> Self
+    {
         let root = std::env::temp_dir().join(format!("sa-mod-manager-review-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("create the fixture");
         std::fs::write(root.join("SR2_pc.exe"), b"game").expect("write the program of the game");
@@ -33,9 +39,9 @@ impl Reviewed
         let mut ui = ManagerWindow::new(root.clone(), crate::preferences::UiPreferences::default());
         ui.save_source.pick(save.clone());
         let label = SaveLabel { place: save.clone().into(), path: save.clone(), origin: String::new(), is_picked: true, doubt: None };
-        for (item, _) in missions
+        for (item, _) in items
         {
-            ui.completion.save_marks.want(&label, "missions", item, Wish { done: true, is_done: false });
+            ui.completion.save_marks.want(&label, category, item, Wish { done: true, is_done: false });
         }
         ui.review_staged(ReviewFrom::Marks, None);
         assert!(ui.apply_review.is_some(), "{:?}", ui.last_error);
@@ -56,6 +62,22 @@ impl Reviewed
     {
         return read(&self.save) == self.before;
     }
+}
+
+#[test]
+fn a_note_that_all_changes_of_a_group_share_is_said_once()
+{
+    let (first, second) = (("SX_rag_own", "On the Rag"), ("SX_plas_own", "Image as Designed"));
+    let another_hood = ("SU_rim_own", "Rim Jobs");
+    let notes = |name: &str, stores: &[(&str, &str)]| {
+        let mut reviewed = Reviewed::of(name, "stores", stores);
+        let words = reviewed.words();
+        assert!(stores.iter().all(|(_, store)| return words.contains(store)), "{words}");
+        return words.matches("The game offers it only after").count();
+    };
+    assert_eq!(notes("note-shared", &[first, second]), 1);
+    assert_eq!(notes("note-alone", &[first]), 1);
+    assert_eq!(notes("notes-differ", &[first, second, another_hood]), 3);
 }
 
 impl Drop for Reviewed
