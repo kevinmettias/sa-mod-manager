@@ -6,11 +6,8 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, Shape, Vec2, pos2};
 use super::super::super::window::{GameArt, fade_shape};
 use crate::theme;
 
-/// The picture begins so far before the end of the words, where nothing is seen of it yet.
-const BELOW_WORDS: f32 = 40.0;
-
-/// Less than this shows nothing of the picture.
-const LEAST_PICTURE: f32 = 200.0;
+/// Less than this shows a strip in which nobody can tell what it is.
+const LEAST_PICTURE: f32 = 320.0;
 
 /// How much of the picture's width it takes to come out of the card, and to go back.
 const COMING_OUT: f32 = 0.42;
@@ -55,7 +52,7 @@ impl StepGround
     {
         // The line around the card stays.
         let inner = card.shrink(1.0);
-        let area = Rect::from_min_max(pos2((words_end - BELOW_WORDS).max(inner.left()), inner.top()), pos2(figures_from.unwrap_or(inner.right()), inner.bottom()));
+        let area = Rect::from_min_max(pos2(words_end.max(inner.left()), inner.top()), pos2(figures_from.unwrap_or(inner.right()), inner.bottom()));
         if area.width() < LEAST_PICTURE
         {
             return;
@@ -117,7 +114,7 @@ mod tests
     {
         let card = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 160.0));
         let between = picture_on(card, 500.0, Some(900.0), true).expect("there is room");
-        assert_eq!((between.left(), between.right()), (500.0 - BELOW_WORDS, 900.0));
+        assert_eq!((between.left(), between.right()), (500.0, 900.0));
         assert!(between.top() > card.top() && between.bottom() < card.bottom(), "the line around the card is seen");
         let to_the_end = picture_on(card, 500.0, None, true).expect("there is room");
         assert_eq!(to_the_end.right(), card.right() - 1.0);
@@ -127,7 +124,7 @@ mod tests
     fn without_room_or_without_a_picture_there_is_only_the_card()
     {
         let card = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 160.0));
-        assert_eq!(picture_on(card, 760.0, Some(900.0), true), None, "a strip shows nothing");
+        assert_eq!(picture_on(card, 600.0, Some(900.0), true), None, "a strip shows nothing");
         assert_eq!(picture_on(card, 1400.0, None, true), None, "words that go on to the end");
         assert_eq!(picture_on(card, 500.0, None, false), None);
     }

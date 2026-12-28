@@ -12,7 +12,7 @@ use super::super::progress_marks::{paint_bar, paint_tile, share_of, whole_percen
 use super::super::state_marks::CategoryLook;
 use super::super::super::theme::{self, colors};
 
-const CARD_HEIGHT: f32 = 78.0;
+pub(super) const CARD_HEIGHT: f32 = 78.0;
 const PADDING: f32 = 13.0;
 const TILE_SIDE: f32 = 36.0;
 

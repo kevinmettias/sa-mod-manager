@@ -166,8 +166,13 @@ pub(super) fn story_card(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Che
     let story = checklist.report.story.as_ref()?;
     return card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.horizontal(|ui| heading(ui, Icon::Flag, "The story"));
-        return story_rows(ui, checklist, story);
+        let whole = ui.horizontal(|ui| {
+            heading(ui, Icon::Flag, "The story");
+            return ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| return ui.button("All missions")).inner;
+        });
+        let whole = whole.inner.on_hover_text("Every mission in order, with what it opens and what it ends");
+        let action = story_rows(ui, checklist, story);
+        return if whole.clicked() { Some(ChecklistAction::ListMissions) } else { action };
     });
 }
 

@@ -9,7 +9,6 @@ use super::cards::CARD_GAP;
 use super::map_view::land_around::LandCard;
 use super::page_columns::{PageColumn, columns_from};
 use crate::prelude::{Finding, Severity};
-use crate::theme;
 
 mod next_step;
 mod play_figures;

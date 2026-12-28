@@ -420,6 +420,14 @@ impl<'a> StoryReading<'a>
         return way;
     }
 
+    /// Everything that has to be done before an item can be done, on the shortest way; none
+    /// where the save tells only the number of some of it, or where there is no way.
+    pub(super) fn steps_to(&self, key: &'a str) -> Option<BTreeSet<&'a str>>
+    {
+        let way = self.way_to(key)?;
+        return (way.counted == 0).then(|| return way.steps.clone());
+    }
+
     /// The mission through which the shortest way to an event goes, of those
     /// that decide it, and that way.
     fn deciding(&self, event: &'a StoryEvent) -> Option<(&'a str, Way<'a>)>

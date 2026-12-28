@@ -124,7 +124,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then. The box beside the search
   puts the items together by category, district, distance and more; "By part of the story"
-  shows what each part of the story adds. The card of the story shows the missions you can play next, with who gives them and
+  shows the story as a road: each part with what it adds, and below it its missions in order, with who gives them, how
+  far away they are, what each opens and what can no longer be done after it. Missions that are done, or that change
+  nothing, are folded into one line. "All missions" on the card of the story leads there, to the mission you can play. That card shows the missions you can play next, with who gives them and
   at which hours, then what to do before it moves on, the most urgent first, and below that what can still be lost later. What is for sale says what it costs and how
   much you are short of it.
   "By who gives it" puts the missions of each person together. Where only some of the characters can do something, as in

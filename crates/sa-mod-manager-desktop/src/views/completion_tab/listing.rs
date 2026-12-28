@@ -779,7 +779,7 @@ fn by_story(parts: &[PartStanding], request: &ListingRequest<'_>, seen: &[Seen<'
     for (index, part) in parts.iter().enumerate()
     {
         let items: Vec<&Seen<'_>> = seen.iter().filter(|item| return item.part == Some(index)).collect();
-        let mut group = mixed_group(format!("story:{}", part.id), part.name.clone(), request, &items);
+        let mut group = mixed_group(story_key(&part.id), part.name.clone(), request, &items);
         // A search hides the parts it finds nothing in, and what they say.
         group.note = (request.search.is_empty() || !group.items.is_empty()).then(|| return story_card::part_in_words(part));
         groups.push(group);
@@ -787,9 +787,15 @@ fn by_story(parts: &[PartStanding], request: &ListingRequest<'_>, seen: &[Seen<'
     let elsewhere: Vec<&Seen<'_>> = seen.iter().filter(|item| return item.part.is_none()).collect();
     if !elsewhere.is_empty()
     {
-        groups.push(mixed_group("story:".to_string(), NO_PART.to_string(), request, &elsewhere));
+        groups.push(mixed_group(story_key(""), NO_PART.to_string(), request, &elsewhere));
     }
     return groups;
+}
+
+/// The key of the group with what opens in this part of the story, or in none.
+pub(super) fn story_key(part: &str) -> String
+{
+    return format!("story:{part}");
 }
 
 /// What the key of a group begins with that has what one person gives.

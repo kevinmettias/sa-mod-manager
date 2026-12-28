@@ -70,12 +70,6 @@ impl ArtShelf
     {
         return self.load.is_running();
     }
-
-    /// Whether it is known by now which pictures there are.
-    pub(crate) fn has_looked(&self) -> bool
-    {
-        return self.art.is_some();
-    }
 }
 
 impl GameArt
@@ -307,6 +301,6 @@ mod tests
             assert!(started.elapsed() < std::time::Duration::from_secs(20), "it never answered");
             std::thread::sleep(std::time::Duration::from_millis(2));
         };
-        assert!(art.wide.is_none() && art.name.is_none() && shelf.has_looked());
+        assert!(art.wide.is_none() && art.name.is_none() && !shelf.is_loading());
     }
 }

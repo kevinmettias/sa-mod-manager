@@ -4,6 +4,7 @@
 use crate::prelude::*;
 use super::{Characters, EventStates, Facts, People, Story, StoryPart, TimeOfDay, item_key};
 use super::reading::{CountedCategory, KnownItem, StoryReading};
+use super::road::{Milestone, mark_road, missions_of};
 use super::super::prices::{Price, ShoppingList};
 use super::super::report::CategoryProgress;
 use super::super::schema::ProgressLayout;
@@ -150,7 +151,13 @@ pub struct StoryItem
 
 impl StoryItem
 {
-    fn new(key: &str, name: &str, category: &str) -> Self
+    /// As the references of `story.toml` are written.
+    pub fn key(&self) -> String
+    {
+        return item_key(&self.category_id, &self.id);
+    }
+
+    pub(super) fn new(key: &str, name: &str, category: &str) -> Self
     {
         let (category_id, id) = key.split_once('/').unwrap_or(("", key));
         return Self {
@@ -161,7 +168,7 @@ impl StoryItem
         };
     }
 
-    fn of(key: &str, standing: &ItemStanding) -> Self
+    pub(super) fn of(key: &str, standing: &ItemStanding) -> Self
     {
         return Self::new(key, &standing.name, &standing.category);
     }
@@ -224,6 +231,8 @@ pub struct StoryStanding
     pub done_too_early: Vec<StoryItem>,
     /// The mission that opens next, when none can be played.
     pub next_mission: Option<StoryItem>,
+    /// The missions of each of the `parts`, in playing order.
+    road: Vec<Vec<Milestone>>,
     /// The items that are not done, by their key.
     items: BTreeMap<String, ItemStanding>,
     opens_in: BTreeMap<String, usize>,
@@ -316,6 +325,7 @@ impl StoryStanding
             })
             .collect();
         let mut parts = Vec::new();
+        let mut road = Vec::new();
         // The place each part of the story has among those this save has.
         let mut places = BTreeMap::new();
         for (index, part) in story.parts.iter().enumerate()
@@ -324,8 +334,10 @@ impl StoryStanding
             {
                 places.insert(index, parts.len());
                 parts.push(standing);
+                road.push(missions_of(part, &reading));
             }
         }
+        mark_road(&mut road, story, &reading, &standings);
         let opens_in = story
             .opens_in
             .iter()
@@ -336,7 +348,7 @@ impl StoryStanding
         let too_early = early.iter().map(|(key, _)| return ((*key).clone(), reading.availability(key).0)).collect();
         let done_too_early = early.into_iter().map(|(key, item)| return StoryItem::new(key, item.name, item.category)).collect();
         let next_mission = if parts.iter().any(|part| return part.state == PartState::Current) { None } else { next_mission(story, &standings) };
-        return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone(), characters: story.characters.clone(), too_early };
+        return Self { parts, done_too_early, next_mission, road, items: standings, opens_in, people: story.people.clone(), characters: story.characters.clone(), too_early };
     }
 
     /// How the story stands to an item that is done and that it could not have
@@ -397,6 +409,12 @@ impl StoryStanding
             .filter(|(key, item)| return is_of_category(key) && !matches!(item.availability, Availability::Missed { .. }))
             .filter_map(|(_, item)| return Some((item.facts.price.as_ref()?, matches!(item.availability, Availability::Now { .. }))));
         return ShoppingList::of(prices);
+    }
+
+    /// The parts of the story in playing order, each with its missions.
+    pub fn road(&self) -> impl Iterator<Item = (&PartStanding, &[Milestone])>
+    {
+        return self.parts.iter().zip(self.road.iter().map(Vec::as_slice));
     }
 
     /// Who gives the player an item, done or not.

@@ -5,6 +5,7 @@
 mod facts;
 mod hours;
 mod reading;
+mod road;
 mod schema;
 mod standing;
 #[cfg(test)]
@@ -19,6 +20,7 @@ use self::hours::Clock;
 
 pub use self::facts::{FactKind, Facts, LowSkill};
 pub use self::hours::{Hours, TimeOfDay};
+pub use self::road::Milestone;
 pub use self::schema::parse_story;
 pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Waiting};
 pub use self::words::{Urgency, WhenRow};

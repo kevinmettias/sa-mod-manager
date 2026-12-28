@@ -194,6 +194,11 @@ impl ManagerWindow
                 self.completion.list_all_of(filter, ChecklistGrouping::Category);
                 self.leave_beside_game(context, Some(UiTab::Completion));
             }
+            ChecklistAction::ListMissions =>
+            {
+                self.list_missions();
+                self.leave_beside_game(context, Some(UiTab::Completion));
+            }
             ChecklistAction::PlanRoute(wish) => self.plan_wished_route(wish, None, None),
             ChecklistAction::StepRoute(forward) => self.step_route(forward),
             ChecklistAction::EndRoute => self.end_route(),

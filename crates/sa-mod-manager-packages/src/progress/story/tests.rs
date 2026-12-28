@@ -749,3 +749,44 @@ fn it_is_known_who_of_the_characters_can_do_an_item()
     assert!(standing.who_can("missions", "bridge").is_empty(), "anyone can do what no character has to themself");
     assert!(refused(&story.replace("Flo", "Ed")).contains("a name of their own"));
 }
+
+/// Each mission on the road with what it opens, whom the player meets, and what it ends.
+fn road_in_words(standing: &StoryStanding) -> Vec<String>
+{
+    let names = |items: &[StoryItem]| return items.iter().map(|item| return item.name.as_str()).collect::<Vec<_>>().join(" ");
+    let milestones = standing.road().flat_map(|(_, missions)| return missions);
+    return milestones
+        .filter(|milestone| return milestone.changes_something())
+        .map(|milestone| {
+            return format!("{}: +{} @{} -{}", milestone.mission.name, names(&milestone.opens), milestone.people.join(" "), names(&milestone.ends));
+        })
+        .collect();
+}
+
+#[test]
+fn each_mission_on_the_road_tells_what_it_opens_and_what_it_ends()
+{
+    let fresh = standing_of(STORY, &[], Some(false));
+    let parts: Vec<(&str, usize)> = fresh.road().map(|(part, missions)| return (part.name.as_str(), missions.len())).collect();
+    assert_eq!(parts, [("The island", 3), ("The mainland", 2)]);
+    assert_eq!(road_in_words(&fresh), ["First: +Ann @ -", "Second: +Bea @ -", "The Bridge: + @ -Ann", "Third: + @ -Bea"], "the choice about Bea is made in the third");
+    let later = standing_of(STORY, &["missions/first", "missions/second", "dates/ann"], Some(false));
+    assert_eq!(road_in_words(&later), ["Third: + @ -Bea"], "what is done or open goes without saying");
+}
+
+#[test]
+fn what_waits_for_more_than_missions_is_not_told_at_a_mission()
+{
+    let both = format!("{STORY}\n[[available]]\nitems = [\"tags/tag-3\"]\nafter = [\"missions/first\", \"tags/tag-1\"]\n").replace("\"tags/*\"]\n\n[[available]]\nitems = [\"missions/second\"]", "\"tags/tag-1\"]\n\n[[available]]\nitems = [\"missions/second\"]");
+    let told = road_in_words(&standing_of(&both, &[], Some(false)));
+    assert!(!told.iter().any(|mission| return mission.contains("Tag")), "{told:?}");
+}
+
+#[test]
+fn someone_who_gives_missions_is_met_with_the_mission_before_the_first_of_theirs()
+{
+    let people = "\n[[person]]\nname = \"Ann\"\nitems = [\"missions/first\", \"missions/third\"]\n\n[[person]]\nname = \"Tom\"\nitems = [\"missions/bridge\", \"missions/last\"]\n";
+    let fresh = road_in_words(&standing_of(&format!("{STORY}{people}"), &[], Some(false)));
+    assert_eq!(fresh.get(1).map(String::as_str), Some("Second: +Bea @Tom -"), "{fresh:?}");
+    assert!(!fresh.iter().any(|mission| return mission.contains("@Ann")), "Ann gives the first one: {fresh:?}");
+}

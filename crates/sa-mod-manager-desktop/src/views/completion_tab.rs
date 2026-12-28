@@ -61,6 +61,7 @@ mod since;
 mod skills_card;
 pub(super) mod session_list;
 mod story_card;
+mod story_road;
 mod summary;
 mod time_left;
 
@@ -277,6 +278,8 @@ enum ChecklistAction
     Point(MarkerKey),
     /// List what can be done now by its distance.
     ListNearest,
+    /// List the missions in playing order, from the one that can be played.
+    ListMissions,
     /// Open the map with a way through these places.
     PlanRoute(RouteWish),
     /// Go on to the next stop of the route, or back to the one before.
@@ -363,6 +366,12 @@ impl ManagerWindow
         self.completion.search.clear();
     }
 
+    fn list_missions(&mut self)
+    {
+        self.completion.list_all_of(ChecklistFilter::ToDo, ChecklistGrouping::Story);
+        self.completion.just_opened = Some(self::story_road::NEXT_MISSION.to_string());
+    }
+
     pub(crate) fn completion_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.package_notice(ui)
@@ -437,6 +446,11 @@ impl ManagerWindow
         };
         let is_table = |grouping: &ChecklistGrouping| {
             return *grouping == ChecklistGrouping::Region && !asked.is_searching && fits_a_table(offered.regions.len());
+        };
+        // The way through the story tells what is left. One region or character has no way of its own.
+        let is_road = |grouping: &ChecklistGrouping| {
+            let tells_all = matches!(filter, ChecklistFilter::ToDo | ChecklistFilter::All) && region.is_none() && character.is_none();
+            return *grouping == ChecklistGrouping::Story && tells_all && !asked.is_searching && offered.has_story;
         };
         let has_table = listed.as_ref().is_some_and(|(grouping, _)| return is_table(grouping));
         let shown_groups = listed.as_ref().map_or(0, |(_, groups)| return groups.iter().filter(|group| return asked.shows(group)).count());
@@ -523,6 +537,10 @@ impl ManagerWindow
                 Some((grouping, _)) if is_table(grouping) =>
                 {
                     action = region_table(ui, checklist, &by_region, filter).map(ChecklistAction::ListRegion).or(action.take());
+                }
+                Some((grouping, listed)) if is_road(grouping) =>
+                {
+                    action = self.story_road(ui, checklist, listed, &mut maps).or(action.take());
                 }
                 Some((grouping, listed)) =>
                 {
@@ -684,6 +702,7 @@ impl ManagerWindow
             }
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             Some(ChecklistAction::ListNearest) => self.list_nearest(),
+            Some(ChecklistAction::ListMissions) => self.list_missions(),
             Some(ChecklistAction::PlanRoute(wish)) =>
             {
                 self.plan_wished_route(wish, self.completion.region.clone(), self.completion.character.clone());
