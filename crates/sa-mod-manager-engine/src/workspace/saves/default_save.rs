@@ -561,7 +561,8 @@ mod tests
             "the save says which profile is being played"
         );
 
-        session["owner_pid"] = serde_json::json!(u32::MAX);
+        let fields = session.as_object_mut().expect("a session is an object");
+        fields.insert("owner_pid".to_string(), serde_json::json!(u32::MAX));
         fs::write(sessions.join("active.json"), session.to_string()).fixture("write the session whose launch is gone");
         let left = resolve_default_save_with_policy(&root, "p", &policy)
             .fixture("resolve the save of a play that was cut off")
