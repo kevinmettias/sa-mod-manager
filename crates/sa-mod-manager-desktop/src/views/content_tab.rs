@@ -22,6 +22,10 @@ mod script_health;
 
 /// The search of the page beside its toggle.
 const SEARCH_WIDTH: f32 = 260.0;
+const NARROWEST_SEARCH: f32 = 120.0;
+
+/// What stands beside the search, with the margins of the field.
+const BESIDE_SEARCH: f32 = 215.0;
 
 use self::file_table::{ROW_CAP, content_table};
 use self::viewer_table::{TableLook, viewer_table};
@@ -119,7 +123,8 @@ impl ManagerWindow
             }
         });
         ui.horizontal_wrapped(|ui| {
-            search_field(ui, &mut self.content.search, SEARCH_WIDTH, ["Search the files", "File or mod"]);
+            let width = (ui.available_width() - BESIDE_SEARCH).clamp(NARROWEST_SEARCH, SEARCH_WIDTH);
+            search_field(ui, &mut self.content.search, width, ["Search the files", "File or mod"]);
             toggle(ui, &mut self.content.conflicts_only, Icon::Warning, "Only shared files").on_hover_text("Show only files written by more than one enabled mod");
         });
 

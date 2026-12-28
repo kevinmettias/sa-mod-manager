@@ -1,21 +1,19 @@
 //! The Library: every mod that was imported, by name, whether the profile has
 //! it or not. Each opens to show where its files go.
 
-use eframe::egui::{self, Align, Layout, vec2};
+use eframe::egui::{self, vec2};
 use super::super::state::UiTab;
 use super::super::window::{LibrarySide, ManagerWindow};
 use super::chips::choice;
 use super::icons::{Icon, Weight, labeled_button};
-use super::page_parts::nothing_here;
+use super::page_parts::{nothing_here, page_head};
 use super::scroll_fade::show_faded;
 use super::search_field::search_field;
 use super::{ModInstallRootJson, PROFILE_COMBO_WIDTH};
-use crate::theme;
 
 mod imported_mod;
 mod install_locations;
 
-const HEAD_HEIGHT: f32 = 44.0;
 const SEARCH_MARGIN: f32 = 58.0;
 
 /// The most the list takes of a wide window.
@@ -28,22 +26,17 @@ impl ManagerWindow
         ui.set_max_width(ui.available_width().min(WIDEST_LIST));
         let all = self.state.mods.len();
         let inside = self.state.mods.iter().filter(|item| return item.in_selected_profile).count();
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), HEAD_HEIGHT), Layout::right_to_left(Align::Center), |ui| {
+        let about = match all
+        {
+            0 => "Every mod that you import is kept here".to_string(),
+            1 => "One imported mod".to_string(),
+            _ => format!("{all} imported mods, {inside} of them in {}", self.profile_label(&self.selected_profile)),
+        };
+        page_head(ui, "Library", &about, |ui| {
             if labeled_button(ui, Icon::Import, "Import", Weight::Plain).on_hover_text("Add a mod from a package or a folder").clicked()
             {
                 self.tab = UiTab::Import;
             }
-            ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(theme::strong(ui, "Library", theme::TITLE_SIZE));
-                let about = match all
-                {
-                    0 => "Every mod that you import is kept here".to_string(),
-                    1 => "One imported mod".to_string(),
-                    _ => format!("{all} imported mods, {inside} of them in {}", self.profile_label(&self.selected_profile)),
-                };
-                ui.add(egui::Label::new(theme::muted(ui, about)).truncate());
-            });
         });
         if all == 0
         {

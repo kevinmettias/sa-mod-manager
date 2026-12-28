@@ -1,8 +1,8 @@
 //! The head over the order list: the profile and what can be done with all of
 //! its mods, the search, and the filters.
 
-use eframe::egui::{self, Align, Key, Layout, Modifiers, Vec2, vec2};
-use super::super::page_parts::picker;
+use eframe::egui::{self, Key, Modifiers, Vec2, vec2};
+use super::super::page_parts::{page_head, picker};
 use super::super::super::window::{ManagerWindow, ModStatusFilter};
 use super::super::chips::{choice, toggle};
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, Weight, labeled_button};
@@ -10,13 +10,14 @@ use super::super::search_field::search_field;
 use super::ProfileModEntry;
 use crate::theme::{self, colors};
 
-const HEAD_HEIGHT: f32 = 44.0;
 
 /// The search takes what the filters leave it, between these widths.
-const NARROWEST_SEARCH: f32 = 170.0;
+const NARROWEST_SEARCH: f32 = 120.0;
 const WIDEST_SEARCH: f32 = 320.0;
 
+/// The box of the kinds gives up some of its width before it goes to a line of its own.
 const KIND_WIDTH: f32 = 140.0;
+const NARROWEST_KIND: f32 = 104.0;
 
 /// A list narrower than this keeps its actions in the menu.
 const LEAST_FOR_ACTIONS: f32 = 520.0;
@@ -27,23 +28,18 @@ impl ManagerWindow
     {
         let on = entries.iter().filter(|entry| return entry.enabled).count();
         let is_wide = ui.available_width() >= LEAST_FOR_ACTIONS;
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), HEAD_HEIGHT), Layout::right_to_left(Align::Center), |ui| {
+        let name = self.profile_label(&self.selected_profile).to_string();
+        let about = match entries.len()
+        {
+            0 => "The game starts as it is".to_string(),
+            all => format!("{on} of {all} mods on. A mod further down loads later, and its files win."),
+        };
+        page_head(ui, &name, &about, |ui| {
             self.list_menu(ui, entries.is_empty());
             if is_wide && !entries.is_empty()
             {
                 self.scan_and_update(ui);
             }
-            ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                let name = self.profile_label(&self.selected_profile);
-                ui.add(egui::Label::new(theme::strong(ui, name, theme::TITLE_SIZE)).truncate());
-                let about = match entries.len()
-                {
-                    0 => "The game starts as it is".to_string(),
-                    all => format!("{on} of {all} mods on. A mod further down loads later, and its files win."),
-                };
-                ui.add(egui::Label::new(theme::muted(ui, about)).truncate());
-            });
         });
         if !entries.is_empty()
         {
@@ -149,15 +145,17 @@ impl ManagerWindow
             .on_hover_text("Only mods that replace files of others, or whose files are replaced")
             .on_disabled_hover_text("The files of the mods are still being read");
         // A list box does not go to the next line by itself.
-        if ui.available_size_before_wrap().x < KIND_WIDTH + 24.0
+        let mut room = ui.available_size_before_wrap().x;
+        if room < NARROWEST_KIND
         {
             ui.end_row();
+            room = KIND_WIDTH;
         }
-        self.kind_filter(ui);
+        self.kind_filter(ui, room.min(KIND_WIDTH));
     }
 
     /// One kind of content, or one of the user's own categories.
-    fn kind_filter(&mut self, ui: &mut egui::Ui)
+    fn kind_filter(&mut self, ui: &mut egui::Ui, width: f32)
     {
         let own: std::collections::BTreeSet<String> = self.mod_meta.values().flat_map(|meta| return meta.categories.iter().cloned()).collect();
         let picked = match (&self.filters.mod_category, &self.filters.mod_user_category)
@@ -167,7 +165,7 @@ impl ManagerWindow
             (None, None) => "Any kind".to_string(),
         };
         let kinds = self.content_categories();
-        let list = picker("mod_kind").selected_text(picked).width(KIND_WIDTH).truncate();
+        let list = picker("mod_kind").selected_text(picked).width(width).truncate();
         list.show_ui(ui, |ui| {
             let (kind, category) = (&mut self.filters.mod_category, &mut self.filters.mod_user_category);
             if ui.selectable_label(kind.is_none() && category.is_none(), "Any kind").clicked()
