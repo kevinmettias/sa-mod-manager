@@ -344,26 +344,27 @@ fn whole_way(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
 {
     Icon::Route.show(ui, 15.0, LINE_COLOR);
     let left = route.stops().len().saturating_sub(route.next_index());
-    let all = way_left(map, route).map_or_else(|| return format!("{left} left"), |way| return format!("{way} in all"));
+    let all = way_left(map, route).map_or_else(|| return format!("{left} left"), |way| return way);
     ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
 }
 
 /// `46.4 km, about 42 min`.
 pub(super) fn way_in_words(map: &ShownMap, way: (f64, Option<f64>)) -> Option<String>
 {
-    return way_told(map, way, "");
+    return way_told(map, way, ["", ""]);
 }
 
-/// All that is ahead of a route. Without roads it says how it is gone, or the time
-/// would seem to be one by car: `99.5 km by air, about 30 min`.
+/// All that is ahead of a route: `84.6 km, about 1 h 51 min of driving`. What is to be done
+/// at the stops takes time as well, so it says what the time is for.
 pub(in super::super) fn way_left(map: &ShownMap, route: &MapRoute) -> Option<String>
 {
-    return way_told(map, route.left(), if route.travel() == Travel::Air { " by air" } else { "" });
+    let (by, doing) = if route.travel() == Travel::Air { (" by air", " of flying") } else { ("", " of driving") };
+    return way_told(map, route.left(), [by, doing]);
 }
 
-fn way_told(map: &ShownMap, (length, seconds): (f64, Option<f64>), by: &str) -> Option<String>
+fn way_told(map: &ShownMap, (length, seconds): (f64, Option<f64>), [by, doing]: [&str; 2]) -> Option<String>
 {
-    let time = seconds.map_or_else(String::new, |seconds| return format!(", about {}", time_in_words(seconds)));
+    let time = seconds.map_or_else(String::new, |seconds| return format!(", about {}{doing}", time_in_words(seconds)));
     return length_in_words(map, length).map(|length| return format!("{length}{by}{time}"));
 }
 
@@ -511,7 +512,7 @@ fn step_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<
         action = Some(MapAction::StepRoute(false));
     }
     let text = format!("Stop {} of {}", route.next_index().saturating_add(1), route.stops().len());
-    let all = way_left(map, route).map_or_else(String::new, |way| return format!(". {way} in all"));
+    let all = way_left(map, route).map_or_else(String::new, |way| return format!(". {way}"));
     if ui.button(text).on_hover_text(format!("Show this stop{all}")).clicked()
     {
         action = Some(MapAction::ShowStop);

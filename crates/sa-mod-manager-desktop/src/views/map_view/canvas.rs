@@ -4,6 +4,7 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use super::asked_leg::{AskedLeg, leg_to, stop_line};
 use super::MapAction;
+use super::next_tag::NextTag;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
 use super::category_spotlight::opacity_behind;
 use super::changed_places::ChangedPlaces;
@@ -152,6 +153,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));
     let legend_plate = shares_legend.as_ref().map(|legend| return legend.plate).or(legend.as_ref().map(|legend| return legend.plate));
     obstacles.plates.extend(legend_plate);
+    let next = if shares.is_instead_of_marks() { None } else { NextTag::lay_out(&painter, &marks, map, &obstacles) };
+    obstacles.plates.extend(next.iter().map(NextTag::plate));
     // Who gives a mission is named first: the name of a district finds room beside it.
     let people = PersonNames::lay_out(&painter, &marks, map, &obstacles);
     if !shares.is_instead_of_marks()
@@ -182,7 +185,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
             None if shares.is_instead_of_marks() => None,
             None =>
             {
-                let mark = marks.at(pointer).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
+                let named = next.as_ref().and_then(|next| return next.at(pointer, &marks));
+                let mark = named.or_else(|| return marks.at(pointer)).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
                 mark.or_else(|| return useful.at(pointer).map(Under::Useful))
             }
         };
@@ -229,6 +233,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     useful.draw(&behind, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
     further.draw(&behind, map);
     marks.draw(&painter, panel, map, &people, hovered);
+    if let Some(next) = &next
+    {
+        next.draw(&painter, panel.marks_seen);
+    }
     draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
     changed.draw(ui, &painter, map);

@@ -46,6 +46,7 @@ mod markers;
 mod name_motion;
 mod name_room;
 mod next_places;
+mod next_tag;
 mod no_map;
 mod open_sea;
 mod own_map;

@@ -2,7 +2,7 @@
 //! the nearest thing of each kind that can be done now, seen from where the
 //! player saved.
 
-use eframe::egui::{self, pos2, vec2};
+use eframe::egui::{self, Pos2, pos2, vec2};
 use super::MapAction;
 use super::category_list::{shortened_line, whole_words};
 use super::marker_list::{BADGE, ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
@@ -171,6 +171,18 @@ fn whole_list(ui: &mut egui::Ui, panel: &mut MapPanelState, all: usize)
     {
         (panel.listing, panel.nearest_first, panel.only_now) = (MapListing::Markers, true, true);
     }
+}
+
+/// The first of them, by its number in the model, and its place on the picture. A route
+/// says itself where to go next.
+pub(super) fn next_on_map(panel: &MapPanelState, map: &ShownMap) -> Option<(usize, Pos2)>
+{
+    if map.model.players.is_empty() || panel.route.is_some() || panel.calibrating
+    {
+        return None;
+    }
+    let next = *NextPlaces::of(panel, map).rows.first()?;
+    return Some((next, map.place(map.model.markers.get(next)?)?));
 }
 
 /// How many rows fit into `room`; none when there are too few of them.

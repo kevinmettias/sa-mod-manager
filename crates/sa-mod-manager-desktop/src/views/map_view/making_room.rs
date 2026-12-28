@@ -77,6 +77,15 @@ impl Asides
         return Self(moved.map(|((place, _), aside)| return (key(*place), aside)).collect());
     }
 
+    /// One mark goes as far aside as this, whatever its size.
+    pub(super) fn put(&mut self, place: Pos2, aside: Vec2)
+    {
+        if aside != Vec2::ZERO
+        {
+            self.0.insert(key(place), aside);
+        }
+    }
+
     /// The same on the way there from where the marks were a frame ago, on this picture.
     pub(super) fn eased(self, context: &egui::Context, picture: usize) -> Self
     {
@@ -118,6 +127,30 @@ impl Asides
     {
         return self.0.get(&key(place)).map_or(point, |aside| return shifted(point, *aside));
     }
+}
+
+/// In how many directions room is looked for around the player.
+const DIRECTIONS: u8 = 16;
+
+/// How far a mark that reaches so far from its `point` goes aside to stand beside the one of
+/// the `players` that it would lie on, and there where it covers the least of `others`. Each
+/// of them is a point with its own reach.
+pub(super) fn beside_the_player((point, reach): (Pos2, f32), players: &[(Pos2, f32)], others: &[(Pos2, f32)]) -> Vec2
+{
+    let Some((player, own)) = players.iter().find(|(player, own)| return player.distance(point) < own + reach) else
+    {
+        return Vec2::ZERO;
+    };
+    let (straight, _) = away_from(*player, point, 0.0);
+    let around = (0..DIRECTIONS).map(|step| return Vec2::angled(std::f32::consts::TAU * f32::from(step) / f32::from(DIRECTIONS)));
+    let places = std::iter::once(straight).chain(around).map(|way| return shifted(*player, vec2(way.x * (own + reach), way.y * (own + reach))));
+    let hidden = |place: Pos2| {
+        let over = others.iter().chain(players).map(|(other, size)| return (size + reach - other.distance(place) - 0.01).max(0.0));
+        // Of places that are as good, the one nearest to where the mark belongs.
+        return over.sum::<f32>() + place.distance(point) * 0.05;
+    };
+    let best = places.min_by(|one, other| return hidden(*one).total_cmp(&hidden(*other)));
+    return best.map_or(Vec2::ZERO, |best| return vec2(best.x - point.x, best.y - point.y));
 }
 
 fn shifted(point: Pos2, by: Vec2) -> Pos2
@@ -195,6 +228,19 @@ mod tests
         let bubble = (pos2(100.0, 100.0), 20.0);
         let [mark] = moved(&[pos2(100.0, 124.0)], &[bubble])[..] else { panic!("one mark") };
         assert!((mark.y - 129.5).abs() < 0.1 && (mark.x - 100.0).abs() < 0.01, "{mark:?}");
+    }
+
+    #[test]
+    fn a_mark_on_the_player_goes_beside_them_where_there_is_room()
+    {
+        let player = [(pos2(100.0, 100.0), 9.0)];
+        let stands = |point: Pos2, others: &[(Pos2, f32)]| return shifted(point, beside_the_player((point, 20.0), &player, others));
+        assert_eq!(stands(pos2(140.0, 100.0), &[]), pos2(140.0, 100.0), "it is clear of them");
+        let beside = stands(pos2(104.0, 100.0), &[]);
+        assert!((beside.x - 129.0).abs() < 0.01 && (beside.y - 100.0).abs() < 0.01, "{beside:?} is not straight on");
+        let elsewhere = stands(pos2(104.0, 100.0), &[(pos2(135.0, 100.0), 18.0)]);
+        assert!(elsewhere.distance(pos2(135.0, 100.0)) >= 37.9, "{elsewhere:?} is under a bubble");
+        assert!((elsewhere.distance(pos2(100.0, 100.0)) - 29.0).abs() < 0.01);
     }
 
     #[test]

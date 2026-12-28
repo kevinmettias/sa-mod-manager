@@ -13,12 +13,13 @@ use super::super::found_words::with_found;
 use super::super::completion_tab::goal_star;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_toggle};
 use super::super::progress_marks::{paint_bar, share_of};
+use super::super::state_marks::Standing;
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
-use crate::capabilities::progress::{CategoryProgress, GameGain};
+use crate::capabilities::progress::{Availability, CategoryProgress, GameGain, ItemStanding};
 use crate::capabilities::world_map::regions::Tally;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
@@ -34,6 +35,8 @@ const ONLY_ROOM: f32 = 46.0;
 /// About the room that the figures of a category take beside its name.
 const FIGURES_ROOM: f32 = 116.0;
 
+const LOCK_SIDE: f32 = 14.0;
+
 /// The word after a count of what can be done now. Only that count is in the accent
 /// colour, so that it means the same with every filter.
 const NOW: &str = "now";
@@ -47,6 +50,40 @@ pub(super) struct ListedCategory<'m>
     /// The count beside its figures, with the word after it: of what the filters look
     /// for, or of what can be done now.
     counted: Option<(usize, &'static str)>,
+    /// What opens first, where nothing that is left of it can be done yet.
+    opens: Option<&'m ItemStanding>,
+}
+
+/// What stands between the name of a category and its figures.
+pub(super) enum Beside<'w>
+{
+    Nothing,
+    Count(usize, &'w str),
+    /// All that is left has to wait.
+    Lock,
+}
+
+/// Of each category of which nothing that is left can be done yet, what opens first.
+fn closed_categories(map: &ShownMap) -> HashMap<&str, &ItemStanding>
+{
+    let away = |standing: &ItemStanding| return if let Availability::Later(waiting) = &standing.availability { waiting.away } else { usize::MAX };
+    let mut first: HashMap<&str, Option<&ItemStanding>> = HashMap::new();
+    for marker in &map.model.markers
+    {
+        let opening = match Standing::of(marker)
+        {
+            Standing::Done | Standing::Missed => continue,
+            Standing::Open | Standing::Unknown => None,
+            Standing::Later => marker.standing.as_ref(),
+        };
+        let nearer = |known: Option<&'_ ItemStanding>| return known.is_some_and(|known| return opening.is_some_and(|opening| return away(known) <= away(opening)));
+        let entry = first.entry(marker.category.as_str()).or_insert(opening);
+        if !nearer(*entry) && entry.is_some()
+        {
+            *entry = opening;
+        }
+    }
+    return first.into_iter().filter_map(|(category, opening)| return Some((category, opening?))).collect();
 }
 
 /// The categories to list. In a region these are the ones it has something of.
@@ -68,6 +105,8 @@ impl<'m> ListedCategories<'m>
         let now = counts_now(panel, map).then(|| return panel.let_through_now(map));
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
+        // In one region something else may open first.
+        let closed = if tallies.is_some() { HashMap::new() } else { closed_categories(map) };
         let mut listed = Self { fitting: Vec::new(), goals: 0, idle: Vec::new() };
         for layer in &map.model.layout.layers
         {
@@ -94,7 +133,7 @@ impl<'m> ListedCategories<'m>
                 Some(counts) => counts.get(layer.category.as_str()).map(|count| return (*count, NOW)),
                 None => wanted.filter(|count| return *count > 0).zip(panel.wanted_word()),
             };
-            part.push(ListedCategory { report, tally, counted });
+            part.push(ListedCategory { report, tally, counted, opens: closed.get(layer.category.as_str()).copied() });
         }
         let is_ahead = |category: &ListedCategory<'_>| {
             let report = category.report;
@@ -297,7 +336,13 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     };
 
     let room = Rect::from_x_y_ranges(left..=right, row.y_range());
-    tally_line(ui, &painter, room, &report.name, &tally, listed.counted, if is_near { colors.pressed } else { colors.line });
+    let beside = match (listed.counted, listed.opens)
+    {
+        (Some((count, word)), _) => Beside::Count(count, word),
+        (None, Some(_)) => Beside::Lock,
+        (None, None) => Beside::Nothing,
+    };
+    tally_line(ui, &painter, room, &report.name, &tally, beside, if is_near { colors.pressed } else { colors.line });
 
     if is_near && only_button(ui, only).clicked()
     {
@@ -313,10 +358,10 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     let is_on_eye = ui.rect_contains_pointer(Rect::from_x_y_ranges(only.right()..=row.right(), row.y_range()));
     let whole_name = shortened_line(ui, &report.name, f32::INFINITY, colors.text).size().x;
     let is_name_cut = whole_name > inner.right() - left - FIGURES_ROOM;
-    if is_on_eye || is_name_cut || !has_positions || report.unknown_reason.is_some() || report.not_counted.is_some()
+    if is_on_eye || is_name_cut || !has_positions || listed.opens.is_some() || report.unknown_reason.is_some() || report.not_counted.is_some()
     {
         let gain = map.model.gains.of_category(category);
-        hint_beside(&response, None, |ui| row_hint(ui, (report, gain), is_shown, has_positions));
+        hint_beside(&response, None, |ui| row_hint(ui, (listed, gain), is_shown, has_positions));
     }
     if response.clicked() && !panel.hidden_categories.remove(category)
     {
@@ -341,8 +386,8 @@ pub(super) fn tells_when(map: &ShownMap) -> bool
     return map.model.markers.iter().any(|marker| return marker.standing.is_some());
 }
 
-/// How much of a category is done: its name, a count such as `3 now`, the figures,
-/// and below them a bar on this `ground`. The figures go before the name is cut:
+/// How much of a category is done: its name, a count such as `3 now` or a lock, the
+/// figures, and below them a bar on this `ground`. The figures go before the name is cut:
 /// the bar says about the same.
 pub(super) fn tally_line(
     ui: &egui::Ui,
@@ -350,13 +395,15 @@ pub(super) fn tally_line(
     room: Rect,
     name: &str,
     tally: &Tally,
-    counted: Option<(usize, &str)>,
+    between: Beside<'_>,
     ground: Color32,
 )
 {
     let colors = colors(ui);
     let ink = if tally.is_complete() { colors.done } else { colors.muted };
     let small = |text: String, font: egui::FontId, ink: Color32| return painter.layout_no_wrap(text, font, ink);
+    let is_locked = matches!(between, Beside::Lock);
+    let counted = if let Beside::Count(count, word) = between { Some((count, word)) } else { None };
     let count = counted.map(|(count, word)| {
         let (font, ink) = match word
         {
@@ -376,6 +423,11 @@ pub(super) fn tally_line(
         left -= galley.size().x;
         painter.galley(pos2(left, text_middle - galley.size().y / 2.0), galley, ink);
         left -= 12.0;
+    }
+    if is_locked
+    {
+        Icon::Lock.paint(painter, pos2(left - LOCK_SIDE / 2.0, text_middle), LOCK_SIDE, colors.muted);
+        left -= LOCK_SIDE + 12.0;
     }
     let name = shortened_line(ui, name, left - room.left(), colors.text);
     painter.galley(pos2(room.left(), text_middle - name.size().y / 2.0), name, colors.text);
@@ -433,10 +485,15 @@ fn shortened_in(ui: &egui::Ui, (text, search): (&str, &str), font: egui::FontId,
     });
 }
 
-fn row_hint(ui: &mut egui::Ui, (report, gain): (&CategoryProgress, Option<&GameGain>), is_shown: bool, has_positions: bool)
+fn row_hint(ui: &mut egui::Ui, (listed, gain): (&ListedCategory<'_>, Option<&GameGain>), is_shown: bool, has_positions: bool)
 {
+    let report = listed.report;
     ui.label(theme::strong(ui, report.name.as_str(), theme::BODY_SIZE));
     ui.label(theme::muted(ui, if is_shown { "Click to hide" } else { "Click to show" }));
+    if let Some(hint) = listed.opens.and_then(ItemStanding::hint)
+    {
+        ui.label(format!("Nothing here can be done yet. The first opens: {hint}"));
+    }
     if let Some(gain) = gain
     {
         ui.label(gain.in_words());

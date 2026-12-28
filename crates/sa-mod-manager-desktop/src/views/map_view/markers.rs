@@ -7,8 +7,11 @@ use std::sync::Arc;
 use super::bubble::draw_bubble;
 use super::category_spotlight::Spotlight;
 use super::found_places::{self, are_few, draw_rings};
-use super::making_room::Asides;
+use super::canvas::PLAYER_MARK;
+use super::making_room::{Asides, beside_the_player};
 use super::mark_motion::{Travel, beat};
+use super::next_places::next_on_map;
+use super::next_tag::NEXT_COLOR;
 use super::person_names::PersonNames;
 use super::super::state_marks::{CategoryLook, Standing, ending_ring};
 use super::super::super::theme;
@@ -248,6 +251,8 @@ pub(super) struct Marks
     pub(super) are_few: bool,
     /// Where the selected marker is, which is drawn larger and above all others.
     chosen: Option<Pos2>,
+    /// The item to go to next, by its number in the model, and where it is.
+    next: Option<(usize, Pos2)>,
     /// How far the single marks go aside for each other.
     asides: Asides,
     travel: Travel,
@@ -275,12 +280,15 @@ impl Marks
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
         let chosen = panel.selected_marker(map).and_then(|marker| return map.place(marker));
         let chosen_reach = chosen_radius(radius) + CHOSEN_RING + CHOSEN_LINE;
+        // Those few are all what was looked for.
+        let next = next_on_map(panel, map).filter(|(_, at)| return !are_few && Some(*at) != chosen && spots.iter().any(|spot| return spot.at == *at));
+        let standing_out: Vec<(Pos2, f32)> = chosen.map(|at| return (at, chosen_reach)).into_iter().chain(next.map(|(_, at)| return (at, next_reach(radius)))).collect();
+        let players: Vec<Pos2> = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).collect();
         let (spots, bubbles) = if is_grouped
         {
-            let players = map.model.players.iter().filter_map(|player| return Some((map.place_of(player.world)?, PLAYER_ROOM)));
-            let kept_free: Vec<(Pos2, f32)> = players.chain(chosen.map(|at| return (at, chosen_reach))).collect();
-            // The selected one is on no bubble's account: it stands there by itself.
-            let (its_own, others): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return Some(spot.at) == chosen);
+            let kept_free: Vec<(Pos2, f32)> = players.iter().map(|at| return (*at, PLAYER_ROOM)).chain(standing_out.iter().copied()).collect();
+            // These are on no bubble's account: they stand there by themselves.
+            let (its_own, others): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return standing_out.iter().any(|(at, _)| return *at == spot.at));
             let (mut single, bubbles) = grouped(others, steady_size(placed, zoom), &kept_free);
             single.extend(its_own);
             (single, bubbles)
@@ -292,8 +300,8 @@ impl Marks
         // What was asked for does not step back, however far away the map is.
         let closeness = if are_few { 1.0 } else { ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0) };
         // The way of a route leads to the places themselves, and so does a mark that is moved.
-        let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), chosen.map(|at| return (at, chosen_reach))) };
-        return Self { spots, bubbles, placed, radius, closeness, is_named: are_few || zoom >= NAMED_ZOOM, are_few, chosen, asides, travel: Travel::default() };
+        let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), (&standing_out, &players)) };
+        return Self { spots, bubbles, placed, radius, closeness, is_named: are_few || zoom >= NAMED_ZOOM, are_few, chosen, next, asides, travel: Travel::default() };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -344,6 +352,18 @@ impl Marks
     pub(super) fn chosen(&self) -> Option<(Pos2, f32)>
     {
         return self.chosen.map(|at| return (self.point_of(at), self.chosen_radius() + CHOSEN_RING + CHOSEN_LINE / 2.0));
+    }
+
+    /// The item to go to next, where its mark is drawn, and how far its ring reaches.
+    pub(super) fn next(&self) -> Option<(usize, Pos2, f32)>
+    {
+        return self.next.map(|(item, at)| return (item, self.point_of(at), next_reach(self.radius)));
+    }
+
+    /// The single mark that stands for this item.
+    pub(super) fn mark_of(&self, item: usize) -> Option<Hit>
+    {
+        return self.spots.iter().find(|spot| return spot.items.contains(&item)).map(|spot| return Hit::Marker(spot.front));
     }
 
     fn chosen_radius(&self) -> f32
@@ -506,6 +526,7 @@ impl Marks
             draw_rings(painter, self, map, &spotlight);
         }
         self.draw_places(painter, panel, map, (&spotlight, hovered), false);
+        self.draw_next(painter, map, &spotlight);
         people.draw(painter, self, &spotlight);
         if let Some(marker) = panel.selected_marker(map)
             && let Some(at) = map.place(marker)
@@ -520,6 +541,24 @@ impl Marks
             painter.circle_stroke(point, radius + CHOSEN_RING, Stroke::new(CHOSEN_LINE, Color32::WHITE));
             draw_marker(painter, map, marker, point, radius);
         }
+    }
+
+    /// The mark of the place to go to next. When it becomes another one, a ring goes out
+    /// from it.
+    fn draw_next(&self, painter: &egui::Painter, map: &ShownMap, spotlight: &Spotlight)
+    {
+        let Some((marker, point, reach)) = self.next().and_then(|(item, point, reach)| return Some((map.model.markers.get(item)?, point, reach))) else
+        {
+            return;
+        };
+        let painter = &at_opacity(painter, spotlight.opacity(spotlight.on(&marker.category)));
+        if let Some(part) = beat(painter.ctx(), egui::Id::new("map_next_beat"), (&marker.category, &marker.item_id))
+        {
+            painter.circle_stroke(point, reach + part * 22.0, Stroke::new(3.0 * (1.0 - part), NEXT_COLOR.gamma_multiply(0.8 * (1.0 - part))));
+        }
+        painter.circle_filled(point, reach + 1.0, Color32::from_black_alpha(110));
+        painter.circle_stroke(point, reach - NEXT_LINE / 2.0, Stroke::new(NEXT_LINE, NEXT_COLOR));
+        draw_marker(painter, map, marker, point, self.radius + NEXT_GROWTH);
     }
 
     /// The single places, either those that lie below the names or all others.
@@ -572,6 +611,16 @@ impl Marks
 /// The ring of the selected marker: how far from it, and how thick.
 const CHOSEN_RING: f32 = 6.0;
 const CHOSEN_LINE: f32 = 3.0;
+
+/// How much larger the mark to go to next is, and its ring.
+const NEXT_GROWTH: f32 = 2.0;
+const NEXT_RING: f32 = 3.0;
+const NEXT_LINE: f32 = 2.5;
+
+fn next_reach(radius: f32) -> f32
+{
+    return radius * MARKER_EXTENT + NEXT_GROWTH + NEXT_RING + NEXT_LINE;
+}
 
 /// From here on a category is the one to look at.
 const HALF_OUT: f32 = 0.5;
@@ -658,17 +707,32 @@ pub(super) fn urgency_of(marker: &MapMarker) -> u8
     };
 }
 
-/// The room that single marks make for each other, for the bubbles and for the `chosen`
-/// one. What is done is small and lies below them, and what is hidden is hardly there.
-fn asides_of(spots: &[Spot], bubbles: &[Bubble], (placed, radius): (Rect, f32), chosen: Option<(Pos2, f32)>) -> Asides
+/// The room that single marks make for each other, for the bubbles, for the `players` and for
+/// those that are `standing_out` with their rings, which go beside a player themselves. What
+/// is done is small and lies below them, and what is hidden is hardly there.
+fn asides_of(spots: &[Spot], bubbles: &[Bubble], (placed, radius): (Rect, f32), (standing_out, players): (&[(Pos2, f32)], &[Pos2])) -> Asides
 {
     let on_screen = |at: Pos2| return placed.lerp_inside(at.to_vec2());
-    let is_chosen = |spot: &Spot| return chosen.is_some_and(|(at, _)| return at == spot.at);
-    let single = spots.iter().filter(|spot| return !spot.is_done && !spot.is_faded && !is_chosen(spot));
+    let stands_out = |spot: &Spot| return standing_out.iter().any(|(at, _)| return *at == spot.at);
+    let single = spots.iter().filter(|spot| return !spot.is_done && !spot.is_faded && !stands_out(spot));
     let single: Vec<(Pos2, Pos2)> = single.map(|spot| return (spot.at, on_screen(spot.at))).collect();
-    let bubbles = bubbles.iter().map(|bubble| return (on_screen(bubble.middle), bubble_radius(bubble)));
-    let stay: Vec<(Pos2, f32)> = bubbles.chain(chosen.map(|(at, reach)| return (on_screen(at), reach))).collect();
-    return Asides::of(&single, radius, &stay);
+    let players: Vec<(Pos2, f32)> = players.iter().map(|at| return (on_screen(*at), PLAYER_MARK + BUBBLE_GAP)).collect();
+    let mut stay: Vec<(Pos2, f32)> = bubbles.iter().map(|bubble| return (on_screen(bubble.middle), bubble_radius(bubble))).collect();
+    let mut its_own = Vec::new();
+    for (at, reach) in standing_out
+    {
+        let point = on_screen(*at);
+        let aside = beside_the_player((point, *reach), &players, &stay);
+        its_own.push((*at, aside));
+        stay.push((pos2(point.x + aside.x, point.y + aside.y), *reach));
+    }
+    stay.extend(players);
+    let mut asides = Asides::of(&single, radius, &stay);
+    for (at, aside) in its_own
+    {
+        asides.put(at, aside);
+    }
+    return asides;
 }
 
 fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
@@ -904,11 +968,12 @@ fn count_place(point: Pos2, radius: f32) -> Pos2
     return pos2(point.x + radius * 0.8, point.y - radius * 0.8);
 }
 
-/// How many items are missing at a place that has several.
+/// How many items are missing at a place that has several: `×3`, as a figure alone would be
+/// the number of a stop.
 pub(super) fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
 {
     let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE);
-    let galley = painter.layout_no_wrap(count.to_string(), font, PLATE_TEXT);
+    let galley = painter.layout_no_wrap(format!("\u{d7}{count}"), font, PLATE_TEXT);
     let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0).max(COUNT_SIDE), COUNT_SIDE));
     painter.rect(plate, 7.5, PLATE, Stroke::new(1.0_f32, PLATE_TEXT), egui::StrokeKind::Inside);
     let middle = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());

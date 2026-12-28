@@ -1,7 +1,7 @@
 //! What is said about the marker, the place or the bubble under the pointer.
 
 use eframe::egui::{self, Rect, pos2, vec2};
-use super::category_list::{tally_line, tells_when};
+use super::category_list::{Beside, tally_line, tells_when};
 use super::markers::{Bubble, look_of, look_of_marker, shares_of};
 use super::place::Place;
 use super::super::chips::badge;
@@ -207,7 +207,7 @@ pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
         let tile = Rect::from_center_size(pos2(row.left() + TILE_SIDE / 2.0, row.center().y), vec2(TILE_SIDE, TILE_SIDE));
         look_of(map, &share.id).paint_tile(ui.painter(), tile);
         let room = Rect::from_x_y_ranges(tile.right() + 10.0..=row.right(), row.y_range());
-        let now = now_of(Some(&share.id)).filter(|count| return *count > 0 && *count < open).map(|count| return (count, "now"));
+        let now = now_of(Some(&share.id)).filter(|count| return *count > 0 && *count < open).map_or(Beside::Nothing, |count| return Beside::Count(count, "now"));
         tally_line(ui, ui.painter(), room, map.category_name(&share.id), &share.tally, now, colors(ui).line);
     }
     ui.add_space(4.0);
