@@ -654,7 +654,7 @@ id = "girlfriends"
 name = "Girlfriends at 100%"
 weight = 0
 when = { field = "header.globals_size", equals = 65055 }
-early = { level = "fine" }
+early = { level = "note" }
 item = [
     { id = "girlfriend-michelle", name = "Michelle", state = { field = "girlfriends.michelle.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.michelle.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.michelle", same = true } ] } },
     { id = "girlfriend-kate", name = "Kate", state = { field = "girlfriends.kate.liking", at_least = 100 }, amount = { called = "%", when = { field = "girlfriends.kate.handle", at_least = 1 } }, mark = { done = 100, undone = 99, with = [ { field = "stats.girlfriends.kate", same = true } ] } },
