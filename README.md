@@ -155,8 +155,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   their order, each with the length and the time of the way to it: a click goes on from there, the cross
   leaves a stop out, and what you hide on the map is passed by. The line gets fainter the later a stop comes.
   The pointer on a row, here or in "Markers", rings the place on the map, or shows at the edge where it is.
-  In San Andreas, GTA IV and its episodes it goes by land over the roads or by air in straight
-  lines, in GTA V and Saints Row 2 by air. By land there is the fastest way, which takes the highways, and the
+  In San Andreas, GTA IV, its episodes and Saints Row 2 it goes by land over the roads or by air in straight
+  lines, in GTA V by air. By land there is the fastest way, which takes the highways, and the
   shortest, which has the fewest metres; the times come from a speed the package assumes for
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all
   stunt jumps before the first race. All of this is chosen in the bar of the planned route, which shows

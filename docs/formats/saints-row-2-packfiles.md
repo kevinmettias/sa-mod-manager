@@ -192,6 +192,63 @@ kept, as `keep` in
 [`world-map.toml`](../package-authors.md) asks for. `source_identity` covers where each
 file is, and the bytes only of those that lie loose over the archives.
 
+## The roads
+
+`saints-row-2.roads` reads the lanes that the game's traffic drives by. They are in
+`sr2_city.city_pc` as one block that starts with its size (u32); every place in the block
+counts from after that number. *Found by looking for lists that hold together, 2026-12-27;
+no published description was found.*
+
+| Part | Size | What is read |
+|---|---|---|
+| header | 0x88 bytes | pairs of a number and a place (u32 each) after a first u32: lanes, points, bends towards a point, bends away from a point, next lanes, and lists that are not read |
+| points | 12 bytes each | x, height and z (f32) |
+| bends | 12 bytes each, two lists | the same, for the two places that bend a piece of a curve |
+| lanes | 60 bytes each | below |
+| next lanes | 2 bytes each | the number of a lane |
+
+A lane has
+
+| At | What |
+|---|---|
+| 0, 4, 8 | u32, i32, i32: where its points, its bends towards and its bends away start in their lists, in bytes. The second is one bend early, so that it has the number of the point |
+| 12 | u32: how many points it has, two to five |
+| 16 | u32: flags |
+| 20 | f32: its length |
+| 44, 48 | u8, u16: how many lanes go on where it ends, and the first of them in the list |
+| 56 | u16: the lane beside it, 0xFFFF for none |
+
+Between two points a lane is a cubic Bézier curve: point, bend away from it, bend towards
+the next, next point. It is driven from its first point to its last.
+
+| Flag | What it is | On the map |
+|---|---|---|
+| 0x10 | highways and bridges | highway |
+| 0x400 | streets with traffic | street |
+| 0x8, 0x100, 0x1000, 0x8000 | small streets, small ways, driveways, alleys | lane |
+| none | the way out of a driveway | lane |
+| 0x2000 | the pit lane of the race track | left out |
+| 0x20000, 0x200000 | circles of aircraft, the runway | left out |
+| 0x40000 | boats | left out |
+| 0x400000 | inside of buildings and caves | left out |
+
+Some ways with 0x100 are for boats too: through the canal and the flooded tunnels, and to
+the landing stages. They lie 1.5 above the sea, at −5, and are left out when one of their
+points does.
+
+A map wants one line for a street and not one for each lane. Lanes that follow each other
+meet at a crossing. So do the ends of lanes beside each other that are less than 10 metres
+apart, except for opposite lanes of a highway: nobody turns from one carriageway to the
+other. All lanes between the same two crossings then make one road along their middle, unless
+they are more than 25 metres apart there.
+
+*Measured on the owner's install:* of 14,038 lanes, 17,546 of 17,726 next lanes start
+within a metre of the end of the lane before; the curves are as long as the file says, half
+of them to 0.003 %, all to 7 %; drawn over the map, the roads lie in the streets of the
+model. *Inferred from where the lanes lie:* what each flag means.
+
+The files say nothing about speed. `[routes] speeds` in `world-map.toml` is assumed.
+
 ## The CD navpoints, `cds_sr2_city.cts`
 
 Text with CRLF line ends. Each entry looks like this. *Observed.*

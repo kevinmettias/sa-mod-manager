@@ -3066,6 +3066,7 @@ dependencies = [
  "sa-mod-manager-archive-plan",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-map-drawing",
+ "sa-mod-manager-road-network",
 ]
 
 [[package]]

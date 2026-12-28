@@ -5,7 +5,7 @@ use sa_mod_manager_map_drawing::{Corner, MapDrawing};
 use super::own_map::{OwnMap, SQUARES, mixed, square_corner};
 
 /// How high the sea lies. The coast is where the game's own map has it at this height.
-pub(super) const SEA_LEVEL: f32 = -6.5;
+pub(in super::super) const SEA_LEVEL: f32 = -6.5;
 /// Below everything the city stands on.
 const SEA_FLOOR: f32 = -200.0;
 /// How far down the ground is made out through the water.

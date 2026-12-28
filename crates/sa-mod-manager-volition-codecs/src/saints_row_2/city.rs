@@ -18,7 +18,8 @@ use sa_mod_manager_map_drawing::{Corner, MapDrawing};
 
 use self::model::{CityModel, Object, Piece};
 use self::own_map::{OwnMap, mixed};
-use self::sea::{LAST_DEPTH, SEA_LEVEL, parts_at_the_water, rounded, under_water};
+pub(super) use self::sea::SEA_LEVEL;
+use self::sea::{LAST_DEPTH, parts_at_the_water, rounded, under_water};
 use self::surface::{ObjectKind, Surface};
 use super::peg::HEADER_FORMAT;
 use super::vpp::{EffectiveFiles, FilePlace, FileSource};

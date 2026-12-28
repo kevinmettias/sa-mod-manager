@@ -39,6 +39,13 @@ module = "codecs.wasm"
 contract = "1.0"
 operations = ["map_drawing", "source_identity"]
 
+# The streets, from the lanes the game's traffic drives by.
+[[codec]]
+id = "saints-row-2.roads"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "roads"]
+
 # The marks of the game's own map.
 [[codec]]
 id = "saints-row-2.map-icons"
