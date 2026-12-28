@@ -1,9 +1,9 @@
-//! Moving a mod to another place in the order: what is carried, where it would
-//! land, and the list after the move.
+//! Moving a line to another place in a list that has an order: what is carried,
+//! where it would land, and the list after the move.
 
 use eframe::egui::{self, Rect, Stroke, pos2, vec2};
-use super::super::cards::floating_frame;
-use super::super::icons::{ICON_SIDE, Icon};
+use super::cards::floating_frame;
+use super::icons::{ICON_SIDE, Icon};
 use crate::theme::{self, colors};
 
 /// The mod that is being dragged, by its place in the order.

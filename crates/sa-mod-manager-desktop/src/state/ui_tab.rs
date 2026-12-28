@@ -41,7 +41,7 @@ impl UiTab
     /// it. The other pages have the window to themselves.
     pub(crate) fn is_beside_mods(self) -> bool
     {
-        return matches!(self, UiTab::Content | UiTab::Mods | UiTab::Loader);
+        return matches!(self, UiTab::Content | UiTab::Mods);
     }
 
     /// Stable identifier used when persisting the last-open tab between sessions.

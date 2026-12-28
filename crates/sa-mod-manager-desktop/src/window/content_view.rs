@@ -2,6 +2,7 @@
 
 use super::{ContentIndex, BTreeMap, ModOverwriteState, GameCompatEvaluation, ContentCategory};
 use super::file_tree::{FileOrder, ListedFiles};
+use super::loader_ladder::LoaderLadder;
 use super::panel_load::PanelLoad;
 use crate::actions::ContentScan;
 use crate::prelude::ModContentFlags;
@@ -40,6 +41,11 @@ pub(crate) struct UiContentView
     /// The files as they are listed now. Made again when others are wanted, and
     /// when the mods were read again.
     pub(crate) listed: Option<ListedFiles>,
+    /// The folders of the game's loader in the order of their numbers. Made again
+    /// when a number was changed, and when the mods were read again.
+    pub(crate) ladder: Option<LoaderLadder>,
+    /// The folder of it that is looked at.
+    pub(crate) ladder_pick: Option<String>,
     /// The folders and mods of the whole list that somebody opened or closed.
     pub(crate) folds: BTreeMap<String, bool>,
 }

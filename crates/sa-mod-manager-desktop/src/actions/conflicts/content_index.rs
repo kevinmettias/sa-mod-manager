@@ -263,6 +263,7 @@ impl ManagerWindow
     {
         self.content.index = None;
         self.content.listed = None;
+        self.content.ladder = None;
         self.content.folds = BTreeMap::new();
         self.content.flags = None;
         self.content.names = BTreeMap::new();
@@ -294,6 +295,7 @@ impl ManagerWindow
         self.content.flags = Some(flags);
         self.content.index = Some(scan.index);
         self.content.listed = None;
+        self.content.ladder = None;
         self.content.overwrite = scan.overwrite;
         self.content.game_compat = scan.game_compat;
         self.overwrite_files = scan.overwrite_files;

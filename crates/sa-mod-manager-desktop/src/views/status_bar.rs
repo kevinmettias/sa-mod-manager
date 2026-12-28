@@ -3,9 +3,10 @@
 use eframe::egui::{self, Color32, RichText};
 use crate::prelude::{ContentIndex, RuntimeCapability};
 use super::super::state::UiTab;
-use super::super::window::ManagerWindow;
+use super::super::window::{LoaderLadder, ManagerWindow};
 use super::super::theme::colors;
 use super::icons::Icon;
+use super::page_parts::counted;
 use super::overview_tab::{WorkflowStatus, enabled_profile_count, readiness_label, run_status};
 use super::scan_findings::{issues_of_scripts, warnings_in_words};
 
@@ -88,6 +89,8 @@ impl ManagerWindow
     /// Files that several mods bring, once the files of the mods were read.
     fn shared_files(&mut self, ui: &mut egui::Ui)
     {
+        self.refresh_loader_ladder();
+        let in_folders = self.content.ladder.as_ref().map_or(0, LoaderLadder::shared_files);
         let Some(shared) = self.content.index.as_ref().map(ContentIndex::conflict_count) else
         {
             return;
@@ -95,6 +98,16 @@ impl ManagerWindow
         ui.separator();
         let words = match shared
         {
+            0 if in_folders > 0 =>
+            {
+                let loader = self.content_categories().loader_folders().label().to_string();
+                let words = counted(in_folders, "shared file", "shared files");
+                if leads_on(ui, words, colors(ui).warning, &format!("Files that several folders of {loader} have. Its page shows which of them wins"))
+                {
+                    self.tab = UiTab::Loader;
+                }
+                return;
+            }
             0 =>
             {
                 ui.weak("No shared files");

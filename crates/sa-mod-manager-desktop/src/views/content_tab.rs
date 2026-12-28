@@ -9,17 +9,18 @@ use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::page_parts::{counted, nothing_here, notice, page_head, thousands, titled_card, told};
 use super::search_field::search_field;
 use super::tree_list::{TreeAsk, TreeLook, tree_list};
-use super::super::window::{FileOrder, FileWish, ListedFiles, ManagerWindow};
+use super::super::window::{FileOrder, FileWish, ListedFiles, LoaderLadder, ManagerWindow};
+use crate::model::RuntimeCapability;
+use crate::state::UiTab;
 use crate::theme::{self, colors};
 use crate::widgets::selected_profile_entries;
-use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, loader_conflicts, group_entries, CARD_VERTICAL_GAP, ContentIndex};
+use super::{ContentEntry, FolderLoaderPriorities, ScriptDiagnostics, ContentCategory, group_entries, CARD_VERTICAL_GAP, ContentIndex};
 
 use crate::planning::ContentCategories;
 
 mod viewer_table;
 mod viewer_routing;
 mod declared_viewer;
-mod loader_folders;
 mod script_health;
 
 /// What the page is for, before anything is known of the files.
@@ -39,7 +40,6 @@ const SHARED_CHOICE: f32 = 104.0;
 use self::viewer_table::{TableLook, viewer_table};
 use self::viewer_routing::{ContentViewContext, content_group_view, runtime_panels};
 use self::declared_viewer::{ViewerStyle, declared_viewer};
-use self::loader_folders::loader_folder_panels;
 use self::script_health::script_health_panel;
 
 impl ManagerWindow
@@ -60,7 +60,8 @@ impl ManagerWindow
     pub(crate) fn content_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        let about = self.content.index.as_ref().map_or_else(|| return UNREAD.to_string(), told_of);
+        let in_folders = self.content.ladder.as_ref().map_or(0, LoaderLadder::shared_files);
+        let about = self.content.index.as_ref().map_or_else(|| return UNREAD.to_string(), |index| return told_of(index, in_folders));
         page_head(ui, "Content", &about, |ui| self.read_again_button(ui));
 
         // Take the cached index out so the filter controls can mutate `self`
@@ -150,6 +151,7 @@ impl ManagerWindow
             {
                 told(ui, &category.description());
             }
+            self.way_to_the_loader(ui);
             if has_tree
             {
                 self.file_tree(ui, index, &mut listed, priorities.as_ref());
@@ -250,7 +252,7 @@ impl ManagerWindow
         let above = |ui: &mut egui::Ui| {
             if let Some(category) = &self.content.category
             {
-                runtime_panels(ui, category, &files_of(index, listed), self.viewer_context(ui, index, priorities));
+                runtime_panels(ui, category, self.viewer_context(ui, index, priorities));
             }
         };
         match tree_list(ui, listed, &rows, &look, above)
@@ -262,6 +264,32 @@ impl ManagerWindow
             None =>
             {}
         }
+    }
+
+    /// For the files of the loader: how many of them its numbers decide, and the
+    /// way to the page that has the numbers.
+    fn way_to_the_loader(&mut self, ui: &mut egui::Ui)
+    {
+        let is_of_loader = |category: &ContentCategory| return category.capabilities().contains(&RuntimeCapability::FolderPriorities);
+        let Some(category) = self.content.category.as_ref().filter(|category| return is_of_loader(category)) else
+        {
+            return;
+        };
+        let loader = category.label();
+        let shared = self.content.ladder.as_ref().map_or(0, LoaderLadder::shared_files);
+        let words = match shared
+        {
+            0 => "No two of these folders have the same file.".to_string(),
+            1 => "1 file is in several of these folders. The one with the highest number wins.".to_string(),
+            count => format!("{} files are in several of these folders. The one with the highest number wins.", thousands(count)),
+        };
+        ui.horizontal_wrapped(|ui| {
+            told(ui, &words);
+            if labeled_button(ui, Icon::Sliders, "Change the numbers", Weight::Plain).on_hover_text(format!("On the page of {loader}")).clicked()
+            {
+                self.tab = UiTab::Loader;
+            }
+        });
     }
 
     /// The files of one kind, in the parts that its package describes.
@@ -282,7 +310,6 @@ impl ManagerWindow
             conflict_color: colors(ui).warning,
             names: &self.content.names,
             priorities,
-            loader_log: self.loader_log.as_ref(),
             script_diagnostics: self.script_diagnostics.as_ref(),
             categories: &index.categories,
         };
@@ -294,15 +321,16 @@ fn files_of<'a>(index: &'a ContentIndex, listed: &ListedFiles) -> Vec<&'a Conten
     return listed.places.iter().filter_map(|place| return index.entries.get(*place)).collect();
 }
 
-/// What the profile brings, in two sentences.
-fn told_of(index: &ContentIndex) -> String
+/// What the profile brings, in two sentences. `in_folders` is how many files are
+/// in several folders of the loader, which each have their own place.
+fn told_of(index: &ContentIndex, in_folders: usize) -> String
 {
     if index.entries.is_empty()
     {
         return UNREAD.to_string();
     }
     let mods: std::collections::BTreeSet<&String> = index.entries.iter().flat_map(|entry| return &entry.providers).collect();
-    let shared = match index.conflict_count()
+    let shared = match index.conflict_count().saturating_add(in_folders)
     {
         0 => "No two mods bring the same one".to_string(),
         1 => "1 is in more than one mod".to_string(),

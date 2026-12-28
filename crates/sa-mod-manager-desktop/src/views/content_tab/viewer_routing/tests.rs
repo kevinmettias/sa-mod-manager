@@ -206,6 +206,40 @@ fn the_folders_of_the_declared_loader_stand_with_their_priorities()
 }
 
 #[test]
+fn a_file_in_two_folders_of_the_loader_is_counted_and_its_page_lets_the_other_one_win()
+{
+    let fixture = test_fixture_root("viewer_loader_clash");
+    let packages = write_games(&fixture);
+    let mut ui = scanned(fixture.join("hook-game"));
+    install_mod(&fixture.join("hook-game"), "second", &["crates/box/wheel.bin", "crates/box/spare.bin"]);
+    ui.reload_state().fixture("the new mod is read");
+    ui.scan_content_now();
+    ui.set_folder_loader_priorities(&[("pack".to_string(), 9), ("box".to_string(), 4)]);
+
+    let page = |ui: &mut ManagerWindow| return crate::views::shown_words::shown_words(|context| {
+        egui::CentralPanel::default().show(context, |panel| ui.folder_loader_panel(panel));
+    });
+    let words = page(&mut ui);
+    assert!(words.contains("Early wins over Second"), "{words}");
+    let ladder = ui.content.ladder.as_ref().fixture("the page has worked it out");
+    assert_eq!(ladder.shared_files(), 1);
+    let [clash] = ladder.clashes.as_slice() else { panic!("one group of folders meets: {:?}", ladder.clashes) };
+    let numbers = ladder.won_by(clash, "box", 100);
+    let texts = painted(&mut ui, "Crate Loader");
+    assert!(texts.iter().any(|text| return text.starts_with("1 file is in several of these folders")), "{texts:?}");
+
+    ui.set_folder_loader_priorities(&numbers);
+    let words = page(&mut ui);
+    assert!(words.contains("Second wins over Early"), "{words}");
+    // A folder that is not loaded takes no part.
+    ui.set_folder_loader_priority("pack", Some(0));
+    let words = page(&mut ui);
+    assert!(words.contains("No two folders have the same file") && words.contains("NOT LOADED"), "{words}");
+    drop(packages);
+    remove_fixture_tree(&fixture);
+}
+
+#[test]
 fn a_games_viewer_and_loader_do_not_apply_to_another_game()
 {
     let fixture = test_fixture_root("viewer_other_game");

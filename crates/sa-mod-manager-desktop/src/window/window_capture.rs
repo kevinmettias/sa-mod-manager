@@ -356,6 +356,7 @@ fn apply_view(
             ui.save_editor.comparison.choose(PathBuf::from(value).into(), PathBuf::from(value));
         }
         "mod" => ui.open_mod_details(value),
+        "loader-folder" => ui.content.ladder_pick = Some(value.to_string()),
         // Several packages at once: one `package=` for each. The first is looked at.
         "package" =>
         {

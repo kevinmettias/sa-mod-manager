@@ -51,7 +51,7 @@ mod prelude
         pair_lines_by_key,
     };
     pub(crate) use sa_mod_manager_engine::planning::{
-        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModFile, files_of_mod, FolderLoaderLogSummary,
+        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModFile, files_of_mod, FolderLoaderConflict, FolderLoaderLogSummary,
         FolderLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
         RunOutcome, build_content_index, entries_of_newcomer,
         effective_install_roots, group_entries, interrupted_install, loader_conflicts, per_mod_flags, read_folder_loader_log, GameFileRewrite,

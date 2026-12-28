@@ -9,6 +9,17 @@ use super::{state_directory, write_priority_overrides, acquire_run_lock, apply_f
 impl ManagerWindow
 {
 
+    /// Give several folders their numbers at once, as when one goes between two others.
+    pub(crate) fn set_folder_loader_priorities(&mut self, numbers: &[(String, i32)])
+    {
+        for (folder, _) in numbers
+        {
+            self.priority_overrides.retain(|existing, _| return !existing.eq_ignore_ascii_case(folder));
+        }
+        self.priority_overrides.extend(numbers.iter().cloned());
+        self.persist_priority_overrides();
+    }
+
     /// Set a ModLoader folder's priority for this profile (0 = disabled in
     /// ModLoader), or let it follow the order of the mods again with none.
     /// Persisted to the profile's sidecar; applied to modloader.ini via

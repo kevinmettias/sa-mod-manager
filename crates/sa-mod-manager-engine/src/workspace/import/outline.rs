@@ -4,7 +4,7 @@
 use super::{AppError, CommandOptions, OptionSelection, PackageOption, PackageReport, Path, PreparedImport, earlier_reading_id, options_of, prepare_import_with_id, refuse_foreign_id_takeover, state_directory};
 use crate::model::{ManualPayload, ReadmeDocument, ReadmeInsight, ReadmeInstruction};
 use crate::planning::{IndexedMod, ModFile, files_of_package};
-use crate::prelude::{EffectiveDisplay, InstallPlan, ModConfigJson, ModInstallRootJson, PathBuf, normalize_path};
+use crate::prelude::{EffectiveDisplay, InstallPlan, ModConfigJson, ModInstallRootJson, PathBuf};
 
 /// How the plan begins to tell which texts of a package it followed.
 const READING_STARTS: [&str; 5] = ["readme instruction ", "readme mentions ", "readme places ", "readme rules out ", "using explicit "];

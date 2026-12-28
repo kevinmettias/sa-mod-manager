@@ -4,7 +4,7 @@
 use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Pos2, Rect, Stroke, pos2, vec2};
 use super::super::page_parts::text_field;
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon};
-use super::drag_reorder::CarriedMod;
+use super::super::drag_reorder::CarriedMod;
 use super::flags::FlagSources;
 use super::super::mod_tile::{cut, paint_mod_tile};
 use super::super::mod_words::about_mod;

@@ -14,7 +14,6 @@ use super::{
 };
 
 mod conflict_pairs;
-mod drag_reorder;
 mod drawers;
 mod flags;
 mod list_head;

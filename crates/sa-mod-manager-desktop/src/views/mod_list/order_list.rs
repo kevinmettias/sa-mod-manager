@@ -4,7 +4,7 @@
 use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
 use super::super::scroll_fade::show_faded;
-use super::drag_reorder::{CarriedMod, draw_carried, landing_on, move_in_list, place_after_move};
+use super::super::drag_reorder::{CarriedMod, draw_carried, landing_on, move_in_list, place_after_move};
 use super::flags::FlagSources;
 use super::row::{ModRow, ROW_GAP, RowAsk};
 use super::separators::{Divider, DividerAsk, folded_places, group_of};

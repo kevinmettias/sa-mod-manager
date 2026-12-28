@@ -64,7 +64,7 @@ label = "ModLoader"
 short_label = "ModLoader"
 viewer = "loader-folders"
 capabilities = ["folder-priorities"]
-description = "The game's loader reads each mod from a folder of its own, so these rarely collide — grouped by mod folder below."
+description = "The game's loader reads each mod from a folder of its own."
 match_kinds = ["modloader"]
 
 [[category]]

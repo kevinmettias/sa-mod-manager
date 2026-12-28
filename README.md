@@ -631,6 +631,14 @@ which mod wins over which, and its menu (the three dots, or a right click) gives
 order of the mods. The chips narrow the list to one kind of file, "Shared" to the files of more than one mod, and the
 search takes a part of a path or of a mod's name. The folders of a mod loader stand in the order of their priorities.
 
+A game with a mod loader that reads folders by priority (ModLoader, for San Andreas) has a page for it. The folders stand
+there from the highest number to the lowest. Drag one to another place and it takes a number between its new neighbours;
+the others keep theirs unless there is no number left. A number can also be typed, or dragged sideways. The switch keeps
+the files of a folder and does not load them, and a folder whose number was changed can follow the order of the mods
+again. Beside the list stand the files that several folders have, with the one that wins ("Change" lets another win),
+the data files that the loader puts together line by line, and what it wrote about the last run. A click on a folder
+narrows this to what is about it. The numbers belong to the profile, and every run from the manager uses them.
+
 The **Import** page takes any number of packages at once: drop them on the window, choose them, or click them in the
 list of your Downloads folder (another folder can be chosen for it). Each is read straight away and nothing is written
 yet: the page shows which files would go where in the game, which of them the mods that are on bring too and who would

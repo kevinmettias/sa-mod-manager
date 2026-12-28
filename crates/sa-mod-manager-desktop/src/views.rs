@@ -25,6 +25,7 @@ mod file_drops;
 mod finder;
 mod overview_tab;
 mod mod_tile;
+mod drag_reorder;
 mod mod_texts;
 mod tree_list;
 pub(crate) mod mod_words;
@@ -70,9 +71,9 @@ mod games_shelf;
 mod steam_tab;
 
 use self::layout_metrics::{
-    UI_SMALL_GAP, PROFILE_COMBO_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, DETAIL_ROW_GAP,
+    PROFILE_COMBO_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, DETAIL_ROW_GAP,
     COMPACT_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH,
-    CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS,
+    CARD_VERTICAL_GAP,
 };
 pub(crate) use self::completion_tab::open_route_menu;
 pub(crate) use self::toolbar::paint_program_mark;
@@ -129,7 +130,7 @@ impl ManagerWindow
         {
             self.tab = UiTab::Game;
         }
-        // Content, Library, Import and the save views manage their own scrolling; wrap the rest so they
+        // Content, Library, Import, the loader's page and the save views manage their own scrolling; wrap the rest so they
         // never overflow the pane.
         match self.tab
         {
@@ -138,6 +139,7 @@ impl ManagerWindow
             UiTab::Content => self.content_panel(ui),
             UiTab::Mods => self.mods_panel(ui),
             UiTab::Import => self.import_panel(ui),
+            UiTab::Loader => self.folder_loader_panel(ui),
             other => {
                 let area = egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]);
                 self::scroll_fade::show_faded(ui, area, |ui| {
@@ -146,7 +148,6 @@ impl ManagerWindow
                     let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
                     ui.set_max_width(ui.available_width().min(widest));
                     match other {
-                    UiTab::Loader => self.folder_loader_panel(ui),
                     UiTab::Run => self.run_panel(ui),
                     UiTab::Telemetry => self.telemetry_panel(ui),
                     UiTab::Health => self.health_panel(ui),
