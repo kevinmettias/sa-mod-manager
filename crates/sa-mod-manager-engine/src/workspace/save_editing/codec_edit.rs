@@ -6,7 +6,7 @@
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::capabilities::save_layout::encode_field_value;
 use crate::prelude::{AppError, BTreeMap};
-use super::edit::LayoutEditChange;
+use super::edit::{LayoutEditChange, closed_field};
 use super::route::SaveRoute;
 use super::settling::{TakenAlong, take_along};
 
@@ -43,6 +43,10 @@ pub(crate) fn settle_codec_edit(route: &SaveRoute, original: &[u8], edited: Vec<
     };
     for field in after.fields.iter().filter(|field| return is_changed(field))
     {
+        if let Some(by) = &field.closed_by
+        {
+            return Err(closed_field(&field.path, by));
+        }
         if let Some(limits) = &field.edit
         {
             encode_field_value(field, limits, after.endian, &field.shown(), &field.raw_bytes)?;

@@ -166,6 +166,10 @@ pub struct AnnotatedField
     pub source: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edit: Option<EditBounds>,
+    /// The field whose value keeps this one from being edited in this save,
+    /// though the package opens it for edits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_by: Option<String>,
     pub in_file_name: bool,
     /// Which bits of its bytes a `bits` field is.
     #[serde(skip_serializing_if = "Option::is_none")]

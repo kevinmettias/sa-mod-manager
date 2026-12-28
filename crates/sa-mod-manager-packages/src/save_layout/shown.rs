@@ -118,6 +118,7 @@ mod tests
             confidence: Confidence::Verified,
             source: String::new(),
             edit: Some(EditBounds { min: Some(0.into()), max: Some(250_050.into()) }),
+            closed_by: None,
             in_file_name: false,
             bits: None,
         };

@@ -384,6 +384,42 @@ fn an_item_the_save_cannot_take_is_refused_with_the_reason()
     assert!(written(&kept).is_ok(), "nothing was done before, so nothing is taken back");
 }
 
+const FRIEND_SAVE: &str = r#"
+[[format]]
+id = "demo"
+match = { size = 2 }
+endian = "little"
+field = [
+  { path = "met", at = 0, type = "u8" },
+  { path = "liking", at = 1, type = "u8", confidence = "verified", edit = { max = 100, when = { field = "met", equals = 1 } } },
+]
+"#;
+
+/// The friendship with somebody the player has yet to meet is not done, and no mark
+/// makes it so, whether the mark says what it writes or the state does.
+#[test]
+fn an_item_whose_field_is_closed_in_this_save_is_missing_and_takes_no_mark()
+{
+    let layout = parse_save_layout(FRIEND_SAVE).expect("save layout parses");
+    let format = layout.match_file("save.demo", 2).expect("format matches");
+    let save = |met: u8| return format.interpret(&[met, 50]).expect("interpret save");
+    for marking in ["", "mark = { done = 75, undone = 74 }"]
+    {
+        let text = format!(
+            "[[category]]\nid = \"friends\"\nname = \"Friends\"\n{marking}\nitem = [{{ id = \"ann\", name = \"Ann\", state = {{ field = \"liking\", at_least = 75 }} }}]\n"
+        );
+        let progress = parse_progress(&text).expect("checklist parses");
+        let marks = [mark("friends:ann", true)];
+
+        let report = evaluate_progress(&progress, &save(0), &ManualMarks::default());
+        let left: Vec<(usize, usize)> = report.categories.iter().map(|category| return (category.missing, category.unknown)).collect();
+        assert_eq!(left, [(1, 0)]);
+        let refused = plan_marks(&progress, &save(0), &marks).expect_err("they have not met");
+        assert!(refused.to_string().contains("does not take it yet"), "{refused}");
+        assert_eq!(plan_marks(&progress, &save(1), &marks).expect("they have met").len(), 1);
+    }
+}
+
 #[test]
 fn the_items_that_cannot_be_marked_are_known_beforehand()
 {

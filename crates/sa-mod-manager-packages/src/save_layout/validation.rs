@@ -173,6 +173,8 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
         };
         validate_location_add(format, &field.at, &scope, &context)?;
         validate_when(format, field.when.as_ref(), &scope, &context)?;
+        let edit_when = field.edit.as_ref().and_then(|edit| return edit.when.as_ref());
+        validate_when(format, edit_when, &scope, &format!("{context}: `edit`"))?;
     }
     for array in &format.array
     {
@@ -504,6 +506,16 @@ fn validate_element(
     return Ok(width.0);
 }
 
+/// The elements of an array are edited in every save that has the array.
+fn refuse_edit_when(format: &FormatSchema, edit: Option<&EditSchema>, context: &str) -> Result<(), AppError>
+{
+    if edit.is_some_and(|edit| return edit.when.is_some())
+    {
+        return Err(format_error(format, &format!("{context}: `edit` takes `when` only outside of an array")));
+    }
+    return Ok(());
+}
+
 fn validate_struct_element_flags(
     format: &FormatSchema,
     array: &ArraySchema,
@@ -562,6 +574,7 @@ fn validate_struct_element_fields(
                 &format!("{context}: `when` belongs to the whole array"),
             ));
         }
+        refuse_edit_when(format, field.edit.as_ref(), &context)?;
         let LocationSchema::Absolute(offset) = field.at else
         {
             return Err(format_error(
@@ -658,6 +671,7 @@ fn validate_array(
     };
     validate_location_add(format, &array.at, &scope, &context)?;
     validate_when(format, array.when.as_ref(), &scope, &context)?;
+    refuse_edit_when(format, array.element.edit.as_ref(), &context)?;
     let element_width = validate_element(format, array)?;
     if let Some(stride) = array.stride
     {

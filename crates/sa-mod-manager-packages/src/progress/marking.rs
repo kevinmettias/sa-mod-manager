@@ -602,7 +602,7 @@ impl<'a> MarkPlanner<'a>
         let field = self.by_path.get(path).ok_or_else(|| return missing(path))?;
         let Some(edit) = field.edit.as_ref().filter(|_| return field.confidence != Confidence::Inferred) else
         {
-            return Err("the place where the save keeps it is not edited".to_string());
+            return Err(if field.closed_by.is_some() { not_yet() } else { "the place where the save keeps it is not edited".to_string() });
         };
         let raw = value.as_f64().map(|value| return value / field.scale.unwrap_or(1.0));
         if raw.is_some_and(|raw| return !edit.allows(raw))
@@ -614,9 +614,10 @@ impl<'a> MarkPlanner<'a>
 
     fn write(&mut self, path: &str, value: serde_json::Value, is_declared: bool) -> Result<(), Refusal>
     {
-        if !self.by_path.contains_key(path)
+        let field = self.by_path.get(path).ok_or_else(|| return missing(path))?;
+        if field.closed_by.is_some()
         {
-            return Err(missing(path));
+            return Err(not_yet());
         }
         if self.typed.contains(path)
         {
@@ -632,6 +633,12 @@ impl<'a> MarkPlanner<'a>
     {
         return self.fields.value(path).and_then(serde_json::Value::as_i64).ok_or_else(|| return missing(path));
     }
+}
+
+/// For a field that the package opens for edits, but not in a save like this one.
+fn not_yet() -> Refusal
+{
+    return "this save does not take it yet".to_string();
 }
 
 fn missing(path: &str) -> Refusal

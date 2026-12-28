@@ -336,6 +336,7 @@ mod tests
             confidence: Confidence::Verified,
             source: String::new(),
             edit: None,
+            closed_by: None,
             in_file_name: false,
             bits: Some(BitRange { from, count }),
         };

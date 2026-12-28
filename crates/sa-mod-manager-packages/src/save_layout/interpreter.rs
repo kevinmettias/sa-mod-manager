@@ -47,7 +47,12 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         }
         let context = format!("field `{}`", field.path);
         let offset = layout.resolve(&field.at, &context, Some(&output.integers))?;
-        let attributes = attributes_from_field(field);
+        let mut attributes = attributes_from_field(field);
+        let asks_for = field.edit.as_ref().and_then(|edit| return edit.when.as_ref());
+        if let Some(when) = asks_for.filter(|when| return !when.holds(&output.integers))
+        {
+            attributes.close_edit(&when.field);
+        }
         let decoded = decode_scalar(&layout, &field.path, offset, &attributes)?;
         if let Some(integer) = decoded.integer
         {

@@ -254,6 +254,8 @@ pub(crate) struct SaveEditorRow
     /// The save holds a number that no edit may write: it stands for something
     /// else, such as "not recorded".
     pub(crate) is_out_of_bounds: bool,
+    /// The package opens the field for edits, but not in a save like this one.
+    pub(crate) is_closed: bool,
     /// What the package's layout says of a field that a built-in reader lists,
     /// where it limits the value: the reader itself knows only the type.
     pub(crate) limited: Option<Box<AnnotatedField>>,
@@ -285,6 +287,7 @@ impl SaveEditorRow
             is_added: false,
             transfer: Transfer::Free,
             is_out_of_bounds: false,
+            is_closed: false,
             limited: None,
         };
     }

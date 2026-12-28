@@ -203,7 +203,7 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<Outcome, AppError>
                 names => edits_of_presets(&route, &route.interpret(&bytes)?, names)?,
             };
             let annotated = route.interpret(&bytes)?;
-            let has_field = |address: &str| return annotated.fields.iter().any(|field| return field.path == address);
+            let has_field = |address: &str| return annotated.fields.iter().any(|field| return field.path == address && field.closed_by.is_none());
             let sheet = sheet_of_package(&route.package.id)?.unwrap_or_default().of_save(has_field);
             let edits = last_of_each(&sheet, str::to_string, of_presets, edits)?;
             return change_save(&ChangeRequest { opened, route: Some(&route), codec: None, edits: &edits, marks: &[] }, &checks, to);

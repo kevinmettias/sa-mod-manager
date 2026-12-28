@@ -18,6 +18,7 @@ pub(super) struct ValueAttributes
     confidence: Confidence,
     source: String,
     edit: Option<EditBounds>,
+    closed_by: Option<String>,
     in_file_name: bool,
     length: Option<usize>,
     bit_offset: u8,
@@ -44,6 +45,7 @@ pub(super) fn attributes_from_field(field: &FieldSchema) -> ValueAttributes
         confidence: field.confidence.unwrap_or_default(),
         source: field.source.clone().unwrap_or_default(),
         edit: convert_edit(field.edit.as_ref()),
+        closed_by: None,
         in_file_name: field.in_file_name,
         length: field.length,
         bit_offset: field.bit_offset.unwrap_or(0),
@@ -62,11 +64,22 @@ pub(super) fn attributes_from_element(element: &ElementSchema, kind: FieldType) 
         confidence: element.confidence.unwrap_or_default(),
         source: element.source.clone().unwrap_or_default(),
         edit: convert_edit(element.edit.as_ref()),
+        closed_by: None,
         in_file_name: element.in_file_name,
         length: element.length,
         bit_offset: element.bit_offset.unwrap_or(0),
         bit_count: element.bit_count,
     };
+}
+
+impl ValueAttributes
+{
+    /// Take the edit away in a save where `field` does not hold what it asks for.
+    pub(super) fn close_edit(&mut self, field: &str)
+    {
+        self.edit = None;
+        self.closed_by = Some(field.to_string());
+    }
 }
 
 pub(super) struct DecodedScalar
@@ -214,6 +227,7 @@ pub(super) fn decode_scalar(
         confidence: attributes.confidence,
         source: attributes.source.clone(),
         edit: attributes.edit.clone(),
+        closed_by: attributes.closed_by.clone(),
         in_file_name: attributes.in_file_name,
         bits: bit_range(attributes, length),
     };
@@ -334,6 +348,7 @@ pub(super) fn blank_field(path: &str, attributes: &ValueAttributes) -> Annotated
         confidence: attributes.confidence,
         source: attributes.source.clone(),
         edit: attributes.edit.clone(),
+        closed_by: attributes.closed_by.clone(),
         in_file_name: attributes.in_file_name,
         bits: bit_range(attributes, length),
     };

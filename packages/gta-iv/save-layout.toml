@@ -1510,23 +1510,23 @@ source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.roman.respect"
-when = { field = "friends.roman.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 64048 }
 type = "i32"
 category = "friends"
 description = "How much Roman respects the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.roman.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.roman.liking"
-when = { field = "friends.roman.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 64052 }
 type = "i32"
 category = "friends"
 description = "How much Roman likes the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.roman.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
@@ -1542,23 +1542,23 @@ source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.jacob.respect"
-when = { field = "friends.jacob.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 65056 }
 type = "i32"
 category = "friends"
 description = "How much Little Jacob respects the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.jacob.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.jacob.liking"
-when = { field = "friends.jacob.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 65060 }
 type = "i32"
 category = "friends"
 description = "How much Little Jacob likes the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.jacob.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
@@ -1574,23 +1574,23 @@ source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.dwayne.respect"
-when = { field = "friends.dwayne.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 66400 }
 type = "i32"
 category = "friends"
 description = "How much Dwayne respects the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.dwayne.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.dwayne.liking"
-when = { field = "friends.dwayne.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 66404 }
 type = "i32"
 category = "friends"
 description = "How much Dwayne likes the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.dwayne.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
@@ -1606,23 +1606,23 @@ source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.brucie.respect"
-when = { field = "friends.brucie.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 66736 }
 type = "i32"
 category = "friends"
 description = "How much Brucie respects the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.brucie.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.brucie.liking"
-when = { field = "friends.brucie.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 66740 }
 type = "i32"
 category = "friends"
 description = "How much Brucie likes the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.brucie.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
@@ -1638,23 +1638,23 @@ source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.packie.respect"
-when = { field = "friends.packie.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 68416 }
 type = "i32"
 category = "friends"
 description = "How much Packie respects the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.packie.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.packie.liking"
-when = { field = "friends.packie.active", equals = 1 }
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 68420 }
 type = "i32"
 category = "friends"
 description = "How much Packie likes the player, 0 to 100. Base game only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.packie.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
 
@@ -1670,23 +1670,23 @@ source = "main.sco; SGTA401 save 2026-12-26"
 
 [[format.field]]
 path = "friends.jim.respect"
-when = { field = "friends.jim.active", equals = 1 }
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 3, plus = 70260 }
 type = "i32"
 category = "friends"
 description = "How much Jim respects the player, 0 to 100. The Lost and Damned only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.jim.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA401 save 2026-12-26"
 
 [[format.field]]
 path = "friends.jim.liking"
-when = { field = "friends.jim.active", equals = 1 }
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 3, plus = 70264 }
 type = "i32"
 category = "friends"
 description = "How much Jim likes the player, 0 to 100. The Lost and Damned only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.jim.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA401 save 2026-12-26"
 
@@ -1702,23 +1702,23 @@ source = "main.sco; SGTA401 save 2026-12-26"
 
 [[format.field]]
 path = "friends.terry.respect"
-when = { field = "friends.terry.active", equals = 1 }
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 3, plus = 74820 }
 type = "i32"
 category = "friends"
 description = "How much Terry respects the player, 0 to 100. The Lost and Damned only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.terry.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA401 save 2026-12-26"
 
 [[format.field]]
 path = "friends.terry.liking"
-when = { field = "friends.terry.active", equals = 1 }
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 3, plus = 74824 }
 type = "i32"
 category = "friends"
 description = "How much Terry likes the player, 0 to 100. The Lost and Damned only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.terry.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA401 save 2026-12-26"
 
@@ -1734,23 +1734,23 @@ source = "main.sco; SGTA401 save 2026-12-26"
 
 [[format.field]]
 path = "friends.clay.respect"
-when = { field = "friends.clay.active", equals = 1 }
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 3, plus = 75732 }
 type = "i32"
 category = "friends"
 description = "How much Clay respects the player, 0 to 100. The Lost and Damned only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.clay.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA401 save 2026-12-26"
 
 [[format.field]]
 path = "friends.clay.liking"
-when = { field = "friends.clay.active", equals = 1 }
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 3, plus = 75736 }
 type = "i32"
 category = "friends"
 description = "How much Clay likes the player, 0 to 100. The Lost and Damned only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.clay.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA401 save 2026-12-26"
 
@@ -1766,23 +1766,23 @@ source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.armando.respect"
-when = { field = "friends.armando.active", equals = 1 }
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 3, plus = 72404 }
 type = "i32"
 category = "friends"
 description = "How much Armando respects the player, 0 to 100. The Ballad of Gay Tony only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.armando.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.armando.liking"
-when = { field = "friends.armando.active", equals = 1 }
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 3, plus = 72408 }
 type = "i32"
 category = "friends"
 description = "How much Armando likes the player, 0 to 100. The Ballad of Gay Tony only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.armando.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
@@ -1798,23 +1798,23 @@ source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.henrique.respect"
-when = { field = "friends.henrique.active", equals = 1 }
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 3, plus = 76068 }
 type = "i32"
 category = "friends"
 description = "How much Henrique respects the player, 0 to 100. The Ballad of Gay Tony only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.henrique.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 
 [[format.field]]
 path = "friends.henrique.liking"
-when = { field = "friends.henrique.active", equals = 1 }
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 3, plus = 76072 }
 type = "i32"
 category = "friends"
 description = "How much Henrique likes the player, 0 to 100. The Ballad of Gay Tony only."
-edit = { min = 0, max = 100 }
+edit = { min = 0, max = 100, when = { field = "friends.henrique.active", equals = 1 } }
 confidence = "verified"
 source = "main.sco; SGTA403 and SGTA414 saves 2026-12-26"
 

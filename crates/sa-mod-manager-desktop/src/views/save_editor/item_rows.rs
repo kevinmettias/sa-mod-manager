@@ -62,13 +62,16 @@ pub(super) fn describe_rows(loaded: &mut SaveEditorLoaded, route: &SaveRoute, by
                 items.push(item.clone());
             }
         }
-        let is_that_value = |field: &AnnotatedField| return field.edit.is_some() && field.bits.is_none() && Some(field.raw_bytes.len()) == row.kind.size();
-        let limited = fields.into_iter().flatten().find(|(field, _)| return is_that_value(field));
+        let is_that_value = |field: &AnnotatedField| return field.bits.is_none() && Some(field.raw_bytes.len()) == row.kind.size();
+        let limited = fields.into_iter().flatten().find(|(field, _)| return field.edit.is_some() && is_that_value(field));
+        let is_closed = fields.into_iter().flatten().any(|(field, _)| return field.closed_by.is_some() && is_that_value(field));
         let described = SaveEditorRow {
             limited: limited.map(|(field, _)| return Box::new((*field).clone())),
             note: first.description.trim().to_string(),
             details: package_details(first),
             transfer: transfer.clone(),
+            editable: row.editable && !is_closed,
+            is_closed,
             ..row.clone()
         };
         *row = described.holding(&items);
@@ -82,7 +85,7 @@ pub(super) fn name_fields(loaded: &mut SaveEditorLoaded)
 {
     let sheet = match sheet_of_package(&loaded.package_id)
     {
-        Ok(sheet) => sheet.unwrap_or_default().of_save(|address| return loaded.row(address).is_some()),
+        Ok(sheet) => sheet.unwrap_or_default().of_save(|address| return loaded.row(address).is_some_and(|row| return !row.is_closed)),
         Err(error) =>
         {
             loaded.notes.push(format!("the values have no names: {error}"));

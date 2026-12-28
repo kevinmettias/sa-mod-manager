@@ -351,8 +351,9 @@ fn package_details(field: &AnnotatedField) -> String
             (None, None) => String::new(),
         };
     });
+    let closed = field.closed_by.as_ref().map_or_else(String::new, |by| return format!("\nnot to be changed in this save, because of {by}"));
     return format!(
-        "{}\n{}\ntype {} at {:#x} to {:#x}\nmeaning {confidence}{bounds}\nsource: {}",
+        "{}\n{}\ntype {} at {:#x} to {:#x}\nmeaning {confidence}{bounds}{closed}\nsource: {}",
         field.path,
         package_note(field),
         field.kind.name(),
@@ -386,6 +387,7 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
         is_added: false,
         transfer: Transfer::Free,
         is_out_of_bounds: !field.is_within_bounds(),
+        is_closed: field.closed_by.is_some(),
         limited: None,
     };
 }
@@ -690,6 +692,7 @@ mod tests
                 min: None,
                 max: None,
             }),
+            closed_by: None,
             in_file_name: false,
             bits: None,
         };

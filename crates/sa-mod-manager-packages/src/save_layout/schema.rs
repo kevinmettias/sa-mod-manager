@@ -230,6 +230,8 @@ pub(super) struct EditSchema
 {
     pub(super) min: Option<Number>,
     pub(super) max: Option<Number>,
+    /// Only such a save takes the edit; every save can be read.
+    pub(super) when: Option<WhenSchema>,
 }
 
 /// `when = { field = "<path>", equals = <integer> }`: only a save whose earlier

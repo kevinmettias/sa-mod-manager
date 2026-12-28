@@ -142,6 +142,12 @@ pub(super) fn renamed_destination(destination: &Path, renames: &[FieldRename]) -
     return Ok(destination.with_file_name(updated_name));
 }
 
+/// The package opens the field for edits, but not in a save like this one.
+pub(super) fn closed_field(path: &str, by: &str) -> AppError
+{
+    return AppError::Usage(format!("field `{path}` cannot be changed in this save, because of what `{by}` holds"));
+}
+
 fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
 {
     if matches!(field.confidence, Confidence::Inferred | Confidence::Unknown) && field.edit.is_some()
@@ -153,10 +159,11 @@ fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
     }
     let Some(edit) = field.edit.clone() else
     {
-        return Err(AppError::Usage(format!(
-            "field `{}` is read-only",
-            field.path
-        )));
+        return Err(match &field.closed_by
+        {
+            Some(by) => closed_field(&field.path, by),
+            None => AppError::Usage(format!("field `{}` is read-only", field.path)),
+        });
     };
     return Ok(edit);
 }

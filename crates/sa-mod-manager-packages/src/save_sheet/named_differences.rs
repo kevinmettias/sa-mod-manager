@@ -81,7 +81,8 @@ impl SaveSheet
     #[must_use]
     pub fn told_in(&self, save: &AnnotatedLayout) -> Vec<ToldValue>
     {
-        let held: BTreeMap<&str, String> = save.fields.iter().map(|field| return (field.path.as_str(), field.shown())).collect();
+        let open = save.fields.iter().filter(|field| return field.closed_by.is_none());
+        let held: BTreeMap<&str, String> = open.map(|field| return (field.path.as_str(), field.shown())).collect();
         let unread = (!save.lists_every_field).then_some("");
         let mut told = self.told(|address| return held.get(address).map(String::as_str).or(unread));
         for value in told.iter_mut().filter(|value| return value.value.is_empty())

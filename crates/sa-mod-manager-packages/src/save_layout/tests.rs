@@ -739,6 +739,39 @@ fn save_layout_reads_only_the_parts_the_saves_own_game_has()
     assert_eq!(paths(&[2, 7]), ["game", "second.score"]);
 }
 
+/// A friend whose liking is always there, and may be changed once `met` is 1.
+const FRIEND_FORMAT: &str = "[[format]]\nid = \"friend\"\nmatch = { size = 2 }\nendian = \"little\"\n\n[[format.field]]\npath = \"met\"\nat = 0\ntype = \"u8\"\n\n[[format.field]]\npath = \"liking\"\nat = 1\ntype = \"u8\"\nconfidence = \"verified\"\nedit = { max = 100, when = { field = \"met\", equals = 1 } }\n";
+
+#[test]
+fn a_field_is_read_in_a_save_that_does_not_take_an_edit_of_it()
+{
+    let layout = parse_layout(FRIEND_FORMAT);
+    let format = layout.match_file("save", 2).expect("format matches");
+    let liking = |met: u8| {
+        let annotated = format.interpret(&[met, 50]).expect("the save reads");
+        let field = annotated.fields.into_iter().find(|field| return field.path == "liking").expect("it is always there");
+        return (field.shown(), field.is_editable(), field.closed_by);
+    };
+
+    assert_eq!(liking(1), ("50".to_string(), true, None));
+    assert_eq!(liking(0), ("50".to_string(), false, Some("met".to_string())));
+}
+
+#[test]
+fn an_edit_may_only_wait_for_a_field_that_stands_before_it()
+{
+    let unknown = FRIEND_FORMAT.replace("field = \"met\"", "field = \"gone\"");
+    assert!(parse_error_message(&unknown).contains("unknown field `gone`"));
+
+    let itself = FRIEND_FORMAT.replace("field = \"met\"", "field = \"liking\"");
+    assert!(parse_error_message(&itself).contains("not resolved before"));
+
+    let in_array = format!(
+        "{FRIEND_FORMAT}\n[[format.array]]\npath = \"all\"\nat = 0\ncount = 2\nstride = 1\nelement = {{ type = \"u8\", confidence = \"verified\", edit = {{ max = 9, when = {{ field = \"met\", equals = 1 }} }} }}\n"
+    );
+    assert!(parse_error_message(&in_array).contains("only outside of an array"));
+}
+
 #[test]
 fn save_layout_refuses_a_condition_on_a_field_it_cannot_know_yet()
 {

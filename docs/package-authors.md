@@ -1557,7 +1557,7 @@ it, as it does any unknown field, and then reads no save of the package at all.
 | `scale` | number | – | The value shown is the stored one times this. Numbers only. |
 | `unit`, `category`, `description`, `source` | string | – | Shown to the user. `source` says how you know. |
 | `confidence` | `verified`, `documented`, `inferred`, `unknown` | `unknown` | How sure you are. |
-| `edit` | `{ min = …, max = … }` | – | Lets the user change it, between these limits for the **stored** number, before `scale`. At least one of the two. |
+| `edit` | `{ min = …, max = … }` | – | Lets the user change it, between these limits for the **stored** number, before `scale`. At least one of the two. With `when = { field = "…", equals = 1 }` in it as well, only such a save takes the edit, and every save is still read: the liking of a friend whom the player has yet to meet. `when` stands outside of arrays only. |
 | `in_file_name` | true/false | false | The value is repeated in the file's name, which is changed along with it. |
 | `when` | `{ field = "…", equals = 3 }` | – | The field exists only in such saves. |
 

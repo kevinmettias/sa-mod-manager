@@ -86,7 +86,8 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
 fn held_by_layout(route: &SaveRoute, bytes: &[u8]) -> Result<BTreeMap<String, String>, AppError>
 {
     let fields = route.interpret(bytes)?.fields;
-    return Ok(fields.iter().map(|field| return (field.path.clone(), display_field(field))).collect());
+    let open = fields.iter().filter(|field| return field.closed_by.is_none());
+    return Ok(open.map(|field| return (field.path.clone(), display_field(field))).collect());
 }
 
 fn print_values(sheet: &SaveSheet, held: &BTreeMap<String, String>)
