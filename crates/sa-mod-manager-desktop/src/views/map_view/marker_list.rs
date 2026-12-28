@@ -1,6 +1,6 @@
 //! The markers beside the map, as a list: clicking one goes to it.
 
-use eframe::egui::{self, CornerRadius, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::{shortened_line, shortened_small, whole_words};
@@ -70,7 +70,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             let is_faded = panel.pins.hiding(marker).is_some();
             // The order is read off the distances, so they are shown with it.
             let distance = if panel.nearest_first { way_to(map, marker) } else { None };
-            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, distance: distance.as_deref() });
+            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, end: distance.as_deref().map(|words| return (words, colors(ui).muted)) });
             if row.hovered()
             {
                 pointed = Some(MarkerKey::of(marker));
@@ -115,13 +115,14 @@ pub(super) struct RowLook<'a>
     pub(super) is_selected: bool,
     /// The user hid it, and it is still there.
     pub(super) is_faded: bool,
-    /// How far away it is, in words, where the list is about that.
-    pub(super) distance: Option<&'a str>,
+    /// What the list is about, in few words at the end of the row: how far away it is, or
+    /// how much more of it there is.
+    pub(super) end: Option<(&'a str, Color32)>,
 }
 
 pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook<'_>) -> egui::Response
 {
-    let RowLook { is_selected, is_faded, distance } = look;
+    let RowLook { is_selected, is_faded, end } = look;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
@@ -142,11 +143,11 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
 
     let left = row.left() + TEXT_COLUMN;
     let mut right = row.right() - 10.0;
-    if let Some(distance) = distance
+    if let Some((words, ink)) = end
     {
-        let figure = ui.painter().layout_no_wrap(distance.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), colors.muted);
+        let figure = ui.painter().layout_no_wrap(words.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
         right -= figure.size().x;
-        ui.painter().galley(pos2(right, row.center().y - figure.size().y / 2.0), figure, colors.muted);
+        ui.painter().galley(pos2(right, row.center().y - figure.size().y / 2.0), figure, ink);
         right -= 10.0;
     }
     let color = marker.standing.as_ref().and_then(|standing| return availability_color(&standing.availability));

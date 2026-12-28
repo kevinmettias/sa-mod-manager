@@ -40,7 +40,7 @@ impl MovedItem
     #[must_use]
     pub fn in_words(&self) -> String
     {
-        return format!("{} → {}", self.now.figure(self.was), self.now.figure(self.now.done));
+        return self.now.in_words_from(self.was);
     }
 
     #[must_use]
@@ -138,26 +138,43 @@ pub fn moved_items(then: Evaluated<'_>, now: Evaluated<'_>) -> Vec<MovedItem>
         .filter(|item| return !item.was_done && !item.is_done)
         .filter_map(|both| {
             let (category, item) = (both.category, both.item);
-            let key = item_key(&category.id, &item.id);
-            let steps = now.report.steps.get(&key)?;
-            let standing = now.report.story.as_ref().and_then(|story| return story.of(&category.id, &item.id));
-            if steps.next.is_none() && standing.is_some_and(|standing| return standing.availability.is_shut())
-            {
-                return None;
-            }
-            let was = then.report.steps.get(&key).map_or(0, |steps| return steps.done);
-            return (was != steps.done).then(|| {
-                return MovedItem {
-                    category_id: category.id.clone(),
-                    category: category.name.clone(),
-                    id: item.id.clone(),
-                    name: item.name.clone(),
-                    was,
-                    now: steps.clone(),
-                };
+            let (was, steps) = now.report.moved_since(then.report, &category.id, &item.id)?;
+            return Some(MovedItem {
+                category_id: category.id.clone(),
+                category: category.name.clone(),
+                id: item.id.clone(),
+                name: item.name.clone(),
+                was,
+                now: steps.clone(),
             });
         })
         .collect();
+}
+
+impl ProgressReport
+{
+    /// How much of an item the save of `then` had, and how far it is in this one. Nothing
+    /// when that is the same, or when the item has not opened yet.
+    #[must_use]
+    pub fn moved_since(&self, then: &Self, category: &str, item: &str) -> Option<(usize, &ItemSteps)>
+    {
+        let key = item_key(category, item);
+        let steps = self.steps.get(&key)?;
+        let standing = self.story.as_ref().and_then(|story| return story.of(category, item));
+        if steps.next.is_none() && standing.is_some_and(|standing| return standing.availability.is_shut())
+        {
+            return None;
+        }
+        let was = then.steps.get(&key).map_or(0, |steps| return steps.done);
+        return (was != steps.done).then_some((was, steps));
+    }
+
+    /// How far an item is that is done in steps, or counts up to an amount.
+    #[must_use]
+    pub fn steps_of(&self, category: &str, item: &str) -> Option<&ItemSteps>
+    {
+        return self.steps.get(&item_key(category, item));
+    }
 }
 
 /// How many items may be open again in a later save of the same playthrough,

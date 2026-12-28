@@ -1,15 +1,17 @@
 //! The places where a newer save did something, over all other marks: a green
-//! tick where something was done, a ring round what opened. They are there
-//! whatever the filters hide, until the card about them is closed.
+//! tick where something was done, a ring round what opened, and one that is filled
+//! as far as it is round what is further along. They are there whatever the filters
+//! hide, until the card about them is closed.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
+use crate::capabilities::progress::ItemSteps;
 use std::collections::BTreeMap;
 use super::mark_motion::beat;
 use super::markers::{draw_count, look_of_marker};
-use super::super::icons::Icon;
+use super::super::icons::{Icon, arc};
 use super::super::state_marks::Standing;
 use super::super::super::theme::colors;
-use super::super::super::window::{MapPanelState, ShownMap};
+use super::super::super::window::{MapPanelState, News, ShownMap};
 
 /// The least and the largest radius of a tick.
 const SMALLEST: f32 = 7.5;
@@ -18,14 +20,28 @@ const LARGEST: f32 = 12.0;
 /// How far a beat goes out.
 const WAVE: f32 = 30.0;
 
+/// The width of the ring round what is left to do, and its middle from the edge of the mark.
+const RING: f32 = 3.0;
+const RING_OUT: f32 = 4.5;
+
 /// What changed at one place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct ChangedPlace
 {
     /// How many were done there.
     done: usize,
-    /// The first marker that opened there.
-    opened: Option<usize>,
+    /// The first marker there that is further along or opened, with how much of its ring
+    /// is filled.
+    left: Option<(usize, f32)>,
+}
+
+/// Those in sight, with their points on the canvas.
+pub(super) struct ChangedPlaces
+{
+    radius: f32,
+    points: Vec<(Pos2, ChangedPlace)>,
+    /// What changed anywhere, which starts the beat when it is another.
+    news: Vec<(usize, Option<usize>)>,
 }
 
 /// Every place where something changed, with its point on the picture. What the
@@ -44,36 +60,57 @@ fn changed_places(panel: &MapPanelState, map: &ShownMap) -> Vec<(Pos2, ChangedPl
         {
             continue;
         }
-        let (_, place) = places.entry(world.map(f64::to_bits)).or_insert((at, ChangedPlace { done: 0, opened: None }));
-        if change.is_done
+        let (_, place) = places.entry(world.map(f64::to_bits)).or_insert((at, ChangedPlace { done: 0, left: None }));
+        match change.news
         {
-            place.done = place.done.saturating_add(1);
-        }
-        else
-        {
-            place.opened = place.opened.or(Some(change.marker));
+            News::Done => place.done = place.done.saturating_add(1),
+            News::Further { .. } =>
+            {
+                let steps = map.model.progress.steps_of(&marker.category, &marker.item_id);
+                place.left = place.left.or_else(|| return Some((change.marker, steps.map_or(0.0, ItemSteps::share))));
+            }
+            News::Opened => place.left = place.left.or(Some((change.marker, 1.0))),
         }
     }
     return places.into_values().collect();
 }
 
-pub(super) fn draw_changed_places(ui: &egui::Ui, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, (placed, radius): (Rect, f32))
+impl ChangedPlaces
 {
-    let places = changed_places(panel, map);
-    if places.is_empty()
+    /// `radius` is that of the markers.
+    pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &ShownMap, placed: Rect, radius: f32) -> Self
     {
-        return;
+        let places = changed_places(panel, map);
+        let news = places.iter().map(|(_, place)| return (place.done, place.left.map(|(marker, _)| return marker))).collect();
+        let in_sight = canvas.expand(WAVE);
+        let points = places.into_iter().map(|(at, place)| return (placed.lerp_inside(at.to_vec2()), place));
+        let mut points: Vec<(Pos2, ChangedPlace)> = points.filter(|(point, _)| return in_sight.contains(*point)).collect();
+        // What was done lies above what is left.
+        points.sort_by_key(|(_, place)| return place.done > 0);
+        return Self { radius: radius.clamp(SMALLEST, LARGEST), points, news };
     }
-    let [green, blue] = [colors(ui).done, colors(ui).accent];
-    let radius = radius.clamp(SMALLEST, LARGEST);
-    let what: Vec<(usize, Option<usize>)> = places.iter().map(|(_, place)| return (place.done, place.opened)).collect();
-    let part = beat(painter.ctx(), egui::Id::new("map_changes_beat"), what);
-    let in_sight = painter.clip_rect().expand(WAVE);
-    let points = places.into_iter().map(|(at, place)| return (placed.lerp_inside(at.to_vec2()), place));
-    let mut points: Vec<(Pos2, ChangedPlace)> = points.filter(|(point, _)| return in_sight.contains(*point)).collect();
-    // What was done lies above what opened.
-    points.sort_by_key(|(_, place)| return place.done > 0);
-    for (point, place) in &points
+
+    /// The room their marks take, where no name should stand.
+    pub(super) fn covered(&self) -> impl Iterator<Item = Rect>
+    {
+        let side = 2.0 * (self.radius + RING_OUT + RING / 2.0);
+        return self.points.iter().map(move |(point, _)| return Rect::from_center_size(*point, egui::Vec2::splat(side)));
+    }
+
+    pub(super) fn draw(self, ui: &egui::Ui, painter: &egui::Painter, map: &ShownMap)
+    {
+        if self.news.is_empty()
+        {
+            return;
+        }
+        let part = beat(painter.ctx(), egui::Id::new("map_changes_beat"), self.news);
+        draw_marks(painter, map, &self.points, self.radius, part, [colors(ui).done, colors(ui).accent]);
+    }
+}
+
+fn draw_marks(painter: &egui::Painter, map: &ShownMap, points: &[(Pos2, ChangedPlace)], radius: f32, part: Option<f32>, [green, blue]: [Color32; 2])
+{
+    for (point, place) in points
     {
         let color = if place.done > 0 { green } else { blue };
         if let Some(part) = part
@@ -91,10 +128,18 @@ pub(super) fn draw_changed_places(ui: &egui::Ui, painter: &egui::Painter, panel:
                 draw_count(painter, egui::pos2(point.x + radius, point.y - radius), place.done);
             }
         }
-        else if let Some(marker) = place.opened.and_then(|index| return map.model.markers.get(index))
+        else if let Some((marker, share)) = place.left.and_then(|(index, share)| return Some((map.model.markers.get(index)?, share)))
         {
-            painter.circle_filled(*point, radius + 6.5, Color32::from_black_alpha(130));
-            painter.circle_stroke(*point, radius + 4.5, Stroke::new(3.0_f32, blue));
+            painter.circle_filled(*point, radius + RING_OUT + 2.0, Color32::from_black_alpha(if share < 1.0 { 200 } else { 130 }));
+            if share < 1.0
+            {
+                painter.circle_stroke(*point, radius + RING_OUT, Stroke::new(RING, blue.gamma_multiply(0.3)));
+                painter.add(egui::Shape::line(arc(*point, radius + RING_OUT, -0.25, share - 0.25), Stroke::new(RING, blue)));
+            }
+            else
+            {
+                painter.circle_stroke(*point, radius + RING_OUT, Stroke::new(RING, blue));
+            }
             look_of_marker(map, marker).paint_marker(painter, *point, radius, Standing::of(marker));
         }
     }
@@ -105,6 +150,7 @@ mod tests
 {
     use super::*;
     use super::super::super::super::window::{MapChanges, sample_map};
+    use crate::capabilities::progress::item_key;
     use crate::capabilities::world_map::MarkerState;
 
     #[test]
@@ -119,9 +165,21 @@ mod tests
         let mut panel = MapPanelState::default();
         panel.changes = Some(MapChanges::sample(&map, &[0, 1, 3]));
         let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
-        assert_eq!(places, [ChangedPlace { done: 2, opened: None }], "and one without a place is only in the list");
+        assert_eq!(places, [ChangedPlace { done: 2, left: None }], "and one without a place is only in the list");
         panel.select(map.model.markers.first().expect("the sample has markers"));
         let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
-        assert_eq!(places, [ChangedPlace { done: 1, opened: None }]);
+        assert_eq!(places, [ChangedPlace { done: 1, left: None }]);
+    }
+
+    #[test]
+    fn what_is_further_along_fills_its_ring_as_far()
+    {
+        let mut map = sample_map();
+        let steps = ItemSteps { called: "fares".to_string(), done: 11, count: 44, next: None };
+        map.model.progress.steps.insert(item_key("tags", "tag-2"), steps);
+        let mut panel = MapPanelState::default();
+        panel.changes = Some(MapChanges::sample_further(&map, (1, 3)));
+        let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
+        assert_eq!(places, [ChangedPlace { done: 0, left: Some((1, 0.25)) }]);
     }
 }

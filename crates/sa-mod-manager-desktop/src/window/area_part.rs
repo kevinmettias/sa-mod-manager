@@ -20,7 +20,7 @@ const NAME_STEPS: u8 = 12;
 
 impl AreaPart
 {
-    pub(super) fn new(corners: Vec<Pos2>) -> Option<Self>
+    pub(crate) fn new(corners: Vec<Pos2>) -> Option<Self>
     {
         let triangles = triangles_of(&corners);
         if triangles.is_empty()
@@ -42,7 +42,7 @@ impl AreaPart
         return self.triangles.iter().map(|triangle| return corners_of(&self.corners, triangle)).collect();
     }
 
-    pub(super) fn holds_place(&self, place: Pos2) -> bool
+    pub(crate) fn holds_place(&self, place: Pos2) -> bool
     {
         return self.bounds.contains(place) && self.triangles.iter().any(|triangle| return holds(corners_of(&self.corners, triangle), place));
     }

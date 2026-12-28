@@ -1,6 +1,6 @@
 //! What a newer save did, over the upper left corner of the map: each thing that
-//! was done and what opened with it. It stays until somebody closes it, for they
-//! were playing when it came.
+//! was done, what is further along, and what opened. It stays until somebody closes
+//! it, for they were playing when it came.
 
 use eframe::egui::{self, Rect, pos2, vec2};
 use super::MapAction;
@@ -13,7 +13,7 @@ use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::local_datetime;
 use super::super::scroll_fade::show_faded_in_card;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapChanges, MapPanelState, MarkerKey, ShownMap};
+use super::super::super::window::{MapChanges, MapPanelState, MarkerKey, News, ShownMap};
 
 const WIDTH: f32 = 300.0;
 
@@ -69,7 +69,7 @@ fn fits_beside_a_card(width: f32) -> bool
 /// was closed.
 fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
 {
-    let [done, opened] = [true, false].map(|is_done| return changes.count(is_done));
+    let counts = changes.counts();
     let mut is_closed = false;
     let gained = changes.percent.as_ref().filter(|(before, after)| return before != after);
     let gained = gained.map(|(before, after)| return format!("{before}% \u{2192} {after}%"));
@@ -77,7 +77,12 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.add_space(BADGE_COLUMN - SIGN_SIDE / 2.0);
-        let (sign, color) = if done > 0 { (Icon::Check, colors(ui).done) } else { (Icon::Flag, colors(ui).accent) };
+        let (sign, color) = match counts
+        {
+            [0, 0, _] => (Icon::Flag, colors(ui).accent),
+            [0, ..] => (Icon::Telemetry, colors(ui).accent),
+            _ => (Icon::Check, colors(ui).done),
+        };
         let (tile, _) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), egui::Sense::hover());
         ui.painter().circle_filled(tile.center(), SIGN_SIDE / 2.0, color.gamma_multiply(0.22));
         sign.paint(ui.painter(), tile.center(), SIGN_SIDE * 0.72, color);
@@ -85,7 +90,7 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.horizontal(|ui| {
-                ui.label(theme::strong(ui, title(done, opened), theme::SUBTITLE_SIZE));
+                ui.label(theme::strong(ui, title(counts), theme::SUBTITLE_SIZE));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     is_closed = icon_button(ui, Icon::Close, "Close").clicked();
                 });
@@ -97,9 +102,26 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
     return is_closed;
 }
 
-fn title(done: usize, opened: usize) -> String
+/// The most that can be said of it. The rows below say the rest.
+fn title(counts: [usize; 3]) -> String
 {
-    return if done > 0 { format!("{done} done") } else { format!("{opened} opened up") };
+    return match counts
+    {
+        [0, 0, opened] => format!("{opened} opened up"),
+        [0, further, _] => format!("{further} further along"),
+        [done, ..] => format!("{done} done"),
+    };
+}
+
+/// What stands above the rows of one kind.
+fn heading(news: News) -> &'static str
+{
+    return match news
+    {
+        News::Done => "Done",
+        News::Further { .. } => "Further along",
+        News::Opened => "Can be done now",
+    };
 }
 
 fn since(changes: &MapChanges) -> String
@@ -115,22 +137,29 @@ fn since(changes: &MapChanges) -> String
 fn rows(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, changes: &MapChanges) -> Option<MapAction>
 {
     let mut action = None;
-    let mut is_opened_named = changes.count(true) == 0;
+    // The title is about the first kind.
+    let mut above = changes.all().first().map(|change| return heading(change.news));
     for change in changes.all()
     {
         let Some(marker) = map.model.markers.get(change.marker) else
         {
             continue;
         };
-        if !change.is_done && !is_opened_named
+        let heading = heading(change.news);
+        if above.replace(heading) != Some(heading)
         {
-            is_opened_named = true;
             ui.add_space(8.0);
-            overline(ui, "Can be done now");
+            overline(ui, heading);
             ui.add_space(2.0);
         }
+        let steps = map.model.progress.steps_of(&marker.category, &marker.item_id);
+        let gained = match change.news
+        {
+            News::Further { was } => steps.map(|steps| return steps.in_words_from(was)),
+            News::Done | News::Opened => None,
+        };
         let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
-        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, distance: None });
+        let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded: false, end: gained.as_deref().map(|words| return (words, colors(ui).accent)) });
         if row.hovered() || row.has_focus()
         {
             panel.pointed = Some(MarkerKey::of(marker));
@@ -152,8 +181,9 @@ mod tests
     #[test]
     fn it_says_what_the_most_of_it_is()
     {
-        assert_eq!(title(4, 2), "4 done");
-        assert_eq!(title(0, 2), "2 opened up");
+        assert_eq!(title([4, 1, 2]), "4 done");
+        assert_eq!(title([0, 1, 2]), "1 further along");
+        assert_eq!(title([0, 0, 2]), "2 opened up");
         assert_eq!(since(&MapChanges::default()), "In your new save");
         let mut several = MapChanges::default();
         several.is_of_several = true;

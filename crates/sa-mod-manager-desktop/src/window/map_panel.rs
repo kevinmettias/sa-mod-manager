@@ -29,7 +29,7 @@ use std::sync::{Arc, OnceLock};
 mod changes;
 mod sharpening;
 
-pub(crate) use self::changes::MapChanges;
+pub(crate) use self::changes::{MapChanges, News};
 use self::sharpening::{LateShapes, Shapes, Sharpening};
 
 /// How close a marker opened from a link or the list is shown.

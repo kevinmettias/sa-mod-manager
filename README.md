@@ -161,8 +161,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth. Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
   still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
-  When you save in the game while the map is open, a card in its corner lists what that save finished and what
-  can be done since, and the places are marked with a green tick or a blue ring until you close the card. Several
+  When you save in the game while the map is open, a card in its corner lists what that save finished, what it
+  brought further along and what can be done since. The places are marked with a green tick, or a blue ring that
+  is filled as far as you are, until you close the card. Several
   saves add up. "Show what changed" under the eye, or "Show on the map" at "What changed" on the checklist, shows
   the same since the save before.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.

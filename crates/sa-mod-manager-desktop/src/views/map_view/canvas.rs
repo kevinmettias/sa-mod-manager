@@ -4,7 +4,7 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use super::MapAction;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
-use super::changed_places::draw_changed_places;
+use super::changed_places::ChangedPlaces;
 use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_closed_areas, draw_closed_labels};
 use super::floating_windows::WindowsOverMap;
 use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
@@ -106,7 +106,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
     let landings = Landings::lay_out(canvas, panel, map, placed, marks.radius());
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
-    obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()));
+    let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
+    obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()).chain(changed.covered()));
     let players = PlayerMarks::lay_out(&painter, map, placed, &obstacles.marks);
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
@@ -178,7 +179,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     marks.draw(&painter, panel, map, &people, hovered);
     draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
-    draw_changed_places(ui, &painter, panel, map, (placed, marks.radius()));
+    changed.draw(ui, &painter, map);
     draw_pointed(&painter, panel, map, placed, marks.radius());
     if let Some(route) = &panel.route
     {

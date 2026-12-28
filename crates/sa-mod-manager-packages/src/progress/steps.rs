@@ -328,8 +328,24 @@ impl ItemSteps
         return [self.done, self.count].map(grouped);
     }
 
+    /// How much of the whole is done, from 0 to 1.
+    #[must_use]
+    pub fn share(&self) -> f32
+    {
+        // cast: allow a count, of which a picture shows about a hundredth
+        let [done, count] = [self.done, self.count].map(|number| return number as f32);
+        return if self.count == 0 { 0.0 } else { (done / count).clamp(0.0, 1.0) };
+    }
+
+    /// How far it is and was before: `0 → 11`, or `12% → 18%`.
+    #[must_use]
+    pub fn in_words_from(&self, was: usize) -> String
+    {
+        return format!("{} → {}", self.figure(was), self.figure(self.done));
+    }
+
     /// So many of them by themselves: `1,240`, or `12%`.
-    pub(super) fn figure(&self, number: usize) -> String
+    fn figure(&self, number: usize) -> String
     {
         return if self.is_percent() { format!("{number}%") } else { grouped(number) };
     }

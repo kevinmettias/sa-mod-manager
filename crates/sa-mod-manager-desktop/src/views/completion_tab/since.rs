@@ -264,7 +264,8 @@ fn figures(ui: &mut egui::Ui, checklist: &Checklist, shown: &SinceBefore) -> Opt
             ui.label(theme::muted(ui, format!("{then}% → {now}%"))).on_hover_text("The game's own percentage, before and after");
         }
         let changed = shown.items.iter().filter(|item| return item.is_done).map(|item| return &item.category_id);
-        let mut changed = changed.chain(shown.opened.iter().map(|item| return &item.category_id));
+        let further = shown.moved.iter().filter(|item| return item.has_more()).map(|item| return &item.category_id);
+        let mut changed = changed.chain(further).chain(shown.opened.iter().map(|item| return &item.category_id));
         if !shown.is_later
             && changed.any(|category| return checklist.mapped.contains(category))
             && labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Mark all of it on the map").clicked()

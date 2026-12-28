@@ -7,14 +7,24 @@ use super::{BTreeSet, MARKER_ZOOM, MapPanelState, MarkerKey, ShownMap};
 use super::super::save_since::SinceBefore;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
+/// What a save can have done with a marker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum News
+{
+    Done,
+    /// There is more of it than the `was` of the earlier save, and some is left.
+    Further { was: usize },
+    /// It can be done now and could not before.
+    Opened,
+}
+
 /// Something that a save changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Change
 {
     /// The marker by its number in the model.
     pub(crate) marker: usize,
-    /// It was done. Otherwise it can be done now and could not before.
-    pub(crate) is_done: bool,
+    pub(crate) news: News,
 }
 
 /// What changed between an earlier save and the one that is shown.
@@ -22,6 +32,8 @@ pub(crate) struct Change
 pub(crate) struct MapChanges
 {
     done: Vec<MarkerKey>,
+    /// What is further along, with how much of it the earlier save had.
+    further: Vec<(MarkerKey, usize)>,
     opened: Vec<MarkerKey>,
     /// When the earlier save was written, where somebody chose to compare with that
     /// one. Without it these are the saves that came while the map was shown.
@@ -43,7 +55,8 @@ impl MapChanges
     fn between(then: &ShownMap, now: &ShownMap) -> Option<Self>
     {
         let mut done = Vec::new();
-        let mut undone: usize = 0;
+        let mut further = Vec::new();
+        let [mut undone, mut less]: [usize; 2] = [0, 0];
         for (marker, before) in in_both(then, now)
         {
             // What the user ticks is no news to them.
@@ -55,10 +68,20 @@ impl MapChanges
             {
                 (MarkerState::Missing, MarkerState::Done) => done.push(MarkerKey::of(marker)),
                 (MarkerState::Done, MarkerState::Missing) => undone = undone.saturating_add(1),
+                (MarkerState::Missing, MarkerState::Missing) =>
+                {
+                    match now.model.progress.moved_since(&then.model.progress, &marker.category, &marker.item_id)
+                    {
+                        Some((was, steps)) if steps.done > was => further.push((MarkerKey::of(marker), was)),
+                        Some(_) => less = less.saturating_add(1),
+                        None => {}
+                    }
+                }
                 _ => {}
             }
         }
-        if done.len() <= undone
+        let is_undone = undone > 0 && done.len() <= undone;
+        if is_undone || (done.is_empty() && further.len() <= less)
         {
             return None;
         }
@@ -69,6 +92,7 @@ impl MapChanges
         };
         return Some(Self {
             done,
+            further,
             opened: opened.into_iter().map(|item| return MarkerKey { category: item.category_id, item: item.id }).collect(),
             percent: then.model.progress.game_percent_text().zip(now.model.progress.game_percent_text()),
             ..Self::default()
@@ -79,8 +103,10 @@ impl MapChanges
     pub(crate) fn of_saves(since: &SinceBefore) -> Self
     {
         let done = since.items.iter().filter(|item| return item.is_done);
+        let further = since.moved.iter().filter(|item| return item.has_more());
         return Self {
             done: done.map(|item| return MarkerKey { category: item.category_id.clone(), item: item.id.clone() }).collect(),
+            further: further.map(|item| return (MarkerKey { category: item.category_id.clone(), item: item.id.clone() }, item.was)).collect(),
             opened: since.opened.iter().map(|item| return MarkerKey { category: item.category_id.clone(), item: item.id.clone() }).collect(),
             since: Some(since.written_unix),
             percent: since.game_percent.clone(),
@@ -96,6 +122,14 @@ impl MapChanges
             let older: Vec<MarkerKey> = older.into_iter().filter(|key| return !known.contains(key)).collect();
             known.extend(older);
         }
+        for (key, was) in earlier.further
+        {
+            match self.further.iter_mut().find(|(known, _)| return *known == key)
+            {
+                Some((_, from)) => *from = was,
+                None => self.further.push((key, was)),
+            }
+        }
         self.since = earlier.since;
         self.is_of_several = true;
         self.percent = match (earlier.percent, self.percent)
@@ -109,24 +143,32 @@ impl MapChanges
     /// Find them on this map, as they are in its save.
     fn find(&mut self, map: &ShownMap)
     {
-        let on_map = |keys: &[MarkerKey], is_done: bool| {
-            let found = keys.iter().filter_map(|key| return map.model.markers.iter().position(|marker| return key.is(marker)));
-            let still = found.filter(|index| {
-                return map.model.markers.get(*index).is_some_and(|marker| return is_still_so(marker, is_done));
-            });
-            return still.map(|marker| return Change { marker, is_done }).collect::<Vec<Change>>();
-        };
+        let done = self.done.iter().map(|key| return (key, News::Done));
+        let further = self.further.iter().map(|(key, was)| return (key, News::Further { was: *was }));
+        let opened = self.opened.iter().map(|key| return (key, News::Opened));
+        let on_map = done.chain(further).chain(opened).filter_map(|(key, news)| {
+            let (marker, found) = map.model.markers.iter().enumerate().find(|(_, marker)| return key.is(marker))?;
+            return is_still_so(map, found, news).then_some(Change { marker, news });
+        });
         let mut seen = BTreeSet::new();
-        self.shown = on_map(&self.done, true).into_iter().chain(on_map(&self.opened, false)).filter(|change| return seen.insert(change.marker)).collect();
+        self.shown = on_map.filter(|change| return seen.insert(change.marker)).collect();
     }
 
     /// A save that did all of these markers of the map.
     #[cfg(test)]
     pub(crate) fn sample(map: &ShownMap, done: &[usize]) -> Self
     {
-        let shown = done.iter().map(|marker| return Change { marker: *marker, is_done: true }).collect();
+        let shown = done.iter().map(|marker| return Change { marker: *marker, news: News::Done }).collect();
         let keys = done.iter().filter_map(|marker| return map.model.markers.get(*marker)).map(MarkerKey::of).collect();
         return Self { done: keys, shown, ..Self::default() };
+    }
+
+    /// A save after which there is more of this marker.
+    #[cfg(test)]
+    pub(crate) fn sample_further(map: &ShownMap, (marker, was): (usize, usize)) -> Self
+    {
+        let keys = map.model.markers.get(marker).map(|marker| return (MarkerKey::of(marker), was));
+        return Self { further: keys.into_iter().collect(), shown: vec![Change { marker, news: News::Further { was } }], ..Self::default() };
     }
 
     pub(crate) fn all(&self) -> &[Change]
@@ -134,16 +176,30 @@ impl MapChanges
         return &self.shown;
     }
 
-    /// How many were done, or how many opened.
-    pub(crate) fn count(&self, is_done: bool) -> usize
+    /// How many were done, are further along, and opened.
+    pub(crate) fn counts(&self) -> [usize; 3]
     {
-        return self.shown.iter().filter(|change| return change.is_done == is_done).count();
+        let count = |is_it: fn(News) -> bool| return self.shown.iter().filter(|change| return is_it(change.news)).count();
+        return [
+            count(|news| return news == News::Done),
+            count(|news| return matches!(news, News::Further { .. })),
+            count(|news| return news == News::Opened),
+        ];
     }
 }
 
-fn is_still_so(marker: &MapMarker, is_done: bool) -> bool
+fn is_still_so(map: &ShownMap, marker: &MapMarker, news: News) -> bool
 {
-    return if is_done { marker.state == MarkerState::Done } else { marker.can_be_done_now() };
+    return match news
+    {
+        News::Done => marker.state == MarkerState::Done,
+        News::Further { was } =>
+        {
+            let steps = map.model.progress.steps_of(&marker.category, &marker.item_id);
+            marker.state == MarkerState::Missing && steps.is_some_and(|steps| return steps.done > was)
+        }
+        News::Opened => marker.can_be_done_now(),
+    };
 }
 
 /// The markers of the later map with what they were on the earlier one. The same
@@ -246,6 +302,7 @@ mod tests
 {
     use super::*;
     use super::super::tests::sample_map;
+    use crate::capabilities::progress::{ItemSteps, item_key};
 
     /// The sample map with these of its markers done.
     fn with_done(done: &[&str]) -> ShownMap
@@ -261,7 +318,16 @@ mod tests
     fn told(panel: &MapPanelState) -> Vec<usize>
     {
         let changes = panel.changes.iter().flat_map(|changes| return changes.all());
-        return changes.filter(|change| return change.is_done).map(|change| return change.marker).collect();
+        return changes.filter(|change| return change.news == News::Done).map(|change| return change.marker).collect();
+    }
+
+    /// That map with so much of the second tag.
+    fn with_steps(done: &[&str], steps: usize) -> ShownMap
+    {
+        let mut map = with_done(done);
+        let steps = ItemSteps { called: "fares".to_string(), done: steps, count: 50, next: None };
+        map.model.progress.steps.insert(item_key("tags", "tag-2"), steps);
+        return map;
     }
 
     #[test]
@@ -280,6 +346,26 @@ mod tests
         panel.changes = None;
         panel.show(Ok(with_done(&["tag-1", "tag-2", "jump-1", "jump-2"])));
         assert_eq!(told(&panel), [3]);
+    }
+
+    #[test]
+    fn what_is_further_along_is_news_too_until_it_is_done()
+    {
+        let mut panel = MapPanelState::default();
+        let further = |panel: &MapPanelState| return panel.changes.iter().flat_map(|changes| return changes.all().to_vec()).collect::<Vec<Change>>();
+        panel.show(Ok(with_steps(&["tag-1"], 3)));
+        panel.show(Ok(with_steps(&["tag-1"], 11)));
+        assert_eq!(further(&panel), [Change { marker: 1, news: News::Further { was: 3 } }]);
+        panel.show(Ok(with_steps(&["tag-1"], 20)));
+        assert_eq!(further(&panel), [Change { marker: 1, news: News::Further { was: 3 } }], "from where the first of them began");
+        assert_eq!(panel.changes.as_ref().map(MapChanges::counts), Some([0, 1, 0]));
+        panel.show(Ok(with_steps(&["tag-1", "tag-2"], 50)));
+        assert_eq!(further(&panel), [Change { marker: 1, news: News::Done }], "once, as the most that can be said");
+        panel.changes = None;
+        panel.show(Ok(with_steps(&["tag-1"], 40)));
+        panel.changes = None;
+        panel.show(Ok(with_steps(&["tag-1"], 30)));
+        assert!(panel.changes.is_none(), "less of it is no news");
     }
 
     #[test]

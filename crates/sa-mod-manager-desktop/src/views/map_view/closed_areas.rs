@@ -5,6 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2, pos2, 
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
 use super::MapAction;
+use super::canvas::picture_point;
 use super::closed_line::closed_line;
 use super::ground_overlays::{glow, on_canvas, tint_part};
 use super::lettering::{Obstacles, covered_share};
@@ -44,6 +45,9 @@ const LABEL_ROOM: f32 = 6.0;
 /// What a word under a mark weighs against one that is a whole area away from
 /// where it stands best.
 const COVERED_WEIGHT: f32 = 6.0;
+
+/// The same for a word that reaches beyond its part, onto the sea or the next town.
+const BEYOND_WEIGHT: f32 = 1.0;
 
 /// Half the size of a barrier's mark.
 const BARRIER: f32 = 5.5;
@@ -156,7 +160,7 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
 }
 
 /// Where a plate of `size` stands best on a part: whole on the screen, over no
-/// other one, under few marks, and near to the middle of the part.
+/// other one, under few marks, with both ends on the part, and near to its middle.
 fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, taken: &[Rect], covered: &[Rect]) -> Option<Rect>
 {
     let middle = placed.lerp_inside(part.name_places.first()?.to_vec2());
@@ -168,16 +172,45 @@ fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, ta
         }
         return Some((covered_share(plate, covered) * COVERED_WEIGHT + plate.center().distance(middle) / across, plate));
     };
-    let lightest = |one: &(f32, Rect), other: &(f32, Rect)| return one.0.total_cmp(&other.0);
     let places = part.name_places.iter().map(|place| return Rect::from_center_size(placed.lerp_inside(place.to_vec2()), size));
-    let (weight, plate) = places.filter_map(weigh).min_by(lightest)?;
-    if covered_share(plate, covered) <= 0.0
+    let best = lightest(part, placed, places.filter_map(weigh).collect())?;
+    if covered_share(best.1, covered) <= 0.0
     {
-        return Some(plate);
+        return Some(best.1);
     }
     let aside = SIDESTEPS.iter().flat_map(|down| return SIDESTEPS.iter().map(move |right| return vec2(right * size.x * 0.25, down * size.y * 0.75)));
-    let moved = aside.filter_map(|step| return weigh(plate.translate(step))).min_by(lightest);
-    return Some(moved.filter(|(lighter, _)| return *lighter < weight).map_or(plate, |(_, plate)| return plate));
+    let moved = lightest(part, placed, aside.filter_map(|step| return weigh(best.1.translate(step))).collect());
+    return Some(moved.filter(|(weight, _)| return *weight < best.0).unwrap_or(best).1);
+}
+
+/// The place that weighs least, once what reaches beyond the part weighs too. That takes
+/// a look at the outline, so it is asked only of places that can still be the lightest.
+fn lightest(part: &AreaPart, placed: Rect, mut places: Vec<(f32, Rect)>) -> Option<(f32, Rect)>
+{
+    places.sort_by(|one, other| return one.0.total_cmp(&other.0));
+    let mut best: Option<(f32, Rect)> = None;
+    for (weight, plate) in places
+    {
+        if best.is_some_and(|(least, _)| return weight >= least)
+        {
+            break;
+        }
+        let whole = weight + beyond(part, placed, plate) * BEYOND_WEIGHT;
+        if best.is_none_or(|(least, _)| return whole < least)
+        {
+            best = Some((whole, plate));
+        }
+    }
+    return best;
+}
+
+/// How much of a plate lies beyond the part, by a few points along its middle.
+fn beyond(part: &AreaPart, placed: Rect, plate: Rect) -> f32
+{
+    const ALONG: [f32; 4] = [0.0, 0.25, 0.75, 1.0];
+    let points = ALONG.iter().map(|along| return pos2(egui::lerp(plate.x_range(), *along), plate.center().y));
+    let outside = points.filter(|point| return !part.holds_place(picture_point(placed, *point)));
+    return outside.map(|_| return 0.25).sum();
 }
 
 /// The room the barriers' marks take.
@@ -326,6 +359,10 @@ mod tests
 
         let narrow = AreaPart { corners: Vec::new(), triangles: Vec::new(), bounds, name_places: vec![pos2(0.5, 0.5)] };
         let aside = label_place(&narrow, screen, screen, vec2(200.0, 30.0), &[], &[mark]).expect("a place");
+        let tall = [pos2(0.4, 0.0), pos2(0.6, 0.0), pos2(0.6, 0.6), pos2(1.0, 0.6), pos2(1.0, 1.0), pos2(0.4, 1.0)].to_vec();
+        let part = AreaPart::new(tall).expect("an outline");
+        let place = label_place(&part, screen, screen, vec2(400.0, 30.0), &[], &[]).expect("a place");
+        assert!(place.center().y > 360.0 && place.left() >= 320.0, "where the part is wide enough for the word: {place:?}");
         assert!(!aside.intersects(mark) && aside.center().distance(mark.center()) < 80.0, "a little aside where no other place is: {aside:?}");
     }
 }
