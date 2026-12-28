@@ -1,6 +1,7 @@
 //! The cities and districts whose boundaries the map shows, as they lie on the
 //! picture.
 
+use super::coast::outline_ashore;
 use super::egui::{Pos2, Rect};
 use super::map_panel::{MapPanelState, ShownMap};
 use std::sync::Arc;
@@ -18,7 +19,8 @@ pub(crate) struct OutlinedArea
     /// The lines around it and around what is cut out of it. Each ends where it
     /// begins.
     pub(crate) lines: Vec<Vec<Pos2>>,
-    /// Its ground in pieces of four corners that do not overlap.
+    /// Its ground in pieces of four corners that do not overlap. Of a triangle the last
+    /// one is there twice.
     pub(crate) pieces: Vec<[Pos2; 4]>,
 }
 
@@ -43,8 +45,9 @@ impl OutlinedArea
 
 impl ShownMap
 {
-    /// The place with this name and its boundary. A place that only the marks
-    /// tell of gets a frame around them.
+    /// The place with this name and its boundary, which is the coast where the game's
+    /// own goes out over the water. A place that only the marks tell of gets a frame
+    /// around them.
     pub(crate) fn outlined(&self, name: &str) -> Option<OutlinedArea>
     {
         if let Some(area) = self.boundaries().iter().find(|area| return area.name == name)
@@ -59,7 +62,17 @@ impl ShownMap
                 return Some([one?, two?, three?, four?]);
             };
             let pieces = ground.pieces.iter().map(piece).collect::<Option<Vec<_>>>()?;
-            return Some((lines, pieces));
+            let coast = self.picture.as_ref().and_then(|picture| return picture.coast());
+            let Some((ashore, triangles)) = coast.and_then(|coast| return outline_ashore(coast, &lines)) else
+            {
+                return Some((lines, pieces));
+            };
+            let closed = |mut line: Vec<Pos2>| {
+                line.extend(line.first().copied());
+                return line;
+            };
+            let pieces = triangles.into_iter().map(|[one, two, three]| return [one, two, three, three]).collect();
+            return Some((ashore.into_iter().map(closed).collect(), pieces));
         });
         let (lines, pieces) = ground.or_else(|| {
             let frame = self.part_of_district(name)?.expand(FRAME_ROOM);

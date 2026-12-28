@@ -5,6 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rangef, Rect, Stro
 use std::sync::Arc;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, turf_color};
+use super::closed_line::closed_line;
 use super::view_controls::OVERLAY_MARGIN;
 use crate::capabilities::world_map::Territories;
 
@@ -167,7 +168,7 @@ pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: R
         for part in &shape.parts
         {
             let corners = tint_part(painter, part, placed, color.gamma_multiply(tint));
-            painter.add(egui::Shape::closed_line(corners, BETWEEN));
+            painter.add(closed_line(&corners, BETWEEN));
         }
     }
     // Over all of the ground, so that no neighbour covers half of a border.
@@ -186,7 +187,7 @@ pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: R
         {
             let line = on_canvas(&border.line, placed);
             painter.add(glow(&line, border.is_closed, width, color.gamma_multiply(strength)));
-            painter.add(if border.is_closed { egui::Shape::closed_line(line, edge) } else { egui::Shape::line(line, edge) });
+            painter.add(if border.is_closed { closed_line(&line, edge) } else { egui::Shape::line(line, edge) });
         }
     }
 }
@@ -221,7 +222,7 @@ pub(super) fn draw_unseen(painter: &egui::Painter, ground: &UnseenGround, placed
     let edge = Stroke::new(1.5_f32, theme::mixed(UNSEEN, Color32::WHITE, 0.45).gamma_multiply(UNSEEN_EDGE));
     for part in &ground.parts
     {
-        painter.add(egui::Shape::closed_line(tint_part(painter, part, placed, color), edge));
+        painter.add(closed_line(&tint_part(painter, part, placed, color), edge));
     }
     for side in &ground.borders
     {

@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
 use std::time::Duration;
+use super::closed_line::closed_line;
 use super::hover_card::named_and_more;
 use super::lettering::name_inks;
 use super::mark_motion::drawn_part;
@@ -101,11 +102,11 @@ pub(super) fn draw_boundaries(painter: &egui::Painter, map: &ShownMap, picked: &
     for line in &lines
     {
         let stroke = Stroke::new(line.width + line.edge, edge.gamma_multiply(EDGE_DENSITY * line.strength));
-        painter.add(egui::Shape::closed_line(line.points.clone(), stroke));
+        painter.add(closed_line(&line.points, stroke));
     }
     for line in lines
     {
-        painter.add(egui::Shape::closed_line(line.points, Stroke::new(line.width, line.ink.gamma_multiply(line.strength))));
+        painter.add(closed_line(&line.points, Stroke::new(line.width, line.ink.gamma_multiply(line.strength))));
     }
 }
 

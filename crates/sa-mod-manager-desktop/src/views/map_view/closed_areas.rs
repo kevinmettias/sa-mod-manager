@@ -5,6 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2, pos2, 
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
 use super::MapAction;
+use super::closed_line::closed_line;
 use super::ground_overlays::{glow, on_canvas, tint_part};
 use super::lettering::{Obstacles, covered_share};
 use super::super::super::theme::{self, colors};
@@ -105,7 +106,7 @@ fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Colo
     let line = on_canvas(&part.corners, placed);
     let width = GLOW_WIDTH.min(on_screen(placed, part.bounds).size().min_elem() * MOST_OF_PART);
     painter.add(glow(&line, true, width, color.gamma_multiply(GLOW)));
-    painter.add(egui::Shape::closed_line(line, Stroke::new(1.5_f32, color.gamma_multiply(EDGE))));
+    painter.add(closed_line(&line, Stroke::new(1.5_f32, color.gamma_multiply(EDGE))));
 }
 
 /// How far a word steps aside from marks that would cover it, in quarters of

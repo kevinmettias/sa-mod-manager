@@ -163,11 +163,11 @@ checklist instead. Without a word typed, the search offers what you opened with 
   What can be begun at several places, such as a taxi fare or an ambulance run, has its mark at the nearest one
   and smaller marks at the others: a click there takes that place instead. A jump shows where it lands. A character
   whose place the save does not know stands at their home.
-  A click on the name of a city or a neighborhood draws its boundary and says how much of it is done; a
-  second click, or `Esc`, takes it away. `Ctrl` with a click anywhere on the map adds the neighborhood under the
-  pointer to those that are outlined, or takes it out, and `Ctrl+Shift` does so for the whole city. A
-  neighborhood inside an outlined city has the stronger tint of the two. `B`, or the switch under the eye, draws the
-  boundaries of all of them at once.
+  A click on the name of a city or a neighborhood draws its boundary, along the coast where it has one, and
+  says how much of it is done; a second click, or `Esc`, takes it away. `Ctrl` with a click anywhere on the map
+  adds the neighborhood under the pointer to those that are outlined, or takes it out, and `Ctrl+Shift` does so
+  for the whole city. A neighborhood inside an outlined city has the stronger tint of the two. `B`, or the
+  switch under the eye, draws the boundaries of all of them at once.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang

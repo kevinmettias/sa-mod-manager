@@ -37,6 +37,11 @@ impl AreaPart
         return Some(Self { corners, triangles, bounds, name_places });
     }
 
+    pub(super) fn in_triangles(&self) -> Vec<[Pos2; 3]>
+    {
+        return self.triangles.iter().map(|triangle| return corners_of(&self.corners, triangle)).collect();
+    }
+
     pub(super) fn holds_place(&self, place: Pos2) -> bool
     {
         return self.bounds.contains(place) && self.triangles.iter().any(|triangle| return holds(corners_of(&self.corners, triangle), place));

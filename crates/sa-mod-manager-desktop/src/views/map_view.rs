@@ -16,6 +16,7 @@ mod canvas;
 mod category_list;
 mod category_spotlight;
 mod closed_areas;
+mod closed_line;
 mod floating_windows;
 mod further_places;
 mod ground_overlays;

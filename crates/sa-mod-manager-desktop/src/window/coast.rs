@@ -76,20 +76,24 @@ impl Coast
         return has_both.then_some(Self { width, height, is_land });
     }
 
-    /// The outlines of an area, whose places are 0 to 1 on both axes of the picture,
-    /// as far as there is land: around each piece of it. None for an area without
-    /// water, which stays as the game has it, and for one without land.
-    pub(crate) fn ashore(&self, outlines: &[Vec<Pos2>]) -> Option<Vec<Vec<Pos2>>>
+    /// An area as far as there is land. Its places are 0 to 1 on both axes of the
+    /// picture, and each of its `grounds` has the lines around it and around what is
+    /// cut out of it. None for an area without water, which stays as the game has it,
+    /// and for one without land.
+    fn ashore(&self, grounds: &[&[Vec<Pos2>]]) -> Option<Vec<Land>>
     {
-        let part = self.part_with(outlines)?;
-        let mut is_inside = vec![false; part.width.saturating_mul(part.height)];
-        for outline in outlines
+        let part = self.part_with(grounds)?;
+        let mut inside = vec![0.0_f32; part.width.saturating_mul(part.height)];
+        for ground in grounds
         {
-            self.fill(&mut is_inside, part, outline);
+            for (cell, value) in inside.iter_mut().zip(self.depth_in(part, ground))
+            {
+                *cell = cell.max(value);
+            }
         }
         let is_land = self.land_of(part);
         let count = |is_wanted: &dyn Fn(bool) -> bool| {
-            let cells = is_inside.iter().zip(&is_land).filter(|(inside, land)| return **inside && is_wanted(**land));
+            let cells = inside.iter().zip(&is_land).filter(|(depth, land)| return **depth > HALF && is_wanted(**land));
             // cast: allow a grid has at most a few million cells
             return cells.count() as f32;
         };
@@ -98,23 +102,31 @@ impl Coast
         {
             return None;
         }
-        let ground: Vec<f32> = is_inside.iter().zip(&is_land).map(|(inside, land)| return if *inside && *land { 1.0 } else { 0.0 }).collect();
-        let smooth = spread(&spread(&ground, part.width, SMOOTHED), part.width, SMOOTHED);
+        let land: Vec<f32> = is_land.iter().map(|land| return if *land { 1.0 } else { 0.0 }).collect();
+        let smooth = spread(&spread(&land, part.width, SMOOTHED), part.width, SMOOTHED);
+        let both: Vec<f32> = smooth.iter().zip(&inside).map(|(land, depth)| return land.min(*depth)).collect();
         // cast: allow a grid has at most a few million cells
         let least = self.is_land.len() as f32 * LEAST_GROUND;
-        let pieces: Vec<Vec<Pos2>> = lines_around(&smooth, part.width)
-            .into_iter()
-            .filter(|line| return twice_surface(line) / 2.0 >= least)
-            .map(|line| return self.on_picture(&with_fewer_corners(&line), part))
-            .collect();
+        let lines = lines_around(&both, part.width).into_iter().filter(|line| return twice_surface(line).abs() / 2.0 >= least);
+        let (around, holes): (Vec<_>, Vec<_>) = lines.partition(|line| return twice_surface(line) > 0.0);
+        let mut pieces: Vec<Land> = around.iter().map(|line| return Land { line: self.on_picture(&with_fewer_corners(line), part), holes: Vec::new() }).collect();
+        for hole in holes
+        {
+            let hole = self.on_picture(&with_fewer_corners(&hole), part);
+            let around = pieces.iter_mut().find(|piece| return hole.first().is_some_and(|corner| return surrounds(&piece.line, *corner)));
+            if let Some(piece) = around
+            {
+                piece.holes.push(hole);
+            }
+        }
         return (!pieces.is_empty()).then_some(pieces);
     }
 
-    /// The cells that the outlines reach, and as many around them as a line is
+    /// The cells that the grounds reach, and as many around them as a line is
     /// smoothed over.
-    fn part_with(&self, outlines: &[Vec<Pos2>]) -> Option<GridPart>
+    fn part_with(&self, grounds: &[&[Vec<Pos2>]]) -> Option<GridPart>
     {
-        let bounds = outlines.iter().flatten().fold(Rect::NOTHING, |bounds, corner| return bounds.union(Rect::from_min_max(*corner, *corner)));
+        let bounds = grounds.iter().copied().flatten().flatten().fold(Rect::NOTHING, |bounds, corner| return bounds.union(Rect::from_min_max(*corner, *corner)));
         let around = SMOOTHED.saturating_mul(2).saturating_add(1);
         let cells = |from: f32, to: f32, side: usize| {
             // cast: allow a side has at most a few thousand cells, and a place beyond it is its end
@@ -139,36 +151,118 @@ impl Coast
         return line.iter().map(|corner| return pos2((left + corner.x + 0.5) / width, (top + corner.y + 0.5) / height)).collect();
     }
 
-    /// Mark the cells of a part whose middle an outline surrounds.
-    fn fill(&self, is_inside: &mut [bool], part: GridPart, outline: &[Pos2])
+    /// How deep in a ground the middle of each cell of a part lies: [`HALF`] on its
+    /// lines, 1 inside of them and 0 outside. Close to a line it grows evenly, so that
+    /// the line is found again where it was.
+    fn depth_in(&self, part: GridPart, ground: &[Vec<Pos2>]) -> Vec<f32>
     {
         // cast: allow a side has at most a few thousand cells
         let ([width, height], [left, top]) = ([self.width as f32, self.height as f32], [part.left as f32, part.top as f32]);
-        let mut crossings: Vec<f32> = Vec::new();
-        for (row, cells) in is_inside.chunks_exact_mut(part.width.max(1)).enumerate()
+        let on_grid = |place: &Pos2| return pos2(place.x * width - left - 0.5, place.y * height - top - 0.5);
+        let lines: Vec<Vec<Pos2>> = ground.iter().map(|line| return line.iter().map(on_grid).collect()).collect();
+        let sides: Vec<(Pos2, Pos2)> = lines.iter().flat_map(|line| return line.iter().copied().zip(line.iter().copied().cycle().skip(1))).collect();
+        let mut away = vec![1.0_f32; part.width.saturating_mul(part.height)];
+        for (from, to) in &sides
         {
             // cast: allow a side has at most a few thousand cells
-            let y = (top + row as f32 + 0.5) / height;
-            crossings.clear();
-            for (one, two) in outline.iter().zip(outline.iter().cycle().skip(1))
+            let steps = from.distance(*to).ceil().max(1.0) as usize;
+            for step in 0..=steps
             {
-                if (one.y <= y) != (two.y <= y)
+                // cast: allow a side has at most a few thousand cells
+                let at = from.lerp(*to, step as f32 / steps as f32);
+                for (x, y) in cells_near(at, part)
                 {
-                    crossings.push(one.x + (y - one.y) / (two.y - one.y) * (two.x - one.x));
-                }
-            }
-            crossings.sort_by(f32::total_cmp);
-            for pair in crossings.chunks_exact(2)
-            {
-                if let [from, to] = pair
-                {
-                    // cast: allow a part has at most a few thousand cells to a side, and a place beyond it is its end
-                    let [from, to] = [from, to].map(|x| return ((x * width - left - 0.5).ceil().max(0.0) as usize).min(cells.len()));
-                    cells.get_mut(from..to).unwrap_or_default().fill(true);
+                    // cast: allow a side has at most a few thousand cells
+                    let cell = pos2(x as f32, y as f32);
+                    if let Some(away) = away.get_mut(y.saturating_mul(part.width).saturating_add(x))
+                    {
+                        *away = away.min(distance_to_line(cell, *from, *to));
+                    }
                 }
             }
         }
+        let mut depth = Vec::with_capacity(away.len());
+        for (row, away) in away.chunks_exact(part.width.max(1)).enumerate()
+        {
+            // cast: allow a side has at most a few thousand cells
+            let y = row as f32;
+            let crossing = |(one, two): &(Pos2, Pos2)| {
+                return ((one.y <= y) != (two.y <= y)).then(|| return one.x + (y - one.y) / (two.y - one.y) * (two.x - one.x));
+            };
+            let mut crossings: Vec<f32> = sides.iter().filter_map(crossing).collect();
+            crossings.sort_by(f32::total_cmp);
+            let mut passed = crossings.iter().peekable();
+            let mut is_inside = false;
+            for (column, away) in away.iter().enumerate()
+            {
+                // cast: allow a side has at most a few thousand cells
+                while passed.next_if(|crossing| return **crossing <= column as f32).is_some()
+                {
+                    is_inside = !is_inside;
+                }
+                let inwards = if is_inside { *away } else { -away };
+                depth.push((HALF + JOINED + inwards).clamp(0.0, 1.0));
+            }
+        }
+        return depth;
     }
+}
+
+/// The cells no more than two from a place, as column and row.
+fn cells_near(at: Pos2, part: GridPart) -> impl Iterator<Item = (usize, usize)>
+{
+    let around = |at: f32, side: usize| {
+        // cast: allow a side has at most a few thousand cells, and a place beyond it is its end
+        let [from, to] = [at - 1.5, at + 2.5].map(|end| return (end.max(0.0) as usize).min(side));
+        return from..to;
+    };
+    let columns = around(at.x, part.width);
+    return around(at.y, part.height).flat_map(move |y| return columns.clone().map(move |x| return (x, y)));
+}
+
+/// One piece of land that belongs to an area.
+#[derive(Clone, Debug, PartialEq)]
+struct Land
+{
+    /// The land lies on the right of its sides.
+    line: Vec<Pos2>,
+    /// The water in it, and what belongs to another area.
+    holes: Vec<Vec<Pos2>>,
+}
+
+impl Land
+{
+    /// One line around all of it: a cut leads to each hole, once there and once back.
+    fn cut_open(&self) -> Vec<Pos2>
+    {
+        let mut line = self.line.clone();
+        for hole in &self.holes
+        {
+            let ends = line.iter().enumerate().flat_map(|(index, corner)| {
+                return hole.iter().enumerate().map(move |(other, corner_of_hole)| return (corner.distance_sq(*corner_of_hole), index, other));
+            });
+            let Some((_, index, other)) = ends.min_by(|one, two| return one.0.total_cmp(&two.0)) else
+            {
+                continue;
+            };
+            let around_hole = hole.iter().cycle().skip(other).take(hole.len().saturating_add(1));
+            let back = line.get(index).into_iter();
+            let added: Vec<Pos2> = around_hole.chain(back).copied().collect();
+            let after = index.saturating_add(1).min(line.len());
+            line.splice(after..after, added);
+        }
+        return line;
+    }
+}
+
+/// Whether a place is inside of a closed line.
+fn surrounds(line: &[Pos2], place: Pos2) -> bool
+{
+    let sides = line.iter().zip(line.iter().cycle().skip(1));
+    let crossed = sides.filter(|(one, two)| {
+        return (one.y <= place.y) != (two.y <= place.y) && one.x + (place.y - one.y) / (two.y - one.y) * (two.x - one.x) > place.x;
+    });
+    return crossed.count() % 2 == 1;
 }
 
 /// Some rows and columns of the grid.
@@ -185,8 +279,20 @@ struct GridPart
 /// the map has none. The ground of each lies on the right of its sides.
 pub(super) fn parts_ashore(coast: Option<&Coast>, outlines: Vec<Vec<Pos2>>) -> Vec<AreaPart>
 {
-    let outlines = coast.and_then(|coast| return coast.ashore(&outlines)).unwrap_or(outlines);
-    return outlines.into_iter().map(clockwise).filter_map(AreaPart::new).collect();
+    let grounds: Vec<&[Vec<Pos2>]> = outlines.iter().map(std::slice::from_ref).collect();
+    let ashore = coast.and_then(|coast| return coast.ashore(&grounds));
+    let lines = ashore.map_or(outlines, |pieces| return pieces.into_iter().map(|piece| return piece.line).collect());
+    return lines.into_iter().map(clockwise).filter_map(AreaPart::new).collect();
+}
+
+/// The lines around a place and around what is cut out of it, up to the coast, and its
+/// ground in triangles. None where they stay as they are.
+pub(super) fn outline_ashore(coast: &Coast, lines: &[Vec<Pos2>]) -> Option<(Vec<Vec<Pos2>>, Vec<[Pos2; 3]>)>
+{
+    let pieces = coast.ashore(&[lines])?;
+    let ground = pieces.iter().filter_map(|piece| return AreaPart::new(piece.cut_open())).flat_map(|part| return part.in_triangles()).collect();
+    let lines = pieces.into_iter().flat_map(|piece| return std::iter::once(piece.line).chain(piece.holes)).collect();
+    return Some((lines, ground));
 }
 
 fn is_alike(one: Color32, other: Color32) -> bool
@@ -243,6 +349,9 @@ fn turned(cells: &[f32], width: usize) -> Vec<f32>
 
 /// Where a cell counts as part of what is outlined.
 const HALF: f32 = 0.5;
+
+/// Grounds that share a side are one, so each reaches this much of a cell over it.
+const JOINED: f32 = 0.02;
 
 /// The lines around everything above [`HALF`], which lies on the right of each. Every
 /// line leads back to where it begins, and its places are cells.
@@ -415,12 +524,20 @@ mod tests
         return vec![area.left_top(), area.right_top(), area.right_bottom(), area.left_bottom()];
     }
 
+    /// The pieces of land in some boxes that belong together.
+    fn ashore(coast: &Coast, areas: &[Rect]) -> Option<Vec<Land>>
+    {
+        let outlines: Vec<Vec<Pos2>> = areas.iter().map(|area| return outline(*area)).collect();
+        let grounds: Vec<&[Vec<Pos2>]> = outlines.iter().map(std::slice::from_ref).collect();
+        return coast.ashore(&grounds);
+    }
+
     #[test]
     fn an_area_ends_at_the_coast()
     {
-        let all = island().ashore(&[outline(Rect::from_min_max(pos2(0.05, 0.05), pos2(0.95, 0.95)))]).expect("land in it");
+        let all = ashore(&island(), &[Rect::from_min_max(pos2(0.05, 0.05), pos2(0.95, 0.95))]).expect("land in it");
         assert_eq!(all.len(), 1, "one island, and neither the bridge nor the lake");
-        let line = all.first().expect("an island");
+        let line = &all.first().expect("an island").line;
         let middle = pos2(0.5 + 0.5 / 400.0, 0.5 + 0.5 / 400.0);
         for corner in line
         {
@@ -453,17 +570,41 @@ mod tests
     #[test]
     fn where_an_area_ends_on_land_it_ends_there()
     {
-        let west = island().ashore(&[outline(Rect::from_min_max(pos2(0.0, 0.0), pos2(0.5, 1.0)))]).expect("land in it");
-        let part = Rect::from_points(west.first().expect("half an island"));
-        assert!((part.right() - 0.5).abs() < 0.004 && (part.left() - 0.25).abs() < 0.004, "{part:?}");
+        let west = ashore(&island(), &[Rect::from_min_max(pos2(0.0, 0.0), pos2(0.4712, 1.0))]).expect("land in it");
+        let line = &west.first().expect("a part of the island").line;
+        let part = Rect::from_points(line);
+        assert!((part.right() - 0.4712).abs() < 0.000_2 && (part.left() - 0.25).abs() < 0.004, "{part:?}");
+        // The line in the land stays straight up to the coast.
+        let upper = line.iter().filter(|corner| return (corner.x - part.right()).abs() < 0.000_2).map(|corner| return corner.y).fold(1.0, f32::min);
+        assert!((upper - 0.25).abs() < 0.012, "{upper}");
+    }
+
+    #[test]
+    fn grounds_that_share_a_side_are_one()
+    {
+        let halves = [Rect::from_min_max(pos2(0.0, 0.0), pos2(0.45, 1.0)), Rect::from_min_max(pos2(0.45, 0.0), pos2(1.0, 1.0))];
+        assert_eq!(ashore(&island(), &halves).expect("land in it").len(), 1);
+    }
+
+    #[test]
+    fn what_is_cut_out_of_a_place_stays_out_of_it()
+    {
+        let lines = [outline(Rect::from_min_max(pos2(0.05, 0.05), pos2(0.95, 0.95))), outline(Rect::from_min_max(pos2(0.35, 0.4), pos2(0.45, 0.5)))];
+        let (drawn, ground) = outline_ashore(&island(), &lines).expect("land in it");
+        assert_eq!(drawn.len(), 2, "the coast and the hole");
+        let surface = |[one, two, three]: &[Pos2; 3]| return twice_surface(&[*one, *two, *three]).abs() / 2.0;
+        let covered: f32 = ground.iter().map(surface).sum();
+        let island = std::f32::consts::PI * 0.25 * 0.25;
+        assert!((covered - (island - 0.01)).abs() < 0.002, "{covered}");
+        assert!(ground.iter().all(|triangle| return !surrounds(triangle, pos2(0.4, 0.45))));
     }
 
     #[test]
     fn an_area_without_water_or_without_land_stays_as_it_is()
     {
         let coast = island();
-        assert_eq!(coast.ashore(&[outline(Rect::from_min_max(pos2(0.4, 0.4), pos2(0.6, 0.6)))]), None, "on land, over the lake");
-        assert_eq!(coast.ashore(&[outline(Rect::from_min_max(pos2(0.0, 0.0), pos2(0.2, 0.2)))]), None, "on the water");
+        assert_eq!(ashore(&coast, &[Rect::from_min_max(pos2(0.4, 0.4), pos2(0.6, 0.6))]), None, "on land, over the lake");
+        assert_eq!(ashore(&coast, &[Rect::from_min_max(pos2(0.0, 0.0), pos2(0.2, 0.2))]), None, "on the water");
     }
 
     #[test]
