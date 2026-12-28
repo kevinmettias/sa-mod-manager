@@ -1,1 +1,18 @@
-//! The memory of a running program.
+//! The memory of a running program: finding a value in it, keeping the places that were
+//! found in a table, changing and holding them, the way to a place that lasts over a
+//! restart, and which instruction writes there.
+//!
+//! Nothing here decides which program may be opened or changed. That is the caller's
+//! part, who knows what a game is and whether it is being played online.
+
+pub mod place;
+pub mod pointer_search;
+pub mod scan;
+pub mod script;
+pub mod space;
+pub mod structure;
+pub mod table;
+#[cfg(test)]
+mod made_up;
+#[cfg(windows)]
+pub mod system;

@@ -8,6 +8,8 @@ description = "The memory of a running program: finding values, keeping them in 
 workspace = true
 
 [dependencies]
+quick-xml = "0.39"
+serde = { version = "1", features = ["derive"] }
 sa-mod-manager-byte-editing = { path = "../sa-mod-manager-byte-editing" }
 sa-mod-manager-machine-code = { path = "../sa-mod-manager-machine-code" }
 

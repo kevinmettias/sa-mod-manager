@@ -2884,8 +2884,10 @@ dependencies = [
 name = "sa-mod-manager-live-memory"
 version = "0.1.0"
 dependencies = [
+ "quick-xml 0.39.4",
  "sa-mod-manager-byte-editing",
  "sa-mod-manager-machine-code",
+ "serde",
  "windows-sys 0.61.2",
 ]
 
