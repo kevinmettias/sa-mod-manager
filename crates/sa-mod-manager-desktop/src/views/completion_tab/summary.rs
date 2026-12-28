@@ -11,7 +11,9 @@ use super::item_row::ItemRow;
 use super::look_of;
 use super::region_table::WantedList;
 use super::sections::When;
+use super::time_left::time_left_line;
 use crate::capabilities::progress::ProgressReport;
+use crate::workspace::SessionProgress;
 
 const RING_SIDE: f32 = 132.0;
 
@@ -29,12 +31,12 @@ struct Figure
     hint: String,
     value: String,
     share: f32,
-    /// Its bar can tell the categories apart.
-    has_parts: bool,
+    /// It is the game's own: its bar can tell the categories apart, and a pace is known for it.
+    is_of_game: bool,
 }
 
 /// The figures, and what a click on a step asks to be listed.
-pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, since: &SincePanelState) -> Option<WantedList>
+pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress], since: &SincePanelState) -> Option<WantedList>
 {
     let report = &checklist.report;
     let (done, total) = item_totals(report);
@@ -68,12 +70,12 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, since: &SincePan
             if is_wide
             {
                 ui.add_space(28.0);
-                ui.vertical(|ui| wanted = figure_lines(ui, checklist));
+                ui.vertical(|ui| wanted = figure_lines(ui, checklist, sessions));
             }
         });
         if !is_wide
         {
-            wanted = figure_lines(ui, checklist);
+            wanted = figure_lines(ui, checklist, sessions);
         }
         return best_steps(ui, checklist).or(wanted);
     });
@@ -128,7 +130,7 @@ fn game_figure(checklist: &Checklist) -> Option<Figure>
         value: format!("{}%", report.game_percent_text()?),
         // cast: allow a share needs no more precision than f32
         share: share as f32,
-        has_parts: true,
+        is_of_game: true,
     });
 }
 
@@ -155,19 +157,23 @@ fn figures(checklist: &Checklist) -> Vec<Figure>
             // Items, and no third percentage beside the ring and the game's own.
             value: format!("{} of {}", needed.done, needed.total),
             share: share_of(needed.done, needed.total),
-            has_parts: false,
+            is_of_game: false,
         });
     }
     return figures;
 }
 
-fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
+fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[SessionProgress]) -> Option<WantedList>
 {
     let mut wanted = None;
     for figure in figures(checklist)
     {
         ui.add_space(6.0);
         let category = figure_line(ui, checklist, &figure);
+        if figure.is_of_game
+        {
+            time_left_line(ui, &checklist.report, sessions);
+        }
         wanted = category.map(|category| return WantedList { region: None, category: Some(category) }).or(wanted);
     }
     return wanted;
@@ -185,7 +191,7 @@ fn figure_line(ui: &mut egui::Ui, checklist: &Checklist, figure: &Figure) -> Opt
             });
         });
         words.response.on_hover_text(&figure.hint);
-        if let Some(parts) = parts_of(checklist).filter(|_| return figure.has_parts)
+        if let Some(parts) = parts_of(checklist).filter(|_| return figure.is_of_game)
         {
             return gain_bar(ui, &parts);
         }

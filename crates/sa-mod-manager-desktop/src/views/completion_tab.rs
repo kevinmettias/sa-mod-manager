@@ -49,6 +49,7 @@ mod skills_card;
 pub(super) mod session_list;
 mod story_card;
 mod summary;
+mod time_left;
 
 /// From this width on, the figures stand beside the checklist.
 const SIDE_BY_SIDE: f32 = 800.0;
@@ -399,7 +400,7 @@ impl ManagerWindow
             // What is searched for comes first.
             if shape == PageShape::Stacked && !asked.is_searching
             {
-                action = self::summary::summary(ui, checklist, &since).map(ChecklistAction::ListRegion);
+                action = self::summary::summary(ui, checklist, past.sessions, &since).map(ChecklistAction::ListRegion);
                 ui.add_space(CARD_GAP);
             }
             match &listed
@@ -871,7 +872,7 @@ fn figures(
 ) -> Option<ChecklistAction>
 {
     ui.spacing_mut().item_spacing.y = CARD_GAP;
-    let action = self::summary::summary(ui, checklist, since).map(ChecklistAction::ListRegion);
+    let action = self::summary::summary(ui, checklist, past.sessions, since).map(ChecklistAction::ListRegion);
     return cards(ui, checklist, page, past, since).or(action);
 }
 
