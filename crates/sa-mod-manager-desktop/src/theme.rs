@@ -301,10 +301,62 @@ pub(crate) fn mixed(from: Color32, to: Color32, part: f32) -> Color32
     return from.lerp_to_gamma(to, part);
 }
 
+/// The same colour, no stronger than `most`. Its hue and how light it is stay as the
+/// eye sees them, which is why this is reckoned in OKLab: there the distance from the
+/// grey is the strength of a colour. A pure screen green has 0.29, and what lies over
+/// a map in large areas is quiet enough at about half of that.
+pub(crate) fn calmed(color: Color32, most: f32) -> Color32
+{
+    let light = |channel: u8| return egui::ecolor::linear_f32_from_gamma_u8(channel);
+    let (red, green, blue) = (light(color.r()), light(color.g()), light(color.b()));
+    let long = (0.412_221_46 * red + 0.536_332_55 * green + 0.051_445_995 * blue).cbrt();
+    let middle = (0.211_903_5 * red + 0.680_699_5 * green + 0.107_396_96 * blue).cbrt();
+    let short = (0.088_302_46 * red + 0.281_718_85 * green + 0.629_978_7 * blue).cbrt();
+    let lightness = 0.210_454_26 * long + 0.793_617_8 * middle - 0.004_072_047 * short;
+    let to_red = 1.977_998_5 * long - 2.428_592_2 * middle + 0.450_593_7 * short;
+    let to_yellow = 0.025_904_037 * long + 0.782_771_77 * middle - 0.808_675_77 * short;
+    let strength = to_red.hypot(to_yellow);
+    if strength <= most
+    {
+        return color;
+    }
+    let (to_red, to_yellow) = (to_red * most / strength, to_yellow * most / strength);
+    let long = (lightness + 0.396_337_78 * to_red + 0.215_803_76 * to_yellow).powi(3);
+    let middle = (lightness - 0.105_561_346 * to_red - 0.063_854_17 * to_yellow).powi(3);
+    let short = (lightness - 0.089_484_18 * to_red - 1.291_485_5 * to_yellow).powi(3);
+    let channel = |light: f32| return egui::ecolor::gamma_u8_from_linear_f32(light);
+    return Color32::from_rgb(
+        channel(4.076_741_7 * long - 3.307_711_6 * middle + 0.230_969_94 * short),
+        channel(-1.268_438 * long + 2.609_757_4 * middle - 0.341_319_4 * short),
+        channel(-0.004_196_086_3 * long - 0.703_418_6 * middle + 1.707_614_7 * short),
+    );
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_calmed_colour_keeps_its_hue_and_a_quiet_one_stays_as_it_is()
+    {
+        for quiet in [Color32::from_rgb(127, 147, 168), Color32::from_gray(90), Color32::BLACK, Color32::WHITE]
+        {
+            assert_eq!(calmed(quiet, 0.17), quiet);
+        }
+        let spread = |color: Color32| {
+            let parts = [color.r(), color.g(), color.b()];
+            return parts.iter().max().zip(parts.iter().min()).map_or(0, |(most, least)| return u32::from(most.abs_diff(*least)));
+        };
+        for loud in [Color32::from_rgb(70, 200, 0), Color32::from_rgb(200, 0, 200), Color32::from_rgb(20, 60, 240)]
+        {
+            let calm = calmed(loud, 0.15);
+            assert!(spread(calm).saturating_mul(4) < spread(loud).saturating_mul(3), "{loud:?} became {calm:?}");
+            let order = |color: Color32| return [color.r() >= color.g(), color.g() >= color.b(), color.r() >= color.b()];
+            assert_eq!(order(calm), order(loud), "{loud:?} became {calm:?}, another hue");
+            assert_eq!(calmed(calm, 0.16), calm);
+        }
+    }
 
     #[test]
     fn text_can_be_read_on_every_ground_in_both_themes()

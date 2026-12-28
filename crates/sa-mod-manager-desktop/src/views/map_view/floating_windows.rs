@@ -1,8 +1,10 @@
 //! The windows that lie over the map: the bar of the route and the card of a
 //! place. What the map writes goes around them.
 
-use eframe::egui::{self, Pos2, Rect};
+use eframe::egui::{self, Pos2, Rangef, Rect};
 use super::super::super::window::{MapPanelState, ShownMap};
+use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
+use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 
 pub(super) const ROUTE_BAR: &str = "map_route_bar";
 pub(super) const MARKER_CARD: &str = "map_marker_card";
@@ -76,6 +78,28 @@ impl WindowsOverMap
         return self.route_bar.map_or(canvas.bottom(), |bar| return bar.top());
     }
 
+    /// The part of the map that a card can take. It ends above the bar of the route,
+    /// where that reaches as far to the right: the last lines of the card would lie
+    /// under it.
+    pub(super) fn ground_of_card(&self, canvas: Rect) -> Rect
+    {
+        let left = canvas.right() - 2.0 * CARD_MARGIN - PLATE_SIDE - CARD_WIDTH;
+        let Some(bar) = self.route_bar.filter(|bar| return bar.right() > left) else
+        {
+            return canvas;
+        };
+        return Rect::from_min_max(canvas.min, Pos2::new(canvas.right(), bar.top().clamp(canvas.top(), canvas.bottom())));
+    }
+
+    /// From where to where a strip at that height can be seen: between the buttons at
+    /// the sides, and only as far as the card.
+    pub(super) fn seen_beside_card(&self, canvas: Rect, height: Rangef) -> Rangef
+    {
+        let sides = canvas.x_range().shrink(PLATE_SIDE + 2.0 * OVERLAY_MARGIN);
+        let card = self.card.filter(|card| return card.bottom() > height.min && card.top() < height.max);
+        return Rangef::new(sides.min, card.map_or(sides.max, |card| return sides.max.min(card.left() - BESIDE_CARD)));
+    }
+
     /// The line that what lies at the foot of the map stands on: the lower edge,
     /// or the bar of the route. None where the bar takes the room for it.
     pub(super) fn floor(&self, canvas: Rect) -> Option<f32>
@@ -146,6 +170,30 @@ mod tests
         drawn(&context, ROUTE_BAR, Rect::from_min_size(pos2(200.0, 520.0), vec2(400.0, 60.0)));
         let windows = WindowsOverMap::of(&context, &MapPanelState::default(), &sample_map());
         assert_eq!(windows.floor(CANVAS), Some(CANVAS.bottom()));
+    }
+
+    #[test]
+    fn a_card_ends_above_the_bar_that_would_cover_it()
+    {
+        let with_bar = |right: f32| {
+            let bar = Rect::from_min_max(pos2(20.0, 500.0), pos2(right, 580.0));
+            return WindowsOverMap { route_bar: Some(bar), card: None }.ground_of_card(CANVAS);
+        };
+        assert_eq!(with_bar(CANVAS.right() - 60.0), Rect::from_min_max(CANVAS.min, pos2(CANVAS.right(), 500.0)));
+        assert_eq!(with_bar(120.0), CANVAS, "a short bar ends before the card");
+        assert_eq!(WindowsOverMap { route_bar: None, card: None }.ground_of_card(CANVAS), CANVAS);
+    }
+
+    #[test]
+    fn a_strip_at_the_foot_ends_before_a_card_that_reaches_down_to_it()
+    {
+        let beside = |bottom: f32| {
+            let card = Rect::from_min_max(pos2(400.0, 12.0), pos2(740.0, bottom));
+            return WindowsOverMap { route_bar: None, card: Some(card) }.seen_beside_card(CANVAS, Rangef::new(560.0, 588.0));
+        };
+        let all = beside(300.0);
+        assert!(all.min > CANVAS.left() && (all.center() - CANVAS.center().x).abs() < 0.01, "{all:?}");
+        assert_eq!(beside(580.0), Rangef::new(all.min, 400.0 - BESIDE_CARD));
     }
 
     #[test]

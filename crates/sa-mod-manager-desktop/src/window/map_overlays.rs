@@ -4,6 +4,7 @@
 use eframe::egui::{Color32, Pos2};
 use super::area_part::AreaPart;
 use super::map_panel::ShownMap;
+use super::turf_border::{GroundBorder, borders_of};
 use crate::capabilities::world_map::{Explored, ExploredSquares, Gang, Territories};
 use crate::theme;
 
@@ -11,6 +12,10 @@ use crate::theme;
 /// for, and how far it goes. Each gang can still be told from the others.
 const QUIET: Color32 = Color32::from_rgb(128, 130, 136);
 const QUIETED: f32 = 0.6;
+
+/// How strong a gang's colour may be. The games paint small marks with theirs; over
+/// half a city the same green would be all one sees.
+const STRONGEST: f32 = 0.155;
 
 /// One gang territory on the picture.
 pub(crate) struct TurfShape
@@ -21,6 +26,8 @@ pub(crate) struct TurfShape
     /// At this point of the story it can be neither won nor lost.
     pub(crate) is_muted: bool,
     pub(crate) parts: Vec<AreaPart>,
+    /// Where the ground of its gang ends.
+    pub(crate) borders: Vec<GroundBorder>,
 }
 
 /// What the player has not been to, whose places are 0 to 1 on both axes of the
@@ -56,20 +63,43 @@ pub(super) fn turf_shapes(map: &ShownMap) -> Vec<TurfShape>
                 is_yours: holder.is_some_and(|gang| return gang.is_yours),
                 is_muted: territories.not_counted.is_some(),
                 parts: corners.filter_map(AreaPart::new).collect(),
+                borders: Vec::new(),
             };
         })
         .filter(|shape| return !shape.parts.is_empty())
         .collect();
+    let borders: Vec<Vec<GroundBorder>> = shapes.iter().map(|shape| return borders_among(shape, &shapes)).collect();
+    for (shape, borders) in shapes.iter_mut().zip(borders)
+    {
+        shape.borders = borders;
+    }
     shapes.sort_by_key(|shape| return shape.is_yours);
     return shapes;
 }
 
-/// The colour that stands for a gang on the map and in its legends: its own, or
-/// a quiet shade of it while no territory can change hands.
+/// The borders of a territory towards the ground of others.
+fn borders_among(shape: &TurfShape, all: &[TurfShape]) -> Vec<GroundBorder>
+{
+    if shape.color.is_none()
+    {
+        return Vec::new();
+    }
+    let of_the_gang = all.iter().filter(|other| return other.color == shape.color).flat_map(|other| return &other.parts);
+    let of_the_gang: Vec<&AreaPart> = of_the_gang.collect();
+    let borders = shape.parts.iter().flat_map(|part| {
+        let others: Vec<&AreaPart> = of_the_gang.iter().copied().filter(|other| return !std::ptr::eq(*other, part)).collect();
+        return borders_of(part, &others);
+    });
+    return borders.collect();
+}
+
+/// The colour that stands for a gang on the map and in its legends: its own, no
+/// stronger than suits a map, or a quiet shade of it while no territory can change
+/// hands.
 pub(crate) fn turf_color(territories: &Territories, gang: &Gang) -> Color32
 {
     let [red, green, blue] = gang.color;
-    let own = Color32::from_rgb(red, green, blue);
+    let own = theme::calmed(Color32::from_rgb(red, green, blue), STRONGEST);
     return if territories.not_counted.is_some() { theme::mixed(own, QUIET, QUIETED) } else { own };
 }
 

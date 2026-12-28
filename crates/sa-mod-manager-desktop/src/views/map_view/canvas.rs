@@ -92,7 +92,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let turf = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden);
     let turf_presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), turf.is_some() && is_turf_in_view(&map.turf, placed, canvas));
     let legend = turf.filter(|_| return turf_presence > 0.0).zip(windows.floor(canvas));
-    let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, canvas, floor));
+    let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, |height| return windows.seen_beside_card(canvas, height)));
     let top_note = TopNote::of(panel, map, canvas, &windows);
     let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());

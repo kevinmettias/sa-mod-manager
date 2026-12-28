@@ -29,6 +29,7 @@ mod game_icons;
 mod graphics_memory;
 mod map_closed;
 mod map_overlays;
+mod turf_border;
 mod map_panel;
 mod outlined_area;
 mod map_camera;

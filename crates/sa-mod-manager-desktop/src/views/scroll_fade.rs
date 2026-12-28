@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32, Rect, pos2, vec2};
 use egui::scroll_area::ScrollAreaOutput;
+use super::super::theme::colors;
 
 /// How much of the list the fade takes at the most, and it takes no more than is
 /// still to come.
@@ -25,14 +26,13 @@ pub(super) fn end_exactly(ui: &mut egui::Ui)
 /// Let the rows of a list fade out at the ends where it goes on.
 pub(super) fn fade_ends<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>)
 {
-    fade(ui, list, FadedEnds::Both);
+    fade(ui, list, FadedEnds::Both, ui.visuals().panel_fill);
 }
 
-fn fade<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>, ends: FadedEnds)
+fn fade<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>, ends: FadedEnds, ground: Color32)
 {
     // The line around a card lies on the very edge of the list.
     let room = list.inner_rect.expand2(vec2(1.0, 0.0));
-    let page = ui.visuals().panel_fill;
     let [above, below] = fade_heights(list.state.offset.y, list.content_size.y, room.height());
     let above = if ends == FadedEnds::Both { above } else { 0.0 };
     // The outer edge of each, and where it has faded away.
@@ -40,7 +40,7 @@ fn fade<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>, ends: FadedEnds)
     {
         if (edge - inner).abs() > 0.5
         {
-            paint_fade(ui.painter(), room, [edge, inner], page);
+            paint_fade(ui.painter(), room, [edge, inner], ground);
         }
     }
 }
@@ -70,14 +70,23 @@ pub(super) fn show_faded_at<Drawn>(
 {
     end_exactly(ui);
     let list = area.show(ui, draw);
-    fade(ui, &list, ends);
+    fade(ui, &list, ends, ui.visuals().panel_fill);
     return list;
 }
 
-fn paint_fade(painter: &egui::Painter, room: Rect, [edge, inner]: [f32; 2], page: Color32)
+/// A list in a card that lies over the page.
+pub(super) fn show_faded_in_card<Drawn>(ui: &mut egui::Ui, area: egui::ScrollArea, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> ScrollAreaOutput<Drawn>
+{
+    end_exactly(ui);
+    let list = area.show(ui, draw);
+    fade(ui, &list, FadedEnds::Both, colors(ui).surface);
+    return list;
+}
+
+fn paint_fade(painter: &egui::Painter, room: Rect, [edge, inner]: [f32; 2], ground: Color32)
 {
     let mut fade = egui::Mesh::default();
-    for (y, color) in [(edge, page), (inner, Color32::TRANSPARENT)]
+    for (y, color) in [(edge, ground), (inner, Color32::TRANSPARENT)]
     {
         fade.colored_vertex(pos2(room.left(), y), color);
         fade.colored_vertex(pos2(room.right(), y), color);

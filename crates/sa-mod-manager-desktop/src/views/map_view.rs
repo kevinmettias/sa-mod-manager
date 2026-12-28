@@ -157,9 +157,9 @@ impl ManagerWindow
         ui.add_space(4.0);
         // The list says anew what the pointer is on, if there is a list.
         self.map_panel.pointed = None;
-        if let Some(error) = &self.map_panel.error
+        if let Some(error) = self.map_panel.error.clone()
         {
-            ui.colored_label(ui.visuals().error_fg_color, error);
+            self.page_failure(ui, "The map cannot be shown", &error, map.is_some());
         }
         let Some(map) = map else
         {
@@ -212,7 +212,8 @@ impl ManagerWindow
                 let is_alone = self.map_panel.is_alone;
                 let on_route = OnRoute::of(&self.map_panel, marker);
                 let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route };
-                action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
+                let ground = WindowsOverMap::of(ui.ctx(), &self.map_panel, &map).ground_of_card(canvas);
+                action = marker_card(ui, ground, &map, marker, &facts).or(action.take());
             }
             action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
             if let Some(card) = card_over_map(ui.ctx(), &self.map_panel, &map)

@@ -15,6 +15,7 @@ use super::super::compact_text::distance_in_words;
 use super::super::fact_table::{fact_table, risk_row, row, value};
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::{progress_bar, share_of};
+use super::super::scroll_fade::show_faded_in_card;
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap};
@@ -105,7 +106,7 @@ pub(super) fn marker_card(
             // Else the card keeps the height of the first one that was opened.
             ui.set_max_height(height);
             let rows = egui::ScrollArea::vertical().id_salt("map_card_rows").max_height(height);
-            return rows.show(ui, |ui| return card_rows(ui, canvas, map, marker, card)).inner;
+            return show_faded_in_card(ui, rows, |ui| return card_rows(ui, canvas, map, marker, card)).inner;
         });
         return frame.inner;
     });
@@ -460,7 +461,8 @@ fn mark_in_save(
     return button.clicked().then_some(MapAction::WantSelected(done));
 }
 
-/// Everything at the place of the selected item; clicking one selects it.
+/// Everything at the place of the selected item; clicking one selects it. The list
+/// opens where the selected one is, below those that are done.
 fn place_items(
     ui: &mut egui::Ui,
     map: &ShownMap,
@@ -473,7 +475,10 @@ fn place_items(
     let name = place.name(selected);
     let is_of_one_category = place.is_of_one_category();
     let mut headed: Option<&str> = None;
-    egui::ScrollArea::vertical().id_salt("map_place_items").max_height(height).show(ui, |ui| {
+    let shown_last = ui.id().with("map_place_items_shown");
+    let key = MarkerKey::of(selected);
+    let is_new = !ui.is_sizing_pass() && ui.data(|data| return data.get_temp::<MarkerKey>(shown_last)).as_ref() != Some(&key);
+    show_faded_in_card(ui, egui::ScrollArea::vertical().id_salt("map_place_items").max_height(height), |ui| {
         ui.spacing_mut().item_spacing.y = 1.0;
         for (index, item) in &place.items
         {
@@ -483,12 +488,23 @@ fn place_items(
                 ui.add_space(3.0);
                 ui.label(egui::RichText::new(map.category_name(&item.category)).size(theme::TINY_SIZE).color(colors(ui).faint));
             }
-            if item_row(ui, map, item, own_part(&item.item_name, name), std::ptr::eq(*item, selected)).clicked()
+            let is_selected = std::ptr::eq(*item, selected);
+            let row = item_row(ui, map, item, own_part(&item.item_name, name), is_selected);
+            if is_selected && is_new
+            {
+                // One more on either side says that the list goes on.
+                ui.scroll_to_rect(row.rect.expand2(vec2(0.0, ITEM_ROW)), None);
+            }
+            if row.clicked()
             {
                 action = Some(MapAction::Select(*index));
             }
         }
     });
+    if is_new
+    {
+        ui.data_mut(|data| return data.insert_temp(shown_last, key));
+    }
     return action;
 }
 

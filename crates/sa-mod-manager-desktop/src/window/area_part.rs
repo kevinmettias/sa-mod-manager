@@ -36,6 +36,11 @@ impl AreaPart
         let name_places = std::iter::once(inner_middle(&corners, &triangles)).chain(over_it).collect();
         return Some(Self { corners, triangles, bounds, name_places });
     }
+
+    pub(super) fn holds_place(&self, place: Pos2) -> bool
+    {
+        return self.bounds.contains(place) && self.triangles.iter().any(|triangle| return holds(corners_of(&self.corners, triangle), place));
+    }
 }
 
 /// Twice the surface of a triangle, below zero when it turns the other way.

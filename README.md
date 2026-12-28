@@ -167,8 +167,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang
-  territory has the color of the gang that holds it, with the number each one has at the foot of the map while
-  any of it is in view (San Andreas and Saints Row 2). Unexplored parts can be covered in blue: the
+  territory has the color of the gang that holds it, a shade calmer than in the game, and a border where its
+  ground ends; the number each gang has is at the foot of the map while any of it is in view (San Andreas and
+  Saints Row 2). Unexplored parts can be covered in blue: the
   squares of the map in San Andreas and GTA V, the neighborhoods in Saints Row 2.
   Closed areas are orange until the story opens them and red where they are guarded for good. Routes keep
   out of both; the warning sign above the stops takes what lies there into the route, and out of it again.
