@@ -21,6 +21,11 @@ const RANK_AT: f32 = 66.0;
 const PICTURE_AT: f32 = 108.0;
 const NAME_AT: f32 = 156.0;
 
+/// A row narrower than this has no picture, and one narrower than this no number: the
+/// name is what a mod is known by.
+const LEAST_FOR_PICTURE: f32 = 330.0;
+const LEAST_FOR_RANK: f32 = 270.0;
+
 const SWITCH_ROOM: f32 = 40.0;
 const RANK_ROOM: f32 = 38.0;
 const PICTURE_SIDE: f32 = 38.0;
@@ -66,6 +71,30 @@ pub(super) struct ModRow<'a>
     pub(super) count: usize,
     /// The order can be changed: no filter leaves mods out.
     pub(super) can_move: bool,
+}
+
+/// What a row has room for before the name, and where the name begins.
+#[derive(Debug, PartialEq)]
+struct BeforeName
+{
+    has_rank: bool,
+    has_picture: bool,
+    name_at: f32,
+}
+
+impl BeforeName
+{
+    fn of(width: f32) -> Self
+    {
+        let (has_rank, has_picture) = (width >= LEAST_FOR_RANK, width >= LEAST_FOR_PICTURE);
+        let name_at = match (has_rank, has_picture)
+        {
+            (_, true) => NAME_AT,
+            (true, false) => PICTURE_AT,
+            (false, false) => RANK_AT + 6.0,
+        };
+        return Self { has_rank, has_picture, name_at };
+    }
 }
 
 /// What of a row a test or the keyboard finds again.
@@ -123,11 +152,18 @@ impl ModRow<'_>
         {
             ask = Some(RowAsk::Enable(!self.entry.enabled));
         }
-        ask = self.rank_cell(ui, cell(RANK_AT, RANK_ROOM), is_near).or(ask);
-        self.paint_picture(ui, pos2(area.left() + PICTURE_AT + PICTURE_SIDE / 2.0, area.center().y));
+        let before = BeforeName::of(area.width());
+        if before.has_rank
+        {
+            ask = self.rank_cell(ui, cell(RANK_AT, RANK_ROOM), is_near).or(ask);
+        }
+        if before.has_picture
+        {
+            self.paint_picture(ui, pos2(area.left() + PICTURE_AT + PICTURE_SIDE / 2.0, area.center().y));
+        }
         let (signs_from, menu_ask) = self.signs(ui, area, is_near);
         ask = menu_ask.or(ask);
-        self.paint_name(ui, Rect::from_min_max(pos2(area.left() + NAME_AT, area.top()), pos2(signs_from - 10.0, area.bottom())));
+        self.paint_name(ui, Rect::from_min_max(pos2(area.left() + before.name_at, area.top()), pos2(signs_from - 10.0, area.bottom())));
 
         response.context_menu(|ui| ask = self.menu(ui).or(ask.take()));
         if response.double_clicked()
@@ -360,4 +396,20 @@ fn paint_rank(ui: &egui::Ui, middle: Pos2, rank: usize, color: Color32)
 {
     let font = theme::strong_font(ui.style(), theme::SMALL_SIZE);
     ui.painter().text(middle, egui::Align2::CENTER_CENTER, rank.saturating_add(1), font, color);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_narrow_row_leaves_its_room_to_the_name()
+    {
+        assert_eq!(BeforeName::of(600.0), BeforeName { has_rank: true, has_picture: true, name_at: NAME_AT });
+        assert_eq!(BeforeName::of(300.0), BeforeName { has_rank: true, has_picture: false, name_at: PICTURE_AT });
+        let narrow = BeforeName::of(210.0);
+        assert!(!narrow.has_rank && !narrow.has_picture);
+        assert!(narrow.name_at >= SWITCH_AT + SWITCH_ROOM, "the switch stays");
+    }
 }
