@@ -228,7 +228,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
 
     if is_near && only_button(ui, only).clicked()
     {
-        panel.hidden_categories = map.categories_but(category);
+        panel.hidden_categories = map.categories_but(&[category.to_string()]);
         return;
     }
     // The card would lie over the map, where the places of this category are to be

@@ -131,6 +131,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   words that say so. A click shows an item on the map,
   and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
   their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
+  The star at the corner of a card, or "Goal" in the head of its open list, makes a category one of your goals. They
+  stand first on the checklist until they are complete, in "Next up" and on the Overview, and "Show on the map"
+  above them opens the map with nothing but their places.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files. It opens with the land as large as the window has room for; "0" goes back to that.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.

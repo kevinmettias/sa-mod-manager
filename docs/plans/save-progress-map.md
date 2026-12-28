@@ -54,6 +54,8 @@ where the save stands in the story, which missions come next and what should be 
 the story moves on ([the story](#the-story-storytoml)). "Only what the game counts" leaves out the extra content.
 Where the package says what each category adds to the game's own percentage, that figure is a
 bar of parts, one for each category, and the cards can stand by what is left to gain.
+The Overview has the same bar. The player's goals, categories marked with a star, are kept with the view of the
+game in the preferences and not in the save.
 "Progress over the saves" draws the game's percentage and the checklist over the saves the
 profile had; a click on a point compares the shown save with that one. "Export…" writes
 the list as it is shown; its web page keeps ticks of its own for each game until "Clear my

@@ -14,6 +14,7 @@ use super::super::progress_marks::{figure_ring, paint_bar, share_of};
 use super::super::state_marks::CategoryLook;
 use crate::capabilities::progress::{CategoryProgress, PartState, StoryItem};
 use crate::theme::{self, colors};
+use std::collections::BTreeSet;
 
 const RING_SIDE: f32 = 116.0;
 
@@ -109,7 +110,7 @@ impl ManagerWindow
                 return;
             };
             let changes = progress_figures(ui, checklist, &name.unwrap_or_default(), &self.completion.since);
-            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist, foot - ABOVE_BUTTONS)).or(changes);
+            asked = next_missions(ui, checklist, &mut pointed).or(unfinished(ui, checklist, &self.completion.goals, foot - ABOVE_BUTTONS)).or(changes);
             // The buttons stand at the foot of the card.
             ui.add_space((foot - ui.cursor().top()).max(ABOVE_BUTTONS / 2.0));
             ui.horizontal_wrapped(|ui| {
@@ -273,13 +274,21 @@ fn categories_in(room: f32) -> usize
     return (room / (CATEGORY_HEIGHT + CATEGORY_GAP)) as usize;
 }
 
-/// The categories that are nearest to their end, down to the `foot` of the list,
-/// and where that leaves room those that are not begun.
-fn unfinished(ui: &mut egui::Ui, checklist: &Checklist, foot: f32) -> Option<Asked>
+/// What the player goes for, then the categories that are nearest to their end,
+/// down to the `foot` of the list, and where that leaves room those not begun.
+fn unfinished(ui: &mut egui::Ui, checklist: &Checklist, goals: &BTreeSet<String>, foot: f32) -> Option<Asked>
 {
     let categories = &checklist.report.categories;
-    let begun = category_list(ui, checklist, "Nearest to done", nearly_done(categories), foot, CATEGORIES_NAMED);
-    let not_begun: Vec<&CategoryProgress> = categories.iter().filter(|category| return category.done == 0 && category.total > 0).collect();
+    let is_goal = |category: &&CategoryProgress| return goals.contains(&category.id);
+    let wanted: Vec<&CategoryProgress> = categories.iter().filter(|category| return category.done < category.total).filter(is_goal).collect();
+    // A low card names as many as before, goals or not.
+    let others = CATEGORIES_NAMED.saturating_sub(wanted.len());
+    let wanted = category_list(ui, checklist, "Your goals", wanted, foot, CATEGORIES_NAMED);
+    let begun: Vec<&CategoryProgress> = nearly_done(categories).into_iter().filter(|category| return !is_goal(category)).collect();
+    let begun = if others > 0 { category_list(ui, checklist, "Nearest to done", begun, foot, others) } else { None };
+    let begun = wanted.or(begun);
+    let not_begun = categories.iter().filter(|category| return category.done == 0 && category.total > 0 && !is_goal(category));
+    let not_begun: Vec<&CategoryProgress> = not_begun.collect();
     let room = categories_in(foot - ui.cursor().top() - OVERLINE_ROOM);
     let is_worth_it = room.min(not_begun.len()) >= LEAST_NOT_BEGUN;
     return begun.or(is_worth_it.then(|| return category_list(ui, checklist, "Not begun yet", not_begun, foot, 0)).flatten());
@@ -392,7 +401,7 @@ mod tests
         let checklist = fixture_checklist(&ManualMarks::default());
         let begun: Vec<Asked> = nearly_done(&checklist.report.categories).iter().take(CATEGORIES_NAMED).map(|category| return Asked::Category(category.id.clone())).collect();
         assert!(!begun.is_empty(), "the fixture has begun something");
-        assert_eq!(asked_down_the_side(|ui| return unfinished(ui, &checklist, 0.0)), begun, "a low card names a few of what is begun");
+        assert_eq!(asked_down_the_side(|ui| return unfinished(ui, &checklist, &BTreeSet::new(), 0.0)), begun, "a low card names a few of what is begun");
     }
 
     #[test]
@@ -400,12 +409,14 @@ mod tests
     {
         let mut checklist = fixture_checklist(&ManualMarks::default());
         checklist.report.categories = vec![category("tags", 10, 100), category("races", 0, 27), category("jumps", 0, 70), category("none", 0, 0)];
-        let named = |foot: f32| {
-            let asked = asked_down_the_side(|ui| return unfinished(ui, &checklist, foot)).into_iter();
+        let named = |goals: &BTreeSet<String>, foot: f32| {
+            let asked = asked_down_the_side(|ui| return unfinished(ui, &checklist, goals, foot)).into_iter();
             return asked.map(|asked| return if let Asked::Category(id) = asked { id } else { String::new() }).collect::<Vec<_>>();
         };
-        assert_eq!(named(1000.0), ["tags", "races", "jumps"]);
-        assert_eq!(named(120.0), ["tags"], "one line of them is not worth the heading");
+        let none = BTreeSet::new();
+        assert_eq!(named(&none, 1000.0), ["tags", "races", "jumps"]);
+        assert_eq!(named(&none, 120.0), ["tags"], "one line of them is not worth the heading");
+        assert_eq!(named(&BTreeSet::from(["jumps".to_string()]), 1000.0), ["jumps", "tags"], "a goal comes first, begun or not");
     }
 
     #[test]

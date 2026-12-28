@@ -202,6 +202,55 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
     return (columns, width);
 }
 
+/// The star at the corner of a tile, and how near to it a click still counts.
+const STAR_BADGE: f32 = 17.0;
+const STAR_REACH: f32 = 26.0;
+
+/// What a click on a card asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum CardClick
+{
+    Toggle,
+    /// To make it a goal, or no longer.
+    Goal,
+}
+
+/// The star of a goal at the corner of its tile. Without a goal it is there while
+/// the pointer is on the card. Returns whether it was clicked.
+fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Rect, is_goal: bool) -> bool
+{
+    let is_near = ui.rect_contains_pointer(card.rect) || card.has_focus();
+    if !is_goal && !is_near
+    {
+        return false;
+    }
+    let at = pos2(tile.left() + 1.0, tile.top() + 1.0);
+    let star = ui.interact(Rect::from_center_size(at, Vec2::splat(STAR_REACH)), card.id.with("goal"), egui::Sense::click());
+    let words = if is_goal { "No longer a goal" } else { "Make it a goal" };
+    star.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, is_goal, words));
+    let (painter, colors) = (ui.painter(), colors(ui));
+    let is_pointed = star.hovered() || star.has_focus();
+    let (ground, ink) = match (is_goal, is_pointed)
+    {
+        (true, _) => (colors.accent, colors.on_accent),
+        (false, true) => (colors.chosen, colors.accent),
+        (false, false) => (colors.pressed, colors.text),
+    };
+    // The ring keeps it apart from a tile of any colour.
+    painter.circle_filled(at, STAR_BADGE / 2.0 + 2.0, if is_near { colors.hovered } else { colors.surface });
+    painter.circle_filled(at, STAR_BADGE / 2.0, ground);
+    let icon = if is_goal { Icon::StarFilled } else { Icon::Star };
+    icon.paint(painter, at, STAR_BADGE * 0.68, ink);
+    let star = star.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui(|ui| {
+        ui.label(words);
+        ui.label(theme::muted(ui, GOAL_WORDS));
+    });
+    return star.clicked();
+}
+
+/// What a goal is good for.
+pub(super) const GOAL_WORDS: &str = "Goals stand first here, on the Overview and in what is next";
+
 /// How a card stands among the others.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct CardState
@@ -214,8 +263,8 @@ pub(super) struct CardState
     pub(super) is_extra_told: bool,
 }
 
-/// One group. Returns whether it was clicked.
-pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> bool
+/// One group, and what a click on it asks for.
+pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, state: CardState) -> Option<CardClick>
 {
     let CardState { figure, is_open, is_extra_told } = state;
     let (card, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), egui::Sense::click());
@@ -224,11 +273,12 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     });
     if !ui.is_rect_visible(card)
     {
-        return response.clicked();
+        return response.clicked().then_some(CardClick::Toggle);
     }
     let colors = colors(ui);
-    let is_near = response.hovered() || response.has_focus();
-    let is_complete = group.total > 0 && group.done >= group.total;
+    // The pointer is on the card also where it is on the star.
+    let is_near = response.hovered() || response.has_focus() || (group.category.is_some() && ui.rect_contains_pointer(card));
+    let is_complete = group.is_complete();
     let fill = if is_near { colors.hovered } else { colors.surface };
     let edge = match (is_open, is_near)
     {
@@ -241,6 +291,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
 
     let tile = Rect::from_min_size(pos2(card.left() + PADDING, card.top() + PADDING), Vec2::splat(TILE_SIDE));
     paint_sign(ui, tile, sign);
+    let is_star_clicked = group.category.is_some() && goal_star(ui, &response, tile, group.is_goal);
 
     let first_line = card.top() + PADDING + 9.0;
     let second_line = first_line + 20.0;
@@ -343,13 +394,21 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
             kinds_in_words(ui, kinds);
         }
     });
-    return response.clicked();
+    return match (is_star_clicked, response.clicked())
+    {
+        (true, _) => Some(CardClick::Goal),
+        (false, true) => Some(CardClick::Toggle),
+        (false, false) => None,
+    };
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+    use super::super::listing::{ListingRequest, listed_groups};
+    use super::super::super::super::window::{ChecklistFilter, ChecklistGrouping, fixture_checklist};
+    use crate::capabilities::progress::ManualMarks;
 
     #[test]
     fn columns_follow_the_width_and_never_vanish()
@@ -378,6 +437,40 @@ mod tests
                 assert!(places.iter().skip(index + 1).all(|other| return !place.intersects(*other)), "{count} kinds");
             }
         }
+    }
+
+    #[test]
+    fn a_click_on_the_star_makes_a_goal_and_one_beside_it_opens_the_card()
+    {
+        let checklist = fixture_checklist(&ManualMarks::default());
+        let request = ListingRequest { grouping: ChecklistGrouping::Category, filter: ChecklistFilter::All, counted_only: false, region: None, character: None, search: "" };
+        let mut group = listed_groups(&checklist, &request).into_iter().next().expect("the fixture has categories");
+        let clicked = |group: &ItemGroup, at: egui::Pos2| {
+            let context = egui::Context::default();
+            let frame = |events: Vec<egui::Event>| {
+                let mut clicked = None;
+                let _ = context.run(egui::RawInput { events, ..Default::default() }, |context| {
+                    egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
+                        let state = CardState { figure: None, is_open: false, is_extra_told: false };
+                        clicked = group_card(ui, 400.0, group, &GroupSign::Icon(Icon::Flag), state);
+                    });
+                });
+                return clicked;
+            };
+            let button = |pressed: bool| return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            // The star is there once the pointer is on the card.
+            frame(vec![egui::Event::PointerMoved(at)]);
+            frame(vec![egui::Event::PointerMoved(at)]);
+            frame(vec![button(true)]);
+            return frame(vec![button(false)]);
+        };
+        let (star, name) = (pos2(PADDING + 1.0, PADDING + 1.0), pos2(200.0, 40.0));
+        assert_eq!(clicked(&group, star), Some(CardClick::Goal));
+        assert_eq!(clicked(&group, name), Some(CardClick::Toggle));
+        group.is_goal = true;
+        assert_eq!(clicked(&group, star), Some(CardClick::Goal), "the same star takes it back");
+        group.category = None;
+        assert_eq!(clicked(&group, star), Some(CardClick::Toggle), "only a category is a goal");
     }
 
     #[test]

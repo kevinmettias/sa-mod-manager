@@ -49,7 +49,8 @@ impl Together
                 When::Missed => When::Unsaid,
                 when => when,
             }),
-            Self::ByNeed { .. } if group.total > 0 && group.done >= group.total => CardHead::Standing(When::Done),
+            Self::ByNeed { .. } if group.is_complete() => CardHead::Standing(When::Done),
+            Self::ByNeed { .. } if group.is_goal => CardHead::Goals,
             Self::ByNeed { is_told: false } => CardHead::Standing(When::Unsaid),
             Self::ByNeed { .. } if group.is_extra => CardHead::Extra,
             Self::ByNeed { .. } => CardHead::Needed,
@@ -62,6 +63,8 @@ impl Together
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum CardHead
 {
+    /// What the player goes for, until it is complete.
+    Goals,
     Needed,
     Extra,
     Standing(When),
@@ -73,6 +76,7 @@ impl CardHead
     {
         return match self
         {
+            Self::Goals => "Your goals",
             Self::Needed => "Needed for 100%",
             Self::Extra => "Extra content, not needed for 100%",
             Self::Standing(When::Now) => "Something to do now",
@@ -208,8 +212,9 @@ pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
     }
 }
 
-/// The cards in their sections, each in the order it had.
-pub(super) fn card_sections<'a>(groups: Vec<&'a ItemGroup>, columns: usize, together: Together) -> Vec<CardSection<'a>>
+/// The cards in their sections, each in the order it had. Goals stand first also
+/// where the cards need no headings.
+pub(super) fn card_sections<'a>(mut groups: Vec<&'a ItemGroup>, columns: usize, together: Together) -> Vec<CardSection<'a>>
 {
     let rows = match together
     {
@@ -221,6 +226,7 @@ pub(super) fn card_sections<'a>(groups: Vec<&'a ItemGroup>, columns: usize, toge
     found.dedup();
     if found.len() < 2 || groups.len() <= columns.saturating_mul(rows)
     {
+        groups.sort_by_key(|group| return together.head_of(group) != CardHead::Goals);
         return vec![CardSection { head: None, groups }];
     }
     let section = |head: CardHead| {
@@ -252,6 +258,7 @@ mod tests
             left: String::new(),
             open,
             is_extra,
+            is_goal: false,
             gain: None,
             category: Some(0),
             kinds: Vec::new(),
@@ -300,6 +307,16 @@ mod tests
         };
         let groups = [with("Silent", None), with("Nearly", Some((60.0, 55.0))), with("Small", Some((10.0, 0.0))), with("Large", Some((30.0, 10.0)))];
         assert_eq!(told(&groups, 9, CardOrder::MostToGain, false), ["Large, Small, Nearly, Silent"]);
+    }
+
+    #[test]
+    fn goals_stand_first_until_they_are_complete()
+    {
+        let goal = |name: &str, done: usize, is_extra: bool| return ItemGroup { is_goal: true, ..group(name, (done, 4), is_extra, 1) };
+        let groups = [group("Races", (1, 4), false, 1), goal("Jumps", 1, true), goal("Tags", 0, false), goal("Gyms", 4, false)];
+        assert_eq!(told(&groups, 9, CardOrder::Game, true), ["Jumps, Tags, Races, Gyms"], "one row needs no headings");
+        assert_eq!(told(&groups, 2, CardOrder::Game, true), ["Your goals: Jumps, Tags", "Needed for 100%: Races", "Complete: Gyms"]);
+        assert_eq!(told(&groups, 2, CardOrder::Name, false), ["Your goals: Jumps, Tags", "Something left: Races", "Complete: Gyms"]);
     }
 
     #[test]

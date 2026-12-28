@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use super::{ChecklistAction, Checklist, sign_of_list};
-use super::group_cards::list_tile;
+use super::group_cards::{GOAL_WORDS, list_tile};
 use super::item_cell::{Marking, items_to_mark};
 use super::listing::{ItemGroup, ListedItem, MapPart};
 use super::super::super::theme;
@@ -87,9 +87,17 @@ impl HeadOf<'_>
                 ListHead::BelowItsCard => true,
                 ListHead::Alone(explained) => explained.is_first_with_distance(),
             };
-            if is_offered
+            if group.category.is_some()
             {
                 ui.add_space(4.0);
+                let icon = if group.is_goal { Icon::StarFilled } else { Icon::Star };
+                if Chip::new("Goal", group.is_goal).icon(icon).show(ui).on_hover_text(GOAL_WORDS).clicked()
+                {
+                    action = Some(ChecklistAction::Goal(group.key.clone()));
+                }
+            }
+            if is_offered
+            {
                 let chip = Chip::new("Nearest first", self.is_nearest_first).icon(Icon::Locate).show(ui);
                 if chip.on_hover_text("Begin every list with what lies nearest to where you saved, and say how far it is").clicked()
                 {
@@ -126,7 +134,7 @@ impl HeadOf<'_>
             let button = labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain);
             if button.on_hover_text("Open the map with only this category").clicked()
             {
-                action = Some(ChecklistAction::ShowCategoryOnMap(category.id.clone()));
+                action = Some(ChecklistAction::ShowCategoriesOnMap(vec![category.id.clone()]));
             }
         }
         let is_there = |item: &ListedItem| return checklist.mapped.contains(&item.category_id) && item.place.is_some();

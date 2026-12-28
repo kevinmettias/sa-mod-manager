@@ -91,6 +91,9 @@ pub(crate) struct GameView
     grouped: String,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     opened: BTreeSet<String>,
+    /// The categories the player goes for.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    goals: BTreeSet<String>,
 }
 
 /// The views of all games, by their folder.
@@ -267,6 +270,7 @@ impl ManagerWindow
             listed_nearest_first: self.completion.nearest_first,
             grouped: grouping_name(self.completion.grouping).to_string(),
             opened: self.completion.expanded.clone(),
+            goals: self.completion.goals.clone(),
         };
     }
 
@@ -304,6 +308,7 @@ impl ManagerWindow
         self.completion.nearest_first = view.listed_nearest_first;
         self.completion.grouping = grouping_named(&view.grouped);
         self.completion.expanded = view.opened;
+        self.completion.goals = view.goals;
     }
 }
 
@@ -348,7 +353,7 @@ mod tests
     #[test]
     fn a_view_reads_back_and_forgives_what_it_does_not_know()
     {
-        let view = GameView { looked_at: Some((3.0, [0.25, 0.75])), list_folded: true, listed: "all".to_string(), ..hiding("tags") };
+        let view = GameView { looked_at: Some((3.0, [0.25, 0.75])), list_folded: true, listed: "all".to_string(), goals: BTreeSet::from(["races".to_string()]), ..hiding("tags") };
         let text = serde_json::to_string(&view).expect("a view is plain data");
         assert_eq!(serde_json::from_str::<GameView>(&text).expect("it reads back"), view);
         let later: GameView = serde_json::from_str(r#"{"grouped":"weather","colors":3}"#).expect("a later one reads");

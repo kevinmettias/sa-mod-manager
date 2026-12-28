@@ -6,7 +6,7 @@ use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
-use self::group_cards::{CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
+use self::group_cards::{CardClick, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{Explained, HeadOf, ListHead};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
@@ -188,8 +188,10 @@ enum ChecklistAction
     ShowRegionOnMap,
     /// Mark what changed since the save before on the map.
     ShowChangesOnMap,
-    /// Open the map on this category alone, with the filter and the region of the list.
-    ShowCategoryOnMap(String),
+    /// Open the map on these categories alone, with the filter and the region of the list.
+    ShowCategoriesOnMap(Vec<String>),
+    /// Go for this category, or no longer.
+    Goal(String),
     /// Open the map on this part of the game, with the filter of the list.
     ShowPartOnMap(MapPart),
     /// The pointer is on this item: a map on the page shows where it is.
@@ -232,7 +234,7 @@ impl ManagerWindow
         {
             return;
         };
-        let everywhere = Narrowed { counted_only: false, region: None, character: None };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals };
         match next_card(ui, &checklist, everywhere, most)
         {
             Some(ChecklistAction::ListNearest) =>
@@ -257,7 +259,7 @@ impl ManagerWindow
     /// What that list names, for a map to mark.
     pub(super) fn nearest_to_do(&self, most: usize) -> Vec<MarkerKey>
     {
-        let everywhere = Narrowed { counted_only: false, region: None, character: None };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals };
         let checklist = self.completion.checklist.as_ref();
         return checklist.map(|checklist| return nearest_of_each_kind(checklist, everywhere, most)).unwrap_or_default();
     }
@@ -320,9 +322,13 @@ impl ManagerWindow
         };
         let counts = filter_counts(checklist, &request(grouping.unwrap_or_default()));
         let mut listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
-        for group in listed.iter_mut().flat_map(|(_, groups)| return groups).filter(|_| return self.completion.nearest_first)
+        for group in listed.iter_mut().flat_map(|(_, groups)| return groups)
         {
-            group.put_nearest_first();
+            group.is_goal = group.category.is_some() && self.completion.goals.contains(&group.key);
+            if self.completion.nearest_first
+            {
+                group.put_nearest_first();
+            }
         }
         let asked = Asked { filter, is_searching: !search.is_empty(), found: counts.of(ChecklistFilter::All) };
         let is_table = |grouping: &ChecklistGrouping| {
@@ -337,7 +343,7 @@ impl ManagerWindow
         let mut since = std::mem::take(&mut self.completion.since);
         let mut chart = std::mem::take(&mut self.completion.history);
         let shape = PageShape::of(ui.available_width());
-        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character };
+        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character, goals: &self.completion.goals };
         // The chart is the last card of the column that leaves it room.
         let mut last = LastCard::of(ui, &checklist.save);
         if shape != PageShape::Stacked
@@ -500,11 +506,12 @@ impl ManagerWindow
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
-            Some(ChecklistAction::ShowCategoryOnMap(category)) =>
+            Some(ChecklistAction::Goal(category)) => self.completion.turn_goal(category),
+            Some(ChecklistAction::ShowCategoriesOnMap(categories)) =>
             {
                 let filter = self.completion.filter.where_told(checklist.report.story.is_some());
                 let (only_missing, only_now) = on_the_map(filter);
-                self.map_panel.show_alone(category, only_missing);
+                self.map_panel.show_alone(categories, only_missing);
                 self.map_panel.only_now = only_now;
                 self.map_panel.region.clone_from(&self.completion.region);
                 self.map_panel.character.clone_from(&self.completion.character);
@@ -609,7 +616,13 @@ impl ManagerWindow
         {
             if let Some(head) = section.head
             {
-                card_section_head(ui, head, section.groups.len());
+                // The goals together are what a player wants to see on the map.
+                let on_map = section.groups.iter().filter(|group| return head == CardHead::Goals && checklist.mapped.contains(&group.key));
+                let on_map: Vec<String> = on_map.map(|group| return group.key.clone()).collect();
+                if card_section_head(ui, head, section.groups.len(), !on_map.is_empty())
+                {
+                    action = Some(ChecklistAction::ShowCategoriesOnMap(on_map));
+                }
             }
             let is_extra_told = section.head == Some(CardHead::Extra);
             for row in section.groups.chunks(columns)
@@ -618,9 +631,11 @@ impl ManagerWindow
                     for group in row
                     {
                         let state = CardState { figure: figure_of(group), is_open: is_open(group), is_extra_told };
-                        if group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
+                        match group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                         {
-                            action = Some(ChecklistAction::Toggle(group.key.clone()));
+                            Some(CardClick::Toggle) => action = Some(ChecklistAction::Toggle(group.key.clone())),
+                            Some(CardClick::Goal) => action = Some(ChecklistAction::Goal(group.key.clone())),
+                            None => {}
                         }
                     }
                 });
@@ -767,19 +782,31 @@ impl ManagerWindow
 fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
 {
     let sign = sign_of_standing(ui, head.when);
-    head_line(ui, sign, &head.text, count);
+    head_line(ui, sign, &head.text, count, |_| {});
 }
 
-/// What stands over the cards of one section, and how many they are.
-fn card_section_head(ui: &mut egui::Ui, head: CardHead, count: usize)
+/// What stands over the cards of one section, and how many they are. Returns
+/// whether the button to the map was clicked, where one is wanted.
+fn card_section_head(ui: &mut egui::Ui, head: CardHead, count: usize, has_map_button: bool) -> bool
 {
     let sign = match head
     {
         CardHead::Standing(when) => sign_of_standing(ui, when),
+        CardHead::Goals => (Icon::StarFilled, theme::colors(ui).accent),
         CardHead::Needed => (Icon::Flag, theme::colors(ui).accent),
         CardHead::Extra => (Icon::Plus, theme::colors(ui).muted),
     };
-    head_line(ui, sign, head.text(), count);
+    let mut is_map_wanted = false;
+    head_line(ui, sign, head.text(), count, |ui| {
+        if has_map_button
+        {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let button = labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain);
+                is_map_wanted = button.on_hover_text("Open the map with only your goals").clicked();
+            });
+        }
+    });
+    return is_map_wanted;
 }
 
 fn sign_of_standing(ui: &egui::Ui, when: When) -> (Icon, egui::Color32)
@@ -795,7 +822,8 @@ fn sign_of_standing(ui: &egui::Ui, when: When) -> (Icon, egui::Color32)
     };
 }
 
-fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), text: &str, count: usize)
+/// A sign, some words, how many they stand for, and what is at the end of the line.
+fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), text: &str, count: usize, end: impl FnOnce(&mut egui::Ui))
 {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
@@ -809,6 +837,7 @@ fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), text: &str
             ui.add(egui::Label::new(theme::strong(ui, text, theme::SMALL_SIZE)).truncate()).on_hover_text(text);
         });
         ui.label(count);
+        end(ui);
     });
 }
 
@@ -1082,6 +1111,7 @@ mod tests
                 left: "9 missing".to_string(),
                 open: OpenNow::default(),
                 is_extra: false,
+                is_goal: false,
                 gain: None,
                 category: Some(0),
                 kinds: Vec::new(),

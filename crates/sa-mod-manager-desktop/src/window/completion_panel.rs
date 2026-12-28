@@ -318,6 +318,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) order: CardOrder,
     /// The lists begin with what lies nearest to where the player saved.
     pub(crate) nearest_first: bool,
+    /// The categories the player goes for. They stand before the others.
+    pub(crate) goals: BTreeSet<String>,
     /// List only what lies in this city or county.
     pub(crate) region: Option<String>,
     /// List only what this one of the characters can do.
@@ -474,6 +476,15 @@ impl CompletionPanelState
         self.expanded = categories.into_iter().collect();
     }
 
+    /// Go for a category, or no longer.
+    pub(crate) fn turn_goal(&mut self, category: String)
+    {
+        if !self.goals.remove(&category)
+        {
+            self.goals.insert(category);
+        }
+    }
+
     /// Drop everything read for the previous game and take up this one's marks.
     pub(crate) fn open_game(&mut self, game_root: &Path)
     {
@@ -481,6 +492,7 @@ impl CompletionPanelState
         self.checklist = None;
         self.error = None;
         self.expanded.clear();
+        self.goals.clear();
         self.just_opened = None;
         self.search.clear();
         self.save_marks = SaveMarks::default();

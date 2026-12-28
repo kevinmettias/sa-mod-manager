@@ -120,6 +120,8 @@ pub(super) struct ItemGroup
     pub(super) open: OpenNow,
     /// The game's own 100% needs nothing of it.
     pub(super) is_extra: bool,
+    /// The player goes for it.
+    pub(super) is_goal: bool,
     /// What a category adds to the game's own percentage, where that is known.
     pub(super) gain: Option<GameGain>,
     /// The category it is, when it is one.
@@ -146,6 +148,11 @@ pub(super) enum MapPart
 
 impl ItemGroup
 {
+    pub(super) fn is_complete(&self) -> bool
+    {
+        return self.total > 0 && self.done >= self.total;
+    }
+
     /// The part of the map that has its items; none for the rest that belongs nowhere.
     pub(super) fn on_the_map(&self) -> Option<MapPart>
     {
@@ -610,6 +617,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 left: left_over(category.missing, category.unknown, category.unknown_reason.as_deref()),
                 open: OpenNow::of(seen.iter().filter(|item| return item.category_index == index)),
                 is_extra: false,
+                is_goal: false,
                 gain: gains.get(index).copied().flatten(),
                 category: Some(index),
                 kinds: Vec::new(),
@@ -749,6 +757,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         left: left_over(missing, unknown, None),
         open: OpenNow::of(items.iter().copied()),
         is_extra: false,
+        is_goal: false,
         gain: None,
         category: None,
         kinds: kinds_left(items),
@@ -850,6 +859,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         },
         open: OpenNow::default(),
         is_extra: false,
+        is_goal: false,
         gain: None,
         category: None,
         kinds: Vec::new(),
@@ -1013,6 +1023,7 @@ mod tests
                 left: String::new(),
                 open: OpenNow::default(),
                 is_extra: false,
+                is_goal: false,
                 gain: None,
                 category: None,
                 kinds: Vec::new(),

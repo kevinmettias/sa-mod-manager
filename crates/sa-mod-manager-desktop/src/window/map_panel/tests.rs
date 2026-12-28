@@ -747,7 +747,7 @@ fn places_for_a_category_that_the_game_does_not_have_are_told()
 fn another_page_can_ask_for_one_category_alone_before_the_map_is_there()
 {
     let mut panel = MapPanelState { region: Some("Los Santos".to_string()), only_now: true, ..MapPanelState::default() };
-    panel.show_alone("tags".to_string(), true);
+    panel.show_alone(vec!["tags".to_string()], true);
     let map = sample_map();
     let (canvas, picture) = (egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(400.0, 400.0)), vec2(200.0, 200.0));
     panel.fit_if_wanted(&map, canvas, picture);
@@ -758,4 +758,7 @@ fn another_page_can_ask_for_one_category_alone_before_the_map_is_there()
     panel.fit_wanted = true;
     panel.fit_if_wanted(&map, canvas, picture);
     assert!(panel.hidden_categories.is_empty());
+    panel.show_alone(vec!["tags".to_string(), "jumps".to_string()], true);
+    panel.fit_if_wanted(&map, canvas, picture);
+    assert!(panel.hidden_categories.is_empty(), "both were asked for");
 }

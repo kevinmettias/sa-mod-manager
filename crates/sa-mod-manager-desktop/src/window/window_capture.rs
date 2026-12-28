@@ -221,6 +221,10 @@ fn apply_view(
             ui.completion.expanded.insert(value.to_string());
             ui.completion.just_opened = Some(value.to_string());
         }
+        "goal" =>
+        {
+            ui.completion.goals.insert(value.to_string());
+        }
         "show" =>
         {
             ui.completion.filter = match value

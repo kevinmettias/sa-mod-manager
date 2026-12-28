@@ -181,7 +181,7 @@ impl ManagerWindow
             }
             Some(Asked::OnMap(category)) =>
             {
-                self.map_panel.show_alone(category, true);
+                self.map_panel.show_alone(vec![category], true);
                 self.tab = UiTab::Map;
             }
             None => {}

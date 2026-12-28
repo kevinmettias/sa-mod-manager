@@ -23,12 +23,19 @@ enum Part
     /// A path that ends where it started.
     Loop(&'static [[f32; 2]]),
     Filled(&'static [[f32; 2]]),
+    /// The same for a shape that is not convex, but is seen whole from its middle.
+    Solid(&'static [[f32; 2]]),
     /// A circle by its middle and its radius.
     Ring(f32, f32, f32),
     Dot(f32, f32, f32),
     /// A part of a circle, from and to in turns, clockwise from the right.
     Arc { middle: [f32; 2], radius: f32, from: f32, to: f32 },
 }
+
+/// The corners of a star, from the one at its top.
+const STAR: &[[f32; 2]] = &[
+    [12.0, 3.1], [14.35, 9.46], [21.13, 9.73], [15.8, 13.94], [17.64, 20.47], [12.0, 16.7], [6.36, 20.47], [8.2, 13.94], [2.87, 9.73], [9.65, 9.46],
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Icon
@@ -89,13 +96,15 @@ pub(super) enum Icon
     Lock,
     LockOpen,
     Dumbbell,
+    Star,
+    StarFilled,
 }
 
 impl Icon
 {
     fn parts(self) -> &'static [Part]
     {
-        use Part::{Arc, Dot, Filled, Loop, Path, Ring};
+        use Part::{Arc, Dot, Filled, Loop, Path, Ring, Solid};
         return match self
         {
             Icon::Overview => &[
@@ -212,6 +221,8 @@ impl Icon
                 Path(&[[2.8, 8.6], [2.8, 15.4]]), Path(&[[21.2, 8.6], [21.2, 15.4]]),
                 Path(&[[6.6, 12.0], [17.4, 12.0]]),
             ],
+            Icon::Star => &[Loop(STAR)],
+            Icon::StarFilled => &[Solid(STAR)],
             Icon::Award => &[
                 Ring(12.0, 9.0, 6.2),
                 Path(&[[8.4, 14.2], [6.8, 21.5], [12.0, 18.4], [17.2, 21.5], [15.6, 14.2]]),
@@ -334,6 +345,12 @@ impl Icon
                 Part::Path(points) => painter.add(Shape::line(place(points), stroke)),
                 Part::Loop(points) => painter.add(Shape::closed_line(place(points), stroke)),
                 Part::Filled(points) => painter.add(Shape::convex_polygon(place(points), color, Stroke::NONE)),
+                Part::Solid(points) =>
+                {
+                    painter.add(filled_from_its_middle(&place(points), color));
+                    // Its edge is smooth, and its corners are round.
+                    painter.add(Shape::closed_line(place(points), Stroke::new(LINE * scale * 0.5, color)))
+                }
                 Part::Ring(x, y, radius) => painter.circle_stroke(at(*x, *y), radius * scale, stroke),
                 Part::Dot(x, y, radius) => painter.circle_filled(at(*x, *y), radius * scale, color),
                 Part::Arc { middle: [x, y], radius, from, to } =>
@@ -352,6 +369,24 @@ impl Icon
         self.paint(ui.painter(), cell.center(), side, color);
         return response;
     }
+}
+
+/// The shape within these corners, which is seen whole from its middle.
+fn filled_from_its_middle(corners: &[Pos2], color: Color32) -> Shape
+{
+    // cast: allow an icon has a handful of corners
+    let count = corners.len() as u32;
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(egui::Rect::from_points(corners).center(), color);
+    for corner in corners
+    {
+        mesh.colored_vertex(*corner, color);
+    }
+    for (one, next) in (1..=count).zip((1..=count).cycle().skip(1))
+    {
+        mesh.add_triangle(0, one, next);
+    }
+    return Shape::mesh(mesh);
 }
 
 /// The points of a part of a circle, from and to in turns.
@@ -443,13 +478,14 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 50] = [
+    const ALL: [Icon; 55] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled,
     ];
 
     #[test]
@@ -461,7 +497,7 @@ mod tests
             {
                 let reached: Vec<[f32; 2]> = match part
                 {
-                    Part::Path(points) | Part::Loop(points) | Part::Filled(points) => points.to_vec(),
+                    Part::Path(points) | Part::Loop(points) | Part::Filled(points) | Part::Solid(points) => points.to_vec(),
                     Part::Ring(x, y, radius) | Part::Dot(x, y, radius) | Part::Arc { middle: [x, y], radius, .. } =>
                     {
                         vec![[x - radius, y - radius], [x + radius, y + radius]]

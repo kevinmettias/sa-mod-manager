@@ -15,14 +15,17 @@ use super::sections::When;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
 use crate::capabilities::progress::{Availability, ItemStanding};
+use std::collections::BTreeSet;
 
-/// What the checklist is narrowed to, which holds here too.
+/// What the checklist is narrowed to, which holds here too, and what the player
+/// goes for.
 #[derive(Clone, Copy)]
 pub(super) struct Narrowed<'a>
 {
     pub(super) counted_only: bool,
     pub(super) region: Option<&'a str>,
     pub(super) character: Option<&'a str>,
+    pub(super) goals: &'a BTreeSet<String>,
 }
 
 /// The nearest item of one kind.
@@ -32,13 +35,21 @@ struct NextItem<'a>
     /// How many others of its category can be done now.
     others: usize,
     turn: Turn,
+    is_goal: bool,
 }
 
-fn next_items(nearest: &[ListedItem]) -> Vec<NextItem<'_>>
+/// The nearest of each kind, those of the goals first.
+fn next_items<'l>(nearest: &'l [ListedItem], goals: &BTreeSet<String>) -> Vec<NextItem<'l>>
 {
     let things = nearest.iter().map(|item| return (item.category_id.as_str(), Turn::of(item.standing.as_ref(), item.is_needed)));
     let firsts = first_of_each_kind(things).into_iter();
-    return firsts.filter_map(|first| return Some(NextItem { item: nearest.get(first.at)?, others: first.others, turn: first.turn })).collect();
+    let next = firsts.filter_map(|first| {
+        let item = nearest.get(first.at)?;
+        return Some(NextItem { item, others: first.others, turn: first.turn, is_goal: goals.contains(&item.category_id) });
+    });
+    let (mut goals, others): (Vec<NextItem<'l>>, Vec<NextItem<'l>>) = next.partition(|next| return next.is_goal);
+    goals.extend(others);
+    return goals;
 }
 
 /// How much money or which skill is missing, where the hint tells an ending instead.
@@ -69,14 +80,14 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Vec<Li
 pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Vec<MarkerKey>
 {
     let items = nearest_first(checklist, narrowed).unwrap_or_default();
-    return next_items(&items).iter().take(most).map(|next| return next.item.key()).collect();
+    return next_items(&items, narrowed.goals).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
 /// The card with so many kinds at most; nothing while no place of an item is known.
 pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
     let nearest = nearest_first(checklist, narrowed)?;
-    let kinds = next_items(&nearest);
+    let kinds = next_items(&nearest, narrowed.goals);
     if kinds.is_empty()
     {
         return None;
@@ -98,10 +109,18 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         let is_start = checklist.players.iter().all(|player| return player.is_start);
         let from = if is_start { "where the game goes on" } else { "where you saved" };
         ui.label(theme::muted(ui, format!("Nearest of its kind to {from}")));
-        let mut words = TurnWords::of(kinds.iter().take(most).map(|next| return (next.turn, next.item.standing.as_ref())));
-        for next in kinds.iter().take(most)
+        let goals = kinds.iter().take(most).filter(|next| return next.is_goal).count();
+        let others = kinds.iter().take(most).skip(goals);
+        let mut words = TurnWords::of(others.map(|next| return (next.turn, next.item.standing.as_ref())));
+        for (at, next) in kinds.iter().take(most).enumerate()
         {
-            if let Some(words) = words.before(next.turn)
+            let head = match at
+            {
+                0 if goals > 0 => Some("Your goals"),
+                _ if at < goals => None,
+                _ => words.before(next.turn).or((goals > 0 && at == goals).then_some("Besides your goals")),
+            };
+            if let Some(words) = head
             {
                 ui.add_space(6.0);
                 ui.label(theme::muted(ui, words));
@@ -165,6 +184,7 @@ mod tests
     use super::*;
     use super::super::super::first_of_kind::tests::too_hard;
     use crate::capabilities::progress::Ending;
+    use crate::capabilities::world_map::MarkerState;
 
     fn ending() -> Ending
     {
@@ -178,6 +198,34 @@ mod tests
             again_after: Vec::new(),
             then: None,
         };
+    }
+
+    #[test]
+    fn what_the_player_goes_for_comes_first()
+    {
+        let item = |kind: &str, is_needed: bool| {
+            return ListedItem {
+                category_id: kind.to_string(),
+                category: kind.to_string(),
+                id: kind.to_string(),
+                name: kind.to_string(),
+                state: MarkerState::Missing,
+                place: None,
+                is_needed: Some(is_needed),
+                hint: String::new(),
+                standing: None,
+                person: None,
+                characters: Vec::new(),
+            };
+        };
+        let nearest = [item("races", true), item("jumps", false), item("tags", true), item("jumps", false), item("gyms", true)];
+        let kinds = |goals: &[&str]| {
+            let goals = goals.iter().map(|goal| return (*goal).to_string()).collect();
+            return next_items(&nearest, &goals).iter().map(|next| return (next.item.name.clone(), next.others)).collect::<Vec<_>>();
+        };
+        let named = |kinds: [(&str, usize); 4]| return kinds.map(|(name, others)| return (name.to_string(), others)).to_vec();
+        assert_eq!(kinds(&[]), named([("races", 0), ("tags", 0), ("gyms", 0), ("jumps", 1)]));
+        assert_eq!(kinds(&["jumps", "gyms", "of another game"]), named([("gyms", 0), ("jumps", 1), ("races", 0), ("tags", 0)]));
     }
 
     #[test]

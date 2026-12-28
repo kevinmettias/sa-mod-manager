@@ -449,10 +449,10 @@ impl ShownMap
         return report.unknown_reason.as_deref();
     }
 
-    /// Every category that has places on the map, without this one.
-    pub(crate) fn categories_but(&self, category: &str) -> BTreeSet<String>
+    /// Every category that has places on the map, without these.
+    pub(crate) fn categories_but(&self, shown: &[String]) -> BTreeSet<String>
     {
-        let others = self.model.layout.layers.iter().filter(|layer| return layer.category != category);
+        let others = self.model.layout.layers.iter().filter(|layer| return !shown.contains(&layer.category));
         return others.map(|layer| return layer.category.clone()).collect();
     }
 
@@ -607,8 +607,8 @@ pub(crate) struct MapPanelState
     pub(crate) textures: super::map_textures::MapTextures,
     /// A marker to open once the map is there: `package:category:item`.
     link: Option<String>,
-    /// The category to show alone once the map is there.
-    alone_wanted: Option<String>,
+    /// The categories to show alone once the map is there.
+    alone_wanted: Option<Vec<String>>,
     load: PanelLoad<ShownMap>,
     sharpening: Option<Sharpening>,
     /// The next read takes the map from the game's files again.
@@ -1202,9 +1202,9 @@ impl MapPanelState
         {
             return;
         }
-        if let Some(category) = self.alone_wanted.take()
+        if let Some(categories) = self.alone_wanted.take()
         {
-            self.hidden_categories = map.categories_but(&category);
+            self.hidden_categories = map.categories_but(&categories);
         }
         match self.shown_part(map)
         {
@@ -1254,16 +1254,16 @@ impl MapPanelState
         }
     }
 
-    /// Show the places of this category and nothing else as soon as the map is
+    /// Show the places of these categories and nothing else as soon as the map is
     /// there: all of them, or those with something missing.
-    pub(crate) fn show_alone(&mut self, category: String, only_missing: bool)
+    pub(crate) fn show_alone(&mut self, categories: Vec<String>, only_missing: bool)
     {
         self.clear_filters();
         self.only_missing = only_missing;
         self.selected = None;
         self.pins.selected = None;
         self.listing = MapListing::Categories;
-        self.alone_wanted = Some(category);
+        self.alone_wanted = Some(categories);
         self.fit_wanted = true;
     }
 
