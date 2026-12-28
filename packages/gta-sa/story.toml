@@ -168,8 +168,9 @@ items = [
     "missions_desert/black-project", "missions_desert/green-goo", "missions_las_venturas/don-peyote",
 ]
 
+# Nobody gives these: the player finds them at the garage.
 [[person]]
-name = "CJ"
+name = "Doherty garage"
 items = ["missions_san_fierro/wear-flowers-in-your-hair", "missions_san_fierro/deconstruction"]
 
 [[person]]
