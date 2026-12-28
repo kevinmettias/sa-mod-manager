@@ -5,9 +5,10 @@
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
-use self::controls::{ControlClick, Offered, ViewSettings, controls};
+use self::controls::{ControlClick, Foldable, Offered, ViewSettings, controls};
 pub(super) use self::group_cards::goal_star;
 pub(super) use self::time_left::TimeLeft;
+use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking};
 use self::list_head::{Explained, HeadOf, ListHead};
@@ -28,10 +29,12 @@ use super::save_picker::PickerStatus;
 use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
 use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
+use crate::capabilities::world_map::regions::ELSEWHERE;
 use crate::workspace::{SaveHistory, SessionProgress};
 
 mod card_sections;
 mod controls;
+mod districts;
 mod export;
 mod gain_bar;
 mod group_cards;
@@ -174,6 +177,12 @@ impl Asked
 enum ChecklistAction
 {
     Toggle(String),
+    /// Show the regions that are folded away, or else what is in each group.
+    OpenMore { groups: Vec<String>, regions: Vec<String> },
+    /// Close each group, or else fold the regions away.
+    CloseMore { groups: Vec<String>, regions: Vec<String> },
+    /// Fold the districts of a region away, or show them again.
+    TurnRegion(String),
     /// Whether the lists begin with what lies nearest.
     NearestFirst(bool),
     ShowOnMap { category: String, item: String },
@@ -191,8 +200,8 @@ enum ChecklistAction
     ListEveryHit,
     /// List a category of a region.
     ListRegion(WantedList),
-    /// Open the map on the region that is listed.
-    ShowRegionOnMap,
+    /// Open the map on this region alone.
+    ShowRegionOnMap(String),
     /// Mark what changed since the save before on the map.
     ShowChangesOnMap,
     /// Mark what the time of playing brought whose first save was written then.
@@ -346,9 +355,11 @@ impl ManagerWindow
             return *grouping == ChecklistGrouping::Region && !asked.is_searching && fits_a_table(offered.regions.len());
         };
         let has_table = listed.as_ref().is_some_and(|(grouping, _)| return is_table(grouping));
-        let has_cards = !has_table && listed.as_ref().is_some_and(|(_, groups)| {
-            return asked.has_cards(groups.iter().filter(|group| return asked.shows(group)).count());
-        });
+        let shown_groups = listed.as_ref().map_or(0, |(_, groups)| return groups.iter().filter(|group| return asked.shows(group)).count());
+        let has_cards = !has_table && asked.has_cards(shown_groups);
+        // Of one region alone, the line above says it all.
+        let stands_by_region = has_cards && grouping == Some(ChecklistGrouping::Area) && offered.has_wide_regions && region.is_none();
+        let regions = (stands_by_region && shown_groups > FEW_DISTRICTS).then(|| return tallies.regions());
         let mut action = None;
         // The list borrows the whole panel, so these two are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);
@@ -397,7 +408,13 @@ impl ManagerWindow
             region: &mut self.completion.region,
             character: &mut self.completion.character,
         };
-        let clicked = controls(ui, settings, &offered, &counts, has_cards);
+        let foldable = match (has_cards, regions.is_some())
+        {
+            (false, _) => Foldable::Nothing,
+            (true, false) => Foldable::Groups,
+            (true, true) => Foldable::GroupsAndRegions,
+        };
+        let clicked = controls(ui, settings, &offered, &counts, foldable);
         ui.add_space(4.0);
         let area = egui::ScrollArea::vertical().id_salt("completion_scroll").auto_shrink([false, false]);
         let list = show_faded_at(ui, area, if has_table { FadedEnds::Lower } else { FadedEnds::Both }, |ui| {
@@ -421,13 +438,13 @@ impl ManagerWindow
                     {
                         action = match region_head(ui, name, tally)
                         {
-                            Some(RegionClick::ShowOnMap) => Some(ChecklistAction::ShowRegionOnMap),
+                            Some(RegionClick::ShowOnMap) => Some(ChecklistAction::ShowRegionOnMap(name.to_string())),
                             Some(RegionClick::Leave) => Some(ChecklistAction::ListRegion(WantedList { region: None, category: None })),
                             None => action.take(),
                         };
                         ui.add_space(4.0);
                     }
-                    action = self.checklist_groups(ui, checklist, listed, asked).or(action.take());
+                    action = self.checklist_groups(ui, checklist, listed, (asked, regions.as_deref())).or(action.take());
                 }
                 None =>
                 {
@@ -461,13 +478,22 @@ impl ManagerWindow
         {
             self.completion.just_opened = None;
         }
-        match (clicked, &listed)
+        let region_names: Vec<String> = match &regions
+        {
+            Some(regions) => regions.iter().copied().chain([ELSEWHERE]).map(str::to_string).collect(),
+            None => Vec::new(),
+        };
+        let action = match (clicked, &listed)
         {
             (Some(ControlClick::OpenAll), Some((_, listed))) =>
             {
-                self.completion.expanded.extend(listed.iter().map(|group| return group.key.clone()));
+                Some(ChecklistAction::OpenMore { groups: keys_of(listed), regions: region_names })
             }
-            (Some(ControlClick::CloseAll), _) => self.completion.expanded.clear(),
+            (Some(ControlClick::CloseAll), listed) =>
+            {
+                let groups = listed.as_ref().map(|(_, listed)| return keys_of(listed)).unwrap_or_default();
+                Some(ChecklistAction::CloseMore { groups, regions: region_names })
+            }
             (Some(ControlClick::Export), Some((grouping, listed))) =>
             {
                 let exported = self::export::exported_list(&self.completion, *grouping, checklist, listed);
@@ -475,8 +501,8 @@ impl ManagerWindow
                 self.land_below_the_list(ui, title, below);
                 return;
             }
-            (Some(ControlClick::OpenAll | ControlClick::Export), None) | (None, _) => {}
-        }
+            (Some(ControlClick::OpenAll | ControlClick::Export), None) | (None, _) => action,
+        };
         match action
         {
             None => {}
@@ -488,6 +514,9 @@ impl ManagerWindow
                     self.completion.just_opened = Some(category);
                 }
             }
+            Some(ChecklistAction::OpenMore { groups, regions }) => self.completion.open_more(groups, &regions),
+            Some(ChecklistAction::CloseMore { groups, regions }) => self.completion.close_more(&groups, regions),
+            Some(ChecklistAction::TurnRegion(region)) => self.completion.turn_region(region),
             Some(ChecklistAction::List(filter)) =>
             {
                 (self.completion.filter, self.completion.grouping) = (filter, ChecklistGrouping::Category);
@@ -516,10 +545,10 @@ impl ManagerWindow
                 self.map_panel.open_session(first_unix);
                 self.tab = UiTab::Map;
             }
-            Some(ChecklistAction::ShowRegionOnMap) =>
+            Some(ChecklistAction::ShowRegionOnMap(region)) =>
             {
                 self.map_panel.clear_filters();
-                self.map_panel.region.clone_from(&self.completion.region);
+                self.map_panel.region = Some(region);
                 self.map_panel.character.clone_from(&self.completion.character);
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
@@ -599,7 +628,14 @@ impl ManagerWindow
     }
 
     /// The groups: their cards with the lists of the open ones, or the lists alone.
-    fn checklist_groups(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[ItemGroup], asked: Asked) -> Option<ChecklistAction>
+    /// Districts stand by their regions, where those are given.
+    fn checklist_groups(
+        &self,
+        ui: &mut egui::Ui,
+        checklist: &Checklist,
+        groups: &[ItemGroup],
+        (asked, regions): (Asked, Option<&[&str]>),
+    ) -> Option<ChecklistAction>
     {
         let mut action = None;
         let Asked { filter, is_searching, found } = asked;
@@ -616,21 +652,16 @@ impl ManagerWindow
         {
             return self.lists_alone(ui, checklist, &shown).or(action);
         }
-        let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
         let together = Together::of(self.completion.grouping, filter, checklist.data.progress.tells_needed());
         let order = if together == Together::AsTheyAre { CardOrder::Game } else { self.completion.order };
         put_in_order(&mut shown, order);
-        let figure_of = |group: &ItemGroup| {
-            return match order
-            {
-                CardOrder::Nearest => distance_in_words(NearestItem::of(group)?.way()?, checklist.is_in_metres).map(CardFigure::Distance),
-                // What a district or a person is worth stands nowhere else.
-                _ if order == CardOrder::MostToGain || group.category.is_none() => group.worth_in_figures().map(CardFigure::Worth),
-                _ => None,
-            };
-        };
+        let row = CardRow { columns, width, order, is_extra_told: false, is_low: false };
+        if let Some(regions) = regions
+        {
+            return self.cards_by_region(ui, checklist, &shown, (row, regions)).or(action);
+        }
         for section in card_sections(shown, columns, together, order)
         {
             if let Some(head) = section.head
@@ -645,31 +676,75 @@ impl ManagerWindow
             }
             let is_extra_told = section.head.is_some_and(CardHead::is_extra);
             let is_low = section.head.is_some_and(CardHead::is_later);
-            for row in section.groups.chunks(columns)
+            action = self.card_rows(ui, checklist, &section.groups, CardRow { is_extra_told, is_low, ..row }).or(action);
+        }
+        return action;
+    }
+
+    /// The cards of the districts, each city or county under a line of its own.
+    fn cards_by_region(
+        &self,
+        ui: &mut egui::Ui,
+        checklist: &Checklist,
+        districts: &[&ItemGroup],
+        (row, names): (CardRow, &[&str]),
+    ) -> Option<ChecklistAction>
+    {
+        let mut action = None;
+        let (regions, complete) = by_region(districts, names, row.order);
+        for region in &regions
+        {
+            let is_open = !self.completion.folded.contains(region.name);
+            let clicked = region_line(ui, region, is_open).map(|click| match click
             {
-                let cards = ui.horizontal(|ui| {
-                    for group in row
-                    {
-                        let state = CardState { figure: figure_of(group), is_open: is_open(group), is_extra_told, is_low };
-                        match group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
-                        {
-                            Some(CardClick::Toggle) => action = Some(ChecklistAction::Toggle(group.key.clone())),
-                            Some(CardClick::Goal) => action = Some(ChecklistAction::Goal(group.key.clone())),
-                            None => {}
-                        }
-                    }
-                });
-                for group in row.iter().filter(|group| return is_open(group))
+                RegionLineClick::Turn => return ChecklistAction::TurnRegion(region.name.to_string()),
+                RegionLineClick::ShowOnMap => return ChecklistAction::ShowRegionOnMap(region.name.to_string()),
+            });
+            action = clicked.or(action);
+            if is_open
+            {
+                action = self.card_rows(ui, checklist, &region.ready, row).or(action);
+                action = self.card_rows(ui, checklist, &region.waiting, CardRow { is_low: true, ..row }).or(action);
+            }
+        }
+        if !complete.is_empty()
+        {
+            card_section_head(ui, CardHead::Standing(When::Done), complete.len(), false);
+            action = self.card_rows(ui, checklist, &complete, row).or(action);
+        }
+        return action;
+    }
+
+    /// Cards beside and below each other, with the lists of the open ones.
+    fn card_rows(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[&ItemGroup], look: CardRow) -> Option<ChecklistAction>
+    {
+        let mut action = None;
+        let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
+        let CardRow { columns, width, order, is_extra_told, is_low } = look;
+        for row in groups.chunks(columns)
+        {
+            let cards = ui.horizontal(|ui| {
+                for group in row
                 {
-                    let top = ui.cursor().top();
-                    if let Some(clicked) = self.group_items(ui, checklist, group, ListHead::BelowItsCard)
+                    let state = CardState { figure: figure_of(checklist, group, order), is_open: is_open(group), is_extra_told, is_low };
+                    match group_card(ui, width, group, &sign_of(ui.ctx(), checklist, group), state)
                     {
-                        action = Some(clicked);
+                        Some(CardClick::Toggle) => action = Some(ChecklistAction::Toggle(group.key.clone())),
+                        Some(CardClick::Goal) => action = Some(ChecklistAction::Goal(group.key.clone())),
+                        None => {}
                     }
-                    if self.completion.just_opened.as_ref() == Some(&group.key)
-                    {
-                        bring_into_view(ui, cards.response.rect.y_range(), egui::Rangef::new(top, ui.min_rect().bottom()));
-                    }
+                }
+            });
+            for group in row.iter().filter(|group| return is_open(group))
+            {
+                let top = ui.cursor().top();
+                if let Some(clicked) = self.group_items(ui, checklist, group, ListHead::BelowItsCard)
+                {
+                    action = Some(clicked);
+                }
+                if self.completion.just_opened.as_ref() == Some(&group.key)
+                {
+                    bring_into_view(ui, cards.response.rect.y_range(), egui::Rangef::new(top, ui.min_rect().bottom()));
                 }
             }
         }
@@ -796,6 +871,36 @@ impl ManagerWindow
             ),
         };
     }
+}
+
+/// What each of these is remembered by while it is open.
+fn keys_of(groups: &[ItemGroup]) -> Vec<String>
+{
+    return groups.iter().map(|group| return group.key.clone()).collect();
+}
+
+/// How cards stand beside each other, and what of them is told above them.
+#[derive(Clone, Copy)]
+struct CardRow
+{
+    columns: usize,
+    width: f32,
+    order: CardOrder,
+    is_extra_told: bool,
+    is_low: bool,
+}
+
+/// The figure in the corner of a card: what the cards are put in order by, or what
+/// is said nowhere else.
+fn figure_of(checklist: &Checklist, group: &ItemGroup, order: CardOrder) -> Option<CardFigure>
+{
+    return match order
+    {
+        CardOrder::Nearest => distance_in_words(NearestItem::of(group)?.way()?, checklist.is_in_metres).map(CardFigure::Distance),
+        // What a district or a person is worth stands nowhere else.
+        _ if order == CardOrder::MostToGain || group.category.is_none() => group.worth_in_figures().map(CardFigure::Worth),
+        _ => None,
+    };
 }
 
 /// The line over items that can be done at the same time.
@@ -1152,6 +1257,7 @@ mod tests
                 gain: None,
                 worth: 0.0,
                 category: Some(0),
+                region: None,
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
                 items,

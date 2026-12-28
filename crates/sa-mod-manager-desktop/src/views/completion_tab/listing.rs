@@ -133,6 +133,8 @@ pub(super) struct ItemGroup
     pub(super) worth: f64,
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
+    /// The city or county that most of it lies in, when it is a district.
+    pub(super) region: Option<String>,
     /// The categories of what is left in a group of several, the most first.
     pub(super) kinds: Vec<Kind>,
     /// The same of what is listed, which a filter or a search picks from the group.
@@ -163,12 +165,7 @@ impl ItemGroup
     /// `+5.2%`, what is left of it adds to the game's own percentage.
     pub(super) fn worth_in_figures(&self) -> Option<String>
     {
-        return match self.worth
-        {
-            worth if worth < LEAST_WORTH => None,
-            worth if worth < 1.0 => Some(format!("+{worth:.2}%")),
-            worth => Some(format!("+{worth:.1}%")),
-        };
+        return worth_in_figures(self.worth);
     }
 
     /// The part of the map that has its items; none for the rest that belongs nowhere.
@@ -660,6 +657,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 gain: gains.get(index).copied().flatten(),
                 worth: gains.get(index).copied().flatten().map_or(0.0, |gain| return gain.left()),
                 category: Some(index),
+                region: None,
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
                 items: Vec::new(),
@@ -723,6 +721,17 @@ fn part_of_category(index: usize, category: &CategoryProgress, request: &Listing
     return Some(ItemGroup { category: Some(index), is_extra, items: Vec::new(), ..group });
 }
 
+/// `+5.2%` of the game's own percentage; nothing for what is too little to tell.
+pub(super) fn worth_in_figures(worth: f64) -> Option<String>
+{
+    return match worth
+    {
+        worth if worth < LEAST_WORTH => None,
+        worth if worth < 1.0 => Some(format!("+{worth:.2}%")),
+        worth => Some(format!("+{worth:.1}%")),
+    };
+}
+
 /// The items by a name of the place they are at.
 fn by_place(request: &ListingRequest<'_>, seen: &[Seen<'_>], kind: &str, name_of: impl Fn(&KnownPlace) -> &str) -> Vec<ItemGroup>
 {
@@ -744,8 +753,24 @@ fn by_place(request: &ListingRequest<'_>, seen: &[Seen<'_>], kind: &str, name_of
     groups.sort_by(|(left, _), (right, _)| return rank(left).cmp(&rank(right)).then_with(|| return left.cmp(right)));
     return groups
         .into_iter()
-        .map(|(name, items)| return mixed_group(format!("{kind}:{name}"), name, request, &items))
+        .map(|(name, items)| {
+            let region = main_region(&items).filter(|_| return request.grouping == ChecklistGrouping::Area && name != NO_AREA);
+            return ItemGroup { region, ..mixed_group(format!("{kind}:{name}"), name, request, &items) };
+        })
         .collect();
+}
+
+/// The region that most of these lie in, and of those with as many the first by name.
+fn main_region(items: &[&Seen<'_>]) -> Option<String>
+{
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for region in items.iter().filter_map(|item| return item.place?.region.as_deref())
+    {
+        let count = counts.entry(region).or_default();
+        *count = count.saturating_add(1);
+    }
+    let first = counts.into_iter().min_by_key(|(_, count)| return std::cmp::Reverse(*count));
+    return first.map(|(region, _)| return region.to_string());
 }
 
 /// The items by the part of the story in which each can first be done.
@@ -801,6 +826,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         gain: None,
         worth: items.iter().filter_map(|item| return item.worth).map(NextGain::share).sum(),
         category: None,
+        region: None,
         kinds: kinds_left(items),
         listed_kinds: kinds_left(&listed),
         items: listed.iter().map(|item| return without_the_heading(listed_with_its_area(item), request.grouping)).collect(),
@@ -904,6 +930,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         gain: None,
         worth: 0.0,
         category: None,
+        region: None,
         kinds: Vec::new(),
         listed_kinds: Vec::new(),
         items,
@@ -1072,6 +1099,7 @@ mod tests
                 gain: None,
                 worth: 0.0,
                 category: None,
+                region: None,
                 kinds: Vec::new(),
                 listed_kinds: Vec::new(),
                 drawn: items.len(),
@@ -1110,6 +1138,22 @@ mod tests
         assert_eq!(names, ["Harbour", NO_AREA, NO_PLACE]);
         let first = groups.first().expect("the harbour");
         assert_eq!((first.done, first.total, first.items.len()), (1, 2, 1));
+    }
+
+    #[test]
+    fn a_district_lies_in_the_region_that_most_of_it_does()
+    {
+        let at = |region: Option<&str>| return KnownPlace { region: region.map(str::to_string), ..known(Some("Bridge"), 1.0) };
+        let (north, south, sea) = (at(Some("North")), at(Some("South")), at(None));
+        let region_of = |places: &[&KnownPlace], grouping: ChecklistGrouping| {
+            let items: Vec<Seen<'_>> = places.iter().map(|place| return seen("CD", MarkerState::Missing, Some(place))).collect();
+            let groups = by_place(&request(grouping, ""), &items, "area", |place| return place.area.as_deref().unwrap_or(NO_AREA));
+            return groups.into_iter().next().and_then(|group| return group.region);
+        };
+        assert_eq!(region_of(&[&north, &south, &south, &sea], ChecklistGrouping::Area).as_deref(), Some("South"));
+        assert_eq!(region_of(&[&south, &north], ChecklistGrouping::Area).as_deref(), Some("North"), "of as many the first by name");
+        assert_eq!(region_of(&[&sea], ChecklistGrouping::Area), None);
+        assert_eq!(region_of(&[&south], ChecklistGrouping::Region), None, "a region is not in one");
     }
 
     #[test]

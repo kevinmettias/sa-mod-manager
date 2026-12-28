@@ -339,6 +339,8 @@ pub(crate) struct CompletionPanelState
     places_asked: Option<PlacesKey>,
     /// The categories whose items are listed.
     pub(crate) expanded: BTreeSet<String>,
+    /// The cities and counties whose districts are folded away.
+    pub(crate) folded: BTreeSet<String>,
     /// The one that was opened last, until its list was brought into view.
     pub(crate) just_opened: Option<String>,
     load: PanelLoad<Checklist>,
@@ -482,6 +484,38 @@ impl CompletionPanelState
         self.expanded = categories.into_iter().collect();
     }
 
+    /// Show more of the list: the regions that are folded away, or else what is in
+    /// each of its groups.
+    pub(crate) fn open_more(&mut self, groups: Vec<String>, regions: &[String])
+    {
+        let folded = self.folded.len();
+        self.folded.retain(|region| return !regions.contains(region));
+        if self.folded.len() == folded
+        {
+            self.expanded.extend(groups);
+        }
+    }
+
+    /// Show less of it: no items, or else no districts either.
+    pub(crate) fn close_more(&mut self, groups: &[String], regions: Vec<String>)
+    {
+        if regions.is_empty() || groups.iter().any(|group| return self.expanded.contains(group))
+        {
+            self.expanded.clear();
+            return;
+        }
+        self.folded.extend(regions);
+    }
+
+    /// Fold the districts of a region away, or show them again.
+    pub(crate) fn turn_region(&mut self, region: String)
+    {
+        if !self.folded.remove(&region)
+        {
+            self.folded.insert(region);
+        }
+    }
+
     /// Go for a category, or no longer.
     pub(crate) fn turn_goal(&mut self, category: String)
     {
@@ -498,6 +532,7 @@ impl CompletionPanelState
         self.checklist = None;
         self.error = None;
         self.expanded.clear();
+        self.folded.clear();
         self.goals.clear();
         self.just_opened = None;
         self.search.clear();
@@ -622,6 +657,28 @@ mod tests
         assert!(panel.search.is_empty() && panel.region.is_none() && !panel.counted_only, "nothing else hides a part of it");
         assert_eq!(panel.expanded.iter().collect::<Vec<_>>(), ["tags"]);
         assert_eq!(panel.just_opened.as_deref(), Some("tags"), "the list brings it into view");
+    }
+
+    #[test]
+    fn a_list_is_closed_and_opened_in_two_steps_where_it_has_regions()
+    {
+        let names = |names: &[&str]| return names.iter().map(|name| return (*name).to_string()).collect::<Vec<_>>();
+        let (groups, regions) = (names(&["area:Docks", "area:Pier"]), names(&["Harbour", "Old Town"]));
+        let mut panel = CompletionPanelState::default();
+        panel.open_more(groups.clone(), &regions);
+        assert_eq!(panel.expanded.len(), 2, "every region is shown already");
+        panel.close_more(&groups, regions.clone());
+        assert!(panel.expanded.is_empty() && panel.folded.is_empty());
+        panel.close_more(&groups, regions.clone());
+        assert_eq!(panel.folded.len(), 2);
+        panel.turn_region("Harbour".to_string());
+        assert_eq!(panel.folded.iter().collect::<Vec<_>>(), ["Old Town"]);
+        panel.open_more(groups.clone(), &regions);
+        assert!(panel.expanded.is_empty() && panel.folded.is_empty(), "first the regions");
+        panel.open_more(groups.clone(), &[]);
+        panel.close_more(&groups, Vec::new());
+        panel.close_more(&groups, Vec::new());
+        assert!(panel.expanded.is_empty() && panel.folded.is_empty(), "without regions there is one step");
     }
 
     #[test]

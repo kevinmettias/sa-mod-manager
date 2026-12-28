@@ -32,7 +32,7 @@ pub(super) enum Together
 }
 
 /// Nothing of it can be done now, and something will open. What was missed never does.
-fn waits(group: &ItemGroup) -> bool
+pub(super) fn waits(group: &ItemGroup) -> bool
 {
     return group.open.now == 0 && group.items.iter().any(|item| return when_of(item.state, item.standing.as_ref()) == When::Later);
 }
@@ -292,7 +292,7 @@ pub(super) fn card_sections<'a>(mut groups: Vec<&'a ItemGroup>, columns: usize, 
 }
 
 #[cfg(test)]
-mod tests
+pub(super) mod tests
 {
     use super::*;
     use super::super::listing::OpenNow;
@@ -300,7 +300,7 @@ mod tests
     use crate::capabilities::progress::{Facts, ItemStanding, MissedBy, Waiting};
     use crate::capabilities::world_map::MarkerState;
 
-    fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
+    pub(in super::super) fn group(name: &str, (done, total): (usize, usize), is_extra: bool, now: usize) -> ItemGroup
     {
         let mut open = OpenNow::default();
         open.now = now;
@@ -317,6 +317,7 @@ mod tests
             gain: None,
             worth: 0.0,
             category: Some(0),
+            region: None,
             kinds: Vec::new(),
             listed_kinds: Vec::new(),
             items: Vec::new(),
@@ -336,7 +337,7 @@ mod tests
         return card_sections(shown, columns, Together::ByNeed { is_told, parts_waiting: true }, order).into_iter().map(in_words).collect();
     }
 
-    fn item(distance: Option<f64>, availability: Availability) -> ListedItem
+    pub(in super::super) fn item(distance: Option<f64>, availability: Availability) -> ListedItem
     {
         let standing = Some(ItemStanding { availability, facts: Facts::default(), name: String::new(), category: String::new() });
         return ListedItem {

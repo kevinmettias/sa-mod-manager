@@ -94,6 +94,9 @@ pub(crate) struct GameView
     grouped: String,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     opened: BTreeSet<String>,
+    /// The regions whose districts are folded away.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    folded: BTreeSet<String>,
     /// The categories the player goes for.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     goals: BTreeSet<String>,
@@ -274,6 +277,7 @@ impl ManagerWindow
             listed_nearest_first: self.completion.nearest_first,
             grouped: grouping_name(self.completion.grouping).to_string(),
             opened: self.completion.expanded.clone(),
+            folded: self.completion.folded.clone(),
             goals: self.completion.goals.clone(),
         };
     }
@@ -313,6 +317,7 @@ impl ManagerWindow
         self.completion.nearest_first = view.listed_nearest_first;
         self.completion.grouping = grouping_named(&view.grouped);
         self.completion.expanded = view.opened;
+        self.completion.folded = view.folded;
         self.completion.goals = view.goals;
     }
 }

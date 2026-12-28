@@ -35,6 +35,33 @@ pub(super) enum ControlClick
     Export,
 }
 
+/// What the two buttons that open and close act on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Foldable
+{
+    Nothing,
+    Groups,
+    /// The groups are districts, and stand by regions.
+    GroupsAndRegions,
+}
+
+impl Foldable
+{
+    /// What the button that closes does, and the one that opens.
+    fn hints(self) -> [&'static str; 2]
+    {
+        return match self
+        {
+            Self::Nothing | Self::Groups => ["Close every group", "Open every group"],
+            Self::GroupsAndRegions =>
+            [
+                "Close every district. A second click folds the regions away",
+                "Show the districts of every region. A second click opens each district",
+            ],
+        };
+    }
+}
+
 /// What the user sets here.
 pub(super) struct ViewSettings<'a>
 {
@@ -127,8 +154,7 @@ fn are_wide(checklist: &Checklist, regions: usize) -> bool
     return regions <= districts.len() / 2;
 }
 
-/// `has_cards` tells that there are groups to open and close.
-pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered<'_>, counts: &FilterCounts, has_cards: bool) -> Option<ControlClick>
+pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered<'_>, counts: &FilterCounts, foldable: Foldable) -> Option<ControlClick>
 {
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
@@ -148,12 +174,13 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let [close, open] = foldable.hints();
             let offers = [
                 (Icon::Export, "Export: write what is listed now to a page to tick on a phone, a text or a table", ControlClick::Export),
-                (Icon::CloseAll, "Close every group", ControlClick::CloseAll),
-                (Icon::OpenAll, "Open every group", ControlClick::OpenAll),
+                (Icon::CloseAll, close, ControlClick::CloseAll),
+                (Icon::OpenAll, open, ControlClick::OpenAll),
             ];
-            for (icon, hint, click) in offers.into_iter().filter(|(_, _, click)| return has_cards || *click == ControlClick::Export)
+            for (icon, hint, click) in offers.into_iter().filter(|(_, _, click)| return foldable != Foldable::Nothing || *click == ControlClick::Export)
             {
                 if icon_button(ui, icon, hint).clicked()
                 {
@@ -161,7 +188,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
                 }
             }
             // The parts of the story follow each other, whatever is left of them.
-            if has_cards && *grouping != ChecklistGrouping::Story
+            if foldable != Foldable::Nothing && *grouping != ChecklistGrouping::Story
             {
                 order_menu(ui, order, offered.orders());
             }
