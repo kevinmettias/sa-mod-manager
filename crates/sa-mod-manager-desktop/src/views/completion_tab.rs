@@ -3,6 +3,7 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
+use self::last_card::{Column, LastCard};
 use self::card_sections::{CardHead, NearestItem, Together, card_sections, put_in_order};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{CardState, GroupSign, KindLeft, card_columns, columns_in, group_card};
@@ -34,6 +35,7 @@ mod group_cards;
 mod history_chart;
 mod item_cell;
 mod item_row;
+mod last_card;
 mod list_head;
 mod listing;
 mod next_card;
@@ -333,6 +335,8 @@ impl ManagerWindow
         let mut chart = std::mem::take(&mut self.completion.history);
         let shape = PageShape::of(ui.available_width());
         let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character };
+        // The chart is the last card of the column that leaves it room.
+        let mut last = LastCard::of(ui, &checklist.save);
         if shape != PageShape::Stacked
         {
             let frame = egui::Frame::new().inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 0 });
@@ -340,7 +344,13 @@ impl ManagerWindow
             let width = FIGURES_WIDTH.min(ui.available_width() * FIGURES_SHARE);
             side.exact_width(width).show_inside(ui, |ui| {
                 show_faded(ui, egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]), |ui| {
-                    action = figures(ui, checklist, (shape, narrowed), history, (&mut since, &mut chart));
+                    action = figures(ui, checklist, (shape, narrowed), history, &mut since);
+                    let mut draw = |ui: &mut egui::Ui| chart_card(ui, checklist, shape, history, (&mut since, &mut chart));
+                    match shape
+                    {
+                        PageShape::TwoSides => last.show_in(ui, Column::Figures, draw),
+                        PageShape::OneSide | PageShape::Stacked => draw(ui),
+                    }
                 });
             });
         }
@@ -353,8 +363,10 @@ impl ManagerWindow
                     ui.spacing_mut().item_spacing.y = CARD_GAP;
                     action = next_card(ui, checklist, narrowed, MOST_KINDS).or(action.take());
                     self::skills_card::skills_card(ui, checklist);
+                    last.show_in(ui, Column::Next, |ui| chart_card(ui, checklist, shape, history, (&mut since, &mut chart)));
                 });
             });
+            last.keep(ui);
         }
         let settings = ViewSettings {
             search: &mut self.completion.search,
@@ -407,7 +419,8 @@ impl ManagerWindow
                 {
                     ui.add_space(CARD_GAP);
                     ui.spacing_mut().item_spacing.y = CARD_GAP;
-                    action = cards(ui, checklist, (shape, narrowed), history, (&mut since, &mut chart)).or(action.take());
+                    action = cards(ui, checklist, (shape, narrowed), history, &mut since).or(action.take());
+                chart_card(ui, checklist, shape, history, (&mut since, &mut chart));
                 }
             });
         (self.completion.since, self.completion.history) = (since, chart);
@@ -794,23 +807,22 @@ fn figures(
     checklist: &Checklist,
     page: (PageShape, Narrowed<'_>),
     history: Option<&SaveHistory>,
-    kept: (&mut SincePanelState, &mut HistoryPanelState),
+    since: &mut SincePanelState,
 ) -> Option<ChecklistAction>
 {
     ui.spacing_mut().item_spacing.y = CARD_GAP;
-    let action = self::summary::summary(ui, checklist, kept.0).map(ChecklistAction::ListRegion);
-    return cards(ui, checklist, page, history, kept).or(action);
+    let action = self::summary::summary(ui, checklist, since).map(ChecklistAction::ListRegion);
+    return cards(ui, checklist, page, history, since).or(action);
 }
 
-/// What changed since the save before, where the save stands in the story, and the
-/// way it came. On a narrow page they are below the list, which is what the page is
-/// for.
+/// What changed since the save before, and where the save stands in the story. On a
+/// narrow page they are below the list, which is what the page is for.
 fn cards(
     ui: &mut egui::Ui,
     checklist: &Checklist,
     (shape, narrowed): (PageShape, Narrowed<'_>),
     history: Option<&SaveHistory>,
-    (since, chart): (&mut SincePanelState, &mut HistoryPanelState),
+    since: &mut SincePanelState,
 ) -> Option<ChecklistAction>
 {
     let mut action = None;
@@ -825,10 +837,21 @@ fn cards(
     {
         self::skills_card::skills_card(ui, checklist);
     }
-    // Beside a list with cards at both sides this is the last card of a column with room below it.
+    return action;
+}
+
+/// The way the save came. Beside a list with cards at both sides it is the last
+/// card of a column, so it is open unless somebody folded it in.
+fn chart_card(
+    ui: &mut egui::Ui,
+    checklist: &Checklist,
+    shape: PageShape,
+    history: Option<&SaveHistory>,
+    (since, chart): (&mut SincePanelState, &mut HistoryPanelState),
+)
+{
     chart.is_open = chart.chosen.unwrap_or(shape == PageShape::TwoSides);
     self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
-    return action;
 }
 
 /// What the tile of a group shows: a category has the colour and the sign it
