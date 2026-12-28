@@ -446,7 +446,7 @@ fn load_package_save_editor(
             "{} {:#010x} {}",
             checksum.algorithm,
             checksum.stored,
-            if checksum.verified { "ok" } else { "does not match" }
+            if checksum.verified { "right" } else { "does not match" }
         );
     });
     let regions: Vec<String> = annotated
@@ -465,11 +465,11 @@ fn load_package_save_editor(
         .map(|package| return format!("{} {}", package.id, package.version))
         .unwrap_or_else(|| return "unknown package".to_string());
     let summary = format!(
-        "{} read by package {package_name}; checksum {}; {} fields, {} of them editable",
-        annotated.format,
-        checksum.as_deref().unwrap_or(if route.is_decoded() { "checked by the package" } else { "none" }),
+        "{} of {} fields can be changed; checksum {}; {} read by the package {package_name}",
+        rows.iter().filter(|row| return row.editable).count(),
         rows.len(),
-        rows.iter().filter(|row| return row.editable).count()
+        checksum.as_deref().unwrap_or(if route.is_decoded() { "checked by the package" } else { "none" }),
+        annotated.format
     );
     let presets = route.presets_for(&annotated).unwrap_or_else(|error| {
         notes.push(format!("the package's presets cannot be used: {error}"));
@@ -530,10 +530,10 @@ fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<
     let version = read_named("header.version");
     let save_name = read_named("header.name");
     let summary = format!(
-        "\"{save_name}\", version {version}; checksum {}; {} blocks, {} fields",
-        if save.checksum_ok() { "ok" } else { "does not match" },
+        "{} fields in {} blocks; checksum {}; “{save_name}”, version {version}",
+        rows.len(),
         save.blocks.len(),
-        rows.len()
+        if save.checksum_ok() { "right" } else { "does not match" }
     );
     let groups = save
         .blocks
