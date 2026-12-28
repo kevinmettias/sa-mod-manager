@@ -301,6 +301,10 @@ impl ItemSteps
             }
         };
         let [done, count] = self.figures();
+        if self.is_time()
+        {
+            return Some(format!("{done} of {count}{next}"));
+        }
         let gap = if self.is_percent() { "" } else { " " };
         return Some(format!("{done} of {count}{gap}{}{next}", self.called));
     }
@@ -323,9 +327,15 @@ impl ItemSteps
         return self.called == "%";
     }
 
+    /// Nobody can read so many seconds, so they are told in hours and minutes.
+    fn is_time(&self) -> bool
+    {
+        return self.called == "seconds";
+    }
+
     fn figures(&self) -> [String; 2]
     {
-        return [self.done, self.count].map(grouped);
+        return [self.done, self.count].map(|number| return if self.is_time() { time_in_words(number) } else { grouped(number) });
     }
 
     /// How much of the whole is done, from 0 to 1.
@@ -337,7 +347,7 @@ impl ItemSteps
         return if self.count == 0 { 0.0 } else { (done / count).clamp(0.0, 1.0) };
     }
 
-    /// How far it is and was before: `0 → 11`, or `12% → 18%`.
+    /// How far it is and was before: `0 → 11`, `12% → 18%` or `4 min → 1 h 5 min`.
     #[must_use]
     pub fn in_words_from(&self, was: Option<usize>) -> String
     {
@@ -348,8 +358,27 @@ impl ItemSteps
     /// So many of them by themselves: `1,240`, or `12%`.
     fn figure(&self, number: usize) -> String
     {
+        if self.is_time()
+        {
+            return time_in_words(number);
+        }
         return if self.is_percent() { format!("{number}%") } else { grouped(number) };
     }
+}
+
+/// `16 h 5 min`, `4 min 10 s` or `50 s`: so many seconds by their two largest parts.
+fn time_in_words(seconds: usize) -> String
+{
+    let parts = [(3600, "h"), (60, "min"), (1, "s")];
+    let mut left = seconds;
+    let counted = parts.map(|(unit, called)| {
+        let count = left.checked_div(unit).unwrap_or(0);
+        left = left.checked_rem(unit).unwrap_or(0);
+        return (count, called);
+    });
+    let largest = counted.iter().skip_while(|(count, _)| return *count == 0).take(2);
+    let told: Vec<String> = largest.filter(|(count, _)| return *count > 0).map(|(count, called)| return format!("{count} {called}")).collect();
+    return if told.is_empty() { "0 min".to_string() } else { told.join(" ") };
 }
 
 /// `1,240`

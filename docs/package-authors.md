@@ -1890,7 +1890,7 @@ card, and "1,240 of 10,000" beside its name in the list. For an item whose state
 
 | Key of `amount` | Default | Meaning |
 |---|---|---|
-| `called` | **required** | What is counted: `dollars`, `fares`. With `%` the figure is told as a percentage: "12%". |
+| `called` | **required** | What is counted: `dollars`, `fares`. With `%` the figure is told as a percentage: "12%"; `seconds` are told as a time: "16 h 5 min of 50 h". |
 | `field` | the field of the item's state | Holds the number, when the state looks at another field. |
 | `of` | `at_least` of the item's state | How much it takes. |
 | `when` | – | A state, `{ field = "…", bit = 3 }` for example, that has to hold before the number means anything. |

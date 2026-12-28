@@ -187,6 +187,18 @@ fn what_waits_cannot_be_done_now_though_the_story_has_opened_it()
 }
 
 #[test]
+fn seconds_are_told_as_a_time()
+{
+    let played = |done: usize, count: usize| return ItemSteps { called: "seconds".to_string(), done, count, next: None };
+    let told = |done: usize| return played(done, 180_000).in_words();
+    assert_eq!(told(57_957).as_deref(), Some("16 h 5 min of 50 h"));
+    assert_eq!(told(3_605).as_deref(), Some("1 h of 50 h"), "five seconds say nothing beside an hour");
+    assert_eq!(told(0).as_deref(), Some("0 min of 50 h"));
+    assert_eq!(played(250, 300).in_brief().as_deref(), Some("4 min 10 s of 5 min"));
+    assert_eq!(played(300, 600).in_words_from(Some(50)), "50 s → 5 min");
+}
+
+#[test]
 fn what_waits_still_says_what_ends_it()
 {
     let waiting = report(&format!("{STORY}until = [\"people/ben\"]\n"), [3, 0, 11, 1, 14, 3]);
