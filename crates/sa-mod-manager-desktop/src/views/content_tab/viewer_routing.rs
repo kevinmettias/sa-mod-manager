@@ -29,6 +29,19 @@ pub(in crate::views) fn content_group_view(
     context: ContentViewContext<'_>,
 )
 {
+    runtime_panels(ui, category, rows, context);
+    let style = ViewerStyle {
+        key: &category.short_label(),
+        look: TableLook { conflict_color: context.conflict_color, names: context.names },
+        priorities: context.priorities,
+        loader_folders: context.categories.loader_folders(),
+    };
+    declared_viewer(ui, &category.viewer(), rows, style);
+}
+
+/// What the runtime of these files tells about them, above their list.
+pub(in crate::views) fn runtime_panels(ui: &mut egui::Ui, category: &ContentCategory, rows: &[&ContentEntry], context: ContentViewContext<'_>)
+{
     for capability in category.capabilities()
     {
         match capability
@@ -43,13 +56,6 @@ pub(in crate::views) fn content_group_view(
             }
         }
     }
-    let style = ViewerStyle {
-        key: &category.short_label(),
-        look: TableLook { conflict_color: context.conflict_color, names: context.names },
-        priorities: context.priorities,
-        loader_folders: context.categories.loader_folders(),
-    };
-    declared_viewer(ui, &category.viewer(), rows, style);
 }
 
 #[cfg(test)]

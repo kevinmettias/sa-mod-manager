@@ -29,7 +29,8 @@ pub struct ContentViewer
 
 impl ContentViewer
 {
-    /// The host's default: files grouped by the mod whose copy wins.
+    /// The host's default, which describes no parts: the window shows such files
+    /// in the folders of the game, or below the mods that bring them.
     pub fn grouped() -> Self
     {
         return Self {

@@ -11,25 +11,24 @@ use super::{BTreeSet, WIDE_FIELD_WIDTH, MEDIUM_FIELD_WIDTH};
 
 impl ManagerWindow
 {
+    /// The rules of the profile that give files to one of its mods, as the
+    /// user wrote them: a pattern with the id of the mod. What a run deploys
+    /// comes from the resolved deployment.
+    pub(in crate::views) fn winner_rules(&self) -> Vec<(String, String)>
+    {
+        let winners = self.state.selected_profile.as_ref().and_then(|profile| return profile.extra.get("winners"));
+        return winners
+            .and_then(serde_json::Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(pattern, winner)| return Some((pattern.clone(), winner.as_str()?.to_string())))
+            .collect();
+    }
 
     /// Render the per-file winner editor.
     pub(in crate::views) fn run_panel_winners(&mut self, ui: &mut egui::Ui)
     {
-        let winners: Vec<(String, String)> = self
-            .state
-            .selected_profile
-            .as_ref()
-            .and_then(|profile| profile.extra.get("winners"))
-            .and_then(serde_json::Value::as_object)
-            .map(|object| {
-                object
-                    .iter()
-                    .filter_map(|(pattern, winner)| {
-                        winner.as_str().map(|winner| (pattern.clone(), winner.to_string()))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let winners = self.winner_rules();
         let example = format!(
             "{}/Mod/file.dat",
             self.content_categories().loader_folders().folder().unwrap_or("folder")

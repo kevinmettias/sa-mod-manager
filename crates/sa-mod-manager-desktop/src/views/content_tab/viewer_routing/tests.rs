@@ -148,30 +148,59 @@ fn a_package_declared_viewer_is_shown_without_a_host_change()
 
     let shown = |text: &str| return texts.iter().any(|painted| return painted == text);
     assert!(texts.windows(2).any(|pair| return *pair == ["Hooks", "4"]), "every file of the category is counted: {texts:?}");
-    assert!(shown("hooks — 3 files, 1 conflicts"), "one group per folder: {texts:?}");
-    assert!(shown("other — 1 files"), "{texts:?}");
-    assert!(shown("1 hooks") && shown("Loaded in name order."), "the section and its note: {texts:?}");
+    assert!(shown("hooks  ·  3 files  ·  1 shared"), "one group per folder: {texts:?}");
+    assert!(shown("other  ·  1 file"), "{texts:?}");
+    let headed = |title: &str, count: &str| return texts.windows(2).any(|pair| return *pair == [title, count]);
+    assert!(headed("Hooks", "1") && shown("Loaded in name order."), "the section and its note: {texts:?}");
     assert!(shown("Hook file") && shown("Companions"), "the columns the package names: {texts:?}");
     assert!(shown("speed.ini"), "the companion shares its hook's row: {texts:?}");
     assert!(!shown("hooks/speed.ini"), "and has no row of its own: {texts:?}");
-    assert!(shown("1 left over") && shown("hooks/readme.txt"), "{texts:?}");
+    assert!(headed("Left over", "1") && shown("hooks/readme.txt"), "{texts:?}");
     drop(packages);
     remove_fixture_tree(&fixture);
 }
 
 #[test]
-fn files_in_the_declared_loader_folder_are_grouped_by_mod_folder()
+fn the_page_tells_where_a_file_is_from_and_gives_it_to_another_mod()
+{
+    let fixture = test_fixture_root("content_winner");
+    let packages = write_games(&fixture);
+    let mut ui = scanned(fixture.join("hook-game"));
+    let told = |ui: &mut ManagerWindow| -> Vec<String> {
+        let context = egui::Context::default();
+        let output = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, |panel| return ui.content_panel(panel));
+        });
+        let mut texts = Vec::new();
+        output.shapes.iter().for_each(|clipped| return collect_texts(&clipped.shape, &mut texts));
+        return texts;
+    };
+
+    let texts = told(&mut ui);
+    assert!(texts.contains(&"5 files from 2 mods. 1 is in more than one mod.".to_string()), "{texts:?}");
+    assert!(texts.iter().any(|text| return text.ends_with(" over Early")), "{texts:?}");
+    ui.set_file_winner("hooks/speed.hook", "early");
+    ui.scan_content_now();
+    let texts = told(&mut ui);
+    assert!(texts.iter().any(|text| return text.ends_with(" over Late")), "{texts:?}");
+    assert_eq!(ui.winner_rules(), [("hooks/speed.hook".to_string(), "early".to_string())]);
+    drop(packages);
+    remove_fixture_tree(&fixture);
+}
+
+#[test]
+fn the_folders_of_the_declared_loader_stand_with_their_priorities()
 {
     let fixture = test_fixture_root("viewer_loader_folder");
     let packages = write_games(&fixture);
     let mut ui = scanned(fixture.join("hook-game"));
+    ui.folder_priorities = Some(FolderLoaderPriorities::default());
+    ui.priority_overrides.insert("pack".to_string(), 7);
 
     let texts = painted(&mut ui, "Crate Loader");
 
-    assert!(
-        texts.iter().any(|text| return text.starts_with("pack — priority") && text.ends_with("1 files")),
-        "one group per folder the loader reads: {texts:?}"
-    );
+    assert!(texts.contains(&"crates/pack".to_string()), "the folder that the loader reads as a mod: {texts:?}");
+    assert!(texts.contains(&"priority 7".to_string()), "{texts:?}");
     drop(packages);
     remove_fixture_tree(&fixture);
 }

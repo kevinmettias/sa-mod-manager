@@ -5,7 +5,7 @@
 use eframe::egui;
 use super::{
     AppError, CardMenu, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
-    UiPreferences, UiTab, Wish,
+    ContentCategory, FileOrder, UiPreferences, UiTab, Wish,
 };
 use super::{ModDetailsTab, resolve_initial_game_root};
 use super::windowless::{Sheet, run_without_window};
@@ -143,7 +143,13 @@ fn apply_view(
         {
             ui.map_panel.search = value.to_string();
             ui.completion.search = value.to_string();
+            ui.content.search = value.to_string();
         }
+        // The files of the Content page below their mods, those that several
+        // mods bring, and those of one kind.
+        "by-mod" => ui.content.order = if value == "true" { FileOrder::Mods } else { FileOrder::Folders },
+        "only-shared" => ui.content.conflicts_only = value == "true",
+        "kind" => ui.content.category = ContentCategory::parse(value).ok(),
         "zoom" => ui.map_panel.camera.zoom = view_number(key, value)?,
         "only-missing" => ui.map_panel.only_missing = value == "true",
         "now" => ui.map_panel.only_now = value == "true",

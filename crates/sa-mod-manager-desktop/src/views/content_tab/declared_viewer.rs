@@ -9,6 +9,8 @@ use crate::model::{ContentViewer, ViewerBadge, ViewerColumn, ViewerGrouping};
 use crate::planning::{LoaderFolders, SectionRows, viewer_sections};
 use eframe::egui;
 use super::super::cards::fold;
+use super::super::page_parts::{counted, thousands, told};
+use crate::theme;
 
 /// Every group starts open up to this many, so small profiles read at a
 /// glance; longer lists start collapsed.
@@ -16,6 +18,9 @@ const DEFAULT_OPEN_GROUP_LIMIT: usize = 8;
 
 /// The heading of files the viewer describes no section for.
 const UNDESCRIBED_TITLE: &str = "other files";
+
+/// What stands under a heading without files, where the package has no words for it.
+const NO_FILES: &str = "None in this profile.";
 
 /// What a viewer needs beyond the files themselves.
 #[derive(Clone, Copy)]
@@ -96,13 +101,13 @@ fn group_header(viewer: &ContentViewer, group: &ViewerGroup<'_>) -> String
     if viewer.badges.contains(&ViewerBadge::Priority)
     {
         let priority = group.priority.map_or_else(|| return "—".to_string(), |value| return value.to_string());
-        header.push_str(&format!(" — priority {priority}"));
+        header.push_str(&format!("  ·  priority {priority}"));
     }
-    header.push_str(&format!(" — {} files", group.rows.len()));
+    header.push_str(&format!("  ·  {}", counted(group.rows.len(), "file", "files")));
     let conflicts = group.rows.iter().filter(|entry| return entry.is_conflict()).count();
     if conflicts > 0 && viewer.badges.contains(&ViewerBadge::Conflicts)
     {
-        header.push_str(&format!(", {conflicts} conflicts"));
+        header.push_str(&format!("  ·  {conflicts} shared"));
     }
     return header;
 }
@@ -140,23 +145,34 @@ fn section_tables(
     }
 }
 
+/// The title of a section with how many files it has.
+fn section_head(ui: &mut egui::Ui, title: &str, count: usize)
+{
+    let mut letters = title.chars();
+    let title: String = letters.next().map(|first| return first.to_uppercase().chain(letters).collect()).unwrap_or_default();
+    ui.horizontal(|ui| {
+        ui.label(theme::strong(ui, &title, theme::SUBTITLE_SIZE));
+        ui.label(theme::muted(ui, thousands(count)));
+    });
+}
+
 fn section_table(ui: &mut egui::Ui, section: &SectionRows<'_>, look: TableLook<'_>)
 {
     let title = section.section.map_or(UNDESCRIBED_TITLE, |declared| return declared.title.as_str());
-    ui.strong(format!("{} {title}", section.rows.len()));
+    section_head(ui, title, section.rows.len());
     let Some(declared) = section.section else
     {
         viewer_table(ui, &ViewerColumn::defaults(), &section.rows, look);
         return;
     };
-    if let Some(empty) = declared.empty_text.as_ref().filter(|_| return section.rows.is_empty())
+    if section.rows.is_empty()
     {
-        ui.weak(empty);
+        told(ui, declared.empty_text.as_deref().unwrap_or(NO_FILES));
         return;
     }
     if let Some(note) = &declared.note
     {
-        ui.weak(note);
+        told(ui, note);
     }
     viewer_table(ui, &declared.columns, &section.rows, look);
 }

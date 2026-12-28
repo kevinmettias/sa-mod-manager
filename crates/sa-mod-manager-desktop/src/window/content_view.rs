@@ -1,9 +1,11 @@
 //! The cached content/conflict index for the selected profile, with its overwrite, compatibility and update badges.
 
 use super::{ContentIndex, BTreeMap, ModOverwriteState, GameCompatEvaluation, ContentCategory};
+use super::file_tree::{FileOrder, ListedFiles};
 use super::panel_load::PanelLoad;
 use crate::actions::ContentScan;
 use crate::prelude::ModContentFlags;
+use std::path::PathBuf;
 
 #[derive(Default)]
 pub(crate) struct UiContentView
@@ -15,6 +17,8 @@ pub(crate) struct UiContentView
     pub(crate) flags: Option<BTreeMap<String, ModContentFlags>>,
     /// The names of the mods whose files these are, by their ids.
     pub(crate) names: BTreeMap<String, String>,
+    /// The files with their pictures, of the mods that have one.
+    pub(crate) pictures: BTreeMap<String, PathBuf>,
     /// The game folder and the profile that all of this is about.
     pub(crate) subject: Option<[String; 2]>,
     pub(crate) scan: PanelLoad<ContentScan>,
@@ -31,6 +35,13 @@ pub(crate) struct UiContentView
     pub(crate) category: Option<ContentCategory>,
     pub(crate) search: String,
     pub(crate) conflicts_only: bool,
+    /// Whether the files stand below their folders or below their mods.
+    pub(crate) order: FileOrder,
+    /// The files as they are listed now. Made again when others are wanted, and
+    /// when the mods were read again.
+    pub(crate) listed: Option<ListedFiles>,
+    /// The folders and mods of the whole list that somebody opened or closed.
+    pub(crate) folds: BTreeMap<String, bool>,
 }
 
 #[derive(Clone, Debug, Default)]

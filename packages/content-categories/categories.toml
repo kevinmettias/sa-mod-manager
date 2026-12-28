@@ -1,7 +1,7 @@
 # Content categories the content index and viewer tabs group materialized files into.
 #
 # A category names one of the [[viewer]] entries below, or none for the host's
-# `grouped` viewer: files grouped by the mod that wins them. A category's
+# `grouped` viewer: a tree of the game's folders, or of the mods. A category's
 # `capabilities` say which runtime mechanism handles its files; each brings its
 # own panel above the viewer. They also say what a runtime of the same id does
 # whose package lists no `capabilities` for it.

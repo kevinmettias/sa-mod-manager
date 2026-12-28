@@ -9,6 +9,7 @@ mod mod_details;
 mod list_filters;
 mod library_panel;
 mod content_view;
+mod file_tree;
 mod managed_launch;
 mod save_panel;
 mod save_editor;
@@ -78,6 +79,7 @@ pub(super) use self::mod_details::{FileChoice, ModDetailsTab, ModDetailsEdits, M
 pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::library_panel::{LibraryEntry, LibraryPanelState, LibrarySide};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
+pub(super) use self::file_tree::{Branch, FileOrder, FileWish, ListedFiles, TreeRow};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
 pub(super) use self::save_editor::{

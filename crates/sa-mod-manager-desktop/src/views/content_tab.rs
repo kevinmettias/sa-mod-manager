@@ -1,35 +1,44 @@
 //! The Content tab: what the profile materializes, by category, with a viewer per category.
 
 use eframe::egui;
+use std::collections::BTreeMap;
 use super::cards::CARD_GAP;
-use super::chips::{choice, toggle};
+use super::chips::{Chip, choice};
 use super::compact_text::as_sentence;
-use super::icons::{Icon, Weight, labeled_button};
-use super::page_parts::{Figure, figure_tiles, nothing_here, page_head, titled_card, told};
+use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::page_parts::{counted, nothing_here, notice, page_head, thousands, titled_card, told};
 use super::search_field::search_field;
-use super::super::window::ManagerWindow;
+use super::super::window::{FileOrder, FileWish, ListedFiles, ManagerWindow};
 use crate::theme::{self, colors};
+use crate::widgets::selected_profile_entries;
 use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, loader_conflicts, group_entries, CARD_VERTICAL_GAP, ContentIndex};
 
 use crate::planning::ContentCategories;
 
-mod file_table;
+mod tree_list;
 mod viewer_table;
 mod viewer_routing;
 mod declared_viewer;
 mod loader_folders;
 mod script_health;
 
-/// The search of the page beside its toggle.
-const SEARCH_WIDTH: f32 = 260.0;
-const NARROWEST_SEARCH: f32 = 120.0;
+/// What the page is for, before anything is known of the files.
+const UNREAD: &str = "Every file this profile brings, and the mod that wins it";
 
-/// What stands beside the search, with the margins of the field.
-const BESIDE_SEARCH: f32 = 215.0;
+const CONTROL_GAP: f32 = 6.0;
 
-use self::file_table::{ROW_CAP, content_table};
+const SEARCH_WIDTH: f32 = 340.0;
+const NARROWEST_SEARCH: f32 = 130.0;
+const SEARCH_MARGINS: f32 = 34.0;
+
+/// What stands beside the search, with the margins of the field: the choice of
+/// the order with the two buttons that fold, and the choice of shared files.
+const BESIDE_SEARCH: f32 = 284.0;
+const SHARED_CHOICE: f32 = 104.0;
+
+use self::tree_list::{TreeAsk, TreeLook, tree_list};
 use self::viewer_table::{TableLook, viewer_table};
-use self::viewer_routing::{ContentViewContext, content_group_view};
+use self::viewer_routing::{ContentViewContext, content_group_view, runtime_panels};
 use self::declared_viewer::{ViewerStyle, declared_viewer};
 use self::loader_folders::loader_folder_panels;
 use self::script_health::script_health_panel;
@@ -52,7 +61,8 @@ impl ManagerWindow
     pub(crate) fn content_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        page_head(ui, "Content", "Every file this profile brings, and the mod that wins it", |ui| self.read_again_button(ui));
+        let about = self.content.index.as_ref().map_or_else(|| return UNREAD.to_string(), told_of);
+        page_head(ui, "Content", &about, |ui| self.read_again_button(ui));
 
         // Take the cached index out so the filter controls can mutate `self`
         // freely while the (borrowed) index is rendered; it is restored after.
@@ -100,17 +110,72 @@ impl ManagerWindow
             nothing_here(ui, "No mod brings a file yet", "Once a mod is on, its files stand here, each with the mod that wins it.");
             return;
         }
-        let warning = colors(ui).warning;
-        figure_tiles(ui, &[
-            Figure::new("Files", index.entries.len()),
-            Figure::new("In several mods", index.conflict_count()).colored_if(index.conflict_count() > 0, warning),
-            Figure::new("Mods not read", index.not_indexed.len()).colored_if(!index.not_indexed.is_empty(), warning),
-        ]);
         if !index.not_indexed.is_empty()
         {
-            told(ui, &format!("Not read, because they are not in the library: {}", index.not_indexed.join(", ")));
+            let told = format!("Not read, because they are not in the library: {}", index.not_indexed.join(", "));
+            notice(ui, Icon::Warning, colors(ui).warning, &told);
         }
+        self.kind_choice(ui, index);
+        // Files that the package describes no parts of stand in the tree.
+        let viewer = self.content.category.as_ref().map(ContentCategory::viewer);
+        let has_tree = viewer.as_ref().is_none_or(|viewer| return viewer.sections.is_empty());
+        let has_priorities = viewer.is_some_and(|viewer| return viewer.priority_source.is_some());
+        let priorities = self.folder_priorities.as_ref().map(|table| return table.with_changes(&self.priority_overrides));
+        let is_folded = self.file_controls(ui, index, has_tree);
+        let wish = FileWish {
+            category: self.content.category.clone(),
+            search: self.content.search.clone(),
+            only_shared: self.content.conflicts_only,
+            order: if has_tree { self.content.order } else { FileOrder::Folders },
+            priorities: priorities.clone().filter(|_| return has_priorities),
+        };
+        let known = self.content.listed.take().filter(|listed| return listed.wish == wish);
+        let mut listed = known.unwrap_or_else(|| return self.listed_files(wish, index));
+        if let Some(is_open) = is_folded
+        {
+            listed.fold_all(&mut self.content.folds, is_open);
+        }
+        if listed.places.is_empty()
+        {
+            told(ui, "No file matches.");
+        }
+        else
+        {
+            // The choice above has the number of all of them already.
+            let of_kind = self.content.category.as_ref().map_or(index.entries.len(), |category| return index.category_count(category));
+            if listed.places.len() < of_kind
+            {
+                told(ui, &format!("{} of {}", thousands(listed.places.len()), counted(of_kind, "file", "files")));
+            }
+            if let Some(category) = &self.content.category
+            {
+                told(ui, &category.description());
+            }
+            if has_tree
+            {
+                self.file_tree(ui, index, &mut listed, priorities.as_ref());
+            }
+            else
+            {
+                self.described_files(ui, index, &listed, priorities.as_ref());
+            }
+        }
+        self.content.listed = Some(listed);
+    }
+
+    fn listed_files(&self, wish: FileWish, index: &ContentIndex) -> ListedFiles
+    {
+        // The mods stand in the order that the list of the profile has them in.
+        let mods = selected_profile_entries(&self.state, &self.selected_profile);
+        let order: Vec<String> = mods.into_iter().map(|entry| return entry.id).collect();
+        return ListedFiles::of(wish, &index.entries, &self.content.names, &order, Some(index.categories.loader_folders()));
+    }
+
+    /// A chip for each kind of file there is.
+    fn kind_choice(&mut self, ui: &mut egui::Ui, index: &ContentIndex)
+    {
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::Vec2::splat(CONTROL_GAP);
             choice(ui, &mut self.content.category, None, "All", Some(index.entries.len()));
             for category in index.categories.all()
             {
@@ -126,70 +191,123 @@ impl ManagerWindow
                 }
             }
         });
-        ui.horizontal_wrapped(|ui| {
-            let width = (ui.available_width() - BESIDE_SEARCH).clamp(NARROWEST_SEARCH, SEARCH_WIDTH);
-            search_field(ui, &mut self.content.search, width, ["Search the files", "File or mod"]);
-            toggle(ui, &mut self.content.conflicts_only, Icon::Warning, "Only shared files").on_hover_text("Show only files written by more than one enabled mod");
-        });
-
-        let needle = self.content.search.trim().to_ascii_lowercase();
-        let selected_category = self.content.category.clone();
-        let conflicts_only = self.content.conflicts_only;
-        let rows: Vec<&ContentEntry> = index
-            .entries
-            .iter()
-            .filter(|entry| selected_category.as_ref().is_none_or(|cat| entry.category == *cat))
-            .filter(|entry| !conflicts_only || entry.is_conflict())
-            .filter(|entry| {
-                needle.is_empty()
-                    || entry.target.to_ascii_lowercase().contains(&needle)
-                    || entry.providers.iter().any(|id| {
-                        let name = self.content.names.get(id);
-                        return id.to_ascii_lowercase().contains(&needle) || name.is_some_and(|name| return name.to_lowercase().contains(&needle));
-                    })
-            })
-            .collect();
-
-        if rows.is_empty()
-        {
-            told(ui, "No file matches.");
-            return;
-        }
-        // The choice above has the number of all of them already.
-        let of_kind = selected_category.as_ref().map_or(index.entries.len(), |category| return index.category_count(category));
-        if rows.len() < of_kind
-        {
-            told(ui, &format!("{} of {of_kind} files", rows.len()));
-        }
-        if let Some(category) = selected_category.as_ref()
-        {
-            told(ui, &category.description());
-        }
-
-        let conflict_color = warning;
-        // Cloned out so the tailored viewers can borrow them inside the closure.
-        let priorities = self.folder_priorities.as_ref().map(|table| return table.with_changes(&self.priority_overrides));
-        let loader_log = self.loader_log.to_owned();
-        let script_diagnostics = self.script_diagnostics.to_owned();
-        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
-        super::scroll_fade::show_faded(ui, area, |ui| match selected_category
-            {
-                // A specific category is shown the way its package describes.
-                Some(category) => content_group_view(
-                    ui,
-                    &category,
-                    &rows,
-                    ContentViewContext {
-                        conflict_color,
-                        names: &self.content.names,
-                        priorities: priorities.as_ref(),
-                        loader_log: loader_log.as_ref(),
-                        script_diagnostics: script_diagnostics.as_ref(),
-                        categories: &index.categories,
-                    },
-                ),
-                // "All" stays a single flat table across every category.
-                None => content_table(ui, &rows, TableLook { conflict_color, names: &self.content.names }),
-            });
     }
+
+    /// The search over the files, and how they are listed. Tells whether all
+    /// folders are to open or to close.
+    fn file_controls(&mut self, ui: &mut egui::Ui, index: &ContentIndex, has_tree: bool) -> Option<bool>
+    {
+        let shared = index.conflict_count();
+        let mut is_folded = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::Vec2::splat(CONTROL_GAP);
+            let beside = if has_tree { BESIDE_SEARCH } else { 0.0 } + if shared > 0 { SHARED_CHOICE } else { 0.0 };
+            let room = ui.available_width() - beside;
+            // Where the rest leaves it too little, it takes a line of its own.
+            let width = if room < NARROWEST_SEARCH { ui.available_width() - SEARCH_MARGINS } else { room.min(SEARCH_WIDTH) };
+            search_field(ui, &mut self.content.search, width, ["Search the files", "File, folder or mod"]);
+            if has_tree
+            {
+                let order = &mut self.content.order;
+                choice(ui, order, FileOrder::Folders, "By folder", None).on_hover_text("The folders of the game, with the mods that put files there");
+                choice(ui, order, FileOrder::Mods, "By mod", None).on_hover_text("The mods, with all the files each of them brings");
+            }
+            if shared > 0 || self.content.conflicts_only
+            {
+                let chip = Chip::new("Shared", self.content.conflicts_only).icon(Icon::Warning).count(thousands(shared));
+                if chip.show(ui).on_hover_text("Only the files that more than one mod brings").clicked()
+                {
+                    self.content.conflicts_only = !self.content.conflicts_only;
+                }
+            }
+            if !has_tree
+            {
+                return;
+            }
+            for (icon, hint, is_open) in [(Icon::OpenAll, "Open every folder", true), (Icon::CloseAll, "Close every folder", false)]
+            {
+                if icon_button(ui, icon, hint).clicked()
+                {
+                    is_folded = Some(is_open);
+                }
+            }
+        });
+        return is_folded;
+    }
+
+    fn file_tree(&mut self, ui: &mut egui::Ui, index: &ContentIndex, listed: &mut ListedFiles, priorities: Option<&FolderLoaderPriorities>)
+    {
+        let mut pictures = BTreeMap::new();
+        for (id, path) in &self.content.pictures
+        {
+            if let Some(picture) = self.thumbnails.get_or_load(ui.ctx(), path)
+            {
+                pictures.insert(id.clone(), picture.id());
+            }
+        }
+        let rules = self.winner_rules();
+        let look = TreeLook { entries: &index.entries, names: &self.content.names, pictures: &pictures, rules: &rules };
+        let rows = listed.rows(&self.content.folds);
+        let above = |ui: &mut egui::Ui| {
+            if let Some(category) = &self.content.category
+            {
+                runtime_panels(ui, category, &files_of(index, listed), self.viewer_context(ui, index, priorities));
+            }
+        };
+        match tree_list(ui, listed, &rows, &look, above)
+        {
+            Some(TreeAsk::Fold { key, is_open }) => listed.fold(&mut self.content.folds, key, is_open),
+            Some(TreeAsk::Details(id)) => self.open_mod_details(&id),
+            Some(TreeAsk::Winner { target, id }) => self.set_file_winner(&target, &id),
+            Some(TreeAsk::ByOrder { pattern }) => self.remove_file_winner(&pattern),
+            None =>
+            {}
+        }
+    }
+
+    /// The files of one kind, in the parts that its package describes.
+    fn described_files(&self, ui: &mut egui::Ui, index: &ContentIndex, listed: &ListedFiles, priorities: Option<&FolderLoaderPriorities>)
+    {
+        let Some(category) = &self.content.category else
+        {
+            return;
+        };
+        let context = self.viewer_context(ui, index, priorities);
+        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        super::scroll_fade::show_faded(ui, area, |ui| content_group_view(ui, category, &files_of(index, listed), context));
+    }
+
+    fn viewer_context<'a>(&'a self, ui: &egui::Ui, index: &'a ContentIndex, priorities: Option<&'a FolderLoaderPriorities>) -> ContentViewContext<'a>
+    {
+        return ContentViewContext {
+            conflict_color: colors(ui).warning,
+            names: &self.content.names,
+            priorities,
+            loader_log: self.loader_log.as_ref(),
+            script_diagnostics: self.script_diagnostics.as_ref(),
+            categories: &index.categories,
+        };
+    }
+}
+
+fn files_of<'a>(index: &'a ContentIndex, listed: &ListedFiles) -> Vec<&'a ContentEntry>
+{
+    return listed.places.iter().filter_map(|place| return index.entries.get(*place)).collect();
+}
+
+/// What the profile brings, in two sentences.
+fn told_of(index: &ContentIndex) -> String
+{
+    if index.entries.is_empty()
+    {
+        return UNREAD.to_string();
+    }
+    let mods: std::collections::BTreeSet<&String> = index.entries.iter().flat_map(|entry| return &entry.providers).collect();
+    let shared = match index.conflict_count()
+    {
+        0 => "No two mods bring the same one".to_string(),
+        1 => "1 is in more than one mod".to_string(),
+        shared => format!("{} are in more than one mod", thousands(shared)),
+    };
+    return format!("{} from {}. {shared}.", counted(index.entries.len(), "file", "files"), counted(mods.len(), "mod", "mods"));
 }

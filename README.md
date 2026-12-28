@@ -623,6 +623,13 @@ and creation, imported mod library review, package analysis/import, profile memb
 enable/disable toggles, load order editing, infrastructure status, ephemeral launch, and cleanup from
 the generated journal.
 
+The **Content** page shows what the mods of the profile put into the game. "By folder" is the tree of the game's
+folders, each with its number of files and the mods they are from; "By mod" has the mods in their order, each with
+all it brings and how many of its shared files it wins. A file that more than one mod brings has a warning mark, says
+which mod wins over which, and its menu (the three dots, or a right click) gives it to another of them or back to the
+order of the mods. The chips narrow the list to one kind of file, "Shared" to the files of more than one mod, and the
+search takes a part of a path or of a mod's name. The folders of a mod loader stand in the order of their priorities.
+
 `install` exists, but use `dry-install` first. It extracts to `.sa-mod-manager/staging`, copies only planned roots, backs up overwritten files, and writes a transaction journal.
 
 ```powershell

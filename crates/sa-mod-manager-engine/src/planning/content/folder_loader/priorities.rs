@@ -3,7 +3,7 @@
 use super::{LoaderRules, Path, read_folder_loader_config};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Default, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 pub struct FolderLoaderPriorities
 {
     pub default: i32,

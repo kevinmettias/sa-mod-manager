@@ -2,13 +2,15 @@
 //! as wide as the page and capped at a row limit.
 
 use super::super::super::theme::{self, colors};
-use super::ROW_CAP;
 use crate::model::{ViewerColumn, ViewerColumnKind};
 use crate::planning::ViewerRow;
 use eframe::egui::{self, Color32, Label, Rect, UiBuilder, pos2, vec2};
 use std::collections::BTreeMap;
 
 const NOTHING: &str = "—";
+
+/// How many files one table lists.
+const ROW_CAP: usize = 3000;
 
 const ROW_HEIGHT: f32 = 26.0;
 const ROW_CORNER: f32 = 5.0;

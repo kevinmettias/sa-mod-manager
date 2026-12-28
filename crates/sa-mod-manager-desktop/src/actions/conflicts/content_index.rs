@@ -262,8 +262,11 @@ impl ManagerWindow
     fn forget_content(&mut self)
     {
         self.content.index = None;
+        self.content.listed = None;
+        self.content.folds = BTreeMap::new();
         self.content.flags = None;
         self.content.names = BTreeMap::new();
+        self.content.pictures = BTreeMap::new();
         self.content.updates = None;
         self.folder_priorities = None;
         self.overwrite_files = Vec::new();
@@ -285,10 +288,12 @@ impl ManagerWindow
         };
         self.content.failure = None;
         let flags = per_mod_flags(&scan.index);
-        let named = flags.keys().map(|id| return (id.clone(), self.mod_display(id).title));
-        self.content.names = named.filter(|(_, title)| return !title.is_empty()).collect();
+        let displays: Vec<_> = flags.keys().map(|id| return (id.clone(), self.mod_display(id))).collect();
+        self.content.pictures = displays.iter().filter_map(|(id, display)| return Some((id.clone(), display.thumbnail_path.clone()?))).collect();
+        self.content.names = displays.into_iter().map(|(id, display)| return (id, display.title)).filter(|(_, title)| return !title.is_empty()).collect();
         self.content.flags = Some(flags);
         self.content.index = Some(scan.index);
+        self.content.listed = None;
         self.content.overwrite = scan.overwrite;
         self.content.game_compat = scan.game_compat;
         self.overwrite_files = scan.overwrite_files;

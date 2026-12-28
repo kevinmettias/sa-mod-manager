@@ -4,6 +4,7 @@
 
 use eframe::egui;
 use super::super::cards::fold;
+use super::super::page_parts::told;
 use super::super::scan_findings::loader_warnings;
 use super::{ContentViewContext, FolderLoaderLogSummary, UI_SMALL_GAP, ContentEntry, loader_conflicts, CONTENT_GRID_COLUMNS};
 
@@ -22,10 +23,7 @@ pub(in crate::views) fn content_folder_loader_log_summary(
         .unwrap_or_else(|| return loader_label.to_string());
     if log.is_clean()
     {
-        ui.weak(format!(
-            "In the last run {version} loaded everything without a warning."
-        ));
-        ui.add_space(UI_SMALL_GAP);
+        told(ui, &format!("In the last run {version} loaded everything without a warning."));
         return;
     }
     loader_warnings(ui, log, loader_label);
@@ -51,13 +49,13 @@ pub(in crate::views) fn loader_folder_panels(
     match context.priorities
     {
         Some(_) => {
-            ui.weak(format!(
+            told(ui, &format!(
                 "Where two of these folders bring the same file, the one with the higher number wins. \
                  The numbers follow the order of the mods, and the {loader_label} page changes them."
             ));
     }
         None => {
-            ui.weak(format!(
+            told(ui, &format!(
                 "The numbers that a run would give these folders could not be worked out, so \
                  {loader_label} would treat them all alike."
             ));

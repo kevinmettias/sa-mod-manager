@@ -98,11 +98,17 @@ impl ManagerWindow
             self.status = "enter both a destination pattern and a winning mod id".to_string();
             return;
         }
+        self.set_file_winner(&pattern, &winner);
+    }
+
+    /// Let the mod `winner` bring the files that `pattern` names.
+    pub(crate) fn set_file_winner(&mut self, pattern: &str, winner: &str)
+    {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match set_profile_winner(&game_root, &profile, &pattern, Some(&winner))
+        match set_profile_winner(&game_root, &profile, pattern, Some(winner))
         {
-            Ok(())=> self.show_winner_set(&profile, &pattern, &winner),
+            Ok(())=> self.show_winner_set(&profile, pattern, winner),
             Err(err) => self.record_error(err),
         }
     }

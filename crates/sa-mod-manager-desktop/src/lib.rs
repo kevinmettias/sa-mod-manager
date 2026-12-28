@@ -58,7 +58,7 @@ mod prelude
         rewrite_game_file_journaled, read_run_outcome_for_journal, recover_interrupted_install,
         rollback_journal, rollback_journal_with_options, txid_from_journal, write_run_outcome,
         RollbackOptions, RunLock, acquire_run_lock, materialize_profile_for_run_preflighted_with_force,
-        key_value_of_line, read_preset_mix_plan, PresetDifference, PresetValueAt,
+        key_value_of_line, read_preset_mix_plan, PresetDifference, PresetValueAt, is_winner_pattern_match,
     };
     pub(crate) use sa_mod_manager_engine::reporting::{
         MAX_CONTROL_FILE_BYTES, has_extension_equal_to, file_name, human_bytes, human_datetime, is_readme_name, local_datetime, local_day,
