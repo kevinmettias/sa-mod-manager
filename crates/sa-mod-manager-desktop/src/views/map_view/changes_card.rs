@@ -6,6 +6,7 @@
 use eframe::egui::{self, Rect, pos2, vec2};
 use super::MapAction;
 use super::floating_windows::CHANGES_CARD;
+use super::gain_line::gain_line;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
 use super::session_card::session_card;
 use super::marker_list::{BADGE_COLUMN, ROW_HEIGHT, RowLook, TEXT_COLUMN, marker_row};
@@ -143,9 +144,6 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
 {
     let counts = changes.counts();
     let mut is_closed = false;
-    let gained = changes.percent.as_ref().filter(|(before, after)| return before != after);
-    let gained = gained.map(|(before, after)| return format!("{before}% \u{2192} {after}%"));
-    let words: Vec<String> = [Some(since(changes)), gained].into_iter().flatten().collect();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.add_space(BADGE_COLUMN - SIGN_SIDE / 2.0);
@@ -167,9 +165,13 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
                     is_closed = icon_button(ui, Icon::Close, "Close").clicked();
                 });
             });
-            ui.label(theme::muted(ui, words.join(" \u{b7} ")));
+            ui.label(theme::muted(ui, since(changes)));
         });
     });
+    if let Some((before, after)) = changes.percent.as_ref().filter(|(before, after)| return before != after)
+    {
+        gain_line(ui, TEXT_COLUMN, [before, after]);
+    }
     ui.add_space(4.0);
     return is_closed;
 }

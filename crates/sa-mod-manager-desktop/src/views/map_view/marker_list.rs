@@ -12,7 +12,7 @@ use super::pointed::light_row;
 use super::super::found_words::is_found_in;
 use super::super::icons::Icon;
 use super::super::scroll_fade::{end_exactly, fade_ends};
-use super::super::state_marks::{Standing, availability_color, ending_ring};
+use super::super::state_marks::{Standing, availability_color, ending_ring, state_color};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
 use crate::capabilities::progress::ItemStanding;
@@ -22,6 +22,8 @@ pub(super) const ROW_HEIGHT: f32 = 42.0;
 
 /// Half the size of the badge before a name.
 pub(super) const BADGE: f32 = 11.0;
+/// Half the size of the tick on it.
+const TICK: f32 = 5.5;
 /// Where the middle of the badge is in its row, and where the text begins.
 pub(super) const BADGE_COLUMN: f32 = 8.0 + BADGE;
 pub(super) const TEXT_COLUMN: f32 = BADGE_COLUMN + BADGE + 10.0;
@@ -163,7 +165,17 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     }
     let standing = Standing::of(marker);
     let badge = pos2(row.left() + BADGE_COLUMN, row.center().y);
-    look_of_marker(map, marker).paint_marker(ui.painter(), badge, BADGE, standing);
+    let is_told_done = is_news && standing == Standing::Done;
+    // A column of ticks would not say what was done: there each keeps the sign it had on the map.
+    let sign = if is_told_done { Standing::Open } else { standing };
+    look_of_marker(map, marker).paint_marker(ui.painter(), badge, BADGE, sign);
+    if is_told_done
+    {
+        let at = pos2(badge.x + BADGE * 0.8, badge.y + BADGE * 0.8);
+        ui.painter().circle_filled(at, TICK + 1.5, colors.surface);
+        ui.painter().circle_filled(at, TICK, state_color(MarkerState::Done));
+        Icon::Check.paint(ui.painter(), at, TICK * 1.6, Color32::WHITE);
+    }
 
     let left = row.left() + TEXT_COLUMN;
     let mut right = row.right() - 10.0;
