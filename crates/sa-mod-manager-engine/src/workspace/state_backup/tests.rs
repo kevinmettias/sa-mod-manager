@@ -299,6 +299,28 @@ fn a_write_is_not_refused_when_old_snapshots_cannot_be_pruned()
 }
 
 #[test]
+fn a_snapshot_that_was_cut_off_goes_with_the_whole_ones_of_its_age()
+{
+    let root = test_fixture("cut-off");
+    let target = StateBackupTarget::Game(&root);
+    let cut_off = create_state_backup(target, "test", "manual").fixture("create");
+    let directory = snapshot_directory(target, &cut_off.id);
+    let mut manifest = read_manifest(&directory).fixture("read manifest");
+    manifest.in_progress = true;
+    write_manifest(&directory, &manifest).fixture("write manifest");
+
+    let profile = root.join(".sa-mod-manager").join("profiles").join("p.json");
+    fs::write(&profile, b"two").fixture("change the state");
+    let whole = create_state_backup(target, "test", "manual").fixture("create the next");
+
+    assert_eq!(prune_state_backups(target, 1).fixture("prune"), 1);
+    let left = list_state_backups(target).fixture("list");
+    let ids: Vec<&str> = left.iter().map(|entry| return entry.id.as_str()).collect();
+    assert_eq!(ids, [whole.id.as_str()]);
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn a_test_process_leaves_no_state_backup_root_behind()
 {
     // Every unit-test process writes its state snapshots under one temp

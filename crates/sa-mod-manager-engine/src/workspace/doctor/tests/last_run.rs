@@ -88,5 +88,14 @@ fn a_run_already_cleaned_up_is_not_reported_pending()
     let mut findings = Vec::new();
     collect_run_findings(&root, &mut findings);
     assert!(findings.iter().any(|finding| finding.id == "run.pending_cleanup"), "a run still applied is reported");
+
+    let playing = crate::planning::acquire_run_lock(&root).fixture("the run waits for its game");
+    let mut findings = Vec::new();
+    collect_run_findings(&root, &mut findings);
+    assert!(
+        !findings.iter().any(|finding| finding.id == "run.pending_cleanup"),
+        "the game is still open, and its files belong there"
+    );
+    drop(playing);
     remove_fixture(&root);
 }

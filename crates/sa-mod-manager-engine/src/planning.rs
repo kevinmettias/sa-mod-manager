@@ -78,7 +78,7 @@ pub use rollback::{
     RollbackOptions, rollback_journal, rollback_journal_with_options, validate_rollback_plugins,
 };
 pub(crate) use rollback::{is_journal_already_rolled_back, is_run_journal};
-pub use run_lock::{RunLock, acquire_run_lock};
+pub use run_lock::{RunLock, acquire_run_lock, is_run_in_progress};
 pub use run::{
     materialize_profile_for_run_preflighted_with_force, recover_abandoned_runs, prepare_run,
     PrepareRunOptions, PrepareRunReport, validate_deployment_plan,

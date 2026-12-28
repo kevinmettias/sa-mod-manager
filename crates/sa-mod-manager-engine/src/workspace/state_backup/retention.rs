@@ -2,23 +2,29 @@
 
 use super::{StateBackupTarget, AppError, list_state_backups, scope_root, fs, snapshot_directory, state_backup_base, Path, unix_now, read_manifest, BTreeSet};
 
-/// Move complete snapshots beyond `keep` into the backup trash and drop objects
-/// no remaining snapshot references.
+/// Move the snapshots older than the newest `keep` complete ones into the
+/// backup trash, and drop objects no remaining snapshot references. One that
+/// was cut off goes with those of its age; one that cannot be read stays.
 pub fn prune_state_backups(
     target: StateBackupTarget<'_>,
     keep: usize,
 ) -> Result<usize, AppError>
 {
     let keep = keep.max(1);
-    let mut complete = Vec::new();
-    for entry in list_state_backups(target)?
+    let mut complete = 0usize;
+    let mut outdated = Vec::new();
+    for entry in list_state_backups(target)?.into_iter().filter(|entry| return entry.error.is_none())
     {
-        if !entry.in_progress && entry.error.is_none()
+        if complete >= keep
         {
-            complete.push(entry);
+            outdated.push(entry);
+        }
+        else if !entry.in_progress
+        {
+            complete = complete.saturating_add(1);
         }
     }
-    if complete.len() <= keep
+    if outdated.is_empty()
     {
         return Ok(0);
     }
@@ -26,7 +32,7 @@ pub fn prune_state_backups(
     let trash = scope.join("trash");
     fs::create_dir_all(&trash)?;
     let mut moved = 0usize;
-    for entry in complete.iter().skip(keep)
+    for entry in &outdated
     {
         let source = snapshot_directory(target, &entry.id);
         let destination = trash.join(&entry.id);

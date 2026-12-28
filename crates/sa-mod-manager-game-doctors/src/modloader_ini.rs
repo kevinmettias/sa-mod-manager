@@ -29,6 +29,9 @@ pub struct ModloaderIniContext<'a>
     pub manager_profile: &'a str,
     /// Managed ModLoader profile name for `manager_profile`.
     pub managed_profile: &'a str,
+    /// The game plays from this folder through the manager, which names the
+    /// managed profile at the start; what the file activates does not count.
+    pub is_started_by_manager: bool,
 }
 
 /// The program's own sections for profiles that no longer exist.
@@ -79,9 +82,16 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
         }
         return (findings, None);
     };
-    let active = modloader_active_profile(text, context.declared);
     let managed = context.managed_profile;
     let has_managed_section = text.contains(&format!("[Profiles.{managed}.Priority]"));
+    let active = if has_managed_section && context.is_started_by_manager
+    {
+        managed.to_string()
+    }
+    else
+    {
+        modloader_active_profile(text, context.declared)
+    };
     // Any profile this manager owns left active is a mismatch worth
     // reporting, even when the intended profile was never materialized: the
     // game would load a managed tree the manager is not driving.

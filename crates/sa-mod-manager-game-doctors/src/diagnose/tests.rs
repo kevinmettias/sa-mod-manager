@@ -202,6 +202,50 @@ fn the_san_andreas_doctor_joins_install_and_loader_findings()
 }
 
 #[test]
+fn a_profile_that_the_manager_names_at_the_start_is_the_active_one()
+{
+    // Such a start leaves the choice in modloader.ini alone. The first page
+    // said during every session that the profile was not active.
+    let install = Install::new(&[("gta_sa.exe", b"exe")]);
+    let folder = format!("{}/modloader", slash(&install.root));
+    let diagnose = |is_started_by_manager: bool| {
+        return install.diagnose(
+            games::grand_theft_auto_san_andreas,
+            json!({
+                "active_profile": "stress",
+                "runtimes": [{
+                    "kind": "modloader",
+                    "name": "ModLoader",
+                    "capabilities": ["folder-priorities"],
+                    "folder": folder,
+                    "config_file": format!("{folder}/modloader.ini"),
+                    "library_names": ["modloader.asi"],
+                    "folder_priorities": {
+                        "loader": {
+                            "default_priority": 50, "priority_limit": 100, "default_profile": "Default", "managed_prefix": "SAMM_",
+                        },
+                        "config_text": "[Profiles.SAMM_stress.Priority]\nFixes = 60\n",
+                        "managed_profile": "SAMM_stress",
+                        "started_by_manager": is_started_by_manager,
+                        "stale_profiles": [],
+                        "reset_active_profile": false,
+                        "installed_folders": [],
+                    },
+                }],
+            }),
+        );
+    };
+
+    let playing = diagnose(true);
+    assert_eq!(playing.get("activated_profile"), Some(&json!("SAMM_stress")), "{playing}");
+    assert!(finding(&playing, "activation.managed_profile_inactive").is_none(), "{playing}");
+
+    let left_behind = diagnose(false);
+    assert_eq!(left_behind.get("activated_profile"), Some(&json!("Default")), "{left_behind}");
+    assert!(finding(&left_behind, "activation.managed_profile_inactive").is_some(), "{left_behind}");
+}
+
+#[test]
 fn a_quoted_log_line_is_cut_to_what_the_host_accepts()
 {
     let log = format!("ERROR: failed {}", "x".repeat(200_000));

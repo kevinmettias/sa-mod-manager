@@ -82,6 +82,22 @@ pub fn acquire_run_lock(game_root: &Path) -> Result<RunLock, AppError>
     return Ok(RunLock { file });
 }
 
+/// Whether a run holds this game folder now: one that waits for its game to
+/// close, or that is putting its files there. It only reads the record and
+/// never tries the lock, which a run starting at that moment would find taken.
+pub fn is_run_in_progress(game_root: &Path) -> bool
+{
+    return match fs::read_to_string(run_lock_path(game_root))
+    {
+        Ok(text) => is_lock_owner_running(&parse_run_lock(&text)),
+        // Windows lets nobody read what another holds locked.
+        Err(error) => error.raw_os_error() == Some(ERROR_LOCK_VIOLATION),
+    };
+}
+
+/// What Windows answers to a read of a range another handle has locked.
+const ERROR_LOCK_VIOLATION: i32 = 33;
+
 struct RunLockFields
 {
     pid: Option<u32>,
@@ -154,6 +170,19 @@ mod tests
         }
         let third = acquire_run_lock(&root).fixture("lock released on drop");
         drop(third);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_run_is_in_progress_for_as_long_as_its_lock_is_held()
+    {
+        let root = env::temp_dir().join(format!("sa-mod-manager-run-progress-{}-{}", std::process::id(), unix_now()));
+        fs::create_dir_all(&root).fixture("create fixture");
+        assert!(!is_run_in_progress(&root), "no run was ever made here");
+        let guard = acquire_run_lock(&root).fixture("lock");
+        assert!(is_run_in_progress(&root));
+        drop(guard);
+        assert!(!is_run_in_progress(&root), "the run is over");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 

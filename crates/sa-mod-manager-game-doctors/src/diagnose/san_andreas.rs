@@ -170,6 +170,7 @@ fn config_findings(
         ini_text: optional_text(state, "config_text"),
         manager_profile: facts.text("active_profile"),
         managed_profile: text(state, "managed_profile"),
+        is_started_by_manager: flag(state, "started_by_manager"),
     });
     findings.extend(raw);
     return active;

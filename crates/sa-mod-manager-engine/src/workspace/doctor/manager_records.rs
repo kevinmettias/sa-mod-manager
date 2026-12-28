@@ -2,6 +2,8 @@
 
 use super::{Path, Finding, state_directory, fs, read_capped, MAX_CONTROL_FILE_BYTES, Severity, collect_bootstrap_installs, EVIDENCE_LIMIT, read_active_profile, collect_local_packages, FindingDraft};
 use super::in_words::counted;
+use super::super::state_backup::StateBackupEntry;
+use crate::prelude::unix_now;
 use crate::reporting::local_datetime;
 
 /// A version-history index entry whose snapshot directory is gone cannot be
@@ -161,9 +163,9 @@ pub(super) fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Findin
     }
 }
 
-/// Incomplete or unreadable control-state snapshots. A corrupt snapshot is not
-/// automatically deleted; the finding names the id so the user can inspect the
-/// evidence or choose another snapshot.
+/// Incomplete or unreadable control-state snapshots that no whole one follows:
+/// what they were to keep is kept nowhere. An older one says nothing about the
+/// state now, and one made in the last minute may still be being written.
 pub(super) fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let Ok(backups) = super::super::state_backup::list_state_backups(
@@ -171,9 +173,8 @@ pub(super) fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec
     ) else {
         return;
     };
-    for backup in backups
+    for backup in unusable_since_the_last_whole_one(backups, unix_now())
         .into_iter()
-        .filter(|backup| backup.in_progress || backup.error.is_some())
         .take(EVIDENCE_LIMIT)
     {
         let which = if backup.created_unix == 0 { "It".to_string() } else { format!("The one of {}", local_datetime(backup.created_unix)) };
@@ -198,6 +199,20 @@ pub(super) fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec
         });
     }
 }
+
+/// The snapshots of `backups`, newest first, that cannot be used and were made
+/// after every one that can.
+pub(super) fn unusable_since_the_last_whole_one(backups: Vec<StateBackupEntry>, now: u64) -> Vec<StateBackupEntry>
+{
+    return backups
+        .into_iter()
+        .take_while(|backup| return backup.in_progress || backup.error.is_some())
+        .filter(|backup| return backup.error.is_some() || backup.created_unix.saturating_add(STILL_WRITTEN_SECONDS) < now)
+        .collect();
+}
+
+/// How long a snapshot may take before an unfinished one was cut off.
+const STILL_WRITTEN_SECONDS: u64 = 60;
 
 /// Warning for an in-place package whose recorded source folder has vanished:
 /// the plan cannot read it, so the run would silently miss that content.

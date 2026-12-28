@@ -107,6 +107,10 @@ fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
         "config_text": config_text,
         "log": log,
         "managed_profile": managed_profile,
+        // A start by the manager names the managed profile to the game. An
+        // environment is started in no other way; the game folder's own files
+        // are, unless a run has it now.
+        "started_by_manager": inspected_root != game_root || crate::planning::is_run_in_progress(game_root),
         "stale_profiles": stale.removed_profiles,
         "reset_active_profile": stale.reset_active_profile,
         "installed_folders": mod_targets::installed_folders(game_root, &layout.folder),

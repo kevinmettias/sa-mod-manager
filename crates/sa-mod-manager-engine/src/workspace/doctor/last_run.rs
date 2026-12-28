@@ -202,7 +202,8 @@ pub(super) fn collect_run_findings(
                 })
                 .push(findings);
         }
-        None if cleaned_up => {}
+        // The files of a run whose game is still open belong there.
+        None if cleaned_up || crate::planning::is_run_in_progress(game_root) => {}
         None =>
         {
             let prepared = read_capped(&journal, MAX_CONTROL_FILE_BYTES)

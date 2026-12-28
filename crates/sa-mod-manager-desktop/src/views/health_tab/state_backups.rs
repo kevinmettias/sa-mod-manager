@@ -58,7 +58,7 @@ impl ManagerWindow
             let about = format!("{files}  ·  {}  ·  {}", human_bytes(backup.bytes), backup.reason);
             let line = ListLine { icon: Icon::Copy, color: colors(ui).muted, title: &backup.id, told: &about, is_chosen };
             line.show(ui, |ui| {
-                if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).clicked()
+                if !backup.in_progress && labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).clicked()
                 {
                     restore = Some(backup.id.clone());
                 }

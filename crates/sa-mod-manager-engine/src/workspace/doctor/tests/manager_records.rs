@@ -2,6 +2,8 @@
 
 use crate::prelude::FixtureValue;
 use super::*;
+use crate::workspace::doctor::manager_records::unusable_since_the_last_whole_one;
+use crate::workspace::state_backup::StateBackupEntry;
 
 #[test]
 fn doctor_reports_version_history_with_missing_snapshots()
@@ -204,4 +206,35 @@ fn doctor_reports_an_interrupted_trash_batch()
         "{finding:?}"
     );
     remove_fixture(&root);
+}
+
+#[test]
+fn an_unfinished_state_backup_is_told_of_until_a_whole_one_follows()
+{
+    let made = |id: &str, created_unix: u64, in_progress: bool| {
+        return StateBackupEntry {
+            id: id.to_string(),
+            scope: "game".to_string(),
+            game_root: None,
+            reason: String::new(),
+            created_unix,
+            trigger: String::new(),
+            in_progress,
+            files: 1,
+            bytes: 1,
+            digest: None,
+            error: None,
+        };
+    };
+    let told = |backups: Vec<StateBackupEntry>| -> Vec<String> {
+        return unusable_since_the_last_whole_one(backups, 1_000)
+            .into_iter()
+            .map(|backup| return backup.id)
+            .collect();
+    };
+
+    assert_eq!(told(vec![made("cut off", 900, true), made("whole", 800, false)]), ["cut off"]);
+    // The advice is to make a new one: that has to settle it.
+    assert!(told(vec![made("whole", 950, false), made("cut off", 900, true)]).is_empty());
+    assert!(told(vec![made("being written", 990, true)]).is_empty());
 }
