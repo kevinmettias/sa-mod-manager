@@ -142,10 +142,15 @@ impl ItemStanding
         };
     }
 
-    /// The hint, and after a pause that is near also what is lost behind it, for a
-    /// line with the room: `pauses with “The Bridge”, ends with “Bea is gone”`.
+    /// The hint for a line with the room. After a pause that is near it also says
+    /// what is lost behind it: `pauses with “The Bridge”, ends with “Bea is gone”`,
+    /// and of money that is short how much it is about: `$24,140 short of $30,000`.
     pub fn hint_to_the_end(&self) -> Option<String>
     {
+        if let Some(price) = self.price_in_the_hint()
+        {
+            return price.missing_of_all_in_words();
+        }
         let hint = self.hint()?;
         let last = match &self.availability
         {
@@ -153,6 +158,22 @@ impl ItemStanding
             _ => None,
         };
         return Some(last.map_or_else(|| return hint.clone(), |last| return format!("{hint}, ends with “{}”", last.name)));
+    }
+
+    /// What it costs, where the hint is about something else and it can still be
+    /// bought: `$30,000`.
+    pub fn cost_beside_the_hint(&self) -> Option<String>
+    {
+        let is_missed = matches!(self.availability, Availability::Missed { .. });
+        let price = self.facts.price.as_ref().filter(|_| return !is_missed && self.price_in_the_hint().is_none())?;
+        return Some(price.costs_in_words());
+    }
+
+    /// The price, where it is what the hint tells of.
+    fn price_in_the_hint(&self) -> Option<&Price>
+    {
+        let is_open = matches!(self.availability, Availability::Now { ends: None }) && self.facts.training.is_empty();
+        return self.facts.price.as_ref().filter(|price| return is_open && price.missing().is_some());
     }
 
     /// When it opens, for something that is closed at the hour at which the save goes on.

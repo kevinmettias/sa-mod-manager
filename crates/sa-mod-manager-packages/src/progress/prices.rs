@@ -174,10 +174,22 @@ impl Price
         return self.missing().map(|missing| return format!("{} short", amount(&self.sign, missing)));
     }
 
+    /// `$24,140 short of $30,000`, for a line with the room.
+    pub(super) fn missing_of_all_in_words(&self) -> Option<String>
+    {
+        return self.missing_in_words().map(|missing| return format!("{missing} of {}", self.costs_in_words()));
+    }
+
+    /// `$30,000`.
+    pub(super) fn costs_in_words(&self) -> String
+    {
+        return amount(&self.sign, self.costs);
+    }
+
     /// `$30,000, and you have $5,860`.
     pub(super) fn in_words(&self) -> String
     {
-        let costs = amount(&self.sign, self.costs);
+        let costs = self.costs_in_words();
         let Some(held) = self.held
         else
         {

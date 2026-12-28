@@ -82,6 +82,18 @@ fn an_item_says_what_it_costs_and_how_much_is_missing()
 }
 
 #[test]
+fn a_line_with_the_room_says_the_price_once()
+{
+    let line = |ann: i32| {
+        let report = report(PRICES, ann, 0, false);
+        let standing = report.story.as_ref().and_then(|story| return story.of("houses", "hut")).expect("it is not done");
+        return (standing.hint_to_the_end(), standing.cost_beside_the_hint());
+    };
+    assert_eq!(line(30), (Some("$10 short of $40".to_string()), None), "the hint has it");
+    assert_eq!(line(50), (None, Some("$40".to_string())), "it can be paid, and still has a price");
+}
+
+#[test]
 fn a_save_that_shows_a_mod_has_the_price_of_the_mod()
 {
     assert_eq!(told(&report(PRICES, 0, 0, true), "villa").1, "Can be done now. Costs: $7,000, and Ann has $0.");

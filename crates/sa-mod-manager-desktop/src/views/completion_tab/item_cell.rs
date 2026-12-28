@@ -8,6 +8,7 @@ use super::super::compact_text::{Piece, is_named_after, line_of_pieces};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
+use crate::capabilities::progress::ItemStanding;
 use crate::capabilities::world_map::MarkerState;
 
 const ITEM_ROW_HEIGHT: f32 = 25.0;
@@ -205,13 +206,16 @@ impl ItemCell<'_>
         let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
         let is_done = self.item.state == MarkerState::Done;
         let mut pieces = vec![Piece::new(&self.item.name, &font, if is_done { colors.muted } else { colors.text })];
+        let cost = self.item.standing.as_ref().filter(|_| return !is_done).and_then(ItemStanding::cost_beside_the_hint);
         // Until when it can be done comes first; what does not fit after it is left out.
+        // A price is to fit, so beside one the hint keeps to its short form.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
             && let (Some(whole), Some(when)) = (standing.hint_to_the_end(), standing.hint())
         {
             let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
-            pieces.push(Piece::new(whole, &quiet, color).or_shorter(when));
+            pieces.push(if cost.is_some() { Piece::new(when, &quiet, color) } else { Piece::new(whole, &quiet, color).or_shorter(when) });
         }
+        pieces.extend(cost.map(|cost| return Piece::new(cost, &quiet, colors.muted)));
         if self.look.is_some() && !says_its_category(self.item)
         {
             let category = &self.item.category;
