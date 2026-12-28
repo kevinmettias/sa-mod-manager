@@ -3,6 +3,7 @@
 //! textures read from the install's effective files.
 
 mod areas;
+mod city;
 mod cts;
 mod diversion_places;
 mod hood_parts;
@@ -16,10 +17,12 @@ mod texture_pack;
 pub mod vpp;
 
 pub use areas::{AREA_CODEC, HoodFiles, NamedOutline, map_areas};
+pub use city::{CITY_CODEC, CityPart, city_identity, city_part};
 pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
 pub use diversion_places::{DIVERSION_CODEC, DIVERSION_FILES, diversion_places};
 pub use hood_parts::{CITY_FILE, DISTRICT_TABLE, HOOD_TABLE};
 pub use map_icons::{ICON_FILES, MapIcon, map_icons};
+pub use peg::HEADER_FORMAT;
 pub use start_places::{START_PLACES, StartPlaces, StartTable};
 pub use string_table::ENGLISH_TEXT;
 pub use territories::{TERRITORY_AREA_CODEC, TERRITORY_CODEC, territory_areas, territory_places};

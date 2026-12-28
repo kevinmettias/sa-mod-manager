@@ -3,8 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use crate::capabilities::world_map::WorldMapModel;
+use crate::capabilities::world_map::drawing::{MapDrawing, placed_on, read_drawing, unread_note};
 use crate::prelude::AppError;
-use super::super::{print_json_report, usage_error};
+use super::codec_game_root;
+use super::super::{default_game_root_path, print_json_report, usage_error};
 
 /// Where the map is written, and how large.
 #[derive(Debug)]
@@ -36,6 +38,15 @@ pub(super) fn side_from(text: &str) -> Result<usize, AppError>
     return side.ok_or_else(|| return usage_error(&format!("--side requires a number of pixels, 4k, 8k or 16k, not `{text}`")));
 }
 
+/// The shapes that make the map sharp at every size, for a game that has some.
+fn drawing_of(model: &WorldMapModel, size: [u32; 2]) -> Option<Result<MapDrawing, AppError>>
+{
+    let source = model.layout.drawing.as_ref()?;
+    let install_root = default_game_root_path();
+    let read = read_drawing(&model.package.id, source, &install_root, &codec_game_root(&install_root));
+    return Some(read.and_then(|drawing| return placed_on(drawing, source, size)));
+}
+
 pub(super) fn write_picture(model: &WorldMapModel, request: &PictureRequest, is_json: bool) -> Result<(), AppError>
 {
     let Some(image) = &model.image else
@@ -45,7 +56,12 @@ pub(super) fn write_picture(model: &WorldMapModel, request: &PictureRequest, is_
         return Err(AppError::Usage(format!("there is no picture of this game's map{}{reasons}", if reasons.is_empty() { "" } else { ": " })));
     };
     let output: &Path = &request.output;
-    let [width, height] = crate::ui::write_map_picture(image, model.drawing.clone(), output, request.longest)?;
+    let drawing = drawing_of(model, [image.width, image.height]);
+    if let Some(Err(reason)) = &drawing
+    {
+        eprintln!("warning: {}", unread_note(reason));
+    }
+    let [width, height] = crate::ui::write_map_picture(image, drawing.and_then(Result::ok), output, request.longest)?;
     if is_json
     {
         return print_json_report(&serde_json::json!({

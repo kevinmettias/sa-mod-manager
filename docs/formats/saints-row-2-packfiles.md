@@ -157,6 +157,41 @@ The one CD off the drawn land is `cds_sr2_city_47`, ten pixels from the docks at
 height −5.2. The game's "docks wood creaks" sound points stand at the same spot,
 so it lies on a jetty the picture leaves out.
 
+## The city as a map
+
+The pause-map texture has 2048 pixels for 5.8 kilometres, so a street is three
+pixels wide on it. The codec `saints-row-2.city-shapes` draws the same map from the
+model of the city, seen from above.
+
+- The city is in 137 pairs of files, `sr2_chunkNNN.chunk_pc` and
+  `sr2_chunkNNN.g_chunk_pc`, in `chunks1`–`chunks4`. Files with a longer name are
+  variants of a part: what a mission changes in it, or rooms behind doors. They are
+  not drawn. *Observed.*
+- What the bytes mean is known from the
+  [description of the format](https://gist.github.com/sevonj/250006853487afada89aff6b6ae574a3)
+  by Moeyh Maeyhem (MIT licence), also in the
+  [Volition documentation](https://saintsrowmods2.github.io/volition-docs/SR2/formats/chunks/g_chunk_pc).
+  In short: a `.chunk_pc` begins with `0xBBCACA12`; it names its textures, says where
+  each model stands and how it is turned, which textures a material has, which strips of
+  triangles a model is made of, and how each object is called. The corners and their
+  numbers are in the `.g_chunk_pc`. *All 137 pairs of the owner's install are read to
+  their end that way, 2026-12-27.*
+- The coordinates are those of the save and of the markers; the second one is the
+  height. The sea lies at −6.5. *Measured: there the coast of the shapes meets that of
+  the texture.*
+
+What a triangle is on a map follows from words in the names of its texture and of its
+object (`city/surface.rs`), and its colour from the texture of the pause map: streets
+are black there, highways grey, the elevated railway yellow. Roofs take the colour that
+the texture has at their place. A mod that brings another texture changes the colours
+with it, and what it writes into the sea is not drawn. Where the model has nothing, the
+texture shows.
+
+Drawing it takes about four seconds, because close to a gigabyte is read. The result is
+kept, as `keep` in
+[`world-map.toml`](../package-authors.md) asks for. `source_identity` covers where each
+file is, and the bytes only of those that lie loose over the archives.
+
 ## The CD navpoints, `cds_sr2_city.cts`
 
 Text with CRLF line ends. Each entry looks like this. *Observed.*

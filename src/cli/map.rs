@@ -701,7 +701,6 @@ position = { codec = "demo.positions" }
             territories: None,
             explored: None,
             image: None,
-            drawing: None,
             image_source_identity: None,
             icons: Default::default(),
         };

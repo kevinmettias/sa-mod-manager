@@ -420,6 +420,10 @@ pub(super) fn wheel_factor(ui: &egui::Ui) -> Option<f32>
 pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<MapPicture>, look: MapLook, placed: Rect)
 {
     panel.textures.begin(picture, look);
+    if painter.ctx().style().animation_time <= 0.0
+    {
+        panel.textures.skip_fade();
+    }
     paint_tiles(painter, &mut panel.textures, picture, placed);
     panel.textures.finish();
 }
@@ -460,9 +464,17 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
     in_sight.sort_by(|(one, _), (other, _)| return one.center().distance_sq(middle).total_cmp(&other.center().distance_sq(middle)));
     for (area, [column, row]) in in_sight
     {
-        if let Some((texture, part)) = textures.part(context, picture, (level, column, row))
+        let key = (level, column, row);
+        let part = textures.part(context, picture, key);
+        let mut tint = Color32::WHITE;
+        if let Some(((texture, part), share)) = textures.part_before(picture.coarsest(), key)
         {
             painter.image(texture, area, part, Color32::WHITE);
+            tint = Color32::WHITE.gamma_multiply(share);
+        }
+        if let Some((texture, part)) = part
+        {
+            painter.image(texture, area, part, tint);
         }
     }
     if textures.is_waiting()
@@ -514,6 +526,10 @@ impl TopNote
         {
             // Without any marker the sidebar gives the package's own reason.
             "Nothing gives positions for these markers, so they are only listed. The notes on the left say more.".to_string()
+        }
+        else if panel.is_sharpening()
+        {
+            "Drawing the map in detail…".to_string()
         }
         else
         {

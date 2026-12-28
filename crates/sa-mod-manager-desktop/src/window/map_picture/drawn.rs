@@ -3,10 +3,10 @@
 use eframe::egui::{Color32, ColorImage};
 
 use super::super::map_enlarged::PixelArea;
-use crate::capabilities::world_map::drawing::{MapDrawing, Painting, PictureArea};
+use crate::capabilities::world_map::drawing::{Painting, PictureArea, PlacedDrawing};
 
 /// Paint the drawing over the picture it belongs to, some rows on each thread.
-pub(super) fn paint_over(picture: &mut ColorImage, drawing: &MapDrawing)
+pub(super) fn paint_over(picture: &mut ColorImage, drawing: &PlacedDrawing)
 {
     let width = picture.width().max(1);
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
@@ -26,7 +26,7 @@ pub(super) fn paint_over(picture: &mut ColorImage, drawing: &MapDrawing)
 
 /// A part of the picture, doubled in size `times` times. `ground` is asked for only
 /// where the drawing leaves something open.
-pub(super) fn part(drawing: &MapDrawing, area: PixelArea, times: u32, ground: impl FnOnce() -> Option<ColorImage>) -> Option<ColorImage>
+pub(super) fn part(drawing: &PlacedDrawing, area: PixelArea, times: u32, ground: impl FnOnce() -> Option<ColorImage>) -> Option<ColorImage>
 {
     let size = [usize::try_from(area.width).ok()?, usize::try_from(area.height).ok()?];
     // cast: allow the sides of a map at its largest are below what an f32 holds exactly
@@ -60,7 +60,7 @@ mod tests
     use super::*;
     use super::super::{ENLARGED_LEVELS, MapPicture};
     use crate::capabilities::world_map::MapImage;
-    use crate::capabilities::world_map::drawing::Corner;
+    use crate::capabilities::world_map::drawing::{Corner, MapDrawing};
 
     const SEA: [u8; 4] = [60, 80, 90, 255];
     const ROAD: Color32 = Color32::from_rgb(180, 180, 180);
@@ -70,7 +70,7 @@ mod tests
     {
         let corner = |x: f32, y: f32| return Corner { place: [x, y], color: [180, 180, 180] };
         let corners = vec![corner(4.0, 0.0), corner(10.0, 0.0), corner(20.0, 64.0), corner(26.0, 64.0)];
-        let drawing = MapDrawing { corners, triangles: vec![[0, 1, 2], [2, 1, 3]] };
+        let drawing = MapDrawing::flat(corners, vec![[0, 1, 2], [2, 1, 3]]);
         return (MapImage { width: 64, height: 64, rgba: SEA.repeat(64 * 64) }, drawing);
     }
 

@@ -6,6 +6,17 @@ use super::vpp::read_effective_file;
 use crate::volition_texture::{GekvFormat, GekvOffsets, decode_gekv_pixels, read_gekv_header};
 
 
+/// The GEKV texture header Saints Row 2 stores in `.peg_pc`.
+pub const HEADER_FORMAT: GekvFormat = GekvFormat {
+    version: 10,
+    minimum_header_size: 0x5e,
+    offsets: GekvOffsets {
+        width: 0x1c,
+        height: 0x1e,
+        format: 0x20,
+    },
+};
+
 pub(super) fn map_image(install_root: &Path, name: &str) -> Result<Option<MapImage>, AppError>
 {
     let header_name = format!("{name}.peg_pc");
@@ -51,15 +62,7 @@ fn decode_gekv(install_root: &Path, header_name: &str, bytes: &[u8]) -> Result<M
     let texture = read_gekv_header(
         bytes,
         header_name,
-        &GekvFormat {
-            version: 10,
-            minimum_header_size: 0x5e,
-            offsets: GekvOffsets {
-                width: 0x1c,
-                height: 0x1e,
-                format: 0x20,
-            },
-        },
+        &HEADER_FORMAT,
     )?;
     let Some(data_name) = sibling_data_name(header_name) else
     {

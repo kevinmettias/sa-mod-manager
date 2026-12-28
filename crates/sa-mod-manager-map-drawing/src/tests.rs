@@ -125,3 +125,103 @@ fn what_nothing_covers_is_left_empty()
     assert_eq!(painting.pixels.get(2), Some(&[0; 4]));
     assert_eq!(painting.pixels.len(), 6);
 }
+
+/// A rectangle at a height, or one that rises from its left to its right side.
+fn roof(drawing: &mut MapDrawing, sides: [f32; 4], [left, right]: [f32; 2], color: [u8; 3])
+{
+    rectangle(drawing, sides, color);
+    drawing.heights.extend([left, right, left, right]);
+}
+
+/// The first channel of each pixel.
+fn reds(painting: &Painting) -> Vec<u8>
+{
+    return painting.pixels.iter().map(|[red, ..]| return *red).collect();
+}
+
+#[test]
+fn the_higher_shape_is_seen_whichever_comes_first()
+{
+    let mut drawing = MapDrawing::default();
+    roof(&mut drawing, [0.0, 0.0, 2.0, 1.0], [5.0, 5.0], GREY);
+    roof(&mut drawing, [0.0, 0.0, 4.0, 1.0], [0.0, 0.0], DARK);
+    assert_eq!(reds(&drawing.paint(area(4, 1, 1.0))), [180, 180, 29, 29]);
+    // Without heights the later one covers the earlier one.
+    let flat = MapDrawing::flat(drawing.corners.clone(), drawing.triangles.clone());
+    assert_eq!(reds(&flat.paint(area(4, 1, 1.0))), [29; 4]);
+    // A ramp comes out of the ground where it is higher than that.
+    roof(&mut drawing, [0.0, 0.0, 4.0, 1.0], [-6.0, 2.0], [90, 90, 90]);
+    assert_eq!(reds(&drawing.paint(area(4, 1, 1.0))), [180, 180, 29, 90]);
+}
+
+#[test]
+fn heights_come_back_from_the_bytes_and_have_to_be_there()
+{
+    let mut drawing = MapDrawing::default();
+    roof(&mut drawing, [0.0, 0.0, 1.0, 1.0], [-3.5, 8.0], GREY);
+    let bytes = drawing.to_bytes();
+    assert_eq!(MapDrawing::from_bytes(&bytes), Ok(drawing.clone()));
+    let short = MapDrawing::from_bytes(bytes.get(..60).expect("a part")).expect_err("refused");
+    assert!(short.contains("cut short"), "{short}");
+    drawing.heights = vec![f32::INFINITY; 4];
+    let nowhere = MapDrawing::from_bytes(&drawing.to_bytes()).expect_err("refused");
+    assert!(nowhere.contains("nowhere"), "{nowhere}");
+}
+
+#[test]
+fn drawings_are_joined_with_the_numbers_of_their_corners()
+{
+    let mut left = MapDrawing::default();
+    roof(&mut left, [0.0, 0.0, 1.0, 1.0], [1.0, 1.0], GREY);
+    let mut right = MapDrawing::default();
+    roof(&mut right, [1.0, 0.0, 2.0, 1.0], [1.0, 1.0], DARK);
+    let whole = MapDrawing::joined(vec![left.clone(), MapDrawing::default(), right.clone()]);
+    assert_eq!(reds(&whole.paint(area(2, 1, 1.0))), [180, 29]);
+    assert!(whole.has_heights());
+    right.heights.clear();
+    assert!(!MapDrawing::joined(vec![left, right]).has_heights());
+    assert_eq!(MapDrawing::joined(Vec::new()), MapDrawing::default());
+}
+
+#[test]
+fn what_nobody_sees_from_above_is_left_out()
+{
+    let mut drawing = MapDrawing::default();
+    roof(&mut drawing, [0.0, 0.0, 10.0, 10.0], [0.0, 0.0], DARK);
+    // The floors of a house, its roof, and a chimney that is a speck.
+    for floor in [3.0, 6.0]
+    {
+        roof(&mut drawing, [2.0, 2.0, 5.0, 5.0], [floor, floor], [1, 2, 3]);
+    }
+    roof(&mut drawing, [2.0, 2.0, 5.0, 5.0], [9.0, 9.0], GREY);
+    roof(&mut drawing, [3.0, 3.0, 3.1, 3.1], [12.0, 12.0], [250, 0, 0]);
+    let seen = drawing.clone().seen_from_above(0.25);
+    let mut colors: Vec<[u8; 3]> = seen.corners.iter().map(|corner| return corner.color).collect();
+    colors.sort_unstable();
+    colors.dedup();
+    assert_eq!(colors, [DARK, GREY]);
+    assert_eq!((seen.triangles.len(), seen.corners.len(), seen.heights.len()), (4, 8, 8));
+    // Without heights nothing says what lies over what.
+    let flat = MapDrawing::flat(drawing.corners, drawing.triangles);
+    assert_eq!(flat.clone().seen_from_above(0.25), flat);
+}
+
+#[test]
+fn a_part_looks_the_same_when_only_its_own_triangles_are_looked_at()
+{
+    let mut drawing = MapDrawing::default();
+    rectangle(&mut drawing, [0.0, 0.0, 400.0, 300.0], DARK);
+    for step in 0..60u8
+    {
+        let at = f32::from(step) * 6.5;
+        rectangle(&mut drawing, [at, at * 0.7, at + 9.0, at * 0.7 + 4.0], [step.saturating_mul(4), 0, 200]);
+    }
+    let placed = PlacedDrawing::new(drawing.clone());
+    let everywhere = (-1i8..8).flat_map(|row| return (-1i8..8).map(move |column| return [f32::from(column), f32::from(row)]));
+    for [column, row] in everywhere
+    {
+        let part = PictureArea { left: column * 64.0, top: row * 48.0, width: 64, height: 48, scale: 1.25 };
+        assert_eq!(placed.paint(part), drawing.paint(part), "the part {column}, {row}");
+    }
+    assert_eq!(PlacedDrawing::default().paint(area(1, 1, 1.0)).pixels, [[0; 4]]);
+}

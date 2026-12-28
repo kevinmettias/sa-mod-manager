@@ -2,6 +2,7 @@ use super::*;
 use crate::capabilities::progress::{ProgressReport, parse_progress_with_codecs};
 use crate::capabilities::save_layout::UsedPackage;
 use crate::capabilities::world_map::{MapImage, MarkerState, PlayerPlace};
+use crate::capabilities::world_map::drawing::{Corner, MapDrawing};
 use crate::capabilities::world_map::schema::parse_world_map;
 use crate::prelude::fs;
 
@@ -89,7 +90,6 @@ pub(crate) fn sample_map() -> ShownMap
         explored: None,
         image: None,
         image_source_identity: Some("picture".to_string()),
-        drawing: None,
         icons: Default::default(),
     };
     let image = MapImage { width: 200, height: 200, rgba: vec![80; 200 * 200 * 4] };
@@ -523,6 +523,68 @@ fn a_read_that_still_runs_never_reaches_the_next_game()
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert!(!panel.is_loading());
     assert!(panel.load.take_finished().is_none(), "the old game's map is dropped");
+}
+
+/// The shapes of a map can take longer than the rest of it. Then the map is there first,
+/// also for the saves that are read until then.
+#[test]
+fn a_map_becomes_sharp_when_its_shapes_are_there()
+{
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let (shapes, coming) = std::sync::mpsc::channel();
+    let mut map = sample_map();
+    map.late_shapes = Some(LateShapes::of(coming));
+    let blurred = map.picture.clone().expect("a picture");
+    let shown = |panel: &MapPanelState| return panel.map.as_ref().and_then(|map| return map.picture.clone()).expect("a picture");
+    panel.show(Ok(map));
+    panel.follow_sharpening(&context);
+    assert!(panel.is_sharpening());
+    assert!(Arc::ptr_eq(&shown(&panel), &blurred));
+
+    // Another save is read meanwhile, with the picture that is there.
+    let mut other = sample_map();
+    other.picture = Some(Arc::clone(&blurred));
+    panel.show(Ok(other));
+    let corner = |x: f32, y: f32| return Corner { place: [x, y], color: [200, 30, 40] };
+    let drawing = MapDrawing::flat(vec![corner(0.0, 0.0), corner(9.0, 0.0), corner(0.0, 9.0)], vec![[0, 1, 2]]);
+    shapes.send(Ok(drawing)).expect("somebody waits for them");
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while panel.is_sharpening() && std::time::Instant::now() < until
+    {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        panel.follow_sharpening(&context);
+    }
+    assert!(!Arc::ptr_eq(&shown(&panel), &blurred));
+    assert_eq!(shown(&panel).size(), blurred.size());
+    let last = panel.last_read.as_ref().and_then(|map| return map.picture.clone()).expect("a picture");
+    assert!(Arc::ptr_eq(&last, &shown(&panel)), "the next save is read with the sharp one");
+}
+
+#[test]
+fn shapes_that_cannot_be_read_leave_the_map_as_it_is_and_say_why()
+{
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let (shapes, coming) = std::sync::mpsc::channel();
+    let mut map = sample_map();
+    map.late_shapes = Some(LateShapes::of(coming));
+    let picture = map.picture.clone().expect("a picture");
+    panel.show(Ok(map));
+    shapes.send(Err("no city here".to_string())).expect("somebody waits for them");
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop
+    {
+        panel.follow_sharpening(&context);
+        if !panel.is_sharpening() || std::time::Instant::now() > until
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let map = panel.map.as_ref().expect("the map");
+    assert!(map.picture.as_ref().is_some_and(|shown| return Arc::ptr_eq(shown, &picture)));
+    assert!(map.model.notes().iter().any(|note| return note == "no city here"), "{:?}", map.model.notes());
 }
 
 /// The map on the screen can be that of the save before.

@@ -26,6 +26,9 @@ pub(crate) const MAX_ICONS_BYTES: usize = 64 * MEBIBYTE;
 /// Largest module linear memory for `map_icons`: the icons, and the packed
 /// textures they come from.
 const MAX_ICONS_MEMORY_BYTES: usize = MAX_ICONS_BYTES + MAX_MEMORY_BYTES;
+/// Largest module linear memory for one part of `map_drawing`: the files a part of the
+/// world is kept in, of up to 40 MB, and the shapes made of them.
+const MAX_DRAWING_MEMORY_BYTES: usize = 2 * MAX_MEMORY_BYTES;
 /// Fuel granted to one module invocation.
 const SANDBOX_FUEL: u64 = 5_000_000_000;
 /// Fuel granted to an operation that reads a whole map texture. Measured with
@@ -55,6 +58,10 @@ impl OperationLimits
             },
             "map_icons" => Self {
                 memory_bytes: MAX_ICONS_MEMORY_BYTES,
+                fuel: IMAGE_FUEL,
+            },
+            "map_drawing" => Self {
+                memory_bytes: MAX_DRAWING_MEMORY_BYTES,
                 fuel: IMAGE_FUEL,
             },
             "source_identity" => Self {

@@ -27,8 +27,10 @@ use crate::workspace::other_installs_with;
 use std::sync::{Arc, OnceLock};
 
 mod changes;
+mod sharpening;
 
 pub(crate) use self::changes::MapChanges;
+use self::sharpening::{LateShapes, Shapes, Sharpening};
 
 /// How close a marker opened from a link or the list is shown.
 const MARKER_ZOOM: f32 = 3.0;
@@ -126,6 +128,8 @@ pub(crate) struct ShownMap
     files_root: PathBuf,
     /// The game's own icons for what is on the map.
     pub(crate) icons: Option<Arc<IconSource>>,
+    /// What makes the picture sharp, when that takes longer than the rest.
+    late_shapes: Option<LateShapes>,
 }
 
 impl ShownMap
@@ -192,11 +196,28 @@ impl ShownMap
             Ok(None) => return Err(no_package_reads(&opened.label)),
             Err(err) => return Err(explain_missing_map(request, marks).unwrap_or_else(|| return err.to_string())),
         };
-        let (image, drawing) = (model.image.take(), model.drawing.take());
-        let read_picture = image.and_then(|image| return MapPicture::build_drawn(&image, drawing)).map(Arc::new);
-        let picture = held_picture.or(read_picture);
+        let mut late_shapes = None;
+        let read_picture = model.image.take().and_then(|image| {
+            let drawing = match Shapes::of(&model, &request.install_root, &files_root, [image.width, image.height])
+            {
+                Shapes::None => None,
+                Shapes::Read(Ok(drawing)) => Some(drawing),
+                Shapes::Read(Err(note)) =>
+                {
+                    model.layout.notes.push(note);
+                    None
+                }
+                Shapes::Late(late) =>
+                {
+                    late_shapes = Some(late);
+                    None
+                }
+            };
+            return MapPicture::build_drawn(&image, drawing);
+        });
+        let picture = held_picture.or(read_picture.map(Arc::new));
         let save = opened.label.with_doubt(model.progress.save_doubt);
-        return Ok(Self::new(save, model, picture, files_root));
+        return Ok(Self { late_shapes, ..Self::new(save, model, picture, files_root) });
     }
 
     fn new(
@@ -211,6 +232,7 @@ impl ShownMap
             save,
             model,
             icons,
+            late_shapes: None,
             picture,
             transform: None,
             districts: Arc::default(),
@@ -344,6 +366,7 @@ impl ShownMap
             all_boundaries: Arc::clone(&self.all_boundaries),
             files_root: self.files_root.clone(),
             icons: self.icons.clone(),
+            late_shapes: None,
         };
         map.lay_overlays();
         return map;
@@ -587,6 +610,7 @@ pub(crate) struct MapPanelState
     /// The category to show alone once the map is there.
     alone_wanted: Option<String>,
     load: PanelLoad<ShownMap>,
+    sharpening: Option<Sharpening>,
     /// The next read takes the map from the game's files again.
     from_files: bool,
 }
@@ -606,6 +630,7 @@ impl MapPanelState
         {
             self.show(result);
         }
+        self.follow_sharpening(context);
         let request = source.request(reading.install_root);
         let profile = request.profile().map(str::to_string);
         let marks = reading.marks.clone();
@@ -830,6 +855,8 @@ impl MapPanelState
         self.load.abandon();
         self.map = None;
         self.last_read = None;
+        self.sharpening = None;
+        self.textures = super::map_textures::MapTextures::default();
         self.error = None;
         self.notice = None;
         self.search.clear();

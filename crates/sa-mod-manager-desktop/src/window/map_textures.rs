@@ -23,6 +23,10 @@ const TILES_A_FRAME: usize = 4;
 /// another page and coming back should not paint them again.
 const KEPT_UNUSED: Duration = Duration::from_secs(30);
 
+/// How long another picture of the same map, or another look, takes to come through the
+/// one before.
+const FADE: Duration = Duration::from_millis(400);
+
 /// How many tiles are painted at the same time, each on a thread of its own.
 const PAINTED_AT_ONCE: usize = 6;
 
@@ -97,8 +101,11 @@ fn look_of_tile(picture: &MapPicture, look: MapLook, (level, column, row): TileK
 pub(crate) struct MapTextures
 {
     picture: Weak<MapPicture>,
+    /// How large that is.
+    size: [usize; 2],
     look: MapLook,
     tiles: BTreeMap<TileKey, UploadedTile>,
+    before: Option<Before>,
     easel: Easel,
     frame: u64,
     /// How many tiles this frame has uploaded.
@@ -109,23 +116,50 @@ pub(crate) struct MapTextures
     drawn_at: Option<Instant>,
 }
 
+/// What was on the screen before the picture or the look changed.
+struct Before
+{
+    tiles: BTreeMap<TileKey, UploadedTile>,
+    /// Since when the new tiles have been coming through: from when all are there.
+    since: Option<Instant>,
+}
+
+/// Which part of a texture shows a tile.
+pub(crate) type TexturePart = (egui::TextureId, Rect);
+
 impl MapTextures
 {
-    /// Start a frame that draws `picture` in this look; tiles of another picture
-    /// or look are dropped.
+    /// Start a frame that draws `picture` in this look. Tiles of another picture of the
+    /// same size, or of another look, are shown until the new ones have come through.
     pub(crate) fn begin(&mut self, picture: &Arc<MapPicture>, look: MapLook)
     {
         if self.picture.as_ptr() != Arc::as_ptr(picture) || self.look != look
         {
-            self.tiles.clear();
+            let tiles = std::mem::take(&mut self.tiles);
+            self.before = (self.size == picture.size() && !tiles.is_empty()).then_some(Before { tiles, since: None });
             self.easel = Easel::default();
             self.picture = Arc::downgrade(picture);
+            self.size = picture.size();
             self.look = look;
+        }
+        else if let Some(before) = &mut self.before && !self.is_waiting
+        {
+            let since = *before.since.get_or_insert_with(Instant::now);
+            if since.elapsed() >= FADE
+            {
+                self.before = None;
+            }
         }
         self.frame = self.frame.wrapping_add(1);
         self.uploaded = 0;
         self.is_waiting = false;
         self.drawn_at = Some(Instant::now());
+    }
+
+    /// Show the new picture at once, for somebody who wants nothing to move.
+    pub(crate) fn skip_fade(&mut self)
+    {
+        self.before = None;
     }
 
     /// Give the memory of the tiles back when the map was not drawn for a while: the
@@ -153,28 +187,32 @@ impl MapTextures
 
     /// The texture that shows one tile, and which part of it: the tile itself,
     /// or the same place on a coarser one while the tile waits for its turn.
-    pub(crate) fn part(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey) -> Option<(egui::TextureId, Rect)>
+    pub(crate) fn part(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey) -> Option<TexturePart>
     {
         self.take_painted(context);
-        let (mut level, mut column, mut row) = key;
-        let (mut left, mut top, mut share) = (0.0_f32, 0.0_f32, 1.0_f32);
-        loop
+        for (place, square) in stand_ins(key, picture.coarsest())
         {
-            let place = (level, column, row);
             // Only the tile that is wanted is painted, not those that stand in for it.
-            let is_skipped = place != key && MapPicture::is_enlarged(level) && !self.tiles.contains_key(&place);
+            let is_skipped = place != key && MapPicture::is_enlarged(place.0) && !self.tiles.contains_key(&place);
             if !is_skipped && let Some((texture, size)) = self.tile(context, picture, place)
             {
-                return Some((texture, without_border(size, [left, top, share])));
+                return Some((texture, without_border(size, square)));
             }
-            if level >= picture.coarsest()
-            {
-                return None;
-            }
-            let half = |from: f32, index: usize| return if index % 2 == 0 { from / 2.0 } else { from / 2.0 + 0.5 };
-            (left, top, share) = (half(left, column), half(top, row), share / 2.0);
-            (level, column, row) = (level.saturating_add(1), column / 2, row / 2);
         }
+        return None;
+    }
+
+    /// What showed a tile before the picture changed, while the new one comes through,
+    /// and how much of the new one is there by now.
+    pub(crate) fn part_before(&self, coarsest: usize, key: TileKey) -> Option<(TexturePart, f32)>
+    {
+        let before = self.before.as_ref()?;
+        let part = stand_ins(key, coarsest).find_map(|(place, square)| {
+            let tile = before.tiles.get(&place)?;
+            return Some((tile.texture.id(), without_border(tile.size, square)));
+        })?;
+        let along = before.since.map_or(0.0, |since| return since.elapsed().as_secs_f32() / FADE.as_secs_f32()).min(1.0);
+        return Some((part, along * along * (3.0 - 2.0 * along)));
     }
 
     /// The texture of one tile and the tile's size without its border; none
@@ -228,14 +266,26 @@ impl MapTextures
             let frame = self.frame;
             self.tiles.retain(|_, tile| return frame.wrapping_sub(tile.last_drawn) <= 1);
         }
-        return self.is_waiting;
+        return self.is_waiting();
     }
 
-    /// Whether the last frame drew a place from a coarser tile than it wanted.
+    /// Whether the last frame did not show the map as it is to look: a place came from a
+    /// coarser tile, or from the picture before.
     pub(crate) fn is_waiting(&self) -> bool
     {
-        return self.is_waiting;
+        return self.is_waiting || self.before.is_some();
     }
+}
+
+/// The tiles that show the place of a tile, from itself to the coarsest, each with the
+/// square it shows it in: the left and the top edge and the side.
+fn stand_ins(key: TileKey, coarsest: usize) -> impl Iterator<Item = (TileKey, [f32; 3])>
+{
+    return std::iter::successors(Some((key, [0.0, 0.0, 1.0])), move |((level, column, row), [left, top, share])| {
+        let half = |from: f32, index: usize| return if index.is_multiple_of(2) { from / 2.0 } else { from / 2.0 + 0.5 };
+        let coarser = (level.saturating_add(1), column / 2, row / 2);
+        return (*level < coarsest).then(|| return (coarser, [half(*left, *column), half(*top, *row), share / 2.0]));
+    });
 }
 
 /// The part of a texture that shows a square of its tile. `size` is the tile
@@ -282,9 +332,40 @@ mod tests
         let second = picture();
         textures.begin(&second, MapLook::Original);
         assert!(textures.tiles.is_empty());
-        textures.tile(&context, &second, (ENLARGED_LEVELS, 0, 0)).expect("a tile");
+        let (new, _) = textures.tile(&context, &second, (ENLARGED_LEVELS, 0, 0)).expect("a tile");
+        assert_ne!(new, id);
         textures.begin(&second, MapLook::CalmDark);
         assert!(textures.tiles.is_empty(), "every tile is coloured anew");
+    }
+
+    #[test]
+    fn a_sharper_picture_comes_through_the_one_before()
+    {
+        let context = egui::Context::default();
+        let (first, second) = (picture(), picture());
+        let key = (ENLARGED_LEVELS, 1, 0);
+        let mut textures = MapTextures::default();
+        textures.begin(&first, MapLook::Original);
+        assert!(textures.part_before(first.coarsest(), key).is_none(), "there was none before the first one");
+        let (id, _) = textures.part(&context, &first, key).expect("a tile");
+        textures.finish();
+        let before = |textures: &MapTextures| return textures.part_before(second.coarsest(), key).map(|((id, _), share)| return (id, share));
+
+        textures.begin(&second, MapLook::Original);
+        assert_eq!(before(&textures), Some((id, 0.0)));
+        textures.part(&context, &second, key).expect("a tile");
+        assert!(textures.finish(), "the next frame shows more of it");
+        textures.begin(&second, MapLook::Original);
+        assert!(before(&textures).is_some_and(|(_, share)| return share < 1.0));
+        textures.before.as_mut().expect("the one before").since = Instant::now().checked_sub(FADE);
+        textures.begin(&second, MapLook::Original);
+        assert_eq!(before(&textures), None);
+        assert!(!textures.finish());
+
+        // A map of another size is another map.
+        let image = MapImage { width: 300, height: 300, rgba: vec![9; 300 * 300 * 4] };
+        textures.begin(&Arc::new(MapPicture::build(&image).expect("a picture")), MapLook::Original);
+        assert_eq!(before(&textures), None);
     }
 
     #[test]

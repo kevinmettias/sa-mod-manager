@@ -4,6 +4,9 @@
 
 [image]
 source = { codec = "saints-row-2.peg-pc", name = "ui_map_world_city" }
+# That texture has three pixels for the width of a street. The city itself is drawn over
+# it from its model, in the colours of the texture ("The city as a map" on the same page).
+drawing = { codec = "saints-row-2.city-shapes", keep = true }
 
 # The game computes this transform itself (docs/formats/saints-row-2-packfiles.md,
 # "The world-to-map transform"). It takes the world bounds stored in

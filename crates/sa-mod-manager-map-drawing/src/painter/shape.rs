@@ -2,50 +2,66 @@
 
 use std::ops::Range;
 
-use super::{COLUMNS, ROW_SHIFTS, ROWS};
+use super::{COLUMNS, Canvas, ROW_SHIFTS, ROWS};
 
 /// The byte that says that a place is covered.
 const COVERED: u32 = 0xff00_0000;
 
 /// A triangle, measured in rows and columns of places.
-pub(super) struct Shape
+pub(crate) struct Shape
 {
     /// Its sides, each from its upper to its lower end. A side that two triangles
     /// have in common is the same one for both, to the last digit.
     sides: [[[f32; 2]; 2]; 3],
     color: Coloring,
+    /// How high it lies, where that says what is seen.
+    height: Option<Slope>,
 }
 
-enum Coloring
+/// What a triangle leaves in the places it covers.
+pub(crate) enum Coloring
 {
     Even(u32),
-    /// The colour at the first corner, and how much each channel changes with a
-    /// step to the right and with one down.
-    Graded { from: [f32; 2], color: [f32; 3], across: [f32; 3], down: [f32; 3] },
+    /// The three channels of the colour.
+    Graded([Slope; 3]),
+}
+
+/// A value that changes evenly over a triangle.
+#[derive(Clone, Copy)]
+pub(crate) struct Slope
+{
+    /// Its value at the first corner, and where that is.
+    value: f32,
+    from: [f32; 2],
+    /// How much it changes with a step to the right and with one down.
+    across: f32,
+    down: f32,
 }
 
 impl Shape
 {
-    pub(super) fn of(places: [[f32; 2]; 3], colors: [[u8; 3]; 3]) -> Self
+    /// The triangle with these corners, in the pixels of the area it is painted in.
+    pub(super) fn of(corners: [[f32; 2]; 3], heights: Option<[f32; 3]>, color: Coloring) -> Self
     {
-        // cast: allow both are small whole numbers
-        let [first, second, third] = places.map(|[x, y]| return [x * COLUMNS as f32, y * ROWS as f32]);
+        let places = in_places(corners);
+        let [first, second, third] = places;
         let sides = [side(first, second), side(second, third), side(third, first)];
-        return Self { sides, color: Coloring::of([first, second, third], colors) };
+        return Self { sides, color, height: heights.map(|heights| return Slope::over(places, heights)) };
     }
 
     /// Its first row of places, and the one after its last.
-    pub(super) fn rows(&self) -> [usize; 2]
+    pub(crate) fn rows(&self) -> [usize; 2]
     {
         let top = self.sides.iter().map(|side| return side[0][1]).fold(f32::INFINITY, f32::min);
         let bottom = self.sides.iter().map(|side| return side[1][1]).fold(f32::NEG_INFINITY, f32::max);
         return [index_from(top, 0.5), index_from(bottom, 0.5)];
     }
 
-    /// Put the triangle into those of its rows that are in `rows`; `samples` holds
+    /// Put the triangle into those of its rows that are in `rows`; `canvas` holds
     /// exactly these.
-    pub(super) fn fill(&self, samples: &mut [u32], across: usize, rows: Range<usize>)
+    pub(crate) fn fill(&self, canvas: &mut Canvas, rows: Range<usize>)
     {
+        let across = canvas.across;
         let [first, last] = self.rows();
         for row in first.max(rows.start)..last.min(rows.end)
         {
@@ -58,19 +74,35 @@ impl Shape
             let shift = ROW_SHIFTS.get(row % ROWS).copied().unwrap_or_default();
             let (start, end) = (index_from(left, shift), index_from(right, shift).min(across));
             let begins = row.saturating_sub(rows.start).saturating_mul(across);
-            let Some(places) = samples.get_mut(begins.saturating_add(start)..begins.saturating_add(end)) else
+            let reached = begins.saturating_add(start)..begins.saturating_add(end);
+            let Some(places) = canvas.samples.get_mut(reached.clone()) else
             {
                 continue;
             };
-            match &self.color
+            // cast: allow as above
+            let place_at = |step: usize| return [start.saturating_add(step) as f32 + shift, height];
+            match (&self.height, &self.color)
             {
-                Coloring::Even(color) => places.fill(*color),
-                graded @ Coloring::Graded { .. } =>
+                (None, Coloring::Even(color)) => places.fill(*color),
+                (None, color) =>
                 {
                     for (step, place) in places.iter_mut().enumerate()
                     {
-                        // cast: allow as above
-                        *place = graded.at([start.saturating_add(step) as f32 + shift, height]);
+                        *place = color.at(place_at(step));
+                    }
+                }
+                (Some(slope), color) =>
+                {
+                    let highest = canvas.heights.get_mut(reached).unwrap_or_default();
+                    for (step, (place, highest)) in places.iter_mut().zip(highest).enumerate()
+                    {
+                        let at = place_at(step);
+                        let own = slope.at(at);
+                        if own >= *highest
+                        {
+                            *highest = own;
+                            *place = color.at(at);
+                        }
                     }
                 }
             }
@@ -96,40 +128,63 @@ impl Shape
 
 impl Coloring
 {
-    fn of([first, second, third]: [[f32; 2]; 3], colors: [[u8; 3]; 3]) -> Self
+    /// The colours of the corners, which go over into each other where they differ.
+    pub(super) fn of(corners: [[f32; 2]; 3], colors: [[u8; 3]; 3]) -> Self
     {
-        let [color, to_second, to_third] = colors.map(|color| return color.map(f32::from));
-        let ([ax, ay], [bx, by]) = (between(first, second), between(first, third));
-        let twice_the_area = ax * by - ay * bx;
-        if colors.iter().all(|other| return Some(other) == colors.first()) || twice_the_area.abs() < f32::EPSILON
+        let [first, second, third] = colors.map(|color| return color.map(f32::from));
+        if colors.iter().all(|other| return Some(other) == colors.first())
         {
-            return Self::Even(packed(color));
+            return Self::Even(packed(first));
         }
-        let change = |channel: usize| {
-            let from = |of: [f32; 3]| return of.get(channel).copied().unwrap_or_default();
-            let (a, b) = (from(to_second) - from(color), from(to_third) - from(color));
-            return [(a * by - b * ay) / twice_the_area, (b * ax - a * bx) / twice_the_area];
+        let places = in_places(corners);
+        let channel = |channel: usize| {
+            let of = |color: [f32; 3]| return color.get(channel).copied().unwrap_or_default();
+            return Slope::over(places, [of(first), of(second), of(third)]);
         };
-        let changes = [change(0), change(1), change(2)];
-        return Self::Graded { from: first, color, across: changes.map(|change| return change[0]), down: changes.map(|change| return change[1]) };
+        return Self::Graded([channel(0), channel(1), channel(2)]);
     }
 
-    fn at(&self, [x, y]: [f32; 2]) -> u32
+    fn at(&self, place: [f32; 2]) -> u32
     {
         return match self
         {
             Self::Even(color) => *color,
-            Self::Graded { from, color, across, down } =>
-            {
-                let [right, below] = [x - from[0], y - from[1]];
-                let [red, green, blue] = [0usize, 1, 2].map(|channel| {
-                    let part = |of: &[f32; 3]| return of.get(channel).copied().unwrap_or_default();
-                    return part(color) + right * part(across) + below * part(down);
-                });
-                packed([red, green, blue])
-            }
+            Self::Graded(channels) => packed(channels.map(|channel| return channel.at(place))),
         };
     }
+}
+
+impl Slope
+{
+    /// A value that is known at three corners. Where they are on one line, it is the
+    /// one of the first corner everywhere.
+    fn over([first, second, third]: [[f32; 2]; 3], [value, to_second, to_third]: [f32; 3]) -> Self
+    {
+        let ([ax, ay], [bx, by]) = (between(first, second), between(first, third));
+        let twice_the_area = ax * by - ay * bx;
+        let (a, b) = (to_second - value, to_third - value);
+        let [across, down] = if twice_the_area.abs() < f32::EPSILON
+        {
+            [0.0; 2]
+        }
+        else
+        {
+            [(a * by - b * ay) / twice_the_area, (b * ax - a * bx) / twice_the_area]
+        };
+        return Self { value, from: first, across, down };
+    }
+
+    fn at(&self, [x, y]: [f32; 2]) -> f32
+    {
+        return self.value + (x - self.from[0]) * self.across + (y - self.from[1]) * self.down;
+    }
+}
+
+/// Corners in pixels as rows and columns of places.
+fn in_places(corners: [[f32; 2]; 3]) -> [[f32; 2]; 3]
+{
+    // cast: allow both are small whole numbers
+    return corners.map(|[x, y]| return [x * COLUMNS as f32, y * ROWS as f32]);
 }
 
 fn between(from: [f32; 2], to: [f32; 2]) -> [f32; 2]

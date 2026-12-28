@@ -18,13 +18,22 @@ pub enum CodecOperation
     /// `rgba_ptr` in the module's memory. `rgba_hex` in place of the two is
     /// accepted, and suits small images only.
     MapImage,
-    /// `{"drawing": {"ptr", "len"} | null}`: the game's map as coloured triangles in
-    /// the coordinates of the positions, for a game that draws it from shapes. They
-    /// are `len` bytes at `ptr` in the module's memory, as `MapDrawing::to_bytes`
-    /// writes them: the number of corners, then each corner's x and y and its red,
-    /// green and blue with one byte to fill up, then three corner numbers for each
-    /// triangle, all of four bytes with the lowest first. A later triangle lies over
-    /// an earlier one.
+    /// `part?` -> `{"drawing": {"ptr", "len"} | null, "parts": number?, "finest":
+    /// number?}`: the game's map as coloured triangles in the coordinates of the
+    /// positions, for a game that draws it from shapes or whose world can be drawn.
+    /// They are `len` bytes at `ptr` in the module's memory, as
+    /// `MapDrawing::to_bytes` writes them: the number of corners, then each corner's x
+    /// and y and its red, green and blue with one byte to fill up, then three corner
+    /// numbers for each triangle, all of four bytes with the lowest first. A later
+    /// triangle lies over an earlier one. With the highest bit of the first number set,
+    /// a height for each corner follows the corners, and the higher triangle lies over
+    /// the lower one.
+    ///
+    /// A map that is too large for one answer comes in `parts`: the host asks without
+    /// a `part` for the first, and then for each other one by its number from 1, in any
+    /// order and several at once. A part with nothing in it is null. `finest` is how
+    /// small a thing is still made out, in the same coordinates: the host then leaves
+    /// out the triangles that others cover.
     MapDrawing,
     /// `names?` -> `{"icons": [{"name", "width", "height", "rgba_ptr",
     /// "rgba_len"}, ...] | null}`: the marks the game puts on its own map, by

@@ -188,7 +188,7 @@ impl Shapes
         };
         let mut triangles = self.triangles;
         triangles.sort_by(|one, other| return height(one).total_cmp(&height(other)));
-        return MapDrawing { corners: self.corners, triangles };
+        return MapDrawing::flat(self.corners, triangles);
     }
 }
 

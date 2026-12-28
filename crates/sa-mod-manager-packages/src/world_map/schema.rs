@@ -361,6 +361,8 @@ struct ImageSchema
 struct DrawingSchema
 {
     codec: String,
+    #[serde(default)]
+    keep: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -722,7 +724,7 @@ fn parse_drawing(schema: DrawingSchema, transform: &TransformSpec) -> Result<Dra
     {
         return Err(AppError::Usage("world-map.toml has a `drawing`, which needs the bounds or the pairs of `[transform]`".to_string()));
     }
-    return Ok(DrawingSource { codec: schema.codec, transform: transform.clone() });
+    return Ok(DrawingSource { codec: schema.codec, transform: transform.clone(), is_kept: schema.keep });
 }
 
 fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppError>

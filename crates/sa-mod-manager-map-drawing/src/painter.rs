@@ -4,17 +4,17 @@
 
 use std::rc::Rc;
 
-use crate::{Corner, MapDrawing};
+use crate::{MapDrawing, PlacedDrawing};
 
 mod shape;
 
-use self::shape::Shape;
+pub(crate) use self::shape::{Coloring, Shape};
 
 /// How many places of a pixel are looked at from top to bottom and from left to
 /// right. The rows are shifted against each other, so that an upright edge has as
 /// many steps as a level one.
-const ROWS: usize = 8;
-const COLUMNS: usize = 4;
+pub(crate) const ROWS: usize = 8;
+pub(crate) const COLUMNS: usize = 4;
 /// The two as powers of two, for the average.
 const PLACES_SHIFT: u32 = 5;
 
@@ -51,53 +51,104 @@ pub struct Painting
     pub is_full: bool,
 }
 
-impl MapDrawing
+/// The places of some rows of a painting: what is seen at each, and how high that
+/// lies when the drawing has heights.
+pub(crate) struct Canvas
+{
+    pub(crate) samples: Vec<u32>,
+    heights: Vec<f32>,
+    /// How many places a row has.
+    across: usize,
+}
+
+impl Canvas
+{
+    pub(crate) fn new(across: usize, rows: usize, has_heights: bool) -> Self
+    {
+        let places = across.saturating_mul(rows);
+        return Self { samples: vec![0; places], heights: vec![f32::NEG_INFINITY; if has_heights { places } else { 0 }], across };
+    }
+
+    pub(crate) fn clear(&mut self)
+    {
+        self.samples.fill(0);
+        self.heights.fill(f32::NEG_INFINITY);
+    }
+}
+
+impl PlacedDrawing
 {
     /// Paint a part of the drawing.
     #[must_use]
     pub fn paint(&self, area: PictureArea) -> Painting
     {
-        let bands = in_bands(self.shapes_in(area), area.height);
-        let mut pixels = Vec::with_capacity(area.width.saturating_mul(area.height));
-        let across = area.width.saturating_mul(COLUMNS);
-        let mut samples = vec![0u32; across.saturating_mul(BAND).saturating_mul(ROWS)];
-        for (top, shapes) in (0..area.height).step_by(BAND).zip(&bands)
-        {
-            samples.fill(0);
-            let rows = top.saturating_mul(ROWS)..top.saturating_add(BAND).min(area.height).saturating_mul(ROWS);
-            for shape in shapes
-            {
-                shape.fill(&mut samples, across, rows.clone());
-            }
-            let wanted = area.width.saturating_mul(BAND.min(area.height.saturating_sub(top)));
-            let band = samples.chunks_exact(across.saturating_mul(ROWS).max(1));
-            pixels.extend(band.flat_map(|row| return averaged(row, across)).take(wanted));
-        }
-        let is_full = pixels.iter().all(|[.., covered]| return *covered == u8::MAX);
-        return Painting { pixels, is_full };
+        let found = self.triangles_in(area);
+        let triangles = found.iter().filter_map(|number| return self.drawing().triangles.get(usize::try_from(*number).ok()?));
+        return paint(self.drawing(), triangles, area);
+    }
+}
+
+impl MapDrawing
+{
+    /// Paint a part of the drawing, once. For more than one part, see
+    /// [`PlacedDrawing`].
+    #[must_use]
+    pub fn paint(&self, area: PictureArea) -> Painting
+    {
+        return paint(self, self.triangles.iter(), area);
     }
 
-    /// The triangles that reach into an area, in the order they are painted.
-    fn shapes_in(&self, area: PictureArea) -> Vec<Shape>
+    /// Where the corners of a triangle are.
+    pub(crate) fn places_of(&self, corners: [u32; 3]) -> Option<[[f32; 2]; 3]>
+    {
+        let [first, second, third] = corners.map(|corner| return usize::try_from(corner).ok().and_then(|corner| return self.corners.get(corner)));
+        return Some([first?.place, second?.place, third?.place]);
+    }
+
+    /// A triangle as it lies in an area; none when it does not reach into it.
+    pub(crate) fn shape_in(&self, corners: [u32; 3], area: PictureArea, coloring: Option<Coloring>) -> Option<Shape>
     {
         // cast: allow the sides of a picture are far below what an f32 holds exactly
         let (width, height) = (area.width as f32, area.height as f32);
-        let place = |corner: &Corner| return [corner.place[0] * area.scale - area.left, corner.place[1] * area.scale - area.top];
-        let shapes = self.triangles.iter().filter_map(|corners| {
-            let corners = corners.map(|corner| return usize::try_from(corner).ok().and_then(|corner| return self.corners.get(corner)));
-            let [Some(first), Some(second), Some(third)] = corners else
-            {
-                return None;
-            };
-            let places = [first, second, third].map(place);
-            let reaches = |axis: usize, end: f32| {
-                let along = places.map(|place| return place.get(axis).copied().unwrap_or_default());
-                return along.iter().any(|at| return *at > 0.0) && along.iter().any(|at| return *at < end);
-            };
-            return (reaches(0, width) && reaches(1, height)).then(|| return Shape::of(places, [first.color, second.color, third.color]));
-        });
-        return shapes.collect();
+        let places = self.places_of(corners)?.map(|[x, y]| return [x * area.scale - area.left, y * area.scale - area.top]);
+        let reaches = |axis: usize, end: f32| {
+            let along = places.map(|place| return place.get(axis).copied().unwrap_or_default());
+            return along.iter().any(|at| return *at > 0.0) && along.iter().any(|at| return *at < end);
+        };
+        if !reaches(0, width) || !reaches(1, height)
+        {
+            return None;
+        }
+        let [first, second, third] = corners.map(|corner| return usize::try_from(corner).unwrap_or(usize::MAX));
+        let heights = self.heights.get(first).zip(self.heights.get(second)).zip(self.heights.get(third));
+        let heights = heights.map(|((first, second), third)| return [*first, *second, *third]);
+        let color = |corner: usize| return self.corners.get(corner).map(|corner| return corner.color).unwrap_or_default();
+        let coloring = coloring.unwrap_or_else(|| return Coloring::of(places, [color(first), color(second), color(third)]));
+        return Some(Shape::of(places, heights, coloring));
     }
+}
+
+fn paint<'drawing>(drawing: &MapDrawing, triangles: impl Iterator<Item = &'drawing [u32; 3]>, area: PictureArea) -> Painting
+{
+    let shapes = triangles.filter_map(|corners| return drawing.shape_in(*corners, area, None)).collect();
+    let bands = in_bands(shapes, area.height);
+    let mut pixels = Vec::with_capacity(area.width.saturating_mul(area.height));
+    let across = area.width.saturating_mul(COLUMNS);
+    let mut canvas = Canvas::new(across, BAND.saturating_mul(ROWS), drawing.has_heights());
+    for (top, shapes) in (0..area.height).step_by(BAND).zip(&bands)
+    {
+        canvas.clear();
+        let rows = top.saturating_mul(ROWS)..top.saturating_add(BAND).min(area.height).saturating_mul(ROWS);
+        for shape in shapes
+        {
+            shape.fill(&mut canvas, rows.clone());
+        }
+        let wanted = area.width.saturating_mul(BAND.min(area.height.saturating_sub(top)));
+        let band = canvas.samples.chunks_exact(across.saturating_mul(ROWS).max(1));
+        pixels.extend(band.flat_map(|row| return averaged(row, across)).take(wanted));
+    }
+    let is_full = pixels.iter().all(|[.., covered]| return *covered == u8::MAX);
+    return Painting { pixels, is_full };
 }
 
 /// The shapes that reach into each band of a painting, in their order.

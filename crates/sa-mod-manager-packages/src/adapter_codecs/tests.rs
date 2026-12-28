@@ -384,7 +384,7 @@ fn every_structured_answer_of_a_codec_is_read()
 fn the_shapes_of_a_map_come_out_of_the_memory_of_a_module()
 {
     let corner = |x: f32, y: f32| return Corner { place: [x, y], color: [180, 170, 160] };
-    let drawing = MapDrawing { corners: vec![corner(-50.0, 0.0), corner(50.0, 0.0), corner(0.0, 100.0)], triangles: vec![[0, 1, 2]] };
+    let drawing = MapDrawing::flat(vec![corner(-50.0, 0.0), corner(50.0, 0.0), corner(0.0, 100.0)], vec![[0, 1, 2]]);
     let bytes = drawing.to_bytes();
     let stored: String = bytes.iter().map(|byte| return format!("\\{byte:02x}")).collect();
     let answer = format!(r#"{{"drawing":{{"ptr":2048,"len":{}}}}}"#, bytes.len());

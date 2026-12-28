@@ -32,6 +32,13 @@ module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
 
+# The same map drawn from the city itself, sharp from as close as one likes.
+[[codec]]
+id = "saints-row-2.city-shapes"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["map_drawing", "source_identity"]
+
 # The marks of the game's own map.
 [[codec]]
 id = "saints-row-2.map-icons"

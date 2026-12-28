@@ -1,13 +1,16 @@
-//! The map as shapes, for a game that has it so. It lies over the picture, which
-//! stays for what the shapes leave open and for a game whose shapes cannot be read.
+//! The map as shapes, for a game that has it so or whose world can be drawn. It lies
+//! over the picture, which stays for what the shapes leave open and for a game whose
+//! shapes cannot be read.
+
+mod kept;
 
 use std::path::Path;
 
-pub use sa_mod_manager_map_drawing::{Corner, MapDrawing, Painting, PictureArea};
+pub use sa_mod_manager_map_drawing::{Corner, MapDrawing, Painting, PictureArea, PlacedDrawing};
 
 use super::schema::TransformSpec;
 use super::transform::MapTransform;
-use crate::adapter_codecs::CodecSet;
+use crate::adapter_codecs::{CodecSet, own_words};
 use crate::prelude::AppError;
 
 /// Where the shapes come from.
@@ -18,17 +21,52 @@ pub struct DrawingSource
     /// How the game's coordinates lie on the package's own picture. What the user
     /// adjusts moves the marks and not the picture, so it leaves the shapes alone too.
     pub transform: TransformSpec,
+    /// Making them takes a while, so they are kept in the manager's folder of the game
+    /// until its files change.
+    pub is_kept: bool,
 }
 
-/// Read the shapes, in the coordinates of the game.
-pub(super) fn load_drawing(source: &DrawingSource, codecs: &CodecSet, install_root: &Path) -> Result<MapDrawing, AppError>
+/// Read the shapes of the map of the package `package_id`, in the coordinates of the
+/// game: those that were kept, or else out of the game's files in `install_root`.
+///
+/// # Errors
+///
+/// When the package has no such codec, or it cannot read the files.
+pub fn read_drawing(package_id: &str, source: &DrawingSource, game_root: &Path, install_root: &Path) -> Result<MapDrawing, AppError>
 {
+    return drawing_from(source, &super::model::codecs_of_package(package_id)?, game_root, install_root);
+}
+
+/// What the notes of a map say when its shapes could not be read.
+#[must_use]
+pub fn unread_note(reason: &AppError) -> String
+{
+    return format!("The map is not as sharp from close by as it could be: {}", own_words(reason));
+}
+
+fn drawing_from(source: &DrawingSource, codecs: &CodecSet, game_root: &Path, install_root: &Path) -> Result<MapDrawing, AppError>
+{
+    // Without knowing what it was made from, a kept drawing could be an old one.
+    let place = if source.is_kept { kept::Place::of(source, codecs, game_root, install_root) } else { None };
+    if let Some(drawing) = place.as_ref().and_then(kept::Place::read)
+    {
+        return Ok(drawing);
+    }
     let drawing = codecs.map_drawing(&source.codec, install_root)?;
-    return drawing.ok_or_else(|| return AppError::Usage(format!("codec `{}` gives none for this install", source.codec)));
+    let drawing = drawing.ok_or_else(|| return AppError::Usage(format!("codec `{}` gives none for this install", source.codec)))?;
+    if let Some(place) = place
+    {
+        place.keep(&drawing);
+    }
+    return Ok(drawing);
 }
 
 /// Put the shapes on a picture of this size.
-pub(super) fn placed_on(drawing: MapDrawing, source: &DrawingSource, [width, height]: [u32; 2]) -> Result<MapDrawing, AppError>
+///
+/// # Errors
+///
+/// When the package does not say how the game's coordinates lie on it.
+pub fn placed_on(drawing: MapDrawing, source: &DrawingSource, [width, height]: [u32; 2]) -> Result<MapDrawing, AppError>
 {
     let transform = MapTransform::fit(&source.transform, f64::from(width), f64::from(height))?;
     return Ok(drawing.moved(|[x, y]| {
@@ -63,7 +101,7 @@ calibration = []
         let source = parse_world_map(SHAPES).expect("the map parses").drawing.expect("it has shapes");
         assert_eq!(source.codec, "demo.shapes");
         let corner = |x: f32, y: f32| return Corner { place: [x, y], color: [1, 2, 3] };
-        let drawing = MapDrawing { corners: vec![corner(0.0, 0.0), corner(-1000.0, 1000.0), corner(500.0, -1000.0)], triangles: vec![[0, 1, 2]] };
+        let drawing = MapDrawing::flat(vec![corner(0.0, 0.0), corner(-1000.0, 1000.0), corner(500.0, -1000.0)], vec![[0, 1, 2]]);
         let placed = placed_on(drawing, &source, [400, 200]).expect("the shapes on the picture");
         let expected = [[200.0, 100.0], [0.0, 0.0], [300.0, 200.0]];
         for (corner, [x, y]) in placed.corners.iter().zip(expected)

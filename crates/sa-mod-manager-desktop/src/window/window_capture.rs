@@ -398,6 +398,7 @@ impl ManagerWindow
             || self.completion.history.is_loading()
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
+            || self.map_panel.is_sharpening()
             || self.map_panel.changes_wanted
             || self.map_panel.textures.is_waiting()
             || self.game_icons.is_waiting()

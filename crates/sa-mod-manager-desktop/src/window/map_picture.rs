@@ -8,7 +8,7 @@ use eframe::egui::{Color32, ColorImage};
 use super::coast::{Coast, LONGEST_SIDE};
 use super::map_enlarged::{Patch, PixelArea};
 use crate::capabilities::world_map::MapImage;
-use crate::capabilities::world_map::drawing::MapDrawing;
+use crate::capabilities::world_map::drawing::{MapDrawing, PlacedDrawing};
 use std::sync::OnceLock;
 
 mod drawn;
@@ -76,7 +76,7 @@ pub(crate) struct MapPicture
     /// It is made of flat colours, whose edges can be drawn steep at every size.
     is_drawing: bool,
     /// The same map as shapes, in the pixels of the first level.
-    drawing: Option<MapDrawing>,
+    drawing: Option<PlacedDrawing>,
     /// The picture as it was without them. It is what is enlarged under them: their
     /// own blurred pixels would show beside their edges.
     ground: Option<ColorImage>,
@@ -112,8 +112,20 @@ impl MapPicture
                 _ => Color32::TRANSPARENT,
             })
             .collect();
-        let mut first = ColorImage { size: [width, height], pixels };
+        return Some(Self::of_pixels(ColorImage { size: [width, height], pixels }, drawing));
+    }
+
+    /// This picture, which has no shapes yet, with them painted over it.
+    pub(crate) fn with_drawing(&self, drawing: MapDrawing) -> Self
+    {
+        let pixels = self.ground.as_ref().or(self.levels.first()).cloned().unwrap_or_default();
+        return Self::of_pixels(pixels, Some(drawing));
+    }
+
+    fn of_pixels(mut first: ColorImage, drawing: Option<MapDrawing>) -> Self
+    {
         let is_drawing = drawn_share(&first) >= DRAWN_SHARE;
+        let drawing = drawing.map(PlacedDrawing::new);
         let ground = drawing.as_ref().map(|drawing| {
             let ground = first.clone();
             drawn::paint_over(&mut first, drawing);
@@ -128,7 +140,7 @@ impl MapPicture
         }
         let edge = levels.last().and_then(edge_color);
         let rim = levels.last().zip(edge).and_then(|(level, edge)| return rim_of(level, edge));
-        return Some(Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground });
+        return Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground };
     }
 
     /// The colour that goes on around the picture.

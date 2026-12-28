@@ -71,6 +71,20 @@ pub fn drawing_response(drawing: &MapDrawing) -> Value
     return json!({ "drawing": { "ptr": packed >> 32, "len": packed & u64::from(u32::MAX) } });
 }
 
+/// Answer `map_drawing` with one of `parts` parts. The host asks for each of them, and
+/// leaves out what other shapes of a part cover when `finest` says how small a thing is
+/// still made out.
+pub fn drawing_part_response(drawing: &MapDrawing, parts: usize, finest: Option<f32>) -> Value
+{
+    let mut answer = if drawing.triangles.is_empty() { json!({ "drawing": null }) } else { drawing_response(drawing) };
+    if let Some(answer) = answer.as_object_mut()
+    {
+        answer.insert("parts".to_string(), json!(parts));
+        answer.insert("finest".to_string(), json!(finest));
+    }
+    return answer;
+}
+
 /// Answer `roads`.
 pub fn roads_response(roads: Vec<Road>) -> Value
 {

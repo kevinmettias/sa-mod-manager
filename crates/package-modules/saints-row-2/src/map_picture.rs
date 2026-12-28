@@ -3,19 +3,8 @@
 use sa_mod_manager_wasm_codec_guest::answers::parts_identity;
 use sa_mod_manager_wasm_codec_guest::request::required_text;
 use sa_mod_manager_wasm_codec_guest::volition::{gekv_response, read_effective_file};
-use sa_mod_manager_volition_codecs::volition_texture::{GekvFormat, GekvOffsets};
+use sa_mod_manager_volition_codecs::saints_row_2::HEADER_FORMAT;
 use serde_json::Value;
-
-/// The GEKV texture header Saints Row 2 stores in `.peg_pc`.
-const HEADER_FORMAT: GekvFormat = GekvFormat {
-    version: 10,
-    minimum_header_size: 0x5e,
-    offsets: GekvOffsets {
-        width: 0x1c,
-        height: 0x1e,
-        format: 0x20,
-    },
-};
 
 /// The header file and the pixel file of the texture the request names.
 fn texture_files(request: &Value) -> (Vec<u8>, Vec<u8>)

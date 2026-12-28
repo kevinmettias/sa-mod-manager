@@ -117,7 +117,6 @@ fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
         explored: None,
         image: None,
         image_source_identity: None,
-        drawing: None,
         icons: Default::default(),
     };
 }

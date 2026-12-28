@@ -1,12 +1,15 @@
 //! Asking a codec about the game's own files, and refusing an answer that is
 //! not what the operation promises.
 
+use crate::map_drawing::DrawingPart;
 use crate::{ModuleCall, ModuleRun, PluginError, execute_module, map_drawing, map_icons, map_image, module_error};
 use sa_mod_manager_map_drawing::MapDrawing;
 use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 /// A codec a package declares, opened for one game folder.
 #[derive(Clone, Copy, Debug)]
@@ -96,6 +99,8 @@ struct Fields<'a>
     name: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     names: Option<&'a [&'a str]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    part: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -203,14 +208,51 @@ impl Codec<'_>
             .map_err(|reason| return self.invalid(CodecOperation::MapImage, reason));
     }
 
-    /// The game's map as shapes.
+    /// The game's map as shapes. A map in several parts is read on several threads, and
+    /// not on all of them: somebody may be playing the game.
     ///
     /// # Errors
     ///
     /// See [`Self::item_names`].
     pub fn map_drawing(&self) -> Result<Option<MapDrawing>, PluginError>
     {
-        let run = self.ask(CodecOperation::MapDrawing, Fields::default())?;
+        let first = self.drawing_part(None)?;
+        let next = AtomicUsize::new(1);
+        let others = Mutex::new(Vec::new());
+        let read_parts = || {
+            // Each thread takes the next part that nobody has.
+            let left = std::iter::from_fn(|| return Some(next.fetch_add(1, Ordering::Relaxed)).filter(|part| return *part < first.parts));
+            for part in left
+            {
+                let read = self.drawing_part(Some(part)).map(|part| return part.drawing);
+                if read.is_err()
+                {
+                    next.store(first.parts, Ordering::Relaxed);
+                }
+                others.lock().unwrap_or_else(PoisonError::into_inner).push((part, read));
+            }
+        };
+        let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(first.parts.saturating_sub(1));
+        std::thread::scope(|scope| {
+            for _ in 0..threads
+            {
+                scope.spawn(read_parts);
+            }
+        });
+        let mut others = others.into_inner().unwrap_or_else(PoisonError::into_inner);
+        others.sort_by_key(|(part, _)| return *part);
+        let mut parts: Vec<MapDrawing> = first.drawing.into_iter().collect();
+        for (_, read) in others
+        {
+            parts.extend(read?);
+        }
+        return Ok((!parts.is_empty()).then(|| return MapDrawing::joined(parts)));
+    }
+
+    /// One part of the map, the first one without a number.
+    fn drawing_part(&self, part: Option<usize>) -> Result<DrawingPart, PluginError>
+    {
+        let run = self.ask(CodecOperation::MapDrawing, Fields { part, ..Fields::default() })?;
         return map_drawing::decode_response(&run.text, run.memory()).map_err(|reason| return self.invalid(CodecOperation::MapDrawing, reason));
     }
 

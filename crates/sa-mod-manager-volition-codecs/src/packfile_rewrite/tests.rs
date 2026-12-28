@@ -36,7 +36,7 @@ fn pad(bytes: &mut Vec<u8>)
 
 /// A packfile written the way the games' archives are, without the code under
 /// test.
-fn packfile(version: usize, files: &[(&str, &str, &[u8])]) -> Vec<u8>
+pub(crate) fn packfile(version: usize, files: &[(&str, &str, &[u8])]) -> Vec<u8>
 {
     let mut names = Vec::new();
     let mut extensions = Vec::new();

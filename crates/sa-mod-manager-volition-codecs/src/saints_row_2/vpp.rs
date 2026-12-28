@@ -215,13 +215,7 @@ pub fn read_effective_file_from<S: FileSource>(
     {
         return bytes.map(Some);
     }
-    let mut archives = source.list_root_archives()?;
-    archives.sort_by_key(|name| {
-        let lower = name.to_ascii_lowercase();
-        return (lower.contains("patch"), lower);
-    });
-    archives.reverse();
-    for archive in archives
+    for archive in archives_by_rank(source)?.into_iter().rev()
     {
         let Some(file_len) = source.archive_len(&archive)? else
         {
@@ -239,6 +233,81 @@ pub fn read_effective_file_from<S: FileSource>(
         return Ok(Some(bytes));
     }
     return Ok(None);
+}
+
+/// Where a file is among the archives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilePlace
+{
+    pub archive: String,
+    pub offset: u64,
+    pub length: u64,
+}
+
+/// Some files of the game, found in one go: going through all archives takes longer than
+/// reading a small file out of one of them.
+pub struct EffectiveFiles<'source, S>
+{
+    source: &'source S,
+    places: BTreeMap<String, FilePlace>,
+}
+
+impl<'source, S: FileSource> EffectiveFiles<'source, S>
+{
+    /// Find the files whose names `is_wanted` accepts. The names are in lowercase.
+    pub fn find(source: &'source S, is_wanted: impl Fn(&str) -> bool) -> Result<Self, String>
+    {
+        let mut places = BTreeMap::new();
+        for archive in archives_by_rank(source)?
+        {
+            let Some(file_len) = source.archive_len(&archive)? else
+            {
+                continue;
+            };
+            let read = |offset, length| return source.read_archive_range(&archive, offset, length);
+            visit_vpp_index(file_len, read, |entry| {
+                let name = entry.full_name().to_ascii_lowercase();
+                if is_wanted(&name)
+                {
+                    let (offset, length) = entry.range;
+                    places.insert(name, FilePlace { archive: archive.clone(), offset, length });
+                }
+            })
+            .map_err(|reason| return format!("parse packfile {archive}: {reason}"))?;
+        }
+        return Ok(Self { source, places });
+    }
+
+    /// Where the files are among the archives, by their names.
+    pub fn places(&self) -> &BTreeMap<String, FilePlace>
+    {
+        return &self.places;
+    }
+
+    /// The bytes of a file that was found, or of the loose one that lies over it.
+    pub fn read(&self, name: &str) -> Result<Vec<u8>, String>
+    {
+        if let Some(bytes) = self.source.read_loose(name)
+        {
+            return bytes;
+        }
+        let Some(place) = self.places.get(name) else
+        {
+            return Err(format!("`{name}` is not in Mods or in a .vpp_pc archive of the game folder"));
+        };
+        return self.source.read_archive_range(&place.archive, place.offset, place.length);
+    }
+}
+
+/// The archives, the one that counts most at the end: the patch comes after the others.
+fn archives_by_rank<S: FileSource>(source: &S) -> Result<Vec<String>, String>
+{
+    let mut archives = source.list_root_archives()?;
+    archives.sort_by_key(|name| {
+        let lower = name.to_ascii_lowercase();
+        return (lower.contains("patch"), lower);
+    });
+    return Ok(archives);
 }
 
 struct HostFileSource<'a>
