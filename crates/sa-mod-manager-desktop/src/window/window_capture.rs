@@ -7,7 +7,7 @@ use super::{
     AppError, CardOrder, ChecklistFilter, ChecklistGrouping, Duration, Instant, Leaving, MapListing, Path, PathBuf, ManagerWindow, ReviewFrom, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
-use super::{ModDetailsTab, resolve_initial_game_root};
+use super::{MarkerKey, ModDetailsTab, resolve_initial_game_root};
 use super::windowless::{Sheet, run_without_window};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
@@ -79,7 +79,8 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         preferences.height = height;
     }
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
-    let size = preferences.window_size();
+    // The small window beside a game is smaller than the whole one can be.
+    let size = request.size.unwrap_or_else(|| return preferences.window_size());
     let outcome = CaptureOutcome::default();
     let mut application = ManagerWindow::new(game_root, preferences);
     let mut capture = WindowCapture {
@@ -228,6 +229,13 @@ fn apply_view(
         "fold" =>
         {
             ui.completion.folded.insert(value.to_string());
+        }
+        // The small window beside a game, as it would be drawn.
+        "beside" if value == "true" => ui.go_beside_game(&egui::Context::default()),
+        "pick" =>
+        {
+            let place = value.split_once(':').map(|(category, item)| return MarkerKey { category: category.to_string(), item: item.to_string() });
+            ui.beside_game.picked = place;
         }
         "goal" =>
         {

@@ -1,5 +1,5 @@
 //! What to do next, beside the checklist: of each kind of thing that can be done
-//! now the one that is nearest to where the player saved, and a route through
+//! now the one that is nearest to where the player is, and a route through
 //! all of them.
 
 use eframe::egui;
@@ -26,6 +26,8 @@ pub(super) struct Narrowed<'a>
     pub(super) region: Option<&'a str>,
     pub(super) character: Option<&'a str>,
     pub(super) goals: &'a BTreeSet<String>,
+    /// The one thing that the player is on the way to.
+    pub(super) picked: Option<&'a MarkerKey>,
 }
 
 /// From this width on, the button for a route stands in the heading.
@@ -114,9 +116,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
                 }
             });
         });
-        let is_start = checklist.players.iter().all(|player| return player.is_start);
-        let from = if is_start { "where the game goes on" } else { "where you saved" };
-        ui.label(theme::muted(ui, format!("Nearest of its kind to {from}")));
+        ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where())));
         let goals = kinds.iter().take(most).filter(|next| return next.is_goal).count();
         let others = kinds.iter().take(most).skip(goals);
         let mut words = TurnWords::of(others.map(|next| return (next.turn, next.item.standing.as_ref())));
@@ -135,6 +135,11 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
             }
             let row = next_row(ui, checklist, next);
             let (category, item) = (next.item.category_id.clone(), next.item.id.clone());
+            if narrowed.picked.is_some_and(|picked| return picked.category == category && picked.item == item)
+            {
+                let around = egui::Stroke::new(1.5_f32, colors(ui).accent);
+                ui.painter().rect_stroke(row.rect.expand2(egui::vec2(6.0, 0.0)), theme::CONTROL_CORNER, around, egui::StrokeKind::Outside);
+            }
             if row.clicked()
             {
                 action = Some(ChecklistAction::ShowOnMap { category, item });

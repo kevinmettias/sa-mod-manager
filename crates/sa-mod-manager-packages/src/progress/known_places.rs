@@ -12,7 +12,7 @@ pub struct KnownPlace
     pub area: Option<String>,
     /// The city or county that the district is a part of.
     pub region: Option<String>,
-    /// How far it is from where the player saved.
+    /// How far it is from where the player is.
     pub distance: Option<f64>,
 }
 
@@ -22,15 +22,21 @@ pub struct PlacedItems
 {
     /// Category by category, one entry for each item.
     pub places: Vec<Vec<Option<KnownPlace>>>,
-    /// Where the player goes on in the save.
+    /// Where that is: in the running game, or else where the save goes on.
     pub players: Vec<PlayerPlace>,
 }
 
 impl PlacedItems
 {
-    pub fn of(places: &ChecklistPlaces, progress: &ProgressLayout, annotated: &AnnotatedLayout) -> Self
+    /// `live` is where the player is in a game that runs. The save says something else
+    /// by then.
+    pub fn of(places: &ChecklistPlaces, progress: &ProgressLayout, annotated: &AnnotatedLayout, live: Option<[f64; 2]>) -> Self
     {
-        let players = places.players(progress, annotated);
+        let players = match live
+        {
+            Some(world) => vec![PlayerPlace { name: None, world, area: None, is_start: false, is_home: false, is_played: true, is_live: true }],
+            None => places.players(progress, annotated),
+        };
         let by_item = places.by_item();
         let steps = progress.item_steps(annotated);
         let of_category = |category: &super::schema::ProgressCategory| {

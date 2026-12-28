@@ -1,8 +1,8 @@
 //! What the markers take over from the checklist of a save.
 
-use crate::progress::{Availability, Facts, ItemStanding, LowSkill, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
+use crate::progress::{Availability, Facts, ItemStanding, LowSkill, PlacedItems, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
-use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, StartPlace, WorldMapModel, player_places};
+use crate::world_map::model::{ChecklistPlaces, Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, StartPlace, WorldMapModel, player_places};
 use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
@@ -369,4 +369,20 @@ fn a_marker_says_whether_the_whole_game_still_needs_it()
     let one_home = format!("{one_home}\n[[game_percent]]\nfield = \"delivered\"\n");
     assert_eq!(needed(&one_home, &[0, 0, 0, 0]), [Some(true); 3], "each of them can be the one");
     assert_eq!(needed(&one_home, &[0, 1, 0, 0]), [Some(true), Some(false), Some(false)]);
+}
+
+#[test]
+fn the_checklist_counts_from_the_running_game_and_otherwise_from_the_save()
+{
+    let (annotated, progress, report) = read(&[1, 0, 0, 0]);
+    let mut places = ChecklistPlaces::default();
+    places.markers = markers(&progress, &report);
+    places.players = parse_world_map(&format!("{MAP}\n[[player]]\nposition = [\"delivered\", \"homes[0]\"]\n")).expect("the map parses").players;
+    let counted = |live: Option<[f64; 2]>| {
+        let placed = PlacedItems::of(&places, &progress, &annotated, live);
+        let away: Vec<f64> = placed.places.iter().flatten().take(3).filter_map(|place| return place.as_ref()?.distance).collect();
+        return (away, placed.players.iter().map(|player| return player.is_live).collect::<Vec<_>>());
+    };
+    assert_eq!(counted(None), (vec![1.0, 0.0, 1.0], vec![false]), "the items stand in a row, and the save goes on at the second");
+    assert_eq!(counted(Some([0.0, 0.0])), (vec![0.0, 1.0, 2.0], vec![true]), "the save says something else by then");
 }

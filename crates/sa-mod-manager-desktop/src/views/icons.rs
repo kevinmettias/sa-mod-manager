@@ -100,6 +100,10 @@ pub(super) enum Icon
     StarFilled,
     /// The parts of a city, one of them shaded.
     Districts,
+    /// A small window in the corner of a large one.
+    SmallWindow,
+    /// A window over another.
+    Above,
 }
 
 impl Icon
@@ -321,6 +325,14 @@ impl Icon
                 Arc { middle: [9.5, 14.2], radius: 5.2, from: 0.25, to: 0.75 },
                 Path(&[[9.5, 19.4], [15.0, 19.4]]),
             ],
+            Icon::SmallWindow => &[
+                Path(&[[9.5, 19.0], [3.0, 19.0], [3.0, 5.0], [21.0, 5.0], [21.0, 9.5]]),
+                Loop(&[[13.0, 13.0], [21.0, 13.0], [21.0, 20.0], [13.0, 20.0]]),
+            ],
+            Icon::Above => &[
+                Path(&[[8.0, 16.0], [3.5, 16.0], [3.5, 3.5], [16.0, 3.5], [16.0, 8.0]]),
+                Solid(&[[8.5, 8.5], [20.5, 8.5], [20.5, 20.5], [8.5, 20.5]]),
+            ],
             Icon::Lock => &[
                 Loop(&[[5.5, 11.0], [18.5, 11.0], [18.5, 20.5], [5.5, 20.5]]),
                 Path(&[[8.5, 11.0], [8.5, 7.5]]),
@@ -486,14 +498,14 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 56] = [
+    const ALL: [Icon; 58] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
-        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above,
     ];
 
     #[test]

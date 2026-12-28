@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use eframe::egui;
 use super::{MARKER_ZOOM, MapPanelState, ShownMap};
+use super::super::completion_panel::from_where;
 use super::super::graphics_memory::is_covered;
 use super::super::map_camera::MapCamera;
 use crate::capabilities::world_map::{LivePlayer, LiveProgram};
@@ -289,10 +290,7 @@ impl ShownMap
     /// What distances count from, in words.
     pub(crate) fn from_where(&self) -> &'static str
     {
-        let players = &self.model.players;
-        return if players.iter().any(|player| return player.is_live) { "where you are" }
-            else if players.iter().all(|player| return player.is_start) { "where the game goes on" }
-            else { "where you saved" };
+        return from_where(&self.model.players);
     }
 }
 

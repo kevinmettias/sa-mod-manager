@@ -1,5 +1,5 @@
 //! Which items the checklist lists, and how they are put together: by category,
-//! by region or district, or by how far they are from where the player saved.
+//! by region or district, or by how far they are from where the player is.
 
 use std::collections::{BTreeMap, BTreeSet};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace, MarkerKey};
@@ -59,7 +59,7 @@ impl ListedItem
         return MarkerKey { category: self.category_id.clone(), item: self.id.clone() };
     }
 
-    /// How far it is from where the player saved.
+    /// How far it is from where the player is.
     pub(super) fn distance(&self) -> Option<f64>
     {
         return self.place.as_ref()?.distance;
@@ -581,8 +581,7 @@ pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>)
         },
         ChecklistGrouping::Nearest =>
         {
-            let is_start = checklist.players.iter().all(|player| return player.is_start);
-            nearest(request, &seen, if is_start { "Nearest to where the game goes on" } else { "Nearest to where you saved" })
+            nearest(request, &seen, &format!("Nearest to {}", checklist.from_where()))
         }
     };
 }

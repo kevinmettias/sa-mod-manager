@@ -99,7 +99,7 @@ impl HeadOf<'_>
             if is_offered
             {
                 let chip = Chip::new("Nearest first", self.is_nearest_first).icon(Icon::Locate).show(ui);
-                if chip.on_hover_text("Begin every list with what lies nearest to where you saved, and say how far it is").clicked()
+                if chip.on_hover_text("Begin every list with what lies nearest to you, and say how far it is").clicked()
                 {
                     action = Some(ChecklistAction::NearestFirst(!self.is_nearest_first));
                 }

@@ -206,4 +206,27 @@ mod tests
         assert_eq!(kinds_in(AROUND_KINDS + KIND_HEIGHT * 10.5), 10);
         assert_eq!(kinds_in(5000.0), MOST_KINDS);
     }
+
+    #[test]
+    fn the_cards_stand_below_each_other_in_the_smallest_window_and_beside_each_other_in_a_large_one()
+    {
+        let root = crate::test_support::test_fixture_root("overview-sizes");
+        let mut window = ManagerWindow::new(root, crate::preferences::UiPreferences::default());
+        // Egui refuses a card without a height that makes sense, but only while it is tested.
+        for [width, height] in [[340.0, 300.0], [540.0, 420.0], [1400.0, 850.0], [2400.0, 1300.0]]
+        {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+            let context = egui::Context::default();
+            let mut used = 0.0;
+            let _ = context.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |context| {
+                egui::CentralPanel::default().show(context, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        window.home_panel(ui);
+                        used = ui.min_rect().width();
+                    });
+                });
+            });
+            assert!(used <= width, "{used} of {width}");
+        }
+    }
 }

@@ -132,7 +132,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   saved and says how far that is, or sorts them by name. A click on a card opens its items below it: first what you can
   do now, then what waits, under the
   mission it waits for. "Nearest first" in the head of an open list begins every list with what lies nearest to where you
-  saved, and says how far it is. A list of several categories, as by district or by distance, marks each item with the sign of its
+  are in the running game, or to where you saved, and says how far it is. A list of several categories, as by district or by distance, marks each item with the sign of its
   own; "Show on the map" opens the map on the category, the district or the person that is listed. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; what needs more money or
   training than you have comes after that, and what the game's own 100% does not need stands last, both under
@@ -177,8 +177,14 @@ checklist instead. Without a word typed, the search offers what you opened with 
   are: it gets shorter as you follow it, finds another way when you leave it, and goes on to the next stop once you
   were at one. Your save still says what is done. The button with the cross hairs,
   or `F`, lets the map go along with you until you look at something else. For this the manager reads your place out of the running
-  game several times a second while the map is open; it never writes there. "Where you are while you play" under
+  game several times a second while the map, the checklist or the small window is open; it never writes there. "Where you are while you play" under
   the eye turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
+  `Ctrl+B`, the button in the top bar, or "Small window" on the Overview while a game runs, turns the manager into
+  a small window beside the game: how far your save is, the map around you, what lies nearest of each kind, and the
+  story. Click a line and the map shows only the way there; click it again to let it go. The window stays above the
+  game until you turn that off with the button beside the percentage. A game that has the whole screen for itself covers it
+  nevertheless, so let the game run in a window or borderless, or put the small window on another screen. It keeps the
+  size you give it; `Ctrl+B` again brings back the whole window as it was.
   When you save in the game while the map is open, a card in its corner lists what that save finished, what it
   brought further along and what can be done since. The places are marked with a green tick, or a blue ring that
   is filled as far as you are, until you close the card. Several

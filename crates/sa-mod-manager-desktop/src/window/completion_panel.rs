@@ -50,6 +50,14 @@ pub(crate) struct Checklist
     pub(crate) named_values: Vec<ToldValue>,
 }
 
+/// What distances from these players count from, in words.
+pub(crate) fn from_where(players: &[PlayerPlace]) -> &'static str
+{
+    return if players.iter().any(|player| return player.is_live) { "where you are" }
+        else if players.iter().all(|player| return player.is_start) { "where the game goes on" }
+        else { "where you saved" };
+}
+
 impl Checklist
 {
     /// Read the requested save against the loaded packages' checklists.
@@ -94,10 +102,16 @@ impl Checklist
     }
 
     /// Put the items where the game's files say they are.
-    fn take_places(&mut self, places: &ChecklistPlaces)
+    fn take_places(&mut self, places: &ChecklistPlaces, live: Option<[f64; 2]>)
     {
-        let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated);
+        let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated, live);
         (self.places, self.players) = (placed.places, placed.players);
+    }
+
+    /// What its distances count from, in words.
+    pub(crate) fn from_where(&self) -> &'static str
+    {
+        return from_where(&self.players);
     }
 
     /// The game's own icon for a category.
@@ -254,7 +268,7 @@ pub(crate) enum CardOrder
     MostNow,
     /// The nearest to complete.
     NearlyDone,
-    /// What lies nearest to where the player saved.
+    /// What lies nearest to where the player is.
     Nearest,
     /// What is left to gain of the game's own percentage.
     MostToGain,
@@ -296,7 +310,7 @@ pub(crate) enum ChecklistGrouping
     Region,
     /// By the district they are in.
     Area,
-    /// One list, starting from where the player saved.
+    /// One list, starting from where the player is.
     Nearest,
     /// By the part of the story in which they can first be done.
     Story,
@@ -321,7 +335,7 @@ pub(crate) struct CompletionPanelState
     pub(crate) counted_only: bool,
     /// Which cards stand first.
     pub(crate) order: CardOrder,
-    /// The lists begin with what lies nearest to where the player saved.
+    /// The lists begin with what lies nearest to where the player is.
     pub(crate) nearest_first: bool,
     /// The categories the player goes for. They stand before the others.
     pub(crate) goals: BTreeSet<String>,
@@ -335,6 +349,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) sessions: PlaySessions,
     places: Option<(PlacesKey, ChecklistPlaces)>,
     places_load: PanelLoad<(PlacesKey, ChecklistPlaces)>,
+    /// Where the player is in the running game.
+    stand: Option<[f64; 2]>,
     /// What the running read of places is for, or the last one was.
     places_asked: Option<PlacesKey>,
     /// The categories whose items are listed.
@@ -420,7 +436,24 @@ impl CompletionPanelState
         if let (Some(checklist), Some((key, places))) = (&mut self.checklist, &self.places)
             && checklist.places_key() == *key
         {
-            checklist.take_places(places);
+            checklist.take_places(places, self.stand);
+        }
+    }
+
+    /// Whether distances count from the running game at this moment.
+    pub(crate) fn is_counted_live(&self) -> bool
+    {
+        return self.stand.is_some();
+    }
+
+    /// Count the distances from this place of the running game, or from where the save
+    /// goes on.
+    pub(crate) fn stand_at(&mut self, stand: Option<[f64; 2]>)
+    {
+        if self.stand != stand
+        {
+            self.stand = stand;
+            self.place_items();
         }
     }
 
@@ -541,6 +574,7 @@ impl CompletionPanelState
         self.history.forget();
         self.places = None;
         self.places_asked = None;
+        self.stand = None;
         self.places_load.abandon();
         self.marks_home = game_root.is_dir().then(|| return game_root.to_path_buf());
         (self.marks, self.marks_problem) = match ManualMarks::load(game_root)

@@ -19,6 +19,9 @@ const STATUS_HEIGHT: f32 = 30.0;
 const PAGE_SHARE: f32 = 0.42;
 const NARROWEST_PAGE: f32 = 420.0;
 
+/// So long after the pointer moved somebody may still be about to click, in seconds.
+const STILL_REACHING: f32 = 2.0;
+
 /// The keys that open a page, with Ctrl.
 pub(crate) const TAB_KEYS: [(Key, UiTab); 12] = [
     (Key::Num1, UiTab::Content),
@@ -35,10 +38,18 @@ pub(crate) const TAB_KEYS: [(Key, UiTab); 12] = [
     (Key::M, UiTab::Map),
 ];
 
+/// Whether the player is on the way to click on something in the window. A pointer that
+/// was left lying on it is no reason to wait.
+fn is_reaching(input: &egui::InputState) -> bool
+{
+    return input.pointer.has_pointer() && input.pointer.time_since_last_movement() < STILL_REACHING;
+}
+
 impl ManagerWindow
 {
     /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd and a digit, L and M open
-    /// a page, Ctrl/Cmd+R reloads, and Escape dismisses the error banner. The confirm
+    /// a page, Ctrl/Cmd+R reloads, Ctrl/Cmd+B turns the window into the small one beside
+    /// the game and back, and Escape dismisses the error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context)
     {
@@ -82,6 +93,10 @@ impl ManagerWindow
         {
             self.refresh();
         }
+        if ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::B))
+        {
+            if self.beside_game.is_open() { self.leave_beside_game(ctx, None) } else { self.go_beside_game(ctx) }
+        }
     }
 
     /// Have the icons of the open game ready. The checklist and the map name the same.
@@ -97,12 +112,39 @@ impl ManagerWindow
         self.game_icons.follow(context, &self.game_root(), listed.or_else(mapped));
     }
 
+    /// Let the checklist count its distances from the player while the game runs, as the
+    /// map does. That is known by whoever draws the map, so its pages ask here too.
+    fn follow_where_the_player_is(&mut self, context: &egui::Context)
+    {
+        let is_running = self.is_game_running() || self.capture.is_some();
+        if is_running && self.tab == UiTab::Completion && self.completion.checklist.is_some()
+        {
+            self.follow_map(context);
+        }
+        let map = self.map_panel.map.as_ref().filter(|_| return is_running);
+        let live = map.and_then(|map| return map.model.players.iter().find(|player| return player.is_live));
+        let live = live.map(|player| return player.world);
+        // The nearest changes places while they drive, and nobody can click on a list that does.
+        let is_reaching = live.is_some() && context.input(|input| return is_reaching(input));
+        if !is_reaching || !self.completion.is_counted_live()
+        {
+            self.completion.stand_at(live);
+        }
+    }
+
     /// Track the live window size and persist preferences at most once per
     /// interval, and only when something actually changed.
     pub(super) fn persist_preferences_if_changed(&mut self, ctx: &egui::Context)
     {
         let size = ctx.input(|input| input.screen_rect().size());
-        self.window_size = [size.x, size.y];
+        if self.beside_game.is_open()
+        {
+            self.beside_game.take_size(size);
+        }
+        else
+        {
+            self.window_size = [size.x, size.y];
+        }
         if self.capture.is_some() || self.save_panel.last_pref_save.elapsed() < PREF_SAVE_INTERVAL
         {
             return;
@@ -121,13 +163,16 @@ impl ManagerWindow
     /// Snapshot the session state that is worth remembering between runs.
     pub(super) fn current_preferences(&self) -> UiPreferences
     {
+        // The small window beside a game is no way to begin the next time.
+        let (tab, [width, height]) = self.beside_game.whole().unwrap_or((self.tab, self.window_size));
         return UiPreferences {
             game_root: self.inputs.game_root.clone(),
             profile: self.selected_profile.to_owned(),
-            tab: self.tab.as_key().to_string(),
+            tab: tab.as_key().to_string(),
             dark_mode: self.dark_mode,
-            width: self.window_size[0],
-            height: self.window_size[1],
+            width,
+            height,
+            beside_game: self.beside_game.look,
             views: self.views_to_keep(),
         };
     }
@@ -172,6 +217,17 @@ impl eframe::App for ManagerWindow
         }
         give_focus_back(context);
         self.follow_game_icons(context);
+        self.follow_where_the_player_is(context);
+        self.leave_beside_game_when_needed(context);
+        if self.beside_game.is_open()
+        {
+            self.error_banner(context);
+            self.beside_game_page(context);
+            self.persist_preferences_if_changed(context);
+            self.map_panel.textures.let_go_unused();
+            self.tick_capture(context);
+            return;
+        }
         let colors = crate::theme::Colors::of(&context.style().visuals);
         self.toolbar(context);
         self.error_banner(context);
@@ -277,6 +333,51 @@ mod tests
         ui.save_editor.open = true;
         press_with_ctrl(&mut ui, egui::Key::K);
         assert!(!ui.finder.is_open, "not over the edits of a save");
+    }
+
+    #[test]
+    fn its_key_opens_the_small_window_and_leads_back_to_the_page_before()
+    {
+        let root = crate::test_support::test_fixture_root("beside-game-key");
+        let mut ui = ManagerWindow::new(root, UiPreferences::default());
+        (ui.tab, ui.window_size) = (UiTab::Saves, [1500.0, 950.0]);
+        press_with_ctrl(&mut ui, egui::Key::B);
+        assert!(ui.beside_game.is_open());
+        let kept = ui.current_preferences();
+        assert_eq!((kept.tab.as_str(), kept.window_size()), (UiTab::Saves.as_key(), [1500.0, 950.0]), "the next start opens the whole window");
+        press_with_ctrl(&mut ui, egui::Key::B);
+        assert!(!ui.beside_game.is_open());
+        assert!(ui.tab == UiTab::Saves);
+    }
+
+    #[test]
+    fn whatever_needs_another_page_gets_the_whole_window()
+    {
+        let root = crate::test_support::test_fixture_root("beside-game-page");
+        let mut ui = ManagerWindow::new(root, UiPreferences::default());
+        press_with_ctrl(&mut ui, egui::Key::B);
+        press_with_ctrl(&mut ui, egui::Key::M);
+        ui.leave_beside_game_when_needed(&egui::Context::default());
+        assert!(!ui.beside_game.is_open());
+        assert!(ui.tab == UiTab::Map, "and that page is the one that opens");
+    }
+
+    #[test]
+    fn the_list_waits_only_for_a_pointer_that_moves()
+    {
+        let context = egui::Context::default();
+        let reaching_at = |time: f64, events: Vec<egui::Event>| {
+            let _ = context.run(egui::RawInput { time: Some(time), events, ..Default::default() }, |_| {});
+            return context.input(is_reaching);
+        };
+        assert!(!reaching_at(10.0, Vec::new()), "it is nowhere on the window");
+        // Egui takes it for a movement once it has seen a few places in a row.
+        for (time, across) in [(20.0, 50.0), (20.02, 60.0), (20.04, 70.0), (20.06, 80.0)]
+        {
+            reaching_at(time, vec![egui::Event::PointerMoved(egui::pos2(across, 50.0))]);
+        }
+        assert!(reaching_at(21.0, Vec::new()));
+        assert!(!reaching_at(23.0, Vec::new()), "it was left lying there");
     }
 
     #[test]

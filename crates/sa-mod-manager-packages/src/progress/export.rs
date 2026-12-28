@@ -220,7 +220,7 @@ impl ExportedChecklist
     {
         let mut items = self.groups.iter().flat_map(|group| return group.items.iter());
         let distances = items.any(|item| return item.distance().is_some());
-        let on_distances = distances.then_some("Distances are from where the player saved, in the game's own units");
+        let on_distances = distances.then_some("Distances are from where the player was, in the game's own units");
         return self.notes.iter().map(String::as_str).chain(on_distances);
     }
 

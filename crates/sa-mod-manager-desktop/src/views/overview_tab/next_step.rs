@@ -29,6 +29,8 @@ const BEFORE_FIGURES: f32 = 24.0;
 enum StepAct
 {
     Open(UiTab),
+    /// Become the small window beside the game.
+    BesideGame,
     CleanRuns,
     Play,
     /// Put the loader files of this mod into the game's folder, once asked.
@@ -125,10 +127,10 @@ fn playing_step(window: &ManagerWindow, game: &str) -> NextStep
     return NextStep {
         icon: Icon::Play,
         title: format!("{game} is running"),
-        about: format!("{started}This window can stay open beside it. The map and the checklist follow when you save."),
+        about: format!("{started}The map and the checklist follow it. The small window can stay above the game and shows what is near you."),
         is_warning: false,
-        button: StepButton::open(Icon::Map, "Open the map", UiTab::Map),
-        other: Some(StepButton::open(Icon::Completion, "Open the checklist", UiTab::Completion)),
+        button: StepButton { icon: Icon::SmallWindow, text: "Small window", act: StepAct::BesideGame },
+        other: Some(StepButton::open(Icon::Map, "Open the map", UiTab::Map)),
     };
 }
 
@@ -225,8 +227,8 @@ impl ManagerWindow
                         let buttons = std::iter::once((step.button, Weight::Main)).chain(step.other.map(|other| return (other, Weight::Plain)));
                         for (button, weight) in buttons
                         {
-                            // Opening a page is the only thing that a running task does not get in the way of.
-                            let is_idle = matches!(button.act, StepAct::Open(_)) || !self.is_busy();
+                            // A running task does not get in the way of looking at something.
+                            let is_idle = matches!(button.act, StepAct::Open(_) | StepAct::BesideGame) || !self.is_busy();
                             let response = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, button.icon, button.text, weight)).inner;
                             if response.on_disabled_hover_text("A background task is running").clicked()
                             {
@@ -255,6 +257,7 @@ impl ManagerWindow
         match act
         {
             StepAct::Open(tab) => self.tab = tab,
+            StepAct::BesideGame => self.go_beside_game(context),
             StepAct::CleanRuns => self.cleanup_stale_pending_runs(),
             StepAct::InstallFrom(mod_id) => self.request_install_loader_files(&mod_id),
             StepAct::Play =>
@@ -333,11 +336,12 @@ pub(super) mod tests
         let mut window = window("next-step-running");
         window.game_watch = GameWatch::found(GameNow { profile: Some("Night".to_string()), started_unix: Some(unix_now()) });
         let step = next_step(&window, GAME);
-        assert_eq!((step.title.as_str(), step.button.act), ("Some Game is running", StepAct::Open(UiTab::Map)));
+        assert_eq!((step.title.as_str(), step.button.act), ("Some Game is running", StepAct::BesideGame));
+        assert_eq!(step.other.map(|other| return other.act), Some(StepAct::Open(UiTab::Map)));
         assert!(step.about.starts_with("Started ") && step.about.contains(" with Night. "), "{}", step.about);
 
         window.game_watch = GameWatch::found(GameNow::default());
-        assert_eq!(next_step(&window, GAME).about, "This window can stay open beside it. The map and the checklist follow when you save.", "nobody knows how it was started");
+        assert!(next_step(&window, GAME).about.starts_with("The map and the checklist follow it. "), "nobody knows how it was started");
         std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
     }
 

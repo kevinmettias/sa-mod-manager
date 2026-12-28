@@ -1089,9 +1089,9 @@ pub fn player_places(
 #[derive(Clone, Debug, Default)]
 pub struct ChecklistPlaces
 {
-    markers: Vec<MapMarker>,
+    pub(super) markers: Vec<MapMarker>,
     landmarks: Arc<Landmarks>,
-    players: Vec<PlayerSpec>,
+    pub(super) players: Vec<PlayerSpec>,
 }
 
 /// What the places of one checklist are read from.

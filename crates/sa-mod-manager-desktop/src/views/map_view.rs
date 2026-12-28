@@ -141,7 +141,7 @@ enum MapAction
 impl ManagerWindow
 {
     /// Read the map of the save that is shown, when it is not read yet.
-    fn follow_map(&mut self, context: &egui::Context)
+    pub(crate) fn follow_map(&mut self, context: &egui::Context)
     {
         let install_root = self.game_root();
         let is_running = self.is_game_running();

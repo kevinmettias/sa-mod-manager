@@ -25,6 +25,7 @@ mod panel_load;
 mod health_check;
 mod completion_panel;
 mod area_part;
+mod beside_game;
 mod game_icons;
 mod graphics_memory;
 mod coast;
@@ -94,6 +95,7 @@ pub(super) use self::game_icons::{GameIcon, GameIcons};
 #[cfg(test)]
 pub(super) use self::game_icons::context_with_icons;
 pub(super) use self::area_part::AreaPart;
+pub(super) use self::beside_game::BesideGameLook;
 pub(super) use self::outlined_area::OutlinedArea;
 pub(super) use self::map_closed::ClosedShape;
 pub(super) use self::map_overlays::{TurfShape, UnseenGround, turf_color};
@@ -169,7 +171,7 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
     let window_size = preferences.window_size();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size(window_size),
+        viewport: egui::ViewportBuilder::default().with_inner_size(window_size).with_min_inner_size(self::beside_game::LEAST_WHOLE),
         // Use the wgpu backend (Vulkan on Windows) instead of glow/OpenGL:
         // OpenGL context creation aborts the process on some Windows driver
         // setups, whereas wgpu is far more broadly compatible.
@@ -249,6 +251,8 @@ fn resolve_initial_game_root(
 
 pub(super) struct ManagerWindow
 {
+    /// The small window beside a running game, which this one can be.
+    pub(super) beside_game: self::beside_game::BesideGame,
     pub(super) inputs: UiInputs,
     pub(super) selected_profile: String,
     /// The game folder `selected_profile` was chosen for. Another game opens

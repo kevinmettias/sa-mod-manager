@@ -242,6 +242,7 @@ impl ManagerWindow
             steam_handoff: None,
             capture: None,
             window_size: preferences.window_size(),
+            beside_game: super::beside_game::BesideGame::with(preferences.beside_game),
             prefs_signature: String::new(),
             views: super::remembered_views::RememberedViews::new(preferences.views),
         };

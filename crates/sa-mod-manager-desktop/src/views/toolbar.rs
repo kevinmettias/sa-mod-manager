@@ -231,6 +231,11 @@ impl ManagerWindow
         {
             self.refresh();
         }
+        let small = "Small window beside the game, with the map around you and what is near (Ctrl+B)";
+        if icon_button(ui, Icon::SmallWindow, small).clicked()
+        {
+            self.go_beside_game(ui.ctx());
+        }
         let (icon, name) = if self.dark_mode { (Icon::Sun, "Light appearance") } else { (Icon::Moon, "Dark appearance") };
         if icon_button(ui, icon, name).clicked()
         {

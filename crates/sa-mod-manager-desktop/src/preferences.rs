@@ -5,7 +5,7 @@ use crate::prelude::*;
 #[cfg(test)]
 const SAMPLE_LARGE_HEIGHT: f32 = 999_999.0;
 
-use super::window::GameView;
+use super::window::{BesideGameLook, GameView};
 use super::state::UiTab;
 
 const UI_STATE_FILE: &str = "ui-state.json";
@@ -35,6 +35,9 @@ pub(super) struct UiPreferences
     pub(super) width: f32,
     #[serde(default = "default_height")]
     pub(super) height: f32,
+    /// The small window beside a running game.
+    #[serde(default)]
+    pub(super) beside_game: BesideGameLook,
     /// How the map and the checklist of each game were left, by its folder.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "readable_views")]
     pub(super) views: BTreeMap<String, GameView>,
@@ -79,6 +82,7 @@ impl Default for UiPreferences
             dark_mode: is_default_dark_mode(),
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
+            beside_game: BesideGameLook::default(),
             views: BTreeMap::new(),
         };
     }
@@ -145,13 +149,14 @@ impl UiPreferences
     pub(super) fn signature(&self) -> String
     {
         return format!(
-            "{}|{}|{}|{}|{}x{}|{:?}",
+            "{}|{}|{}|{}|{}x{}|{:?}|{:?}",
             self.game_root,
             self.profile,
             self.tab,
             self.dark_mode,
             self.width.round(),
             self.height.round(),
+            self.beside_game,
             self.views
         );
     }
@@ -179,6 +184,7 @@ mod tests
         assert!(partial.dark_mode);
         assert_eq!(partial.window_size(), [DEFAULT_WIDTH, DEFAULT_HEIGHT]);
         assert!(matches!(partial.tab(), UiTab::Run));
+        assert!(partial.beside_game.is_above, "a small window beside a game has to be seen");
 
         // One unreadable view costs that view and nothing else.
         let later: UiPreferences =

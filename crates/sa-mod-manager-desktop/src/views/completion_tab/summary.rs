@@ -201,7 +201,7 @@ fn figure_line(ui: &mut egui::Ui, checklist: &Checklist, figure: &Figure) -> Opt
     }).inner;
 }
 
-fn item_totals(report: &ProgressReport) -> (usize, usize)
+pub(super) fn item_totals(report: &ProgressReport) -> (usize, usize)
 {
     return report.categories.iter().fold((0, 0), |(done, total): (usize, usize), category| {
         return (done.saturating_add(category.done), total.saturating_add(category.total));

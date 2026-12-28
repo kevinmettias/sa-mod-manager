@@ -262,7 +262,7 @@ fn order_in_words(order: CardOrder) -> &'static str
         CardOrder::Game => "The usual order",
         CardOrder::MostNow => "Most to do now",
         CardOrder::NearlyDone => "Nearest to complete",
-        CardOrder::Nearest => "Nearest to where you saved",
+        CardOrder::Nearest => "Nearest to you",
         CardOrder::MostToGain => "Adds the most to the game's percentage",
         CardOrder::Name => "By name",
     };
@@ -349,7 +349,7 @@ fn grouping_choice(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &
     offer(ui, offered.has_places, ChecklistGrouping::Area, "District")
         .on_disabled_hover_text("The game's files give no places for this checklist");
     offer(ui, offered.has_player, ChecklistGrouping::Nearest, "Distance")
-        .on_hover_text("Starting from where you saved")
+        .on_hover_text("Starting from where you are while the game runs, or else from where you saved")
         .on_disabled_hover_text("This save does not say where the player is");
     if offered.is_placing
     {

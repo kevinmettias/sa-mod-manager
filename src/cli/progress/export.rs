@@ -61,7 +61,7 @@ fn placed_items(opened: &OpenedChecklist, report: &ProgressReport, install_root:
     });
     return match places
     {
-        Ok(places) => PlacedItems::of(&places, &checklist.progress, &checklist.annotated),
+        Ok(places) => PlacedItems::of(&places, &checklist.progress, &checklist.annotated, None),
         Err(error) =>
         {
             eprintln!("written without districts and distances: {error}");

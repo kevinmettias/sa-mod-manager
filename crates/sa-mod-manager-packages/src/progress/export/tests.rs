@@ -53,7 +53,7 @@ fn a_page_shows_names_as_text_and_loads_nothing()
 fn markdown_has_a_box_for_each_item_and_no_markup_from_a_name()
 {
     let text = checklist(vec![item("a", NASTY, Some(true)), item("b", "B", Some(false))]).render(ExportFormat::Markdown);
-    let heading = "# A \\& B checklist\n\n- Save: \\<one\\>.sav\n- Distances are from where the player saved, in the game's own units\n";
+    let heading = "# A \\& B checklist\n\n- Save: \\<one\\>.sav\n- Distances are from where the player was, in the game's own units\n";
     assert!(text.starts_with(&format!("{heading}\n## Tags (1 of 100)\n\n")), "{text}");
     assert!(
         text.contains("- [x] \\<script\\>alert(1)\\</script\\> \"Big\" \\*Smoke's\\* \\[x\\](y), \\& co (Harbour, 13 away)\n"),

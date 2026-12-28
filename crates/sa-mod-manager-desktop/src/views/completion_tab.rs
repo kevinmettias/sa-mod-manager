@@ -32,6 +32,7 @@ use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::regions::ELSEWHERE;
 use crate::workspace::{SaveHistory, SessionProgress};
 
+mod beside_game;
 mod card_sections;
 mod controls;
 mod districts;
@@ -252,7 +253,7 @@ impl ManagerWindow
         {
             return;
         };
-        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals, picked: None };
         match next_card(ui, &checklist, everywhere, most)
         {
             Some(ChecklistAction::ListNearest) =>
@@ -277,7 +278,7 @@ impl ManagerWindow
     /// What that list names, for a map to mark.
     pub(super) fn nearest_to_do(&self, most: usize) -> Vec<MarkerKey>
     {
-        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals };
+        let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals, picked: None };
         let checklist = self.completion.checklist.as_ref();
         return checklist.map(|checklist| return nearest_of_each_kind(checklist, everywhere, most)).unwrap_or_default();
     }
@@ -365,7 +366,7 @@ impl ManagerWindow
         let mut since = std::mem::take(&mut self.completion.since);
         let mut chart = std::mem::take(&mut self.completion.history);
         let shape = PageShape::of(ui.available_width());
-        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character, goals: &self.completion.goals };
+        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name), character, goals: &self.completion.goals, picked: None };
         // The chart is the last card of the column that leaves it room.
         let mut last = LastCard::of(ui, &checklist.save);
         if shape != PageShape::Stacked
