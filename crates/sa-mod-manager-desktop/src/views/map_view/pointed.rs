@@ -5,6 +5,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::mark_motion::beat;
 use super::markers::look_of_marker;
 use super::super::state_marks::Standing;
+use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 
 /// How far the mark at the edge stays from it.
@@ -26,11 +27,7 @@ pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: 
     };
     let look = look_of_marker(map, marker);
     let point = placed.lerp_inside(place.to_vec2());
-    let mut room = painter.clip_rect().shrink(EDGE);
-    if panel.route.is_some()
-    {
-        room.max.y -= BAR_ROOM;
-    }
+    let room = plate_room(painter.clip_rect(), panel.route.is_some());
     if painter.clip_rect().contains(point)
     {
         let ring = radius.max(BADGE) + 7.0;
@@ -54,6 +51,33 @@ pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: 
     painter.add(egui::Shape::convex_polygon(vec![tip, wing(1.0), wing(-1.0)], Color32::WHITE, Stroke::NONE));
     painter.circle(at, PLATE, Color32::from_rgb(20, 24, 32), Stroke::new(2.0_f32, Color32::WHITE));
     look.paint_marker(painter, at, BADGE, Standing::of(marker));
+}
+
+/// The other way round: light up the row of what the pointer is on, on the map. Who looks
+/// at the map sees it from the corner of the eye, so it has an edge as well.
+pub(super) fn light_row(ui: &egui::Ui, row: Rect)
+{
+    let colors = colors(ui);
+    let edge = Stroke::new(1.0_f32, colors.accent.gamma_multiply(0.7));
+    ui.painter().rect(row, egui::CornerRadius::same(theme::CONTROL_CORNER), colors.hovered, edge, egui::StrokeKind::Inside);
+}
+
+/// Where on the canvas a plate at the edge can be.
+fn plate_room(canvas: Rect, has_route: bool) -> Rect
+{
+    let mut room = canvas.shrink(EDGE);
+    if has_route
+    {
+        room.max.y -= BAR_ROOM;
+    }
+    return room;
+}
+
+/// What the mark of a place at `point` takes: its ring, or the plate that points to it.
+pub(super) fn mark_room(canvas: Rect, has_route: bool, point: Pos2, radius: f32) -> Rect
+{
+    let (middle, reach) = if canvas.contains(point) { (point, radius.max(BADGE) + 9.0) } else { (edge_point(plate_room(canvas, has_route), point).0, PLATE + 9.0) };
+    return Rect::from_center_size(middle, egui::Vec2::splat(reach * 2.0));
 }
 
 /// Where the straight line from the middle of `room` to a point outside leaves

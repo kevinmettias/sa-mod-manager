@@ -5,6 +5,7 @@
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, mutex::Mutex, pos2, vec2};
 use std::sync::Arc;
+use super::asked_leg::AskedLeg;
 use super::canvas::{PlayerMarks, draw_tiles};
 use super::hover_card::marker_hint;
 use super::lettering::{NameChoice, draw_district_names, note, note_size};
@@ -265,7 +266,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
     let obstacles = Obstacles { plates: taken, faint: way, ..Obstacles::default() };
     if let Some(route) = route
     {
-        draw_way_ahead(&painter, map, route, placed, STOPS_SHOWN);
+        draw_way_ahead(&painter, map, route, placed, (STOPS_SHOWN, AskedLeg::default()));
     }
     let motion = NameMotion::follow(ui.ctx(), ui.id().with("land_names"), picture_id);
     draw_district_names(&painter, &map.districts, placed, &obstacles, look, (NameChoice::default(), motion));

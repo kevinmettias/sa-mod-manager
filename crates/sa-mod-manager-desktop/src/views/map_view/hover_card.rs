@@ -18,23 +18,11 @@ const NAMED_MISSING: usize = 8;
 /// How many categories a bubble names.
 const NAMED_CATEGORIES: usize = 7;
 
-/// How far beside its row a hint opens: past the scroll bar and the handle.
-const BESIDE: f32 = 26.0;
-
 const TILE_SIDE: f32 = 22.0;
 
 /// The card of a bubble, and one category in it.
 const BUBBLE_WIDTH: f32 = 290.0;
 const SHARE_HEIGHT: f32 = 38.0;
-
-/// Say more of a row in the list beside the map. This opens over the map: below
-/// the row it would cover the ones that are looked at next.
-pub(super) fn hint_beside(row: &egui::Response, add_contents: impl FnOnce(&mut egui::Ui))
-{
-    let mut beside = row.clone();
-    beside.rect = egui::Rect::from_min_size(egui::pos2(row.rect.right() + BESIDE, row.rect.top()), egui::Vec2::ZERO);
-    beside.on_hover_ui(add_contents);
-}
 
 /// How far a card on the map is from its mark, and from the edge of the window.
 const FROM_MARK: f32 = 8.0;

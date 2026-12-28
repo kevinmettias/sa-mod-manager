@@ -2,6 +2,7 @@
 //! that show their name under the pointer and are selected with a click.
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
+use super::asked_leg::{AskedLeg, leg_to, stop_line};
 use super::MapAction;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
 use super::category_spotlight::opacity_behind;
@@ -11,6 +12,7 @@ use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_clos
 use super::floating_windows::WindowsOverMap;
 use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend};
+use super::card_beside::MapOnScreen;
 use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named_place_hint};
 use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
@@ -24,8 +26,8 @@ use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
 use super::name_motion::NameMotion;
 use super::name_room::Obstacles;
-use super::route_line::{along_the_route, draw_route};
-use super::stop_numbers::StopNumbers;
+use super::route_line::{along_the_route, draw_route, is_in_sight};
+use super::stop_numbers::{StopNumbers, draw_ends};
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
 use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
@@ -185,6 +187,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let (ring, is_ring_coming) = ItemRing::follow(&painter, &marks, map, &Pointing { at: pointer, on, is_busy });
     let held = ring.as_ref().zip(pointer).and_then(|(ring, pointer)| return ring.held(pointer));
     let under = held.map(Under::Ring).or(under);
+    let hovered = if held.is_some() { None } else { on };
+    let asked_leg = follow_pointer(ui, panel, map, (canvas, placed), items_under(&marks, held, hovered));
     let picked: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     let choice = NameChoice {
         outlined: &picked,
@@ -192,7 +196,6 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         only_outlined: panel.names_hidden,
         figures: Some(&shares.figures),
     };
-    let hovered = if held.is_some() { None } else { on };
     marks.draw_done(&painter, panel, map, hovered);
     if are_closed_shown
     {
@@ -200,7 +203,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     if let Some(route) = &panel.route
     {
-        draw_route(&painter, map, route, placed);
+        draw_route(&painter, map, route, placed, asked_leg);
     }
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
     let behind = at_opacity(&painter, panel.marks_seen);
@@ -225,7 +228,12 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     players.draw_names(&painter);
     changed.draw(ui, &painter, map);
     draw_pointed(&painter, panel, map, placed, marks.radius());
+    MapOnScreen { canvas, placed, small: small.as_ref().map(SmallMap::plate), radius: marks.radius(), has_route: panel.route.is_some() }.remember(ui.ctx());
     numbers.draw(&painter);
+    if let Some((route, (leg, presence))) = panel.route.as_ref().zip(asked_leg.now())
+    {
+        draw_ends(&at_opacity(&painter, presence), map, route, placed, (marks.radius(), leg));
+    }
     let player = players.draw(&painter, true, at_player).or(player);
     draw_pins(&painter, map, &panel.pins, placed);
     if let Some(ring) = &ring
@@ -329,9 +337,39 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     subject_buttons(ui, panel, map, &controls);
     if let Some(small) = small
     {
-        small.show(ui, panel, map, look, canvas);
+        small.show(ui, panel, map, (look, asked_leg), canvas);
     }
     return action;
+}
+
+/// The items that the pointer is on. A group is none of them: its ring names each.
+fn items_under(marks: &Marks, held: Option<Held>, hovered: Option<Hit>) -> Vec<usize>
+{
+    return match (held, hovered)
+    {
+        (Some(Held::Item(index)), _) => vec![index],
+        (None, Some(hit @ Hit::Marker(_))) => marks.items_at(hit),
+        _ => Vec::new(),
+    };
+}
+
+/// Let the list beside the map know what the pointer is on, and find the way that leads
+/// there or to what it is on in that list.
+fn follow_pointer(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (canvas, placed): (Rect, Rect), items: Vec<usize>) -> AskedLeg
+{
+    let items: Vec<MarkerKey> = items.into_iter().filter_map(|index| return map.model.markers.get(index)).map(MarkerKey::of).collect();
+    let leg = panel.route.as_ref().and_then(|route| {
+        return leg_to(route, panel.pointed.as_slice()).or_else(|| return leg_to(route, &items));
+    });
+    let way = panel.route.as_ref().zip(leg).and_then(|(route, leg)| return route.ahead().get(leg));
+    let is_seen = way.is_some_and(|way| return is_in_sight(canvas, map, way, placed));
+    if panel.under_pointer != items
+    {
+        // The list was drawn before the map.
+        ui.ctx().request_repaint();
+        panel.under_pointer = items;
+    }
+    return AskedLeg::follow(ui.ctx(), ui.id().with("asked_leg"), leg, is_seen);
 }
 
 /// How many units of the world one point of the screen is wide.
@@ -416,7 +454,10 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
             {
                 let note = panel.pins.note(&marker.category, &marker.item_id);
                 let hint = if ring.is_some_and(ItemRing::names_all) { named_place_hint } else { marker_hint };
-                hint_at_mark(&response, egui::Id::new(("marker", index)), mark, |ui| hint(ui, map, marker, note));
+                hint_at_mark(&response, egui::Id::new(("marker", index)), mark, |ui| {
+                    hint(ui, map, marker, note);
+                    stop_line(ui, map, panel.route.as_ref(), &panel.under_pointer);
+                });
             }
         }
         Under::Mark(Hit::Bubble(index)) =>
@@ -432,7 +473,10 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
             if let Some((marker, room)) = map.model.markers.get(index).zip(mark)
             {
                 let note = panel.pins.note(&marker.category, &marker.item_id);
-                hint_at_mark(&response, egui::Id::new(("ring item", index)), room, |ui| item_hint(ui, map, marker, note));
+                hint_at_mark(&response, egui::Id::new(("ring item", index)), room, |ui| {
+                    item_hint(ui, map, marker, note);
+                    stop_line(ui, map, panel.route.as_ref(), &panel.under_pointer);
+                });
             }
         }
         Under::Ring(_) =>

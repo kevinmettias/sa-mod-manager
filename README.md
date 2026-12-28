@@ -160,7 +160,9 @@ checklist instead. Without a word typed, the search offers what you opened with 
   has it done; "Remove route" takes its lines off the map. The list "Stops" beside the map names them in
   their order, each with the length and the time of the way to it: a click goes on from there, the cross
   leaves a stop out, and what you hide on the map is passed by. The line gets fainter the later a stop comes.
-  The pointer on a row, here or in "Markers", rings the place on the map, or shows at the edge where it is.
+  The pointer on a row, here or in "Markers", rings the place on the map, or shows at the edge where it is;
+  on a stop it also brings out the way there, and the rest of the route steps back. The other way round, a
+  place under the pointer on the map lights up its row in the list, and its card says which stop it is and how far.
   It goes by land over the roads of the game or by air in straight lines. By land there is the fastest way, which takes the highways, and the
   shortest, which has the fewest metres; the times come from a speed the package assumes for
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all

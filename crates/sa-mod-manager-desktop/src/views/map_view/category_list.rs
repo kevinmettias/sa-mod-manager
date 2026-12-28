@@ -3,9 +3,10 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
 use super::MapAction;
-use super::hover_card::hint_beside;
+use super::card_beside::hint_beside;
 use super::markers::look_of;
 use super::next_places::{NextUp, next_above, next_below, next_in_one_line};
+use super::pointed::light_row;
 use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::completion_tab::goal_star;
@@ -235,6 +236,11 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     }
     let is_near = ui.rect_contains_pointer(row) || response.has_focus();
     let colors = colors(ui);
+    // What the pointer is on, on the map, shows here which category it belongs to.
+    if panel.under_pointer.iter().any(|key| return key.category == *category)
+    {
+        light_row(ui, row);
+    }
     if is_near
     {
         ui.painter().rect_filled(row, CornerRadius::same(theme::CONTROL_CORNER), colors.hovered);
@@ -285,7 +291,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     if is_on_eye || is_name_cut || !has_positions || report.unknown_reason.is_some() || report.not_counted.is_some()
     {
         let gain = map.model.gains.of_category(category);
-        hint_beside(&response, |ui| row_hint(ui, (report, gain), is_shown, has_positions));
+        hint_beside(&response, None, |ui| row_hint(ui, (report, gain), is_shown, has_positions));
     }
     if response.clicked() && !panel.hidden_categories.remove(category)
     {

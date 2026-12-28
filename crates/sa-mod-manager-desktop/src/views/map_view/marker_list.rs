@@ -4,9 +4,10 @@ use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::{shortened_line, shortened_small, whole_words};
-use super::hover_card::hint_beside;
+use super::card_beside::hint_beside;
 use super::markers::look_of_marker;
 use super::route_line::way_to;
+use super::pointed::light_row;
 use super::super::icons::Icon;
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::{Standing, availability_color, ending_ring};
@@ -70,7 +71,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             let is_faded = panel.pins.hiding(marker).is_some();
             // The order is read off the distances, so they are shown with it.
             let distance = if panel.nearest_first { way_to(map, marker) } else { None };
-            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, is_news: false, end: distance.as_deref().map(|words| return (words, colors(ui).muted)) });
+            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, is_lit: panel.under_pointer.iter().any(|key| return key.is(marker)), is_news: false, end: distance.as_deref().map(|words| return (words, colors(ui).muted)) });
             if row.hovered()
             {
                 pointed = Some(MarkerKey::of(marker));
@@ -115,6 +116,8 @@ pub(super) struct RowLook<'a>
     pub(super) is_selected: bool,
     /// The user hid it, and it is still there.
     pub(super) is_faded: bool,
+    /// The pointer is on it on the map.
+    pub(super) is_lit: bool,
     /// The list tells what was done, so that is no less important than the rest.
     pub(super) is_news: bool,
     /// What the list is about, in few words at the end of the row: how far away it is, or
@@ -124,7 +127,7 @@ pub(super) struct RowLook<'a>
 
 pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook<'_>) -> egui::Response
 {
-    let RowLook { is_selected, is_faded, is_news, end } = look;
+    let RowLook { is_selected, is_faded, is_lit, is_news, end } = look;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
@@ -134,6 +137,10 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     if is_selected
     {
         ui.painter().rect(row, corner, colors.chosen, egui::Stroke::new(1.0_f32, colors.accent), egui::StrokeKind::Inside);
+    }
+    else if is_lit
+    {
+        light_row(ui, row);
     }
     else if response.hovered() || response.has_focus()
     {
@@ -190,7 +197,7 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     {
         ui.painter().galley(pos2(start, below), whole_words(ui, &place, right - start, colors.faint), colors.faint);
     }
-    hint_beside(&response, |ui| row_hint(ui, map, marker));
+    hint_beside(&response, Some((map, marker, None)), |ui| row_hint(ui, map, marker));
     return response;
 }
 

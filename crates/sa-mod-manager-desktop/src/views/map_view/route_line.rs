@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2};
 use super::MapAction;
+use super::asked_leg::AskedLeg;
 use super::floating_windows::ROUTE_BAR;
 use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
@@ -58,25 +59,41 @@ const ARROW_EVERY: f32 = 90.0;
 const ARROW_SIDE: f32 = 5.0;
 
 /// Draw the way that is left; the part behind the user is only hinted at.
-pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect)
+pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, asked: AskedLeg)
 {
     for leg in route.behind()
     {
         draw_leg(painter, &points_of(map, leg, placed), leg, [LINE_COLOR, BEHIND_SHADE].map(|color| return color.gamma_multiply(BEHIND)), LINE_WIDTH);
     }
-    draw_way_ahead(painter, map, route, placed, usize::MAX);
+    draw_way_ahead(painter, map, route, placed, (usize::MAX, asked));
 }
 
-/// Draw the way to the next stop, with so many `legs` in all.
-pub(super) fn draw_way_ahead(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, legs: usize)
+/// Draw the way to the next stop, with so many `legs` in all, and the one that is
+/// `asked` for so that it stands out.
+pub(super) fn draw_way_ahead(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, (legs, asked): (usize, AskedLeg))
 {
-    // The next leg lies over the later ones where they share a road.
-    for (index, leg) in route.ahead().iter().take(legs).enumerate().rev()
+    // The next leg lies over the later ones where they share a road, and the one that is
+    // asked for over all of them.
+    let legs = route.ahead().len().min(legs);
+    let raised = asked.now().map(|(index, _)| return index).filter(|index| return *index < legs);
+    let later = (0..legs).rev().filter(|index| return Some(*index) != raised);
+    for index in later.chain(raised)
     {
+        let Some(leg) = route.ahead().get(index) else
+        {
+            continue;
+        };
         let points = points_of(map, leg, placed);
+        let strength = asked.strength(index);
         if index > 0
         {
-            draw_leg(painter, &points, leg, [LINE_COLOR.gamma_multiply(strength_of(index)), SHADE], LINE_WIDTH);
+            let raised = asked.raised(index);
+            let color = LINE_COLOR.gamma_multiply(egui::lerp(strength_of(index)..=1.0, raised) * strength);
+            draw_leg(painter, &points, leg, [color, SHADE.gamma_multiply(strength)], egui::lerp(LINE_WIDTH..=NEXT_WIDTH, raised));
+            if raised > 0.0
+            {
+                draw_arrows(painter, &points, raised);
+            }
             continue;
         }
         // The way to the next stop is drawn from here to there. One that begins where the
@@ -85,8 +102,8 @@ pub(super) fn draw_way_ahead(painter: &egui::Painter, map: &ShownMap, route: &Ma
         let ends = [if route.is_led() { stop } else { route.here() }, stop];
         let part = drawn_part(painter.ctx(), egui::Id::new("map_next_leg"), ends.map(|end| return end.map(f64::to_bits)));
         let points = first_part(&points, part);
-        draw_leg(painter, &points, leg, [LINE_COLOR, SHADE], NEXT_WIDTH);
-        draw_arrows(painter, &points);
+        draw_leg(painter, &points, leg, [LINE_COLOR, SHADE].map(|color| return color.gamma_multiply(strength)), NEXT_WIDTH);
+        draw_arrows(painter, &points, strength);
     }
 }
 
@@ -97,25 +114,35 @@ const PIECE: f32 = 8.0;
 /// map stands beside them where it can.
 pub(super) fn along_the_route(canvas: Rect, map: &ShownMap, route: &MapRoute, placed: Rect, legs: usize) -> Vec<Rect>
 {
+    return route.ahead().iter().take(legs).flat_map(|leg| return pieces_of(canvas, map, leg, placed)).collect();
+}
+
+/// The same for one leg.
+pub(super) fn pieces_of(canvas: Rect, map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Rect>
+{
     let side = egui::Vec2::splat(PIECE);
     let near = canvas.expand(PIECE);
     let mut pieces = Vec::new();
-    for leg in route.ahead().iter().take(legs)
+    let points = points_of(map, leg, placed);
+    for (from, to) in points.iter().zip(points.iter().skip(1))
     {
-        let points = points_of(map, leg, placed);
-        for (from, to) in points.iter().zip(points.iter().skip(1))
+        if !near.intersects(Rect::from_two_pos(*from, *to))
         {
-            if !near.intersects(Rect::from_two_pos(*from, *to))
-            {
-                continue;
-            }
-            // cast: allow a line on the screen has few pieces, and none has a negative number
-            let count = (from.distance(*to) / PIECE).ceil().clamp(1.0, 1000.0) as u16;
-            let places = (0..count).map(|piece| return from.lerp(*to, f32::from(piece) / f32::from(count)));
-            pieces.extend(places.filter(|place| return near.contains(*place)).map(|place| return Rect::from_center_size(place, side)));
+            continue;
         }
+        // cast: allow a line on the screen has few pieces, and none has a negative number
+        let count = (from.distance(*to) / PIECE).ceil().clamp(1.0, 1000.0) as u16;
+        let places = (0..count).map(|piece| return from.lerp(*to, f32::from(piece) / f32::from(count)));
+        pieces.extend(places.filter(|place| return near.contains(*place)).map(|place| return Rect::from_center_size(place, side)));
     }
     return pieces;
+}
+
+/// Whether any of a leg is on the canvas.
+pub(super) fn is_in_sight(canvas: Rect, map: &ShownMap, leg: &Leg, placed: Rect) -> bool
+{
+    let points = points_of(map, leg, placed);
+    return points.iter().zip(points.iter().skip(1)).any(|(from, to)| return canvas.intersects(Rect::from_two_pos(*from, *to)));
 }
 
 /// How much of the colour a leg has that is so many legs after the next one.
@@ -183,8 +210,9 @@ fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, [color, shade]:
 }
 
 /// Small arrows that say which way to go.
-fn draw_arrows(painter: &egui::Painter, points: &[Pos2])
+fn draw_arrows(painter: &egui::Painter, points: &[Pos2], strength: f32)
 {
+    let stroke = Stroke::new(2.0_f32, NUMBER_COLOR.gamma_multiply(strength));
     let mut walked = ARROW_EVERY / 2.0;
     for (from, to) in points.iter().zip(points.iter().skip(1))
     {
@@ -198,7 +226,7 @@ fn draw_arrows(painter: &egui::Painter, points: &[Pos2])
             let wing = |side: f32| return pos2(middle.x - ahead.x - ahead.y * side, middle.y - ahead.y + ahead.x * side);
             if painter.clip_rect().contains(middle)
             {
-                painter.add(egui::Shape::line(vec![wing(0.9), tip, wing(-0.9)], Stroke::new(2.0_f32, NUMBER_COLOR)));
+                painter.add(egui::Shape::line(vec![wing(0.9), tip, wing(-0.9)], stroke));
             }
             walked += ARROW_EVERY;
         }

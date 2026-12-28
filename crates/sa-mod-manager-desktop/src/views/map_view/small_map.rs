@@ -4,6 +4,7 @@
 //! goes to a place, and the frame can be dragged over the land.
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rangef, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use super::asked_leg::AskedLeg;
 use super::canvas::{PLAYER_COLOR, paint_tiles, picture_point, wheel_factor};
 use super::floating_windows::WindowsOverMap;
 use super::markers::look_of_marker;
@@ -124,7 +125,7 @@ impl SmallMap
     }
 
     /// Draw it and follow the pointer on it.
-    pub(super) fn show(&self, ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, look: MapLook, canvas: Rect)
+    pub(super) fn show(&self, ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (look, asked): (MapLook, AskedLeg), canvas: Rect)
     {
         let (Some(picture), Some(size)) = (&map.picture, map.picture_size()) else
         {
@@ -148,27 +149,33 @@ impl SmallMap
         {
             inner.rect_filled(part, CornerRadius::ZERO, if is_dark { OUT_OF_SIGHT_ON_DARK } else { OUT_OF_SIGHT });
         }
-        self.draw_places(ui, &inner, (panel, map));
+        self.draw_places(ui, &inner, (panel, map), asked);
         inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(3.5_f32, FRAME_EDGE), StrokeKind::Middle);
         inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(1.5_f32, FRAME_INK), StrokeKind::Middle);
         // The picture ends square; its plate covers the corners.
         painter.rect_stroke(self.area, CornerRadius::same(theme::CONTROL_CORNER), Stroke::new(PADDING - 1.0, colors.surface), StrokeKind::Outside);
     }
 
-    /// The route, what is looked for, what is selected and where the player is.
-    fn draw_places(&self, ui: &egui::Ui, painter: &egui::Painter, (panel, map): (&MapPanelState, &ShownMap))
+    /// The route, what is looked for, what is selected and where the player is. A way that
+    /// is asked for is all here, however little of it the large map shows.
+    fn draw_places(&self, ui: &egui::Ui, painter: &egui::Painter, (panel, map): (&MapPanelState, &ShownMap), asked: AskedLeg)
     {
         let on_it = |point: Pos2| return self.placed.lerp_inside(point.to_vec2());
-        // A route through a whole city would hide it here: only the way to the next stop is bright.
+        // A route through a whole city would hide it here: one way is bright, the one to the
+        // next stop or the one that is asked for.
         let ahead = panel.route.as_ref().map(|route| return route.ahead()).unwrap_or_default();
-        if let Some((next, later)) = ahead.split_first()
+        let (bright, presence) = asked.now().filter(|(index, _)| return *index < ahead.len()).unwrap_or((0, 1.0));
+        let faint = LINE_COLOR.gamma_multiply(0.45 * (1.0 - 0.5 * asked.now().map_or(0.0, |(_, presence)| return presence)));
+        for (index, leg) in ahead.iter().enumerate().filter(|(index, _)| return *index != bright)
         {
-            for leg in later
-            {
-                painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(1.0_f32, LINE_COLOR.gamma_multiply(0.45))));
-            }
-            painter.add(egui::Shape::line(points_of(map, next, self.placed), Stroke::new(3.5_f32, FRAME_EDGE)));
-            painter.add(egui::Shape::line(points_of(map, next, self.placed), Stroke::new(1.5_f32, LINE_COLOR)));
+            // The way to the next stop gives its brightness to the other one.
+            let color = if index == 0 { LINE_COLOR.gamma_multiply(egui::lerp(1.0..=0.45, presence)) } else { faint };
+            painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(1.0_f32, color)));
+        }
+        if let Some(leg) = ahead.get(bright)
+        {
+            painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(3.5_f32, FRAME_EDGE)));
+            painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(1.5_f32, LINE_COLOR)));
         }
         let looked_for = map.model.markers.iter().filter(|marker| return marker.is_open() && panel.shows(map, marker));
         let looked_for = looked_for.filter(|marker| return panel.pins.hiding(marker).is_none());
@@ -197,6 +204,8 @@ impl SmallMap
             // Close to the next stop the one who plays is still seen.
             spots.reverse();
         }
+        let pointed = panel.pointed.as_ref().and_then(|key| return map.marker(key));
+        spots.extend(pointed.and_then(|marker| return Some((map.place(marker)?, look_of_marker(map, marker).color))));
         for (at, color) in spots
         {
             painter.circle_filled(on_it(at), LARGE_DOT + 2.0, FRAME_EDGE);

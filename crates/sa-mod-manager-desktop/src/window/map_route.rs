@@ -29,6 +29,12 @@ impl RouteStop
         return !self.missing.is_empty();
     }
 
+    /// Whether the route is for one of these items here.
+    pub(crate) fn holds(&self, is_asked: impl Fn(&MarkerKey) -> bool) -> bool
+    {
+        return self.items.iter().any(is_asked);
+    }
+
     /// Add what another stop at the same place is for.
     fn join(&mut self, other: Self)
     {
@@ -383,6 +389,13 @@ impl MapRoute
         return self.stops.iter().enumerate().skip(self.next).filter(|(_, stop)| return stop.is_open());
     }
 
+    /// Which of the legs ahead leads to a stop with one of these items.
+    pub(crate) fn leg_to(&self, is_asked: impl Fn(&MarkerKey) -> bool) -> Option<usize>
+    {
+        let leg = self.way_ahead().position(|(_, stop)| return stop.holds(&is_asked));
+        return leg.filter(|leg| return *leg < self.ahead.len());
+    }
+
     /// Where the way to the next stop starts: where the player of a running game is, or
     /// else at the stop before it, whether that one is done or was passed by.
     pub(crate) fn here(&self) -> [f64; 2]
@@ -599,6 +612,9 @@ mod tests
         assert!(is_near(route.next_leg().expect("a leg").length, 10.0));
         assert!(is_near(route.left().0, 20.0));
         assert_eq!((route.behind().len(), route.ahead().len()), (1, 2), "one leg for each stop");
+        let leg_to = |item: &str| return route.leg_to(|key| return key.item == item);
+        assert_eq!((leg_to("middle"), leg_to("far")), (Some(0), Some(1)));
+        assert_eq!((leg_to("near"), leg_to("done")), (None, None), "no way leads to what is done or was never a stop");
         assert!(!route.can_step(false));
 
         // Everything is done in one save and not in another.

@@ -5,8 +5,10 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2
 use super::MapAction;
 use super::category_list::{shortened_line, whole_words};
 use super::closed_areas::{can_hold_up_a_route, turn_through_closed};
-use super::hover_card::{hint_beside, marker_hint};
+use super::card_beside::hint_beside;
+use super::hover_card::marker_hint;
 use super::markers::look_of_marker;
+use super::pointed::light_row;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, length_in_words, time_in_words, way_in_words, way_left};
 use super::super::chips::toggle;
 use super::super::icons::{Icon, icon_button};
@@ -85,9 +87,12 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
             let after = stops.get(index.saturating_add(1)).map(|stop| return stop.standing);
             let key = stop.stop.first_item();
             let marker = key.and_then(|key| return map.marker(key));
-            let is_hidden = marker.is_some_and(|marker| return panel.pins.hiding(marker).is_some());
-            let (response, leaves_out) = stop_row(ui, map, (index, stop, after), (marker, is_hidden));
-            if ui.rect_contains_pointer(response.rect)
+            let look = StopLook {
+                is_hidden: marker.is_some_and(|marker| return panel.pins.hiding(marker).is_some()),
+                is_lit: stop.stop.holds(|key| return panel.under_pointer.contains(key)),
+            };
+            let (response, leaves_out) = stop_row(ui, map, (index, stop, after), (marker, look));
+            if ui.rect_contains_pointer(response.rect) || response.has_focus()
             {
                 pointed = marker.map(MarkerKey::of);
             }
@@ -131,12 +136,21 @@ fn rail_color(ui: &egui::Ui, standing: StopStanding) -> Color32
     };
 }
 
+#[derive(Clone, Copy)]
+struct StopLook
+{
+    /// The user hid its marker.
+    is_hidden: bool,
+    /// The pointer is on it on the map.
+    is_lit: bool,
+}
+
 /// One stop, and whether it is to be left out.
 fn stop_row(
     ui: &mut egui::Ui,
     map: &ShownMap,
     (index, stop, after): (usize, &StopOnWay<'_>, Option<StopStanding>),
-    (marker, is_hidden): (Option<&MapMarker>, bool),
+    (marker, StopLook { is_hidden, is_lit }): (Option<&MapMarker>, StopLook),
 ) -> (egui::Response, bool)
 {
     let name = marker.map_or("On another map", |marker| return marker.item_name.as_str());
@@ -150,6 +164,10 @@ fn stop_row(
     if is_next
     {
         ui.painter().rect(plate, corner, colors.chosen, Stroke::new(1.0_f32, colors.accent), egui::StrokeKind::Inside);
+    }
+    else if is_lit
+    {
+        light_row(ui, plate);
     }
     else if is_near
     {
@@ -203,7 +221,7 @@ fn stop_row(
     let words = about(map, stop, marker);
     let words = whole_words(ui, &words.iter().map(String::as_str).collect::<Vec<_>>(), right - left, colors.faint);
     ui.painter().galley(pos2(left, row.center().y + 2.0), words, colors.faint);
-    hint_beside(&response, |ui| {
+    hint_beside(&response, marker.map(|marker| return (map, marker, stop.leg)), |ui| {
         if let Some(marker) = marker
         {
             marker_hint(ui, map, marker, None);

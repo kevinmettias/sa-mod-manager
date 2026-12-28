@@ -12,8 +12,10 @@ use super::save_picker::PickerStatus;
 use std::path::Path;
 
 mod area_boundary;
+mod asked_leg;
 mod bubble;
 mod canvas;
+mod card_beside;
 mod changed_places;
 mod changes_card;
 mod category_list;
