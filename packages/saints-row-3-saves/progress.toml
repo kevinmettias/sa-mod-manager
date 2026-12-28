@@ -6,6 +6,74 @@
 [game_percent]
 field = "progress.percent_complete"
 
+# The missions of the story in playing order. A mission stays done when it is played again: the
+# save has a bit for that beside the one for how it stands now. The short scene mm_m1_5 between the first two
+# has no name in the game and is left out.
+[[category]]
+id = "missions"
+name = "Missions"
+item = [
+    { id = "m01", name = "When Good Heists Go Bad", state = { array = "mission", where = { field = "handle_low", equals = 0x0347ACD6 }, field = "status_low", bit = 6 } },
+    { id = "m02", name = "I'm Free – Free Falling", state = { array = "mission", where = { field = "handle_low", equals = 0x07E2E0EC }, field = "status_low", bit = 6 } },
+    { id = "m03", name = "We're Going to Need Guns", state = { array = "mission", where = { field = "handle_low", equals = 0x01B36D2F }, field = "status_low", bit = 6 } },
+    { id = "m04", name = "Steelport, Here I Am", state = { array = "mission", where = { field = "handle_low", equals = 0x057B7C85 }, field = "status_low", bit = 6 } },
+    { id = "m05", name = "Party Time", state = { array = "mission", where = { field = "handle_low", equals = 0x0F9D4DC6 }, field = "status_low", bit = 6 } },
+    { id = "sh01", name = "Hit the Powder Room", state = { array = "mission", where = { field = "handle_low", equals = 0x019D09CC }, field = "status_low", bit = 6 } },
+    { id = "m06", name = "The Belgian Problem", state = { array = "mission", where = { field = "handle_low", equals = 0x01EC1C78 }, field = "status_low", bit = 6 } },
+    { id = "m07", name = "Return to Steelport", state = { array = "mission", where = { field = "handle_low", equals = 0x00B21BCE }, field = "status_low", bit = 6 } },
+    { id = "m08", name = "Trojan Whores", state = { array = "mission", where = { field = "handle_low", equals = 0x036912EB }, field = "status_low", bit = 6 } },
+    { id = "sh02", name = "Pimps Up, Hos Down", state = { array = "mission", where = { field = "handle_low", equals = 0x14574B05 }, field = "status_low", bit = 6 } },
+    { id = "m09", name = "The Ho Boat", state = { array = "mission", where = { field = "handle_low", equals = 0x003A4F2B }, field = "status_low", bit = 6 } },
+    { id = "m10", name = "Gang Bang", state = { array = "mission", where = { field = "handle_low", equals = 0x027D3041 }, field = "status_low", bit = 6 } },
+    { id = "m11", name = "Convoy Decoy", state = { array = "mission", where = { field = "handle_low", equals = 0x00F3CD35 }, field = "status_low", bit = 6 } },
+    { id = "m12", name = "Nyte Blayde's Return", state = { array = "mission", where = { field = "handle_low", equals = 0x046727ED }, field = "status_low", bit = 6 } },
+    { id = "m13", name = "STAG Party", state = { array = "mission", where = { field = "handle_low", equals = 0x090C6227 }, field = "status_low", bit = 6 } },
+    { id = "m14", name = "Live! With Killbane", state = { array = "mission", where = { field = "handle_low", equals = 0x032D90B5 }, field = "status_low", bit = 6 } },
+    { id = "m15", name = "Learning Computer", state = { array = "mission", where = { field = "handle_low", equals = 0x04E8EF14 }, field = "status_low", bit = 6 } },
+    { id = "sh03", name = "Stop All the Downloading", state = { array = "mission", where = { field = "handle_low", equals = 0x02CF3AEB }, field = "status_low", bit = 6 } },
+    { id = "m16", name = "http://deckers.die", state = { array = "mission", where = { field = "handle_low", equals = 0x058F8CB4 }, field = "status_low", bit = 6 } },
+    { id = "mm-m16-5", name = "Stilwater Blues", state = { array = "mission", where = { field = "handle_low", equals = 0x0840FEB5 }, field = "status_low", bit = 6 } },
+    { id = "m17", name = "My Name Is Cyrus Temple", state = { array = "mission", where = { field = "handle_low", equals = 0x10798405 }, field = "status_low", bit = 6 } },
+    { id = "m18", name = "Air Steelport", state = { array = "mission", where = { field = "handle_low", equals = 0x0F78950C }, field = "status_low", bit = 6 } },
+    { id = "m19", name = "Zombie Attack", state = { array = "mission", where = { field = "handle_low", equals = 0x053A9317 }, field = "status_low", bit = 6 } },
+    { id = "m20", name = "A Remote Chance", state = { array = "mission", where = { field = "handle_low", equals = 0x02423085 }, field = "status_low", bit = 6 } },
+    { id = "sh04", name = "3 Count Beat Down", state = { array = "mission", where = { field = "handle_low", equals = 0x0649FE89 }, field = "status_low", bit = 6 } },
+    { id = "m21", name = "Murderbrawl XXXI", state = { array = "mission", where = { field = "handle_low", equals = 0x058A631B }, field = "status_low", bit = 6 } },
+    { id = "m22", name = "Three Way", state = { array = "mission", where = { field = "handle_low", equals = 0x01F2BC16 }, field = "status_low", bit = 6 } },
+    { id = "m23", name = "STAG Film", state = { array = "mission", where = { field = "handle_low", equals = 0x105D0257 }, field = "status_low", bit = 6 } },
+    { id = "m24", name = "Gangstas in Space", state = { array = "mission", where = { field = "handle_low", equals = 0x058C54FF }, field = "status_low", bit = 6 } },
+]
+
+# What Pierce, Angel, Kinzie and Zimos call for. They show the activities of the city.
+[[category]]
+id = "crew-missions"
+name = "Missions with the crew"
+item = [
+    { id = "mm-p-01", name = "Guardian Angel (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x055210F7 }, field = "status_low", bit = 6 } },
+    { id = "mm-p-02", name = "Trafficking (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x055C9068 }, field = "status_low", bit = 6 } },
+    { id = "mm-p-03", name = "Takeover the City (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x055C906C }, field = "status_low", bit = 6 } },
+    { id = "mm-p-04", name = "Tank Mayhem (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x055C906A }, field = "status_low", bit = 6 } },
+    { id = "mm-p-05", name = "Professor Genki (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x055C9069 }, field = "status_low", bit = 6 } },
+    { id = "mm-p-06", name = "We've Only Just Begun (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x055C906E }, field = "status_low", bit = 6 } },
+    { id = "mm-p-07", name = "Pub Crawl (Pierce)", state = { array = "mission", where = { field = "handle_low", equals = 0x07E8D967 }, field = "status_low", bit = 6 } },
+    { id = "mm-a-01", name = "Insurance Fraud (Angel)", state = { array = "mission", where = { field = "handle_low", equals = 0x0730EFEC }, field = "status_low", bit = 6 } },
+    { id = "mm-a-02", name = "Trail Blazing (Angel)", state = { array = "mission", where = { field = "handle_low", equals = 0x0734DB2C }, field = "status_low", bit = 6 } },
+    { id = "mm-a-03", name = "Eye of the Tiger (Angel)", state = { array = "mission", where = { field = "handle_low", equals = 0x0734DB2E }, field = "status_low", bit = 6 } },
+    { id = "mm-a-04", name = "Face Your Fear (Angel)", state = { array = "mission", where = { field = "handle_low", equals = 0x07D4C8DC }, field = "status_low", bit = 6 } },
+    { id = "mm-a-05", name = "There is no Try (Angel)", state = { array = "mission", where = { field = "handle_low", equals = 0x07E8D97B }, field = "status_low", bit = 6 } },
+    { id = "mm-k-01", name = "Cyber Blazing (Kinzie)", state = { array = "mission", where = { field = "handle_low", equals = 0x074C08BA }, field = "status_low", bit = 6 } },
+    { id = "mm-k-02", name = "Mayhem (Kinzie)", state = { array = "mission", where = { field = "handle_low", equals = 0x0E7E595F }, field = "status_low", bit = 6 } },
+    { id = "mm-k-03", name = "Guardian Angel (Kinzie)", state = { array = "mission", where = { field = "handle_low", equals = 0x0E7E595C }, field = "status_low", bit = 6 } },
+    { id = "mm-k-04", name = "Heli Assault (Kinzie)", state = { array = "mission", where = { field = "handle_low", equals = 0x07D4C8DF }, field = "status_low", bit = 6 } },
+    { id = "mm-k-05", name = "Phone Phreak (Kinzie)", state = { array = "mission", where = { field = "handle_low", equals = 0x07E8D96F }, field = "status_low", bit = 6 } },
+    { id = "mm-k-06", name = "The Morning After (Kinzie)", state = { array = "mission", where = { field = "handle_low", equals = 0x0B733F03 }, field = "status_low", bit = 6 } },
+    { id = "mm-z-01", name = "Snatch (Zimos)", state = { array = "mission", where = { field = "handle_low", equals = 0x0745B4BD }, field = "status_low", bit = 6 } },
+    { id = "mm-z-02", name = "Ho Traffic (Zimos)", state = { array = "mission", where = { field = "handle_low", equals = 0x0745B4C2 }, field = "status_low", bit = 6 } },
+    { id = "mm-z-03", name = "Escort (Zimos)", state = { array = "mission", where = { field = "handle_low", equals = 0x0745B4C8 }, field = "status_low", bit = 6 } },
+    { id = "mm-z-04", name = "Painting a Picture (Zimos)", state = { array = "mission", where = { field = "handle_low", equals = 0x07D4C8E2 }, field = "status_low", bit = 6 } },
+    { id = "mm-z-05", name = "High Times (Zimos)", state = { array = "mission", where = { field = "handle_low", equals = 0x07E8D975 }, field = "status_low", bit = 6 } },
+]
+
 # The save has 60 records. Four of them are areas of missions (Angel's Casino, the zombie
 # area, the Daedalus and the steel mill), which are never completed, and are no activities.
 [[category]]
@@ -70,13 +138,410 @@ item = [
     { id = "dt-ne-03", name = "Trafficking (New Colvin) 3", state = { array = "activity", where = { field = "hash", equals = 0xE45AD825 }, field = "complete", equals = 1 } },
 ]
 
-# Drug packages, money pallets, sex dolls and photo opportunities, twenty of each. The save
-# lists the ones that were found, so which are left is not known.
+# What can be bought in the city. The save keeps for every one of the 154 blocks of the city takeover whether
+# the Saints have it, and each block has the one store, activity, gang operation or crib that decides it.
+# The ids begin with the district: dt Downtown, ne New Colvin, nw Stanfield, sw Carver Island.
+[[category]]
+id = "stores"
+name = "Stores and properties"
+item = [
+    { id = "dt-henry-steel-mills-friendly-fire", name = "Friendly Fire (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BBDD9 }, field = "taken", equals = 1 } },
+    { id = "dt-henry-steel-mills-henry-steel-wharf", name = "Henry Steel Wharf (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x02B03E50 }, field = "taken", equals = 1 } },
+    { id = "dt-henry-steel-mills-image-as-designed", name = "Image As Designed (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BB4B8 }, field = "taken", equals = 1 } },
+    { id = "dt-henry-steel-mills-pickpocket-pawn-shop", name = "Pickpocket Pawn Shop (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BB2C5 }, field = "taken", equals = 1 } },
+    { id = "dt-henry-steel-mills-rim-jobs", name = "Rim Jobs (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3B8DBF }, field = "taken", equals = 1 } },
+    { id = "dt-henry-steel-mills-rustys-needle", name = "Rusty's Needle (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3B9017 }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-fill-her-up-super-toy-shop", name = "Fill-Her-Up Super Toy Shop (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x033B363A }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-friendly-fire-mmp03", name = "Friendly Fire MMP03 (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3C0949 }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-havemayer-estates", name = "Havemayer Estates (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BFBC1 }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-high-rise-condos", name = "High Rise Condos (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BD79A }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-image-as-designed", name = "Image As Designed (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BDA79 }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-planet-saints", name = "Planet Saints (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BF588 }, field = "taken", equals = 1 } },
+    { id = "dt-sunset-park-joe-cola-factory", name = "Joe Cola Factory (Sunset Park)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F441914 }, field = "taken", equals = 1 } },
+    { id = "dt-sunset-park-odyssey-hostel", name = "Odyssey Hostel (Sunset Park)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F442CA1 }, field = "taken", equals = 1 } },
+    { id = "dt-sunset-park-planet-saints", name = "Planet Saints (Sunset Park)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0FB1ED5C }, field = "taken", equals = 1 } },
+    { id = "dt-sunset-park-rim-jobs", name = "Rim Jobs (Sunset Park)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F44185F }, field = "taken", equals = 1 } },
+    { id = "dt-sunset-park-rustys-needle", name = "Rusty's Needle (Sunset Park)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F4439DD }, field = "taken", equals = 1 } },
+    { id = "dt-sunset-park-stikit-inn", name = "Stikit Inn (Sunset Park)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F442A45 }, field = "taken", equals = 1 } },
+    { id = "ne-camano-place-curlys-chop-block", name = "Curly's Chop Block (Camano Place)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31A844 }, field = "taken", equals = 1 } },
+    { id = "ne-camano-place-friendly-fire", name = "Friendly Fire (Camano Place)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F319D61 }, field = "taken", equals = 1 } },
+    { id = "ne-camano-place-leather-lace", name = "Leather & Lace (Camano Place)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31864C }, field = "taken", equals = 1 } },
+    { id = "ne-camano-place-rim-jobs-1", name = "Rim Jobs (Camano Place) 1", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F318528 }, field = "taken", equals = 1 } },
+    { id = "ne-camano-place-rim-jobs-2", name = "Rim Jobs (Camano Place) 2", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F318B3D }, field = "taken", equals = 1 } },
+    { id = "ne-espina-passing-gas-service-station", name = "Passing Gas Service Station (Espina)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3221D0 }, field = "taken", equals = 1 } },
+    { id = "ne-espina-rustys-needle", name = "Rusty's Needle (Espina)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F322851 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-crackhouse", name = "Crackhouse (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0FCBC8D3 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-davilas-automotive", name = "Davila's Automotive (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0FCBDD58 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-dixons-refuge", name = "Dixon's Refuge (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31F5E6 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-friendly-fire", name = "Friendly Fire (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31B9E5 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-image-as-designed", name = "Image As Designed (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31E80A }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-meth-lab", name = "Meth Lab (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31B9D9 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-plan-b-pawn-shop", name = "Plan B Pawn Shop (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31EA44 }, field = "taken", equals = 1 } },
+    { id = "ne-rosen-oaks-planet-saints", name = "Planet Saints (Rosen Oaks)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0FCBDE18 }, field = "taken", equals = 1 } },
+    { id = "ne-wesley-cutter-international-wesley-cutter-international", name = "Wesley Cutter International (Wesley Cutter International)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F31601E }, field = "taken", equals = 1 } },
+    { id = "nw-ashwood-nobody-loves-me", name = "Nobody Loves Me (Ashwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C2E33 }, field = "taken", equals = 1 } },
+    { id = "nw-ashwood-rim-jobs", name = "Rim Jobs (Ashwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2BF47A }, field = "taken", equals = 1 } },
+    { id = "nw-ashwood-rustys-needle", name = "Rusty's Needle (Ashwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C0EDC }, field = "taken", equals = 1 } },
+    { id = "nw-ashwood-snookys-sundries-and-more", name = "Snooky's Sundries and More (Ashwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2BEBD7 }, field = "taken", equals = 1 } },
+    { id = "nw-ashwood-thunder-pump", name = "Thunder Pump (Ashwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C0ED0 }, field = "taken", equals = 1 } },
+    { id = "nw-brickston-friendly-fire", name = "Friendly Fire (Brickston)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C1D8F }, field = "taken", equals = 1 } },
+    { id = "nw-brickston-red-onion-herb-dispensary", name = "Red Onion Herb Dispensary (Brickston)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C1EFD }, field = "taken", equals = 1 } },
+    { id = "nw-brickston-rim-jobs", name = "Rim Jobs (Brickston)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C1CD1 }, field = "taken", equals = 1 } },
+    { id = "nw-burns-hill-image-as-designed", name = "Image As Designed (Burns Hill)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2BE0D1 }, field = "taken", equals = 1 } },
+    { id = "nw-burns-hill-meth-lab", name = "Meth Lab (Burns Hill)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2BE78B }, field = "taken", equals = 1 } },
+    { id = "nw-salander-friendly-fire", name = "Friendly Fire (Salander)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C0BF7 }, field = "taken", equals = 1 } },
+    { id = "nw-salander-organ-blackmarket", name = "Organ Blackmarket (Salander)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C2B90 }, field = "taken", equals = 1 } },
+    { id = "nw-salander-parkview-flats", name = "Parkview Flats (Salander)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C0713 }, field = "taken", equals = 1 } },
+    { id = "nw-salander-planet-saints", name = "Planet Saints (Salander)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F2C07D9 }, field = "taken", equals = 1 } },
+    { id = "sw-arapice-island-haranos-hookup-house", name = "Harano's Hookup House (Arapice Island)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD04E3E }, field = "taken", equals = 1 } },
+    { id = "sw-arapice-island-rim-jobs", name = "Rim Jobs (Arapice Island)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD03CC1 }, field = "taken", equals = 1 } },
+    { id = "sw-bridgeport-friendly-fire", name = "Friendly Fire (Bridgeport)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD095B2 }, field = "taken", equals = 1 } },
+    { id = "sw-bridgeport-hospital", name = "Hospital (Bridgeport)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD08AC5 }, field = "taken", equals = 1 } },
+    { id = "sw-bridgeport-image-as-designed", name = "Image As Designed (Bridgeport)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD098C7 }, field = "taken", equals = 1 } },
+    { id = "sw-new-baranec-chupacabra-casino", name = "Chupacabra Casino (New Baranec)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0BEA4 }, field = "taken", equals = 1 } },
+    { id = "sw-new-baranec-crackhouse", name = "Crackhouse (New Baranec)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0BE21 }, field = "taken", equals = 1 } },
+    { id = "sw-new-baranec-factory", name = "Factory (New Baranec)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DF320C9 }, field = "taken", equals = 1 } },
+    { id = "sw-new-baranec-lets-pretend", name = "Let's Pretend (New Baranec)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0BE2D }, field = "taken", equals = 1 } },
+    { id = "sw-new-baranec-rustys-needle", name = "Rusty's Needle (New Baranec)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0A7B0 }, field = "taken", equals = 1 } },
+    { id = "sw-the-grove-friendly-fire", name = "Friendly Fire (The Grove)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD06AD1 }, field = "taken", equals = 1 } },
+    { id = "sw-the-grove-olde-steel-factory", name = "Olde Steel Factory (The Grove)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD06054 }, field = "taken", equals = 1 } },
+    { id = "sw-the-grove-power-and-light", name = "Power and Light (The Grove)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD05CE5 }, field = "taken", equals = 1 } },
+    { id = "sw-yearwood-handy-js-lube-tube", name = "Handy J's Lube & Tube (Yearwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0D23B }, field = "taken", equals = 1 } },
+    { id = "sw-yearwood-planet-saints", name = "Planet Saints (Yearwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0C4DE }, field = "taken", equals = 1 } },
+    { id = "sw-yearwood-rim-jobs", name = "Rim Jobs (Yearwood)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0DD0DA07 }, field = "taken", equals = 1 } },
+]
+
+# The save lists the ones that are destroyed. One that is not in the list is still there.
+[[category]]
+id = "gang-operations"
+name = "Gang operations"
+item = [
+    { id = "dt-henry-steel-mills-1", name = "Gang operation (Henry Steel Mills) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x07CAC18B] }, field = "handle_low" } },
+    { id = "dt-henry-steel-mills-2", name = "Gang operation (Henry Steel Mills) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8AFF] }, field = "handle_low" } },
+    { id = "dt-henry-steel-mills-3", name = "Gang operation (Henry Steel Mills) 3", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8B07] }, field = "handle_low" } },
+    { id = "dt-loren-square-1", name = "Gang operation (Loren Square) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8B2A] }, field = "handle_low" } },
+    { id = "dt-loren-square-2", name = "Gang operation (Loren Square) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8B0E] }, field = "handle_low" } },
+    { id = "dt-loren-square-3", name = "Gang operation (Loren Square) 3", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8B15] }, field = "handle_low" } },
+    { id = "dt-sunset-park-1", name = "Gang operation (Sunset Park) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8B23] }, field = "handle_low" } },
+    { id = "dt-sunset-park-2", name = "Gang operation (Sunset Park) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x084C8B1C] }, field = "handle_low" } },
+    { id = "ne-camano-place", name = "Gang operation (Camano Place)", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E62F] }, field = "handle_low" } },
+    { id = "ne-espina-1", name = "Gang operation (Espina) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E5EB] }, field = "handle_low" } },
+    { id = "ne-espina-2", name = "Gang operation (Espina) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E64A] }, field = "handle_low" } },
+    { id = "ne-rosen-oaks-1", name = "Gang operation (Rosen Oaks) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E641] }, field = "handle_low" } },
+    { id = "ne-rosen-oaks-2", name = "Gang operation (Rosen Oaks) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E638] }, field = "handle_low" } },
+    { id = "ne-rosen-oaks-3", name = "Gang operation (Rosen Oaks) 3", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E5F4] }, field = "handle_low" } },
+    { id = "ne-rosen-oaks-4", name = "Gang operation (Rosen Oaks) 4", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E5E1] }, field = "handle_low" } },
+    { id = "ne-wesley-cutter-international", name = "Gang operation (Wesley Cutter International)", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x0859E653] }, field = "handle_low" } },
+    { id = "nw-ashwood", name = "Gang operation (Ashwood)", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086C00D2] }, field = "handle_low" } },
+    { id = "nw-brickston-1", name = "Gang operation (Brickston) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086B4D36] }, field = "handle_low" } },
+    { id = "nw-brickston-2", name = "Gang operation (Brickston) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086C00E2] }, field = "handle_low" } },
+    { id = "nw-brickston-3", name = "Gang operation (Brickston) 3", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086C00CA] }, field = "handle_low" } },
+    { id = "nw-burns-hill-1", name = "Gang operation (Burns Hill) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086C00C2] }, field = "handle_low" } },
+    { id = "nw-burns-hill-2", name = "Gang operation (Burns Hill) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086B4D47] }, field = "handle_low" } },
+    { id = "nw-burns-hill-3", name = "Gang operation (Burns Hill) 3", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086C00DA] }, field = "handle_low" } },
+    { id = "nw-salander", name = "Gang operation (Salander)", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x086B4D3F] }, field = "handle_low" } },
+    { id = "sw-bridgeport", name = "Gang operation (Bridgeport)", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x01F9D8A4] }, field = "handle_low" } },
+    { id = "sw-new-baranec", name = "Gang operation (New Baranec)", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x09BE7B02] }, field = "handle_low" } },
+    { id = "sw-port-pryor-1", name = "Gang operation (Port Pryor) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x01F88812] }, field = "handle_low" } },
+    { id = "sw-port-pryor-2", name = "Gang operation (Port Pryor) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x082D4C7D] }, field = "handle_low" } },
+    { id = "sw-the-grove-1", name = "Gang operation (The Grove) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x01F993A1] }, field = "handle_low" } },
+    { id = "sw-the-grove-2", name = "Gang operation (The Grove) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x082D4C86] }, field = "handle_low" } },
+    { id = "sw-yearwood-1", name = "Gang operation (Yearwood) 1", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x082D4C74] }, field = "handle_low" } },
+    { id = "sw-yearwood-2", name = "Gang operation (Yearwood) 2", state = { array = "gang_operation_discovery", where = { field = "handle_low", any = [0x021E9113] }, field = "handle_low" } },
+]
+
+# The fights somebody rings up for.
+[[category]]
+id = "survivals"
+name = "Survivals"
+item = [
+    { id = "henry-steel-mills-1", name = "Survival (Henry Steel Mills) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x050C225D }, field = "state", equals = 2 } },
+    { id = "henry-steel-mills-2", name = "Survival (Henry Steel Mills) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x050C2302 }, field = "state", equals = 2 } },
+    { id = "loren-square-1", name = "Survival (Loren Square) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x050C22EE }, field = "state", equals = 2 } },
+    { id = "loren-square-2", name = "Survival (Loren Square) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x03AB7B49 }, field = "state", equals = 2 } },
+    { id = "loren-square-3", name = "Survival (Loren Square) 3", state = { array = "survival", where = { field = "handle_low", equals = 0x050C2312 }, field = "state", equals = 2 } },
+    { id = "sunset-park", name = "Survival (Sunset Park)", state = { array = "survival", where = { field = "handle_low", equals = 0x03AB79C3 }, field = "state", equals = 2 } },
+    { id = "camano-place-1", name = "Survival (Camano Place) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x050C2339 }, field = "state", equals = 2 } },
+    { id = "camano-place-2", name = "Survival (Camano Place) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x050C2317 }, field = "state", equals = 2 } },
+    { id = "espina", name = "Survival (Espina)", state = { array = "survival", where = { field = "handle_low", equals = 0x0503DC46 }, field = "state", equals = 2 } },
+    { id = "rosen-oaks-1", name = "Survival (Rosen Oaks) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x050C2325 }, field = "state", equals = 2 } },
+    { id = "rosen-oaks-2", name = "Survival (Rosen Oaks) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x050C232E }, field = "state", equals = 2 } },
+    { id = "wesley-cutter-international", name = "Survival (Wesley Cutter International)", state = { array = "survival", where = { field = "handle_low", equals = 0x050C233F }, field = "state", equals = 2 } },
+    { id = "ashwood-1", name = "Survival (Ashwood) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x01E1687D }, field = "state", equals = 2 } },
+    { id = "ashwood-2", name = "Survival (Ashwood) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x03AB79A5 }, field = "state", equals = 2 } },
+    { id = "ashwood-3", name = "Survival (Ashwood) 3", state = { array = "survival", where = { field = "handle_low", equals = 0x03AB799C }, field = "state", equals = 2 } },
+    { id = "brickston", name = "Survival (Brickston)", state = { array = "survival", where = { field = "handle_low", equals = 0x050C2349 }, field = "state", equals = 2 } },
+    { id = "burns-hill", name = "Survival (Burns Hill)", state = { array = "survival", where = { field = "handle_low", equals = 0x03AB79B7 }, field = "state", equals = 2 } },
+    { id = "salander-1", name = "Survival (Salander) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x050C234F }, field = "state", equals = 2 } },
+    { id = "salander-2", name = "Survival (Salander) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x03AB7991 }, field = "state", equals = 2 } },
+    { id = "arapice-island-1", name = "Survival (Arapice Island) 1", state = { array = "survival", where = { field = "handle_low", equals = 0x01EABC4C }, field = "state", equals = 2 } },
+    { id = "arapice-island-2", name = "Survival (Arapice Island) 2", state = { array = "survival", where = { field = "handle_low", equals = 0x050FFEA4 }, field = "state", equals = 2 } },
+    { id = "bridgeport", name = "Survival (Bridgeport)", state = { array = "survival", where = { field = "handle_low", equals = 0x01EABC4B }, field = "state", equals = 2 } },
+    { id = "new-baranec", name = "Survival (New Baranec)", state = { array = "survival", where = { field = "handle_low", equals = 0x01EABC41 }, field = "state", equals = 2 } },
+    { id = "port-pryor", name = "Survival (Port Pryor)", state = { array = "survival", where = { field = "handle_low", equals = 0x01EABC57 }, field = "state", equals = 2 } },
+    { id = "the-grove", name = "Survival (The Grove)", state = { array = "survival", where = { field = "handle_low", equals = 0x050FFE9A }, field = "state", equals = 2 } },
+    { id = "yearwood", name = "Survival (Yearwood)", state = { array = "survival", where = { field = "handle_low", equals = 0x01EABC3D }, field = "state", equals = 2 } },
+]
+
+# Eight come with missions, two are bought.
+[[category]]
+id = "cribs"
+name = "Cribs and strongholds"
+item = [
+    { id = "shaundis-loft", name = "Shaundi's Loft", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8AF45D }, field = "unlocked", equals = 1 } },
+    { id = "saints-hq", name = "Saints HQ", state = { array = "crib", where = { field = "handle_low", equals = 0x0E998295 }, field = "unlocked", equals = 1 } },
+    { id = "angels-gym", name = "Angel's Gym", state = { array = "crib", where = { field = "handle_low", equals = 0x0DBE7DC3 }, field = "unlocked", equals = 1 } },
+    { id = "kinzies-warehouse", name = "Kinzie's Warehouse", state = { array = "crib", where = { field = "handle_low", equals = 0x0E80FE1C }, field = "unlocked", equals = 1 } },
+    { id = "zimos-pad", name = "Zimos' Pad", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8B78B2 }, field = "unlocked", equals = 1 } },
+    { id = "safeword", name = "Safeword", state = { array = "crib", where = { field = "handle_low", equals = 0x03A45BBD }, field = "unlocked", equals = 1 } },
+    { id = "burns-hill-reactors", name = "Burns Hill Reactors", state = { array = "crib", where = { field = "handle_low", equals = 0x0E8D45FF }, field = "unlocked", equals = 1 } },
+    { id = "three-count", name = "3 Count", state = { array = "crib", where = { field = "handle_low", equals = 0x013A0292 }, field = "unlocked", equals = 1 } },
+    { id = "dt-boat-dock", name = "Rondini's Boat Dock", state = { array = "crib", where = { field = "handle_low", equals = 0x0E0084EA }, field = "unlocked", equals = 1 } },
+    { id = "ne-airplane-hangar", name = "Airplane Hangar", state = { array = "crib", where = { field = "handle_low", equals = 0x0E03AD1E }, field = "unlocked", equals = 1 } },
+]
+
+# The challenge "Explore all 18 hoods" counts them and does not say which one is missing.
+[[category]]
+id = "hoods"
+name = "Hoods explored"
+item = [
+    { id = "henry-steel-mills", name = "Henry Steel Mills", state = { array = "hood", where = { field = "handle_low", equals = 0x3E69B53B }, field = "flags", bit = 0 } },
+    { id = "loren-square", name = "Loren Square", state = { array = "hood", where = { field = "handle_low", equals = 0x3E6DFB36 }, field = "flags", bit = 0 } },
+    { id = "sunset-park", name = "Sunset Park", state = { array = "hood", where = { field = "handle_low", equals = 0x3E6E575D }, field = "flags", bit = 0 } },
+    { id = "camano-place", name = "Camano Place", state = { array = "hood", where = { field = "handle_low", equals = 0x3E73010C }, field = "flags", bit = 0 } },
+    { id = "espina", name = "Espina", state = { array = "hood", where = { field = "handle_low", equals = 0x3E7085F4 }, field = "flags", bit = 0 } },
+    { id = "rosen-oaks", name = "Rosen Oaks", state = { array = "hood", where = { field = "handle_low", equals = 0x0EC4BEA3 }, field = "flags", bit = 0 } },
+    { id = "wesley-cutter-international", name = "Wesley Cutter International", state = { array = "hood", where = { field = "handle_low", equals = 0x3E733330 }, field = "flags", bit = 0 } },
+    { id = "ashwood", name = "Ashwood", state = { array = "hood", where = { field = "handle_low", equals = 0x3E7819B0 }, field = "flags", bit = 0 } },
+    { id = "brickston", name = "Brickston", state = { array = "hood", where = { field = "handle_low", equals = 0x3E7D691F }, field = "flags", bit = 0 } },
+    { id = "burns-hill", name = "Burns Hill", state = { array = "hood", where = { field = "handle_low", equals = 0x67BA0FAF }, field = "flags", bit = 0 } },
+    { id = "salander", name = "Salander", state = { array = "hood", where = { field = "handle_low", equals = 0x3E7D529A }, field = "flags", bit = 0 } },
+    { id = "arapice-island", name = "Arapice Island", state = { array = "hood", where = { field = "handle_low", equals = 0x04F2C690 }, field = "flags", bit = 0 } },
+    { id = "bridgeport", name = "Bridgeport", state = { array = "hood", where = { field = "handle_low", equals = 0x6769DF15 }, field = "flags", bit = 0 } },
+    { id = "new-baranec", name = "New Baranec", state = { array = "hood", where = { field = "handle_low", equals = 0x6769DFD8 }, field = "flags", bit = 0 } },
+    { id = "port-pryor", name = "Port Pryor", state = { array = "hood", where = { field = "handle_low", equals = 0x6769DF65 }, field = "flags", bit = 0 } },
+    { id = "the-grove", name = "The Grove", state = { array = "hood", where = { field = "handle_low", equals = 0x6769DFA6 }, field = "flags", bit = 0 } },
+    { id = "yearwood", name = "Yearwood", state = { array = "hood", where = { field = "handle_low", equals = 0x6769DED4 }, field = "flags", bit = 0 } },
+    { id = "sierra-point", name = "Sierra Point", state = { array = "hood", where = { field = "handle_low", equals = 0x3E70367D }, field = "flags", bit = 0 } },
+]
+
+# Drug packages, money pallets, sex dolls and photo opportunities, twenty of each.
+# The save lists the ones that were found; one that is not in the list is still to be had.
 [[category]]
 id = "collectibles"
 name = "Collectibles"
-items = { count = 80, id_format = "collectible-{:02}", name_format = "Collectible {n}" }
-state = { count_field = "collectibles.count" }
+state = { verify_count = "collectibles.count" }
+item = [
+    { id = "drug-package-loren-square", name = "Drug package (Loren Square)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43022] }, field = "handle_low" } },
+    { id = "drug-package-sunset-park-1", name = "Drug package (Sunset Park) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43014] }, field = "handle_low" } },
+    { id = "drug-package-sunset-park-2", name = "Drug package (Sunset Park) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43020] }, field = "handle_low" } },
+    { id = "drug-package-sunset-park-3", name = "Drug package (Sunset Park) 3", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43026] }, field = "handle_low" } },
+    { id = "drug-package-camano-place-1", name = "Drug package (Camano Place) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8AA74] }, field = "handle_low" } },
+    { id = "drug-package-camano-place-2", name = "Drug package (Camano Place) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB30E] }, field = "handle_low" } },
+    { id = "drug-package-camano-place-3", name = "Drug package (Camano Place) 3", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB310] }, field = "handle_low" } },
+    { id = "drug-package-espina", name = "Drug package (Espina)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB31A] }, field = "handle_low" } },
+    { id = "drug-package-rosen-oaks", name = "Drug package (Rosen Oaks)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB318] }, field = "handle_low" } },
+    { id = "drug-package-ashwood", name = "Drug package (Ashwood)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC95AE6] }, field = "handle_low" } },
+    { id = "drug-package-brickston-1", name = "Drug package (Brickston) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC37B06] }, field = "handle_low" } },
+    { id = "drug-package-brickston-2", name = "Drug package (Brickston) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4301C] }, field = "handle_low" } },
+    { id = "drug-package-burns-hill", name = "Drug package (Burns Hill)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC3A58C] }, field = "handle_low" } },
+    { id = "drug-package-salander-1", name = "Drug package (Salander) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CBA1B88] }, field = "handle_low" } },
+    { id = "drug-package-salander-2", name = "Drug package (Salander) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC3A587] }, field = "handle_low" } },
+    { id = "drug-package-bridgeport-1", name = "Drug package (Bridgeport) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x026613BA] }, field = "handle_low" } },
+    { id = "drug-package-bridgeport-2", name = "Drug package (Bridgeport) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFA540] }, field = "handle_low" } },
+    { id = "drug-package-new-baranec", name = "Drug package (New Baranec)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613B8] }, field = "handle_low" } },
+    { id = "drug-package-the-grove", name = "Drug package (The Grove)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613B9] }, field = "handle_low" } },
+    { id = "drug-package-yearwood", name = "Drug package (Yearwood)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613B7] }, field = "handle_low" } },
+    { id = "money-pallet-henry-steel-mills", name = "Money pallet (Henry Steel Mills)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4302C] }, field = "handle_low" } },
+    { id = "money-pallet-loren-square", name = "Money pallet (Loren Square)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4301A] }, field = "handle_low" } },
+    { id = "money-pallet-water-off-loren-square", name = "Money pallet (water off Loren Square)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8B252] }, field = "handle_low" } },
+    { id = "money-pallet-sunset-park-1", name = "Money pallet (Sunset Park) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43016] }, field = "handle_low" } },
+    { id = "money-pallet-sunset-park-2", name = "Money pallet (Sunset Park) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4302A] }, field = "handle_low" } },
+    { id = "money-pallet-camano-place-1", name = "Money pallet (Camano Place) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8AA72] }, field = "handle_low" } },
+    { id = "money-pallet-camano-place-2", name = "Money pallet (Camano Place) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB312] }, field = "handle_low" } },
+    { id = "money-pallet-camano-place-3", name = "Money pallet (Camano Place) 3", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB316] }, field = "handle_low" } },
+    { id = "money-pallet-rosen-oaks", name = "Money pallet (Rosen Oaks)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB314] }, field = "handle_low" } },
+    { id = "money-pallet-ashwood", name = "Money pallet (Ashwood)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC95AE9] }, field = "handle_low" } },
+    { id = "money-pallet-brickston", name = "Money pallet (Brickston)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC95AEC] }, field = "handle_low" } },
+    { id = "money-pallet-burns-hill", name = "Money pallet (Burns Hill)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CBA1B8A] }, field = "handle_low" } },
+    { id = "money-pallet-salander-1", name = "Money pallet (Salander) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC3A585] }, field = "handle_low" } },
+    { id = "money-pallet-salander-2", name = "Money pallet (Salander) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC3A589] }, field = "handle_low" } },
+    { id = "money-pallet-arapice-island", name = "Money pallet (Arapice Island)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613BD] }, field = "handle_low" } },
+    { id = "money-pallet-bridgeport", name = "Money pallet (Bridgeport)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613BC] }, field = "handle_low" } },
+    { id = "money-pallet-water-off-bridgeport", name = "Money pallet (water off Bridgeport)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43018] }, field = "handle_low" } },
+    { id = "money-pallet-new-baranec", name = "Money pallet (New Baranec)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613BE] }, field = "handle_low" } },
+    { id = "money-pallet-port-pryor", name = "Money pallet (Port Pryor)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613BB] }, field = "handle_low" } },
+    { id = "money-pallet-the-grove", name = "Money pallet (The Grove)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFA77D] }, field = "handle_low" } },
+    { id = "sex-doll-henry-steel-mills", name = "Sex doll (Henry Steel Mills)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43024] }, field = "handle_low" } },
+    { id = "sex-doll-water-off-henry-steel-mills", name = "Sex doll (water off Henry Steel Mills)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFA53E] }, field = "handle_low" } },
+    { id = "sex-doll-loren-square-1", name = "Sex doll (Loren Square) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43012] }, field = "handle_low" } },
+    { id = "sex-doll-loren-square-2", name = "Sex doll (Loren Square) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4301E] }, field = "handle_low" } },
+    { id = "sex-doll-loren-square-3", name = "Sex doll (Loren Square) 3", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4302E] }, field = "handle_low" } },
+    { id = "sex-doll-sunset-park", name = "Sex doll (Sunset Park)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43028] }, field = "handle_low" } },
+    { id = "sex-doll-camano-place", name = "Sex doll (Camano Place)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB30C] }, field = "handle_low" } },
+    { id = "sex-doll-rosen-oaks-1", name = "Sex doll (Rosen Oaks) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB31C] }, field = "handle_low" } },
+    { id = "sex-doll-rosen-oaks-2", name = "Sex doll (Rosen Oaks) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB31E] }, field = "handle_low" } },
+    { id = "sex-doll-wesley-cutter-international-1", name = "Sex doll (Wesley Cutter International) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CD8AA76] }, field = "handle_low" } },
+    { id = "sex-doll-wesley-cutter-international-2", name = "Sex doll (Wesley Cutter International) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CDEB30A] }, field = "handle_low" } },
+    { id = "sex-doll-brickston-1", name = "Sex doll (Brickston) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC37B08] }, field = "handle_low" } },
+    { id = "sex-doll-brickston-2", name = "Sex doll (Brickston) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC37B09] }, field = "handle_low" } },
+    { id = "sex-doll-brickston-3", name = "Sex doll (Brickston) 3", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC95AEB] }, field = "handle_low" } },
+    { id = "sex-doll-burns-hill", name = "Sex doll (Burns Hill)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CBA1B87] }, field = "handle_low" } },
+    { id = "sex-doll-salander", name = "Sex doll (Salander)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CC3A58B] }, field = "handle_low" } },
+    { id = "sex-doll-bridgeport", name = "Sex doll (Bridgeport)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613BF] }, field = "handle_low" } },
+    { id = "sex-doll-new-baranec", name = "Sex doll (New Baranec)", state = { array = "collectible", where = { field = "handle_low", any = [0x026613C0] }, field = "handle_low" } },
+    { id = "sex-doll-yearwood-1", name = "Sex doll (Yearwood) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x026613C1] }, field = "handle_low" } },
+    { id = "sex-doll-yearwood-2", name = "Sex doll (Yearwood) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x026613C2] }, field = "handle_low" } },
+    { id = "photo-op-henry-steel-mills-1", name = "Photo op (Henry Steel Mills) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43054] }, field = "handle_low" } },
+    { id = "photo-op-henry-steel-mills-2", name = "Photo op (Henry Steel Mills) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43056] }, field = "handle_low" } },
+    { id = "photo-op-loren-square", name = "Photo op (Loren Square)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43052] }, field = "handle_low" } },
+    { id = "photo-op-sunset-park-1", name = "Photo op (Sunset Park) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE4304E] }, field = "handle_low" } },
+    { id = "photo-op-sunset-park-2", name = "Photo op (Sunset Park) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE43050] }, field = "handle_low" } },
+    { id = "photo-op-camano-place", name = "Photo op (Camano Place)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E11A] }, field = "handle_low" } },
+    { id = "photo-op-espina-1", name = "Photo op (Espina) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E11E] }, field = "handle_low" } },
+    { id = "photo-op-espina-2", name = "Photo op (Espina) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E122] }, field = "handle_low" } },
+    { id = "photo-op-rosen-oaks-1", name = "Photo op (Rosen Oaks) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E11C] }, field = "handle_low" } },
+    { id = "photo-op-rosen-oaks-2", name = "Photo op (Rosen Oaks) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E120] }, field = "handle_low" } },
+    { id = "photo-op-ashwood-1", name = "Photo op (Ashwood) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E112] }, field = "handle_low" } },
+    { id = "photo-op-ashwood-2", name = "Photo op (Ashwood) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E114] }, field = "handle_low" } },
+    { id = "photo-op-ashwood-3", name = "Photo op (Ashwood) 3", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E118] }, field = "handle_low" } },
+    { id = "photo-op-brickston", name = "Photo op (Brickston)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E110] }, field = "handle_low" } },
+    { id = "photo-op-salander", name = "Photo op (Salander)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CE6E116] }, field = "handle_low" } },
+    { id = "photo-op-arapice-island", name = "Photo op (Arapice Island)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFAB4B] }, field = "handle_low" } },
+    { id = "photo-op-bridgeport", name = "Photo op (Bridgeport)", state = { array = "collectible", where = { field = "handle_low", any = [0x015202CD] }, field = "handle_low" } },
+    { id = "photo-op-port-pryor", name = "Photo op (Port Pryor)", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFAB4F] }, field = "handle_low" } },
+    { id = "photo-op-yearwood-1", name = "Photo op (Yearwood) 1", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFAB4D] }, field = "handle_low" } },
+    { id = "photo-op-yearwood-2", name = "Photo op (Yearwood) 2", state = { array = "collectible", where = { field = "handle_low", any = [0x0CAFAB51] }, field = "handle_low" } },
+]
+
+# The number behind a name is the place in the save among those of the same hood.
+[[category]]
+id = "stunt-jumps"
+name = "Stunt jumps"
+state = { verify_count = "stats.jumps_found" }
+item = [
+    { id = "henry-steel-mills-1", name = "Stunt jump (Henry Steel Mills) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0248CE83 }, field = "state", equals = 2 } },
+    { id = "henry-steel-mills-2", name = "Stunt jump (Henry Steel Mills) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01D23504 }, field = "state", equals = 2 } },
+    { id = "henry-steel-mills-3", name = "Stunt jump (Henry Steel Mills) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x01D23502 }, field = "state", equals = 2 } },
+    { id = "henry-steel-mills-4", name = "Stunt jump (Henry Steel Mills) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x01D23501 }, field = "state", equals = 2 } },
+    { id = "henry-steel-mills-5", name = "Stunt jump (Henry Steel Mills) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x001F59A3 }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-1", name = "Stunt jump (water off Henry Steel Mills) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0434B4BD }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-2", name = "Stunt jump (water off Henry Steel Mills) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0434B4BC }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-3", name = "Stunt jump (water off Henry Steel Mills) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x01DB0EE4 }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-4", name = "Stunt jump (water off Henry Steel Mills) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x077CC741 }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-5", name = "Stunt jump (water off Henry Steel Mills) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x077CC740 }, field = "state", equals = 2 } },
+    { id = "loren-square-1", name = "Stunt jump (Loren Square) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x00033A1D }, field = "state", equals = 2 } },
+    { id = "loren-square-2", name = "Stunt jump (Loren Square) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01DB0EE5 }, field = "state", equals = 2 } },
+    { id = "loren-square-3", name = "Stunt jump (Loren Square) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FD01DDB }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square-1", name = "Stunt jump (water off Loren Square) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01C52792 }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square-2", name = "Stunt jump (water off Loren Square) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01C52791 }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square-3", name = "Stunt jump (water off Loren Square) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x03507391 }, field = "state", equals = 2 } },
+    { id = "sunset-park-1", name = "Stunt jump (Sunset Park) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x077CC73F }, field = "state", equals = 2 } },
+    { id = "sunset-park-2", name = "Stunt jump (Sunset Park) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x077CC73E }, field = "state", equals = 2 } },
+    { id = "sunset-park-3", name = "Stunt jump (Sunset Park) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x034B556C }, field = "state", equals = 2 } },
+    { id = "sunset-park-4", name = "Stunt jump (Sunset Park) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x034B556B }, field = "state", equals = 2 } },
+    { id = "sunset-park-5", name = "Stunt jump (Sunset Park) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x0347DAE8 }, field = "state", equals = 2 } },
+    { id = "sunset-park-6", name = "Stunt jump (Sunset Park) 6", state = { array = "stunt", where = { field = "handle_low", equals = 0x0347DAE7 }, field = "state", equals = 2 } },
+    { id = "sunset-park-7", name = "Stunt jump (Sunset Park) 7", state = { array = "stunt", where = { field = "handle_low", equals = 0x0344F8C0 }, field = "state", equals = 2 } },
+    { id = "sunset-park-8", name = "Stunt jump (Sunset Park) 8", state = { array = "stunt", where = { field = "handle_low", equals = 0x0344F8BF }, field = "state", equals = 2 } },
+    { id = "sunset-park-9", name = "Stunt jump (Sunset Park) 9", state = { array = "stunt", where = { field = "handle_low", equals = 0x0344F8BE }, field = "state", equals = 2 } },
+    { id = "sunset-park-10", name = "Stunt jump (Sunset Park) 10", state = { array = "stunt", where = { field = "handle_low", equals = 0x0343CF7B }, field = "state", equals = 2 } },
+    { id = "sunset-park-11", name = "Stunt jump (Sunset Park) 11", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FD3C845 }, field = "state", equals = 2 } },
+    { id = "water-off-sunset-park-1", name = "Stunt jump (water off Sunset Park) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01AD8DC7 }, field = "state", equals = 2 } },
+    { id = "water-off-sunset-park-2", name = "Stunt jump (water off Sunset Park) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01AD8DC6 }, field = "state", equals = 2 } },
+    { id = "water-off-sunset-park-3", name = "Stunt jump (water off Sunset Park) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x078DE68D }, field = "state", equals = 2 } },
+    { id = "camano-place-1", name = "Stunt jump (Camano Place) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x041A4633 }, field = "state", equals = 2 } },
+    { id = "camano-place-2", name = "Stunt jump (Camano Place) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FD70FF2 }, field = "state", equals = 2 } },
+    { id = "rosen-oaks", name = "Stunt jump (Rosen Oaks)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FD65190 }, field = "state", equals = 2 } },
+    { id = "wesley-cutter-international", name = "Stunt jump (Wesley Cutter International)", state = { array = "stunt", where = { field = "handle_low", equals = 0x07A14828 }, field = "state", equals = 2 } },
+    { id = "ashwood", name = "Stunt jump (Ashwood)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FDE2229 }, field = "state", equals = 2 } },
+    { id = "brickston-1", name = "Stunt jump (Brickston) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x02440F96 }, field = "state", equals = 2 } },
+    { id = "brickston-2", name = "Stunt jump (Brickston) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x02440F95 }, field = "state", equals = 2 } },
+    { id = "brickston-3", name = "Stunt jump (Brickston) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FDE222A }, field = "state", equals = 2 } },
+    { id = "salander-1", name = "Stunt jump (Salander) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB89A }, field = "state", equals = 2 } },
+    { id = "salander-2", name = "Stunt jump (Salander) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB899 }, field = "state", equals = 2 } },
+    { id = "salander-3", name = "Stunt jump (Salander) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0355234A }, field = "state", equals = 2 } },
+    { id = "water-off-salander-1", name = "Stunt jump (water off Salander) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB898 }, field = "state", equals = 2 } },
+    { id = "water-off-salander-2", name = "Stunt jump (water off Salander) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB897 }, field = "state", equals = 2 } },
+    { id = "water-off-salander-3", name = "Stunt jump (water off Salander) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB896 }, field = "state", equals = 2 } },
+    { id = "water-off-salander-4", name = "Stunt jump (water off Salander) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB895 }, field = "state", equals = 2 } },
+    { id = "new-baranec", name = "Stunt jump (New Baranec)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FDA2EDF }, field = "state", equals = 2 } },
+    { id = "water-off-new-baranec-1", name = "Stunt jump (water off New Baranec) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB894 }, field = "state", equals = 2 } },
+    { id = "water-off-new-baranec-2", name = "Stunt jump (water off New Baranec) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BFB893 }, field = "state", equals = 2 } },
+    { id = "water-off-new-baranec-3", name = "Stunt jump (water off New Baranec) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BCC2F3 }, field = "state", equals = 2 } },
+    { id = "water-off-new-baranec-4", name = "Stunt jump (water off New Baranec) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BCC2F2 }, field = "state", equals = 2 } },
+    { id = "water-off-new-baranec-5", name = "Stunt jump (water off New Baranec) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BCC2EF }, field = "state", equals = 2 } },
+    { id = "water-off-new-baranec-6", name = "Stunt jump (water off New Baranec) 6", state = { array = "stunt", where = { field = "handle_low", equals = 0x01BCC2EE }, field = "state", equals = 2 } },
+    { id = "the-grove-1", name = "Stunt jump (The Grove) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x043A0104 }, field = "state", equals = 2 } },
+    { id = "the-grove-2", name = "Stunt jump (The Grove) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x043A0103 }, field = "state", equals = 2 } },
+    { id = "the-grove-3", name = "Stunt jump (The Grove) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x01ED1691 }, field = "state", equals = 2 } },
+    { id = "the-grove-4", name = "Stunt jump (The Grove) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x01ED1690 }, field = "state", equals = 2 } },
+    { id = "the-grove-5", name = "Stunt jump (The Grove) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x0015E4B9 }, field = "state", equals = 2 } },
+    { id = "the-grove-6", name = "Stunt jump (The Grove) 6", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBB7 }, field = "state", equals = 2 } },
+    { id = "the-grove-7", name = "Stunt jump (The Grove) 7", state = { array = "stunt", where = { field = "handle_low", equals = 0x048378F7 }, field = "state", equals = 2 } },
+    { id = "yearwood-1", name = "Stunt jump (Yearwood) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x01677A72 }, field = "state", equals = 2 } },
+    { id = "yearwood-2", name = "Stunt jump (Yearwood) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBBD }, field = "state", equals = 2 } },
+    { id = "yearwood-3", name = "Stunt jump (Yearwood) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBBC }, field = "state", equals = 2 } },
+    { id = "yearwood-4", name = "Stunt jump (Yearwood) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBBB }, field = "state", equals = 2 } },
+]
+
+# The number behind a name is the place in the save among those of the same hood.
+[[category]]
+id = "barnstorming"
+name = "Barnstorming"
+state = { verify_count = "stats.aerial_stunts_found" }
+item = [
+    { id = "henry-steel-mills-1", name = "Barnstorming (Henry Steel Mills) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C2062 }, field = "state", equals = 2 } },
+    { id = "henry-steel-mills-2", name = "Barnstorming (Henry Steel Mills) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0275A147 }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-1", name = "Barnstorming (water off Henry Steel Mills) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FEF7681 }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-2", name = "Barnstorming (water off Henry Steel Mills) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FEF7680 }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-3", name = "Barnstorming (water off Henry Steel Mills) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FEF761C }, field = "state", equals = 2 } },
+    { id = "water-off-henry-steel-mills-4", name = "Barnstorming (water off Henry Steel Mills) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBB1 }, field = "state", equals = 2 } },
+    { id = "loren-square-1", name = "Barnstorming (Loren Square) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C2061 }, field = "state", equals = 2 } },
+    { id = "loren-square-2", name = "Barnstorming (Loren Square) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C2060 }, field = "state", equals = 2 } },
+    { id = "loren-square-3", name = "Barnstorming (Loren Square) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205B }, field = "state", equals = 2 } },
+    { id = "loren-square-4", name = "Barnstorming (Loren Square) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205A }, field = "state", equals = 2 } },
+    { id = "loren-square-5", name = "Barnstorming (Loren Square) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x029029ED }, field = "state", equals = 2 } },
+    { id = "loren-square-6", name = "Barnstorming (Loren Square) 6", state = { array = "stunt", where = { field = "handle_low", equals = 0x02887955 }, field = "state", equals = 2 } },
+    { id = "loren-square-7", name = "Barnstorming (Loren Square) 7", state = { array = "stunt", where = { field = "handle_low", equals = 0x027EFF81 }, field = "state", equals = 2 } },
+    { id = "loren-square-8", name = "Barnstorming (Loren Square) 8", state = { array = "stunt", where = { field = "handle_low", equals = 0x027EFF80 }, field = "state", equals = 2 } },
+    { id = "loren-square-9", name = "Barnstorming (Loren Square) 9", state = { array = "stunt", where = { field = "handle_low", equals = 0x02784DDB }, field = "state", equals = 2 } },
+    { id = "water-off-loren-square", name = "Barnstorming (water off Loren Square)", state = { array = "stunt", where = { field = "handle_low", equals = 0x001F3C48 }, field = "state", equals = 2 } },
+    { id = "sunset-park-1", name = "Barnstorming (Sunset Park) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C2063 }, field = "state", equals = 2 } },
+    { id = "sunset-park-2", name = "Barnstorming (Sunset Park) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205F }, field = "state", equals = 2 } },
+    { id = "sunset-park-3", name = "Barnstorming (Sunset Park) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205E }, field = "state", equals = 2 } },
+    { id = "sunset-park-4", name = "Barnstorming (Sunset Park) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205D }, field = "state", equals = 2 } },
+    { id = "sunset-park-5", name = "Barnstorming (Sunset Park) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x001C205C }, field = "state", equals = 2 } },
+    { id = "sunset-park-6", name = "Barnstorming (Sunset Park) 6", state = { array = "stunt", where = { field = "handle_low", equals = 0x04C946D9 }, field = "state", equals = 2 } },
+    { id = "espina", name = "Barnstorming (Espina)", state = { array = "stunt", where = { field = "handle_low", equals = 0x001F3C4A }, field = "state", equals = 2 } },
+    { id = "rosen-oaks", name = "Barnstorming (Rosen Oaks)", state = { array = "stunt", where = { field = "handle_low", equals = 0x001F3C49 }, field = "state", equals = 2 } },
+    { id = "wesley-cutter-international-1", name = "Barnstorming (Wesley Cutter International) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0275A146 }, field = "state", equals = 2 } },
+    { id = "wesley-cutter-international-2", name = "Barnstorming (Wesley Cutter International) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0275A145 }, field = "state", equals = 2 } },
+    { id = "wesley-cutter-international-3", name = "Barnstorming (Wesley Cutter International) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0275A144 }, field = "state", equals = 2 } },
+    { id = "wesley-cutter-international-4", name = "Barnstorming (Wesley Cutter International) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x0275A143 }, field = "state", equals = 2 } },
+    { id = "ashwood-1", name = "Barnstorming (Ashwood) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FE3890A }, field = "state", equals = 2 } },
+    { id = "ashwood-2", name = "Barnstorming (Ashwood) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FE38907 }, field = "state", equals = 2 } },
+    { id = "brickston", name = "Barnstorming (Brickston)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FE38908 }, field = "state", equals = 2 } },
+    { id = "burns-hill", name = "Barnstorming (Burns Hill)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0290E70F }, field = "state", equals = 2 } },
+    { id = "salander-1", name = "Barnstorming (Salander) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0297CD2A }, field = "state", equals = 2 } },
+    { id = "salander-2", name = "Barnstorming (Salander) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x0294146F }, field = "state", equals = 2 } },
+    { id = "salander-3", name = "Barnstorming (Salander) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FE38909 }, field = "state", equals = 2 } },
+    { id = "arapice-island-1", name = "Barnstorming (Arapice Island) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x028E96D2 }, field = "state", equals = 2 } },
+    { id = "arapice-island-2", name = "Barnstorming (Arapice Island) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x028E96D1 }, field = "state", equals = 2 } },
+    { id = "arapice-island-3", name = "Barnstorming (Arapice Island) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x02890D22 }, field = "state", equals = 2 } },
+    { id = "arapice-island-4", name = "Barnstorming (Arapice Island) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBBF }, field = "state", equals = 2 } },
+    { id = "arapice-island-5", name = "Barnstorming (Arapice Island) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CDBB2 }, field = "state", equals = 2 } },
+    { id = "bridgeport", name = "Barnstorming (Bridgeport)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FE7296D }, field = "state", equals = 2 } },
+    { id = "water-off-bridgeport-1", name = "Barnstorming (water off Bridgeport) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x0270ADB8 }, field = "state", equals = 2 } },
+    { id = "water-off-bridgeport-2", name = "Barnstorming (water off Bridgeport) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x02704316 }, field = "state", equals = 2 } },
+    { id = "new-baranec-1", name = "Barnstorming (New Baranec) 1", state = { array = "stunt", where = { field = "handle_low", equals = 0x04DA02B8 }, field = "state", equals = 2 } },
+    { id = "new-baranec-2", name = "Barnstorming (New Baranec) 2", state = { array = "stunt", where = { field = "handle_low", equals = 0x04DA02B7 }, field = "state", equals = 2 } },
+    { id = "new-baranec-3", name = "Barnstorming (New Baranec) 3", state = { array = "stunt", where = { field = "handle_low", equals = 0x04DA02B6 }, field = "state", equals = 2 } },
+    { id = "new-baranec-4", name = "Barnstorming (New Baranec) 4", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FE7296C }, field = "state", equals = 2 } },
+    { id = "new-baranec-5", name = "Barnstorming (New Baranec) 5", state = { array = "stunt", where = { field = "handle_low", equals = 0x0F7CBE60 }, field = "state", equals = 2 } },
+    { id = "port-pryor", name = "Barnstorming (Port Pryor)", state = { array = "stunt", where = { field = "handle_low", equals = 0x04659C5C }, field = "state", equals = 2 } },
+    { id = "yearwood", name = "Barnstorming (Yearwood)", state = { array = "stunt", where = { field = "handle_low", equals = 0x0FEF7682 }, field = "state", equals = 2 } },
+]
 
 # The numbers of the phone. "Zombie Attack" ends with a choice: the mayor, who brings the SWAT
 # team and his favor, or the zombies. Either is the whole reward. Taxi and ambulance have a
@@ -103,6 +568,17 @@ item = [
     { id = "vtol", name = "VTOL", state = { array = "homie", where = { field = "hash", equals = 0xBBCD65D7 }, field = "status", equals = 1 } },
     { id = "police-forgiveness", name = "Police forgiveness", state = { array = "homie", where = { field = "hash", equals = 0x264822D9 }, field = "status", equals = 1 } },
     { id = "gang-forgiveness", name = "Gang forgiveness", state = { array = "homie", where = { field = "hash", equals = 0xFE16E74A }, field = "status", equals = 1 } },
+    # Those of the expansions.
+    { id = "cheapyd", name = "CheapyD", state = { array = "expansion_homie", where = { field = "hash", equals = 0x6C62BCBA }, field = "status", equals = 1 }, optional = true },
+    { id = "angry-tiger", name = "Angry Tiger", state = { array = "expansion_homie", where = { field = "hash", equals = 0xAD4E84B0 }, field = "status", equals = 1 }, optional = true },
+    { id = "sexy-kitten", name = "Sexy Kitten", state = { array = "expansion_homie", where = { field = "hash", equals = 0x8EC347B1 }, field = "status", equals = 1 }, optional = true },
+    { id = "sad-panda", name = "Sad Panda", state = { array = "expansion_homie", where = { field = "hash", equals = 0x546BE40F }, field = "status", equals = 1 }, optional = true },
+    { id = "tami", name = "Tammy Tolliver", state = { array = "expansion_homie", where = { field = "hash", equals = 0x49755ACA }, field = "status", equals = 1 }, optional = true },
+    { id = "yarnball", name = "Yarnball", state = { array = "expansion_homie", where = { field = "hash", equals = 0xAB403F4B }, field = "status", equals = 1 }, optional = true },
+    { id = "kwilanna", name = "Kwilanna", state = { array = "expansion_homie", where = { field = "hash", equals = 0xD76FF73D }, field = "status", equals = 1 }, optional = true },
+    { id = "space-brutina", name = "Space Brutina", state = { array = "expansion_homie", where = { field = "hash", equals = 0x1B6D0C8E }, field = "status", equals = 1 }, optional = true },
+    { id = "aisha-brutella", name = "Aisha Brutella", state = { array = "expansion_homie", where = { field = "hash", equals = 0xB2F587D0 }, field = "status", equals = 1 }, optional = true },
+    { id = "johnny-tag", name = "Johnny Tag", state = { array = "expansion_homie", where = { field = "hash", equals = 0x3402CB8B }, field = "status", equals = 1 }, optional = true },
 ]
 
 # Extra content from here on: whether the percentage of the game counts it is not known.
@@ -358,4 +834,70 @@ item = [
     { id = "Cash_for_Respect_1", name = "Swap: cash for respect", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0x3EB11B90 }, equals = 1 } },
     { id = "Cash_for_Respect_2", name = "Swap: cash for respect 2", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0xA7B84A2A }, equals = 1 } },
     { id = "Cash_for_Respect_3", name = "Swap: cash for respect 3", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0xD0BF7ABC }, equals = 1 } },
+]
+
+# The save lists the weapons that were upgraded and, at the same place of a second list, a bit for each of the
+# levels 2, 3 and 4.
+[[category]]
+id = "weapon-upgrades"
+name = "Weapons fully upgraded"
+item = [
+    { id = "pistol-gang", name = ".45 Shepherd", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xE89FF93D] }, equals = 7 } },
+    { id = "pistol-police", name = "KA-1 Kobra", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xDCF52EE9] }, equals = 7 } },
+    { id = "smg-gang", name = "TEK Z-10", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xB20742BC] }, equals = 7 } },
+    { id = "smg-storm", name = "D4TH Blossom", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x35B6FFCC] }, equals = 7 } },
+    { id = "shotgun-gang", name = "Grave Digger", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24FE9255] }, equals = 7 } },
+    { id = "shotgun-police", name = "AS3 Ultimax", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xABB1BBF7] }, equals = 7 } },
+    { id = "shotgun-stag", name = "S3X Hammer", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xF0576D43] }, equals = 7 } },
+    { id = "rifle-gang", name = "K-8 Krukov", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x11A5E83A] }, equals = 7 } },
+    { id = "rifle-ng", name = "AR-55", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x316DEFBC] }, equals = 7 } },
+    { id = "rifle-stag", name = "Viper Laser Rifle", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC50C172C] }, equals = 7 } },
+    { id = "explosive-grenadelauncher", name = "M2 Grenade Launcher", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xA585B938] }, equals = 7 } },
+    { id = "explosive-rocketlauncher", name = "Annihilator", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xAA1127D0] }, equals = 7 } },
+    { id = "explosive-satchel", name = "Satchel Charges", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x21A320A2, 0xEE1E193E] }, equals = 7 } },
+    { id = "special-airstrike", name = "SA-3 Airstrike", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x5CADD275] }, equals = 7 } },
+    { id = "special-drone", name = "Reaper Drone", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x7994319C] }, equals = 7 } },
+    { id = "special-rcvehiclegun", name = "RC Possessor", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x1F6BEBAE] }, equals = 7 } },
+    { id = "special-sniperrifle", name = "McManus 2015", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC54E0699] }, equals = 7 } },
+]
+
+# Expansion. The original can lack it, and then the save has no records of it.
+[[category]]
+id = "genki-bowl"
+name = "Genki Bowl VII"
+item = [
+    { id = "rm-1", name = "Apocalypse Genki 1", state = { array = "expansion_activity", where = { field = "hash", equals = 0x6CD5A613 }, field = "complete", equals = 1 }, optional = true },
+    { id = "rm-2", name = "Apocalypse Genki 2", state = { array = "expansion_activity", where = { field = "hash", equals = 0xF5DCF7A9 }, field = "complete", equals = 1 }, optional = true },
+    { id = "es-1", name = "Super Ethical PR Opportunity 1", state = { array = "expansion_activity", where = { field = "hash", equals = 0xEF3F8C78 }, field = "complete", equals = 1 }, optional = true },
+    { id = "es-2", name = "Super Ethical PR Opportunity 2", state = { array = "expansion_activity", where = { field = "hash", equals = 0x7636DDC2 }, field = "complete", equals = 1 }, optional = true },
+    { id = "bm-1", name = "Sexy Kitten Yarngasm 1", state = { array = "expansion_activity", where = { field = "hash", equals = 0x96B204F8 }, field = "complete", equals = 1 }, optional = true },
+    { id = "bm-2", name = "Sexy Kitten Yarngasm 2", state = { array = "expansion_activity", where = { field = "hash", equals = 0x0FBB5542 }, field = "complete", equals = 1 }, optional = true },
+    { id = "tbp-1", name = "Sad Panda Skyblazing 1", state = { array = "expansion_activity", where = { field = "hash", equals = 0x3824AB80 }, field = "complete", equals = 1 }, optional = true },
+    { id = "tbp-2", name = "Sad Panda Skyblazing 2", state = { array = "expansion_activity", where = { field = "hash", equals = 0xA12DFA3A }, field = "complete", equals = 1 }, optional = true },
+    { id = "mission-1", name = "Mission: Apocalypse Genki", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x01872D2A }, field = "status_low", bit = 6 }, optional = true },
+    { id = "mission-2", name = "Mission: Super Ethical PR Opportunity", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x01872D2D }, field = "status_low", bit = 6 }, optional = true },
+    { id = "mission-3", name = "Mission: Sexy Kitten Yarngasm", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0187DC9B }, field = "status_low", bit = 6 }, optional = true },
+    { id = "mission-4", name = "Mission: Super Ethical PR Opportunity, once more", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0187DC9C }, field = "status_low", bit = 6 }, optional = true },
+    { id = "mission-5", name = "Mission: Sad Panda Skyblazing", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0189CAAF }, field = "status_low", bit = 6 }, optional = true },
+    { id = "mission-6", name = "Genki Bowl Closing Ceremony", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x018A5560 }, field = "status_low", bit = 6 }, optional = true },
+]
+
+# Expansion, like the one above.
+[[category]]
+id = "gangstas-in-space"
+name = "Gangstas in Space"
+item = [
+    { id = "m01", name = "Faster, More Intense!", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x008D65D0 }, field = "status_low", bit = 6 }, optional = true },
+    { id = "m02", name = "Hangar 18 1/2", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0B596362 }, field = "status_low", bit = 6 }, optional = true },
+    { id = "m03", name = "That's Not in the Script!", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0047BA21 }, field = "status_low", bit = 6 }, optional = true },
+]
+
+# Expansion, like the ones above.
+[[category]]
+id = "trouble-with-clones"
+name = "The Trouble with Clones"
+item = [
+    { id = "m01", name = "Weird Science", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0BB50791 }, field = "status_low", bit = 6 }, optional = true },
+    { id = "m02", name = "Tour de Farce", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0B9D41E4 }, field = "status_low", bit = 6 }, optional = true },
+    { id = "m03", name = "Send in the Clones", state = { array = "expansion_mission", where = { field = "handle_low", equals = 0x0B865001 }, field = "status_low", bit = 6 }, optional = true },
 ]

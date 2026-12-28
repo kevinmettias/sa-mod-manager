@@ -634,8 +634,11 @@ fn saints_row_3_saves_verify_and_show_a_checklist()
     check_saves("SR3", |name| return name.ends_with(".sr3s_pc"), |save| {
         save.assert_checksum();
         for (category, total) in [
-            ("activities", 56), ("collectibles", 80), ("homies", 18), ("assassinations", 36), ("vehicle-thefts", 30),
-            ("challenges", 41), ("upgrades", 118),
+            ("missions", 29), ("crew-missions", 23), ("activities", 56), ("stores", 64), ("gang-operations", 32),
+            ("survivals", 26), ("cribs", 10), ("hoods", 18), ("collectibles", 80), ("stunt-jumps", 63),
+            ("barnstorming", 50), ("homies", 28), ("assassinations", 36), ("vehicle-thefts", 30), ("challenges", 41),
+            ("upgrades", 118), ("weapon-upgrades", 17), ("genki-bowl", 14), ("gangstas-in-space", 3),
+            ("trouble-with-clones", 3),
         ]
         {
             assert_eq!(save.count(category, "total"), total, "{}: {category}", save.save.display());
@@ -648,5 +651,21 @@ fn saints_row_3_saves_verify_and_show_a_checklist()
             let counted: i64 = save.elements(array, counter).into_iter().sum();
             assert_eq!(i64::try_from(save.count(category, "done")), Ok(counted), "{}: {category}", save.save.display());
         }
+        // What the save lists one by one it also counts elsewhere.
+        for (category, counter) in [
+            ("hoods", "challenges[10].count"), ("gang-operations", "challenges[38].count"),
+            ("survivals", "challenges[39].count"), ("collectibles", "collectibles.count"),
+            ("stunt-jumps", "stats.jumps_found"), ("barnstorming", "stats.aerial_stunts_found"),
+        ]
+        {
+            let listed = u32::try_from(save.count(category, "done")).map(f64::from);
+            assert_eq!(listed, Ok(save.number(counter)), "{}: {category}", save.save.display());
+        }
+        // A block of the city belongs to the Saints once what stands on it is done; on two of them
+        // that is a crib which is for sale, and they are the first two of their list.
+        let blocks: i64 = save.elements("city_block", "taken").into_iter().sum();
+        let bought: i64 = save.elements("crib", "unlocked").into_iter().take(2).sum();
+        let taken: u64 = ["stores", "activities", "gang-operations"].iter().map(|id| return save.count(id, "done")).sum();
+        assert_eq!(i64::try_from(taken).map(|taken| return taken.saturating_add(bought)), Ok(blocks), "{}", save.save.display());
     });
 }

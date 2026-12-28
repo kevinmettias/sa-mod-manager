@@ -1,5 +1,35 @@
-# When something can be done and what it takes. The missions are not in the checklist, as the
-# save does not name them, so what opens with one says so in words.
+# When something can be done and what it takes. Which mission opens which is told by the objects of
+# the missions and activities in the zone files of the city.
+
+[[story_part]]
+id = "arrival"
+name = "Arrival in Steelport"
+items = ["missions/m01", "missions/m02", "missions/m03", "missions/m04"]
+
+[[story_part]]
+id = "morningstar"
+name = "Against the Morningstar"
+items = ["missions/m05", "crew-missions/mm-p-01", "crew-missions/mm-p-02", "crew-missions/mm-p-03", "crew-missions/mm-p-04", "crew-missions/mm-p-05", "crew-missions/mm-p-06", "missions/sh01", "missions/m06"]
+
+[[story_part]]
+id = "stag"
+name = "Zimos, Oleg and STAG"
+items = ["missions/m07", "missions/m08", "crew-missions/mm-z-01", "crew-missions/mm-z-02", "crew-missions/mm-z-03", "crew-missions/mm-z-04", "missions/sh02", "missions/m09", "missions/m10", "missions/m11", "missions/m12", "missions/m13"]
+
+[[story_part]]
+id = "deckers"
+name = "Against the Deckers"
+items = ["missions/m14", "missions/m15", "crew-missions/mm-k-01", "crew-missions/mm-k-02", "crew-missions/mm-k-03", "crew-missions/mm-k-04", "crew-missions/mm-k-05", "missions/sh03", "missions/m16"]
+
+[[story_part]]
+id = "luchadores"
+name = "Against the Luchadores and STAG"
+items = ["missions/mm-m16-5", "missions/m17", "missions/m18", "missions/m19", "missions/m20", "crew-missions/mm-a-01", "crew-missions/mm-a-02", "crew-missions/mm-a-03", "crew-missions/mm-a-04", "missions/sh04", "missions/m21", "missions/m22"]
+
+[[story_part]]
+id = "ends"
+name = "The two ends"
+items = ["missions/m23", "missions/m24"]
 
 # The save holds the level less one.
 
@@ -239,9 +269,411 @@ name = "Respect level 50"
 state = { field = "player.respect_level_minus_one", at_least = 49 }
 
 [[available]]
-items = ["activities/*"]
+items = ["missions/m01"]
+note = "The story begins with it."
+
+[[available]]
+items = ["missions/m02"]
+after = ["missions/m01"]
+
+[[available]]
+items = ["missions/m03"]
+after = ["missions/m02"]
+
+[[available]]
+items = ["missions/m04"]
+after = ["missions/m03"]
+
+[[available]]
+items = ["missions/m05"]
+after = ["missions/m04"]
+
+[[available]]
+items = ["missions/sh01"]
+after = ["crew-missions/mm-p-06"]
+
+[[available]]
+items = ["missions/m06"]
+after = ["missions/sh01"]
+
+[[available]]
+items = ["missions/m07"]
+after = ["missions/m06"]
+
+[[available]]
+items = ["missions/m08"]
+after = ["missions/m07"]
+
+[[available]]
+items = ["missions/sh02"]
+after = ["missions/m08", "crew-missions/mm-z-04"]
+
+[[available]]
+items = ["missions/m09"]
+after = ["missions/sh02"]
+
+[[available]]
+items = ["missions/m10"]
+after = ["missions/m09"]
+
+[[available]]
+items = ["missions/m11"]
+after = ["missions/m10"]
+
+[[available]]
+items = ["missions/m12"]
+after = ["missions/m11"]
+
+[[available]]
+items = ["missions/m13"]
+after = ["missions/m12"]
+
+[[available]]
+items = ["missions/m14"]
+after = ["missions/m10"]
+
+[[available]]
+items = ["missions/m15"]
+after = ["missions/m14"]
+
+[[available]]
+items = ["missions/sh03"]
+after = ["missions/m15", "crew-missions/mm-k-05"]
+
+[[available]]
+items = ["missions/m16"]
+after = ["missions/sh03"]
+
+[[available]]
+items = ["missions/mm-m16-5"]
+after = ["missions/m16", "missions/m13"]
+
+[[available]]
+items = ["missions/m17"]
+after = ["missions/mm-m16-5"]
+
+[[available]]
+items = ["missions/m18"]
+after = ["missions/m17"]
+
+[[available]]
+items = ["missions/m19"]
+after = ["missions/m18"]
+
+[[available]]
+items = ["missions/m20"]
+after = ["missions/m17"]
+
+[[available]]
+items = ["missions/sh04"]
+after = ["missions/m20", "crew-missions/mm-a-04"]
+
+[[available]]
+items = ["missions/m21"]
+after = ["missions/sh04"]
+
+[[available]]
+items = ["missions/m22"]
+after = ["missions/m19", "missions/m21"]
+
+[[available]]
+items = ["crew-missions/mm-p-01"]
+after = ["missions/m05"]
+
+[[available]]
+items = ["crew-missions/mm-p-02"]
+after = ["crew-missions/mm-p-01"]
+
+[[available]]
+items = ["crew-missions/mm-p-03"]
+after = ["crew-missions/mm-p-02", "crew-missions/mm-p-01"]
+
+[[available]]
+items = ["crew-missions/mm-p-04"]
+after = ["crew-missions/mm-p-03"]
+
+[[available]]
+items = ["crew-missions/mm-p-05"]
+after = ["crew-missions/mm-p-04", "crew-missions/mm-p-03"]
+
+[[available]]
+items = ["crew-missions/mm-p-06"]
+after = ["crew-missions/mm-p-05", "crew-missions/mm-p-03", "crew-missions/mm-p-04"]
+
+[[available]]
+items = ["crew-missions/mm-a-01"]
+after = ["missions/m07"]
+
+[[available]]
+items = ["crew-missions/mm-a-02"]
+after = ["crew-missions/mm-a-01"]
+
+[[available]]
+items = ["crew-missions/mm-a-03"]
+after = ["crew-missions/mm-a-02", "crew-missions/mm-a-01"]
+
+[[available]]
+items = ["crew-missions/mm-a-04"]
+after = ["crew-missions/mm-a-03", "crew-missions/mm-a-01", "crew-missions/mm-a-02"]
+
+[[available]]
+items = ["crew-missions/mm-k-01"]
+after = ["missions/m07"]
+
+[[available]]
+items = ["crew-missions/mm-k-02"]
+after = ["crew-missions/mm-k-01"]
+
+[[available]]
+items = ["crew-missions/mm-k-03"]
+after = ["crew-missions/mm-k-02", "crew-missions/mm-k-01"]
+
+[[available]]
+items = ["crew-missions/mm-k-04"]
+after = ["crew-missions/mm-k-03"]
+
+[[available]]
+items = ["crew-missions/mm-k-05"]
+after = ["crew-missions/mm-k-04", "crew-missions/mm-k-03"]
+
+[[available]]
+items = ["crew-missions/mm-z-01"]
+after = ["missions/m07"]
+
+[[available]]
+items = ["crew-missions/mm-z-02"]
+after = ["crew-missions/mm-z-01"]
+
+[[available]]
+items = ["crew-missions/mm-z-03"]
+after = ["crew-missions/mm-z-02", "crew-missions/mm-z-01"]
+
+[[available]]
+items = ["crew-missions/mm-z-04"]
+after = ["crew-missions/mm-z-03", "crew-missions/mm-z-01", "crew-missions/mm-z-02"]
+
+[[available]]
+items = ["crew-missions/mm-p-07", "crew-missions/mm-a-05", "crew-missions/mm-k-06", "crew-missions/mm-z-05"]
+note = "The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["missions/m23", "missions/m24"]
+after = ["missions/m22"]
+note = "\"Three Way\" ends with the choice between the two. It opens again afterwards, for the other end."
+
+[[available]]
+items = ["activities/es-ne-01", "activities/es-sw-01", "activities/ha-nw-01", "activities/if-sw-01", "activities/mh-nw-01", "activities/mh-sw-01", "activities/rm-sw-01", "activities/sn-ne-01", "activities/sn-nw-01", "activities/tm-ne-01", "activities/tb-nw-01", "activities/tb-sw-01", "activities/dt-ne-01"]
+after = ["missions/m07"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/es-ne-02", "activities/es-ne-03"]
+after = ["activities/es-ne-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/es-sw-02", "activities/es-sw-03"]
+after = ["activities/es-sw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/ga-dt-03", "activities/ga-nw-01"]
 place = "At its icon on the map"
 note = "Opens in the course of the story."
+
+[[available]]
+items = ["activities/ha-dt-01", "activities/if-dt-01", "activities/rm-dt-01", "activities/tm-dt-01", "activities/dt-dt-01"]
+after = ["missions/m03"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/ha-dt-02", "activities/ha-dt-03"]
+after = ["activities/ha-dt-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/ha-nw-02", "activities/ha-nw-03"]
+after = ["activities/ha-nw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/if-dt-02", "activities/if-dt-03"]
+after = ["activities/if-dt-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/if-sw-02", "activities/if-sw-03"]
+after = ["activities/if-sw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/mh-nw-02", "activities/mh-nw-03"]
+after = ["activities/mh-nw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/mh-sw-02", "activities/mh-sw-03"]
+after = ["activities/mh-sw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/rm-dt-02", "activities/rm-dt-03"]
+after = ["activities/rm-dt-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/rm-sw-02", "activities/rm-sw-03"]
+after = ["activities/rm-sw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/sn-ne-02", "activities/sn-ne-03"]
+after = ["activities/sn-ne-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/sn-nw-02", "activities/sn-nw-03"]
+after = ["activities/sn-nw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/tm-dt-02", "activities/tm-dt-03"]
+after = ["activities/tm-dt-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/tm-ne-02", "activities/tm-ne-03"]
+after = ["activities/tm-ne-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/tb-nw-02", "activities/tb-nw-03"]
+after = ["activities/tb-nw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/tb-sw-02", "activities/tb-sw-03"]
+after = ["activities/tb-sw-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/dt-dt-02", "activities/dt-dt-03"]
+after = ["activities/dt-dt-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["activities/dt-ne-02", "activities/dt-ne-03"]
+after = ["activities/dt-ne-01"]
+place = "At its icon on the map"
+
+[[available]]
+items = ["stores/*", "cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
+place = "At its icon on the map"
+note = "It is for sale."
+
+[[available]]
+items = ["cribs/shaundis-loft"]
+after = ["missions/m03"]
+
+[[available]]
+items = ["cribs/angels-gym", "cribs/kinzies-warehouse", "cribs/zimos-pad"]
+after = ["missions/m07"]
+
+[[available]]
+items = ["cribs/safeword"]
+after = ["missions/sh02"]
+
+[[available]]
+items = ["cribs/burns-hill-reactors"]
+after = ["missions/sh03"]
+
+[[available]]
+items = ["cribs/three-count"]
+after = ["missions/sh04"]
+
+[[available]]
+items = ["cribs/saints-hq"]
+note = "Comes with a mission of the story."
+
+[[available]]
+items = ["gang-operations/*"]
+place = "Where a gang stands together, at its icon on the map"
+
+[[available]]
+items = ["survivals/*"]
+call = "The phone rings with it"
+
+[[available]]
+items = ["hoods/*"]
+note = "It counts once you were there."
+
+[[available]]
+items = ["stunt-jumps/*"]
+note = "A ramp somewhere in the hood; it takes a car or a motorcycle."
+
+[[available]]
+items = ["barnstorming/*"]
+note = "A narrow place in the hood to fly through."
+
+[[available]]
+items = ["weapon-upgrades/*"]
+place = "Friendly Fire"
+
+[[available]]
+items = ["genki-bowl/mission-1", "genki-bowl/rm-1", "genki-bowl/es-1", "genki-bowl/bm-1", "genki-bowl/tbp-1", "gangstas-in-space/m01", "trouble-with-clones/m01"]
+note = "Comes with the expansion. The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["genki-bowl/mission-2"]
+after = ["genki-bowl/mission-1"]
+
+[[available]]
+items = ["genki-bowl/mission-3"]
+after = ["genki-bowl/mission-2"]
+
+[[available]]
+items = ["genki-bowl/mission-4"]
+after = ["genki-bowl/mission-3"]
+
+[[available]]
+items = ["genki-bowl/rm-2"]
+after = ["genki-bowl/rm-1"]
+
+[[available]]
+items = ["genki-bowl/es-2"]
+after = ["genki-bowl/es-1"]
+
+[[available]]
+items = ["genki-bowl/bm-2"]
+after = ["genki-bowl/bm-1"]
+
+[[available]]
+items = ["genki-bowl/tbp-2"]
+after = ["genki-bowl/tbp-1"]
+
+[[available]]
+items = ["genki-bowl/mission-6"]
+after = ["genki-bowl/tbp-2"]
+
+[[available]]
+items = ["genki-bowl/mission-5"]
+after = ["genki-bowl/rm-2", "genki-bowl/es-2", "genki-bowl/bm-2"]
+
+[[available]]
+items = ["gangstas-in-space/m02"]
+after = ["gangstas-in-space/m01"]
+
+[[available]]
+items = ["gangstas-in-space/m03"]
+after = ["gangstas-in-space/m02"]
+
+[[available]]
+items = ["trouble-with-clones/m02"]
+after = ["trouble-with-clones/m01"]
+
+[[available]]
+items = ["trouble-with-clones/m03"]
+after = ["trouble-with-clones/m02"]
 
 [[available]]
 items = ["collectibles/*"]
@@ -260,11 +692,40 @@ items = ["challenges/*"]
 note = "It counts from when the phone lists it."
 
 [[available]]
-items = ["homies/pierce", "homies/shaundi", "homies/angel", "homies/kinzie", "homies/zimos", "homies/oleg", "homies/viola", "homies/josh", "homies/nyte-blayde", "homies/zombie-gat"]
+items = ["homies/pierce", "homies/angel", "homies/kinzie", "homies/zimos"]
 note = "Comes with a mission of the story."
 
 [[available]]
+items = ["homies/shaundi"]
+after = ["missions/m02"]
+
+[[available]]
+items = ["homies/oleg"]
+after = ["missions/m06"]
+
+[[available]]
+items = ["homies/viola"]
+after = ["missions/m10"]
+
+[[available]]
+items = ["homies/josh", "homies/nyte-blayde"]
+after = ["missions/m13"]
+
+[[available]]
+items = ["homies/zombie-gat"]
+after_any = ["missions/m23", "missions/m24"]
+
+[[available]]
+items = ["homies/kwilanna"]
+after = ["gangstas-in-space/m03"]
+
+[[available]]
+items = ["homies/cheapyd", "homies/angry-tiger", "homies/sexy-kitten", "homies/sad-panda", "homies/tami", "homies/yarnball", "homies/space-brutina", "homies/aisha-brutella", "homies/johnny-tag"]
+note = "Comes with an expansion."
+
+[[available]]
 items = ["homies/zombie-attack"]
+after = ["missions/m19"]
 note = "The mission \"Zombie Attack\" ends with the choice between the two."
 
 [[available]]

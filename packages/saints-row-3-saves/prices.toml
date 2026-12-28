@@ -1,4 +1,5 @@
-# What the upgrades of the phone cost, from unlockables.xtbl. HomieSlot1 is free in the original.
+# What the upgrades of the phone cost, from unlockables.xtbl, and what a store or property costs, from
+# shop_names.xtbl. HomieSlot1 is free in the original.
 
 sign = "$"
 
@@ -364,3 +365,43 @@ costs = 79500
 [[price]]
 items = ["upgrades/Unlimited_Ammo_Special"]
 costs = 80000
+
+[[price]]
+items = ["stores/dt-loren-square-friendly-fire-mmp03", "stores/dt-loren-square-havemayer-estates"]
+costs = 100
+
+[[price]]
+items = ["stores/dt-henry-steel-mills-pickpocket-pawn-shop", "stores/dt-loren-square-high-rise-condos", "stores/dt-sunset-park-odyssey-hostel", "stores/dt-sunset-park-stikit-inn", "stores/ne-camano-place-curlys-chop-block", "stores/ne-espina-passing-gas-service-station", "stores/ne-rosen-oaks-crackhouse", "stores/ne-rosen-oaks-davilas-automotive", "stores/ne-rosen-oaks-dixons-refuge", "stores/ne-rosen-oaks-meth-lab", "stores/ne-rosen-oaks-plan-b-pawn-shop", "stores/nw-ashwood-snookys-sundries-and-more", "stores/nw-ashwood-thunder-pump", "stores/nw-brickston-red-onion-herb-dispensary", "stores/nw-burns-hill-meth-lab", "stores/sw-arapice-island-haranos-hookup-house", "stores/sw-new-baranec-crackhouse", "stores/sw-yearwood-handy-js-lube-tube"]
+costs = 1000
+
+[[price]]
+items = ["stores/dt-loren-square-fill-her-up-super-toy-shop", "stores/nw-salander-parkview-flats"]
+costs = 2000
+
+[[price]]
+items = ["stores/nw-salander-organ-blackmarket"]
+costs = 3000
+
+[[price]]
+items = ["stores/sw-bridgeport-hospital"]
+costs = 4000
+
+[[price]]
+items = ["stores/dt-henry-steel-mills-friendly-fire", "stores/dt-henry-steel-mills-image-as-designed", "stores/dt-henry-steel-mills-rim-jobs", "stores/dt-henry-steel-mills-rustys-needle", "stores/dt-loren-square-image-as-designed", "stores/dt-loren-square-planet-saints", "stores/dt-sunset-park-planet-saints", "stores/dt-sunset-park-rim-jobs", "stores/dt-sunset-park-rustys-needle", "stores/ne-camano-place-friendly-fire", "stores/ne-camano-place-rim-jobs-1", "stores/ne-camano-place-rim-jobs-2", "stores/ne-espina-rustys-needle", "stores/ne-rosen-oaks-friendly-fire", "stores/ne-rosen-oaks-image-as-designed", "stores/ne-rosen-oaks-planet-saints", "stores/nw-ashwood-nobody-loves-me", "stores/nw-ashwood-rim-jobs", "stores/nw-ashwood-rustys-needle", "stores/nw-brickston-friendly-fire", "stores/nw-brickston-rim-jobs", "stores/nw-burns-hill-image-as-designed", "stores/nw-salander-friendly-fire", "stores/nw-salander-planet-saints", "stores/sw-arapice-island-rim-jobs", "stores/sw-bridgeport-friendly-fire", "stores/sw-bridgeport-image-as-designed", "stores/sw-new-baranec-rustys-needle", "stores/sw-the-grove-friendly-fire", "stores/sw-yearwood-planet-saints", "stores/sw-yearwood-rim-jobs"]
+costs = 5000
+
+[[price]]
+items = ["stores/dt-henry-steel-mills-henry-steel-wharf"]
+costs = 6000
+
+[[price]]
+items = ["stores/sw-the-grove-olde-steel-factory"]
+costs = 8000
+
+[[price]]
+items = ["stores/dt-sunset-park-joe-cola-factory", "stores/ne-camano-place-leather-lace", "stores/sw-new-baranec-chupacabra-casino", "stores/sw-new-baranec-factory", "stores/sw-new-baranec-lets-pretend", "stores/sw-the-grove-power-and-light"]
+costs = 10000
+
+[[price]]
+items = ["stores/ne-wesley-cutter-international-wesley-cutter-international"]
+costs = 50000

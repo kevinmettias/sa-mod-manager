@@ -384,8 +384,12 @@ Hi-lo cards (statistic 179) can only be played in the clubhouse, which is gone a
 (gta.wiki, "Hi-Lo"). Bowling and QUB3D can be played in both episodes and count for nothing there.
 
 Not in the save: three strikes in a row, five rolls, ten explosions, ten counters, five minutes at six stars,
-an outrun wanted level of four stars and a taxi ride between islands. Statistics 84 and 89 hold the longest
-wheelie and the longest free fall; in which measure is not known, so nothing is read from them.
+an outrun wanted level of four stars and a taxi ride between islands.
+
+Statistic 84 is the longest wheelie in metres: `GTAIV.exe` (Complete Edition, at `0x5CF034`) gives "Wheelie
+Rider", which asks for 500 feet, once it is at least 152.0. Statistic 89 is the longest free fall. The program
+compares it with nothing, and "Adrenaline Junkie" only asks for "the longest possible time", so nothing is read
+from it.
 
 ### Random characters
 

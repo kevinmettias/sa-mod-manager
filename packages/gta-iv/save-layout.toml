@@ -2297,6 +2297,15 @@ source = "GTAMods Saves (GTA 4)"
 # meaning; header.globals_size tells the games apart: 65055 for Grand Theft
 # Auto IV, 39279 for The Lost and Damned, 43847 for The Ballad of Gay Tony.
 [[format.field]]
+path = "stats.longest_wheelie"
+at = { anchor = "block", index = 13, plus = -5509, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "The longest wheelie on a motorcycle in metres (ID 84)."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); GTAIV.exe unlocks \"Wheelie Rider\" (500 feet) from 152.0 on, 2026-12-28"
+
+[[format.field]]
 path = "stats.game_progress"
 when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5845, add = [ { field = "stats.block_size", mul = 1 } ] }

@@ -154,34 +154,123 @@ id = "Third And 30"
 fields = [{ of = "clock.elapsed_seconds", sum = 108000 }]
 what = "seconds played"
 
-[[untied]]
-ids = [
-    "Dead Presidents",
-    "The Welcome Wagon",
-    "Opulence, You Has It",
-    "We're Takin' Over",
-    "Tower Defense",
-    "Kuh, Boom.",
-    "Gotta Break Em In",
-    "I Heart Nyte Blayde",
-    "kill-deckers.exe",
-    "Titanic Effort",
-    "Murderbrawl 31",
-    "Mr. Fury Would Be Proud",
-    "Gangstas...  In Space!",
-    "Partners in Crime",
-]
-why = "the save keeps the missions without their names"
+# Missions.
+
+[[achievement]]
+id = "Dead Presidents"
+items = ["missions/m01"]
+
+[[achievement]]
+id = "The Welcome Wagon"
+items = ["missions/m02"]
+
+[[achievement]]
+id = "Opulence, You Has It"
+items = ["missions/m05"]
+
+[[achievement]]
+id = "Gotta Break Em In"
+items = ["missions/m09"]
+
+[[achievement]]
+id = "I Heart Nyte Blayde"
+items = ["missions/m13"]
+
+[[achievement]]
+id = "kill-deckers.exe"
+items = ["missions/m16"]
+
+[[achievement]]
+id = "Murderbrawl 31"
+items = ["missions/m21"]
+
+[[achievement]]
+id = "Mr. Fury Would Be Proud"
+items = ["missions/m23"]
+
+[[achievement]]
+id = "Gangstas...  In Space!"
+items = ["missions/m24"]
+
+[[achievement]]
+id = "We're Takin' Over"
+items = ["crew-missions/mm-p-06"]
+
+# The city takeover: every block of a district, which is its stores, activities, gang operations and
+# the crib that is for sale there.
+
+[[achievement]]
+id = "Hanging With Mr. Pierce"
+items = ["stores/dt-*", "activities/*-dt-*", "gang-operations/dt-*", "cribs/dt-boat-dock"]
+what = "places taken over"
+
+[[achievement]]
+id = "Mourning Stars"
+items = ["stores/ne-*", "activities/*-ne-*", "gang-operations/ne-*", "cribs/ne-airplane-hangar"]
+what = "places taken over"
+
+[[achievement]]
+id = "Hack the Planet"
+items = ["stores/nw-*", "activities/*-nw-*", "gang-operations/nw-*"]
+what = "places taken over"
+
+[[achievement]]
+id = "You're the Best..."
+items = ["stores/sw-*", "activities/*-sw-*", "gang-operations/sw-*"]
+what = "places taken over"
+
+[[achievement]]
+id = "Bright Lights, Big City"
+items = ["stores/*", "activities/*", "gang-operations/*", "cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
+what = "places taken over"
+
+# One weapon of each slot.
+
+[[achievement]]
+id = "Cowboy Up"
+items = [{ of = "weapon-upgrades/pistol-*", needed = 1 }, { of = "weapon-upgrades/smg-*", needed = 1 }, { of = "weapon-upgrades/shotgun-*", needed = 1 }, { of = "weapon-upgrades/rifle-*", needed = 1 }, { of = "weapon-upgrades/explosive-*", needed = 1 }, { of = "weapon-upgrades/special-*", needed = 1 }]
+what = "slots with a fully upgraded weapon"
+also = "Grenades and the baseball bat have upgrades too, and it is not known whether they count as slots"
+
+# The expansions.
+
+[[achievement]]
+id = "Genki Bowl Champ"
+items = ["genki-bowl/rm-*", "genki-bowl/es-*", "genki-bowl/bm-*", "genki-bowl/tbp-*"]
+what = "activities"
+
+[[achievement]]
+id = "Murder in the Jungle"
+items = ["genki-bowl/rm-*"]
+what = "activities"
+
+[[achievement]]
+id = "A-Lister"
+items = ["gangstas-in-space/*"]
+what = "missions"
+
+[[achievement]]
+id = "Here's Johnny"
+items = ["trouble-with-clones/m01"]
+what = "missions"
+
+[[achievement]]
+id = "Tour de Farce"
+items = ["trouble-with-clones/m02"]
+what = "missions"
+
+[[achievement]]
+id = "My Pet, Monster"
+items = ["trouble-with-clones/*"]
+what = "missions"
 
 [[untied]]
 ids = [
-    "Hanging With Mr. Pierce",
-    "Mourning Stars",
-    "Hack the Planet",
-    "You're the Best...",
-    "Bright Lights, Big City",
+    "Tower Defense",
+    "Kuh, Boom.",
+    "Titanic Effort",
 ]
-why = "which stores, strongholds and hoods of a district are still to be taken has not been found in the save"
+why = "the save tells which missions are done, but not which one ends an act, nor which end was chosen"
 
 [[untied]]
 ids = [
@@ -201,10 +290,9 @@ why = "two kinds of kills are counted for it, and which figures of the save they
 
 [[untied]]
 ids = [
-    "Cowboy Up",
     "Pimped Out Pad",
 ]
-why = "what a weapon or a stronghold has been given is in the save, and has not been read yet"
+why = "what a stronghold has been given is in the save, and has not been read yet"
 
 [[untied]]
 ids = [
@@ -220,10 +308,8 @@ ids = [
     "Cat on a Hot Tin Roof",
     "Flame On",
     "Feeding Time",
-    "Murder in the Jungle",
     "Storm the Yarn",
     "C-C-C-Combo breaker",
-    "Genki Bowl Champ",
     "No Stuntman Required",
     "Blowing the Budget",
     "Cameramen Down",
@@ -233,16 +319,18 @@ ids = [
     "Man Power!",
     "Shoot that Green Stuff",
     "MDK3000",
-    "A-Lister",
     "BAMF!",
     "Public Enemy No. 1",
-    "Here's Johnny",
     "Eye of the Bee-Holder",
     "Sting Operation",
-    "Tour de Farce",
     "Supaa-Excellent!",
     "Send in the Clones",
     "The Johnnyguard",
-    "My Pet, Monster",
 ]
 why = "it is done in one go in a mission or activity of an expansion, and the save does not tell"
+
+[[untied]]
+ids = [
+    "Partners in Crime",
+]
+why = "it is for playing the missions with somebody else, and where the save tells that is not known"

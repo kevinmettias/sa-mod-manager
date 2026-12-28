@@ -214,6 +214,8 @@ count = 32
 stride = 8
 element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" } ] }
 
+# Bit 6 of the status stays set once a mission was done; bit 0 says that it can be started now, and
+# is set again when it can be played once more.
 [[format.array]]
 path = "mission"
 at = 14320
@@ -265,12 +267,81 @@ confidence = "documented"
 source = "Corrodias Sr3SaveFile OFFSET_FOR_MONEY"
 edit = { min = -2000000000, max = 2000000000 }
 
+# The survival fights, by the handle the zone files give their place. The state is 2 once one was won.
 [[format.array]]
-path = "dlc_homie"
-at = 91796
-count = 16
+path = "survival"
+at = 0x3098
+count = 26
+stride = 16
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "state", at = 0xc, type = "u8" }, { path = "open", at = 0xd, type = "u8" } ] }
+
+# The weapons that were upgraded, and at the same place a bit for each of the levels 2, 3 and 4.
+[[format.array]]
+path = "weapon_upgrades.names"
+at = 0x4bc8
+count = 50
+element = { type = "u32" }
+
+[[format.array]]
+path = "weapon_upgrades.levels"
+at = 0x4c90
+count = 50
+element = { type = "u32" }
+
+# Cribs and strongholds.
+[[format.array]]
+path = "crib"
+at = 0x4e68
+count = 10
+stride = 24
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "locked", at = 0x8, type = "u32" }, { path = "unlocked", at = 0xc, type = "u32" }, { path = "gang_stronghold", at = 0x10, type = "u32" } ] }
+
+# The places of the 63 stunt jumps and the 50 barnstormings. The state is 2 once it was done.
+[[format.array]]
+path = "stunt"
+at = 0xff18
+count = 113
+stride = 16
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "state", at = 0x8, type = "u32" } ] }
+
+# The hoods; 15 of them are water and the inside of the computer. Bit 0 is set once one was explored.
+[[format.array]]
+path = "hood"
+at = 0x112a8
+count = 33
+stride = 16
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "flags", at = 0x8, type = "u32" } ] }
+
+# The blocks of the city takeover. In each one a store, an activity, a gang operation or a crib
+# decides whether it belongs to the Saints.
+[[format.array]]
+path = "city_block"
+at = 0x11670
+count = 154
+stride = 16
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "taken", at = 0x8, type = "u32" } ] }
+
+# The expansions keep their own records behind those of the game.
+[[format.array]]
+path = "expansion_activity"
+at = 0x16644
+count = 9
+stride = 12
+element = { fields = [ { path = "hash", at = 0x0, type = "u32" }, { path = "complete", at = 0x4, type = "u32" }, { path = "single_player", at = 0x8, type = "bool8" }, { path = "coop", at = 0x9, type = "bool8" } ] }
+
+[[format.array]]
+path = "expansion_homie"
+at = 0x16948
+count = 10
 stride = 8
 element = { fields = [ { path = "hash", at = 0x0, type = "u32" }, { path = "status", at = 0x4, type = "u32" } ] }
+
+[[format.array]]
+path = "expansion_mission"
+at = 0x19138
+count = 21
+stride = 16
+element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "status_low", at = 0x8, type = "u32" }, { path = "status_high", at = 0xc, type = "u32" } ] }
 
 [[format.region]]
 path = "appearance"

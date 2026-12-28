@@ -47,6 +47,12 @@ id = "GAMECOMPLETION100"
 fields = [{ of = "stats.game_progress", sum = 100 }]
 what = "percent of the game"
 
+# From this many metres on the program gives it, which is 500 feet.
+[[achievement]]
+id = "BIKEWHEELIE"
+fields = [{ of = "stats.longest_wheelie", sum = 152 }]
+what = "metres on the back wheel"
+
 # Jobs, collections and games.
 
 [[achievement]]
@@ -224,8 +230,8 @@ ids = [
 why = "it is one feat, and the game gives it at that moment without a note in the save"
 
 [[untied]]
-ids = ["BIKEWHEELIE", "E2FREEFALL"]
-why = "the save has the longest wheelie and the longest free fall, but in which measure is not known"
+ids = ["E2FREEFALL"]
+why = "the save has the longest free fall, but how long it has to be is said nowhere"
 
 [[untied]]
 ids = ["STREETLIGHTSDOWN"]
