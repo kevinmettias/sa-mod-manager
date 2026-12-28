@@ -262,7 +262,7 @@ fn trap_reason(
     }
     if reasons.is_empty()
     {
-        reasons.push(error.to_string());
+        reasons.push(format!("the module stopped in its sandbox and gave no reason ({error})"));
     }
     return reasons.join("; ");
 }
