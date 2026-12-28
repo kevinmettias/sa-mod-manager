@@ -6,7 +6,7 @@ use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::game_facts::GameFacts;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::moments::ago;
+use super::super::moments::{ago, lasting};
 use super::{enabled_profile_count, findings_to_mend, has_cleanable_pending_run};
 use crate::prelude::{Finding, Severity};
 use crate::theme::{self, colors};
@@ -54,13 +54,23 @@ struct NextStep
     other: Option<StepButton>,
 }
 
+/// The words as they go on in a sentence.
+fn begun_small(words: &str) -> String
+{
+    let mut letters = words.chars();
+    return letters.next().map(|first| return first.to_lowercase().chain(letters).collect()).unwrap_or_default();
+}
+
 /// When the game ran last, and how that went.
 fn last_run(window: &ManagerWindow) -> String
 {
-    let run = window.telemetry.recent_events.iter().find(|event| return event.kind == "run");
+    let run = window.every_run().pop();
     return run.map(|run| {
-        let how = run.outcome.as_ref().map(|how| return format!(": {}", how.to_lowercase())).unwrap_or_default();
-        return format!(" Last run {}{how}.", ago(run.created_unix));
+        return match run.lasted.filter(|_| return !run.has_failed)
+        {
+            Some(lasted) => format!(" Last played {}, for {}.", ago(run.created_unix), lasting(lasted)),
+            None => format!(" Last played {}: {}.", ago(run.created_unix), begun_small(&run.told)),
+        };
     }).unwrap_or_default();
 }
 

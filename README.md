@@ -887,11 +887,15 @@ The UI Telemetry tab is file-based and private to the local manager state. It re
 - `.sa-mod-manager/journals/*.journal` for run/install history, copied files,
   new files, overwritten files, blocked bootstrap actions, and missing sources.
 - `.sa-mod-manager/pending-runs/*.pending` for cleanup state.
+- the manager's copy of Steam's record of when the game ran, with the profile and the
+  exit code from the save sessions, for the times that left no journal.
 
 The page shows how long each run lasted, what happened day by day, and a table of what
 each mod did. A click on the head of a column sorts the table, a second click turns the
 order round, and a click on a mod opens it. A run whose game is still played is marked as
-such, with its length so far. A game started without the manager leaves no run here.
+such, with its length so far. A time that only Steam has recorded, such as one of a game
+whose files stay in place, is listed with the rest and says where it comes from. One run
+that is far longer than all others is drawn cut off, with its length over it.
 Over the bar of a run stands how much it brought on the checklist, as far as its saves
 are still there.
 

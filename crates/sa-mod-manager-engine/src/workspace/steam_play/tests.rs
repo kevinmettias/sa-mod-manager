@@ -129,6 +129,36 @@ fn a_play_is_told_once_with_all_that_its_records_say()
     remove_fixture_tree(&made_up.root);
 }
 
+/// A game whose files stay in place has no runs, but each launch is a save session.
+#[test]
+fn a_save_session_says_with_which_profile_a_play_was_and_that_the_game_crashed()
+{
+    let made_up = MadeUp::new("steam-play-save-sessions");
+    made_up.write(
+        "steam/logs/gameprocess_log.txt",
+        "[2026-02-03 20:00:00] AppID 4711 adding PID 7 as a tracked process \"x\"\n[2026-02-03 21:00:00] AppID 4711 no longer tracking PID 7, exit code 0\n\
+         [2026-02-03 21:10:00] AppID 4711 adding PID 8 as a tracked process \"x\"\n[2026-02-03 21:40:00] AppID 4711 no longer tracking PID 8, exit code 0\n",
+    );
+    let started = sa_mod_manager_foundation::datetime::unix_of_local_stamp("2026-02-03 19:59:00").fixture("a stamp");
+    let sessions = state_directory(&made_up.game()).join("sessions");
+    fs::create_dir_all(&sessions).fixture("the save sessions");
+    let session = serde_json::json!({
+        "version": 1, "session_id": "save-1", "state": "finalized", "save_set": "main", "revision": "r", "profile": "tidy",
+        "game_exit_code": -1_073_741_819, "backend": "environment", "roots": [], "started_unix": started, "updated_unix": started + 3660,
+        "cloud_sync": false, "external_changes": [], "notes": [],
+    });
+    fs::write(sessions.join("save-1.json"), session.to_string()).fixture("the save session");
+    let game = made_up.look(None, None);
+    let told: Vec<_> = game.history.plays().map(|play| return (play.profile.as_deref(), play.failed, play.seconds())).collect();
+    let by_hand = (None, None, 1800);
+    assert_eq!(told, [(Some("tidy"), Some(true), 3600), by_hand], "the crash is that of the first one alone");
+
+    let launch = PlaySession { started_unix: started + 60, ended_unix: started + 3660, failed: Some(false), ..PlaySession::default() };
+    let game = made_up.look(Some(launch), None);
+    assert_eq!(game.history.plays().next().and_then(|play| return play.failed), Some(true), "the launch ended well, the game did not");
+    remove_fixture_tree(&made_up.root);
+}
+
 /// The owner of a game pressed Play in Steam, looked around in the manager's
 /// window and closed it: Steam counted the minutes, and nobody played.
 #[test]

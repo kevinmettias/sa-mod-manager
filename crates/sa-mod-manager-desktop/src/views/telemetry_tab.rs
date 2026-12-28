@@ -21,6 +21,9 @@ pub(super) mod run_chart;
 
 const SEARCH_WIDTH: f32 = 280.0;
 
+/// For a game that was started past the manager, or without its mods.
+const WITHOUT_PROFILE: &str = "Without a profile";
+
 /// How many events are shown at the least before somebody asks for all of them, and
 /// how high one is. A high window shows as many as it has room for.
 const FIRST_EVENTS: usize = 10;
@@ -63,7 +66,7 @@ impl ManagerWindow
     pub(crate) fn telemetry_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        page_head(ui, "Telemetry", "What the manager did on this computer. Nothing of it is sent anywhere", |ui| {
+        page_head(ui, "Telemetry", "When you played, and what the manager did. Nothing of it is sent anywhere", |ui| {
             if labeled_button(ui, Icon::Export, "Figures", Weight::Plain).on_hover_text("Write these figures and lists as JSON").clicked()
             {
                 self.export_telemetry();
@@ -82,8 +85,11 @@ impl ManagerWindow
         let root = self.game_root();
         self.completion.follow(ui.ctx(), &self.save_source, &root);
         let brought = self.progress_of_runs();
-        self.telemetry_figures(ui);
-        self::run_chart::run_chart(ui, "How long you played", 0.0, &self.runs_until_now(), &brought);
+        let runs = self.every_run();
+        self.telemetry_figures(ui, &runs);
+        let events = self.events_with(&runs);
+        let runs: Vec<PlayedRun> = runs.into_iter().map(|run| return self.with_name_of_profile(run)).collect();
+        self::run_chart::run_chart(ui, "How long you played", 0.0, &runs, &brought);
         ui.horizontal_wrapped(|ui| {
             search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
@@ -93,7 +99,7 @@ impl ManagerWindow
             }
         });
         page_columns(ui, self, [
-            PageColumn::new(1.0, |window, ui| window.recent_activity(ui, &brought)),
+            PageColumn::new(1.0, |window, ui| window.recent_activity(ui, &events, &brought)),
             PageColumn::new(1.0, |window, ui| {
                 let room = lines_in_view(ui, mods_table::LINE_STEP, 0);
                 window.history_of_mods(ui, room);
@@ -101,42 +107,71 @@ impl ManagerWindow
         ]);
     }
 
-    fn telemetry_figures(&self, ui: &mut egui::Ui)
+    /// The run with the name its profile is shown by.
+    pub(super) fn with_name_of_profile(&self, run: PlayedRun) -> PlayedRun
+    {
+        let profile = if run.profile.is_empty() { WITHOUT_PROFILE.to_string() } else { self.profile_label(&run.profile) };
+        return PlayedRun { profile, ..run };
+    }
+
+    /// What happened, the last first, with the times that only Steam's record has.
+    fn events_with(&self, runs: &[PlayedRun]) -> Vec<TelemetryEvent>
+    {
+        let own = &self.telemetry.runs;
+        let only_there = runs.iter().filter(|run| return !own.iter().any(|own| return own.created_unix == run.created_unix));
+        let mut events = self.telemetry.recent_events.clone();
+        events.extend(only_there.map(|run| {
+            return TelemetryEvent {
+                created_unix: run.created_unix,
+                kind: "run".to_string(),
+                title: run.profile.clone(),
+                detail: "From Steam's record".to_string(),
+                outcome: Some(run.told.clone()),
+                has_failed: run.has_failed,
+            };
+        }));
+        events.sort_by_key(|event| return std::cmp::Reverse(event.created_unix));
+        return events;
+    }
+
+    fn telemetry_figures(&self, ui: &mut egui::Ui, runs: &[PlayedRun])
     {
         let [warning, danger] = [colors(ui).warning, colors(ui).danger];
         let told = &self.telemetry;
+        let bad_ends = runs.iter().filter(|run| return run.has_failed).count();
         let mut figures = vec![
-            Figure::new("Runs", told.run_journals),
-            Figure::new("Ended badly", told.bad_ends).colored_if(told.bad_ends > 0, danger),
+            Figure::new("Times played", runs.len()),
+            Figure::new("Time played", lasting(self::run_chart::whole_time(&runs))),
             Figure::new("Imports", told.imports),
-            Figure::new("Files copied", thousands(told.copied_files)),
-            Figure::new("Files overwritten", thousands(told.overwritten_files)),
-            Figure::new("Files held back", thousands(told.blocked_bootstrap)),
         ];
         // What did not happen needs no tile.
         let seldom = [
+            ("Ended badly", bad_ends, danger),
+            ("Files copied", told.copied_files, colors(ui).text),
+            ("Files overwritten", told.overwritten_files, colors(ui).text),
+            ("Files held back", told.blocked_bootstrap, colors(ui).text),
             ("Did not start", told.failed_launches, danger),
             ("Installs", told.install_journals, colors(ui).text),
             ("Runs to clean up", told.pending_cleanup, warning),
             ("Files missing", told.missing_sources, warning),
         ];
         figures.extend(seldom.into_iter().filter(|(_, count, _)| return *count > 0).map(|(name, count, color)| {
-            return Figure::new(name, count).colored_if(true, color);
+            return Figure::new(name, thousands(count)).colored_if(true, color);
         }));
         figure_tiles(ui, &figures);
     }
 
-    fn recent_activity(&self, ui: &mut egui::Ui, brought: &BTreeMap<u64, SessionProgress>)
+    fn recent_activity(&self, ui: &mut egui::Ui, every: &[TelemetryEvent], brought: &BTreeMap<u64, SessionProgress>)
     {
         let events = filtered_telemetry_events(TelemetryEventFilter {
-            events: &self.telemetry.recent_events,
+            events: every,
             search: &self.telemetry_search,
             kind_filter: &self.filters.telemetry_kind,
         });
         titled_card(ui, Icon::Clock, "Recent activity", |ui| {
             if events.is_empty()
             {
-                told(ui, if self.telemetry.recent_events.is_empty() { "Nothing was run or imported yet." } else { "Nothing matches." });
+                told(ui, if every.is_empty() { "Nothing was run or imported yet." } else { "Nothing matches." });
                 return;
             }
             let list = LongList::new(ui, "telemetry_events", [events.len(), lines_in_view(ui, EVENT_HEIGHT, FIRST_EVENTS)]);
@@ -168,7 +203,12 @@ impl ManagerWindow
             (false, true) => (Icon::Warning, colors(ui).danger),
             (false, false) => (kind_icon(&event.kind), colors(ui).muted),
         };
-        let name = if event.kind == "import" { self.name_of_mod(&event.title) } else { self.profile_label(&event.title) };
+        let name = match event.kind.as_str()
+        {
+            "import" => self.name_of_mod(&event.title),
+            _ if event.title.is_empty() => WITHOUT_PROFILE.to_string(),
+            _ => self.profile_label(&event.title),
+        };
         // How it went is what differs from run to run; the profile is mostly the same.
         let so_far = playing.and_then(|run| return run.lasted).map(|length| return format!("Playing now, {} so far", lasting(length)));
         let outcome = so_far.or_else(|| return event.outcome.clone());

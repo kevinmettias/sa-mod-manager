@@ -197,7 +197,7 @@ impl Look<'_>
         history.add_sessions(plays);
         if let Some(game_root) = self.game_root
         {
-            known_plays::name_profiles(&mut history, game_root);
+            known_plays::add_save_sessions(&mut history, game_root);
         }
         let new_events = history.look(app, now);
         if let Some(records) = self.records.filter(|_| return can_write && is_worth_writing(before.as_ref(), &history))

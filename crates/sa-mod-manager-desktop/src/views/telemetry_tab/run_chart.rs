@@ -41,6 +41,12 @@ const DAY_ROOM: f32 = 14.0;
 const STEPS: [u32; 9] = [60, 300, 600, 1200, 1800, 3600, 7200, 14400, 28800];
 const MOST_LINES: u32 = 4;
 
+/// A run of so many times the length of the next one is cut off.
+const FAR_LONGER: u32 = 2;
+/// How far below its top a bar is broken, and how wide the break is.
+const BREAK_AT: f32 = 12.0;
+const BREAK_WIDTH: f32 = 4.0;
+
 /// How far apart the lines are for a longest run of so many seconds.
 fn step_for(longest: u32) -> u32
 {
@@ -53,21 +59,47 @@ fn seconds_of(run: &PlayedRun) -> u32
     return run.lasted.map_or(0, |lasted| return u32::try_from(lasted).unwrap_or(u32::MAX));
 }
 
-/// `Played 5 h 12 min in all, 58 min at the longest`.
-fn in_all(runs: &[PlayedRun]) -> Option<String>
+/// The length at the top of the chart. One run that is far longer than every other, such
+/// as a game that was left running over night, is cut off there, or the others would be
+/// too low to be told apart.
+fn top_of(runs: &[PlayedRun]) -> u32
 {
-    let lengths = || return runs.iter().filter_map(|run| return run.lasted);
-    let longest = lengths().max()?;
-    let whole = lengths().fold(0_u64, u64::saturating_add);
-    return Some(format!("{} in all, {} at the longest", lasting(whole), lasting(longest)));
+    let mut lengths: Vec<u32> = runs.iter().map(seconds_of).collect();
+    lengths.sort_unstable_by_key(|length| return std::cmp::Reverse(*length));
+    let mut lengths = lengths.into_iter();
+    let longest = lengths.next().unwrap_or(0).max(1);
+    let next = lengths.next().unwrap_or(0);
+    let is_alone = next > 0 && longest > next.saturating_mul(FAR_LONGER);
+    // A quarter over the next one, so that the cut is not taken for its length.
+    return if is_alone { next.saturating_add(next / 4) } else { longest };
+}
+
+/// How long all of them were together, in seconds.
+pub(in crate::views) fn whole_time(runs: &[PlayedRun]) -> u64
+{
+    return runs.iter().filter_map(|run| return run.lasted).fold(0, u64::saturating_add);
+}
+
+/// `Usually 26 min, 2 h 10 min at the longest`: the run in the middle, which one night
+/// that the game was left running does not move. None where no length is known.
+fn how_long(runs: &[PlayedRun]) -> Option<String>
+{
+    let mut lengths: Vec<u64> = runs.iter().filter_map(|run| return run.lasted).collect();
+    lengths.sort_unstable();
+    let (longest, middle) = (lengths.last()?, lengths.get(lengths.len() / 2)?);
+    return Some(match lengths.len()
+    {
+        1 => lasting(*longest),
+        _ => format!("Usually {}, {} at the longest", lasting(*middle), lasting(*longest)),
+    });
 }
 
 /// The card with a bar for each run, the last at the right. It takes the height
-/// of `room` as far as that makes sense. `brought` is what each run brought on the
-/// checklist, by the time it began.
+/// of `room` as far as that makes sense. The profile of a run is told as it is given.
+/// `brought` is what each run brought on the checklist, by the time it began.
 pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, runs: &[PlayedRun], brought: &BTreeMap<u64, SessionProgress>)
 {
-    let Some(in_all) = in_all(runs) else
+    let Some(how_long) = how_long(runs) else
     {
         return;
     };
@@ -75,20 +107,21 @@ pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, run
     titled_card(ui, Icon::Telemetry, title, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
-            ui.label(theme::muted(ui, in_all));
-            let [played, ended_badly] = [colors(ui).accent, colors(ui).danger];
-            legend(ui, played, "ended well");
-            if runs.iter().any(|run| return run.has_failed)
+            ui.label(theme::muted(ui, how_long));
+            let others = [
+                (runs.iter().any(|run| return run.has_failed), colors(ui).danger, "ended badly"),
+                (runs.iter().any(|run| return run.lasted.is_none() && !run.has_failed), colors(ui).faint, "length not known"),
+                (runs.iter().any(|run| return run.is_now), colors(ui).done, "playing now"),
+            ];
+            // One colour alone needs no words. How a time ended that only Steam has is
+            // not known, so the usual colour does not say that it ended well.
+            if others.iter().any(|(is_there, ..)| return *is_there)
             {
-                legend(ui, ended_badly, "ended badly");
+                legend(ui, colors(ui).accent, "played");
             }
-            if runs.iter().any(|run| return run.lasted.is_none() && !run.has_failed)
+            for (_, color, words) in others.into_iter().filter(|(is_there, ..)| return *is_there)
             {
-                legend(ui, colors(ui).faint, "length not known");
-            }
-            if runs.iter().any(|run| return run.is_now)
-            {
-                legend(ui, colors(ui).done, "playing now");
+                legend(ui, color, words);
             }
         });
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
@@ -112,7 +145,7 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
     // cast: allow the number of runs is far below what an f32 counts
     let fitting = (ground.width() / LEAST_STEP).max(1.0) as usize;
     let shown = runs.get(runs.len().saturating_sub(fitting)..).unwrap_or(runs);
-    let longest = shown.iter().map(seconds_of).max().unwrap_or(0).max(1);
+    let longest = top_of(shown);
     let line_step = step_for(longest);
     // cast: allow a length in seconds needs no more precision than f32
     let height_of = |seconds: u32| return (ground.height() - HEADROOM) * (seconds as f32 / longest as f32);
@@ -154,16 +187,27 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
             (Some(_), false) => colors.accent,
             (None, false) => colors.faint,
         };
-        let height = height_of(seconds_of(run)).max(LEAST_BAR);
+        let is_cut = seconds_of(run) > longest;
+        let height = height_of(seconds_of(run).min(longest)).max(LEAST_BAR);
         let bar = Rect::from_min_max(pos2(middle - half, ground.bottom() - height), pos2(middle + half, ground.bottom()));
         // Rounded at the top only: a bar stands on the line.
         let corner = CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 };
         painter.rect_filled(bar, corner, theme::mixed(color, colors.text, 0.25 * near));
         let session = brought.get(&run.created_unix);
-        if let Some(gained) = session.and_then(gained_in_figures).filter(|_| return step >= LEAST_FOR_FIGURES)
+        let mut figure = session.and_then(gained_in_figures).map(|gained| return (gained, colors.done));
+        if is_cut
+        {
+            // A break across the bar, and its length over it, which the lines do not tell.
+            let (at, slant) = (bar.top() + BREAK_AT, half * 0.35);
+            let corners = [(-half, slant), (half, -slant), (half, BREAK_WIDTH - slant), (-half, BREAK_WIDTH + slant)];
+            let corners = corners.map(|(across, down)| return pos2(middle + across, at + down)).to_vec();
+            painter.add(egui::Shape::convex_polygon(corners, colors.surface, Stroke::NONE));
+            figure = Some((lasting(u64::from(seconds_of(run))), colors.text));
+        }
+        if let Some((words, ink)) = figure.filter(|_| return step >= LEAST_FOR_FIGURES)
         {
             let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
-            painter.text(pos2(middle, bar.top() - 3.0), egui::Align2::CENTER_BOTTOM, gained, font, colors.done);
+            painter.text(pos2(middle, bar.top() - 3.0), egui::Align2::CENTER_BOTTOM, words, font, ink);
         }
         response.on_hover_ui(|ui| {
             ui.strong(&run.told);
@@ -219,11 +263,23 @@ mod tests
     }
 
     #[test]
+    fn a_single_run_that_is_far_longer_does_not_flatten_the_others()
+    {
+        let runs = |lengths: &[u64]| return lengths.iter().map(|length| return run(Some(*length), false)).collect::<Vec<_>>();
+        assert_eq!(top_of(&runs(&[600, 32_880, 7680, 60])), 9600, "the night it was left running");
+        assert_eq!(top_of(&runs(&[600, 9000, 7680])), 9000);
+        assert_eq!(top_of(&runs(&[600])), 600, "it is the only one");
+        assert_eq!(top_of(&[]), 1);
+    }
+
+    #[test]
     fn runs_without_a_length_are_drawn_and_counted_out()
     {
-        assert_eq!(in_all(&[run(None, false)]), None, "nothing is known of how long");
-        let runs = [run(Some(7), true), run(None, false), run(Some(3480), false)];
-        assert_eq!(in_all(&runs).as_deref(), Some("58 min in all, 58 min at the longest"));
+        assert_eq!(how_long(&[run(None, false)]), None, "nothing is known of how long");
+        assert_eq!(how_long(&[run(Some(3480), false)]).as_deref(), Some("58 min"));
+        let runs = [run(Some(7), true), run(None, false), run(Some(32_880), false), run(Some(3480), false)];
+        assert_eq!(how_long(&runs).as_deref(), Some("Usually 58 min, 9 h 8 min at the longest"));
+        assert_eq!(whole_time(&runs), 36_367);
         let context = egui::Context::default();
         let drawn = context.run(egui::RawInput::default(), |context| {
             egui::CentralPanel::default().show(context, |ui| run_chart(ui, "Runs", 0.0, &runs, &BTreeMap::new()));

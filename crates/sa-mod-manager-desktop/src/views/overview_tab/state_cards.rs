@@ -109,7 +109,7 @@ impl ManagerWindow
     fn notices(&self) -> Vec<Notice>
     {
         let newer = self.content.updates.as_ref().map_or(0, |badges| return badges.values().filter(|badge| return badge.own).count());
-        let last_run = self.telemetry.recent_events.iter().find(|event| return event.kind == "run");
+        let last_run = self.every_run().pop();
         let told = [
             (last_run.is_some_and(|run| return run.has_failed), "The last run ended badly".to_string(), UiTab::Telemetry),
             (!self.pending_runs.is_empty(), counted(self.pending_runs.len(), "run to clean up", "runs to clean up"), UiTab::Run),

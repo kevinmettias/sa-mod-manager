@@ -5,10 +5,11 @@
 use sa_mod_manager_foundation::datetime::unix_of_local_stamp;
 use sa_mod_manager_steam::process_log::sessions_in_client_logs;
 use sa_mod_manager_steam::sessions::sessions_in_prompt_log;
+use crate::game_launch::crash_in_words;
 use crate::logging::shared_log_directory;
 use crate::planning::{RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RunOutcome};
 use crate::prelude::{MAX_CONTROL_FILE_BYTES, Path, fs, read_capped, state_directory};
-use crate::workspace::list_sessions;
+use crate::workspace::{SaveSession, list_sessions};
 use crate::workspace::steam::comparable_path;
 use super::{PlaySession, SteamFiles, SteamHistory};
 
@@ -77,22 +78,28 @@ fn in_runs(game_root: &Path) -> Vec<PlaySession>
         .collect();
 }
 
-/// Say with which profile a play was, where that is not known yet: that of the
-/// last save session that began before it. Those are no times of their own: one
-/// that was only recovered later ends at the recovery.
-pub(super) fn name_profiles(history: &mut SteamHistory, game_root: &Path)
+/// Say with which profile a play was, where that is not known yet, and whether the
+/// game crashed: the last save session that began before it knows. Those are no times
+/// of their own: one that was only recovered later ends at the recovery.
+pub(super) fn add_save_sessions(history: &mut SteamHistory, game_root: &Path)
 {
     let sessions = list_sessions(game_root);
-    for play in history.sessions.iter_mut().filter(|play| return play.is_play() && play.profile.is_none() && !play.without_mods)
+    for play in history.sessions.iter_mut().filter(|play| return play.is_play() && !play.without_mods)
     {
         // Steam's log and this one can be a moment apart.
         let latest = play.started_unix.saturating_add(60);
         let earliest = play.started_unix.saturating_sub(LONGEST_PREPARATION_SECONDS);
-        let before = sessions.iter().filter(|session| return (earliest..=latest).contains(&session.started_unix));
+        // A game that ended before this play began was another one.
+        let is_over = |session: &SaveSession| return session.game.exit_code.is_some() && session.updated_unix < play.started_unix;
+        let before = sessions.iter().filter(|session| return (earliest..=latest).contains(&session.started_unix) && !is_over(session));
         if let Some(session) = before.max_by_key(|session| return session.started_unix)
         {
-            play.profile = Some(session.profile.clone());
+            play.profile.get_or_insert_with(|| return session.profile.clone());
             play.through_manager = Some(true);
+            let exit_code = session.game.exit_code.and_then(|code| return i32::try_from(code).ok());
+            let has_crashed = exit_code.map(|code| return crash_in_words(code).is_some());
+            // The launch can end well although its game did not: this is the code of the game.
+            play.failed = has_crashed.filter(|crashed| return *crashed).or(play.failed).or(has_crashed);
         }
     }
 }

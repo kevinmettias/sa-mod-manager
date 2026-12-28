@@ -3,7 +3,8 @@
 
 use super::{BTreeMap, ManagerWindow};
 use super::telemetry::PlayedRun;
-use crate::workspace::steam_play::SteamGame;
+use crate::views::moments::lasting;
+use crate::workspace::steam_play::{PlaySession, SteamGame};
 use crate::workspace::{HistoryProgress, PlayTime, SessionProgress, progress_by_session};
 use std::sync::Arc;
 
@@ -12,6 +13,27 @@ use std::sync::Arc;
 const PREPARED_WITHIN: u64 = 15 * 60;
 /// How long a run is taken to have lasted at the most when nothing says how it ended.
 const LONGEST_UNKNOWN: u64 = 6 * 60 * 60;
+
+/// Whether the run is the time that Steam's record has as `play`.
+fn is_same_time(run: &PlayedRun, play: &PlaySession) -> bool
+{
+    return (play.started_unix.saturating_sub(PREPARED_WITHIN)..=play.ended_unix).contains(&run.created_unix);
+}
+
+/// A time that only Steam's record has, as a run.
+fn run_of(play: &PlaySession) -> PlayedRun
+{
+    let has_failed = play.failed == Some(true);
+    let length = lasting(play.seconds());
+    return PlayedRun {
+        created_unix: play.started_unix,
+        profile: play.profile.clone().unwrap_or_default(),
+        lasted: Some(play.seconds()),
+        has_failed,
+        told: if has_failed { format!("Ended with an error after {length}") } else { format!("Played {length}") },
+        is_now: false,
+    };
+}
 
 /// What the sessions were worked out from.
 struct Known
@@ -74,6 +96,19 @@ fn by_run(progress: &HistoryProgress, runs: &[PlayedRun]) -> BTreeMap<u64, Sessi
 
 impl ManagerWindow
 {
+    /// Every time the game was played, the oldest first: the runs of the manager, and
+    /// what only Steam's record has. A game whose files stay in place has no runs, and
+    /// one that was started by hand has none either. Its profile is empty then.
+    pub(crate) fn every_run(&self) -> Vec<PlayedRun>
+    {
+        let mut runs = self.runs_until_now();
+        let plays = self.steam.shown.iter().flat_map(|game| return game.history.plays());
+        let only_there: Vec<PlayedRun> = plays.filter(|play| return !runs.iter().any(|run| return is_same_time(run, play))).map(run_of).collect();
+        runs.extend(only_there);
+        runs.sort_by_key(|run| return run.created_unix);
+        return runs;
+    }
+
     /// The times with a save of the shown playthrough, the oldest first. The saves are
     /// read for it from the first time somebody asks.
     pub(crate) fn play_sessions(&mut self) -> Arc<Vec<SessionProgress>>
@@ -103,7 +138,7 @@ impl ManagerWindow
         {
             return;
         }
-        let runs = self.runs_until_now();
+        let runs = self.every_run();
         let mut times: Vec<PlayTime> = match &known.steam
         {
             // Steam's record has the runs of the manager in it.
@@ -131,6 +166,18 @@ mod tests
     fn run(created_unix: u64, lasted: Option<u64>, is_now: bool) -> PlayedRun
     {
         return PlayedRun { created_unix, profile: "Main".to_string(), lasted, has_failed: false, told: String::new(), is_now };
+    }
+
+    #[test]
+    fn a_time_that_only_steam_has_is_a_run_as_well()
+    {
+        let play = |started_unix: u64, failed: Option<bool>| return PlaySession { started_unix, ended_unix: started_unix.saturating_add(3600), failed, ..PlaySession::default() };
+        let own = run(9_000, Some(3500), false);
+        assert!(is_same_time(&own, &play(9_060, None)), "the files were copied first");
+        assert!(!is_same_time(&own, &play(90_000, None)) && !is_same_time(&own, &play(1_000, None)));
+        let crashed = run_of(&play(1_000, Some(true)));
+        assert_eq!((crashed.told.as_str(), crashed.has_failed), ("Ended with an error after 1 h", true));
+        assert_eq!(run_of(&play(1_000, None)).told, "Played 1 h");
     }
 
     #[test]
