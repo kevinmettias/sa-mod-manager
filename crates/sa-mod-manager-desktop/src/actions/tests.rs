@@ -13,6 +13,7 @@ mod doctor_fixes;
 mod profile_lifecycle;
 mod mod_versions;
 mod content_index;
+mod typed_folder;
 
 /// A finished (stale) UI run: its journal records one materialized file.
 struct StaleUiRun

@@ -20,7 +20,11 @@ pub(super) fn load_ui_state(
 ) -> Result<UiState, AppError>
 {
     crate::game::ensure_unambiguous_root(game_root)?;
-    ensure_state(game_root)?;
+    // A folder without a game that was only looked at stays as it is.
+    if state_directory(game_root).is_dir() || crate::game_launch::ensure_supported_install(game_root).is_ok()
+    {
+        ensure_state(game_root)?;
+    }
     let profiles = list_profile_names(game_root)?;
     let active_profile = read_active_profile(game_root);
     let profile_name = if profiles.iter().any(|name| name == selected_profile_name) {

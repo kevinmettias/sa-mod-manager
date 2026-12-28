@@ -4,7 +4,7 @@ use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_g
 use crate::workspace::{cut_off_session, recover_abandoned_sessions};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
-use super::{CompletionPanelState, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, LaunchSaveSet, ProfilePanelState, UiContentView};
+use super::{CompletionPanelState, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, TypedFolder, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, LaunchSaveSet, ProfilePanelState, UiContentView};
 
 /// UI defaults and panel dimensions for the main window.
 pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
@@ -36,6 +36,7 @@ impl ManagerWindow
         let mut ui = Self {
             inputs: UiInputs {
                 game_root: game_root.display().to_string(),
+                typed_folder: TypedFolder::default(),
                 variant: String::new(),
                 import_path: String::new(),
                 deep_inspect: false,

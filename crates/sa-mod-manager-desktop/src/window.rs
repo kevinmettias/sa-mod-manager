@@ -63,7 +63,7 @@ mod game_watch;
 mod play_sessions;
 mod display_labels;
 
-pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};
+pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, TypedFolder, UiInputs};
 pub(super) use self::mod_details::{FileChoice, ModDetailsTab, ModDetailsEdits, ModDetailsView};
 pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::library_panel::{LibraryEntry, LibraryPanelState, LibrarySide};

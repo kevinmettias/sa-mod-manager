@@ -6,7 +6,7 @@ use crate::views::page_parts::picker;
 use super::game_facts::GameFacts;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::theme::{self, colors};
-use super::super::window::{ManagerWindow, ROW_HEIGHT};
+use super::super::window::{ManagerWindow, ROW_HEIGHT, TypedFolder};
 
 const BAR_HEIGHT: f32 = 52.0;
 const NEW_PROFILE_FIELD_WIDTH: f32 = 170.0;
@@ -71,8 +71,7 @@ impl ManagerWindow
                 ui.label(theme::muted(ui, "No installs are registered yet. Choose the game's folder below."));
             }
             ui.separator();
-            ui.label(theme::muted(ui, "Game folder"));
-            ui.add(egui::TextEdit::singleline(&mut self.inputs.game_root).desired_width(GAME_ROOT_FIELD_WIDTH));
+            self.folder_field(ui);
             ui.horizontal(|ui| {
                 if labeled_button(ui, Icon::Folder, "Browse\u{2026}", Weight::Plain).on_hover_text("Pick the game folder").clicked()
                 {
@@ -106,7 +105,38 @@ impl ManagerWindow
                 });
             }
         });
+        if menu.inner.is_none()
+        {
+            self.inputs.typed_folder = TypedFolder::default();
+        }
         menu.response.on_hover_text(self.inputs.game_root.trim());
+    }
+
+    /// The open game's folder, and another one when it is typed or pasted here.
+    fn folder_field(&mut self, ui: &mut egui::Ui)
+    {
+        ui.label(theme::muted(ui, "Game folder"));
+        let mut text = self.inputs.typed_folder.text.clone().unwrap_or_else(|| return self.inputs.game_root.clone());
+        let field = ui.add(egui::TextEdit::singleline(&mut text).desired_width(GAME_ROOT_FIELD_WIDTH));
+        if field.changed()
+        {
+            let is_another = text.trim() != self.inputs.game_root.trim();
+            self.inputs.typed_folder = TypedFolder { text: is_another.then_some(text), refused: None };
+        }
+        if self.inputs.typed_folder.text.is_none()
+        {
+            return;
+        }
+        let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+        let button = labeled_button(ui, Icon::ChevronRight, "Open this folder", Weight::Main);
+        if (button.clicked() || is_entered) && self.open_typed_folder()
+        {
+            ui.close_menu();
+        }
+        if let Some(refused) = &self.inputs.typed_folder.refused
+        {
+            ui.add(egui::Label::new(RichText::new(refused).color(colors(ui).warning)).wrap());
+        }
     }
 
     fn profile_menu(&mut self, ui: &mut egui::Ui)

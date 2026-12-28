@@ -57,9 +57,22 @@ pub(crate) struct ToolPackageInputs
     pub(crate) all_files: bool,
 }
 
+/// What is typed as the folder of another game. It is opened when the user says so:
+/// half a path is no game's folder.
+#[derive(Default)]
+pub(crate) struct TypedFolder
+{
+    /// Nothing as long as the field shows the open game's folder.
+    pub(crate) text: Option<String>,
+    /// Why it could not be opened, until the text changes.
+    pub(crate) refused: Option<String>,
+}
+
 pub(crate) struct UiInputs
 {
+    /// The folder of the open game.
     pub(crate) game_root: String,
+    pub(crate) typed_folder: TypedFolder,
     /// Selected launch variant (`iv-ce`, `eflc`, ...); empty means the install default.
     pub(crate) variant: String,
     pub(crate) import_path: String,

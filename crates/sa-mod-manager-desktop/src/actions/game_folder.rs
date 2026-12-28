@@ -15,20 +15,46 @@ impl ManagerWindow
         }
         if let Some(path) = dialog.pick_folder()
         {
-            self.inputs.game_root = path.display().to_string();
-            // A folder that is already registered becomes the registry's
-            // last-used install, so CLI runs resolve the same root.
-            let selected = self.inputs.game_root.clone();
-            if let Some(instance) = load_instances()
-                .into_iter()
-                .find(|instance| instance.root.eq_ignore_ascii_case(&selected))
-            {
-                mark_instance_used(&instance.id);
-            }
-            self.refresh();
+            self.open_folder(path.display().to_string());
         }
     }
 
+}
+
+impl ManagerWindow
+{
+    /// Open the folder that was typed as another game's. Returns whether it is open;
+    /// the reason why it is not stays beside the field.
+    pub(crate) fn open_typed_folder(&mut self) -> bool
+    {
+        let typed = self.inputs.typed_folder.text.clone().unwrap_or_default();
+        // The Explorer copies a path in quotes.
+        let folder = typed.trim().trim_matches('"').trim().to_string();
+        let path = std::path::Path::new(&folder);
+        if !path.is_absolute() || !path.is_dir()
+        {
+            let refused = if folder.is_empty() { "Type the whole path of a game's folder.".to_string() } else { format!("There is no folder {folder}.") };
+            self.inputs.typed_folder.refused = Some(refused);
+            return false;
+        }
+        self.inputs.typed_folder = Default::default();
+        self.open_folder(folder);
+        return true;
+    }
+
+    /// Open a folder. One that is already registered becomes the registry's last-used
+    /// install, so CLI runs resolve the same root.
+    fn open_folder(&mut self, folder: String)
+    {
+        if let Some(instance) = load_instances().into_iter().find(|instance| return instance.root.eq_ignore_ascii_case(&folder))
+        {
+            mark_instance_used(&instance.id);
+        }
+        // A variant belongs to the game it was chosen for.
+        self.inputs.variant.clear();
+        self.inputs.game_root = folder;
+        self.refresh();
+    }
 }
 
 impl ManagerWindow
