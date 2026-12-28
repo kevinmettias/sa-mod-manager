@@ -209,7 +209,7 @@ fn told_in_line(ui: &mut egui::Ui, region: &Region<'_>, is_open: bool) -> bool
     if let Some(worth) = worth_in_figures(region.worth).filter(|_| return has_bar)
     {
         begin_at(ui, WORTH_AT);
-        ui.add(words(egui::RichText::new(worth).size(theme::SMALL_SIZE).color(colors.done)));
+        ui.add(words(egui::RichText::new(worth).size(theme::SMALL_SIZE).color(colors.muted)));
     }
     if !region.has_map
     {

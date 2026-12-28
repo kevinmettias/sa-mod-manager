@@ -177,7 +177,9 @@ impl ManagerWindow
             UiTab::Completion =>
             {
                 let checklist = self.completion.checklist.as_ref()?;
-                Some(Badge { text: whole_percent(checklist.report.true_percent_by_item), color: colors.done })
+                // The figure that the page itself begins with.
+                let of_game = checklist.report.game_percent.as_ref().and_then(|percent| return percent.as_f64());
+                Some(Badge { text: whole_percent(of_game.unwrap_or(checklist.report.true_percent_by_item)), color: colors.done })
             }
             UiTab::Run if self.is_game_running() => Some(Badge { text: "running".to_string(), color: colors.done }),
             UiTab::Run if !self.pending_runs.is_empty() =>

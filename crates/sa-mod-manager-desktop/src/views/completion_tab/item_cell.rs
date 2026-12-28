@@ -344,7 +344,7 @@ impl ItemCell<'_>
         let so_far = standing.and_then(ItemStanding::so_far_in_brief).map(|so_far| return Piece::new(so_far, &quiet, colors.accent));
         // In a list of one category the head says what each of them adds.
         let worth = self.item.worth.filter(|_| return self.is_mixed).and_then(|worth| return worth.of_one_in_brief());
-        let worth = worth.map(|worth| return Piece::new(worth, &quiet, colors.done));
+        let worth = worth.map(|worth| return Piece::new(worth, &quiet, colors.muted));
         let cost = standing.and_then(|standing| {
             let ink = if standing.is_affordable() { colors.text } else { colors.muted };
             return standing.cost().map(|cost| return Piece::new(cost, &quiet, ink));

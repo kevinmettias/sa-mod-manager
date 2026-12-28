@@ -344,7 +344,8 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         let (words, ink) = match &figure
         {
             CardFigure::Distance(words) => (words, colors.muted),
-            CardFigure::Worth(words) => (words, colors.done),
+            // Green is what is done, and this is still to be won.
+            CardFigure::Worth(words) => (words, colors.muted),
         };
         let figure = line(words, small.clone(), ink, 70.0);
         name_right -= figure.size().x;
@@ -358,8 +359,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let name = whole.unwrap_or_else(|| return written(theme::BODY_SIZE));
     let mut words_right = right - count.size().x;
     painter.galley(pos2(words_right, second_line - count.size().y / 2.0), count, ink);
-    // Of a group that is not begun, the count has said it.
-    if width >= WITH_PERCENT && group.done > 0
+    let opening = Opening::of(group);
+    // Of a group that is not begun, the count has said it. Of one that waits, how far off
+    // it is matters more, and takes this room.
+    if width >= WITH_PERCENT && group.done > 0 && opening.is_none()
     {
         let percent = line(&whole_percent(group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
         words_right -= percent.size().x + 10.0;
@@ -372,7 +375,6 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         Some((left_over, asked_for)) => (left_over, Some(asked_for)),
         None => (group.left.as_str(), None),
     };
-    let opening = Opening::of(group);
     let mut pieces = match &opening
     {
         // What waits there is all that the heading does not say.

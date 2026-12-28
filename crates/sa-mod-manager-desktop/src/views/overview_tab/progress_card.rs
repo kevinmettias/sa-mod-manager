@@ -9,10 +9,10 @@ use super::progress_outline::{self, progress_outline};
 use super::state_cards::CARD_EDGE;
 use super::super::cards::{card, heading, overline};
 use super::super::chips::Chip;
-use super::super::completion_tab::{gained_line, game_percentage, last_sessions, look_of, map_link};
+use super::super::completion_tab::{Headline, gained_line, game_percentage, last_sessions, look_of, map_link};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_outline::come_out_of_outline;
-use super::super::progress_marks::{figure_ring, paint_bar, share_of};
+use super::super::progress_marks::{paint_bar, share_of};
 use super::super::state_marks::CategoryLook;
 use crate::capabilities::progress::{CategoryProgress, PartState, StoryItem};
 use crate::theme::{self, colors};
@@ -181,19 +181,17 @@ impl ManagerWindow
 fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str, since: &SincePanelState) -> Option<Asked>
 {
     let mut asked = None;
-    let report = &checklist.report;
-    let done: usize = report.categories.iter().map(|category| return category.done).sum();
-    let total: usize = report.categories.iter().map(|category| return category.total).sum();
+    let headline = Headline::of(checklist);
     ui.horizontal(|ui| {
-        figure_ring(ui, RING_SIDE, share_of(done, total), &format!("{:.1}%", report.true_percent_by_item), "complete");
+        headline.ring(ui, RING_SIDE);
         ui.add_space(6.0);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
-                ui.label(theme::strong(ui, done.to_string(), theme::DISPLAY_SIZE));
-                ui.label(egui::RichText::new(format!("of {total}")).color(colors(ui).muted));
+                ui.label(theme::strong(ui, headline.done.to_string(), theme::DISPLAY_SIZE)).on_hover_text(headline.title);
+                ui.label(egui::RichText::new(format!("of {}", headline.total)).color(colors(ui).muted)).on_hover_text(headline.title);
                 ui.add_space(6.0);
                 if gained_line(ui, since)
                 {

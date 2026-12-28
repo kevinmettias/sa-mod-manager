@@ -332,8 +332,8 @@ struct Stop
 #[derive(Clone, Copy, PartialEq)]
 enum StopKind
 {
-    /// A part with its number.
-    Part(PartState, usize),
+    /// A part with its number, and whether nothing is left of it at all.
+    Part { state: PartState, number: usize, is_complete: bool },
     Mission
     {
         when: When,
@@ -349,7 +349,7 @@ impl StopKind
         return match self
         {
             // The road leads through a part that is being played.
-            Self::Part(state, _) => state != PartState::Later,
+            Self::Part { state, .. } => state != PartState::Later,
             Self::Mission { when, .. } | Self::Run(when) => when == When::Done,
         };
     }
@@ -359,16 +359,18 @@ impl StopKind
         let (painter, colors) = (ui.painter(), colors(ui));
         match self
         {
-            Self::Part(state, number) =>
+            Self::Part { state, number, is_complete } =>
             {
                 let (fill, edge, ink) = match state
                 {
-                    PartState::Done => (colors.done, colors.done, colors.window),
+                    PartState::Done if is_complete => (colors.done, colors.done, colors.window),
+                    // The missions are played, and other things are left there: no tick yet.
+                    PartState::Done => (colors.window, colors.done, theme::ink(ui, colors.done)),
                     PartState::Current => (colors.accent, colors.accent, colors.on_accent),
                     PartState::Later => (colors.surface, colors.faint, colors.muted),
                 };
-                painter.circle(at, PART_NODE, fill, Stroke::new(1.5_f32, edge));
-                if state == PartState::Done
+                painter.circle(at, PART_NODE, fill, Stroke::new(if fill == edge { 1.5_f32 } else { 2.0 }, edge));
+                if is_complete
                 {
                     Icon::Check.paint(painter, at, PART_NODE * 1.2, ink);
                 }
@@ -529,7 +531,7 @@ fn write_name(ui: &egui::Ui, checklist: &Checklist, story: &StoryStanding, (miss
     // Some games put the giver before the name of the mission.
     let giver = story.giver_of(&mission.category_id, &mission.id).filter(|giver| return !mission.name.starts_with(*giver));
     let giver = giver.map(str::to_string);
-    for (text, color) in [(giver, ink.muted), (worth, ink.done)].into_iter().filter_map(|(text, color)| return Some((text?, color)))
+    for (text, color) in [(giver, ink.muted), (worth, ink.muted)].into_iter().filter_map(|(text, color)| return Some((text?, color)))
     {
         let text = ui.painter().layout_no_wrap(text, small.clone(), color);
         if end + 10.0 + text.size().x > line.right()
@@ -600,8 +602,11 @@ impl ManagerWindow
                 {
                     ui.add_space(PART_GAP);
                 }
-                stops.push(Stop { y: ui.cursor().top() + CARD_HEIGHT / 2.0, kind: StopKind::Part(part.state, index.saturating_add(1)) });
-                if let Some(group) = groups.iter().find(|group| return group.key == story_key(&part.id))
+                let group = groups.iter().find(|group| return group.key == story_key(&part.id));
+                // A part without a card has nothing in the list that is left.
+                let is_complete = part.state == PartState::Done && group.is_none_or(|group| return group.done >= group.total);
+                stops.push(Stop { y: ui.cursor().top() + CARD_HEIGHT / 2.0, kind: StopKind::Part { state: part.state, number: index.saturating_add(1), is_complete } });
+                if let Some(group) = group
                 {
                     card(ui, group);
                 }

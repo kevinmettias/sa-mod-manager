@@ -76,7 +76,7 @@ pub(super) mod session_list;
 mod story_card;
 mod story_road;
 mod summary;
-pub(super) use self::summary::item_totals;
+pub(super) use self::summary::{Headline, item_totals};
 mod time_left;
 
 use self::list_outline::{checklist_outline, next_outline};

@@ -4,6 +4,7 @@
 
 use eframe::egui;
 use super::ChecklistAction;
+use super::group_cards::GroupSign;
 use super::item_row::{ItemRow, about_item, sign_of_item, small_font};
 use super::route_card::{PlannedWay, route_card};
 use super::route_wish::route_menu;
@@ -16,7 +17,7 @@ use super::super::state_marks::availability_color;
 use super::sections::When;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
-use crate::capabilities::progress::{Availability, ItemStanding};
+use crate::capabilities::progress::{Availability, Ending, ItemStanding, Urgency};
 use std::collections::BTreeSet;
 
 /// What the checklist is narrowed to, which holds here too, and what the player
@@ -72,9 +73,51 @@ fn shortage_beside_an_ending(standing: &ItemStanding) -> Option<String>
     return ItemStanding { availability: Availability::Now { ends: None }, ..standing.clone() }.hint();
 }
 
-/// Everything with a place that can be done now, the nearest first, and how much can be done now
-/// with what has none: so much the whole list then shows.
-fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<(Vec<ListedItem>, usize)>
+/// What can be done now and never again once the story has gone on.
+struct AtRisk
+{
+    count: usize,
+    /// What the first of it ends with.
+    first: Ending,
+}
+
+impl AtRisk
+{
+    /// Nothing where all of that is far off or may never happen.
+    fn among<'i>(items: impl Iterator<Item = &'i ListedItem>) -> Option<Self>
+    {
+        let last = |item: &'i ListedItem| return item.standing.as_ref()?.availability.ending()?.for_good();
+        let endings: Vec<&Ending> = items.filter_map(last).filter(|ending| return ending.urgency() < Urgency::Far).collect();
+        let first = endings.iter().min_by_key(|ending| return ending.away)?;
+        return Some(Self { count: endings.len(), first: (*first).clone() });
+    }
+
+    fn show(&self, ui: &mut egui::Ui) -> egui::Response
+    {
+        let ink = theme::ink(ui, colors(ui).warning);
+        let row = ItemRow {
+            sign: Some(GroupSign::Icon(Icon::Clock)),
+            name: &if self.count == 1 { "1 can soon be lost for good".to_string() } else { format!("{} can soon be lost for good", self.count) },
+            person: None,
+            below: vec![Piece::new(format!("first with {}", self.first.in_words()), &small_font(), ink)],
+            end: String::new(),
+            end_color: ink,
+            is_open: None,
+        };
+        return row.show(ui).on_hover_text("List what can be done now and no longer later in the story");
+    }
+}
+
+/// What the card is made of: everything with a place that can be done now, the nearest first.
+struct Nearest
+{
+    items: Vec<ListedItem>,
+    /// How much can be done now with what has no place: so much the whole list then shows.
+    all: usize,
+    at_risk: Option<AtRisk>,
+}
+
+fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Nearest>
 {
     let request = ListingRequest {
         grouping: ChecklistGrouping::Nearest,
@@ -86,13 +129,14 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<(Vec<L
     };
     let groups = listed_groups(checklist, &request);
     let all = groups.iter().map(|group| return group.items.len()).sum();
-    return groups.into_iter().next().map(|group| return (group.items, all));
+    let at_risk = AtRisk::among(groups.iter().flat_map(|group| return &group.items));
+    return groups.into_iter().next().map(|group| return Nearest { items: group.items, all, at_risk });
 }
 
 /// What the card lists with so many kinds at most, for a map to mark.
 pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Vec<MarkerKey>
 {
-    let (items, _) = nearest_first(checklist, narrowed).unwrap_or_default();
+    let items = nearest_first(checklist, narrowed).map(|nearest| return nearest.items).unwrap_or_default();
     return next_items(&items, narrowed.goals).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
@@ -114,7 +158,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
 /// The card with so many kinds at most; nothing while no place of an item is known.
 fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
-    let (nearest, all) = nearest_first(checklist, narrowed)?;
+    let Nearest { items: nearest, all, at_risk } = nearest_first(checklist, narrowed)?;
     let kinds = next_items(&nearest, narrowed.goals);
     if kinds.is_empty()
     {
@@ -138,6 +182,10 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 }
             });
         });
+        if at_risk.is_some_and(|at_risk| return at_risk.show(ui).clicked())
+        {
+            action = Some(ChecklistAction::List(ChecklistFilter::Ending));
+        }
         ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where())));
         let goals = kinds.iter().take(most).filter(|next| return next.is_goal).count();
         let others = kinds.iter().take(most).skip(goals);
@@ -190,7 +238,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     below.extend(near.map(|name| return Piece::new(format!("Near {name}"), &small, colors.muted)));
     below.push(Piece::new(&item.category, &small, colors.muted));
     let worth = item.worth.and_then(|worth| return worth.of_one_in_brief());
-    below.extend(worth.map(|worth| return Piece::new(worth, &small, colors.done)));
+    below.extend(worth.map(|worth| return Piece::new(worth, &small, colors.muted)));
     if next.others > 0
     {
         below.push(Piece::new(format!("{} more", next.others), &small, colors.faint));
@@ -212,7 +260,6 @@ mod tests
 {
     use super::*;
     use super::super::super::first_of_kind::tests::too_hard;
-    use crate::capabilities::progress::Ending;
     use crate::capabilities::world_map::MarkerState;
 
     fn ending() -> Ending
@@ -229,25 +276,28 @@ mod tests
         };
     }
 
+    fn listed(kind: &str, is_needed: bool) -> ListedItem
+    {
+        return ListedItem {
+            category_id: kind.to_string(),
+            category: kind.to_string(),
+            id: kind.to_string(),
+            name: kind.to_string(),
+            state: MarkerState::Missing,
+            place: None,
+            is_needed: Some(is_needed),
+            worth: None,
+            hint: String::new(),
+            standing: None,
+            person: None,
+            characters: Vec::new(),
+        };
+    }
+
     #[test]
     fn what_the_player_goes_for_comes_first()
     {
-        let item = |kind: &str, is_needed: bool| {
-            return ListedItem {
-                category_id: kind.to_string(),
-                category: kind.to_string(),
-                id: kind.to_string(),
-                name: kind.to_string(),
-                state: MarkerState::Missing,
-                place: None,
-                is_needed: Some(is_needed),
-                worth: None,
-                hint: String::new(),
-                standing: None,
-                person: None,
-                characters: Vec::new(),
-            };
-        };
+        let item = listed;
         let nearest = [item("races", true), item("jumps", false), item("tags", true), item("jumps", false), item("gyms", true)];
         let kinds = |goals: &[&str]| {
             let goals = goals.iter().map(|goal| return (*goal).to_string()).collect();
@@ -256,6 +306,21 @@ mod tests
         let named = |kinds: [(&str, usize); 4]| return kinds.map(|(name, others)| return (name.to_string(), others)).to_vec();
         assert_eq!(kinds(&[]), named([("races", 0), ("tags", 0), ("gyms", 0), ("jumps", 1)]));
         assert_eq!(kinds(&["jumps", "gyms", "of another game"]), named([("gyms", 0), ("jumps", 1), ("races", 0), ("tags", 0)]));
+    }
+
+    #[test]
+    fn what_is_soon_lost_is_counted_and_a_pause_or_a_far_end_is_not()
+    {
+        let ends = |away: usize, is_pause: bool| {
+            let again_after = if is_pause { vec!["Later on".to_string()] } else { Vec::new() };
+            let ending = Ending { away, missions: away, again_after, ..ending() };
+            let standing = ItemStanding { availability: Availability::Now { ends: Some(ending) }, ..too_hard() };
+            return ListedItem { standing: Some(standing), ..listed("jumps", true) };
+        };
+        let items = [ends(3, false), ends(1, false), ends(0, true), ends(90, false), listed("tags", true)];
+        let at_risk = AtRisk::among(items.iter()).expect("two are");
+        assert_eq!((at_risk.count, at_risk.first.away), (2, 1));
+        assert!(AtRisk::among([ends(90, false), listed("tags", true)].iter()).is_none());
     }
 
     #[test]
