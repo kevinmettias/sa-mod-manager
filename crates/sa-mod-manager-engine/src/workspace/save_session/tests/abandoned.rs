@@ -99,6 +99,13 @@ fn a_journal_from_before_owners_were_recorded_is_judged_by_its_id()
     assert!(is_session_abandoned(&gone));
     assert!(!is_session_abandoned(&running));
     assert!(!is_session_abandoned(&finished));
+    for session in [&gone, &running, &finished]
+    {
+        write_session(&root, session).fixture("write session");
+    }
+    let id_of = |session: Option<SaveSession>| return session.map(|session| return session.session_id);
+    assert_eq!(id_of(session_in_play(&root)), Some(running.session_id));
+    assert_eq!(id_of(cut_off_session(&root)), Some(gone.session_id));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

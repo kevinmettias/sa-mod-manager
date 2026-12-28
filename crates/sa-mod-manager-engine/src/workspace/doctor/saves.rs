@@ -255,10 +255,11 @@ pub(super) fn scan_save_revision(
 }
 
 /// An interrupted managed save session is never left silent: recovery captures
-/// the progress made in the game before restoring the pre-session live set.
+/// the progress made in the game before restoring the pre-session live set. One
+/// that is played at this moment is not interrupted.
 pub(super) fn collect_save_session_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
-    let Some(session) = super::super::save_session::active_session(game_root) else {
+    let Some(session) = super::super::save_session::cut_off_session(game_root) else {
         return;
     };
     findings.push(Finding {

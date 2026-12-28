@@ -39,7 +39,7 @@ impl ManagerWindow
     pub(super) fn watch_steam(&mut self, context: &egui::Context)
     {
         let root = self.game_root();
-        let is_watching = self.tab == UiTab::Steam || self.game_child.is_some();
+        let is_watching = self.tab == UiTab::Steam || self.is_game_running();
         self.steam.follow(context, &root, is_watching);
         if !self.steam.just_unlocked.is_empty()
         {

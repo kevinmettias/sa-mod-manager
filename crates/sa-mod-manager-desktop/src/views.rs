@@ -89,6 +89,7 @@ impl ManagerWindow
         {
             self.know_health(ui.ctx());
         }
+        self.watch_game(ui.ctx());
         self.watch_steam(ui.ctx());
         if self.tab == UiTab::Health && self.update.status.is_none()
         {

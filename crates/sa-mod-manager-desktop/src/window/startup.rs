@@ -1,6 +1,7 @@
 //! Building the window's initial state: form defaults, game-version re-evaluation and save-session recovery.
 
-use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat, recover_save_sessions, active_session};
+use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat};
+use crate::workspace::{cut_off_session, recover_abandoned_sessions};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
 use super::{CompletionPanelState, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, LaunchSaveSet, ProfilePanelState, UiContentView};
@@ -96,6 +97,7 @@ impl ManagerWindow
             pending_journal: None,
             pending_runs: Vec::new(),
             game_child: None,
+            game_watch: super::GameWatch::default(),
             active_run: None,
             recovery_focus_applied: false,
             last_pending_watch: Instant::now(),
@@ -272,16 +274,17 @@ impl ManagerWindow
         }
         if crate::settings::is_save_auto_recover()
         {
-            match recover_save_sessions(&ui.game_root())
+            // One whose game still runs is not cut off, and is left to its launch.
+            match recover_abandoned_sessions(&ui.game_root())
             {
-                Ok(reports) if !reports.is_empty() =>
+                Ok(reports) =>
                 {
-                    ui.status = format!(
-                        "recovered {} interrupted save session(s)",
-                        reports.len()
-                    );
+                    let ended = reports.iter().filter(|report| return report.finished).count();
+                    if ended > 0
+                    {
+                        ui.status = format!("recovered {ended} interrupted save session(s)");
+                    }
                 }
-                Ok(_) => {}
                 Err(err) =>
                 {
                     ui.last_error = Some(format!(
@@ -290,11 +293,11 @@ impl ManagerWindow
                 }
             }
         }
-        if let Some(session) = active_session(&ui.game_root())
+        if let Some(session) = cut_off_session(&ui.game_root())
         {
             ui.status = format!(
-                "interrupted save session {} is pending; run `saves session recover`",
-                session.session_id
+                "The last play of {} was cut off. The next launch keeps its progress and puts the saves in order",
+                ui.profile_label(&session.profile)
             );
         }
         // Baseline the signature against the state that survived `refresh` (which

@@ -176,7 +176,7 @@ impl ManagerWindow
                 let checklist = self.completion.checklist.as_ref()?;
                 Some(Badge { text: format!("{:.0}%", checklist.report.true_percent_by_item), color: colors.done })
             }
-            UiTab::Run if self.game_child.is_some() => Some(Badge { text: "running".to_string(), color: colors.done }),
+            UiTab::Run if self.is_game_running() => Some(Badge { text: "running".to_string(), color: colors.done }),
             UiTab::Run if !self.pending_runs.is_empty() =>
             {
                 Some(Badge { text: self.pending_runs.len().to_string(), color: colors.warning })

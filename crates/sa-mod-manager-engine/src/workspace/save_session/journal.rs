@@ -25,7 +25,7 @@ pub struct SaveSession
     /// `environment`, `native`, or another backend name.
     pub backend: String,
     pub roots: Vec<SaveSessionRoot>,
-    pub(crate) started_unix: u64,
+    pub started_unix: u64,
     pub updated_unix: u64,
     /// A cloud-synced save path (for example OneDrive) was detected.
     pub(crate) cloud_sync: bool,

@@ -157,15 +157,19 @@ impl ManagerWindow
         let tool = self.selected_run_target.checked_sub(1).and_then(|index| return self.executables.get(index));
         let selected = tool.map_or_else(|| return PROFILE_TARGET.to_string(), |tool| return tool.name.clone());
         let is_profile = self.selected_run_target == 0;
+        // A second start would only be refused, so the button tells why.
+        let is_playing = is_profile && self.is_game_running();
         let (text, hint) = match (is_profile, self.steam_handoff.is_some())
         {
+            _ if is_playing => ("Playing", ""),
             (true, true) => ("Play through Steam", "Make this profile active, close the manager, and let Steam launch it"),
             (true, false) => ("Play", "Start the game with this profile"),
             (false, _) => ("Run tool", "Start the chosen tool"),
         };
-        let is_idle = !self.is_busy();
+        let is_idle = !self.is_busy() && !is_playing;
+        let why_not = if is_playing { "The game runs. It can be started again once it has closed" } else { "A background task is running" };
         let button = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, Icon::Play, text, Weight::Main)).inner;
-        if button.on_hover_text(hint).on_disabled_hover_text("A background task is running").clicked()
+        if button.on_hover_text(hint).on_disabled_hover_text(why_not).clicked()
         {
             self.run_selected_target(ui.ctx());
         }

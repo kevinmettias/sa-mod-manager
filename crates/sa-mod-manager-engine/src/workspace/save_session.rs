@@ -12,6 +12,7 @@ mod preflight;
 mod begin;
 mod end;
 mod recovery;
+mod unended;
 mod managed_run;
 
 pub use self::journal::{SaveSession, SessionGame, SessionRevisions};
@@ -35,6 +36,7 @@ pub use self::recovery::{SaveSessionRecovery, recover_abandoned_sessions};
 use self::recovery::session_folders;
 #[cfg(test)]
 use self::recovery::is_session_abandoned;
+pub use self::unended::{cut_off_session, session_in_play};
 pub use self::managed_run::{
     record_session_game_exit, record_session_game_pid, run_managed_save_session,
 };

@@ -96,6 +96,10 @@ pub(super) enum WorkflowStatus
 
 pub(super) fn readiness_label(ui_state: &ManagerWindow) -> &'static str
 {
+    if ui_state.is_game_running()
+    {
+        return "Game running";
+    }
     if ui_state.is_first_check_running()
     {
         return "Checking the game";

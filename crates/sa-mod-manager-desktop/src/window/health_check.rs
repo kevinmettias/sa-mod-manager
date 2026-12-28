@@ -67,7 +67,7 @@ impl ManagerWindow
     {
         self.forget_health_of_others();
         let is_known = self.doctor.is_some() || self.health_check.failure.is_some();
-        let is_quiet = !self.is_busy() && self.game_child.is_none() && !self.content.scan.is_running();
+        let is_quiet = !self.is_busy() && !self.is_game_running() && !self.content.scan.is_running();
         if self.health_check.is_running() || (!is_known && is_quiet)
         {
             self.watch_health(context);

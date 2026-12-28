@@ -94,10 +94,31 @@ fn mending_step(finding: &Finding, profile: &str) -> NextStep
     };
 }
 
+/// What helps while the game is played.
+fn playing_step(window: &ManagerWindow, game: &str) -> NextStep
+{
+    let now = window.game_watch.now();
+    let since = now.and_then(|now| return now.started_unix).map(|unix| return format!("Started {}", ago(unix)));
+    let with = now.and_then(|now| return now.profile.as_ref()).map(|profile| return format!(" with {}", window.profile_label(profile)));
+    let started = since.map(|since| return format!("{since}{}. ", with.unwrap_or_default())).unwrap_or_default();
+    return NextStep {
+        icon: Icon::Play,
+        title: format!("{game} is running"),
+        about: format!("{started}The checklist and the map follow when you save."),
+        is_warning: false,
+        button: StepButton::open(Icon::Completion, "Open the checklist", UiTab::Completion),
+        other: Some(StepButton::open(Icon::Map, "Open the map", UiTab::Map)),
+    };
+}
+
 /// The first thing that stands between the user and a played game, or playing.
 /// A game plays without mods too, so having none is no obstacle.
 fn next_step(window: &ManagerWindow, game: &str) -> NextStep
 {
+    if window.is_game_running()
+    {
+        return playing_step(window, game);
+    }
     let profile = window.profile_label(&window.selected_profile);
     if has_cleanable_pending_run(window)
     {
@@ -211,8 +232,9 @@ pub(super) mod tests
     use super::*;
     use super::super::{WorkflowStatus, run_status};
     use crate::preferences::UiPreferences;
-    use crate::prelude::{FixtureValue, ProfileJson, ProfileModEntry, collect_doctor_report};
+    use crate::prelude::{FixtureValue, ProfileJson, ProfileModEntry, collect_doctor_report, unix_now};
     use crate::test_support::test_fixture_root;
+    use crate::window::{GameNow, GameWatch};
 
     const GAME: &str = "Some Game";
 
@@ -261,6 +283,20 @@ pub(super) mod tests
         window.state.has_game_program = false;
         assert_ne!(next_step(&window, GAME).button.act, StepAct::Play);
         assert_eq!(run_status(&window), WorkflowStatus::Waiting);
+        std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
+    }
+
+    #[test]
+    fn a_running_game_is_not_started_again()
+    {
+        let mut window = window("next-step-running");
+        window.game_watch = GameWatch::found(GameNow { profile: Some("Night".to_string()), started_unix: Some(unix_now()) });
+        let step = next_step(&window, GAME);
+        assert_eq!((step.title.as_str(), step.button.act), ("Some Game is running", StepAct::Open(UiTab::Completion)));
+        assert!(step.about.starts_with("Started ") && step.about.contains(" with Night. "), "{}", step.about);
+
+        window.game_watch = GameWatch::found(GameNow::default());
+        assert_eq!(next_step(&window, GAME).about, "The checklist and the map follow when you save.", "nobody knows how it was started");
         std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
     }
 

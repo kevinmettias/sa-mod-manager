@@ -49,16 +49,26 @@ impl ManagerWindow
     fn readiness(&mut self, ui: &mut egui::Ui)
     {
         let colors = colors(ui);
-        let (spot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+        let is_running = self.is_game_running();
         let spot_color = match run_status(self)
         {
+            _ if is_running => colors.done,
             _ if self.is_first_check_running() => colors.faint,
             WorkflowStatus::Ready => colors.done,
             WorkflowStatus::Review => colors.warning,
             WorkflowStatus::Waiting => colors.faint,
         };
-        ui.painter().circle_filled(spot.center(), 4.0, spot_color);
-        if leads_on(ui, readiness_label(self), colors.text, "The Overview tells what to do next")
+        if is_running
+        {
+            Icon::Play.show(ui, 12.0, spot_color);
+        }
+        else
+        {
+            let (spot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+            ui.painter().circle_filled(spot.center(), 4.0, spot_color);
+        }
+        let ink = if is_running { colors.done } else { colors.text };
+        if leads_on(ui, readiness_label(self), ink, "The Overview tells what to do next")
         {
             self.tab = UiTab::Home;
         }
@@ -141,12 +151,6 @@ impl ManagerWindow
             }
             self.readiness(ui);
             let colors = colors(ui);
-            if self.game_child.is_some()
-            {
-                ui.separator();
-                Icon::Play.show(ui, 12.0, colors.done);
-                ui.colored_label(colors.done, "Game running");
-            }
             self.shared_files(ui);
             let pending = self.pending_runs.len();
             if pending > 0

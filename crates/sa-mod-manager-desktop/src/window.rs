@@ -57,6 +57,7 @@ mod frame_update;
 mod finder_panel;
 mod save_watch;
 mod open_game;
+mod game_watch;
 mod display_labels;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};
@@ -80,6 +81,9 @@ pub(super) use self::save_protection::SaveProtection;
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::{SinceBefore, SincePanelState};
 pub(super) use self::steam_panel::{AwardFilter, AwardOrder, SteamPanelState};
+#[cfg(test)]
+pub(super) use self::game_watch::GameNow;
+pub(super) use self::game_watch::GameWatch;
 pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::frame_update::TAB_KEYS;
@@ -273,6 +277,8 @@ pub(super) struct ManagerWindow
     pub(super) pending_journal: Option<PathBuf>,
     pub(super) pending_runs: Vec<PendingRunRecord>,
     pub(super) game_child: Option<std::process::Child>,
+    /// Whether the game runs, whoever started it.
+    pub(super) game_watch: GameWatch,
     pub(super) active_run: Option<ActiveRun>,
     pub(super) recovery_focus_applied: bool,
     pub(super) last_pending_watch: Instant,

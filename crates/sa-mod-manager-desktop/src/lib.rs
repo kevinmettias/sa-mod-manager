@@ -82,7 +82,7 @@ mod prelude
         confirm_mod_update_source, delete_environment, UpdateDetectReport, detect_update_sources,
         environment_status, launch_environment, list_mod_versions, list_update_batches, nexus_api_key,
         set_profile_deployment, prune_update_state, read_update_cache, rebuild_environment,
-        required_dependency_ids, Redeployment, restore_mod_version, rollback_update_batch, active_session,
+        required_dependency_ids, Redeployment, restore_mod_version, rollback_update_batch,
         list_sessions, recover_save_sessions, list_save_sets, ProfileDiffReport, collect_profile_diff,
         render_profile_diff, create_save_set, capture_save_set, diff_save_revisions, CaptureOptions,
         CaptureRequest, SaveSetDiff, SaveSetIndex, ImportSaveRevision, default_vault_name, inspect_archive,
