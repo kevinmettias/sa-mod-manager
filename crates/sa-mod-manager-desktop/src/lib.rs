@@ -2,6 +2,7 @@
 //! command line; it decides nothing about a game itself.
 
 mod actions;
+mod graphics;
 mod launch_dialog;
 mod map_file;
 mod preferences;

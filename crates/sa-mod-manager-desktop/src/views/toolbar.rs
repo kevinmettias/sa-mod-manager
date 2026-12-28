@@ -266,13 +266,20 @@ fn program_mark(ui: &mut egui::Ui)
 {
     let colors = colors(ui);
     let (cell, _) = ui.allocate_exact_size(egui::Vec2::splat(sa_mod_manager_logo::SIDE), egui::Sense::hover());
-    ui.painter().rect_filled(cell, egui::CornerRadius::same(8), colors.accent);
-    Icon::Content.paint(ui.painter(), cell.center(), sa_mod_manager_logo::LAYERS_SIDE, colors.on_accent);
+    paint_program_mark(ui.painter(), cell, colors);
     if ui.ctx().screen_rect().width() >= LEAST_FOR_TITLE
     {
         ui.label(theme::strong(ui, "SA Mod Manager", theme::SUBTITLE_SIZE));
     }
     ui.add_space(10.0);
+}
+
+/// The program's sign over all of a square.
+pub(crate) fn paint_program_mark(painter: &egui::Painter, cell: egui::Rect, colors: &theme::Colors)
+{
+    let scale = cell.width() / sa_mod_manager_logo::SIDE;
+    painter.rect_filled(cell, sa_mod_manager_logo::CORNER * scale, colors.accent);
+    Icon::Content.paint(painter, cell.center(), sa_mod_manager_logo::LAYERS_SIDE * scale, colors.on_accent);
 }
 
 /// A small word and the name it is about, on the button of a menu.

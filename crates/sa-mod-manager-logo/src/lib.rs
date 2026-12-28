@@ -7,7 +7,7 @@ pub use self::program_file::program_resources;
 
 /// The logo is described on a square of this side, and its corners are so round.
 pub const SIDE: f32 = 28.0;
-const CORNER: f32 = 8.0;
+pub const CORNER: f32 = 8.0;
 
 /// The layers stand in the middle, so large, described on a grid of their own.
 pub const LAYERS_SIDE: f32 = 21.0;

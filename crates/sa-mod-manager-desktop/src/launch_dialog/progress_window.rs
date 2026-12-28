@@ -40,17 +40,12 @@ where
     let title = format!("SA Mod Manager - {}", request.game_name);
     let options = launch_window_options(&title, egui::vec2(WINDOW_WIDTH, WINDOW_HEIGHT), Resizing::Fixed);
     let window_state = Arc::clone(&state);
-    if let Err(err) = eframe::run_native(
-        &title,
-        options,
-        Box::new(move |_| {
-            let window: Box<dyn eframe::App> = Box::new(ProgressWindow {
-                profile: request.profile,
-                state: window_state,
-            });
-            return Ok(window);
-        }),
-    )
+    if let Err(err) = crate::graphics::run_window(&title, &options, move |_| {
+        return Box::new(ProgressWindow {
+            profile: request.profile,
+            state: window_state,
+        });
+    })
     {
         log_warn!("could not open the build progress window ({err}); building without it");
     }

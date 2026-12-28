@@ -60,6 +60,7 @@ mod finder_panel;
 mod save_watch;
 mod lookout;
 mod beat;
+mod opening;
 mod steam_handoff;
 mod open_game;
 mod game_watch;
@@ -129,6 +130,7 @@ pub(super) use self::game_runs::{ActiveRun, PendingRunRecord, PendingRunStatus};
 pub(super) use self::readme_proposal::{ReadmeProposal, ReadmeProposalState};
 pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry, PlayedRun, export_telemetry_summary};
 use self::telemetry::load_telemetry_summary;
+use self::opening::{GameRead, OpeningWindow};
 pub(crate) use self::program_icon::with_program_icon;
 
 /// A window size is a width and a height.
@@ -180,11 +182,6 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
         viewport: with_program_icon(egui::ViewportBuilder::default())
             .with_inner_size(window_size)
             .with_min_inner_size(self::beside_game::LEAST_WHOLE),
-        // Use the wgpu backend (Vulkan on Windows) instead of glow/OpenGL:
-        // OpenGL context creation aborts the process on some Windows driver
-        // setups, whereas wgpu is far more broadly compatible.
-        renderer: eframe::Renderer::Wgpu,
-        wgpu_options: self::graphics_memory::sparing_graphics(),
         ..Default::default()
     };
     let handoff = match opener
@@ -193,19 +190,22 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
         UiOpener::SteamPrompt { launcher } => Some(SteamHandoff::to(launcher, game_root.clone())),
     };
     let window_handoff = handoff.clone();
-    let application_factory: eframe::AppCreator<'_> = Box::new(move |creation| {
+    let is_dark = preferences.dark_mode;
+    let folder = game_root.clone();
+    // It is read while the graphics start: both take their time.
+    let game = GameRead::begin(game_root, preferences);
+    let opened = crate::graphics::run_window("SA Mod Manager", &options, move |creation| {
         crate::theme::install(&creation.egui_ctx);
-        let mut application = ManagerWindow::new(game_root, preferences);
-        application.open_for_steam(window_handoff);
-        if let Some(map) = map
-        {
-            application.open_map(map);
-        }
-        let boxed_application: Box<dyn eframe::App> = Box::new(application);
-        Ok(boxed_application)
+        let settle = Box::new(move |window: &mut ManagerWindow| {
+            window.open_for_steam(window_handoff);
+            if let Some(map) = map
+            {
+                window.open_map(map);
+            }
+        });
+        return Box::new(OpeningWindow::new(game, &folder, is_dark, settle));
     });
-    eframe::run_native("SA Mod Manager", options, application_factory)
-        .map_err(|err| AppError::Tool(format!("failed to open UI: {err}")))?;
+    opened.map_err(|err| AppError::Tool(format!("failed to open UI: {err}")))?;
     if handoff.is_some_and(|handoff| handoff.is_play_requested())
     {
         return Ok(UiClosed::PlayActiveProfile);

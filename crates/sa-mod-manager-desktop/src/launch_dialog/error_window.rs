@@ -44,17 +44,12 @@ pub fn run_launch_error(report: LaunchErrorReport) -> Result<(), AppError>
     let title = format!("SA Mod Manager - {}", report.game_name);
     let size = egui::vec2(WINDOW_WIDTH, WINDOW_HEIGHT);
     let options = launch_window_options(&title, size, Resizing::Allowed);
-    eframe::run_native(
-        &title,
-        options,
-        Box::new(move |_| {
-            let window: Box<dyn eframe::App> = Box::new(ErrorWindow {
-                report,
-                copied_at: None,
-            });
-            return Ok(window);
-        }),
-    )
+    crate::graphics::run_window(&title, &options, move |_| {
+        return Box::new(ErrorWindow {
+            report,
+            copied_at: None,
+        });
+    })
     .map_err(|err| AppError::Tool(format!("could not open the error window: {err}")))?;
     return Ok(());
 }

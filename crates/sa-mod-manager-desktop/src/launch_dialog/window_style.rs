@@ -1,4 +1,4 @@
-//! What the launch windows share with the manager window: its light or dark palette, the wgpu renderer, and a small centered window kept above the game.
+//! What the launch windows share with the manager window: its light or dark palette, and a small centered window kept above the game.
 
 use eframe::egui;
 use super::super::window::with_program_icon;
@@ -37,9 +37,6 @@ pub(super) fn launch_window_options(title: &str, size: egui::Vec2, resizing: Res
             .with_resizable(resizing == Resizing::Allowed)
             .with_active(true)
             .with_always_on_top(),
-        // The manager window's renderer: OpenGL context creation aborts the
-        // process on some Windows driver setups.
-        renderer: eframe::Renderer::Wgpu,
         centered: true,
         persist_window: false,
         ..Default::default()

@@ -70,6 +70,7 @@ use self::layout_metrics::{
     CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS,
 };
 pub(crate) use self::completion_tab::open_route_menu;
+pub(crate) use self::toolbar::paint_program_mark;
 use self::palette::{MOD_COLORS, meta_color};
 use self::compact_text::clip_text;
 

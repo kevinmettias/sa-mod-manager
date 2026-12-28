@@ -1,27 +1,11 @@
-//! How much graphics memory the window takes. A game runs beside it, so it asks for
-//! memory in small blocks, and is not drawn while nobody can see it.
-
-use std::sync::Arc;
+//! How much graphics memory the window keeps. A game runs beside it, so it gives back what
+//! was never shown, and is not drawn while nobody can see it.
 
 use eframe::egui;
-use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
-use eframe::wgpu::{DeviceDescriptor, MemoryHints};
 use crate::game_launch::is_behind_front_window;
 
 /// A window side shorter than this shows nothing.
 const LEAST_SIDE: f32 = 1.0;
-
-/// The usual setup, but with memory in small blocks: the usual ones hold up to
-/// 508 MB, and are kept once they were needed.
-pub(super) fn sparing_graphics() -> WgpuConfiguration
-{
-    let mut setup = WgpuSetupCreateNew::default();
-    let usual = Arc::clone(&setup.device_descriptor);
-    setup.device_descriptor = Arc::new(move |adapter| {
-        return DeviceDescriptor { memory_hints: MemoryHints::MemoryUsage, ..usual(adapter) };
-    });
-    return WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(setup), ..WgpuConfiguration::default() };
-}
 
 /// Give back the memory of what was drawn and never shown. The drawing library loads
 /// every picture onto the graphics card before it knows whether the window can show

@@ -56,17 +56,12 @@ pub fn run_launch_choice(request: LaunchChoiceRequest) -> Result<Option<LaunchCh
     let height = if request.is_run_pending { PENDING_WINDOW_HEIGHT } else { WINDOW_HEIGHT };
     let size = egui::vec2(WINDOW_WIDTH, height);
     let options = launch_window_options(&title, size, Resizing::Fixed);
-    eframe::run_native(
-        &title,
-        options,
-        Box::new(move |_| {
-            let window: Box<dyn eframe::App> = Box::new(ChoiceWindow {
-                request,
-                chosen: window_choice,
-            });
-            return Ok(window);
-        }),
-    )
+    crate::graphics::run_window(&title, &options, move |_| {
+        return Box::new(ChoiceWindow {
+            request,
+            chosen: window_choice,
+        });
+    })
     .map_err(|err| AppError::Tool(format!("could not open the launch window: {err}")))?;
     return Ok(chosen.get().copied());
 }

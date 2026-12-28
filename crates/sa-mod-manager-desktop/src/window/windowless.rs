@@ -7,7 +7,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Color32, ColorImage, FullOutput, ViewportCommand, ViewportId, ViewportInfo};
 use eframe::egui_wgpu::{RenderState, ScreenDescriptor};
 use eframe::{App, wgpu};
-use super::graphics_memory::sparing_graphics;
+use crate::graphics::{sparing_graphics, ways_to_draw};
 use super::{Duration, Instant};
 
 /// Between two frames at most, as on a screen that shows sixty of them a second.
@@ -97,12 +97,25 @@ impl Graphics
 {
     fn start(sheet: Sheet) -> Result<Self, String>
     {
-        let setup = sparing_graphics();
-        let state = pollster::block_on(async {
-            let instance = setup.wgpu_setup.new_instance().await;
-            return RenderState::create(&setup, &instance, None, None, 1, true).await;
-        });
-        let state = state.map_err(|err| return format!("the graphics card cannot draw the picture: {err}"))?;
+        let start = |backends: wgpu::Backends| {
+            let setup = sparing_graphics(backends);
+            return pollster::block_on(async {
+                let instance = setup.wgpu_setup.new_instance().await;
+                return RenderState::create(&setup, &instance, None, None, 1, true).await;
+            });
+        };
+        let mut started = None;
+        for backends in ways_to_draw()
+        {
+            let state = start(backends).map_err(|err| return format!("the graphics card cannot draw the picture: {err}"));
+            let is_there = state.is_ok();
+            started = Some(state);
+            if is_there
+            {
+                break;
+            }
+        }
+        let state = started.unwrap_or_else(|| return Err("there is no way to draw the picture".to_string()))?;
         let (pixels, longest) = (sheet.pixels(), state.device.limits().max_texture_dimension_2d);
         if pixels.iter().any(|side| return *side > longest)
         {
