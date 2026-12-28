@@ -1906,11 +1906,76 @@ hours = ["20:00", "5:00"]
 place = "Invention Court, Vespucci Canals"
 needs = ["A motorcycle", "$1,500 to enter"]
 
-# Some of the thirteen jumps open only with the next missions of Dom.
+# One event of the game opens all thirteen jumps, with the first mission of Dom.
 
 [[available]]
-items = ["hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd", "parachute-jumps/*"]
+items = ["hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
 after = ["strangers/sc_rc_ext1"]
+
+[[available]]
+items = ["parachute-jumps/jump-pacific-tour"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: by the water in La Puerta"
+
+[[available]]
+items = ["parachute-jumps/jump-photo-finish"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: beside the Vinewood Racetrack"
+
+[[available]]
+items = ["parachute-jumps/jump-turbine-terror"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: at the Ron Alternates Wind Farm"
+
+[[available]]
+items = ["parachute-jumps/jump-the-decline"]
+after = ["strangers/sc_rc_ext1"]
+place = "By the shore of Paleto Bay"
+
+[[available]]
+items = ["parachute-jumps/jump-bank-bailout"]
+after = ["strangers/sc_rc_ext1"]
+place = "At the foot of the Maze Bank Tower, Pillbox Hill"
+
+[[available]]
+items = ["parachute-jumps/jump-what-goes-up"]
+after = ["strangers/sc_rc_ext1"]
+place = "On top of the skyscraper that is being built in Pillbox Hill"
+
+[[available]]
+items = ["parachute-jumps/jump-falling-mouse"]
+after = ["strangers/sc_rc_ext1"]
+place = "On a cliff over Raton Canyon"
+
+[[available]]
+items = ["parachute-jumps/jump-runaway-train"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: in Raton Canyon"
+
+[[available]]
+items = ["parachute-jumps/jump-aim-for-the-fairway"]
+after = ["strangers/sc_rc_ext1"]
+place = "Beside the Eclipse Towers, Rockford Hills"
+
+[[available]]
+items = ["parachute-jumps/jump-carving-the-mountain"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: by Cassidy Creek, Raton Canyon"
+
+[[available]]
+items = ["parachute-jumps/jump-the-fall-of-the-alamo"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: in Grapeseed"
+
+[[available]]
+items = ["parachute-jumps/jump-dammed-if-you-dont"]
+after = ["strangers/sc_rc_ext1"]
+place = "From a helicopter: in East Vinewood"
+
+[[available]]
+items = ["parachute-jumps/jump-razor-rock-dive"]
+after = ["strangers/sc_rc_ext1"]
+place = "On a cliff over Raton Canyon"
 
 # The plane stands there from the first mission on. A trial opens when the one before it
 # was flown within the time for bronze.
