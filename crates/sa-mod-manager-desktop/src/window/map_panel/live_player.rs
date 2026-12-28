@@ -296,10 +296,29 @@ impl MapPanelState
         {
             self.map = Some(Arc::new(map.with_player_at(stand)));
         }
+        self.lead_on(&map);
         let now = self.live.mark().and_then(|mark| return map.place_of(mark.world));
         if let (true, Some(before), Some(now)) = (self.live.is_followed, before, now)
         {
             self.glide.carry(&mut self.camera, egui::vec2(now.x - before.x, now.y - before.y));
+        }
+    }
+
+    /// Let a planned route lead on from where the player is. A card that shows its stop
+    /// goes on with it, and the map stays where it is. In a house the way waits at the door.
+    fn lead_on(&mut self, map: &ShownMap)
+    {
+        let mark = self.live.mark();
+        let Some(route) = self.route.as_mut().filter(|_| return !mark.is_some_and(|mark| return mark.is_inside)) else
+        {
+            return;
+        };
+        let was_shown = route.next_stop().is_some_and(|stop| {
+            return self.selected.as_ref().is_some_and(|selected| return stop.missing.contains(selected));
+        });
+        if route.lead_from(&map.model, mark.map(|mark| return mark.world)) && was_shown
+        {
+            self.selected = route.next_stop().and_then(|stop| return stop.missing.first().cloned());
         }
     }
 
@@ -415,6 +434,40 @@ mod tests
         std::thread::sleep(Duration::from_millis(20));
         panel.follow_player(&context, Some(root));
         assert_eq!(panel.camera.center, after);
+    }
+
+    #[test]
+    fn a_card_goes_on_with_the_route_and_the_map_stays()
+    {
+        let context = egui::Context::default();
+        context.style_mut(|style| style.animation_time = 0.0);
+        let mut map = sample_map();
+        for marker in &mut map.model.markers
+        {
+            marker.state = crate::capabilities::world_map::MarkerState::Missing;
+        }
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(map));
+        let map = panel.map.clone().expect("the map is shown");
+        panel.plan_route(&map, [0.0, 0.0]);
+        let next = |panel: &MapPanelState| return panel.route.as_ref().and_then(|route| return route.next_stop().cloned()).expect("a stop");
+        let (first, camera) = (next(&panel), panel.camera.center);
+        let [x, y] = first.world;
+        let mut go_to = |panel: &mut MapPanelState, world: [f64; 2]| {
+            panel.pose_player(world, None);
+            panel.follow_player(&context, Some(Path::new("X:/game")));
+        };
+        go_to(&mut panel, [x, y]);
+        assert_eq!(next(&panel), first);
+        go_to(&mut panel, [x + 70.0, y]);
+        let second = next(&panel);
+        assert_ne!(second, first);
+        assert_eq!(panel.selected.as_ref(), second.missing.first());
+        assert_eq!(panel.camera.center, camera);
+        panel.selected = None;
+        go_to(&mut panel, second.world);
+        go_to(&mut panel, [x + 70.0, y + 70.0]);
+        assert_eq!(panel.selected, None, "a card that was closed stays closed");
     }
 
     #[test]

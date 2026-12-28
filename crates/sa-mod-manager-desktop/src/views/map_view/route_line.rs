@@ -79,8 +79,10 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
             draw_leg(painter, &points, leg, [LINE_COLOR.gamma_multiply(strength_of(index)), SHADE], LINE_WIDTH);
             continue;
         }
-        // The way to the next stop is drawn from here to there.
-        let ends = [route.here(), route.next_stop().map_or([0.0; 2], |stop| return stop.world)];
+        // The way to the next stop is drawn from here to there. One that begins where the
+        // player is would begin again with every step.
+        let stop = route.next_stop().map_or([0.0; 2], |stop| return stop.world);
+        let ends = [if route.is_led() { stop } else { route.here() }, stop];
         let part = drawn_part(painter.ctx(), egui::Id::new("map_next_leg"), ends.map(|end| return end.map(f64::to_bits)));
         let points = first_part(&points, part);
         draw_leg(painter, &points, leg, [LINE_COLOR, SHADE], NEXT_WIDTH);

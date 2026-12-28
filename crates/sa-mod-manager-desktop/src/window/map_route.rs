@@ -7,6 +7,9 @@ use crate::capabilities::world_map::route::{Itinerary, OrderFigures, StopOrder, 
 use crate::capabilities::world_map::{MapMarker, WorldMapModel};
 use crate::capabilities::world_map::roads::Leg;
 use std::sync::Arc;
+use self::guidance::Guidance;
+
+mod guidance;
 
 /// A place to go to, with everything there that the route is for.
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +106,7 @@ pub(crate) struct MapRoute
     /// Every leg found so far. Finding one takes a moment, and going back and
     /// forth asks for the same ones.
     found: BTreeMap<LegEnds, Arc<Leg>>,
+    guidance: Guidance,
 }
 
 impl MapRoute
@@ -179,6 +183,7 @@ impl MapRoute
             behind: Vec::new(),
             ahead: Vec::new(),
             found: BTreeMap::new(),
+            guidance: Guidance::default(),
         };
         let ways = model.ways(travel);
         route.put_in_order(&ways, &stops);
@@ -290,9 +295,14 @@ impl MapRoute
         return &self.ahead;
     }
 
-    /// The way from one place to another, found once.
+    /// The way from one place to another, found once. One from where the player is now
+    /// is not kept: they will be somewhere else.
     fn leg(&mut self, ways: &Ways<'_>, from: [f64; 2], to: [f64; 2]) -> Arc<Leg>
     {
+        if self.guidance.place.is_some_and(|place| return place.map(f64::to_bits) == from.map(f64::to_bits))
+        {
+            return Arc::new(ways.leg(from, to));
+        }
         let ends = [from.map(f64::to_bits), to.map(f64::to_bits)];
         return self.found.entry(ends).or_insert_with(|| return Arc::new(ways.leg(from, to))).clone();
     }
@@ -305,6 +315,7 @@ impl MapRoute
         let ahead: Vec<[f64; 2]> = left.map(|stop| return stop.world).collect();
         let mut here = self.start;
         self.behind = behind.into_iter().map(|to| return self.leg(ways, std::mem::replace(&mut here, to), to)).collect();
+        here = self.here();
         self.ahead = ahead.into_iter().map(|to| return self.leg(ways, std::mem::replace(&mut here, to), to)).collect();
         self.compare_orders(ways);
     }
@@ -358,10 +369,14 @@ impl MapRoute
         return self.stops.iter().enumerate().skip(self.next).filter(|(_, stop)| return stop.is_open());
     }
 
-    /// Where the way to the next stop starts: at the stop before it, whether
-    /// that one is done or was passed by.
+    /// Where the way to the next stop starts: where the player of a running game is, or
+    /// else at the stop before it, whether that one is done or was passed by.
     pub(crate) fn here(&self) -> [f64; 2]
     {
+        if let Some(place) = self.guidance.place
+        {
+            return place;
+        }
         let before = self.next.checked_sub(1).and_then(|index| return self.stops.get(index));
         return before.map_or(self.start, |stop| return stop.world);
     }

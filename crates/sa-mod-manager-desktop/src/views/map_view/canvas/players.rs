@@ -1,6 +1,6 @@
 //! Where the player was when the game was saved, or is while it runs, with the way they
-//! face. The dot lies over what is done and under what is left to do: a ring around it is
-//! seen beside any marker.
+//! face. The dot of a save lies over what is done and under what is left to do: a ring
+//! around it is seen beside any marker. That of the running game lies over all of it.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::sync::Arc;
@@ -88,11 +88,13 @@ impl<'m> PlayerMarks<'m>
         });
     }
 
-    /// Draw the dots. Returns what to say about the one under the pointer, and where.
-    pub(in super::super) fn draw(&self, painter: &egui::Painter, pointer: Option<Pos2>) -> Option<(Pos2, String)>
+    /// Draw the dots of those who saved, or of the one in the running game: that one lies
+    /// over the markers, so that it is never lost among them. Returns what to say about the
+    /// dot under the pointer, and where.
+    pub(in super::super) fn draw(&self, painter: &egui::Painter, is_live: bool, pointer: Option<Pos2>) -> Option<(Pos2, String)>
     {
         let mut hinted = None;
-        for PlayerMark { player, point, live, facing, .. } in &self.marks
+        for PlayerMark { player, point, live, facing, .. } in self.marks.iter().filter(|mark| return mark.live.is_some() == is_live)
         {
             let point = *point;
             if let Some(facing) = facing
@@ -125,12 +127,12 @@ impl<'m> PlayerMarks<'m>
     }
 
     /// The names lie over the markers, so they are drawn after them.
-    pub(in super::super) fn draw_names(self, painter: &egui::Painter)
+    pub(in super::super) fn draw_names(&self, painter: &egui::Painter)
     {
-        for (place, letters) in self.marks.into_iter().filter_map(|mark| return mark.name)
+        for (place, letters) in self.marks.iter().filter_map(|mark| return mark.name.as_ref())
         {
-            painter.rect(place, 6.0, PLATE, Stroke::new(1.5_f32, PLAYER_COLOR), egui::StrokeKind::Inside);
-            painter.galley(pos2(place.left() + 6.0, place.top() + 2.5), letters, PLATE_TEXT);
+            painter.rect(*place, 6.0, PLATE, Stroke::new(1.5_f32, PLAYER_COLOR), egui::StrokeKind::Inside);
+            painter.galley(pos2(place.left() + 6.0, place.top() + 2.5), Arc::clone(letters), PLATE_TEXT);
         }
     }
 }

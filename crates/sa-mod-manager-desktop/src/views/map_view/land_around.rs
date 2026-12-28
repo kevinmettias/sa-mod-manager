@@ -192,7 +192,8 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
         let near = spots.iter().map(|(marker, at)| return (at.distance(pointer), *marker)).filter(|(distance, _)| return *distance <= MARK_RADIUS + 4.0);
         return near.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, marker)| return marker);
     });
-    let told = players.draw(&painter, pointer);
+    let saved = players.draw(&painter, false, pointer);
+    let told = players.draw(&painter, true, pointer).or(saved);
     // The nearest one is drawn last, over the others.
     for (marker, at) in spots.iter().rev()
     {

@@ -182,7 +182,13 @@ impl SmallMap
         let live = panel.live.mark().map(|mark| return mark.world);
         let players = map.model.players.iter().map(|player| return live.unwrap_or(player.world));
         let players = players.filter_map(|world| return Some((map.place_of(world)?, PLAYER_COLOR)));
-        for (at, color) in players.chain(selected)
+        let mut spots: Vec<_> = players.chain(selected).collect();
+        if live.is_some()
+        {
+            // Close to the next stop the one who plays is still seen.
+            spots.reverse();
+        }
+        for (at, color) in spots
         {
             painter.circle_filled(on_it(at), LARGE_DOT + 2.0, FRAME_EDGE);
             painter.circle(on_it(at), LARGE_DOT, color, Stroke::new(1.5_f32, Color32::WHITE));

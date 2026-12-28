@@ -70,6 +70,8 @@ pub enum Aim
     Fastest,
 }
 
+mod way_left;
+
 /// The way from one place to the next.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Leg

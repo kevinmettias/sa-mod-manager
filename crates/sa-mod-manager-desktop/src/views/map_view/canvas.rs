@@ -175,7 +175,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         draw_route(&painter, map, route, placed);
     }
-    let player = players.draw(&painter, pointer.filter(|_| return held.is_none()));
+    let at_player = pointer.filter(|_| return held.is_none());
+    let player = players.draw(&painter, false, at_player);
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
     useful.draw(&painter, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
     landings.draw(&painter, map, asked);
@@ -189,6 +190,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         draw_stop_numbers(&painter, map, route, placed, marks.radius());
     }
+    let player = players.draw(&painter, true, at_player).or(player);
     draw_pins(&painter, map, &panel.pins, placed);
     if let Some(ring) = &ring
     {
