@@ -518,6 +518,58 @@ field = "header.forced_weather"
 names = "lasting-weather"
 
 [[group]]
+name = "Girlfriends"
+note = "From 0 to 100. One is listed once CJ has met her, and until she leaves him."
+
+[[group.value]]
+name = "Denise"
+also_called = ["girlfriend"]
+field = "script.global.359"
+when = [{ field = "script.global.406", bit = 0 }, { field = "script.global.359", at_least = 0, at_most = 100 }]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Michelle"
+also_called = ["girlfriend"]
+field = "script.global.360"
+when = [{ field = "script.global.406", bit = 1 }, { field = "script.global.360", at_least = 0, at_most = 100 }]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Helena"
+also_called = ["girlfriend"]
+field = "script.global.361"
+when = [{ field = "script.global.406", bit = 2 }, { field = "script.global.361", at_least = 0, at_most = 100 }]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Barbara"
+also_called = ["girlfriend"]
+field = "script.global.362"
+when = [{ field = "script.global.406", bit = 3 }, { field = "script.global.362", at_least = 0, at_most = 100 }]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Katie"
+also_called = ["girlfriend"]
+field = "script.global.363"
+when = [{ field = "script.global.406", bit = 4 }, { field = "script.global.363", at_least = 0, at_most = 100 }]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Millie"
+also_called = ["girlfriend"]
+field = "script.global.364"
+when = [{ field = "script.global.406", bit = 5 }, { field = "script.global.364", at_least = 0, at_most = 100 }]
+min = 0
+max = 100
+
+[[group]]
 name = "Rewards and extras"
 
 [[group.value]]
@@ -530,7 +582,7 @@ field = "player_info.infinite_run"
 name = "Stolen goods, in dollars"
 also_called = ["burglary", "loot"]
 note = "What all burglaries brought so far. The job ends with the first load that brings it to 10,000."
-field = "script.global[1790]"
+field = "script.global.1790"
 
 [[group.value]]
 name = "Cannot be set on fire"
@@ -547,6 +599,12 @@ field = "player_info.fast_reload"
 name = "Taxis have nitro"
 note = "The reward of the taxi missions."
 field = "header.taxis_have_nitro"
+
+[[group.value]]
+name = "Taxi fares"
+also_called = ["taxi driver"]
+note = "Of all runs together. The job ends with the first fare that brings it to 50 or more."
+field = "script.global.180"
 
 [[group.value]]
 name = "Prostitutes pay CJ"

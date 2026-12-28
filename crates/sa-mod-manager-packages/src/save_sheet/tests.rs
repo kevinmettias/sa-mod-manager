@@ -85,7 +85,7 @@ fn only_what_a_save_has_is_left()
 {
     let sheet = parse_save_sheet(SHEET).expect("the sheet");
     let save = ["player.money", "weapon.2.ammo"];
-    let left = sheet.clone().of_save(|address| return save.contains(&address));
+    let left = sheet.clone().of_save(|address| return save.contains(&address).then(String::new));
     let told: Vec<(&str, Vec<&str>)> = left
         .groups
         .iter()
@@ -96,7 +96,32 @@ fn only_what_a_save_has_is_left()
     assert!(money.is_some_and(|field| return field.also.is_empty()), "the save has no second field for it");
     let pistols = left.groups.last().and_then(|group| return group.values.first()).expect("the pistols");
     assert_eq!(pistols.fields.iter().map(Option::is_some).collect::<Vec<_>>(), [false, true], "the columns stay where they are");
-    assert_eq!(sheet.of_save(|_| return false), SaveSheet::default());
+    assert_eq!(sheet.of_save(|_| return None), SaveSheet::default());
+}
+
+#[test]
+fn a_place_in_a_list_is_found_however_the_save_writes_it()
+{
+    assert_eq!(["stats.int.5", "a[2].b[3]", "a.2.b.3", "money"].map(other_spelling), ["stats.int[5]", "a.2.b.3", "a[2].b[3]", "money"]);
+    let left = parse_save_sheet(SHEET).expect("the sheet").of_save(|address| return (address == "weapon[2].ammo").then(String::new));
+    let fields: Vec<&str> = left.field_names().map(|(address, _)| return address).collect();
+    assert_eq!(fields, ["weapon[2].ammo"], "it has the address of this save");
+}
+
+#[test]
+fn a_value_is_listed_only_while_its_conditions_hold()
+{
+    let text = "[[group]]\nname = \"Friends\"\n[[group.value]]\nname = \"Ann\"\nfield = \"ann\"\n\
+                when = [{ field = \"met\", bit = 1 }, { field = \"ann\", at_least = 0, at_most = 100 }]\n";
+    let sheet = parse_save_sheet(text).expect("the sheet");
+    let is_listed = |met: &str, ann: &str| {
+        let held = |address: &str| return Some(if address == "met" { met } else { ann }.to_string());
+        return sheet.clone().of_save(held) != SaveSheet::default();
+    };
+    assert!(is_listed("2", "0") && is_listed("7", "100"));
+    assert!(!is_listed("5", "12"), "nobody has met her");
+    assert!(!is_listed("2", "-100") && !is_listed("2", "4294967196"), "she has left");
+    assert_eq!(sheet.of_save(|address| return (address == "ann").then(|| return "12".to_string())), SaveSheet::default());
 }
 
 #[test]
@@ -111,6 +136,7 @@ fn what_cannot_be_meant_is_refused_with_its_place()
         (group("field = \"a\"\nmin = 2\nmax = 1"), "`min` that is not below its `max`"),
         (group("field = \"a\"\nnames = \"none\""), "asks for the names `none`"),
         (group("field = \"a\"\ncalled_by = { field = \"b\", names = \"none\" }"), "asks for the names `none`"),
+        (group("field = \"a\"\nwhen = [{ field = \"b\" }]"), "has a `when` for `b` without `bit`"),
         ("[[names]]\nid = \"yes-no\"\nvalues = []\n".to_string(), "stand for a switch"),
         (group("field = \"a\"\nalso = [\"a\"]"), "has the field `a`, which another value has already"),
         (group("field = \"a\"\nsize = 1"), "unknown field `size`"),

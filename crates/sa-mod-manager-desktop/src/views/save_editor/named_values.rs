@@ -458,7 +458,15 @@ mod tests
     fn group(name: &str, columns: usize, values: usize) -> SheetGroup
     {
         let value =
-            SheetValue { name: "Money".to_string(), also_called: Vec::new(), called_by: None, note: String::new(), unit: String::new(), fields: Vec::new() };
+            SheetValue {
+                name: "Money".to_string(),
+                also_called: Vec::new(),
+                called_by: None,
+                when: Vec::new(),
+                note: String::new(),
+                unit: String::new(),
+                fields: Vec::new(),
+            };
         return SheetGroup {
             name: name.to_string(),
             note: String::new(),

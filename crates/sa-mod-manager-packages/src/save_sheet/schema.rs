@@ -1,7 +1,7 @@
 //! The `save-editor.toml` file, strictly parsed.
 
 use crate::prelude::*;
-use super::{RecordName, SHEET_FILE, SaveSheet, SheetField, SheetGroup, SheetValue, ValueNames};
+use super::{RecordName, SHEET_FILE, SaveSheet, SheetCondition, SheetField, SheetGroup, SheetValue, ValueNames};
 use std::sync::Arc;
 
 /// The names of a field that is yes or no. No list has them: it is a switch.
@@ -70,6 +70,8 @@ struct ValueRowSchema
     max: Option<f64>,
     names: Option<NamesOfFields>,
     called_by: Option<RecordNameSchema>,
+    #[serde(default)]
+    when: Vec<SheetCondition>,
 }
 
 /// The field that tells what the record of a value is, and what it may say.
@@ -229,5 +231,17 @@ fn read_value(row: ValueRowSchema, wanted: usize, lists: &BTreeMap<String, Arc<V
     {
         return Err(format!("`{}` is also called by an empty name", row.name));
     }
-    return Ok(SheetValue { name: row.name, also_called: row.also_called, called_by, note: row.note, unit: row.unit, fields });
+    if let Some(fault) = row.when.iter().find_map(SheetCondition::fault)
+    {
+        return Err(fault);
+    }
+    return Ok(SheetValue {
+        name: row.name,
+        also_called: row.also_called,
+        called_by,
+        when: row.when,
+        note: row.note,
+        unit: row.unit,
+        fields,
+    });
 }

@@ -73,7 +73,7 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
     let package = route.package.id;
     let sheet = sheet_of_package(&package)?
         .ok_or_else(|| return AppError::Usage(format!("the package `{package}` names no values; `saves layout` lists every field")))?
-        .of_save(|address| return held.contains_key(address));
+        .of_save(|address| return held.get(address).cloned());
     if json
     {
         return print_json_report(&json_of(&package, &place, &sheet, &held));

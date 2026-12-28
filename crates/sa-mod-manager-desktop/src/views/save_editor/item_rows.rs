@@ -85,7 +85,9 @@ pub(super) fn name_fields(loaded: &mut SaveEditorLoaded)
 {
     let sheet = match sheet_of_package(&loaded.package_id)
     {
-        Ok(sheet) => sheet.unwrap_or_default().of_save(|address| return loaded.row(address).is_some_and(|row| return !row.is_closed)),
+        Ok(sheet) => sheet
+            .unwrap_or_default()
+            .of_save(|address| return loaded.row(address).filter(|row| return !row.is_closed).map(|row| return row.value.clone())),
         Err(error) =>
         {
             loaded.notes.push(format!("the values have no names: {error}"));

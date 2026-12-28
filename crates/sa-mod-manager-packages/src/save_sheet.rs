@@ -2,6 +2,7 @@
 //! uses. A layout says where every field is; this says which few of them matter,
 //! puts them in groups, and names the values that are only numbers in the file.
 
+mod condition;
 mod named_differences;
 mod schema;
 #[cfg(test)]
@@ -11,6 +12,7 @@ use crate::package_store::platform_packages;
 use crate::prelude::*;
 use std::sync::Arc;
 
+pub use self::condition::SheetCondition;
 pub use self::named_differences::{NamedDifference, ToldValue, named_differences};
 pub(crate) use self::schema::parse_save_sheet;
 
@@ -42,6 +44,8 @@ pub struct SheetValue
     pub also_called: Vec<String>,
     /// What the save itself calls the record, when its place tells nothing.
     pub called_by: Option<RecordName>,
+    /// All of these have to hold in a save for the value to be listed.
+    pub when: Vec<SheetCondition>,
     pub note: String,
     pub unit: String,
     /// One for each column of the group; nothing where a column has no such value.
@@ -81,6 +85,28 @@ impl SheetField
         }
         return self.names.as_ref()?.name_of(value).map(str::to_string);
     }
+}
+
+/// The other way to write a place in a list: `stats.int.5` for `stats.int[5]`, and the
+/// other way round. The reader of a package and its layout can differ in that.
+fn other_spelling(address: &str) -> String
+{
+    if address.contains('[')
+    {
+        return address.replace('[', ".").replace(']', "");
+    }
+    let is_place = |part: &str| return !part.is_empty() && part.bytes().all(|byte| return byte.is_ascii_digit());
+    let mut other = String::new();
+    for part in address.split('.')
+    {
+        match (other.is_empty(), is_place(part))
+        {
+            (true, _) => other.push_str(part),
+            (false, true) => other.push_str(&format!("[{part}]")),
+            (false, false) => other.push_str(&format!(".{part}")),
+        }
+    }
+    return other;
 }
 
 /// Whether a field that is yes or no says yes.
@@ -130,25 +156,35 @@ impl SheetValue
 
 impl SaveSheet
 {
-    /// What of it a save has. A field that is not in the save leaves an empty
-    /// place; a value or a group without any field goes.
+    /// What of it a save has, by what it holds at each address. A field that is not in
+    /// the save leaves an empty place; a value without any field, or whose `when` does
+    /// not hold, goes, and so does a group without values.
     #[must_use]
-    pub fn of_save(mut self, has_field: impl Fn(&str) -> bool) -> Self
+    pub fn of_save(mut self, held: impl Fn(&str) -> Option<String>) -> Self
     {
+        let spelled = |address: String| {
+            return if held(&address).is_some() { Some(address) } else { Some(other_spelling(&address)).filter(|other| return held(other).is_some()) };
+        };
+        let holds = |condition: &SheetCondition| {
+            return spelled(condition.field.clone()).and_then(|field| return held(&field)).is_some_and(|held| return condition.holds(&held));
+        };
         for group in &mut self.groups
         {
             for value in &mut group.values
             {
                 for field in &mut value.fields
                 {
-                    *field = field.take().filter(|field| return has_field(&field.address));
-                    if let Some(field) = field
-                    {
-                        field.also.retain(|address| return has_field(address));
-                    }
+                    *field = field.take().and_then(|field| {
+                        let address = spelled(field.address)?;
+                        return Some(SheetField { address, also: field.also.into_iter().filter_map(&spelled).collect(), ..field });
+                    });
+                }
+                if let Some(record) = &mut value.called_by
+                {
+                    record.address = spelled(record.address.clone()).unwrap_or_else(|| return record.address.clone());
                 }
             }
-            group.values.retain(|value| return value.present().next().is_some());
+            group.values.retain(|value| return value.present().next().is_some() && value.when.iter().all(holds));
         }
         self.groups.retain(|group| return !group.values.is_empty());
         return self;

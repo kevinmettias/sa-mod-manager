@@ -1720,6 +1720,7 @@ address given twice are errors.
 | `[[group.value]] min`, `max` | numbers | none | The least and the most that make sense in the game: both or neither. They give a slider. |
 | `[[group.value]] names` | string, or a list of strings | none | The list of names of the values, or one for each column with `""` for none. `yes-no` needs no list: the field is yes or no, whether the save writes 0 and 1 or false and true. |
 | `[[group.value]] called_by` | table | none | `{ field = "weapons[0].kind", names = "weapons" }`: the value is called by what this field holds, for records in no fixed order. `name` stands where the list has no name for it. |
+| `[[group.value]] when` | list of tables | none | What has to hold for the value to be listed: `{ field = "people.met", bit = 3 }`, or a field with `at_least`, `at_most` or both. For somebody who has a number in the save before he is met, or after he is gone. |
 
 ```toml
 [[names]]

@@ -2,7 +2,7 @@
 //! uses. A record in no fixed place, such as a weapon carried, is told by what it
 //! is, and found in the other save by that as well.
 
-use super::SaveSheet;
+use super::{SaveSheet, SheetCondition, other_spelling};
 use crate::save_layout::annotated::AnnotatedLayout;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -52,7 +52,8 @@ impl SaveSheet
         let mut told = Vec::new();
         for group in &self.groups
         {
-            for value in &group.values
+            let is_listed = |condition: &SheetCondition| return held(&condition.field).is_some_and(|held| return condition.holds(held));
+            for value in group.values.iter().filter(|value| return value.when.iter().all(is_listed))
             {
                 let title = value.title(&held);
                 for (place, field) in value.fields.iter().enumerate()
@@ -84,7 +85,8 @@ impl SaveSheet
         let open = save.fields.iter().filter(|field| return field.closed_by.is_none());
         let held: BTreeMap<&str, String> = open.map(|field| return (field.path.as_str(), field.shown())).collect();
         let unread = (!save.lists_every_field).then_some("");
-        let mut told = self.told(|address| return held.get(address).map(String::as_str).or(unread));
+        let read = |address: &str| return held.get(address).or_else(|| return held.get(other_spelling(address).as_str()));
+        let mut told = self.told(|address| return read(address).map(String::as_str).or(unread));
         for value in told.iter_mut().filter(|value| return value.value.is_empty())
         {
             value.told.clear();
