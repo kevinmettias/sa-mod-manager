@@ -17,6 +17,7 @@ mod icons;
 mod cards;
 mod chips;
 mod progress_marks;
+mod gain_line;
 mod status_bar;
 mod error_banner;
 mod failure_card;

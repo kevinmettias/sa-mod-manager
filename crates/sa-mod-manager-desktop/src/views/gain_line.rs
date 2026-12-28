@@ -1,8 +1,8 @@
 //! How far the whole game was and how far it is now, as one line: what was done before
-//! keeps quiet, and what came grows on at its end when the card is new.
+//! keeps quiet, and what came grows on at its end when its card is new.
 
 use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
-use super::super::super::theme::{self, colors};
+use super::super::theme::{self, colors};
 
 const HEIGHT: f32 = 6.0;
 const ROW: f32 = 20.0;
@@ -10,9 +10,6 @@ const ROW: f32 = 20.0;
 /// Between the figures, and between them and the line.
 const WORD_GAP: f32 = 5.0;
 const FIGURES_GAP: f32 = 12.0;
-
-/// Where the rows below end.
-const RIGHT: f32 = 10.0;
 
 /// Between what was there and what came, and the least of that which is still seen.
 const CUT: f32 = 1.5;
@@ -22,10 +19,12 @@ const LEAST: f32 = 4.0;
 const WAITS: f64 = 0.2;
 const GROWS: f64 = 0.8;
 
-/// Draw it from `left` to the end of the row. The game's own figures stand after it.
-pub(super) fn gain_line(ui: &mut egui::Ui, left: f32, [before, after]: [&str; 2])
+/// Draw it as wide as there is room, with so much left free at both sides. The game's own
+/// figures stand after it, and alone where nothing was gained.
+pub(super) fn gain_line(ui: &mut egui::Ui, [left, right]: [f32; 2], [before, after]: [&str; 2])
 {
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), egui::Sense::hover());
+    let response = response.on_hover_text("The game's own percentage, before and after");
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("From {before}% to {after}%")));
     let colors = colors(ui);
     let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
@@ -34,17 +33,24 @@ pub(super) fn gain_line(ui: &mut egui::Ui, left: f32, [before, after]: [&str; 2]
         ("\u{2192}".to_string(), quiet.clone(), colors.faint),
         (format!("{before}%"), quiet, colors.muted),
     ];
-    let mut right = row.right() - RIGHT;
-    for (words, font, ink) in figures
+    let figures = figures.map(|(words, font, ink)| return (ui.painter().layout_no_wrap(words, font, ink), ink));
+    let gain = shares(before, after);
+    let mut right = row.right() - right;
+    if gain.is_none()
     {
-        let figure = ui.painter().layout_no_wrap(words, font, ink);
+        // Without a line before them they stand where it would begin.
+        let wide: f32 = figures.iter().map(|(figure, _)| return figure.size().x + WORD_GAP).sum();
+        right = right.min(row.left() + left + wide - WORD_GAP);
+    }
+    for (figure, ink) in figures
+    {
         right -= figure.size().x;
         ui.painter().galley(pos2(right, row.center().y - figure.size().y / 2.0), figure, ink);
         right -= WORD_GAP;
     }
     let middle = row.center().y;
     let line = Rect::from_min_max(pos2(row.left() + left, middle - HEIGHT / 2.0), pos2(right + WORD_GAP - FIGURES_GAP, middle + HEIGHT / 2.0));
-    let Some(gain) = shares(before, after).filter(|_| return line.width() > 4.0 * HEIGHT) else
+    let Some(gain) = gain.filter(|_| return line.width() > 4.0 * HEIGHT) else
     {
         return;
     };
@@ -90,7 +96,7 @@ fn grown(ui: &egui::Ui, gain: [&str; 2]) -> f32
         return 1.0;
     }
     let now = ui.input(|input| return input.time);
-    let came = ui.data_mut(|data| return *data.get_temp_mut_or_insert_with(egui::Id::new("map_gain_line").with(gain), || return now));
+    let came = ui.data_mut(|data| return *data.get_temp_mut_or_insert_with(ui.id().with("gain_line").with(gain), || return now));
     let passed = ((now - came - WAITS) / GROWS).clamp(0.0, 1.0);
     if passed < 1.0
     {

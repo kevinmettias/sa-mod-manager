@@ -8,6 +8,7 @@ use super::sections::When;
 use super::story_card::item_link;
 use super::super::cards::{card, heading};
 use super::super::compact_text::Piece;
+use super::super::gain_line::gain_line;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::local_datetime;
 use super::super::moments::ago;
@@ -259,10 +260,6 @@ fn figures(ui: &mut egui::Ui, checklist: &Checklist, shown: &SinceBefore) -> Opt
             let text = theme::strong(ui, format!("{} {words}", turn.figure(count)), theme::BODY_SIZE);
             ui.label(text.color(turn.color(ui)));
         }
-        if let Some((then, now)) = shown.game_percent.as_ref().filter(|(then, now)| return then != now)
-        {
-            ui.label(theme::muted(ui, format!("{then}% → {now}%"))).on_hover_text("The game's own percentage, before and after");
-        }
         let changed = shown.items.iter().filter(|item| return item.is_done).map(|item| return &item.category_id);
         let further = shown.moved.iter().filter(|item| return item.has_more()).map(|item| return &item.category_id);
         let mut changed = changed.chain(further).chain(shown.opened.iter().map(|item| return &item.category_id));
@@ -273,6 +270,11 @@ fn figures(ui: &mut egui::Ui, checklist: &Checklist, shown: &SinceBefore) -> Opt
             action = Some(ChecklistAction::ShowChangesOnMap);
         }
     });
+    if let Some((then, now)) = shown.game_percent.as_ref().filter(|(then, now)| return then != now)
+    {
+        gain_line(ui, [0.0, 0.0], [then, now]);
+        ui.add_space(4.0);
+    }
     return action;
 }
 

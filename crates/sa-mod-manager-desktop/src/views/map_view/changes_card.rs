@@ -6,12 +6,12 @@
 use eframe::egui::{self, Rect, pos2, vec2};
 use super::MapAction;
 use super::floating_windows::CHANGES_CARD;
-use super::gain_line::gain_line;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
 use super::session_card::session_card;
 use super::marker_list::{BADGE_COLUMN, ROW_HEIGHT, RowLook, TEXT_COLUMN, marker_row};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 use super::super::cards::{floating_frame, overline};
+use super::super::gain_line::gain_line;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::local_datetime;
 use super::super::scroll_fade::show_faded_in_card;
@@ -25,6 +25,9 @@ const MOST_ROWS: f32 = 6.0;
 const MOST_OF_HEIGHT: f32 = 0.4;
 
 pub(super) const SIGN_SIDE: f32 = 22.0;
+
+/// Between the end of what a row says and the end of the row.
+const ROW_END: f32 = 10.0;
 
 /// Draw it, unless the card of a place needs the room. What the pointer is on is
 /// marked on the map, so this comes before the map is drawn.
@@ -170,7 +173,7 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
     });
     if let Some((before, after)) = changes.percent.as_ref().filter(|(before, after)| return before != after)
     {
-        gain_line(ui, TEXT_COLUMN, [before, after]);
+        gain_line(ui, [TEXT_COLUMN, ROW_END], [before, after]);
     }
     ui.add_space(4.0);
     return is_closed;
