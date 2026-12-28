@@ -64,7 +64,10 @@ mod tests
 
     fn texts_of(window: &ManagerWindow, context: &egui::Context) -> String
     {
-        let output = context.run(egui::RawInput::default(), |context| window.minimized_game_notice(context));
+        // The line finds its height with the first frame, and draws all of it with the next.
+        let draw = || return context.run(egui::RawInput::default(), |context| window.minimized_game_notice(context));
+        let _ = draw();
+        let output = draw();
         let texts = output.shapes.into_iter().filter_map(|shape| {
             return if let egui::Shape::Text(text) = shape.shape { Some(text.galley.text().to_string()) } else { None };
         });
