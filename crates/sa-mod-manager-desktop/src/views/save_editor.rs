@@ -28,6 +28,7 @@ mod value_check;
 mod writing;
 
 pub(super) use self::save_bar::changes;
+use self::window_frame::Beside;
 pub(super) use self::window_frame::save_editor_draw_window;
 pub(super) use self::raw_tab::save_editor_raw_tab;
 pub(super) use self::edit_controls::save_editor_controls;
@@ -154,7 +155,8 @@ impl ManagerWindow
             }
         }
         let title = editor.loaded.as_ref().and_then(|loaded| return self.save_titles.of(&loaded.place, loaded.read_unix));
-        save_editor_draw_window(ctx, &mut editor, title, &mut open_window, &mut action);
+        let saves = self.saves_to_open();
+        save_editor_draw_window(ctx, &mut editor, &Beside { title, saves: &saves }, &mut open_window, &mut action);
         self.save_titles.read_wanted(ctx, &self.game_root());
         self.save_editor = editor;
         if !open_window

@@ -17,9 +17,9 @@ use super::toolbar::bar_title;
 use crate::theme::{self, colors};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-const MENU_WIDTH: f32 = 400.0;
+pub(super) const MENU_WIDTH: f32 = 400.0;
 const MENU_HEIGHT: f32 = 420.0;
 const LINE_HEIGHT: f32 = 30.0;
 
@@ -76,6 +76,34 @@ impl OfferedSave
             None => [local_datetime(self.unix), time],
         };
     }
+}
+
+/// A save of the game's own folder as a list offers it to be opened.
+pub(super) struct SaveToOpen
+{
+    path: PathBuf,
+    /// The name of its file, for the hint.
+    file: String,
+    line: [String; 2],
+    mark: Option<Color32>,
+}
+
+/// The saves one below the other, and the one that was clicked. The open one is marked.
+pub(super) fn saves_to_open_lines(ui: &mut egui::Ui, saves: &[SaveToOpen], open: Option<&Path>) -> Option<PathBuf>
+{
+    let mut chosen = None;
+    egui::ScrollArea::vertical().max_height(MENU_HEIGHT).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        for save in saves
+        {
+            let [name, when] = &save.line;
+            if save_line(ui, save.mark, [name, when], open == Some(save.path.as_path())).on_hover_text(&save.file).clicked()
+            {
+                chosen = Some(save.path.clone());
+            }
+        }
+    });
+    return chosen;
 }
 
 /// The most letters a name has that a person gave or the game shows.
@@ -222,6 +250,18 @@ impl ManagerWindow
         self.map_panel.reload_from_files();
         self.game_icons.read_again();
         self.saves_changed_on_disk();
+    }
+
+    /// The saves in the game's own folder, the newest first, to open one of them.
+    pub(super) fn saves_to_open(&self) -> Vec<SaveToOpen>
+    {
+        let mut saves = self.folder_saves();
+        saves.sort_by_key(|save| return Reverse(save.unix));
+        let named = saves.into_iter().map(|save| {
+            let save = self.titled(save);
+            return SaveToOpen { line: save.line(), mark: save.campaign.as_ref().map(campaign_color), path: save.place.path(), file: save.name };
+        });
+        return named.collect();
     }
 
     /// The newest save that can be read, with its name and its time, where the one that is
@@ -417,6 +457,7 @@ fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
 mod tests
 {
     use super::*;
+    use super::super::shown_words::{press, shown_words};
     use crate::workspace::SaveFile;
 
     fn line(name: &str, unix: u64) -> [String; 2]
@@ -439,12 +480,37 @@ mod tests
         assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
     }
 
+    fn sample_save() -> Vec<u8>
+    {
+        let sample = crate::test_support::repository_root().join("packages/saints-row-2/fixtures/progress_fixture.bbsave");
+        return std::fs::read(sample).expect("read the sample save");
+    }
+
+    #[test]
+    fn the_editor_lists_the_saves_of_the_game_and_opens_the_one_clicked()
+    {
+        let root = crate::test_support::test_fixture_root("picker-editor");
+        let mut ui = ManagerWindow::new(root.clone(), crate::preferences::UiPreferences::default());
+        for name in ["first.bbsave", "second.bbsave"]
+        {
+            let path = root.join(name);
+            std::fs::write(&path, sample_save()).expect("write a save");
+            ui.save_panel.files.push(SaveFile { name: name.to_string(), path: path.display().to_string(), size: 0, mtime_unix: 0, slot: None });
+        }
+        ui.save_editor.open = true;
+        let words = shown_words(|context| ui.save_editor_window(context));
+        assert!(words.contains("first.bbsave") && words.contains("Open a save"), "{words}");
+        press(|context| ui.save_editor_window(context), "second.bbsave");
+        let opened = ui.save_editor.loaded.as_ref().map(|loaded| return loaded.path.clone());
+        assert_eq!(opened, Some(root.join("second.bbsave")), "{:?}", ui.save_editor.error);
+        std::fs::remove_dir_all(&root).expect("clean up");
+    }
+
     #[test]
     fn a_save_that_can_be_read_is_offered_in_place_of_a_broken_one()
     {
         let root = crate::test_support::test_fixture_root("picker-instead");
-        let sample = crate::test_support::repository_root().join("packages/saints-row-2/fixtures/progress_fixture.bbsave");
-        let whole = std::fs::read(sample).expect("read the sample save");
+        let whole = sample_save();
         let mut ui = ManagerWindow::new(root.clone(), crate::preferences::UiPreferences::default());
         let mut put = |name: &str, bytes: &[u8], mtime_unix: u64| {
             let path = root.join(name);

@@ -6,6 +6,7 @@ use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle};
 use super::super::chips::choice;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::{notice, notice_with, text_field, titled_card, told};
+use super::super::save_picker::{MENU_WIDTH, SaveToOpen, saves_to_open_lines};
 use super::super::save_questions::protection_chip;
 use super::super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
 use super::super::local_datetime;
@@ -16,6 +17,7 @@ use super::{
     SaveEditorAction, save_editor_controls, save_editor_new_address, save_editor_preset, save_editor_raw_tab, save_editor_rows,
 };
 use crate::theme::{self, colors};
+use std::path::{Path, PathBuf};
 
 const SHEET_SIZE: egui::Vec2 = vec2(1060.0, 760.0);
 const FOOT_HEIGHT: f32 = 30.0;
@@ -29,16 +31,25 @@ pub(super) fn window_id() -> egui::Id
     return egui::Id::new("save_editor_window");
 }
 
+/// What the window knows beside what is open in the editor.
+pub(in crate::views) struct Beside<'a>
+{
+    /// What the game calls the open save.
+    pub(in crate::views) title: Option<&'a SaveTitle>,
+    /// The saves of the game, to open one of them.
+    pub(in crate::views) saves: &'a [SaveToOpen],
+}
+
 pub(in crate::views) fn save_editor_draw_window(
     ctx: &egui::Context,
     editor: &mut SaveEditorState,
-    title: Option<&SaveTitle>,
+    beside: &Beside<'_>,
     open_window: &mut bool,
     action: &mut Option<SaveEditorAction>,
 )
 {
     let place = editor.loaded.as_ref().map_or_else(|| return "No save is open".to_string(), |loaded| {
-        let known = title.map(|title| return [title.line(), title.played.clone()]).unwrap_or_default();
+        let known = beside.title.map(|title| return [title.line(), title.played.clone()]).unwrap_or_default();
         let parts: Vec<String> = known.into_iter().flatten().chain([loaded.place.in_short()]).collect();
         return parts.join("  ·  ");
     });
@@ -53,16 +64,17 @@ pub(in crate::views) fn save_editor_draw_window(
     };
     let mut picked = None;
     let is_loaded = editor.loaded.is_some();
+    let open = editor.loaded.as_ref().map(|loaded| return loaded.path.clone());
     let pick = |ui: &mut egui::Ui| {
-        if is_loaded && labeled_button(ui, Icon::Folder, "Open another…", Weight::Plain).clicked()
+        if is_loaded
         {
-            picked = pick_save();
+            picked = open_another(ui, beside.saves, open.as_deref());
         }
     };
     *open_window = sheet.show(ctx, pick, |ui| {
         if !is_loaded
         {
-            nothing_open(ui, editor, action);
+            nothing_open(ui, editor, beside.saves, action);
             return;
         }
         strip(ui, editor, action);
@@ -96,13 +108,39 @@ pub(in crate::views) fn save_editor_draw_window(
     }
 }
 
-fn pick_save() -> Option<std::path::PathBuf>
+fn pick_save() -> Option<PathBuf>
 {
     return rfd::FileDialog::new().set_title("Select a save file").pick_file();
 }
 
+/// The button that opens another save: one of the game, or any file.
+fn open_another(ui: &mut egui::Ui, saves: &[SaveToOpen], open: Option<&Path>) -> Option<PathBuf>
+{
+    let button = labeled_button(ui, Icon::Folder, "Open another…", Weight::Plain);
+    if saves.is_empty()
+    {
+        return button.clicked().then(pick_save).flatten();
+    }
+    let menu = ui.id().with("open_another");
+    if button.clicked()
+    {
+        ui.memory_mut(|memory| memory.toggle_popup(menu));
+    }
+    let mut picked = None;
+    egui::popup_below_widget(ui, menu, &button, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+        ui.set_width(MENU_WIDTH);
+        picked = saves_to_open_lines(ui, saves, open);
+        ui.separator();
+        if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).clicked()
+        {
+            picked = pick_save();
+        }
+    });
+    return picked;
+}
+
 /// Where a save is asked for while none is open.
-fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
+fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, saves: &[SaveToOpen], action: &mut Option<SaveEditorAction>)
 {
     egui::Frame::new().inner_margin(Margin::same(SHEET_MARGIN as i8)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 10.0;
@@ -113,6 +151,10 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
         }
         titled_card(ui, Icon::Saves, "Open a save", |ui| {
             told(ui, "Every value of it can be looked at, and those that are understood can be changed. Nothing is written until you apply the changes to the save.");
+            if let Some(path) = saves_to_open_lines(ui, saves, None)
+            {
+                *action = Some(SaveEditorAction::Open(path));
+            }
             ui.horizontal(|ui| {
                 let field = ui.add(text_field(&mut editor.path_input).hint_text("The path of a save").desired_width(PATH_WIDTH));
                 let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
