@@ -12,6 +12,7 @@ use crate::capabilities::world_map::drawing::{MapDrawing, PlacedDrawing};
 use std::sync::OnceLock;
 
 mod drawn;
+mod ground_color;
 mod whole_picture;
 
 /// The side of one square tile, in picture pixels. With its border it is 512, which

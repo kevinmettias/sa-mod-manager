@@ -301,20 +301,37 @@ pub(crate) fn mixed(from: Color32, to: Color32, part: f32) -> Color32
     return from.lerp_to_gamma(to, part);
 }
 
-/// The same colour, no stronger than `most`. Its hue and how light it is stay as the
-/// eye sees them, which is why this is reckoned in OKLab: there the distance from the
-/// grey is the strength of a colour. A pure screen green has 0.29, and what lies over
-/// a map in large areas is quiet enough at about half of that.
-pub(crate) fn calmed(color: Color32, most: f32) -> Color32
+/// A colour as the eye sees it, in OKLab: how light it is, and how far it lies from the
+/// grey towards red and towards yellow.
+fn as_seen(color: Color32) -> [f32; 3]
 {
     let light = |channel: u8| return egui::ecolor::linear_f32_from_gamma_u8(channel);
     let (red, green, blue) = (light(color.r()), light(color.g()), light(color.b()));
     let long = (0.412_221_46 * red + 0.536_332_55 * green + 0.051_445_995 * blue).cbrt();
     let middle = (0.211_903_5 * red + 0.680_699_5 * green + 0.107_396_96 * blue).cbrt();
     let short = (0.088_302_46 * red + 0.281_718_85 * green + 0.629_978_7 * blue).cbrt();
-    let lightness = 0.210_454_26 * long + 0.793_617_8 * middle - 0.004_072_047 * short;
-    let to_red = 1.977_998_5 * long - 2.428_592_2 * middle + 0.450_593_7 * short;
-    let to_yellow = 0.025_904_037 * long + 0.782_771_77 * middle - 0.808_675_77 * short;
+    return [
+        0.210_454_26 * long + 0.793_617_8 * middle - 0.004_072_047 * short,
+        1.977_998_5 * long - 2.428_592_2 * middle + 0.450_593_7 * short,
+        0.025_904_037 * long + 0.782_771_77 * middle - 0.808_675_77 * short,
+    ];
+}
+
+/// How far apart two colours look. Black and white are 1 apart, and two shades of one
+/// colour side by side are told apart from about 0.02.
+pub(crate) fn apart(one: Color32, other: Color32) -> f32
+{
+    let squares = as_seen(one).into_iter().zip(as_seen(other)).map(|(one, other)| return (one - other).powi(2));
+    return squares.sum::<f32>().sqrt();
+}
+
+/// The same colour, no stronger than `most`. Its hue and how light it is stay as the
+/// eye sees them, which is why this is reckoned in OKLab: there the distance from the
+/// grey is the strength of a colour. A pure screen green has 0.29, and what lies over
+/// a map in large areas is quiet enough at about half of that.
+pub(crate) fn calmed(color: Color32, most: f32) -> Color32
+{
+    let [lightness, to_red, to_yellow] = as_seen(color);
     let strength = to_red.hypot(to_yellow);
     if strength <= most
     {

@@ -609,23 +609,6 @@ mod tests
         }
     }
 
-    /// How far apart two colours look: their distance in OKLab, times 100.
-    fn apart(one: Color32, other: Color32) -> f32
-    {
-        let lab = |color: Color32| {
-            let [red, green, blue, _] = egui::Rgba::from(color).to_array();
-            let cone = |parts: [f32; 3]| return (parts[0] * red + parts[1] * green + parts[2] * blue).cbrt();
-            let (long, middle, short) = (cone([0.412_22, 0.536_33, 0.051_45]), cone([0.211_9, 0.680_7, 0.107_4]), cone([0.088_3, 0.281_72, 0.629_98]));
-            return [
-                0.210_45 * long + 0.793_62 * middle - 0.004_07 * short,
-                1.978 * long - 2.428_59 * middle + 0.450_59 * short,
-                0.025_9 * long + 0.782_77 * middle - 0.808_68 * short,
-            ];
-        };
-        let squares = lab(one).into_iter().zip(lab(other)).map(|(one, other)| return (one - other).powi(2));
-        return squares.sum::<f32>().sqrt() * 100.0;
-    }
-
     #[test]
     fn the_second_twelve_colours_are_told_apart_from_all_of_the_first_two_rounds()
     {
@@ -633,8 +616,8 @@ mod tests
         {
             for other in (0..24).filter(|other| return *other != later)
             {
-                let apart = apart(category_color(later), category_color(other));
-                assert!(apart >= 10.0, "the colours of category {later} and {other} are {apart} apart");
+                let apart = theme::apart(category_color(later), category_color(other));
+                assert!(apart >= 0.1, "the colours of category {later} and {other} are {apart} apart");
             }
         }
     }

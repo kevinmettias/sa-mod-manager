@@ -18,13 +18,17 @@ const RED: Color32 = Color32::from_rgb(232, 66, 72);
 const ORANGE: Color32 = Color32::from_rgb(242, 137, 48);
 const YELLOW: Color32 = Color32::from_rgb(238, 203, 66);
 
-/// How much of the colour lies over the map: little, as at the start of a story
-/// most of the map is closed. The edge says it in full.
-const TINT: f32 = 0.14;
+/// How far the colour moves the ground from how it looks without it: little, as at the
+/// start of a story most of the map is closed. The edge says it in full. On a dark map a
+/// tenth of a bright colour is as much to the eye as a fifth of it on a light one.
+const MOVED: f32 = 0.036;
+const TINTS: std::ops::RangeInclusive<f32> = 0.05..=0.16;
+/// So much of the colour is tried to see how far it moves a ground.
+const TRIED: f32 = 0.1;
 /// Who has come closer than the whole of a part wants to see its streets. From where it
 /// is so many times as large as the canvas its colour makes room for them, and where it
 /// is so many times, this much is left; a word over the map still says that it is closed.
-const MAKES_ROOM: std::ops::RangeInclusive<f32> = 0.9..=2.2;
+const MAKES_ROOM: std::ops::RangeInclusive<f32> = 0.5..=1.2;
 const LEFT_UP_CLOSE: f32 = 0.25;
 const EDGE: f32 = 0.9;
 /// The colour grows stronger towards the edge from so far inside, and from no more
@@ -100,9 +104,10 @@ pub(super) fn draw_closed_areas(painter: &egui::Painter, shapes: &[ClosedShape],
     for shape in shapes
     {
         let color = closed_color(&shape.area);
+        let tint = shape.ground.map_or(TRIED, |ground| return tint_over(ground, color));
         for part in seen_parts(painter, shape, placed)
         {
-            draw_part(painter, part, placed, color);
+            draw_part(painter, part, placed, (color, tint));
         }
     }
 }
@@ -118,9 +123,16 @@ fn on_screen(placed: Rect, part: Rect) -> Rect
     return Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
 }
 
-fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Color32)
+/// How much of a colour moves a ground as far as any other one is moved.
+fn tint_over(ground: Color32, color: Color32) -> f32
 {
-    tint_part(painter, part, placed, color.gamma_multiply(TINT * left_of_tint(on_screen(placed, part.bounds), painter.clip_rect())));
+    let moved = theme::apart(ground, theme::mixed(ground, color, TRIED));
+    return (TRIED * MOVED / moved.max(0.001)).clamp(*TINTS.start(), *TINTS.end());
+}
+
+fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, (color, tint): (Color32, f32))
+{
+    tint_part(painter, part, placed, color.gamma_multiply(tint * left_of_tint(on_screen(placed, part.bounds), painter.clip_rect())));
     let line = on_canvas(&part.corners, placed);
     let width = GLOW_WIDTH.min(on_screen(placed, part.bounds).size().min_elem() * MOST_OF_PART);
     painter.add(glow(&line, true, width, color.gamma_multiply(GLOW)));
@@ -352,9 +364,23 @@ mod tests
     {
         let canvas = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 600.0));
         let left = |times: f32| return left_of_tint(Rect::from_center_size(canvas.center(), vec2(300.0 * times, 1200.0 * times)), canvas);
-        assert!((left(0.8) - 1.0).abs() < 0.001, "all of it fits on the canvas");
-        assert!(left(1.5) < left(1.2) && left(1.2) < 1.0);
+        assert!((left(0.45) - 1.0).abs() < 0.001, "all of it fits on the canvas");
+        assert!(left(1.0) < left(0.7) && left(0.7) < 1.0);
         assert!((left(4.0) - LEFT_UP_CLOSE).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_dark_ground_gets_less_of_the_colour_and_is_moved_as_far()
+    {
+        let grounds = [Color32::from_rgb(40, 43, 44), Color32::from_rgb(84, 88, 90), Color32::from_rgb(190, 190, 176)];
+        let [dark, between, light] = grounds.map(|ground| return tint_over(ground, ORANGE));
+        assert!(dark < between && between < light, "{dark} {between} {light}");
+        assert!(light <= *TINTS.end(), "the streets of a light map are seen as well");
+        for (ground, tint) in grounds.into_iter().zip([dark, between])
+        {
+            let moved = theme::apart(ground, theme::mixed(ground, ORANGE, tint));
+            assert!((moved - MOVED).abs() < MOVED * 0.25, "{ground:?} is moved by {moved}");
+        }
     }
 
     #[test]
@@ -364,7 +390,7 @@ mod tests
         let plate_on = |width: f32| {
             let corners = [pos2(0.0, 0.0), pos2(width, 0.0), pos2(width, 1.0), pos2(0.0, 1.0)].to_vec();
             let area = closed("The mainland", Some("A bridge too far away"));
-            let shape = ClosedShape { area: area.into(), parts: vec![AreaPart::new(corners).expect("an outline")], barriers: Vec::new() };
+            let shape = ClosedShape { area: area.into(), parts: vec![AreaPart::new(corners).expect("an outline")], barriers: Vec::new(), ground: None };
             let mut plate = None;
             let _ = egui::Context::default().run(egui::RawInput { screen_rect: Some(canvas), ..Default::default() }, |context| {
                 let painter = context.layer_painter(egui::LayerId::background());
