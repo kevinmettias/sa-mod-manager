@@ -205,6 +205,7 @@ mod tests
 {
     use std::sync::Arc;
     use super::*;
+    use super::super::route_wish::{BesideRoute, RouteWish};
     use crate::capabilities::world_map::MarkerState;
     use crate::preferences::UiPreferences;
     use crate::window::sample_map;
@@ -249,6 +250,22 @@ mod tests
         assert_eq!(stops(&window), ["c"], "nobody asked for a round");
         window.turn_way_to(&key("c"));
         assert!(window.map_panel.route.is_none());
+    }
+
+    #[test]
+    fn a_route_through_chosen_places_leads_to_no_others()
+    {
+        let mut window = window("route-card-chosen", ["a", "b", "c"]);
+        window.map_panel.person = Some("Nobody".to_string());
+        let wish = RouteWish { beside: BesideRoute::Region("North".to_string()), places: vec![key("a"), key("c")] };
+        window.plan_wished_route(wish, None, None);
+        assert_eq!(stops(&window), ["a", "c"], "the map shows none of them, for they are in no region");
+        assert_eq!((window.map_panel.region.as_deref(), window.map_panel.person.as_deref()), (Some("North"), None));
+        let wish = RouteWish { beside: BesideRoute::Everything, places: vec![key("b")] };
+        window.plan_wished_route(wish, None, None);
+        assert_eq!(stops(&window), ["b"]);
+        window.map_panel.want_route(None);
+        assert_eq!(stops(&window).len(), 3, "the next one has all that are shown again");
     }
 
     #[test]

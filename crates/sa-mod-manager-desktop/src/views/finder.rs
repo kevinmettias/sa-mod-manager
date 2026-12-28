@@ -452,22 +452,16 @@ impl ManagerWindow
         }
     }
 
-    /// Open the map with a way through all that is left.
-    pub(super) fn plan_route_through_the_rest(&mut self, has_story: bool)
-    {
-        self.want_route_through_the_rest(has_story);
-        self.tab = UiTab::Map;
-    }
-
     /// Lead the map through all that is left in its region, or through what can
     /// be done now where the save tells how far the story is.
-    pub(super) fn want_route_through_the_rest(&mut self, has_story: bool)
+    pub(super) fn plan_route_through_the_rest(&mut self, has_story: bool)
     {
         // What the user hid on the map stays out of the way there.
         self.map_panel.search.clear();
         self.map_panel.person = None;
         (self.map_panel.only_missing, self.map_panel.only_now) = (true, has_story);
-        self.map_panel.route_wanted = true;
+        self.map_panel.want_route(None);
+        self.tab = UiTab::Map;
     }
 
     /// Show what a search finds in the checklist, done or not.

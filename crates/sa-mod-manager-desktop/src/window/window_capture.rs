@@ -9,6 +9,7 @@ use super::{
 };
 use super::{ModDetailsTab, resolve_initial_game_root};
 use super::windowless::{Sheet, run_without_window};
+use super::super::views::open_route_menu;
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -53,6 +54,8 @@ pub(super) struct WindowCapture
     /// How far the list under the pointer is scrolled once everything is drawn, and when it was.
     scroll: Option<egui::Vec2>,
     scrolled: Option<Instant>,
+    /// The menu of a route is open in the picture.
+    opens_route_menu: bool,
     /// Pixels to a point.
     scale: f32,
     settled: u32,
@@ -90,6 +93,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         pointer: None,
         scroll: None,
         scrolled: None,
+        opens_route_menu: false,
         scale: USUAL_SCALE,
         settled: 0,
         is_requested: false,
@@ -139,6 +143,8 @@ fn apply_view(
         "now" => ui.map_panel.only_now = value == "true",
         // Planned once the map is read, from where the player saved.
         "route" => ui.map_panel.route_wanted = value == "true",
+        // The menu that asks what a route leads through.
+        "route-menu" => capture.opens_route_menu = value == "true",
         "changes" => ui.map_panel.changes_wanted = value == "true",
         // How much is done in each district.
         "shares" => ui.map_panel.shares_shown = value == "true",
@@ -413,6 +419,10 @@ impl ManagerWindow
     /// Take the picture once the panels have settled, and close after it.
     pub(super) fn tick_capture(&mut self, context: &egui::Context)
     {
+        if self.capture.as_ref().is_some_and(|capture| return capture.opens_route_menu)
+        {
+            open_route_menu(context);
+        }
         let is_busy = self.task.is_some()
             || self.health_check.is_running()
             || self.content.scan.is_running()

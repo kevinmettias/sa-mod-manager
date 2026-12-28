@@ -194,12 +194,7 @@ impl ManagerWindow
                 self.completion.list_all_of(filter, ChecklistGrouping::Category);
                 self.leave_beside_game(context, Some(UiTab::Completion));
             }
-            ChecklistAction::PlanRoute =>
-            {
-                let has_story = self.completion.checklist.as_ref().is_some_and(|checklist| return checklist.report.story.is_some());
-                (self.map_panel.region, self.map_panel.character) = (None, None);
-                self.want_route_through_the_rest(has_story);
-            }
+            ChecklistAction::PlanRoute(wish) => self.plan_wished_route(wish, None, None),
             ChecklistAction::StepRoute(forward) => self.step_route(forward),
             ChecklistAction::EndRoute => self.end_route(),
             _ => {}

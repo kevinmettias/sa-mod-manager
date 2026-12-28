@@ -15,6 +15,8 @@ use self::list_head::{Explained, HeadOf, ListHead};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::route_card::PlannedWay;
+pub(crate) use self::route_wish::open_route_menu;
+use self::route_wish::RouteWish;
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
@@ -50,6 +52,7 @@ mod next_card;
 mod opened_list;
 mod region_table;
 mod route_card;
+mod route_wish;
 mod sections;
 mod since;
 mod skills_card;
@@ -219,8 +222,8 @@ enum ChecklistAction
     Point(MarkerKey),
     /// List what can be done now by its distance.
     ListNearest,
-    /// Open the map with a way through what can be done now.
-    PlanRoute,
+    /// Open the map with a way through these places.
+    PlanRoute(RouteWish),
     /// Go on to the next stop of the route, or back to the one before.
     StepRoute(bool),
     EndRoute,
@@ -274,10 +277,12 @@ impl ManagerWindow
                 self.list_nearest();
                 self.tab = UiTab::Completion;
             }
-            Some(ChecklistAction::PlanRoute) =>
+            Some(ChecklistAction::PlanRoute(wish)) =>
             {
-                (self.map_panel.region, self.map_panel.character) = (None, None);
-                self.plan_route_through_the_rest(checklist.report.story.is_some());
+                self.completion.checklist = Some(checklist);
+                self.plan_wished_route(wish, None, None);
+                self.tab = UiTab::Map;
+                return;
             }
             Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),
             Some(ChecklistAction::EndRoute) => self.end_route(),
@@ -601,11 +606,10 @@ impl ManagerWindow
             }
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             Some(ChecklistAction::ListNearest) => self.list_nearest(),
-            Some(ChecklistAction::PlanRoute) =>
+            Some(ChecklistAction::PlanRoute(wish)) =>
             {
-                self.map_panel.region.clone_from(&self.completion.region);
-                self.map_panel.character.clone_from(&self.completion.character);
-                self.plan_route_through_the_rest(checklist.report.story.is_some());
+                self.plan_wished_route(wish, self.completion.region.clone(), self.completion.character.clone());
+                self.tab = UiTab::Map;
             }
             Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),
             Some(ChecklistAction::EndRoute) => self.end_route(),

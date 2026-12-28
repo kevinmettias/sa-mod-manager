@@ -6,14 +6,15 @@ use super::{ChecklistAction, Checklist, sign_of_list};
 use super::group_cards::{GOAL_WORDS, list_tile};
 use super::item_cell::{Marking, items_to_mark};
 use super::listing::{ItemGroup, ListedItem, MapPart};
+use super::route_wish::{BesideRoute, RouteWish};
 use super::super::super::theme;
 use super::super::chips::Chip;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::compact_text::as_sentence;
 
-/// The room that the button to the map takes with the cross beside it, and each
-/// button that marks everything. With less the latter are icons alone.
-const MAP_BUTTON_ROOM: f32 = 200.0;
+/// The room that the button to the map takes with the cross and a route beside it, and
+/// each button that marks everything. With less only the first has words.
+const MAP_BUTTON_ROOM: f32 = 330.0;
 const MARK_BUTTON_ROOM: f32 = 160.0;
 
 /// How the list of a group stands on the page.
@@ -148,6 +149,15 @@ impl HeadOf<'_>
             if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text(hint).clicked()
             {
                 action = Some(ChecklistAction::ShowPartOnMap(part));
+            }
+        }
+        let beside = mapped.map(|category| return BesideRoute::Categories(vec![category.id.clone()])).or(group.on_the_map().map(BesideRoute::Part));
+        if let Some(wish) = RouteWish::through(&checklist.mapped, group.items.iter(), beside.unwrap_or(BesideRoute::Everything))
+        {
+            let button = if is_wide { labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain) } else { icon_button(ui, Icon::Route, "Plan a route") };
+            if button.on_hover_text("Open the map with a way through what is listed here and can be done now").clicked()
+            {
+                action = Some(ChecklistAction::PlanRoute(wish));
             }
         }
         for (text, icon, done, items) in offers

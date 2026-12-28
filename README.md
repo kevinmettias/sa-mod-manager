@@ -138,7 +138,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   each kind that you can do now, and until when where the story takes it away; what needs more money or
   training than you have comes after that, and what the game's own 100% does not need stands last, both under
   words that say so. A click shows an item on the map,
-  and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
+  and "Plan a route" leads through what is left: all of it, your goals, or one kind such as the oysters. An open list has the
+  same button, for what is listed there: a category, a district, what one person gives, or what a search found. A wide window has "Next up" and the skills in a column of
   their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
   The star at the corner of a card, or "Goal" in the head of its open list, makes a category one of your goals. They
   stand first on the checklist until they are complete, in "Next up" and on the Overview, and "Show on the map"
@@ -185,7 +186,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   `Ctrl+B`, the button in the top bar, or "Small window" on the Overview while a game runs, turns the manager into
   a small window beside the game: how far your save is, the map around you, what lies nearest of each kind, and the
   story. Click a line and the map leads there along the streets, with how far it still is; click it again to let it
-  go. "Plan a route" leads through everything that can be done now: "Your route" lists the next stops, and its arrows go on
+  go. "Plan a route" asks what it is to lead through: everything that can be done now, all of that in the region you are in,
+  your goals, or one kind of thing. "Your route" lists the next stops, and its arrows go on
   to the next one or back. Completion lists them as well while a route is planned, and so does the Overview of a wide window. The small window stays above the
   game until you turn that off with the button beside the percentage. A game that has the whole screen for itself covers it
   nevertheless, so let the game run in a window or borderless, or put the small window on another screen. It keeps the

@@ -632,6 +632,8 @@ pub(crate) struct MapPanelState
     shown_profile: Option<String>,
     /// Where that route starts, when that is not where the game goes on.
     route_start: Option<[f64; 2]>,
+    /// The only places it leads to, when those are not all that are shown.
+    route_through: Option<Vec<MarkerKey>>,
     /// Another window of the program lies over the map and gets the keys.
     pub(crate) is_covered: bool,
     /// The place of the world that the open context menu is about, and the
@@ -692,6 +694,15 @@ impl MapPanelState
     pub(crate) fn want_route(&mut self, start: Option<[f64; 2]>)
     {
         (self.route_wanted, self.route_start) = (true, start);
+        self.route_through = None;
+        self.plan_wanted_route();
+    }
+
+    /// Plan a route through these places and no others, whatever the map shows.
+    pub(crate) fn want_route_through(&mut self, places: Vec<MarkerKey>)
+    {
+        (self.route_wanted, self.route_start) = (true, None);
+        self.route_through = Some(places);
         self.plan_wanted_route();
     }
 
@@ -766,11 +777,17 @@ impl MapPanelState
     }
 
     /// Plan the way from `start` through every marker that is shown and
-    /// missing, and go to its first stop.
+    /// missing, or through the places that were asked for, and go to its first stop.
     pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
     {
+        let places = self.route_through.take();
         let is_closed = |marker: &MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
-        let shown = map.model.markers.iter().filter(|marker| return self.shows(map, marker) && self.pins.hiding(marker).is_none());
+        let is_wanted = |marker: &MapMarker| return match &places
+        {
+            Some(places) => places.contains(&MarkerKey::of(marker)),
+            None => self.shows(map, marker),
+        };
+        let shown = map.model.markers.iter().filter(|marker| return is_wanted(marker) && self.pins.hiding(marker).is_none());
         let choice = RouteChoice::among(shown, is_closed);
         let left = choice.closed.len();
         let route = MapRoute::plan(&map.model, (self.travel, self.order), start, choice.open.into_iter());
@@ -905,7 +922,7 @@ impl MapPanelState
         self.link = None;
         (self.outlined, self.area_wanted) = (Vec::new(), None);
         self.fit_wanted = false;
-        (self.route_wanted, self.route_start) = (false, None);
+        (self.route_wanted, self.route_start, self.route_through) = (false, None, None);
         (self.changes, self.changes_wanted, self.changes_in_view, self.session) = (None, false, false, None);
         self.forget_view();
         self.glide.arrive();

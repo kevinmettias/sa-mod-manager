@@ -68,6 +68,7 @@ use self::layout_metrics::{
     COMPACT_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH,
     CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS,
 };
+pub(crate) use self::completion_tab::open_route_menu;
 use self::palette::{MOD_COLORS, meta_color};
 use self::compact_text::clip_text;
 

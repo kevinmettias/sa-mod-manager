@@ -6,11 +6,12 @@ use eframe::egui;
 use super::ChecklistAction;
 use super::item_row::{ItemRow, about_item, sign_of_item, small_font};
 use super::route_card::{PlannedWay, route_card};
+use super::route_wish::route_menu;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{CARD_GAP, card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
 use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
-use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::icons::Icon;
 use super::super::state_marks::availability_color;
 use super::sections::When;
 use super::super::super::theme::{self, colors};
@@ -38,13 +39,13 @@ const WHOLE_BUTTON: f32 = 330.0;
 const LEAST_KINDS: usize = 3;
 
 /// The nearest item of one kind.
-struct NextItem<'a>
+pub(super) struct NextItem<'a>
 {
-    item: &'a ListedItem,
+    pub(super) item: &'a ListedItem,
     /// How many others of its category can be done now.
-    others: usize,
+    pub(super) others: usize,
     turn: Turn,
-    is_goal: bool,
+    pub(super) is_goal: bool,
 }
 
 /// The nearest of each kind, those of the goals first.
@@ -129,9 +130,9 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 {
                     action = Some(ChecklistAction::ListNearest);
                 }
-                if route_button(ui, whole_button)
+                if let Some(wish) = route_menu(ui, checklist, (&nearest, &kinds), whole_button)
                 {
-                    action = Some(ChecklistAction::PlanRoute);
+                    action = Some(ChecklistAction::PlanRoute(wish));
                 }
             });
         });
@@ -165,13 +166,6 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         }
     });
     return action;
-}
-
-/// Whether a way through what is next was asked for.
-fn route_button(ui: &mut egui::Ui, is_whole: bool) -> bool
-{
-    let route = labeled_button(ui, Icon::Route, if is_whole { "Plan a route" } else { "Route" }, Weight::Plain);
-    return route.on_hover_text("Plan a way through all of them. What needs more money or skill than you have stays out of it").clicked();
 }
 
 /// One kind with its nearest item.
