@@ -83,6 +83,7 @@ use self::layout_metrics::{
 };
 pub(crate) use self::completion_tab::open_route_menu;
 pub(crate) use self::mod_list::open_drawer;
+pub(crate) use self::page_parts::open_cards;
 pub(crate) use self::toolbar::paint_program_mark;
 pub(crate) use self::icons::{Icon, Weight, labeled_button};
 use self::palette::{MOD_COLORS, meta_color};

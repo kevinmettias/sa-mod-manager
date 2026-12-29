@@ -492,6 +492,19 @@ impl<'a> CategoryLook<'a>
 
 impl CategoryLook<'_>
 {
+    /// The quiet mark of a place that has nothing of the checklist: smaller, and with a dark
+    /// edge in place of the bright one.
+    pub(super) fn paint_plain_venue(self, painter: &egui::Painter, center: Pos2, side: f32)
+    {
+        let fill = theme::mixed(self.color, DARK_GROUND, 0.22);
+        let area = Rect::from_center_size(center, Vec2::splat(side));
+        painter.rect(area, side * 0.26, fill, Stroke::new(1.2_f32, DARK_GROUND), egui::StrokeKind::Middle);
+        if side >= SIGN_RADIUS * 1.5
+        {
+            self.paint_sign(painter, center, side * 0.48, [INK, fill]);
+        }
+    }
+
     /// The mark of a place that many items share, such as a shop: a square with the sign of
     /// what it has. The bar at its foot says how much of that is done, once there is room.
     pub(super) fn paint_venue(self, painter: &egui::Painter, center: Pos2, side: f32, standing: Standing, share: f32)

@@ -155,6 +155,18 @@ pub(super) struct FoldCard<'a>
     is_told_inside: bool,
 }
 
+/// Where the names of the cards are kept that a picture is to show unfolded.
+const OPEN_CARDS: &str = "open_cards";
+
+/// Unfold these cards, by their keys or titles, wherever they are drawn.
+pub(crate) fn open_cards(context: &egui::Context, cards: &[String])
+{
+    if !cards.is_empty()
+    {
+        context.data_mut(|data| data.insert_temp(egui::Id::new(OPEN_CARDS), cards.to_vec()));
+    }
+}
+
 /// `title` says what the card holds and `told` what it is for or how it stands.
 pub(super) fn fold_card<'a>(icon: Icon, title: impl Into<Said<'a>>, told: &'a str) -> FoldCard<'a>
 {
@@ -194,7 +206,8 @@ impl<'a> FoldCard<'a>
     {
         let id = ui.make_persistent_id(("fold_card", self.key.unwrap_or(self.title.name())));
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
-        if self.is_asked_for
+        let is_wanted = |name: &str| return ui.data(|data| return data.get_temp::<Vec<String>>(egui::Id::new(OPEN_CARDS))).is_some_and(|cards| return cards.iter().any(|card| return card == name));
+        if self.is_asked_for || is_wanted(self.key.unwrap_or(self.title.name()))
         {
             state.set_open(true);
         }

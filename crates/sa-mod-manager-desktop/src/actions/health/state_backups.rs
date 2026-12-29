@@ -31,7 +31,7 @@ impl ManagerWindow
     {
         self.last_error = None;
         self.state_backup_selected = entry.id.clone();
-        self.status = format!("state backup {} created, files: {}", entry.id, entry.files);
+        self.status = format!("A copy of the manager's records was made, with {} files", entry.files);
         self.refresh_state_backups();
 
     }
@@ -45,8 +45,8 @@ impl ManagerWindow
     {
         self.last_error = None;
         self.status = format!(
-            "restored state backup {} ({} files; pre-restore {})",
-            id, report.restored, report.pre_restore
+            "{} files were put back from the copy {id}. What was there before is kept as {}",
+            report.restored, report.pre_restore
         );
         if let Err(err) = self.reload_state()
         {
@@ -84,7 +84,7 @@ impl ManagerWindow
         let id = self.state_backup_selected.clone();
         if id.is_empty()
         {
-            self.status = "select a state backup first".to_string();
+            self.status = "Choose a copy first".to_string();
             return;
         }
         let game_root = self.game_root();
@@ -95,12 +95,12 @@ impl ManagerWindow
                 self.last_error = None;
                 self.status = if report.ok
                 {
-                    format!("state backup {id}: ok")
+                    format!("The copy {id} is whole")
                 }
                 else
                 {
                     format!(
-                        "state backup {id}: {} missing, {} corrupt",
+                        "The copy {id} is damaged: {} files are missing and {} differ",
                         report.missing.len(),
                         report.corrupt.len()
                     )

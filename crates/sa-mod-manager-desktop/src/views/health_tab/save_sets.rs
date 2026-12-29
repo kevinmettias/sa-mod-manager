@@ -66,7 +66,7 @@ impl ManagerWindow
     /// The saves that the open profile plays on.
     fn played_on(&self, ui: &mut egui::Ui, own: Option<&str>, wish: &mut Option<SetWish>)
     {
-        let profile = self.selected_profile.as_str();
+        let profile = self.profile_label(&self.selected_profile);
         let (title, told) = match own
         {
             Some(own) => (own, format!("{profile} plays on this set: its saves are put in place before the game starts, and kept when it closes")),
@@ -197,7 +197,7 @@ fn set_line(ui: &mut egui::Ui, set: &SaveSetSummary, [is_own, is_open]: [bool; 2
     let mut told = format!("{states}  \u{b7}  last changed {}", ago(set.updated_unix));
     if let Some(description) = &set.description
     {
-        told = format!("{description}  \u{b7}  {told}");
+        told = format!("{told}  \u{b7}  {description}");
     }
     let color = if is_own { colors(ui).accent } else { colors(ui).muted };
     let line = ListLine { icon: Icon::Saves, color, title: &set.name, told: &told, is_chosen: false };

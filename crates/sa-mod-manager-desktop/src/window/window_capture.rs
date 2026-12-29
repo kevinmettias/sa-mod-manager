@@ -9,7 +9,7 @@ use super::{
 };
 use super::{ModDetailsTab, PackageSide, resolve_initial_game_root};
 use super::windowless::{Sheet, run_without_window};
-use super::super::views::{open_drawer, open_route_menu};
+use super::super::views::{open_cards, open_drawer, open_route_menu};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -63,6 +63,8 @@ pub(super) struct WindowCapture
     opens_route_menu: bool,
     /// The drawer below the list of mods that is open.
     drawer: Option<String>,
+    /// The cards that are unfolded, by their keys or titles.
+    cards: Vec<String>,
     /// The menu of the games is to be opened, which takes a click.
     opens_game_menu: bool,
     /// What the page shows without an explanation is written down too.
@@ -107,6 +109,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         is_early: false,
         opens_route_menu: false,
         drawer: None,
+        cards: Vec::new(),
         opens_game_menu: false,
         lists_unexplained: false,
         scale: USUAL_SCALE,
@@ -176,6 +179,8 @@ fn apply_view(
         "game-menu" => capture.opens_game_menu = value == "true",
         // One of the drawers below the list of mods: setup, pairs, folders or profile.
         "drawer" => capture.drawer = Some(value.to_string()),
+        // Cards that fold away: `save_sets+Trash`.
+        "cards" => capture.cards = value.split('+').map(str::to_string).collect(),
         "route-menu" => capture.opens_route_menu = value == "true",
         "changes" => ui.map_panel.changes_wanted = value == "true",
         // How much is done in each district.
@@ -550,6 +555,10 @@ impl ManagerWindow
         if self.capture.as_ref().is_some_and(|capture| return capture.opens_route_menu)
         {
             open_route_menu(context);
+        }
+        if let Some(capture) = &self.capture
+        {
+            open_cards(context, &capture.cards);
         }
         if let Some(name) = self.capture.as_ref().and_then(|capture| return capture.drawer.as_deref())
         {

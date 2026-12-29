@@ -16,9 +16,16 @@ use super::super::state_marks::Standing;
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MarkerKey, VenueKind, ShownMap};
 
-/// From this zoom on all of them are seen, and from the second on with their names.
+/// From this zoom on those are seen that have something of the checklist, and from the
+/// second on with their names.
 const SHOWN_ZOOM: f32 = 2.4;
 const NAMED_ZOOM: f32 = 4.2;
+
+/// The same for the others, such as doors and weapons that lie about. There are many more
+/// of them, and nothing is left to do there: they come later, are smaller and lie below.
+const PLAIN_SHOWN_ZOOM: f32 = 4.0;
+const PLAIN_NAMED_ZOOM: f32 = 8.5;
+const PLAIN: f32 = 0.7;
 
 /// The side of the square against the radius of a mark, and that of the one whose card is
 /// open.
@@ -41,11 +48,17 @@ const SAME_NAME: f32 = 5.0;
 /// The part of a name that may lie over the marks.
 const MOST_UNDER_MARKS: f32 = 0.12;
 
+/// Whether nothing of the checklist is to be had at these places.
+fn is_plain(chain: VenueKind<'_>) -> bool
+{
+    return chain.venue.goods.is_empty();
+}
+
 /// How the shops of a chain stand to the player: the best that can be said of anything
 /// that is left there.
 pub(super) fn standing_of(chain: VenueKind<'_>) -> Standing
 {
-    if chain.venue.goods.is_empty()
+    if is_plain(chain)
     {
         return Standing::Open;
     }
@@ -76,6 +89,10 @@ pub(super) struct VenueSpot<'m>
     pub(super) chain: VenueKind<'m>,
     pub(super) index: usize,
     at: Pos2,
+    /// How long a side of its square is.
+    side: f32,
+    /// Nothing of the checklist is to be had there.
+    is_plain: bool,
     /// How many of its kind are at this spot.
     count: usize,
     /// Its card is open.
@@ -105,7 +122,7 @@ pub(super) struct VenueMarks<'m>
     pub(super) spots: Vec<VenueSpot<'m>>,
     names: Vec<VenueName>,
     side: f32,
-    are_named: bool,
+    zoom: f32,
 }
 
 impl<'m> VenueMarks<'m>
@@ -114,19 +131,25 @@ impl<'m> VenueMarks<'m>
     {
         let side = (radius * SIDE).max(LEAST_SIDE);
         let room = canvas.expand(side);
-        let are_all_shown = zoom >= SHOWN_ZOOM || panel.are_venues_asked_for(map);
+        let are_meant = panel.are_venues_asked_for(map);
         let selected = panel.selected_venue(map).map(|(chain, index)| return (chain.id(), index));
         let mut spots = Vec::new();
-        for chain in map.venues()
+        // A door that leads to a shop is told by the mark of the shop.
+        let mut sold_at: Vec<[f64; 2]> = Vec::new();
+        let (shops, others): (Vec<VenueKind<'_>>, Vec<VenueKind<'_>>) = map.venues().partition(|chain| return !is_plain(*chain));
+        for chain in shops.into_iter().chain(others)
         {
+            let is_plain = is_plain(chain);
+            let from = if is_plain { PLAIN_SHOWN_ZOOM } else { SHOWN_ZOOM };
             let first = spots.len();
             let id = chain.id();
             let chosen = selected.as_ref().filter(|(selected, _)| return *selected == id).map(|(_, index)| return *index);
             let is_asked = chosen.is_some() || panel.pointed_category.as_ref() == Some(&id);
-            if !is_asked && !(are_all_shown && panel.shows_venue(map, chain))
+            if !is_asked && !((zoom >= from || are_meant) && panel.shows_venue(map, chain))
             {
                 continue;
             }
+            let its_side = if is_plain && !is_asked { (side * PLAIN).max(LEAST_SIDE) } else { side };
             for (index, world) in chain.worlds().enumerate().filter(|spot| return chosen == Some(spot.0) || panel.is_spot_shown(map, chain, *spot))
             {
                 let at = map.place_of(world).map(|place| return placed.lerp_inside(place.to_vec2()));
@@ -135,34 +158,38 @@ impl<'m> VenueMarks<'m>
                     continue;
                 };
                 let is_chosen = chosen == Some(index);
+                if is_plain && !is_asked && sold_at.contains(&world)
+                {
+                    continue;
+                }
+                if !is_plain
+                {
+                    sold_at.push(world);
+                }
                 let mut of_kind = spots.iter_mut().skip(first);
-                if let Some(same) = of_kind.find(|spot: &&mut VenueSpot<'_>| return apart(spot.at, at) < side * MERGED)
+                if let Some(same) = of_kind.find(|spot: &&mut VenueSpot<'_>| return apart(spot.at, at) < its_side * MERGED)
                 {
                     same.count = same.count.saturating_add(1);
                     if is_chosen
                     {
-                        (same.index, same.is_chosen) = (index, true);
+                        (same.index, same.is_chosen, same.side) = (index, true, side * CHOSEN);
                     }
                     continue;
                 }
-                spots.push(VenueSpot { chain, index, at, count: 1, is_chosen, is_asked });
+                let side = if is_chosen { side * CHOSEN } else { its_side };
+                spots.push(VenueSpot { chain, index, at, side, is_plain, count: 1, is_chosen, is_asked });
             }
         }
         // What was asked for is found first, and is drawn last.
-        spots.sort_by_key(|spot| return (spot.is_asked, spot.is_chosen));
-        give_way(&mut spots, side + GAP);
-        return Self { spots, names: Vec::new(), side, are_named: zoom >= NAMED_ZOOM };
-    }
-
-    fn side_of(&self, spot: &VenueSpot<'_>) -> f32
-    {
-        return if spot.is_chosen { self.side * CHOSEN } else { self.side };
+        spots.sort_by_key(|spot| return (spot.is_asked, spot.is_chosen, !spot.is_plain));
+        give_way(&mut spots);
+        return Self { spots, names: Vec::new(), side, zoom };
     }
 
     /// What names stay clear of.
     pub(super) fn covered(&self) -> impl Iterator<Item = Rect>
     {
-        let squares = self.spots.iter().map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(self.side_of(spot))));
+        let squares = self.spots.iter().map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(spot.side)));
         return squares.chain(self.names.iter().map(|name| return name.plate));
     }
 
@@ -173,9 +200,10 @@ impl<'m> VenueMarks<'m>
         let canvas = painter.clip_rect();
         let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE + 0.5);
         let mut taken = obstacles.plates.clone();
-        taken.extend(self.spots.iter().map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(self.side_of(spot)))));
+        taken.extend(self.spots.iter().map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(spot.side))));
         let mut names = Vec::new();
-        let is_named = |spot: &VenueSpot<'_>| return spot.is_asked || (self.are_named && standing_of(spot.chain) != Standing::Done);
+        let is_near = |spot: &VenueSpot<'_>| return self.zoom >= if spot.is_plain { PLAIN_NAMED_ZOOM } else { NAMED_ZOOM };
+        let is_named = |spot: &VenueSpot<'_>| return spot.is_asked || (is_near(spot) && standing_of(spot.chain) != Standing::Done);
         for (index, spot) in self.spots.iter().enumerate().rev().filter(|(_, spot)| return is_named(spot))
         {
             // One of several at a spot has the name of them all.
@@ -194,7 +222,7 @@ impl<'m> VenueMarks<'m>
                 let is_seen = canvas.contains_rect(*plate) && !taken.iter().any(|other| return other.intersects(*plate));
                 return is_seen && covered_share(*plate, &obstacles.marks) <= MOST_UNDER_MARKS;
             };
-            if let Some(plate) = name_places(spot.at, self.side_of(spot) / 2.0, size).into_iter().find(is_free)
+            if let Some(plate) = name_places(spot.at, spot.side / 2.0, size).into_iter().find(is_free)
             {
                 taken.push(plate);
                 names.push(VenueName { spot: index, plate, letters });
@@ -207,7 +235,7 @@ impl<'m> VenueMarks<'m>
     pub(super) fn at(&self, pointer: Pos2) -> Option<usize>
     {
         let near = self.spots.iter().enumerate().map(|(index, spot)| {
-            return (apart(spot.at, pointer), index, self.side_of(spot) / 2.0 + REACH);
+            return (apart(spot.at, pointer), index, spot.side / 2.0 + REACH);
         });
         let near = near.filter(|(away, _, reach)| return away <= reach);
         // Of two that lie on each other the last one is on top.
@@ -224,7 +252,7 @@ impl<'m> VenueMarks<'m>
     /// The square of one of them, for the card about it.
     pub(super) fn room_of(&self, index: usize) -> Option<Rect>
     {
-        return self.spots.get(index).map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(self.side_of(spot) + 6.0)));
+        return self.spots.get(index).map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(spot.side + 6.0)));
     }
 
     /// Those that were asked for lie on the marks, and the others under them.
@@ -237,8 +265,16 @@ impl<'m> VenueMarks<'m>
             let goods = &spot.chain.venue.goods;
             let share = share_of(spot.chain.venue.done(), goods.len());
             let grown = if pointed == Some(index) { 1.14 } else { 1.0 };
-            let side = self.side_of(spot) * grown;
-            look_of_places(map, spot.chain).paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
+            let side = spot.side * grown;
+            let look = look_of_places(map, spot.chain);
+            if spot.is_plain && !spot.is_chosen
+            {
+                look.paint_plain_venue(&painter, spot.at, side);
+            }
+            else
+            {
+                look.paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
+            }
             if spot.count > 1
             {
                 draw_count(&painter, pos2(spot.at.x + side * 0.5, spot.at.y - side * 0.5), spot.count);
@@ -265,7 +301,7 @@ fn apart(one: Pos2, other: Pos2) -> f32
 
 /// Move those that lie on each other apart, each by as little as it takes. The later one of
 /// two at the very same spot goes to the right.
-fn give_way(spots: &mut [VenueSpot<'_>], side: f32)
+fn give_way(spots: &mut [VenueSpot<'_>])
 {
     for _ in 0..STEPS
     {
@@ -280,6 +316,7 @@ fn give_way(spots: &mut [VenueSpot<'_>], side: f32)
             for other in before.iter_mut()
             {
                 let away = vec2(spot.at.x - other.at.x, spot.at.y - other.at.y);
+                let side = (spot.side + other.side) / 2.0 + GAP;
                 if apart(other.at, spot.at) >= side
                 {
                     continue;
@@ -366,7 +403,7 @@ mod tests
         for (index, spot) in marks.spots.iter().enumerate()
         {
             let nearest = marks.spots.iter().skip(index + 1).map(|other| return apart(spot.at, other.at)).fold(f32::INFINITY, f32::min);
-            assert!(nearest >= marks.side, "{nearest} from the next one");
+            assert!(nearest >= spot.side, "{nearest} from the next one");
         }
     }
 
@@ -385,7 +422,7 @@ mod tests
             let mut count = 0;
             let _ = context.run(egui::RawInput::default(), |context| {
                 let painter = context.debug_painter().with_clip_rect(placed);
-                let mut marks = VenueMarks::lay_out(placed, &MapPanelState::default(), &map, (placed, NAMED_ZOOM), 10.0);
+                let mut marks = VenueMarks::lay_out(placed, &MapPanelState::default(), &map, (placed, PLAIN_NAMED_ZOOM), 10.0);
                 marks.name_them(&painter, &Obstacles::default());
                 count = marks.names.len();
             });

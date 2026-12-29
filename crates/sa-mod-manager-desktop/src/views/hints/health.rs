@@ -165,10 +165,10 @@ hints! {
         why: "A mod that was removed too early can be brought back, with nothing to download.",
         when: "When you miss a mod that you removed, or want to free space on the disk.",
     }
-    TRASH_READ = "Refresh the trash" {
+    TRASH_READ = "Read the trash again" {
         what: "Reads again from the disk what is in the trash. Nothing in it is changed.",
         why: "It then also lists what was removed from the command line while this window was open.",
-        when: "When something you have just removed is not in the list yet.",
+        when: "When something is missing in the list that you have just removed elsewhere.",
     }
     REPLACE_EXISTING = "Replace files that exist now" {
         what: "Decides what happens when the old place is in use again. Off: nothing is restored and you are told why. On: what is there now is moved into the trash first, so it is not lost either.",
@@ -185,15 +185,15 @@ hints! {
         why: "It undoes the step, so nothing has to be downloaded or set up again.",
         when: "When a mod was removed by mistake, or a clean-up took away a record you still need.",
     }
-    TRASH_MORE = "Older removals" {
-        what: "The list shows the newest removals only. So many older ones are in the trash as well. They take up space, and the command line can restore them.",
-        why: "The page stays short, and you still know that there is more.",
-        when: "When what you look for was removed a long time ago.",
-    }
-    TRASH_EMPTY = "Empty all trash" {
+    TRASH_EMPTY = "Empty it" {
         what: "Deletes everything in the trash from the disk, also what is not shown here. You are asked first. After that nothing can bring it back. Only a line that is broken or unfinished stays.",
         why: "It gives the space back, which can be a lot after large mods were removed.",
-        when: "When the disk is full and you are sure that you will not miss anything in the list.",
+        when: "Once you are sure that nothing in it will be missed.",
+    }
+    TRASH_SIZE = "What is in the trash" {
+        what: "How many removals are in it, and how much room they take on the disk.",
+        why: "Large mods stay as large in the trash as they were outside of it.",
+        when: "When the disk gets full.",
     }
 
     STATE_BACKUPS = "State backups" {
@@ -206,28 +206,28 @@ hints! {
         why: "You see whether there is a way back without having to think of it yourself.",
         when: "Before you change much at once, to be sure that copies are being made.",
     }
-    BACKUP_CREATE = "Create a state backup now" {
+    BACKUP_CREATE = "Make a copy now" {
         what: "Copies the profiles, settings and notes as they are at this moment. No second copy is made when nothing has changed since the last one. The oldest copies beyond the number that is kept are moved away.",
         why: "You know exactly which copy leads back to the state that worked.",
         when: "Once everything works well, and before you rearrange many mods.",
     }
-    BACKUP_READ = "Refresh the state backups" {
+    BACKUP_READ = "Read the copies again" {
         what: "Reads the list of copies again from the disk and changes none of them.",
         why: "Copies that were made while this card was open appear as well.",
         when: "After you changed a profile and want to see the copy that was made of it.",
     }
-    BACKUP_VERIFY = "Verify the chosen copy" {
-        what: "Reads the copy that is chosen in the list below and compares every file with the check number that was noted when it was made. Nothing is changed, and the result stands at the bottom of the window.",
+    BACKUP_VERIFY = "Check this copy" {
+        what: "Reads the copy and compares every file with the check number that was noted when it was made. Nothing is changed, and the result stands at the bottom of the window.",
         why: "A copy is only worth something when it can still be read.",
         when: "After trouble with the disk, or before you rely on an old copy.",
     }
-    BACKUP_PRUNE = "Prune the state backups" {
+    BACKUP_PRUNE = "Remove the oldest" {
         what: "Removes the oldest copies beyond the number that is kept, after asking you. What only they held is deleted, and this window cannot bring it back.",
         why: "Old copies are of little use once many newer ones have been made.",
         when: "Hardly ever by hand, because every new copy does the same by itself.",
     }
     BACKUP = "One state backup" {
-        what: "A copy of the manager's records under the time it was made. The line tells how many files it holds, how large it is and what it was made for. The coloured line is the one that Verify looks at.",
+        what: "A copy of the manager's records, with the time at which it was made, the change that it was made before, and how large it is.",
         why: "The reason tells you which change it was made before, and so which copy you want.",
         when: "When you look for the last moment at which everything was right.",
     }
@@ -235,11 +235,6 @@ hints! {
         what: "Puts the profiles, settings and notes back as they are in this copy. You are asked first. The copy is checked, and the present state is copied before, so this can be undone too. The mods and the game are not touched.",
         why: "One step brings back every profile, instead of ticking mods one after the other.",
         when: "When a profile is spoiled or gone and you know when it was still right.",
-    }
-    BACKUP_CHOOSE = "Choose" {
-        what: "Marks this copy as the one that the Verify button looks at. Nothing is restored by it.",
-        why: "Every copy can be tested, and not only the newest one.",
-        when: "Before you restore an old copy that you do not quite trust.",
     }
     BACKUP_INCOMPLETE = "Incomplete" {
         what: "This copy was not finished, for example because the computer was turned off. It cannot be restored, so it has no Restore button.",
