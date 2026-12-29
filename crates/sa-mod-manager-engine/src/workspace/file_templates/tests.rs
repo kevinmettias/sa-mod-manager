@@ -55,6 +55,90 @@ fn what_is_no_template_is_said_by_its_name()
     assert!(find_template("no-such-template").is_err());
 }
 
+/// A name in a field of so many bytes.
+fn letters(name: &str, room: usize) -> Vec<u8>
+{
+    let mut bytes = name.as_bytes().to_vec();
+    bytes.resize(room, 0);
+    return bytes;
+}
+
+fn numbers(numbers: &[u32]) -> Vec<u8>
+{
+    return numbers.iter().flat_map(|number| return number.to_le_bytes()).collect();
+}
+
+/// The template that says it is for these bytes finds a field with this name and this value.
+fn finds(name: &str, bytes: &Vec<u8>, field: &str, value: &str)
+{
+    let fitting = fitting_templates(bytes);
+    let known = fitting.iter().find(|known| return known.name == name).unwrap_or_else(|| panic!("{name} fits: {fitting:?}"));
+    let outcome = read_template(&known.path).expect("it is read").run(bytes, &RunOptions::default());
+    assert!(outcome.fault.is_none(), "{name}: {:?}", outcome.fault);
+    let found: Vec<_> = outcome.walk().filter(|walked| return walked.field.name == field).map(|walked| return walked.field.shown_value(bytes)).collect();
+    assert!(found.iter().any(|found| return found == value), "{name}: {found:?}");
+}
+
+#[test]
+fn the_templates_for_texts_read_each_text_at_its_key()
+{
+    let one = [&[4, 0, 8, 0][..], b"TABL", &numbers(&[12]), &letters("MAIN", 8), &numbers(&[24]), b"TKEY", &numbers(&[16, 6, 7, 0, 8]), b"TDAT", &numbers(&[14]), b"Hello\0", b"Goodbye\0"].concat();
+    finds("gxt", &one, "text", "Hello");
+    finds("gxt", &one, "text", "Goodbye");
+    let wide: Vec<u8> = "Grüße\0".encode_utf16().flat_map(|letter| return letter.to_be_bytes()).collect();
+    let other = [numbers(&[0xA84C_7F73]), vec![1, 0, 1, 0], numbers(&[1, 1, 20, 24]), 77_u32.to_be_bytes().to_vec(), wide].concat();
+    finds("le_strings", &other, "text", "Grüße");
+    finds("le_strings", &other, "checksum", "77");
+}
+
+#[test]
+fn the_template_for_collision_reads_old_and_new_models_and_one_with_wrong_counts()
+{
+    let bounds = numbers(&[0; 10]);
+    let ball = numbers(&[0, 0, 0, 1.5_f32.to_bits(), 0]);
+    let old = [numbers(&[1, 1.5_f32.to_bits(), 0, 0, 0, 0]), numbers(&[0, 0, 0, 0])].concat();
+    let model = |mark: &[u8], name: &str, shapes: Vec<u8>| {
+        let content = [letters(name, 22), vec![9, 0], bounds.clone(), shapes].concat();
+        return [mark.to_vec(), numbers(&[u32::try_from(content.len()).expect("small")]), content].concat();
+    };
+    // The places are counted from the length of the model.
+    let new = [&[1, 0, 0, 0, 0, 0, 0, 0][..], &numbers(&[2, 116, 0, 0, 0, 0, 0, 0, 0, 0]), &ball].concat();
+    let file = [model(b"COLL", "crate", old), model(b"COLL", "broken", numbers(&[4_000_000])), model(b"COL3", "wall", new)].concat();
+    for name in ["crate", "broken", "wall"]
+    {
+        finds("col", &file, "name", name);
+    }
+    finds("col", &file, "radius", "1.5");
+    finds("col", &file, "balls_at", "116");
+}
+
+#[test]
+fn the_templates_for_archives_animations_and_textures_read_their_files()
+{
+    let bone = [letters("Root", 24), numbers(&[3, 1, 0]), vec![1, 0, 2, 0, 3, 0, 4, 0, 5, 0]].concat();
+    let animations = [b"ANP3".to_vec(), numbers(&[0]), letters("ped", 24), numbers(&[1]), letters("walk", 24), numbers(&[1, 10, 1]), bone].concat();
+    finds("ifp", &animations, "frames", "1, 2, 3, 4, 5");
+
+    let mut archive = [numbers(&[0x5189_0ACE, 4]), vec![0; 0x144], numbers(&[0, 0, 1, 0, 28, 5, 5, 0, u32::MAX])].concat();
+    archive.resize(0x800, 0);
+    archive.extend(numbers(&[0, 0, 0, 0, 3, u32::MAX, 0]));
+    archive.resize(0x1000, 0);
+    archive.extend(b"tree\0");
+    archive.resize(0x1800, 0);
+    archive.extend(b"xtbl\0");
+    finds("vpp", &archive, "name", "tree");
+    finds("vpp", &archive, "ending", "xtbl");
+
+    let texture = [numbers(&[0]), vec![64, 0, 32, 0, 0x90, 1], vec![0; 38]].concat();
+    let list = [b"GEKV".to_vec(), numbers(&[10, 81, 1024]), vec![1, 0, 0, 0, 0, 0, 0, 0], texture, b"tree.tga\0".to_vec()].concat();
+    finds("peg", &list, "packing", "DXT1 (400)");
+    finds("peg", &list, "name", "tree.tga");
+
+    let head = [b"DDS ".to_vec(), numbers(&[124, 0x1007, 4, 8, 16, 0, 1]), vec![0; 44], numbers(&[32, 4]), b"DXT5".to_vec(), vec![0; 40]].concat();
+    assert_eq!(head.len(), 128);
+    finds("dds", &[head, vec![7; 32]].concat(), "packing", "DXT5");
+}
+
 /// Each says which files it is for, and finds what is in a small one.
 #[test]
 fn the_templates_that_come_with_the_manager_read_files_of_their_format()
@@ -69,11 +153,6 @@ fn the_templates_that_come_with_the_manager_read_files_of_their_format()
     let program = fs::read(std::env::current_exe().expect("this program")).expect("it can be read");
     for (name, bytes, field, value) in [("img", archive, "name", "tree.dff"), ("renderware", model, "text", "trunk"), ("exe", program, "name", ".text")]
     {
-        let fitting = fitting_templates(&bytes);
-        let known = fitting.iter().find(|known| return known.name == name).unwrap_or_else(|| panic!("{name} fits: {fitting:?}"));
-        let outcome = read_template(&known.path).expect("it is read").run(&bytes, &RunOptions::default());
-        assert!(outcome.fault.is_none(), "{name}: {:?}", outcome.fault);
-        let found: Vec<_> = outcome.walk().filter(|walked| return walked.field.name == field).map(|walked| return walked.field.shown_value(&bytes)).collect();
-        assert!(found.iter().any(|found| return found == value), "{name}: {found:?}");
+        finds(name, &bytes, field, value);
     }
 }

@@ -72,8 +72,9 @@ to be installed. It lists every field it finds with its place, type and value; `
 make the list shorter. `--set` writes a value into a field, named as the tree shows it: `garage.cars[3].health`, or
 as much of the end as tells it from others. On the page, click a field and type the new value above the tree; the template
 is then run again, as other fields may depend on it. `hex templates` lists the ones that are on this computer: your own, in
-`%APPDATA%\sa-mod-manager\templates`, those that packages bring along (programs of Windows, `.img` archives,
-`.dff` and `.txd` files so far), and those of the editors that are installed. The other way round,
+`%APPDATA%\sa-mod-manager\templates`, those that packages bring along (programs of Windows and
+`.dds` textures; the `.img`, `.dff`, `.txd`, `.gxt`, `.col` and `.ifp` files of GTA San Andreas; the `.vpp_pc`, `.peg_pc`
+and `.le_strings` files of Saints Row 2), and those of the editors that are installed. The other way round,
 `hex template <save> --export hexpat` or `bt` writes what the package knows about a save as a template.
 
 **Scripts.** `hex script`, and the side **Script** on the Bytes page, run the scripts of 010 Editor (`.1sc`). A script
