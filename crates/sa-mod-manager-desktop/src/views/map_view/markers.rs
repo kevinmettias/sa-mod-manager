@@ -13,6 +13,7 @@ use super::mark_motion::{Travel, beat};
 use super::next_places::next_on_map;
 use super::next_tag::NEXT_COLOR;
 use super::person_names::PersonNames;
+use super::venue_marks::look_of_places;
 use super::super::state_marks::{CategoryLook, Standing, ending_ring};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, ShownMap, VenueKind};
@@ -959,6 +960,10 @@ pub(super) fn look_of_marker<'m>(map: &'m ShownMap, marker: &'m MapMarker) -> Ca
 /// The colour and the sign of a category.
 pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
 {
+    if let Some(chain) = map.venue_by_id(category)
+    {
+        return look_of_places(map, chain);
+    }
     let symbol = map.model.layout.symbols.get(category).map(String::as_str);
     let icon = map.icons.as_ref().and_then(|icons| return icons.of_category(category));
     return CategoryLook::new(map.category_index(category), symbol).with_icon(icon);

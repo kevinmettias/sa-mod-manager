@@ -9,17 +9,21 @@ use super::card_beside::{hint_beside, said_beside};
 use super::hover_card::{click_line, marker_facts};
 use super::markers::look_of_marker;
 use super::pointed::light_row;
+use super::venue_list::{share_done, to_buy};
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, how_long, length_in_words, time_in_words, way_in_words, way_left};
 use super::super::chips::toggle;
 use super::super::hint::Explained;
-use super::super::hints::map_lists as hints;
+use super::super::compact_text::as_sentence;
+use super::super::hints::{map_lists as hints, venues};
 use super::super::icons::{Icon, icon_button};
 use super::super::page_parts::counted;
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding};
+use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding, VenueKind};
+use crate::capabilities::progress::ShoppingList;
 use crate::capabilities::world_map::MapMarker;
+use std::collections::BTreeSet;
 
 const ROW_HEIGHT: f32 = 44.0;
 
@@ -53,6 +57,10 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
             }
         });
     });
+    if let Some(costs) = shopping_costs(map, &stops)
+    {
+        ui.add(egui::Label::new(theme::muted(ui, costs.as_str())).wrap()).explained(&venues::VENUE_COSTS);
+    }
     // On a line of its own: the way takes the other one to its end.
     let mut goes_in = panel.through_closed;
     if route.closed_off() > 0
@@ -87,7 +95,7 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
             };
             let after = stops.get(index.saturating_add(1)).map(|stop| return stop.standing);
             let key = stop.stop.first_item();
-            let marker = key.and_then(|key| return map.marker(key));
+            let marker = key.and_then(|key| return map.stop_marker(key));
             let look = StopLook {
                 is_hidden: marker.is_some_and(|marker| return panel.pins.hiding(marker).is_some()),
                 is_lit: stop.stop.holds(|key| return panel.under_pointer.contains(key)),
@@ -114,6 +122,20 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
         return turn_through_closed(panel);
     }
     return clicked;
+}
+
+/// What all of it costs that can be bought at the shops of the route, and whether the money
+/// is enough; nothing for a route without shops.
+fn shopping_costs(map: &ShownMap, stops: &[StopOnWay<'_>]) -> Option<String>
+{
+    let open = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished);
+    let shops: Vec<VenueKind<'_>> = open.filter_map(|stop| return map.venue_by_id(&stop.stop.first_item()?.category)).collect();
+    // Two shops can have the same thing, which is bought once.
+    let mut seen = BTreeSet::new();
+    let goods = shops.iter().flat_map(|shop| return shop.left()).filter(|item| return item.can_be_done_now());
+    let goods = goods.filter(|item| return seen.insert((item.category.as_str(), item.item_id.as_str())));
+    let prices: Vec<_> = goods.filter_map(|item| return Some((item.standing.as_ref()?.facts.price.as_ref()?, true))).collect();
+    return ShoppingList::of(prices.into_iter()).map(|list| return as_sentence(&list.in_words()));
 }
 
 /// Whether another stop is the next one since the list was last drawn, so that
@@ -187,7 +209,12 @@ fn stop_row(
     if let Some(marker) = marker
     {
         let badge = pos2(left + BADGE, row.center().y);
-        look_of_marker(map, marker).paint_marker(ui.painter(), badge, BADGE, Standing::of(marker));
+        let look = look_of_marker(map, marker);
+        match map.venue_by_id(&marker.category)
+        {
+            Some(chain) => look.paint_venue(ui.painter(), badge, BADGE * 2.0, Standing::of(marker), share_done(chain)),
+            None => look.paint_marker(ui.painter(), badge, BADGE, Standing::of(marker)),
+        }
         left = badge.x + BADGE + 9.0;
     }
     let mut right = row.right() - 10.0;
@@ -261,6 +288,10 @@ fn click_in_words(standing: StopStanding) -> &'static str
 /// What stands below the name: `2 more here`, who gives it, where and what it is.
 fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> Vec<String>
 {
+    if let Some((marker, chain)) = marker.and_then(|marker| return Some((marker, map.venue_by_id(&marker.category)?)))
+    {
+        return to_buy(chain).into_iter().chain(marker.area.clone()).collect();
+    }
     let others = stop.stop.missing.len().saturating_sub(1);
     let others = (others > 0).then(|| return format!("{others} more here"));
     let words = marker.map(|marker| {

@@ -115,7 +115,7 @@ fn put(painter: &egui::Painter, anchor: Align2, at: Pos2, words: Words) -> Rect
 
 fn name_of<'m>(map: &'m ShownMap, on_way: &StopOnWay<'_>) -> &'m str
 {
-    let marker = on_way.stop.first_item().and_then(|key| return map.marker(key));
+    let marker = on_way.stop.first_item().and_then(|key| return map.stop_marker(key));
     return marker.map_or("", |marker| return marker.item_name.as_str());
 }
 

@@ -173,6 +173,8 @@ fn apply_view(
         "only-missing" => ui.map_panel.only_missing = value == "true",
         "now" => ui.map_panel.only_now = value == "true",
         // Planned once the map is read, from where the player saved.
+        // The way through the shops where something can be bought.
+        "shopping" if value == "true" => ui.map_panel.want_shopping(Vec::new()),
         "route" => ui.map_panel.route_wanted = value == "true",
         "route-from" => ui.map_panel.start_route_at(view_place(key, value)?),
         // The menu that asks what a route leads through.

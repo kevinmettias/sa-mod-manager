@@ -3,7 +3,7 @@
 //! they lie.
 
 use super::{MapPanelState, MarkerKey, ShownMap};
-use crate::capabilities::world_map::MapMarker;
+use crate::capabilities::world_map::{MapMarker, MarkerState};
 use crate::capabilities::world_map::route::distance;
 use crate::capabilities::world_map::useful_places::{Venue, UsefulPlaces};
 
@@ -119,8 +119,101 @@ impl ShownMap
     }
 }
 
+/// Every shop as a stop that a route can lead to: something is left there while anything
+/// of it can be bought now. It has the key that its card has.
+pub(super) fn shop_stops(map: &ShownMap) -> Vec<MapMarker>
+{
+    let of_chain = |chain: VenueKind<'_>| -> Vec<MapMarker> {
+        let next = chain.left().find(|item| return item.can_be_done_now());
+        let Some(any) = next.or(chain.venue.goods.first()) else
+        {
+            return Vec::new();
+        };
+        let state = if next.is_some() { MarkerState::Missing } else { MarkerState::Done };
+        let stop = |(index, world): (usize, [f64; 2])| {
+            let MarkerKey { category, item } = chain.key(index);
+            return MapMarker {
+                category,
+                item_id: item,
+                item_name: chain.name().to_string(),
+                state,
+                world: Some(world),
+                area: map.model.district_at(world).map(str::to_string),
+                region: map.model.region_at(world).map(str::to_string),
+                is_left_out: false,
+                is_perhaps_missing: false,
+                ..any.clone()
+            };
+        };
+        return chain.worlds().enumerate().map(stop).collect();
+    };
+    return map.venues().flat_map(of_chain).collect();
+}
+
+impl ShownMap
+{
+    /// The places that a category of this id stands for, such as the shops of one name.
+    pub(crate) fn venue_by_id(&self, id: &str) -> Option<VenueKind<'_>>
+    {
+        let name = id.strip_prefix(PLACE)?;
+        return self.venues().find(|chain| return chain.name() == name);
+    }
+
+    /// The item or the shop that a route stops at.
+    pub(crate) fn stop_marker(&self, key: &MarkerKey) -> Option<&MapMarker>
+    {
+        return self.marker(key).or_else(|| return self.shop_stops.iter().find(|stop| return key.is(stop)));
+    }
+
+    /// Of each name one shop to go to, where something can be bought now. From `start` on
+    /// it is always the nearest to the one before, so that a name with many shops is
+    /// visited where it lies on the way.
+    pub(crate) fn shopping_stops(&self, start: [f64; 2], wants: impl Fn(VenueKind<'_>) -> bool, is_closed: impl Fn([f64; 2]) -> bool) -> Vec<MarkerKey>
+    {
+        let mut left: Vec<&MapMarker> = self
+            .shop_stops
+            .iter()
+            .filter(|stop| return stop.state == MarkerState::Missing && stop.world.is_some_and(|world| return !is_closed(world)))
+            .filter(|stop| return self.venue_by_id(&stop.category).is_some_and(&wants))
+            .collect();
+        let (mut here, mut stops) = (start, Vec::new());
+        let away = |here: [f64; 2], stop: &MapMarker| return stop.world.map_or(f64::INFINITY, |world| return distance(here, world));
+        while let Some(next) = left.iter().copied().min_by(|one, other| return away(here, one).total_cmp(&away(here, other)))
+        {
+            here = next.world.unwrap_or(here);
+            stops.push(MarkerKey::of(next));
+            left.retain(|stop| return stop.category != next.category);
+        }
+        return stops;
+    }
+}
+
 impl MapPanelState
 {
+    /// Plan a route through the shops where something can be bought now, as soon as the
+    /// map is there: of these categories, or of all where none is given.
+    pub(crate) fn want_shopping(&mut self, categories: Vec<String>)
+    {
+        (self.route_wanted, self.route_start, self.start_asked) = (true, None, false);
+        (self.route_through, self.shopping_wanted) = (None, Some(categories));
+        self.plan_wanted_route(None);
+    }
+
+    /// The shops that such a route leads to. Those that are switched off are left out, but
+    /// not when somebody asks for what they sell.
+    pub(super) fn shopping_places(&self, map: &ShownMap, start: [f64; 2], categories: &[String]) -> Vec<MarkerKey>
+    {
+        let wants = |chain: VenueKind<'_>| return if categories.is_empty()
+        {
+            !self.is_venue_off(chain)
+        }
+        else
+        {
+            chain.left().any(|item| return item.can_be_done_now() && categories.contains(&item.category))
+        };
+        return map.shopping_stops(start, wants, |world| return !self.through_closed && super::is_closed_at(map, world));
+    }
+
     /// The shop whose card is open.
     pub(crate) fn selected_venue<'m>(&self, map: &'m ShownMap) -> Option<(VenueKind<'m>, usize)>
     {
@@ -273,7 +366,6 @@ pub(crate) mod tests
 {
     use super::*;
     use super::super::tests::sample_map;
-    use crate::capabilities::world_map::MarkerState;
     use crate::capabilities::world_map::useful_places::{UsefulPlace, UsefulPlacesSpec};
     use std::sync::Arc;
 
@@ -374,6 +466,53 @@ pub(crate) mod tests
     }
 
     #[test]
+    fn a_shopping_route_leads_to_one_shop_of_each_name_and_ends_when_all_is_bought()
+    {
+        let mut map = sample_venues();
+        map.lay_overlays();
+        let mut panel = MapPanelState { travel: crate::capabilities::world_map::route::Travel::Air, map: Some(Arc::new(map.clone())), ..MapPanelState::default() };
+        panel.want_shopping(Vec::new());
+        assert!(panel.start_asked, "the save does not tell where the player is");
+        panel.start_route_at([70.0, 70.0]);
+        let route = panel.route.as_ref().expect("a route");
+        let worlds: Vec<[f64; 2]> = route.stops().iter().map(|stop| return stop.world).collect();
+        assert_eq!(worlds, [[80.0, 80.0]], "the nearer one of the two, and no marker of the map");
+        assert_eq!(panel.selected_venue(&map).map(|(chain, index)| return (chain.name(), index)), Some(("Hats", 1)), "its card opens");
+        for item in map.model.venues.iter_mut().flat_map(|shop| return &mut shop.goods)
+        {
+            item.state = MarkerState::Done;
+        }
+        map.lay_overlays();
+        let done = panel.route.as_mut().map(|route| return route.follow_save(&map, |_| return false));
+        assert_eq!(done, Some(1), "the save has bought the rest");
+        panel.map = Some(Arc::new(map));
+        panel.want_shopping(vec!["clothes".to_string()]);
+        panel.start_route_at([0.0, 0.0]);
+        assert!(panel.notice.as_deref().is_some_and(|notice| return notice.starts_with("Nothing that is left")), "{:?}", panel.notice);
+    }
+
+    #[test]
+    fn of_several_names_the_way_goes_on_to_the_nearest_from_shop_to_shop()
+    {
+        let mut map = sample_venues();
+        let landmarks = Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map");
+        let mut shoes = landmarks.useful_places.first().expect("a kind").clone();
+        shoes.spec.name = "Shoes".to_string();
+        shoes.places = [[78.0, 80.0], [-90.0, 0.0]].map(|world| return UsefulPlace::at(world, None)).into();
+        landmarks.useful_places.push(shoes);
+        let goods = Venue { kind: 1, ..map.model.venues.first().expect("goods").clone() };
+        map.model.venues.push(goods);
+        map.lay_overlays();
+        let names = |start: [f64; 2]| {
+            let stops = map.shopping_stops(start, |_| return true, |_| return false);
+            return stops.into_iter().map(|key| return format!("{} {}", key.category, key.item)).collect::<Vec<_>>();
+        };
+        assert_eq!(names([0.0, 0.0]), ["place/Hats 0", "place/Shoes 0"], "the shoes that are nearer to the hats, not to the start");
+        assert_eq!(names([79.0, 90.0]).len(), 2);
+        assert!(map.shopping_stops([0.0, 0.0], |_| return true, |_| return true).is_empty(), "all of them lie in closed areas");
+    }
+
+    #[test]
     fn shops_come_into_view_with_the_rest_only_when_the_map_is_about_them()
     {
         let map = sample_venues();
@@ -394,6 +533,9 @@ pub(crate) mod tests
         panel.open_link();
         let chain = panel.selected_venue(&map).map(|(chain, _)| return chain.name());
         assert_eq!((chain, panel.notice.as_deref()), (Some("Hats"), None));
+        panel.follow_link("demo:place/Hats:1".to_string());
+        panel.open_link();
+        assert_eq!(panel.selected_venue(&map).map(|(_, index)| return index), Some(1), "a stop of a route is one shop and not the nearest");
         // The same for a single place, which is told by its number.
         panel.follow_link("demo:place/Hats:1".to_string());
         panel.open_link();

@@ -163,6 +163,8 @@ pub(crate) struct ShownMap
     late_shapes: Option<LateShapes>,
     /// Where the save has the players, while the running game says where they are.
     saved_players: Option<Vec<PlayerPlace>>,
+    /// The shops as stops of a route.
+    shop_stops: Arc<Vec<MapMarker>>,
 }
 
 /// The menus on the card of a place.
@@ -315,6 +317,7 @@ impl ShownMap
             unseen: Arc::default(),
             all_boundaries: Arc::default(),
             land_search: Arc::default(),
+            shop_stops: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -365,6 +368,7 @@ impl ShownMap
         self.closed = Arc::new(closed_shapes(self));
         self.turf = Arc::new(turf_shapes(self));
         self.unseen = Arc::new(unseen_ground(self));
+        self.shop_stops = Arc::new(venues::shop_stops(self));
         self.put_territories_on_their_ground();
     }
 
@@ -443,6 +447,7 @@ impl ShownMap
             icons: self.icons.clone(),
             late_shapes: None,
             saved_players: None,
+            shop_stops: Arc::default(),
         };
         map.lay_overlays();
         return map;
@@ -514,6 +519,10 @@ impl ShownMap
 
     pub(crate) fn category_name<'a>(&'a self, id: &'a str) -> &'a str
     {
+        if let Some(chain) = self.venue_by_id(id)
+        {
+            return chain.places.spec.listed_under.as_deref().unwrap_or(chain.name());
+        }
         return self
             .model
             .progress
@@ -727,6 +736,8 @@ pub(crate) struct MapPanelState
     shown_profile: Option<String>,
     /// Where that route starts, when that is not where the game goes on.
     route_start: Option<[f64; 2]>,
+    /// It is to lead through the shops that have something of these categories, or of any.
+    shopping_wanted: Option<Vec<String>>,
     /// The only places it leads to, when those are not all that are shown.
     route_through: Option<Vec<MarkerKey>>,
     planning: self::planning::RoutePlanning,
@@ -794,6 +805,7 @@ impl MapPanelState
     /// soon as the save is read.
     pub(crate) fn want_route(&mut self, start: Option<[f64; 2]>)
     {
+        self.shopping_wanted = None;
         (self.route_wanted, self.route_start, self.start_asked) = (true, start, false);
         self.route_through = None;
         self.plan_wanted_route(None);
@@ -802,6 +814,7 @@ impl MapPanelState
     /// Plan a route through these places and no others, whatever the map shows.
     pub(crate) fn want_route_through(&mut self, places: Vec<MarkerKey>)
     {
+        self.shopping_wanted = None;
         (self.route_wanted, self.route_start, self.start_asked) = (true, None, false);
         self.route_through = Some(places);
         self.plan_wanted_route(None);
@@ -1597,6 +1610,14 @@ impl MapPanelState
             return;
         }
         self.link = None;
+        if let [_, category, item] = parts.as_slice()
+            && let key = (MarkerKey { category: (*category).to_string(), item: (*item).to_string() })
+            && let Some(world) = map.venue_of(&key).and_then(|(chain, index)| return chain.worlds().nth(index))
+        {
+            self.select_venue(key);
+            self.look_at_place(&map, world);
+            return;
+        }
         // What has no place of its own may be sold somewhere.
         if marker.is_none()
             && let [_, category, item] = parts.as_slice()

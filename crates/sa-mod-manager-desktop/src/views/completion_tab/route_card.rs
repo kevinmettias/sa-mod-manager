@@ -9,6 +9,7 @@ use super::super::cards::{card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
 use super::super::fact_table::{row, value};
 use super::super::hint::{Explained, hint_below, title_of_card};
+use super::super::map_view::venue_list::to_buy;
 use super::super::hints;
 use super::super::icons::{Icon, icon_button};
 use super::super::map_view::route_line::{LINE_COLOR, NUMBER_COLOR, way_left};
@@ -120,9 +121,14 @@ pub(super) fn route_card(ui: &mut egui::Ui, checklist: &Checklist, way: PlannedW
 
 fn stop_row(ui: &mut egui::Ui, checklist: &Checklist, map: &ShownMap, stop: &StopAhead<'_>) -> Option<ChecklistAction>
 {
-    let marker = map.marker(stop.on_way.stop.first_item()?)?;
+    let marker = map.stop_marker(stop.on_way.stop.first_item()?)?;
     let (colors, small) = (colors(ui), small_font());
-    let mut below = vec![Piece::new(map.category_name(&marker.category), &small, colors.muted)];
+    // A shop has the sign of what it sells, and says how much of that is left.
+    let shop = map.venue_by_id(&marker.category);
+    let sold = shop.and_then(|shop| return shop.left().next());
+    let of = sold.unwrap_or(marker);
+    let what = shop.map(to_buy).filter(|words| return !words.is_empty()).unwrap_or_else(|| return vec![map.category_name(&marker.category).to_string()]);
+    let mut below: Vec<Piece> = what.into_iter().map(|words| return Piece::new(words, &small, colors.muted)).collect();
     let others = stop.on_way.stop.missing.len().saturating_sub(1);
     if others > 0
     {
@@ -131,7 +137,7 @@ fn stop_row(ui: &mut egui::Ui, checklist: &Checklist, map: &ShownMap, stop: &Sto
     let is_next = stop.on_way.standing == StopStanding::Next;
     let along = distance_in_words(stop.on_way.way.0, checklist.is_in_metres).unwrap_or_default();
     let row = ItemRow {
-        sign: sign_of_item(checklist, &marker.category, &marker.item_id, When::Now),
+        sign: sign_of_item(checklist, &of.category, &of.item_id, When::Now),
         name: &marker.item_name,
         person: marker.giver(),
         below,
@@ -163,7 +169,7 @@ fn about_stop(ui: &mut egui::Ui, map: &ShownMap, (stop, marker): (&StopAhead<'_>
     {
         row(ui, "Distance", |ui| value(ui, &format!("{along} along the way from where it goes on"), ink));
     }
-    let others = stop.on_way.stop.missing.iter().skip(1).filter_map(|key| return map.marker(key));
+    let others = stop.on_way.stop.missing.iter().skip(1).filter_map(|key| return map.stop_marker(key));
     let others: Vec<&str> = others.map(|other| return other.item_name.as_str()).collect();
     if !others.is_empty()
     {

@@ -69,7 +69,7 @@ mod stop_list;
 mod stop_numbers;
 mod useful_spots;
 mod venue_card;
-mod venue_list;
+pub(super) mod venue_list;
 mod venue_marks;
 mod view_controls;
 mod way_sign;
@@ -136,6 +136,8 @@ enum MapAction
     ShowVenues(String),
     /// Open the checklist at this category.
     ListCategory(String),
+    /// Plan the way through the shops where something can be bought now.
+    PlanShopping,
     /// Show it beside the others that are shown, or take it out from among them.
     OutlineToo(String),
     /// The selected marker belongs at this picture point, 0 to 1 on both axes.
@@ -447,6 +449,11 @@ impl ManagerWindow
                 self.map_panel.go_to_venue(map, key);
             }
             MapAction::ShowVenues(name) => self.map_panel.look_at_venues(map, &name),
+            MapAction::PlanShopping =>
+            {
+                self.map_panel.want_shopping(Vec::new());
+                context.request_repaint();
+            }
             MapAction::ListCategory(category) =>
             {
                 self.completion.list_category(category);

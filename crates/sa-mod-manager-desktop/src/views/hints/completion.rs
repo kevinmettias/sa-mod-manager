@@ -266,6 +266,11 @@ hints! {
         why: "You see where these things lie, and which of them lie together.",
         when: "When you want to collect the rest of one kind.",
     }
+    ROUTE_THROUGH_SHOPS = "Route through the shops" {
+        what: "Plans a way through the shops that sell something of this list which you can buy now: of each name the one that lies best. It opens the Map page with the first of them.",
+        why: "You buy the rest of the list in one round.",
+        when: "When the line above says that your money is enough for many of them.",
+    }
     MAP_OF_SHOP = "Where to get these" {
         what: "Opens the Map page with every place that has these things in view, and the card of the nearest one. The card lists what is left to get there.",
         why: "You need not know which shop is where, or search the map for it.",

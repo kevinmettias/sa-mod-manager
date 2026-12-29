@@ -120,6 +120,17 @@ impl MapPanelState
             (self.route_wanted, self.start_asked) = (false, map.can_place_markers());
             return;
         };
+        if let Some(categories) = self.shopping_wanted.take()
+        {
+            let shops = self.shopping_places(&map, start, &categories);
+            if shops.is_empty()
+            {
+                (self.route_wanted, self.route_start) = (false, None);
+                self.notice = Some("Nothing that is left can be bought at this point of the story.".to_string());
+                return;
+            }
+            self.route_through = Some(shops);
+        }
         let wish = self.route_wish(&map, start);
         if wish.open.len() > PLANNED_AT_ONCE
         {
@@ -147,7 +158,10 @@ impl MapPanelState
             Some(places) => places.contains(&MarkerKey::of(marker)),
             None => self.shows(map, marker),
         };
-        let shown = map.model.markers.iter().filter(|marker| return is_wanted(marker) && self.pins.hiding(marker).is_none());
+        // Only a route that asks for shops leads to them.
+        let shops = map.shop_stops.iter().filter(|_| return self.route_through.is_some());
+        let markers = map.model.markers.iter().chain(shops);
+        let shown = markers.filter(|marker| return is_wanted(marker) && self.pins.hiding(marker).is_none());
         let choice = RouteChoice::among(shown, is_closed);
         let own = |markers: Vec<&MapMarker>| return markers.into_iter().cloned().collect::<Vec<_>>();
         return RouteWish {

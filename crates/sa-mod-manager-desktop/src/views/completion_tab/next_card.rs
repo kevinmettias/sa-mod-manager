@@ -44,6 +44,11 @@ const WHOLE_BUTTON: f32 = 330.0;
 /// Below a route there are still so many kinds.
 const LEAST_KINDS: usize = 3;
 
+/// The nearest one sells little at times, so with room for this many kinds a second shop
+/// stands below it.
+const ROOM_FOR_SHOPS: usize = 6;
+const MOST_SHOPS: usize = 2;
+
 /// The nearest item of one kind.
 pub(super) struct NextItem<'a>
 {
@@ -191,8 +196,8 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
     // A shop has no part in what the list is narrowed to.
     let is_whole = !narrowed.counted_only && narrowed.region.is_none() && narrowed.character.is_none();
     let shops = if is_whole { checklist.venues.open_now(&checklist.report) } else { Vec::new() };
-    let shop = shops.first();
-    let most = if shop.is_some() { most.saturating_sub(1).max(LEAST_KINDS) } else { most };
+    let shops = shops.get(..shops.len().min(if most >= ROOM_FOR_SHOPS { MOST_SHOPS } else { 1 })).unwrap_or_default();
+    let most = if shops.is_empty() { most } else { most.saturating_sub(shops.len()).max(LEAST_KINDS) };
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -262,10 +267,13 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 action.get_or_insert(ChecklistAction::Point(MarkerKey { category, item }));
             }
         }
-        if let Some(shop) = shop
+        if !shops.is_empty()
         {
             ui.add_space(6.0);
             ui.label(theme::muted(ui, hints::story::NEXT_SHOP.name)).explained(&hints::story::NEXT_SHOP);
+        }
+        for shop in shops
+        {
             if shop_row(ui, checklist, shop).clicked()
             {
                 let (category, item) = shop.first;

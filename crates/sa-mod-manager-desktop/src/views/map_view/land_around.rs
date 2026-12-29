@@ -56,6 +56,10 @@ const DOT_OPACITY: f32 = 0.85;
 /// The picture ends so far before the edge of the card: a mark at its very end is whole.
 const EDGE_ROOM: f32 = 12.0;
 
+/// Two marks with one name that are nearer to each other than this have it once: a race
+/// stands in the list of the races and in that of the gold medals.
+const SAME_SPOT: f32 = 44.0;
+
 /// The room around the player's mark that no name covers.
 const PLAYER_ROOM: f32 = 34.0;
 
@@ -164,7 +168,7 @@ fn glided(ui: &egui::Ui, picture: usize, wanted: MapCamera) -> MapCamera
 /// What to do at the next stops of a route, the nearest first.
 fn next_marks<'m>(map: &'m ShownMap, route: &MapRoute) -> Vec<&'m MapMarker>
 {
-    return route.way_ahead().take(STOPS_SHOWN).filter_map(|(_, stop)| return map.marker(stop.first_item()?)).collect();
+    return route.way_ahead().take(STOPS_SHOWN).filter_map(|(_, stop)| return map.stop_marker(stop.first_item()?)).collect();
 }
 
 /// So many places are seen around the player in any case, and one that is this many times
@@ -462,8 +466,13 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     let named = if route.is_some() { next.len() } else if spots.len() <= MOST_NAMES { spots.len() } else { 0 };
     let way = route.map(|route| return along_the_route(canvas, map, route, placed, STOPS_SHOWN)).unwrap_or_default();
     let mut names: Vec<(&str, Pos2, Align2)> = Vec::new();
-    for (marker, at) in spots.iter().take(named)
+    for (index, (marker, at)) in spots.iter().enumerate().take(named)
     {
+        let is_same = |(other, there): &(&MapMarker, Pos2)| return other.item_name == marker.item_name && there.distance(*at) < SAME_SPOT;
+        if spots.iter().take(index).any(is_same)
+        {
+            continue;
+        }
         let letters = note_size(&painter, &marker.item_name);
         let beside_the_way: Vec<Rect> = taken.iter().chain(&way).copied().collect();
         let free = place_of_name(canvas, *at, letters, &beside_the_way).or_else(|| return place_of_name(canvas, *at, letters, &taken));

@@ -2,7 +2,8 @@
 //! them, and what is to be known of their category.
 
 use eframe::egui::{self, text::LayoutJob};
-use crate::capabilities::progress::Facts;
+use crate::capabilities::progress::{Availability, Facts};
+use crate::capabilities::world_map::MarkerState;
 use super::{ChecklistAction, Checklist, sign_of_list};
 use super::group_cards::list_tile;
 use super::item_cell::{Marking, items_to_mark};
@@ -23,6 +24,12 @@ const MAP_BUTTON_ROOM: f32 = 330.0;
 const MARK_BUTTON_ROOM: f32 = 160.0;
 /// With less than this the button to the map has none either.
 const FIRST_WORDS_ROOM: f32 = 285.0;
+
+/// Whether something is for sale at this point of the story.
+fn can_be_bought_now(item: &ListedItem) -> bool
+{
+    return item.state != MarkerState::Done && item.standing.as_ref().is_some_and(|standing| return matches!(standing.availability, Availability::Now { .. }));
+}
 
 /// How the list of a group stands on the page.
 pub(super) enum ListHead<'t>
@@ -167,6 +174,16 @@ impl HeadOf<'_>
             if button.clicked()
             {
                 action = Some(ChecklistAction::PlanRoute(wish));
+            }
+        }
+        let sold = mapped.filter(|category| return checklist.venues.has_category(&category.id) && group.items.iter().any(can_be_bought_now));
+        if let Some(category) = sold
+        {
+            let hint = &hints::completion::ROUTE_THROUGH_SHOPS;
+            let button = if is_wide { labeled_button(ui, Icon::Route, hint.name, Weight::Plain).explained(hint) } else { icon_button(ui, Icon::Route, hint) };
+            if button.clicked()
+            {
+                action = Some(ChecklistAction::PlanShopping(category.id.clone()));
             }
         }
         for (hint, icon, done, items) in offers

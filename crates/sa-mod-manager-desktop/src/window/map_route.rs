@@ -521,7 +521,7 @@ impl MapRoute
     /// What the user hid is passed by, and keeps its number.
     pub(crate) fn follow_save(&mut self, map: &ShownMap, is_hidden: impl Fn(&MapMarker) -> bool) -> usize
     {
-        let marker_of = |key: &MarkerKey| return map.model.markers.iter().find(|marker| return key.is(marker));
+        let marker_of = |key: &MarkerKey| return map.stop_marker(key);
         let still_missing = |stop: &RouteStop, before: &[MarkerKey]| -> Vec<MarkerKey> {
             let is_left = |marker: &MapMarker| return marker.is_open() && !marker.is_shut() && !is_hidden(marker);
             let is_missing = |key: &&MarkerKey| return marker_of(key).map_or_else(|| return before.contains(key), is_left);

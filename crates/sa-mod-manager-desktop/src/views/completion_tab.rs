@@ -259,6 +259,8 @@ enum ChecklistAction
     ShowChangesOnMap,
     /// Mark what the time of playing brought whose first save was written then.
     ShowSessionOnMap(u64),
+    /// Plan a route through the shops that have something of this category.
+    PlanShopping(String),
     /// Open the map on these categories alone, with the filter and the region of the list.
     ShowCategoriesOnMap(Vec<String>),
     /// Go for this category, or no longer.
@@ -722,6 +724,12 @@ impl ManagerWindow
             Some(ChecklistAction::PlanRoute(wish)) =>
             {
                 self.plan_wished_route(wish, self.completion.region.clone(), self.completion.character.clone());
+                self.tab = UiTab::Map;
+            }
+            Some(ChecklistAction::PlanShopping(category)) =>
+            {
+                self.map_panel.show_alone(vec![category.clone()], true);
+                self.map_panel.want_shopping(vec![category]);
                 self.tab = UiTab::Map;
             }
             Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),

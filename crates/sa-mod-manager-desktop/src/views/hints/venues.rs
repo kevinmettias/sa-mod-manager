@@ -12,6 +12,11 @@ hints! {
         why: "You find a shop among the shops, and not among everything else.",
         when: "When the list is long and you look for one kind.",
     }
+    SHOPPING_ROUTE = "Plan a shopping route" {
+        what: "Plans a way through the shops where something is left that you can buy now: of each name the one that lies best. Each stop opens the card of the shop, and is done once a save shows that nothing is left there.",
+        why: "You buy the rest of everything in one round, without driving to two shops of the same name.",
+        when: "When you have money to spend and want to be through with the shops.",
+    }
     VENUE_COUNT = "How many places" {
         what: "How many names are in this list, and how many places on the map they stand for.",
         why: "The search and the filters above change it, so you see what they do.",

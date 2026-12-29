@@ -12,9 +12,12 @@ use super::super::icons::{Icon, icon_toggle};
 use super::pointed::light_row;
 use super::super::progress_marks::share_of;
 use super::super::scroll_fade::{end_exactly, fade_ends};
+use super::super::page_parts::thousands;
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, VenueKind, ShownMap};
+use crate::capabilities::progress::ShoppingList;
+use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::tally::Tally;
 
 const ROW_HEIGHT: f32 = 46.0;
@@ -54,9 +57,14 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         {
             if let Some(heading) = of_one.first().and_then(heading)
             {
+                let is_for_sale = of_one.iter().any(|chain| return chain.left().any(|item| return item.can_be_done_now()));
                 ui.horizontal(|ui| {
                     let words = theme::strong(ui, heading, theme::SMALL_SIZE).color(colors(ui).muted);
                     ui.label(words).explained(&hints::VENUE_HEADING);
+                    if is_for_sale && ui.link(egui::RichText::new(hints::SHOPPING_ROUTE.name).size(theme::SMALL_SIZE)).explained(&hints::SHOPPING_ROUTE).clicked()
+                    {
+                        action = Some(MapAction::PlanShopping);
+                    }
                     eye_for(ui, panel, of_one, [&hints::SHOW_HEADING, &hints::HIDE_HEADING]);
                 });
             }
@@ -95,6 +103,19 @@ fn eye_for(ui: &mut egui::Ui, panel: &mut MapPanelState, kinds: &[VenueKind<'_>]
             kinds.iter().for_each(|kind| panel.switch_venue(*kind, is_any_off));
         }
     });
+}
+
+/// How much can be bought in these shops now, and what that costs: `26 to buy`, `$3,495`.
+pub(in super::super) fn to_buy(chain: VenueKind<'_>) -> Vec<String>
+{
+    let now: Vec<&MapMarker> = chain.left().filter(|item| return item.can_be_done_now()).collect();
+    if now.is_empty()
+    {
+        return Vec::new();
+    }
+    let prices = now.iter().filter_map(|item| return Some((item.standing.as_ref()?.facts.price.as_ref()?, true)));
+    let costs = ShoppingList::of(prices).map(|list| return list.sum_in_words());
+    return std::iter::once(format!("{} to buy", thousands(now.len()))).chain(costs).collect();
 }
 
 /// What stands beside the name: how much of it can be bought now, where the game tells.

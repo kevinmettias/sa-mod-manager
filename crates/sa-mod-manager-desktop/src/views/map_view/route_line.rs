@@ -474,7 +474,7 @@ fn order_in_words(map: &ShownMap, figures: &OrderFigures) -> String
 
 fn marker_of<'m>(map: &'m ShownMap, stop: &RouteStop) -> Option<&'m MapMarker>
 {
-    return stop.missing.first().and_then(|key| return map.marker(key));
+    return stop.missing.first().and_then(|key| return map.stop_marker(key));
 }
 
 /// The next stop, and the ways on from it.
