@@ -1660,7 +1660,7 @@ An unknown field is an error in this file.
 | `route` | true/false | false | Let `saves inspect`, `saves get` and `saves patch` use this layout. Without it these commands look for a plugin with [`save_codec`](#save_codec) and refuse the save. |
 | `decode` | codec id | – | The codec that decrypts the save before it is read (`decrypt_save`). |
 | `encode` | codec id | – | The codec that encrypts it again. Needs `decode`. Without it nothing in a decoded save can be edited. |
-| `written_along` | list of field paths, one `*` for any characters | – | What the `encode` codec changes by itself along with an edit, such as the game's own percentage. Any other field that changes without being asked for stops the edit. With this key, bytes that belong to no field are left to the codec, so name the fields as narrowly as the format allows. |
+| `written_along` | list of field paths, one `*` for any characters | – | What the `encode` codec, or without `route` the module that edits the saves, changes by itself along with an edit, such as the game's own percentage. Any other field that changes without being asked for stops the edit. With `encode`, bytes that belong to no field are left to the codec, so name the fields as narrowly as the format allows. |
 | `[[format.anchor]] id`, `marker`, `position` | string, text, `after`/`before` | **required** in the table | A text in the file from which places are counted. Every occurrence is numbered from 0. If it is not in the file, that is an error. |
 | `[format.checksum]` | table | – | See below. |
 | `whole_when_same` | list of two field paths | – | Two fields with the same value in every save that is whole, for a save whose codec checks it: the checksum the save has and the one that was computed. Where they differ, or one is not in the save, the user reads that the save is damaged and cannot edit it. |
@@ -1849,7 +1849,7 @@ address given twice are errors.
 | `[[group.value]] none` | whole number | – | The number outside of `min` and `max` that says there is nothing to count, such as `-1` for the ammunition of a weapon nobody carries. It is shown as "None". |
 | `[[group.value]] names` | string, or a list of strings | none | The list of names of the values, or one for each column with `""` for none. `yes-no` needs no list: the field is yes or no, whether the save writes 0 and 1 or false and true. |
 | `[[group.value]] called_by` | table | none | `{ field = "weapons[0].kind", names = "weapons" }`: the value is called by what this field holds, for records in no fixed order. `name` stands where the list has no name for it. |
-| `[[group.value]] when` | list of tables | none | What has to hold for the value to be listed: `{ field = "people.met", bit = 3 }`, or a field with `at_least`, `at_most` or both. For somebody who has a number in the save before he is met, or after he is gone. |
+| `[[group.value]] when` | list of tables | none | What has to hold for the value to be listed: `{ field = "people.met", bit = 3 }`, `no_bit` for one that is not set, or a field with `at_least`, `at_most` or both. For somebody who has a number in the save before he is met, or after he is gone. |
 
 ```toml
 [[names]]

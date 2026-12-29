@@ -84,7 +84,8 @@ would want it. The search finds these explanations as well, under "What things d
   district; a click on the picture opens the map with that save. The save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
   ammunition, friends, the clock. In GTA V each of the three characters has weapons and ammunition of his own,
   34 weapons to give or take away and 14 kinds of ammunition. In San Andreas it parks the vehicles that missions, schools
-  and races bring, such as a Hydra at your airfield. "All fields" has every known field of the save.
+  and races bring, such as a Hydra at your airfield. It also shows what stands in your garages, and
+  puts another vehicle or none into each place. "All fields" has every known field of the save.
   Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are written and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
   When the game saves while its save is open here, the editor goes on with the new save, keeps the changes that are staged, and says which values they replace now.

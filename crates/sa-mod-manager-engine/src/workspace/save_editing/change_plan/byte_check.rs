@@ -197,7 +197,7 @@ type = "u32"
     #[test]
     fn a_codec_writes_along_only_what_the_package_names()
     {
-        let coded = LAYOUT.replace("endian", "decode = \"demo.save\"\nencode = \"demo.save\"\nwritten_along = [\"gifts.*\"]\nendian");
+        let coded = LAYOUT.replace("endian", "route = true\ndecode = \"demo.save\"\nencode = \"demo.save\"\nwritten_along = [\"gifts.*\"]\nendian");
         let stray = |new: &[u8; 8]| return stray_in(read_with(&coded, new), new, &["level"]);
         assert_eq!(stray(&[2, 1, 5, 0, 9, 0, 0, 0]), Vec::<String>::new());
         assert_eq!(stray(&[2, 1, 5, 0, 7, 0, 0, 0]), ["It would change `money` as well, which nobody asked for."]);

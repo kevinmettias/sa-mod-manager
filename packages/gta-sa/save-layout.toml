@@ -7,6 +7,8 @@ id = "pc-save"
 match = { name_glob = "*.b", size = 0x31800 }
 struct_size = 0x31800
 endian = "little"
+# A new model in a garage takes its parts, its paint and its place along.
+written_along = ["stored_car[*", "stored_car.mod.*"]
 
 [[format.anchor]]
 id = "block"
@@ -464,7 +466,7 @@ at = { anchor = "block", index = 3, plus = 0x7 }
 type = "u32"
 
 [[format.array]]
-path = "garage.entry"
+path = "garage"
 at = { anchor = "block", index = 3, plus = 0x1427 }
 count = 50
 stride = 80
@@ -1252,8 +1254,8 @@ fields = ["car_generator[*].*"]
 same = ["car_generator[*].model", "car_generator[*].x", "car_generator[*].y", "car_generator[*].z"]
 
 [[format.transfer]]
-fields = ["garage.entry[*].*"]
-same = ["garage.entry[*].name"]
+fields = ["garage[*].*"]
+same = ["garage[*].name"]
 
 # The parts and the paint of a car in a garage only fit its own model.
 [[format.transfer]]

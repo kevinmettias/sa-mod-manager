@@ -761,3 +761,31 @@ played once.*
   the script has no command that creates either.
 - **Tags sprayed (stat 322)** reads 0 in save 1, where all 100 tags are done, so
   it is not used.
+
+## Garages
+
+Block 3 holds 80 records of 64 bytes from `0x27` on, four places for each of twenty garages: record `place * 20 +
+group`. An empty place has the model 0, and what else stands in it is left over.
+
+| Offset | Type | Contents |
+|---|---|---|
+| 0x00 | f32[3] | where the vehicle stands |
+| 0x0C | u32 | the flags of its handling, as `handlingFlags` in `handling.cfg`, with those of its own parts added |
+| 0x10 | u8 | proof against bullets, fire, explosions, collisions and blows, bit by bit; two more bits come with parts |
+| 0x12 | u16 | model |
+| 0x14 | u16[15] | parts, 65535 for none |
+| 0x32 | u8[4] | colors, by their number in `carcols.dat` |
+| 0x36 | u8 | radio station, 13 for none |
+| 0x37 | u8[2] | extras of the model, 255 for none |
+| 0x39, 0x3A, 0x3B | u8 | bomb, paint job (255 for none), nitro |
+| 0x3C | i8[3] | the way it faces, in hundredths |
+
+The groups go by the kind of the garage (`type` in its own record of 80 bytes at `0x1427`): 16, 17, 18, 24 to 35, 39 to
+42 and 45, in this order. *Verified in four saves: the vehicles of group 0 stand in Ganton (16), those of group 10 in El
+Corona (31), those of group 12 in the police garage of Los Santos (33), and the flags of ten vehicles are those of
+`handling.cfg`. That the kinds between them follow in order is inferred, and the meaning of the bits at 0x10 is from the
+reversed game (gta-reversed).* Bit 9 of the door flags is set while the script keeps a garage shut. *Verified: of the
+houses for sale only the two that were bought have it unset.*
+
+The editor puts a new vehicle into the part of the garage that is farthest from the others, without parts and with the
+flags of its model. *How the game takes it has not been tried.*

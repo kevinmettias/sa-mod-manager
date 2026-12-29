@@ -833,6 +833,7 @@ fn what_a_codec_writes_along_is_named_by_the_package()
 id = "coded"
 match = { size = 2 }
 endian = "little"
+route = true
 decode = "game.save"
 encode = "game.save"
 written_along = ["header.title", "list*.done"]
@@ -844,6 +845,10 @@ field = [{ path = "header.title", at = 0, type = "u8" }]
     assert_eq!(along, [true, true, false, false]);
     let refused = |from: &str, to: &str| return parse_save_layout(&text.replace(from, to)).expect_err("refused").to_string();
     assert!(refused("encode = \"game.save\"\n", "").contains("`written_along` needs `encode`"));
+    let of_module = text.replace("encode = \"game.save\"\n", "").replace("route = true\n", "");
+    let read = parse_layout(&of_module).match_file("save", 2).expect("it matches").interpret(&[1, 2]).expect("it reads");
+    assert!(read.is_written_along("header.title"), "a module of the package edits the save");
+    assert!(!read.has_codec_writing_along(), "and only what it names is left to it");
     assert!(refused("\"header.title\", \"list", "\"*\", \"list").contains("a pattern without a name"));
 }
 

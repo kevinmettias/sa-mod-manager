@@ -288,11 +288,12 @@ impl AnnotatedLayout
     }
 
     /// Whether the codec of the save writes more than what was asked for: whatever
-    /// else the game keeps about it.
+    /// else the game keeps about it. A module that edits the save itself is held to the
+    /// fields it names, for the layout knows the others.
     #[must_use]
     pub fn has_codec_writing_along(&self) -> bool
     {
-        return !self.written_along.is_empty();
+        return self.lists_every_field && !self.written_along.is_empty();
     }
 
     /// Whether the codec of the save may change this field along with another.

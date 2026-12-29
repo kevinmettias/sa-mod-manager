@@ -981,3 +981,1600 @@ when = [
     { field = "car_generator.196.index", at_least = 228, at_most = 228 },
     { field = "car_generator.197.index", at_least = 229, at_most = 229 },
 ]
+
+# --- What stands in the garages of the houses -----------------------------------
+#
+# Four places a garage: place P of the group G is `stored_car.<P * 20 + G>`, and the group belongs to a kind of garage
+# (docs/formats/gta-sa-progress.md, "Garages"). Bit 9 of `door_flags` is set while the script keeps a garage shut.
+
+[[names]]
+id = "garage-vehicles"
+values = [
+    [0, "Empty"],
+    [445, "Admiral"], [602, "Alpha"], [416, "Ambulance"], [485, "Baggage"], [568, "Bandito"], [429, "Banshee"],
+    [433, "Barracks"], [499, "Benson"], [459, "Berkley's RC Van"], [424, "BF Injection"], [581, "BF-400"],
+    [509, "Bike"], [536, "Blade"], [496, "Blista Compact"], [504, "Bloodring Banger"], [481, "BMX"], [422, "Bobcat"],
+    [498, "Boxville"], [609, "Boxville (black)"], [401, "Bravura"], [575, "Broadway"], [518, "Buccaneer"],
+    [402, "Buffalo"], [541, "Bullet"], [482, "Burrito"], [431, "Bus"], [438, "Cabbie"], [457, "Caddy"],
+    [527, "Cadrona"], [483, "Camper"], [524, "Cement Truck"], [415, "Cheetah"], [542, "Clover"], [589, "Club"],
+    [437, "Coach"], [532, "Combine Harvester"], [480, "Comet"], [578, "DFT-30"], [486, "Dozer"], [406, "Dumper"],
+    [573, "Dune"], [507, "Elegant"], [562, "Elegy"], [585, "Emperor"], [427, "Enforcer"], [419, "Esperanto"],
+    [587, "Euros"], [462, "Faggio"], [490, "FBI Rancher"], [528, "FBI Truck"], [521, "FCR-900"], [533, "Feltzer"],
+    [407, "Fire Truck"], [544, "Fire Truck (with ladder)"], [565, "Flash"], [455, "Flatbed"], [530, "Forklift"],
+    [526, "Fortune"], [463, "Freeway"], [466, "Glendale"], [604, "Glendale (wrecked)"], [492, "Greenwood"],
+    [474, "Hermes"], [588, "Hotdog"], [434, "Hotknife"], [494, "Hotring Racer"], [502, "Hotring Racer (second)"],
+    [503, "Hotring Racer (third)"], [523, "HPV1000"], [579, "Huntley"], [545, "Hustler"], [411, "Infernus"],
+    [546, "Intruder"], [559, "Jester"], [508, "Journey"], [571, "Kart"], [400, "Landstalker"], [403, "Linerunner"],
+    [517, "Majestic"], [410, "Manana"], [551, "Merit"], [500, "Mesa"], [444, "Monster"], [556, "Monster (second)"],
+    [557, "Monster (third)"], [418, "Moonbeam"], [510, "Mountain Bike"], [572, "Mower"], [423, "Mr. Whoopee"],
+    [414, "Mule"], [516, "Nebula"], [582, "Newsvan"], [522, "NRG-500"], [467, "Oceanic"], [443, "Packer"],
+    [470, "Patriot"], [461, "PCJ-600"], [404, "Perennial"], [603, "Phoenix"], [600, "Picador"], [448, "Pizzaboy"],
+    [598, "Police Car (Las Venturas)"], [596, "Police Car (Los Santos)"], [597, "Police Car (San Fierro)"],
+    [599, "Police Ranger"], [413, "Pony"], [426, "Premier"], [436, "Previon"], [547, "Primo"], [471, "Quadbike"],
+    [489, "Rancher"], [505, "Rancher (from the lure)"], [479, "Regina"], [534, "Remington"], [432, "Rhino"],
+    [515, "Roadtrain"], [442, "Romero"], [440, "Rumpo"], [601, "S.W.A.T."], [475, "Sabre"], [543, "Sadler"],
+    [605, "Sadler (wrecked)"], [468, "Sanchez"], [495, "Sandking"], [567, "Savanna"], [428, "Securicar"],
+    [405, "Sentinel"], [535, "Slamvan"], [458, "Solair"], [580, "Stafford"], [439, "Stallion"], [561, "Stratum"],
+    [409, "Stretch"], [560, "Sultan"], [550, "Sunrise"], [506, "Super GT"], [574, "Sweeper"], [566, "Tahoma"],
+    [549, "Tampa"], [514, "Tanker"], [420, "Taxi"], [576, "Tornado"], [525, "Towtruck"], [531, "Tractor"],
+    [408, "Trashmaster"], [583, "Tug"], [451, "Turismo"], [558, "Uranus"], [552, "Utility Van"], [540, "Vincent"],
+    [491, "Virgo"], [412, "Voodoo"], [478, "Walton"], [421, "Washington"], [586, "Wayfarer"], [529, "Willard"],
+    [555, "Windsor"], [456, "Yankee"], [554, "Yosemite"], [477, "ZR-350"],
+]
+
+[[names]]
+id = "hangar-vehicles"
+values = [
+    [0, "Empty"],
+    [445, "Admiral"], [602, "Alpha"], [416, "Ambulance"], [485, "Baggage"], [568, "Bandito"], [429, "Banshee"],
+    [433, "Barracks"], [511, "Beagle"], [499, "Benson"], [459, "Berkley's RC Van"], [424, "BF Injection"],
+    [581, "BF-400"], [509, "Bike"], [536, "Blade"], [496, "Blista Compact"], [504, "Bloodring Banger"], [481, "BMX"],
+    [422, "Bobcat"], [498, "Boxville"], [609, "Boxville (black)"], [401, "Bravura"], [575, "Broadway"],
+    [518, "Buccaneer"], [402, "Buffalo"], [541, "Bullet"], [482, "Burrito"], [431, "Bus"], [438, "Cabbie"],
+    [457, "Caddy"], [527, "Cadrona"], [483, "Camper"], [548, "Cargobob"], [524, "Cement Truck"], [415, "Cheetah"],
+    [542, "Clover"], [589, "Club"], [437, "Coach"], [532, "Combine Harvester"], [480, "Comet"], [512, "Cropduster"],
+    [578, "DFT-30"], [593, "Dodo"], [486, "Dozer"], [406, "Dumper"], [573, "Dune"], [507, "Elegant"], [562, "Elegy"],
+    [585, "Emperor"], [427, "Enforcer"], [419, "Esperanto"], [587, "Euros"], [462, "Faggio"], [490, "FBI Rancher"],
+    [528, "FBI Truck"], [521, "FCR-900"], [533, "Feltzer"], [407, "Fire Truck"], [544, "Fire Truck (with ladder)"],
+    [565, "Flash"], [455, "Flatbed"], [530, "Forklift"], [526, "Fortune"], [463, "Freeway"], [466, "Glendale"],
+    [604, "Glendale (wrecked)"], [492, "Greenwood"], [474, "Hermes"], [588, "Hotdog"], [434, "Hotknife"],
+    [494, "Hotring Racer"], [502, "Hotring Racer (second)"], [503, "Hotring Racer (third)"], [523, "HPV1000"],
+    [425, "Hunter"], [579, "Huntley"], [545, "Hustler"], [520, "Hydra"], [411, "Infernus"], [546, "Intruder"],
+    [559, "Jester"], [508, "Journey"], [571, "Kart"], [400, "Landstalker"], [417, "Leviathan"], [403, "Linerunner"],
+    [517, "Majestic"], [410, "Manana"], [487, "Maverick"], [551, "Merit"], [500, "Mesa"], [444, "Monster"],
+    [556, "Monster (second)"], [557, "Monster (third)"], [418, "Moonbeam"], [510, "Mountain Bike"], [572, "Mower"],
+    [423, "Mr. Whoopee"], [414, "Mule"], [516, "Nebula"], [553, "Nevada"], [488, "News Maverick"], [582, "Newsvan"],
+    [522, "NRG-500"], [467, "Oceanic"], [443, "Packer"], [470, "Patriot"], [461, "PCJ-600"], [404, "Perennial"],
+    [603, "Phoenix"], [600, "Picador"], [448, "Pizzaboy"], [598, "Police Car (Las Venturas)"],
+    [596, "Police Car (Los Santos)"], [597, "Police Car (San Fierro)"], [497, "Police Maverick"],
+    [599, "Police Ranger"], [413, "Pony"], [426, "Premier"], [436, "Previon"], [547, "Primo"], [471, "Quadbike"],
+    [563, "Raindance"], [489, "Rancher"], [505, "Rancher (from the lure)"], [479, "Regina"], [534, "Remington"],
+    [432, "Rhino"], [515, "Roadtrain"], [442, "Romero"], [440, "Rumpo"], [476, "Rustler"], [601, "S.W.A.T."],
+    [475, "Sabre"], [543, "Sadler"], [605, "Sadler (wrecked)"], [468, "Sanchez"], [495, "Sandking"], [567, "Savanna"],
+    [447, "Seasparrow"], [428, "Securicar"], [405, "Sentinel"], [519, "Shamal"], [460, "Skimmer"], [535, "Slamvan"],
+    [458, "Solair"], [469, "Sparrow"], [580, "Stafford"], [439, "Stallion"], [561, "Stratum"], [409, "Stretch"],
+    [513, "Stuntplane"], [560, "Sultan"], [550, "Sunrise"], [506, "Super GT"], [574, "Sweeper"], [566, "Tahoma"],
+    [549, "Tampa"], [514, "Tanker"], [420, "Taxi"], [576, "Tornado"], [525, "Towtruck"], [531, "Tractor"],
+    [408, "Trashmaster"], [583, "Tug"], [451, "Turismo"], [558, "Uranus"], [552, "Utility Van"], [540, "Vincent"],
+    [491, "Virgo"], [412, "Voodoo"], [539, "Vortex"], [478, "Walton"], [421, "Washington"], [586, "Wayfarer"],
+    [529, "Willard"], [555, "Windsor"], [456, "Yankee"], [554, "Yosemite"], [477, "ZR-350"],
+]
+
+[[names]]
+id = "vehicle-colors"
+values = [
+    [0, "Black (0)"], [1, "White (1)"], [2, "Police car blue (2)"], [3, "Cherry red (3)"], [4, "Midnight blue (4)"],
+    [5, "Temple curtain purple (5)"], [6, "Taxi yellow (6)"], [7, "Striking blue (7)"], [8, "Light blue grey (8)"],
+    [9, "Light grey (9)"], [10, "Saxony blue (10)"], [11, "Concord blue (11)"], [12, "Jasper green (12)"],
+    [13, "Pewter gray (13)"], [14, "Frost white (14)"], [15, "Silver stone (15)"], [16, "Green (16)"],
+    [17, "Torino red (17)"], [18, "Formula red (18)"], [19, "Honey beige (19)"], [20, "Mariner blue (20)"],
+    [21, "Blaze red (21)"], [22, "Classic red (22)"], [23, "Winning silver (23)"], [24, "Steel gray (24)"],
+    [25, "Shadow silver (25)"], [26, "Silver stone (26)"], [27, "Warm grey (27)"], [28, "Harbor blue (28)"],
+    [29, "Porcelain silver (29)"], [30, "Mellow burgundy (30)"], [31, "Graceful red (31)"], [32, "Currant blue (32)"],
+    [33, "Gray (33)"], [34, "Arctic white (34)"], [35, "Anthracite gray (35)"], [36, "Black (36)"],
+    [37, "Dark green (37)"], [38, "Seafoam (38)"], [39, "Diamond blue (39)"], [40, "Biston brown (40)"],
+    [41, "Desert taupe (41)"], [42, "Garnet red (42)"], [43, "Desert red (43)"], [44, "Green (44)"],
+    [45, "Cabernet red (45)"], [46, "Light ivory (46)"], [47, "Pueblo beige (47)"], [48, "Smoke silver (48)"],
+    [49, "Astra silver (49)"], [50, "Ascot gray (50)"], [51, "Agate green (51)"], [52, "Petrol blue green (52)"],
+    [53, "Surf blue (53)"], [54, "Nautical blue (54)"], [55, "Woodrose (55)"], [56, "Crystal blue (56)"],
+    [57, "Bisque frost (57)"], [58, "Currant red (58)"], [59, "Light crystal blue (59)"], [60, "Light titanium (60)"],
+    [61, "Race yellow (61)"], [62, "Bright currant red (62)"], [63, "Clear crystal blue frost (63)"],
+    [64, "Silver (64)"], [65, "Pastel alabaster (65)"], [66, "Medium currant red (66)"],
+    [67, "Medium regatta blue (67)"], [68, "Oxford white (68)"], [69, "Alabaster (69)"],
+    [70, "Electric currant red (70)"], [71, "Spinnaker blue (71)"], [72, "Dark titanium (72)"],
+    [73, "Pastel alabaster (73)"], [74, "Medium cabernet (74)"], [75, "Twilight blue (75)"],
+    [76, "Titanium frost (76)"], [77, "Sandalwood frost (77)"], [78, "Wild strawberry (78)"], [79, "Ultra blue (79)"],
+    [80, "Vermilion (80)"], [81, "Medium sandalwood (81)"], [82, "Medium red (82)"], [83, "Deep jewel green (83)"],
+    [84, "Medium woodrose (84)"], [85, "Vermillion (85)"], [86, "Green (86)"], [87, "Bright blue (87)"],
+    [88, "Bright red (88)"], [89, "Light champagne (89)"], [90, "Silver (90)"], [91, "Steel blue (91)"],
+    [92, "Medium gray (92)"], [93, "Arctic (93)"], [94, "Nassau blue (94)"], [95, "Medium sapphire blue (95)"],
+    [96, "Silver (96)"], [97, "Light sapphire blue (97)"], [98, "Malachite (98)"], [99, "Flax (99)"],
+    [100, "Medium maui blue (100)"], [101, "Dark sapphire blue (101)"], [102, "Copper beige (102)"],
+    [103, "Bright blue (103)"], [104, "Medium flax (104)"], [105, "Medium gray (105)"], [106, "Bright blue (106)"],
+    [107, "Light driftwood (107)"], [108, "Blue (108)"], [109, "Steel gray (109)"], [110, "Light beechwood (110)"],
+    [111, "Slate gray (111)"], [112, "Light sapphire blue (112)"], [113, "Dark beechwood (113)"],
+    [114, "Green (114)"], [115, "Bright red (115)"], [116, "Medium sapphire blue (116)"],
+    [117, "Medium garnet red (117)"], [118, "White diamond (118)"], [119, "Dark sable (119)"],
+    [120, "Antelope beige (120)"], [121, "Brilliant red (121)"], [122, "Gun metal (122)"],
+    [123, "Medium beechwood (123)"], [124, "Brilliant red (124)"], [125, "Bright blue (125)"], [126, "Pink (126)"],
+]
+
+[[group]]
+name = "Garage: Ganton"
+note = "A new vehicle comes without parts or paint job, and its colors can be chosen once it is saved. Two cars fit beside each other; more only in a large garage."
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.0.model"
+names = "garage-vehicles"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.0.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.0.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.0.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.0.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.20.model"
+names = "garage-vehicles"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.20.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.20.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.20.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.20.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.40.model"
+names = "garage-vehicles"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.40.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.40.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.40.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.40.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.60.model"
+names = "garage-vehicles"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.60.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.60.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.60.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.60.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: El Corona"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.10.model"
+names = "garage-vehicles"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.10.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.10.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.10.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.10.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.30.model"
+names = "garage-vehicles"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.30.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.30.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.30.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.30.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.50.model"
+names = "garage-vehicles"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.50.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.50.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.50.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.50.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.70.model"
+names = "garage-vehicles"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.70.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.70.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.70.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.70.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Santa Maria Beach"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.1.model"
+names = "garage-vehicles"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.1.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.1.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.1.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.1.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.21.model"
+names = "garage-vehicles"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.21.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.21.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.21.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.21.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.41.model"
+names = "garage-vehicles"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.41.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.41.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.41.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.41.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.61.model"
+names = "garage-vehicles"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.61.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.61.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.61.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.61.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Mulholland"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.11.model"
+names = "garage-vehicles"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.11.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.11.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.11.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.11.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.31.model"
+names = "garage-vehicles"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.31.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.31.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.31.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.31.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.51.model"
+names = "garage-vehicles"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.51.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.51.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.51.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.51.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.71.model"
+names = "garage-vehicles"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.71.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.71.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.71.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.71.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Palomino Creek"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.8.model"
+names = "garage-vehicles"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.8.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.8.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.8.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.8.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.28.model"
+names = "garage-vehicles"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.28.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.28.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.28.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.28.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.48.model"
+names = "garage-vehicles"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.48.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.48.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.48.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.48.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.68.model"
+names = "garage-vehicles"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.68.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.68.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.68.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.68.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Dillimore"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.5.model"
+names = "garage-vehicles"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.5.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.5.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.5.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.5.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.25.model"
+names = "garage-vehicles"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.25.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.25.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.25.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.25.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.45.model"
+names = "garage-vehicles"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.45.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.45.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.45.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.45.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.65.model"
+names = "garage-vehicles"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.65.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.65.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.65.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.65.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Doherty"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.17.model"
+names = "garage-vehicles"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.17.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.17.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.17.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.17.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.37.model"
+names = "garage-vehicles"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.37.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.37.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.37.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.37.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.57.model"
+names = "garage-vehicles"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.57.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.57.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.57.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.57.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.77.model"
+names = "garage-vehicles"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.77.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.77.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.77.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.77.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Hashbury"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.18.model"
+names = "garage-vehicles"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.18.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.18.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.18.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.18.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.38.model"
+names = "garage-vehicles"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.38.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.38.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.38.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.38.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.58.model"
+names = "garage-vehicles"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.58.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.58.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.58.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.58.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.78.model"
+names = "garage-vehicles"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.78.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.78.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.78.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.78.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Calton Heights"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.15.model"
+names = "garage-vehicles"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.15.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.15.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.15.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.15.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.35.model"
+names = "garage-vehicles"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.35.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.35.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.35.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.35.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.55.model"
+names = "garage-vehicles"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.55.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.55.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.55.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.55.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.75.model"
+names = "garage-vehicles"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.75.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.75.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.75.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.75.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Paradiso"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.16.model"
+names = "garage-vehicles"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.16.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.16.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.16.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.16.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.36.model"
+names = "garage-vehicles"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.36.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.36.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.36.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.36.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.56.model"
+names = "garage-vehicles"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.56.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.56.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.56.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.56.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.76.model"
+names = "garage-vehicles"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.76.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.76.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.76.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.76.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Fort Carson"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.3.model"
+names = "garage-vehicles"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.3.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.3.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.3.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.3.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.23.model"
+names = "garage-vehicles"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.23.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.23.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.23.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.23.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.43.model"
+names = "garage-vehicles"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.43.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.43.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.43.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.43.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.63.model"
+names = "garage-vehicles"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.63.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.63.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.63.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.63.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Verdant Meadows"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.4.model"
+names = "garage-vehicles"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.4.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.4.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.4.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.4.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.24.model"
+names = "garage-vehicles"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.24.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.24.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.24.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.24.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.44.model"
+names = "garage-vehicles"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.44.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.44.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.44.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.44.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.64.model"
+names = "garage-vehicles"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.64.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.64.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.64.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.64.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: The hangar at Verdant Meadows"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.19.model"
+names = "hangar-vehicles"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.19.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.19.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.19.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.19.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.39.model"
+names = "hangar-vehicles"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.39.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.39.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.39.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.39.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.59.model"
+names = "hangar-vehicles"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.59.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.59.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.59.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.59.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.79.model"
+names = "hangar-vehicles"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.79.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.79.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.79.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.79.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Rockshore West"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.2.model"
+names = "garage-vehicles"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.2.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.2.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.2.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.2.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.22.model"
+names = "garage-vehicles"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.22.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.22.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.22.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.22.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.42.model"
+names = "garage-vehicles"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.42.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.42.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.42.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.42.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.62.model"
+names = "garage-vehicles"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.62.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.62.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.62.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.62.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Redsands West"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.9.model"
+names = "garage-vehicles"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.9.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.9.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.9.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.9.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.29.model"
+names = "garage-vehicles"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.29.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.29.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.29.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.29.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.49.model"
+names = "garage-vehicles"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.49.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.49.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.49.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.49.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.69.model"
+names = "garage-vehicles"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.69.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.69.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.69.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.69.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Whitewood Estates"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.7.model"
+names = "garage-vehicles"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.7.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.7.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.7.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.7.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.27.model"
+names = "garage-vehicles"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.27.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.27.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.27.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.27.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.47.model"
+names = "garage-vehicles"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.47.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.47.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.47.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.47.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.67.model"
+names = "garage-vehicles"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.67.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.67.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.67.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.67.model", at_least = 400 }]
+
+[[group]]
+name = "Garage: Prickle Pine"
+
+[[group.value]]
+name = "First place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.6.model"
+names = "garage-vehicles"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "First place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.6.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.6.model", at_least = 400 }]
+
+[[group.value]]
+name = "First place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.6.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.6.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.26.model"
+names = "garage-vehicles"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Second place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.26.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.26.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.26.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.26.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.46.model"
+names = "garage-vehicles"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Third place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.46.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.46.model", at_least = 400 }]
+
+[[group.value]]
+name = "Third place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.46.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.46.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place"
+also_called = ["garage", "car", "vehicle", "stored"]
+field = "stored_car.66.model"
+names = "garage-vehicles"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }]
+
+[[group.value]]
+name = "Fourth place, main color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.66.primary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.66.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, second color"
+also_called = ["garage", "colour", "paint"]
+field = "stored_car.66.secondary_color"
+names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.66.model", at_least = 400 }]

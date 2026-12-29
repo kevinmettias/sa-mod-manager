@@ -10,6 +10,8 @@ pub struct SheetCondition
     pub field: String,
     /// This bit of the number is set, counted from 0.
     bit: Option<u32>,
+    /// This bit of it is not set.
+    no_bit: Option<u32>,
     at_least: Option<f64>,
     at_most: Option<f64>,
 }
@@ -19,8 +21,8 @@ impl SheetCondition
     /// Why it asks for nothing.
     pub(super) fn fault(&self) -> Option<String>
     {
-        let asks = self.bit.is_some() || self.at_least.is_some() || self.at_most.is_some();
-        return (!asks).then(|| return format!("has a `when` for `{}` without `bit`, `at_least` or `at_most`", self.field));
+        let asks = self.bit.is_some() || self.no_bit.is_some() || self.at_least.is_some() || self.at_most.is_some();
+        return (!asks).then(|| return format!("has a `when` for `{}` without `bit`, `no_bit`, `at_least` or `at_most`", self.field));
     }
 
     /// Whether it holds for what the save has in the field.
@@ -30,6 +32,6 @@ impl SheetCondition
         let is_within = |number: f64| {
             return self.at_least.is_none_or(|least| return number >= least) && self.at_most.is_none_or(|most| return number <= most);
         };
-        return self.bit.is_none_or(has_bit) && held.parse().is_ok_and(is_within);
+        return self.bit.is_none_or(has_bit) && self.no_bit.is_none_or(|bit| return !has_bit(bit)) && held.parse().is_ok_and(is_within);
     }
 }

@@ -308,7 +308,7 @@ fn every_enumerated_address_resolves_and_family_fields_edit()
     let edits = [
         ("garage.free_resprays", "2"),
         ("garage.0.name", "Hideout"),
-        ("garage.0.car.0.model", "411"),
+        ("garage.0.car.0.radio_station", "5"),
         ("stored_car.1.mod.0", "1001"),
         ("pickup.0.model", "352"),
         ("pickup.0.flags", "1"),
@@ -339,7 +339,7 @@ fn every_enumerated_address_resolves_and_family_fields_edit()
         assert_eq!(read.as_deref(), Some(value), "{address}");
     };
     expect("garage.0.name", "Hideout");
-    expect("stored_car.0.model", "411");
+    expect("stored_car.0.radio_station", "5");
     expect("stored_car.1.mod.0", "1001");
     expect("pickup.0.model", "352");
     expect("zone.fog.0", "1");

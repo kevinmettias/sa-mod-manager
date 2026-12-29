@@ -7,7 +7,9 @@ use super::super::cards::{CARD_GAP, card};
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
+use super::super::found_words::is_found_in;
 use super::super::page_parts::{picker, told};
+use super::super::search_field::search_field;
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT};
@@ -42,6 +44,10 @@ const NUMBER_WIDTH: f32 = 70.0;
 const FIELD_GAP: f32 = 2.0;
 
 const NAMES_HEIGHT: f32 = 420.0;
+
+/// A menu with more names than this has a field to search them, and is so wide at least.
+const LONG_MENU: usize = 24;
+const LONG_MENU_WIDTH: f32 = 260.0;
 
 /// How much of a line a note under it takes.
 const NOTE_SHARE: f32 = 0.6;
@@ -411,20 +417,52 @@ fn called(field: &SheetField, value: &str) -> String
 fn name_choice(ui: &mut egui::Ui, row: &SaveEditorRow, (names, shown): (&ValueNames, String), effective: &str) -> ValueControl
 {
     let mut chosen = effective.to_string();
-    let response = picker(("save_editor_names", &row.address))
+    let is_long = names.iter().count() > LONG_MENU;
+    let search_id = ui.id().with(("save_editor_names_search", &row.address));
+    let mut search: String = ui.data(|data| return data.get_temp(search_id)).unwrap_or_default();
+    // A click into the search field is no choice.
+    let closing = if is_long { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+    let menu = picker(("save_editor_names", &row.address))
         .width(ui.available_width())
         .height(NAMES_HEIGHT)
         .truncate()
+        .close_behavior(closing)
         .selected_text(shown)
         .show_ui(ui, |ui| {
-            for (value, name) in names.iter()
+            if is_long
             {
-                ui.selectable_value(&mut chosen, value.to_string(), name).explained(hints::save_editor::CHOICE_ENTRY.named(name));
+                ui.set_min_width(LONG_MENU_WIDTH);
+                let field = search_field(ui, &mut search, LONG_MENU_WIDTH, &hints::save_editor::NAME_SEARCH);
+                if ui.memory(|memory| return memory.focused().is_none())
+                {
+                    field.request_focus();
+                }
             }
-        })
-        .response;
+            let listed = named_with(names.iter(), &search);
+            for (value, name) in &listed
+            {
+                if ui.selectable_value(&mut chosen, (*value).to_string(), *name).explained(hints::save_editor::CHOICE_ENTRY.named(*name)).clicked()
+                {
+                    ui.memory_mut(|memory| return memory.close_popup());
+                }
+            }
+            if listed.is_empty()
+            {
+                ui.weak("None of the names has these words.").explained(&hints::save_editor::NAME_SEARCH);
+            }
+        });
+    // The next time it opens with all names again.
+    let is_open = menu.inner.is_some() && chosen == effective;
+    ui.data_mut(|data| data.insert_temp(search_id, if is_open { search } else { String::new() }));
     let typed = (chosen != effective).then_some(chosen);
-    return ValueControl { response, typed, is_step: true, hint: &hints::save_editor::CHOICE };
+    return ValueControl { response: menu.response, typed, is_step: true, hint: &hints::save_editor::CHOICE };
+}
+
+/// The values whose names have every word of the search, all of them without one.
+fn named_with<'n>(names: impl Iterator<Item = (&'n str, &'n str)>, search: &str) -> Vec<(&'n str, &'n str)>
+{
+    let words: Vec<&str> = search.split_whitespace().collect();
+    return names.filter(|(_, name)| return words.iter().all(|word| return is_found_in(word, name))).collect();
 }
 
 /// How many decimals a number between these limits needs to be told from its
@@ -529,6 +567,17 @@ mod tests
         }
         assert_eq!(fields_beside_each_other(&weapons, 2), [SEVERAL_FIELDS, SWITCHES]);
         assert_eq!(fields_beside_each_other(&group("empty", 2, 3), 2), [SEVERAL_FIELDS, SEVERAL_FIELDS]);
+    }
+
+    #[test]
+    fn a_long_menu_lists_the_names_with_every_word()
+    {
+        let names = [("0", "Empty"), ("596", "Police Car (Los Santos)"), ("597", "Police Car (San Fierro)"), ("599", "Police Ranger")];
+        let found = |search: &str| return named_with(names.into_iter(), search).into_iter().map(|(value, _)| return value.to_string()).collect::<Vec<_>>();
+        assert_eq!(found(""), ["0", "596", "597", "599"]);
+        assert_eq!(found("police car"), ["596", "597"]);
+        assert_eq!(found("fierro pol"), ["597"], "in any order");
+        assert!(found("hydra").is_empty());
     }
 
     #[test]

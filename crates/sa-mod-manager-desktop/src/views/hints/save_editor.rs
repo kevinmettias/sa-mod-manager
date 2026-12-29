@@ -295,6 +295,11 @@ hints! {
         why: "You choose a thing and need not know its number.",
         when: "When you want another weapon, vehicle or place than the one in the save.",
     }
+    NAME_SEARCH = "Search these names" {
+        what: "Type a part of the name, and only the names that have it stay in the menu.",
+        why: "You find one vehicle among more than a hundred without scrolling.",
+        when: "When you know what you are looking for.",
+    }
     CHOICE_ENTRY = "One of the choices" {
         what: "A click sets the value to this and closes the list. The change waits here, and Undo takes it back.",
         why: "It is certain to be something that the game knows.",

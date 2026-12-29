@@ -5613,3 +5613,12 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - "Also opens" leaves out what the card says already: the mission itself on another list (its medal, its aims, playing
   it together), the missions under "Leads to", and what the reward names. "Caida Libre" had eight entries and has two.
+
+### 2026-12-29 — the garages of San Andreas can be filled
+
+- The save editor lists what stands in the garages of the houses, with its colors, for every garage that the game keeps
+  open. A place takes any of 160 vehicles, and the hangar at Verdant Meadows aircraft as well.
+- A new model takes the flags of its handling along and leaves the parts and the paint of the one before. In an empty
+  place it stands beside the others, and a full garage refuses it.
+- A menu with more than 24 names has a search field.
+- Not tried in the game yet: how it takes a vehicle that the editor put there.

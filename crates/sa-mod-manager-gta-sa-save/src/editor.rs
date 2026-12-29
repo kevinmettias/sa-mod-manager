@@ -10,6 +10,7 @@ pub mod copy;
 pub mod edit;
 pub mod families;
 mod fixture;
+mod garage_vehicles;
 pub mod garages;
 pub mod layout;
 pub mod presets;

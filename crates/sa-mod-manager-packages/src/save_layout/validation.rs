@@ -136,7 +136,7 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             return Err(format_error(format, "format `encode` needs `decode`: it encodes what that decoded"));
         }
     }
-    else if !format.written_along.is_empty()
+    else if format.route && !format.written_along.is_empty()
     {
         return Err(format_error(format, "format `written_along` needs `encode`: only a codec writes something along"));
     }

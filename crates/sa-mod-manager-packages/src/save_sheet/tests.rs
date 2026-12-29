@@ -142,6 +142,16 @@ fn a_value_is_listed_only_while_its_conditions_hold()
 }
 
 #[test]
+fn a_value_can_wait_for_a_bit_to_go()
+{
+    let text = "[[group]]\nname = \"Garage\"\n[[group.value]]\nname = \"Car\"\nfield = \"car\"\nwhen = [{ field = \"flags\", no_bit = 9 }]\n";
+    let sheet = parse_save_sheet(text).expect("the sheet");
+    let is_listed = |flags: &str| return sheet.clone().of_save(|address| return Some(if address == "flags" { flags } else { "411" }.to_string())) != SaveSheet::default();
+    assert!(is_listed("18432") && is_listed("26624"), "it is open");
+    assert!(!is_listed("18944"), "the game keeps it shut");
+}
+
+#[test]
 fn what_cannot_be_meant_is_refused_with_its_place()
 {
     let group = |values: &str| return format!("[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\n{values}\n");

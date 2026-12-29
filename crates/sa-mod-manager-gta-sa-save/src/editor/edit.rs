@@ -6,6 +6,7 @@ use crate::prelude::*;
 use std::path::{Path, PathBuf};
 
 use super::address::{ResolvedField, resolve};
+use super::garage_vehicles::with_their_vehicles;
 use super::layout::{CHECKSUM_OFFSET, SaSaveFile, additive_checksum};
 use super::rebuild::structural_edit;
 
@@ -76,6 +77,9 @@ pub fn refresh_checksum(bytes: &mut [u8]) -> Result<(), AppError>
 /// and rebuild the file first; every other edit resolves against the resized
 /// save, so a single batch may grow an array and fill the new entries. An edit
 /// that says a block has another length without making it so is refused.
+///
+/// A vehicle that changes in a garage takes its parts, its paint and its place along. They
+/// are written before the edits, so that these have the last word.
 pub fn apply_edits(
     save: &mut SaSaveFile,
     edits: &[(String, String)],
@@ -90,6 +94,10 @@ pub fn apply_edits(
             Some(change) => changes.push(change),
             None => regular.push((address.clone(), value.clone())),
         }
+    }
+    for (field, value) in resolve_all(save, &with_their_vehicles(save, &regular)?)?
+    {
+        field.apply(&mut save.bytes, &value)?;
     }
     let fields = resolve_all(save, &regular)?;
     for (field, value) in &fields
