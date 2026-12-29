@@ -715,6 +715,7 @@ position = { codec = "demo.positions" }
             }],
             players: Vec::new(),
             unmarkable: Default::default(),
+            venues: Vec::new(),
             landmarks: Default::default(),
             closed: Vec::new(),
             territories: None,
