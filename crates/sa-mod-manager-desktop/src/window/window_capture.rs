@@ -264,6 +264,8 @@ fn apply_view(
                 ui.map_panel.pose_player([*x, *y], facing.map(|angle| return [angle.sin(), angle.cos()]));
             }
         }
+        // The map goes along with them.
+        "follow" => ui.map_panel.follow_wanted = value == "true",
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
         "people" => ui.map_panel.people_wanted = value == "true",

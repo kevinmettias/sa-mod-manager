@@ -657,6 +657,8 @@ pub(crate) struct MapPanelState
     pub(crate) names_hidden: bool,
     /// Close up there is no small map of everything in the corner.
     pub(crate) small_map_hidden: bool,
+    /// Go along with the player as soon as it is known where they are.
+    pub(crate) follow_wanted: bool,
     /// The picture is drawn dimmed, not in the game's own colours.
     pub(crate) dimmed: bool,
     /// The world itself instead of the picture.

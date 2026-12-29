@@ -73,7 +73,7 @@ hints! {
         when: "When a marker is on a roof or below a bridge, or just to look at the city.",
     }
     COMPASS = "Turn north up" {
-        what: "The red end of the needle points to the north. A click turns the view so that north is up again, as it is on the map.",
+        what: "The red end of the needle points to the north. A click turns the view so that north is up again, as it is on the map. While the view goes along with you, another click lets it turn with you again.",
         why: "After some turns it is easy to lose the direction.",
         when: "Before you compare what you see with the map of the game. Q and E turn the view as well.",
     }
@@ -105,7 +105,7 @@ hints! {
         keys: "-",
     }
     FOLLOW = "Go along with you" {
-        what: "Keeps your place in the running game in the middle of the map while you walk and drive. It only reads where you are and changes nothing in the game. It stops as soon as you move the map yourself.",
+        what: "Keeps your place in the running game on the map while you walk and drive. In the 3D view the camera goes behind you and turns with you. It only reads where you are and changes nothing in the game. It stops as soon as you move the map yourself.",
         why: "The map shows what is around you without a hand on the mouse.",
         when: "While you play with the map on a second screen or beside the game.",
         keys: "F",
@@ -369,6 +369,11 @@ hints! {
         what: "Who gives you what is left to do at this mark, or what you searched for. The name belongs to the mark next to it, and a click on that mark opens its card.",
         why: "You find a person without pointing at one mark after the other.",
         when: "When you want to go on with the missions of somebody.",
+    }
+    NEXT_TURN = "The next turn" {
+        what: "While the game runs, this is where the planned way turns next, and how far it is until there. Below stand the next stop and how far away that is. It counts from your place in the running game.",
+        why: "You can drive to a stop without looking for yourself on the map.",
+        when: "While you play with the map on a second screen, or with the small window over the game.",
     }
     STOP_NUMBER = "Number of a stop" {
         what: "The place of this stop in your route, counted from its start. Bright plates are the next stops, and dark ones come later.",

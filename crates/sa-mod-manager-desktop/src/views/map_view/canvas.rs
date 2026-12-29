@@ -33,11 +33,12 @@ use super::name_room::Obstacles;
 use super::route_line::{along_the_route, draw_route, is_in_sight};
 use super::stop_numbers::{StopNumbers, draw_ends};
 use super::small_map::SmallMap;
+use super::turn_sign::TurnSign;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
 use super::venue_card::venue_hint;
 use super::venue_marks::VenueMarks;
 use super::ground_switch::ground_switch;
-use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
+use super::view_controls::{ControlPlates, OVERLAY_MARGIN, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
 use super::super::hint::{Explained, Hint, Said};
 use super::super::hints;
 use super::super::super::theme::colors;
@@ -135,6 +136,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
     let shares_legend = windows.floor(canvas).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
+    let in_its_place: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
+    let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
     // Names need not go around marks that nobody sees.
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
     let mut obstacles = Obstacles { marks: covered, plates: controls.all(), faint: marks.below_names(canvas).collect() };
@@ -169,6 +172,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let players = PlayerMarks::lay_out(&painter, (map, panel.live.mark()), placed, (&obstacles.marks, &figures, &above));
     obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
+    obstacles.plates.extend(turn_sign.iter().map(|sign| return sign.plate));
     obstacles.plates.extend(windows.all().chain(small.iter().map(SmallMap::plate)));
     let legend_plate = shares_legend.as_ref().map(|legend| return legend.plate).or(legend.as_ref().map(|legend| return legend.plate));
     obstacles.plates.extend(legend_plate);
@@ -265,7 +269,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         // The legends lie over all else, and what is next is named beside its mark.
         let of_gangs = legend.as_ref().zip(turf).and_then(|(legend, turf)| return legend.sign_at(turf, pointer));
         let of_shades = || return PaintedSign::among(shares_legend.iter().map(|legend| return legend.plate), pointer, &hints::map::SHARES_SCALE);
-        let on_plate = of_gangs.or_else(of_shades).or_else(|| return next.as_ref().and_then(|next| return next.sign_at(map, pointer)));
+        let of_turn = || return turn_sign.as_ref().and_then(|sign| return sign.sign_at(pointer));
+        let on_plate = of_gangs.or_else(of_shades).or_else(of_turn).or_else(|| return next.as_ref().and_then(|next| return next.sign_at(map, pointer)));
         // Whatever else can be clicked has a card of its own.
         if on_plate.is_some() || !matches!(under, None | Some(Under::Name(_)))
         {
@@ -409,6 +414,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     if let Some(note) = top_note
     {
         note.draw(&painter);
+    }
+    if let Some(sign) = turn_sign
+    {
+        sign.draw(&painter);
     }
     if let Some(legend) = legend
     {

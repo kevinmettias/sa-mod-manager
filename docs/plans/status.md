@@ -5876,3 +5876,12 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Where a package does not say what the 100% needs, as that of Saints Row: The Third, "Something to do now" stands before
   "Nothing to do yet".
 - The README names the search in any order and the whole checklist and map of Saints Row: The Third.
+
+### 2026-12-29 — a view for the second screen while the game runs
+
+- Going along with the player in three dimensions, the camera stands behind them and turns with them. Turning it by hand
+  ends that, leaning it or coming closer does not, and the needle switches between north and the player.
+- A sign with an arrow says where the planned way turns next and how far it is until there, on the flat map, in three
+  dimensions and in the small window beside the game. `next_turn` tells a turn from a kink by the direction of the road
+  18 m before and after it, and from the player's own direction at the beginning of the way. It was tried with posed
+  places in San Andreas; nobody has driven with it yet.

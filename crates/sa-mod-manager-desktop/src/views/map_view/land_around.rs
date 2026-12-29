@@ -19,6 +19,7 @@ use super::painted_sign::{PaintedSign, at_pointer};
 use super::route_line::{along_the_route, draw_way_ahead};
 use super::rows_in_sight::{RowsInSight, size_of_marks, steady_part};
 use super::stop_numbers::StopNumbers;
+use super::turn_sign::TurnSign;
 use super::way_sign::WaySign;
 use super::super::cards::{card, heading};
 use super::super::completion_tab::map_link;
@@ -65,6 +66,9 @@ const PLAYER_ROOM: f32 = 34.0;
 
 /// Between the player's dot and a mark beside it.
 const PLAYER_GAP: f32 = 3.0;
+
+/// Above the sign with the next turn.
+const TURN_MARGIN: f32 = 8.0;
 
 /// How far a name stands from its mark.
 const NAME_GAP: f32 = 7.0;
@@ -427,6 +431,8 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     let look = land.look(ui);
     let sign = route.and_then(|route| return WaySign::lay_out(&painter, map, route, canvas));
     let room = sign.as_ref().map_or(canvas, |sign| return sign.room_above(canvas));
+    let turn = TurnSign::small(&painter, (map, route), panel.live.mark(), pos2(canvas.center().x, canvas.top() + TURN_MARGIN));
+    let room = turn.as_ref().map_or(room, |turn| return Rect::from_min_max(pos2(room.left(), turn.plate.bottom()), room.max));
     let framed = canvas.shrink(EDGE_ROOM);
     let picture_id = Arc::as_ptr(picture).addr();
     let is_led = rows.is_some_and(|rows| return rows.leads);
@@ -461,7 +467,7 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     let spots: Vec<(&MapMarker, Pos2)> = places.iter().map(|(marker, place)| return (*marker, asides.aside(*place, on_screen(*place)))).collect();
     let mut taken: Vec<Rect> = spots.iter().map(|(_, at)| return Rect::from_center_size(*at, vec2(MARK_RADIUS * 2.0, MARK_RADIUS * 2.0))).collect();
     taken.extend(players_at.iter().map(|at| return Rect::from_center_size(*at, vec2(PLAYER_ROOM, PLAYER_ROOM))));
-    taken.extend(numbers.covered().chain(sign.iter().map(|sign| return sign.area)));
+    taken.extend(numbers.covered().chain(sign.iter().map(|sign| return sign.area)).chain(turn.iter().map(|turn| return turn.plate)));
     // With a route the stops are what matters, and all else steps back.
     let named = if route.is_some() { next.len() } else if spots.len() <= MOST_NAMES { spots.len() } else { 0 };
     let way = route.map(|route| return along_the_route(canvas, map, route, placed, STOPS_SHOWN)).unwrap_or_default();
@@ -543,6 +549,10 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     if let Some(sign) = sign
     {
         sign.draw(&painter, is_sign_pointed);
+    }
+    if let Some(turn) = turn
+    {
+        turn.draw(&painter);
     }
     round_the_corners(ui, canvas);
 

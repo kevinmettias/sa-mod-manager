@@ -74,6 +74,7 @@ mod useful_spots;
 mod venue_card;
 pub(super) mod venue_list;
 mod venue_marks;
+mod turn_sign;
 mod view_controls;
 mod way_sign;
 mod what_follows;

@@ -35,9 +35,10 @@ use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
 use super::small_map::SmallMap;
 use super::stop_numbers::StopNumbers;
+use super::turn_sign::TurnSign;
 use super::useful_spots::UsefulSpots;
 use super::venue_marks::VenueMarks;
-use super::view_controls::{ControlPlates, corner_buttons, fold_button, subject_buttons};
+use super::view_controls::{ControlPlates, OVERLAY_MARGIN, corner_buttons, fold_button, subject_buttons};
 use super::super::hints;
 use super::super::super::theme::colors;
 use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, MarkerKey, ShownMap};
@@ -61,6 +62,8 @@ const STEMS_OF_DONE: f32 = 1600.0;
 /// A mark so close to the player's dot gives way to it, upwards by this much.
 const BESIDE_PLAYER: f32 = 34.0;
 const ABOVE_PLAYER: f32 = 34.0;
+/// A shop stands beside the ring around the dot.
+const AROUND_PLAYER: f32 = 54.0;
 /// What is further away than so many times the place in the middle has no mark: all of them
 /// would stand on each other below the horizon.
 const MARKED: f32 = 4.0;
@@ -70,6 +73,8 @@ const SHOPS_SEEN: f32 = 1.8;
 /// A step of the camera is no longer than this, however long the last picture took.
 const LONGEST_STEP: f32 = 0.05;
 const STEM_COLOR: Color32 = Color32::from_rgba_premultiplied(10, 12, 16, 170);
+/// Behind the player so many metres are seen from the lower to the upper edge at first.
+const BEHIND_HIGH: f32 = 300.0;
 /// A click on several marks comes so much closer.
 const BUBBLE_ZOOM: f32 = 3.5;
 
@@ -124,6 +129,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     {
         panel.flight.arrive();
     }
+    go_behind_the_player(panel, map, flown, (canvas, picture, high));
     let seconds = ui.input(|input| return input.stable_dt).min(LONGEST_STEP);
     let is_turning = panel.flight.step(seconds);
     let (camera, is_moving) = panel.flight.camera(shown.center, high, seconds)?;
@@ -164,7 +170,9 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let shades = windows.floor(canvas).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
     let legend_plate = shades.as_ref().map(|legend| return legend.plate).or(gangs.as_ref().map(|legend| return legend.plate));
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
-    let plates: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small_plate).chain(legend_plate).chain(top_note.iter().map(|note| return note.plate(&painter))).chain([needle]).collect();
+    let in_its_place: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
+    let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
+    let plates: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small_plate).chain(legend_plate).chain(top_note.iter().map(|note| return note.plate(&painter))).chain([needle]).chain(turn_sign.iter().map(|sign| return sign.plate)).collect();
 
     let live = panel.live.mark();
     let on_ground = |world: [f64; 2]| return sight.on_screen(flown.on_top(map.place_of(world)?));
@@ -214,7 +222,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let landings = Landings::lay_out(canvas, panel, map, head, marks.radius());
     let useful = UsefulSpots::lay_out_where(canvas, panel, map, foot, marks.radius());
     let mut venues = VenueMarks::lay_out_where(canvas, panel, map, foot, (shown.zoom, marks.radius()));
-    let in_the_way: Vec<Rect> = marks.covered(canvas).into_iter().chain(dots.iter().map(|dot| return Rect::from_center_size(*dot, Vec2::splat(PLAYER_MARK * 3.0)))).collect();
+    let in_the_way: Vec<Rect> = marks.covered(canvas).into_iter().chain(dots.iter().map(|dot| return Rect::from_center_size(*dot, Vec2::splat(AROUND_PLAYER)))).collect();
     venues.step_aside(&in_the_way);
     // Names need not go around marks that nobody sees.
     let covered = if are_marks_seen { marks.covered(canvas) } else { Vec::new() };
@@ -357,13 +365,18 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         let of_gangs = gangs.as_ref().zip(turf).and_then(|(legend, turf)| return legend.sign_at(turf, pointer));
         let of_shades = || return PaintedSign::among(shades.iter().map(|legend| return legend.plate), pointer, &hints::map::SHARES_SCALE);
         let of_note = || return top_note.as_ref().and_then(|note| return note.sign_at(&painter, pointer));
+        let of_turn = || return turn_sign.as_ref().and_then(|sign| return sign.sign_at(pointer));
         let of_next = || return next.as_ref().and_then(|next| return next.sign_at(map, pointer));
         let of_name = || return name.filter(|_| return matches!(under, Some(Under::Name(_)))).map(|name| return shares.sign_of_name(map, name));
-        return of_gangs.or_else(of_shades).or_else(of_next).or_else(of_note).or(of_closed).or(of_place).or_else(of_name);
+        return of_gangs.or_else(of_shades).or_else(of_turn).or_else(of_next).or_else(of_note).or(of_closed).or(of_place).or_else(of_name);
     });
     if let Some(note) = top_note
     {
         note.draw(&painter);
+    }
+    if let Some(sign) = turn_sign
+    {
+        sign.draw(&painter);
     }
     if let Some(legend) = gangs
     {
@@ -430,6 +443,29 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         None if is_picking => None,
         None => Some(MapAction::Deselect),
     };
+}
+
+/// While the view goes along with the player of the running game it stays behind them, looks
+/// where they look, and shows more of what is ahead than of what is behind.
+fn go_behind_the_player(panel: &mut MapPanelState, map: &ShownMap, flown: &Flown, (canvas, picture, high): (Rect, Vec2, f32))
+{
+    let live = panel.live.mark().filter(|_| return panel.live.is_followed);
+    let is_beginning = panel.flight.go_behind(live.is_some());
+    if is_beginning && high > BEHIND_HIGH
+    {
+        panel.camera.zoom_about(canvas, picture, canvas.center(), high / BEHIND_HIGH);
+    }
+    let heading = live.and_then(|live| {
+        let ([x, y], [across, along]) = (live.world, live.forward?);
+        // A step long enough for the numbers of a map.
+        let (from, to) = (flown.in_world(map.place_of([x, y])?), flown.in_world(map.place_of([x + across * 50.0, y + along * 50.0])?));
+        let (east, north) = (to[0] - from[0], to[1] - from[1]);
+        return (east.hypot(north) > 1.0).then(|| return east.atan2(north));
+    });
+    if let Some(heading) = heading
+    {
+        panel.flight.turn_along(heading);
+    }
 }
 
 /// The names of the districts as large as they lie on the ground there.

@@ -39,8 +39,6 @@ pub(super) fn compass(ui: &mut egui::Ui, panel: &mut MapPanelState, plate: Rect)
     painter.text(along(middle, north, 17.5), Align2::CENTER_CENTER, "N", theme::strong_font(ui.style(), 8.5), colors.text);
     if response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(&hints::map::COMPASS).clicked()
     {
-        // The nearest whole turn, or it would spin around as often as it was turned.
-        let whole = (panel.flight.wanted.heading / std::f32::consts::TAU).round() * std::f32::consts::TAU;
-        panel.flight.wanted.heading = whole;
+        panel.flight.turn_compass(panel.live.is_followed);
     }
 }

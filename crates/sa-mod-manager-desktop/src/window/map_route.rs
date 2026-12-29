@@ -9,7 +9,10 @@ use crate::capabilities::world_map::roads::Leg;
 use std::sync::Arc;
 use self::guidance::Guidance;
 
+pub(crate) use self::next_turn::{NextTurn, next_turn};
+
 mod guidance;
+mod next_turn;
 
 /// A place to go to, with everything there that the route is for.
 #[derive(Clone, Debug, PartialEq)]

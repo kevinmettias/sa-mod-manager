@@ -321,6 +321,12 @@ impl MapPanelState
             self.live.is_followed = false;
         }
         let now = self.live.mark().and_then(|mark| return map.place_of(mark.world));
+        // A planned route and the card of its stop move the map first.
+        if self.follow_wanted && now.is_some() && !self.route_wanted && !self.card_opened
+        {
+            self.follow_wanted = false;
+            self.go_along(&map, true);
+        }
         if let (true, Some(before), Some(now)) = (self.live.is_followed, before, now)
         {
             self.glide.carry(&mut self.camera, egui::vec2(now.x - before.x, now.y - before.y));

@@ -148,7 +148,7 @@ pub use self::map_satellite::WorldAsked;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE, WholeRows};
 pub(super) use self::map_textures::MapTextures;
 pub(super) use self::map_pins::PinBoard;
-pub(super) use self::map_route::{MapRoute, RouteStop, StopOnWay, StopStanding};
+pub(super) use self::map_route::{MapRoute, NextTurn, RouteStop, StopOnWay, StopStanding, next_turn};
 pub(super) use self::remembered_views::GameView;
 pub(super) use self::save_source::{SaveLabel, SavePlace, SaveSource};
 pub use self::window_capture::{CaptureRequest, run_ui_capture};

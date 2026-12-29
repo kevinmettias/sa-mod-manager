@@ -31,6 +31,10 @@ const KEPT: Duration = Duration::from_secs(90);
 /// a program that asks for more than there is ends on the spot.
 const FREE_TO_OPEN: u64 = 3 << 30;
 const LEFT_FREE: u64 = 1 << 30;
+/// Behind the player it leans so far, and the place in the middle is ahead of them by this
+/// share of what is seen.
+const TILT_BEHIND: f32 = 1.05;
+const AHEAD: f32 = 0.2;
 /// The camera comes to where it was sent this much of the way in a second, over and over.
 const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
@@ -63,6 +67,9 @@ pub(crate) struct Flight
     pub(crate) ground: PaintedGround,
     /// What was shown the last time, for a picture of it.
     still: Option<StillView>,
+    /// The view goes along with the player of the running game, and whether it turns with them.
+    is_along: bool,
+    is_behind: bool,
 }
 
 #[derive(Default)]
@@ -302,7 +309,43 @@ impl Flight
     pub(crate) fn lean(&mut self, heading: f32, tilt: f32)
     {
         self.wanted.heading += heading;
+        // Whoever looks around wants to see what is there.
+        self.is_behind &= heading.abs() <= 0.0;
         self.wanted.tilt = (self.wanted.tilt + tilt).clamp(LEAST_TILT, MOST_TILT);
+    }
+
+    /// Go along with the player from now on, or no longer. Returns whether that begins now: the
+    /// view goes behind them then.
+    pub(crate) fn go_behind(&mut self, is_along: bool) -> bool
+    {
+        let is_beginning = is_along && !self.is_along;
+        self.is_along = is_along;
+        self.is_behind = is_beginning || (self.is_behind && is_along);
+        if is_beginning
+        {
+            self.wanted.tilt = TILT_BEHIND;
+        }
+        return is_beginning;
+    }
+
+    /// The player looks this way now. The view turns with them, the short way round.
+    pub(crate) fn turn_along(&mut self, heading: f32)
+    {
+        if self.is_behind
+        {
+            self.wanted.heading = nearest_turn(heading, self.shown.heading);
+        }
+    }
+
+    /// A click on the compass: north is up again. Along with the player the next click lets
+    /// the view turn with them again.
+    pub(crate) fn turn_compass(&mut self, is_along: bool)
+    {
+        self.is_behind = is_along && !self.is_behind;
+        if !self.is_behind
+        {
+            self.wanted.heading = nearest_turn(0.0, self.shown.heading);
+        }
     }
 
     pub(crate) fn pose(&self) -> Pose
@@ -337,14 +380,26 @@ impl Flight
     {
         let flown = Arc::clone(self.world()?);
         self.is_drawn = true;
-        let place = flown.in_world(middle);
-        let street = flown.street(place);
+        let [x, y] = flown.in_world(middle);
+        let (side, front) = self.shown.heading.sin_cos();
+        let ahead = if self.is_behind { high * AHEAD } else { 0.0 };
+        let place = [x + side * ahead, y + front * ahead];
+        // The street is that of the player: a hill ahead would lift the view.
+        let street = flown.street([x, y]);
         let level = self.level.map_or(street, |level| return level + (street - level) * (1.0 - (-HASTE * 0.5 * seconds).exp()));
         let is_moving = (street - level).abs() > high * 1e-3;
         self.level = Some(if is_moving { level } else { street });
         let above = Camera::above([place[0], place[1], self.level.unwrap_or(street)], high);
         return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, ..above }, is_moving));
     }
+}
+
+/// The same direction as `heading` with as many whole turns as `shown` has, so that the view
+/// does not spin around.
+fn nearest_turn(heading: f32, shown: f32) -> f32
+{
+    use std::f32::consts::{PI, TAU};
+    return shown + (heading - shown + PI).rem_euclid(TAU) - PI;
 }
 
 fn opened(context: &egui::Context, asked: WorldAsked, game_root: PathBuf, focus: Pos2) -> Receiver<Result<Flown, String>>
@@ -566,6 +621,39 @@ mod tests
         assert_eq!(flight.wanted, Pose { heading: 0.4, tilt: MOST_TILT });
         flight.lean(0.0, -9.0);
         assert_eq!(flight.wanted.tilt.to_bits(), LEAST_TILT.to_bits());
+    }
+
+    #[test]
+    fn along_with_the_player_it_turns_with_them_until_somebody_looks_around()
+    {
+        let mut flight = Flight::over_a_plain(1000.0);
+        flight.wanted.heading = 6.2;
+        flight.arrive();
+        assert!(flight.go_behind(true) && !flight.go_behind(true), "it begins once");
+        flight.turn_along(0.1);
+        assert!((flight.wanted.heading - (std::f32::consts::TAU + 0.1)).abs() < 1e-4, "the short way: {}", flight.wanted.heading);
+        assert!((flight.wanted.tilt - TILT_BEHIND).abs() < 1e-6);
+        flight.wanted.heading = 0.0;
+        flight.arrive();
+        let ahead = flight.camera(pos2(0.5, 0.5), 200.0, 0.1).expect("a camera").0.target;
+        assert!((ahead[0] - 500.0).abs() < 0.1 && (ahead[1] - 540.0).abs() < 0.1, "the player is below the middle: {ahead:?}");
+        flight.lean(0.0, 0.1);
+        flight.turn_along(0.5);
+        assert!((flight.wanted.heading - 0.5).abs() < 1e-4, "leaning does not end it");
+        flight.lean(0.4, 0.0);
+        flight.turn_along(2.0);
+        assert!((flight.wanted.heading - 0.9).abs() < 1e-4, "somebody looks around");
+        flight.arrive();
+        flight.turn_compass(true);
+        flight.turn_along(2.0);
+        assert!((flight.wanted.heading - 2.0).abs() < 1e-4, "the compass brings it back behind the player");
+        flight.turn_compass(true);
+        flight.turn_along(2.0);
+        assert!(flight.wanted.heading.abs() < 1e-4, "and then north up");
+        flight.go_behind(false);
+        flight.turn_compass(false);
+        flight.turn_along(1.0);
+        assert!(flight.wanted.heading.abs() < 1e-4, "nobody is followed");
     }
 
     #[test]
