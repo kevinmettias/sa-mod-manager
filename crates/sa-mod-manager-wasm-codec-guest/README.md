@@ -21,8 +21,8 @@ How to build the modules and add one is in the
 
 A module exports `memory`, `alloc`, `run` and `failure`, and reads only
 contained files through the `host.read_file`, `host.file_size`,
-`host.read_file_range`, `host.read_unpacked_range`, `host.list_directory`,
-`host.sha256_file` and `host.find_sha256_window` imports.
+`host.read_file_range`, `host.read_unpacked_range`, `host.read_lz4_range`,
+`host.list_directory`, `host.sha256_file` and `host.find_sha256_window` imports.
 
 - **Failures.** An operation that cannot answer calls `failure::refuse` with a
   sentence for the user. It records the sentence and traps; the host then reads

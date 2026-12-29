@@ -126,17 +126,19 @@ fn sandboxed_modules_can_use_range_reads_sizes_and_directory_listing()
     std::fs::remove_dir_all(&root).expect("remove fixture");
 }
 
-/// A module that unpacks what lies at byte 5 of `packed.bin` and answers with it. It fails
+/// A module that unpacks what lies at byte 5 of `packed.bin` and answers with it. What `call`
+/// stands for gets the size of the packed bytes, and behind it `skip` if it takes one. It fails
 /// when a stream elsewhere, a path that leaves the folder or a place outside its memory is
 /// not refused with the right number.
-fn unpacking_module(packed: usize, unpacked: usize) -> String
+fn unpacking_module((call, skip): (&str, &str), packed: usize, unpacked: usize) -> String
 {
-    let call = |path: &str, offset: i64, out: i32| return format!("(call $unpack {path} (i64.const {offset}) (i64.const {packed}) (i32.const {out}) (i32.const {unpacked}))");
+    let import = format!("(import \"host\" \"{call}\" (func $unpack (param i32 i32 i64 i64 {} i32 i32) (result i32)))", if skip.is_empty() { "" } else { "i64" });
+    let call = |path: &str, offset: i64, out: i32| return format!("(call $unpack {path} (i64.const {offset}) (i64.const {packed}) {skip} (i32.const {out}) (i32.const {unpacked}))");
     let must_be = |call: String, wanted: i32| return format!("(if (i32.ne {call} (i32.const {wanted})) (then (unreachable)))");
     let file = "(i32.const 256) (i32.const 10)";
     return format!(
         r#"(module
-            (import "host" "read_unpacked_range" (func $unpack (param i32 i32 i64 i64 i32 i32) (result i32)))
+            {import}
             (memory (export "memory") 1)
             (data (i32.const 256) "packed.bin")
             (data (i32.const 300) "../out.bin")
@@ -158,12 +160,18 @@ fn a_module_gets_a_packed_part_of_a_file_unpacked()
     let root = std::env::temp_dir().join(format!("sa-mod-manager-plugin-host-unpack-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("create fixture root");
     let answer = format!(r#"{{"identity":"{}"}}"#, "packed ".repeat(20));
-    let packed = miniz_oxide::deflate::compress_to_vec_zlib(answer.as_bytes(), 6);
-    std::fs::write(root.join("packed.bin"), [b"front".to_vec(), packed.clone(), b"behind".to_vec()].concat()).expect("write fixture file");
-    let module_path = root.join("unpack.wasm");
-    std::fs::write(&module_path, wat::parse_str(unpacking_module(packed.len(), answer.len())).expect("compile fixture module")).expect("write fixture module");
-    let call = || return ModuleCall { label: "test codec", operation: "source_identity", folder: ReadableFolder::plain(&root), input: "{}" };
-    assert_eq!(execute_module(&module_path, "1.1", call()).expect("it unpacks").text, answer);
+    // Two bytes to skip, and then the answer, all of it new bytes.
+    let length = u8::try_from(answer.len().checked_sub(13).expect("it is long")).expect("it is short");
+    let lz4 = [&[0xf0, length, b'n', b'o'], answer.as_bytes()].concat();
+    let zlib = miniz_oxide::deflate::compress_to_vec_zlib(answer.as_bytes(), 6);
+    for (number, kind, contract, packed) in [(1, ("read_unpacked_range", ""), "1.1", zlib), (2, ("read_lz4_range", "(i64.const 2)"), "1.2", lz4)]
+    {
+        std::fs::write(root.join("packed.bin"), [b"\xf0ont ".to_vec(), packed.clone(), b"behind".to_vec()].concat()).expect("write fixture file");
+        let module_path = root.join(format!("unpack-{number}.wasm"));
+        std::fs::write(&module_path, wat::parse_str(unpacking_module(kind, packed.len(), answer.len())).expect("compile fixture module")).expect("write fixture module");
+        let call = ModuleCall { label: "test codec", operation: "source_identity", folder: ReadableFolder::plain(&root), input: "{}" };
+        assert_eq!(execute_module(&module_path, contract, call).expect("it unpacks").text, answer);
+    }
     std::fs::remove_dir_all(&root).expect("remove fixture root");
 }
 

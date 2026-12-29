@@ -19,6 +19,7 @@ members = [
     "crates/sa-mod-manager-volition-codecs",
     "crates/sa-mod-manager-rage-codecs",
     "crates/sa-mod-manager-logo",
+    "crates/sa-mod-manager-lz4-block",
     "crates/sa-mod-manager-map-drawing",
     "crates/sa-mod-manager-world-scene",
     "crates/sa-mod-manager-world-view",
@@ -137,6 +138,9 @@ opt-level = 3
 
 # The archives of a game are unpacked, gigabytes of them.
 [profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.sa-mod-manager-lz4-block]
 opt-level = 3
 
 [profile.dev.package.wasmi]

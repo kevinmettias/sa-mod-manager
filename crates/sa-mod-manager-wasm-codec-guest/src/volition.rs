@@ -4,7 +4,7 @@
 use crate::GameFolder;
 use crate::answers::image_response;
 use crate::failure::refuse;
-use crate::host_files::{contained_directory_entries, contained_file_size, read_range_exact};
+use crate::host_files::{contained_directory_entries, contained_file_size, read_lz4, read_range_exact};
 use sa_mod_manager_volition_codecs::volition_texture::{
     GekvFormat, decode_gekv_pixels, read_gekv_header,
 };
@@ -64,6 +64,11 @@ impl sa_mod_manager_volition_codecs::saints_row_2::FileSource for GameFolder
             .map_err(|_| "archive range length too large".to_string())?;
         return read_range_exact(archive, offset, length)
             .ok_or_else(|| format!("read archive range {offset}+{length} from `{archive}` failed"));
+    }
+
+    fn read_lz4(&self, archive: &str, place: (u64, u64), skip: u64, unpacked: usize) -> Result<Vec<u8>, String>
+    {
+        return read_lz4(archive, place, skip, unpacked).ok_or_else(|| return format!("unpack {} bytes at {} of `{archive}` failed", place.1, place.0));
     }
 }
 

@@ -5,7 +5,6 @@
 //! the facts and their evidence.
 
 use super::vpp::{Entry, c_string};
-use crate::lz4_block;
 use crate::prelude::*;
 
 /// Bytes of the header that hold fields.
@@ -132,7 +131,7 @@ pub(super) fn unpack(stored: &[u8], length: u64) -> Result<Vec<u8>, String>
         return Err("the compressed data is not one LZ4 block of the expected size".to_string());
     }
     let length = usize::try_from(length).map_err(|_| "entry too large".to_string())?;
-    return lz4_block::decode(block, length);
+    return sa_mod_manager_lz4_block::decode(block, length);
 }
 
 fn read_section<R>(file_len: u64, offset: u64, size: u64, read: &mut R) -> Result<Vec<u8>, String>

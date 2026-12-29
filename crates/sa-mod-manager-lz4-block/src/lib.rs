@@ -1,12 +1,20 @@
 //! The LZ4 block format: runs of literal bytes and copies of earlier output.
 
+mod part;
+
+pub use part::unpack_part;
+
 /// Shortest copy a block can hold; the stored length starts from it.
 const SHORTEST_COPY: usize = 4;
 /// Most output one input byte can stand for: a length byte of 255.
 const LARGEST_RATIO: usize = 255;
 
 /// Unpack one block that holds exactly `length` bytes.
-pub(crate) fn decode(block: &[u8], length: usize) -> Result<Vec<u8>, String>
+///
+/// # Errors
+///
+/// When the block is damaged or holds more or less.
+pub fn decode(block: &[u8], length: usize) -> Result<Vec<u8>, String>
 {
     if length > block.len().saturating_mul(LARGEST_RATIO)
     {

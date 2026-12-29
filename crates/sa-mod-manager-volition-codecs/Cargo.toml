@@ -10,6 +10,7 @@ workspace = true
 [dependencies]
 sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+sa-mod-manager-lz4-block = { path = "../sa-mod-manager-lz4-block" }
 sa-mod-manager-map-drawing = { path = "../sa-mod-manager-map-drawing" }
 sa-mod-manager-road-network = { path = "../sa-mod-manager-road-network" }
 sa-mod-manager-world-scene = { path = "../sa-mod-manager-world-scene" }

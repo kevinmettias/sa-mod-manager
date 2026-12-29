@@ -41,6 +41,12 @@ impl CityFiles
         return Err(format!("the game folder has no `{CITY_ARCHIVE}` in {}", FOLDERS.map(|folder| return format!("`{folder}`")).join(" or ")));
     }
 
+    /// An archive in the folder where this edition has them.
+    pub(super) fn archive(self, name: &str) -> String
+    {
+        return format!("{}{name}", self.folder);
+    }
+
     fn zones(self) -> impl Iterator<Item = String>
     {
         return [CITY_ARCHIVE].into_iter().chain(EXPANSION_ARCHIVES).map(move |archive| return format!("{}{archive}", self.folder));

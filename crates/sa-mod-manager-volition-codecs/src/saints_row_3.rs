@@ -11,6 +11,7 @@ mod string_table;
 #[cfg(test)]
 mod test_archives;
 pub mod vpp;
+pub mod world;
 mod zone_objects;
 
 pub use city::{City, CityPlace};

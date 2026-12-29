@@ -13,6 +13,7 @@ sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" 
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sa-mod-manager-lz4-block = { path = "../sa-mod-manager-lz4-block" }
 sa-mod-manager-map-drawing = { path = "../sa-mod-manager-map-drawing" }
 sa-mod-manager-world-scene = { path = "../sa-mod-manager-world-scene" }
 sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }

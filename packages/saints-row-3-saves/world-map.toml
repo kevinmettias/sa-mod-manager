@@ -4,6 +4,7 @@
 
 [image]
 source = { codec = "saints-row-3-saves.vbm-pc", name = "ui_map_world_city" }
+satellite = { codec = "saints-row-3-saves.world" }
 
 # No file of the game that has been read says what the picture lies over, so this was
 # measured: the borders of the 154 blocks run along the streets, and these corners bring

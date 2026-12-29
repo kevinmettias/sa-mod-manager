@@ -2940,6 +2940,10 @@ name = "sa-mod-manager-logo"
 version = "0.1.0"
 
 [[package]]
+name = "sa-mod-manager-lz4-block"
+version = "0.1.0"
+
+[[package]]
 name = "sa-mod-manager-machine-code"
 version = "0.1.0"
 dependencies = [
@@ -3107,6 +3111,7 @@ dependencies = [
  "miniz_oxide",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
+ "sa-mod-manager-lz4-block",
  "sa-mod-manager-map-drawing",
  "sa-mod-manager-plugin-contract",
  "sa-mod-manager-world-scene",
@@ -3182,6 +3187,7 @@ version = "0.1.0"
 dependencies = [
  "sa-mod-manager-archive-plan",
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-lz4-block",
  "sa-mod-manager-map-drawing",
  "sa-mod-manager-road-network",
  "sa-mod-manager-world-scene",

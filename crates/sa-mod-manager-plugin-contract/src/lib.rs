@@ -99,6 +99,10 @@ pub mod host_files
     /// out_cap: i32) -> i32`: unpacks the zlib stream that lies in the `length` bytes
     /// from `offset`; at most `out_cap` bytes of what comes out, and how many.
     pub const READ_UNPACKED_RANGE: &str = "read_unpacked_range";
+    /// `(path_ptr: i32, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: i32,
+    /// out_cap: i32) -> i32`: unpacks the LZ4 block that is the `length` bytes from
+    /// `offset`; at most `out_cap` bytes of what it holds from `skip` on, and how many.
+    pub const READ_LZ4_RANGE: &str = "read_lz4_range";
     /// `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32`: a
     /// JSON array of `{"name": string, "dir": bool}`; `"."` is the folder itself.
     pub const LIST_DIRECTORY: &str = "list_directory";
@@ -110,8 +114,8 @@ pub mod host_files
     /// window in the range whose SHA-256 is the 32-byte fingerprint.
     pub const FIND_SHA256_WINDOW: &str = "find_sha256_window";
     /// Every call, for a check of what a module imports.
-    pub const ALL: [&str; 7] =
-        [READ_FILE, FILE_SIZE, READ_FILE_RANGE, READ_UNPACKED_RANGE, LIST_DIRECTORY, SHA256_FILE, FIND_SHA256_WINDOW];
+    pub const ALL: [&str; 8] =
+        [READ_FILE, FILE_SIZE, READ_FILE_RANGE, READ_UNPACKED_RANGE, READ_LZ4_RANGE, LIST_DIRECTORY, SHA256_FILE, FIND_SHA256_WINDOW];
 
     /// There is no such file or folder.
     pub const NOT_FOUND: i32 = -1;

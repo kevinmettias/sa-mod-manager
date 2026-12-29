@@ -20,6 +20,7 @@ pub(crate) fn define(linker: &mut Linker<SandboxHost>) -> Result<(), String>
         .and_then(|linker| return linker.func_wrap(module, host_files::FILE_SIZE, host_file_size))
         .and_then(|linker| return linker.func_wrap(module, host_files::READ_FILE_RANGE, host_read_file_range))
         .and_then(|linker| return linker.func_wrap(module, host_files::READ_UNPACKED_RANGE, unpacked_range::host_read_unpacked_range))
+        .and_then(|linker| return linker.func_wrap(module, host_files::READ_LZ4_RANGE, unpacked_range::host_read_lz4_range))
         .and_then(|linker| return linker.func_wrap(module, host_files::LIST_DIRECTORY, host_list_directory))
         .and_then(|linker| return linker.func_wrap(module, host_files::SHA256_FILE, host_sha256_file))
         .and_then(|linker| return linker.func_wrap(module, host_files::FIND_SHA256_WINDOW, host_find_sha256_window));
@@ -30,7 +31,7 @@ pub(crate) fn define(linker: &mut Linker<SandboxHost>) -> Result<(), String>
 }
 
 /// What [`define`] offers: each call with its parameters and result.
-pub(crate) fn offered() -> [(&'static str, FuncType); 7]
+pub(crate) fn offered() -> [(&'static str, FuncType); 8]
 {
     use ValType::{I32, I64};
     return [
@@ -38,6 +39,7 @@ pub(crate) fn offered() -> [(&'static str, FuncType); 7]
         (host_files::FILE_SIZE, FuncType::new([I32; 2], [I64])),
         (host_files::READ_FILE_RANGE, FuncType::new([I32, I32, I64, I32, I32], [I32])),
         (host_files::READ_UNPACKED_RANGE, FuncType::new([I32, I32, I64, I64, I32, I32], [I32])),
+        (host_files::READ_LZ4_RANGE, FuncType::new([I32, I32, I64, I64, I64, I32, I32], [I32])),
         (host_files::LIST_DIRECTORY, FuncType::new([I32; 4], [I32])),
         (host_files::SHA256_FILE, FuncType::new([I32; 4], [I32])),
         (host_files::FIND_SHA256_WINDOW, FuncType::new([I32, I32, I64, I64, I32, I32], [I64])),

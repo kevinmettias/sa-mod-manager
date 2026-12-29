@@ -200,5 +200,6 @@ the picture. The other 4 are three stunt jumps and a barnstorming, which can be 
 ## Open questions
 
 1. The original game's containers, zones and texts on a real install.
-2. Where the traffic drives, for routes over land.
+2. Where the traffic drives, for routes over land. The zone `sr3_city~fawld` has a section
+   `0x2236` of 1.8 MB with it, which is not read yet.
 3. The game's own numbers for the corners of the picture.

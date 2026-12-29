@@ -185,6 +185,33 @@ pub(super) fn each_nested_file<S: FileSource>(
     return Ok(true);
 }
 
+/// Hand over the name and the place of every file in the containers of an archive that
+/// `is_wanted` lets through, a container after the other. False when there is no such archive.
+pub(super) fn each_nested_place<S: FileSource>(source: &S, archive: &str, is_wanted: impl Fn(&str) -> bool, mut take: impl FnMut(&str, String, Entry)) -> Result<bool, String>
+{
+    let Some(file_len) = source.archive_len(archive)? else
+    {
+        return Ok(false);
+    };
+    let mut read = |offset, length| return source.read_archive_range(archive, offset, length);
+    let containers = read_index(file_len, &mut read).map_err(|reason| return format!("parse packfile {archive}: {reason}"))?;
+    let end = format!(".{CONTAINER_EXTENSION}");
+    let containers = containers.into_iter().filter_map(|(name, place)| return Some((name.strip_suffix(&end)?.to_string(), place)));
+    for (container, place) in containers.filter(|(name, place)| return place.unpacked_length.is_none() && is_wanted(name))
+    {
+        let mut inner = |offset: u64, length: u64| {
+            let is_within = offset.checked_add(length).is_some_and(|end| return end <= place.stored_length);
+            let start = place.offset.checked_add(offset).filter(|_| return is_within);
+            return read(start.ok_or_else(|| return "truncated range".to_string())?, length);
+        };
+        for (name, entry) in read_index(place.stored_length, &mut inner).map_err(|reason| return format!("parse packfile {archive}, `{container}`: {reason}"))?
+        {
+            take(&container, name, Entry { offset: entry.offset.saturating_add(place.offset), ..entry });
+        }
+    }
+    return Ok(true);
+}
+
 /// Read one entry of an archive that is an entry itself.
 pub(super) fn read_nested_entry(archive: &[u8], name: &str) -> Result<Option<Vec<u8>>, String>
 {

@@ -35,6 +35,17 @@ pub trait FileSource
         offset: u64,
         length: u64,
     ) -> Result<Vec<u8>, String>;
+
+    /// What the LZ4 block in these bytes of an archive (from where on, and how many) holds
+    /// from `skip` on, at most `unpacked` bytes. A source that can do it faster does it itself.
+    fn read_lz4(&self, archive: &str, (offset, length): (u64, u64), skip: u64, unpacked: usize) -> Result<Vec<u8>, String>
+    {
+        let packed = self.read_archive_range(archive, offset, length)?;
+        let mut out = vec![0; unpacked];
+        let written = sa_mod_manager_lz4_block::unpack_part(&mut packed.as_slice(), skip, &mut out)?;
+        out.truncate(written);
+        return Ok(out);
+    }
 }
 
 /// Parse a VPP_PC v4 archive index into lowercase entry names mapped to

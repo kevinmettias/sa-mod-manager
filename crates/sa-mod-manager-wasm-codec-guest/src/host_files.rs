@@ -42,6 +42,15 @@ unsafe extern "C"
         out_ptr: *mut u8,
         out_cap: i32,
     ) -> i32;
+    fn read_lz4_range(
+        path_ptr: *const u8,
+        path_len: i32,
+        offset: i64,
+        length: i64,
+        skip: i64,
+        out_ptr: *mut u8,
+        out_cap: i32,
+    ) -> i32;
     fn list_directory(
         path_ptr: *const u8,
         path_len: i32,
@@ -182,6 +191,30 @@ pub fn read_unpacked(relative: &str, offset: u64, length: u64, unpacked: usize) 
     let result = unsafe
     {
         read_unpacked_range(path.as_ptr(), path_len, offset, length, buffer.as_mut_ptr(), out_cap)
+    };
+    buffer.truncate(usize::try_from(result).ok()?);
+    return Some(buffer);
+}
+
+/// What the LZ4 block in these `length` bytes from `offset` holds from `skip` on, at most
+/// `unpacked` bytes of it.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read_lz4(_relative: &str, _place: (u64, u64), _skip: u64, _unpacked: usize) -> Option<Vec<u8>>
+{
+    return None;
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn read_lz4(relative: &str, (offset, length): (u64, u64), skip: u64, unpacked: usize) -> Option<Vec<u8>>
+{
+    let path = relative.as_bytes();
+    let path_len = i32::try_from(path.len()).ok()?;
+    let (offset, length, skip) = (i64::try_from(offset).ok()?, i64::try_from(length).ok()?, i64::try_from(skip).ok()?);
+    let out_cap = i32::try_from(unpacked).ok()?;
+    let mut buffer = vec![0u8; unpacked];
+    let result = unsafe
+    {
+        read_lz4_range(path.as_ptr(), path_len, offset, length, skip, buffer.as_mut_ptr(), out_cap)
     };
     buffer.truncate(usize::try_from(result).ok()?);
     return Some(buffer);

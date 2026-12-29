@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-lz4-block"
+version = "0.1.0"
+edition = "2024"
+description = "The LZ4 block format, whole or only a part of a large block"
+
+[lints]
+workspace = true

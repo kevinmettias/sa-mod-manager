@@ -2686,6 +2686,7 @@ the system interface WASI, cannot be started.
 | `file_size` | `(path_ptr: i32, path_len: i32) -> i64` | The size in bytes. |
 | `read_file_range` | `(path_ptr: i32, path_len: i32, offset: i64, out_ptr: i32, out_cap: i32) -> i32` | Reads up to `out_cap` bytes from `offset` on. Returns the number of bytes, 0 after the end. |
 | `read_unpacked_range` | `(path_ptr: i32, path_len: i32, offset: i64, length: i64, out_ptr: i32, out_cap: i32) -> i32` | Unpacks the zlib stream that lies in the `length` bytes from `offset` on, some twenty times as fast as a module can. What follows the stream is ignored. Returns the number of bytes that came out, at most `out_cap`. Since contract `1.1`. |
+| `read_lz4_range` | `(path_ptr: i32, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: i32, out_cap: i32) -> i32` | The same for an LZ4 block, which is exactly these `length` bytes: what it holds from `skip` on. Ask for several things of a large block at once: each call unpacks it from its beginning. Since contract `1.2`. |
 | `list_directory` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Writes a JSON list, sorted by name, of `{"name", "dir", "len", "modified_unix"}`. The path `"."` or an empty one is the opened folder. Returns the number of bytes. |
 | `sha256_file` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Writes `sha256:` and 64 hexadecimal digits. Returns the number of bytes. |
 | `find_sha256_window` | `(path_ptr: i32, path_len: i32, start: i64, end: i64, fingerprint_ptr: i32, step: i32) -> i64` | Looks between `start` and `end`, at most 512 MiB, in steps of `step`, for 32 bytes whose SHA-256 is the 32 bytes at `fingerprint_ptr`. Returns their offset in the file, or -1. It finds a known key without having the key in the package. |
@@ -2699,8 +2700,8 @@ A negative result is an error:
 | -3 | Too large. |
 | -4 | The buffer is too small. Nothing useful was written. |
 | -5 | Could not be read, or an address lies outside the module's memory. |
-| -6 | A negative offset, in `read_file_range` and `read_unpacked_range`. |
-| -7 | The stream is damaged or ends too early, in `read_unpacked_range`. |
+| -6 | A negative offset, in `read_file_range`, `read_unpacked_range` and `read_lz4_range`. |
+| -7 | What is packed is damaged or ends too early, in `read_unpacked_range` and `read_lz4_range`. |
 
 **Paths** are relative to the one folder the host opens for the call, with `/` between folders. An absolute
 path, a `\` and `..` are refused, and so is a link that leads out of the folder. For most operations the
@@ -2761,8 +2762,8 @@ memories, tail calls and extended constants are switched off.
 ### Contract version
 
 The `contract` of a `[[codec]]` or `[[plugin]]` entry says which version of this part the module was written
-for. The host has `1.1`, which added `read_unpacked_range` to `1.0`. A module that imports it says `1.1` in all of
-its entries. A module works when the first number is the same as the host's and the
+for. The host has `1.2`. `1.1` added `read_unpacked_range` to `1.0`, and `1.2` added `read_lz4_range`. A module says
+the version of the newest call it imports, in all of its entries. A module works when the first number is the same as the host's and the
 version is not newer; anything else makes the loader refuse the package. It has nothing to do with the
 `contract` of `package.toml`.
 

@@ -77,6 +77,9 @@ it (2,645).*
   | `0x8` | `u32` packed size, without this header |
   | `0xC` | `u32` unpacked size, equal to the size in the row |
 
+- An entry of more than 32 MiB is several such blocks, each with its header, one right behind
+  the other. All but the last unpack to 32 MiB. *Observed* on the one entry of the city that is
+  so large, `sr3_city_awld.gpeg_pc`: ten blocks for 319,301,008 bytes.
 - The block is the plain LZ4 block format, no frame. *Verified: the map's two
   entries unpack to exactly their stated sizes, 118 and 4,194,304 bytes.*
 

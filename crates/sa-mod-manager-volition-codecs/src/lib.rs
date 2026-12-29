@@ -1,7 +1,6 @@
 //! Volition codecs: Saints Row 2 and Saints Row: The Third packfiles,
 //! navpoints and GEKV textures.
 
-mod lz4_block;
 pub mod packfile_rewrite;
 pub mod saints_row_2;
 pub mod saints_row_3;

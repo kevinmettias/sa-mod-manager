@@ -4,8 +4,8 @@ use std::fmt;
 
 /// What a plugin module is written against.
 ///
-/// 1.1 added the call `read_unpacked_range`.
-pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 1);
+/// 1.1 added the call `read_unpacked_range`, and 1.2 `read_lz4_range`.
+pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 2);
 
 /// What a package's data files are written against.
 ///
