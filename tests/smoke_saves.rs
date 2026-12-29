@@ -745,6 +745,33 @@ fn every_value_of_the_sheet_of_saints_row_the_third_is_in_its_save()
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 
+/// A mission unlocks once. Played again, "The Belgian Problem" writes only the choice.
+#[test]
+fn a_choice_of_saints_row_the_third_takes_its_other_side_away()
+{
+    let root = temp_root("choices");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    // The tower was kept, and what Cyrus gives for Josh is named second.
+    let states = |given: u32, choices: u32| {
+        let save = root.join("sr3save_01.sr3s_pc");
+        let unlocked = [(0x4428, 0x1300_7154), (0x442c, 0x3F55_2214), (0x49a0, given), (0x12030, choices)];
+        // "STAG Party" and the number of Josh, neither of them done.
+        let numbers = [unlocked.as_slice(), &[(0x37f0, 0x090C_6227), (0x438c, 0x506B_5825)]].concat();
+        fs::write(&save, third_save(&numbers)).expect("write the save");
+        let read = run_with_env(&root, &["progress", &save.display().to_string(), "--json"], &env).stdout;
+        let read: serde_json::Value = serde_json::from_slice(&read).expect("the command prints JSON");
+        let state = |item: &str| return read["story"]["items"][item]["state"].as_str().map(str::to_string);
+        let tower = read["categories"].as_array().expect("categories").iter().find(|category| return category["id"] == "tower").expect("the tower");
+        return (tower["done"].as_u64(), state("homies/josh"));
+    };
+    let later = Some("later".to_string());
+    assert_eq!(states(0b01, 0), (Some(1), later.clone()), "one end of the tower, and Josh is still to come");
+    assert_eq!(states(0b01, 0b1000), (Some(2), later), "the mission was played again for the other end");
+    assert_eq!(states(0b11, 0), (Some(1), Some("missed".to_string())), "Josh was handed over");
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
 #[test]
 fn a_weapon_of_saints_row_the_third_costs_what_its_other_levels_do_and_the_drone_has_two_upgrades()
 {

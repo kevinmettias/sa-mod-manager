@@ -31,6 +31,22 @@ id = "ends"
 name = "The two ends"
 items = ["missions/m23", "missions/m24"]
 
+# What a choice at the end of a mission takes away for good. The game lets every mission be played again,
+# and pays what it unlocks the first time only: a mark in its status, which nothing takes back.
+
+[[story_event]]
+id = "josh-handed-over"
+name = "Josh is handed to Cyrus"
+decided_in = ["missions/m13"]
+state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0x3F552214 }, equals = 1 }
+
+# One of the three prototypes is given up. Where the tank is there, it was one of the other two.
+[[story_event]]
+id = "prototype-tank-taken"
+name = "The prototype tank is taken instead"
+decided_in = ["missions/m17"]
+state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0xF457DFAC }, equals = 1 }
+
 # The save holds the level less one.
 
 [[story_event]]
@@ -326,7 +342,7 @@ reward = "$6,000 and 1,500 respect"
 [[available]]
 items = ["missions/m06"]
 after = ["missions/sh01"]
-reward = "$6,000 and 2,000 respect. Oleg as a homie, the RC Possessor, and more cash if the tower stays or more respect if it falls"
+reward = "$6,000 and 2,000 respect. Oleg as a homie, the RC Possessor, and 10% more cash from then on if the tower stays or 10% more respect if it falls"
 
 [[available]]
 items = ["missions/m07"]
@@ -367,7 +383,7 @@ reward = "$10,000 and 2,500 respect. The Cardinal outfit"
 items = ["missions/m13"]
 after = ["missions/m12"]
 reward = "$11,999 and 3,000 respect. The SA-3 Airstrike, and Josh and Nyte Blayde as homies for keeping Josh, or a hood of the city for handing him over"
-risk = "Keep Josh at the end, and he and Nyte Blayde can be called from then on. Handing him to Cyrus brings a city district instead"
+risk = "Keep Josh at the end, and he and Nyte Blayde can be called from then on. Handing him to Cyrus brings a city district instead. Only the first time counts"
 
 [[available]]
 items = ["missions/m14"]
@@ -396,7 +412,8 @@ after = ["missions/m16", "missions/m13"]
 [[available]]
 items = ["missions/m17"]
 after = ["missions/mm-m16-5"]
-reward = "$16,000 and 4,000 respect. Satchel Charges and the jet bike"
+reward = "$16,000 and 4,000 respect. Two of the three prototypes: Satchel Charges, the jet bike and a tank"
+risk = "You give one of the three prototypes up, and playing the mission again does not bring it. The checklist has no line for the tank"
 
 [[available]]
 items = ["missions/m18"]
@@ -980,7 +997,7 @@ place = "At the computer of the stronghold"
 [[available]]
 items = ["tower/kept", "tower/blown-up"]
 after = ["missions/m06"]
-note = "The mission \"The Belgian Problem\" ends with the choice between the two. It opens again afterwards, for the other end."
+note = "The mission \"The Belgian Problem\" ends with the choice between the two. Played again, it brings the achievement of the other end, and not its bonus."
 
 [[available]]
 items = ["cribs/saints-hq"]
@@ -1780,6 +1797,7 @@ after = ["missions/m10"]
 [[available]]
 items = ["homies/josh", "homies/nyte-blayde"]
 after = ["missions/m13"]
+until = ["event/josh-handed-over"]
 note = "They come only if you keep Josh at the end of \"STAG Party\"."
 
 [[available]]
@@ -2062,6 +2080,8 @@ after = ["missions/m16"]
 [[available]]
 items = ["rewards/satchel-charges", "rewards/jet-bike"]
 after = ["missions/m17"]
+until = ["event/prototype-tank-taken"]
+note = "In \"My Name Is Cyrus Temple\" you give up one of three prototypes: these two and a tank."
 
 [[available]]
 items = ["rewards/sonic-boom", "rewards/stag-tank"]

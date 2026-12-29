@@ -317,13 +317,15 @@ item = [
 
 # "The Belgian Problem" ends with a choice, and each side has a reward of its own: money for the
 # tower that stays, respect for the one that falls. One playthrough brings one of them, so they weigh nothing.
+# Played again, the mission writes only the choice: a tower that was blown up later is told by that, while
+# one that was kept later cannot be told from one that never was.
 [[category]]
 id = "tower"
 name = "The Syndicate tower"
 weight = 0
 item = [
     { id = "kept", name = "The tower was kept", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0x13007154 }, equals = 1 } },
-    { id = "blown-up", name = "The tower was blown up", state = { array = "upgrades.bought", where = { array = "upgrades.names", equals = 0xB5FFA4E1 }, equals = 1 } },
+    { id = "blown-up", name = "The tower was blown up", state = { any_of = [{ array = "upgrades.bought", where = { array = "upgrades.names", equals = 0xB5FFA4E1 }, equals = 1 }, { field = "story.choices", bit = 3 }] } },
 ]
 
 # The challenge "Explore all 18 hoods" counts them and does not say which one is missing.

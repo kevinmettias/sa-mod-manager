@@ -5706,3 +5706,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Where the name of a save does not fit on the Save button or in its menu, the name of the mission gives way, and how far
   the save is stays, as does the sign of the menu. The button is wider in a wide window.
+
+### 2026-12-29 — what a choice in Saints Row: The Third takes away
+
+- The game pays what a mission unlocks once, also when it is played again. So Josh and Nyte Blayde are told as missed
+  once Josh was handed to Cyrus, and so is the prototype that was given up in "My Name Is Cyrus Temple"; before those
+  missions the checklist says what they decide.
+- The other end of the Syndicate tower stays open, because the mission played again brings its achievement. It is ticked
+  then, though its bonus does not come, and the note says so.

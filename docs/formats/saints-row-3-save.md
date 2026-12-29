@@ -194,8 +194,9 @@ activity tables, or beside the crib in the zone files: the Morningstar, Deckers 
 Safeword, Burns Hill Reactors and 3 Count, boats and aircraft with the two cribs that are for sale. *Verified: between
 two saves with "Gangstas in Space" between them, the rover, the space costume, the two other outfits and the Space
 Saints changed from 0 to 1.* That Safeword brings the Morningstar is inferred from the other two.
-- `M17_Vehicle_STAG_Tank_Upgrade` and `M22_Vehicle_STAG_NForcer` are 0 although their missions are done, so the
-  checklist leaves them out.
+- `M17_Vehicle_STAG_Tank_Upgrade`, the prototype tank, is 0 because one of the three prototypes of `m17` is given up:
+  see [Choices of the story](#choices-of-the-story). `M22_Vehicle_STAG_NForcer` is 0 although its mission is done. The
+  checklist leaves both out.
 
 **Clothes.** Two lists of 8 bytes for each garment, the hash of its name in `customization_items.xtbl` and its
 variant: the number at `0x4F6C` and the list from `0x4F70`, and for what `customization_stores.xtbl` marks as `dlc4`
@@ -270,8 +271,10 @@ of `0` in an older save therefore means "not yet".
 | `0x11670` | 154 × 16 | handle, `u32` taken | blocks of the city takeover |
 
 - **Status of a mission.** Bit 0: can be started now. Bit 2: done and closed. Bit 6: was done
-  once, and stays when the mission can be played again. Bit 7 is set for what is played as a
-  mission. In a new game only the first mission has bit 0. *Confidence: verified for bit 6:
+  once, and stays when the mission can be played again. Bit 7: what the mission unlocks was given.
+  The end of a mission looks at it, gives nothing where it is set, and sets it else (`0x14027baa0`);
+  nothing takes it back. So a mission that is played again unlocks nothing. In somebody else's game
+  the status of that game counts. In a new game only the first mission has bit 0. *Confidence: verified for bit 6:
   in the two later saves the missions with it are those whose achievements the account has.*
   Bit 4: was finished together with somebody else. The program counts "coop - missions and
   strongholds completed" by it (`0x14027fac0`), where it asks for bit 2 or 3 to count the missions
@@ -347,12 +350,25 @@ sold without expansions; a save without these records has no items for them.
 
 The tower has a reward for either side as well: `Cash_Bonus_Modifier` for the one that stays and
 `Respect_Bonus_Modifier` for the one that falls. The script of the mission takes the other one off
-the list of rewards. Both are among the [upgrades](#upgrades), and the checklist goes by them, because a mission that is
-played again writes the byte anew. *Confidence: verified for the tower that stays: the owner's saves
-have the reward and the account has "Tower Defense".*
+the list of rewards. Both are among the [upgrades](#upgrades), and the checklist goes by them first, because a mission
+that is played again writes the byte anew. The achievement comes with the byte, each time the choice is made
+(`0x140627652`: 5 for the tower that falls, 4 for the other), and the bonus once. *Confidence: verified for the tower
+that stays: the owner's saves have the reward and the account has "Tower Defense".*
 
-Handing Josh to Cyrus at the end of "STAG Party" (`m13`) takes Josh and Nyte Blayde off the
-rewards, and keeping him takes off a district of the city.
+Seven missions leave out a part of what they unlock, each in its script with `mission_set_excluded_reward`:
+
+| Mission | Left out |
+|---|---|
+| `m06` | `Cash_Bonus_Modifier` or `Respect_Bonus_Modifier` |
+| `m09` | `Lump_Sum_of_Money` or `Weekly_cash_for_hos` |
+| `m13` | `Homie_Josh` and `Homie_Nyteblayde` for handing Josh to Cyrus, else `Auto_Complete_City_Takeover_District` |
+| `m16` | `Vehicle_Customization_Price` or `Weapon_Customization_Price` |
+| `m17` | one of `M17_Vehicle_Jet_Bike`, `Crib_Weapon_Satchel_Charges` and `M17_Vehicle_STAG_Tank_Upgrade` |
+| `m19` | `Homie_Zombie_Backup`, or `Homie_Mayor_Reynolds` and `Homie_SWAT_Backup` |
+| `m21` | `M21_Weapon_Killbanes_Gloves` or `M21_Clothing_Killbanes_Mask` |
+
+*Verified for the first six: in the save at 98 % just what the choice left out is 0, and the rest is 1.* What was left
+out does not come later, for a mission unlocks once.
 
 ## The player profile
 
