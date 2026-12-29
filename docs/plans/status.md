@@ -5375,3 +5375,12 @@ them found. The checklist and the percentage are as before in both cases.
 Not checked: the original game, whose archives are packed with zlib and are refused, and a save with a part of
 the city taken. In the three saves at hand all of the blocks are taken, or none. The save has no place of the
 player, so a route needs `--from`. The game's roads are not read, so there are only ways through the air.
+
+### 2026-12-28 — Saints Row: The Third says when and how
+
+- The checklist and the map say of each of the 36 targets how to draw them out, of each of the 30 wanted
+  vehicles where it is and who guards it, and of each of the 26 survivals who attacks. All of it is from the
+  tables of the game, which its messages confirm.
+- In a new game it no longer says that survivals, targets, vehicles and challenges can be done now. The mission
+  that opens each is named, and which set of targets is open is read from the save.
+- Jake is in Salander and not in Camano Place, and Randall's hood is called Port Pryor.

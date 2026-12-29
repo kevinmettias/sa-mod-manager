@@ -125,7 +125,30 @@ goal of its name, for all 41.*
 `0x3098`: 26 records of 16 bytes for survival: `u64` handle, `u32` value, `u32` state whose
 low byte is `2` once it was won, and whose second byte is `1` for all 26 after the start of the
 story. Challenge 39 counts the ones with `2`, and challenge 38 the 32 gang operations at `12856`.
-Both agree in all three saves; only one survival is won in the later two.
+Both agree in all three saves; only one survival is won in the later two. The value is `600` for the
+one that was won and `150` and `160` for two that were not. It is no sum of the cash or respect of their
+waves, so what it counts is *not known*, and no counter of the wins was found. A survival is therefore
+not offered for marking.
+
+## When the phone lists something
+
+The tables of the game in `misc_tables.vpp_pc` name the mission that opens each of these, and
+`story.toml` of the package has them:
+
+| Table | What it says |
+|---|---|
+| `sr3_city_survival.xtbl` | `Unlock_Requirement` of each survival: `m03` for 24, `m05` and `m19` for one each. A survival is joined with the save by `ctg_object_name` of its object in the zone files, whose second text names who attacks. The groups of the waves say the same for all 26. `Whored Two` are zombies in `notoriety_spawn.xtbl` |
+| `sr3_city_hitman.xtbl` | where each target is and what draws it out (`Spawn_Trigger_Info`), its mission (`Gameplay_Unlock_Requirement`), and the place in the list before of the target that has to be dead (`Target_Unlock_Requirement`). `Gameplay_Forced_Unlock` is `m22` for all but four |
+| `sr3_city_chop_shop.xtbl` | the mission of each shop, and the hood in which each vehicle drives or is parked with its guards |
+| `sr3_city_challenges.xtbl` | `Unlock_Name` of each challenge: `m03`, `m06`, `m07` or `m10` |
+
+*Confidence: the triggers and hoods of the targets and vehicles are verified against the messages of the
+game (`hud_us.le_strings` and its neighbors), which say the same. That a mission opens them once it is
+done is inferred from the names of the fields; nothing in the three saves speaks against it.* For Tony the
+place in the list before is that of Officer Dealy, while his message goes on from Chandler's, so the
+package names neither.
+
+The message about Jake gives Camano Place as his place in the list. Its text and the table both say Salander.
 
 ## Statistics
 

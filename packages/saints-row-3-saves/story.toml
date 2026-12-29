@@ -268,6 +268,31 @@ id = "respect-50"
 name = "Respect level 50"
 state = { field = "player.respect_level_minus_one", at_least = 49 }
 
+[[story_event]]
+id = "targets-2"
+name = "The phone lists the second set of targets"
+state = { field = "assassinations[1].targets_1", at_least = 4 }
+
+[[story_event]]
+id = "targets-3"
+name = "The phone lists the third set of targets"
+state = { field = "assassinations[2].targets_2", at_least = 4 }
+
+[[story_event]]
+id = "targets-4"
+name = "The phone lists the fourth set of targets"
+state = { field = "assassinations[3].targets_3", at_least = 4 }
+
+[[story_event]]
+id = "targets-5"
+name = "The phone lists the fifth set of targets"
+state = { field = "assassinations[4].targets_2", at_least = 4 }
+
+[[story_event]]
+id = "targets-6"
+name = "The phone lists the sixth set of targets"
+state = { field = "assassinations[5].targets_3", at_least = 4 }
+
 [[available]]
 items = ["missions/m01"]
 note = "The story begins with it."
@@ -635,9 +660,55 @@ note = "Comes with a mission of the story."
 items = ["gang-operations/*"]
 place = "Where a gang stands together, at its icon on the map"
 
+# Who attacks in a survival and which mission opens it is told by the game's table of the
+# survivals and by the objects of the zone files, which agree for all 26.
 [[available]]
-items = ["survivals/*"]
+items = ["survivals/henry-steel-mills-1", "survivals/henry-steel-mills-2", "survivals/loren-square-1", "survivals/camano-place-2", "survivals/rosen-oaks-1", "survivals/rosen-oaks-2"]
+after = ["missions/m03"]
 call = "The phone rings with it"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/sunset-park"]
+after = ["missions/m05"]
+call = "The phone rings with it"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/loren-square-3", "survivals/arapice-island-1", "survivals/bridgeport", "survivals/port-pryor", "survivals/the-grove"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+note = "Against the Luchadores."
+
+[[available]]
+items = ["survivals/ashwood-2", "survivals/ashwood-3", "survivals/burns-hill", "survivals/salander-1"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+note = "Against the Deckers."
+
+[[available]]
+items = ["survivals/loren-square-2", "survivals/camano-place-1", "survivals/wesley-cutter-international", "survivals/ashwood-1", "survivals/brickston", "survivals/salander-2", "survivals/yearwood"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/new-baranec"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+note = "Against mascots, and the police and STAG with tanks and helicopters."
+
+[[available]]
+items = ["survivals/espina"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+note = "Against bikers."
+
+[[available]]
+items = ["survivals/arapice-island-2"]
+after = ["missions/m19"]
+call = "The phone rings with it"
+note = "Against zombies."
 
 [[available]]
 items = ["hoods/*"]
@@ -719,16 +790,366 @@ after = ["trouble-with-clones/m02"]
 items = ["collectibles/*"]
 note = "The upgrade \"Collectible finder\" shows them on the map."
 
-[[available]]
-items = ["assassinations/*"]
-call = "The phone says where the target is and how to draw the target out"
+# Who has to be met how, and after which mission, is told by the game's table of the targets, and
+# its messages say the same. The mission "Three Way" opens all that are left but Rasputin's. In
+# which lists somebody can be met is told by the save, which has a 4 for each who can.
 
 [[available]]
-items = ["vehicle-thefts/*"]
-call = "The phone shows the vehicle, and where to bring it"
+items = ["assassinations/1-lt-gorshin"]
+after = ["missions/m03"]
+note = "Have the police hunt you with two stars in New Colvin."
 
 [[available]]
-items = ["challenges/*"]
+items = ["assassinations/1-dj-enigmus"]
+after = ["missions/m03"]
+note = "Play the radio station K12 in Salander."
+
+[[available]]
+items = ["assassinations/1-karl"]
+after = ["missions/m03"]
+note = "Drive a baggage cart at the airport."
+
+[[available]]
+items = ["assassinations/1-almonzo"]
+after = ["missions/m03"]
+note = "Have the Luchadores hunt you with three stars in The Grove."
+
+[[available]]
+items = ["assassinations/1-smoov"]
+after = ["missions/m07"]
+note = "Take a prostitute as a human shield in Henry Steel Mills."
+
+[[available]]
+items = ["assassinations/1-michael"]
+after = ["missions/m07"]
+note = "Drive a police car through Ashwood."
+
+[[available]]
+items = ["assassinations/1-alejandro"]
+after = ["missions/m07"]
+note = "Drive a vehicle of the Luchadores to the docks by Sunset Park."
+
+[[available]]
+items = ["assassinations/2-luther"]
+after = ["event/targets-2"]
+note = "Compliment five people in Loren Square."
+
+[[available]]
+items = ["assassinations/2-mike"]
+after = ["event/targets-2"]
+note = "Call 911 from the contacts of the phone in Rosen Oaks. He comes with the fire truck."
+
+[[available]]
+items = ["assassinations/2-chandler"]
+after = ["event/targets-2"]
+note = "Let a car run you over in Sunset Park."
+
+[[available]]
+items = ["assassinations/2-officer-dealy"]
+after = ["event/targets-2"]
+note = "Taunt five people in Bridgeport."
+
+[[available]]
+items = ["assassinations/2-clovis"]
+after = ["missions/m07", "event/targets-2"]
+after_any = ["assassinations/1-smoov", "missions/m22"]
+note = "Have a vehicle modified at the Rim Jobs in Camano Place."
+
+[[available]]
+items = ["assassinations/2-kirsten"]
+after = ["missions/m07", "event/targets-2"]
+after_any = ["assassinations/1-michael", "missions/m22"]
+note = "Throw a grenade at the Planet Saints in Salander."
+
+[[available]]
+items = ["assassinations/2-gerrard"]
+after = ["missions/m07", "event/targets-2"]
+after_any = ["assassinations/1-alejandro", "missions/m22"]
+note = "Drive a muscle car to his gas station in New Baranec. An explosion is the safe way to kill him."
+
+[[available]]
+items = ["assassinations/3-tony"]
+after = ["event/targets-3"]
+note = "Buy clothes at Leather and Lace in Camano Place."
+
+[[available]]
+items = ["assassinations/3-jake"]
+after = ["event/targets-3"]
+note = "He drives a cement truck around Salander."
+
+[[available]]
+items = ["assassinations/3-agnes"]
+after = ["event/targets-3"]
+note = "Streak for ten seconds near the church in Ashwood."
+
+[[available]]
+items = ["assassinations/3-harry"]
+after = ["event/targets-3"]
+note = "He is on the bridge between The Grove and Loren Square, and wants to jump."
+
+[[available]]
+items = ["assassinations/3-andre"]
+after = ["missions/m07", "event/targets-3"]
+after_any = ["assassinations/2-clovis", "missions/m22"]
+note = "Kill three prostitutes in Espina while the Morningstar hunt you with four stars."
+
+[[available]]
+items = ["assassinations/3-lucas"]
+after = ["missions/m07", "event/targets-3"]
+after_any = ["assassinations/2-kirsten", "missions/m22"]
+note = "Wear the Decker suit from your wardrobe in Burns Hill."
+
+[[available]]
+items = ["assassinations/3-whitney"]
+after = ["missions/m07", "event/targets-3"]
+after_any = ["assassinations/2-gerrard", "missions/m22"]
+note = "Pick her up at the airport with an airplane or a helicopter, fly up and jump out."
+
+[[available]]
+items = ["assassinations/4-brutus"]
+after = ["event/targets-4", "assassinations/3-jake"]
+note = "He smells the flowers in the park of Sunset Park. Go to him without a weapon in your hand."
+
+[[available]]
+items = ["assassinations/4-blaize"]
+after = ["event/targets-4"]
+note = "Rob a store anywhere on Carver Island."
+
+[[available]]
+items = ["assassinations/4-pr0tip"]
+after = ["event/targets-4"]
+note = "He is near the headquarters of the Deckers in Burns Hill."
+
+[[available]]
+items = ["assassinations/4-dr-wang"]
+after = ["event/targets-4"]
+after_any = ["assassinations/3-harry", "missions/m22"]
+note = "Have plastic surgery done in Loren Square."
+
+[[available]]
+items = ["assassinations/5-bernie"]
+after = ["missions/m19", "event/targets-5"]
+note = "Call him from the contacts of the phone, and meet him in Rosen Oaks."
+
+[[available]]
+items = ["assassinations/5-randall"]
+after = ["event/targets-5"]
+note = "Attack three people near the Three Count."
+
+[[available]]
+items = ["assassinations/5-mr-dickson"]
+after = ["event/targets-5", "assassinations/4-brutus"]
+note = "Wait for him in a limousine near his office in Loren Square."
+
+[[available]]
+items = ["assassinations/5-jim"]
+after = ["missions/m05", "event/targets-5"]
+note = "Order from him with the contacts of the phone, at the Saints HQ in Sunset Park."
+
+[[available]]
+items = ["assassinations/6-mr-hess"]
+after = ["missions/m19", "event/targets-6"]
+note = "He is at the courthouse in Henry Steel Mills."
+
+[[available]]
+items = ["assassinations/6-grigor"]
+after = ["event/targets-6", "assassinations/5-mr-dickson"]
+note = "He is near the wharf of Camano Place."
+
+[[available]]
+items = ["assassinations/6-oliver"]
+after = ["event/targets-6"]
+note = "Fly an airplane, a helicopter or a VTOL over Brickston. He is in a helicopter himself."
+
+[[available]]
+items = ["assassinations/6-danny"]
+after = ["event/targets-6"]
+note = "Order a pizza with the contacts of the phone in Yearwood."
+
+[[available]]
+items = ["assassinations/7-barry"]
+after = ["missions/m03", "assassinations/6-grigor"]
+note = "Fly a helicopter to the roof in Loren Square on which he waits."
+
+[[available]]
+items = ["assassinations/7-sgt-steiner"]
+after = ["missions/m10"]
+note = "Call him from the contacts of the phone at the big statue."
+
+[[available]]
+items = ["assassinations/7-ulysses"]
+after = ["missions/m10"]
+note = "Fly around his building in Henry Steel Mills."
+
+# Where the vehicles are is told by the game's table of the chop shops.
+[[available]]
+items = ["vehicle-thefts/sovereign"]
+after = ["missions/m03"]
+note = "Drives around Sunset Park."
+
+[[available]]
+items = ["vehicle-thefts/emu"]
+after = ["missions/m03"]
+note = "Drives around Brickston."
+
+[[available]]
+items = ["vehicle-thefts/status-quo"]
+after = ["missions/m03"]
+note = "Parked in New Baranec, with a guard."
+
+[[available]]
+items = ["vehicle-thefts/mixmaster"]
+after = ["missions/m03"]
+note = "Drives around Yearwood."
+
+[[available]]
+items = ["vehicle-thefts/justice"]
+after = ["missions/m03"]
+note = "Drives around Henry Steel Mills."
+
+[[available]]
+items = ["vehicle-thefts/titan"]
+after = ["missions/m03"]
+note = "Drives around Port Pryor, near the Three Count."
+
+[[available]]
+items = ["vehicle-thefts/halberd"]
+after = ["missions/m03"]
+note = "Drives around Brickston."
+
+[[available]]
+items = ["vehicle-thefts/neuron"]
+after = ["missions/m03"]
+note = "Drives around Henry Steel Mills."
+
+[[available]]
+items = ["vehicle-thefts/torch"]
+after = ["missions/m03"]
+note = "Parked in Ashwood, guarded by the Deckers."
+
+[[available]]
+items = ["vehicle-thefts/vortex"]
+after = ["missions/m03"]
+note = "Drives around Loren Square."
+
+[[available]]
+items = ["vehicle-thefts/kaneda"]
+after = ["missions/m03"]
+note = "Drives around Bridgeport."
+
+[[available]]
+items = ["vehicle-thefts/temptress"]
+after = ["missions/m03"]
+note = "Drives around New Baranec."
+
+[[available]]
+items = ["vehicle-thefts/bootlegger"]
+after = ["missions/m03"]
+note = "Drives around Rosen Oaks."
+
+[[available]]
+items = ["vehicle-thefts/compensator"]
+after = ["missions/m03"]
+note = "Parked in Yearwood, guarded by the Luchadores."
+
+[[available]]
+items = ["vehicle-thefts/sandstorm"]
+after = ["missions/m03"]
+note = "Drives around Burns Hill."
+
+[[available]]
+items = ["vehicle-thefts/scrubber"]
+after = ["missions/m03"]
+note = "Drives around Sunset Park."
+
+[[available]]
+items = ["vehicle-thefts/trash-truck"]
+after = ["missions/m03"]
+note = "Drives around Camano Place."
+
+[[available]]
+items = ["vehicle-thefts/peterliner"]
+after = ["missions/m03"]
+note = "Parked in Espina, guarded by bikers."
+
+[[available]]
+items = ["vehicle-thefts/shark"]
+after = ["missions/m03"]
+note = "On the water at Camano Place, guarded by the Morningstar."
+
+[[available]]
+items = ["vehicle-thefts/miami"]
+after = ["missions/m03"]
+note = "On the water at Sunset Park, with guards."
+
+[[available]]
+items = ["vehicle-thefts/oppressor"]
+after = ["missions/m03"]
+note = "Parked in Sunset Park, guarded by the police."
+
+[[available]]
+items = ["vehicle-thefts/commander"]
+after = ["missions/m03"]
+note = "On the water off Sierra Point."
+
+[[available]]
+items = ["vehicle-thefts/stork"]
+after = ["missions/m03"]
+note = "Parked at the airport, with guards."
+
+[[available]]
+items = ["vehicle-thefts/woodpecker"]
+after = ["missions/m03"]
+note = "Parked at the airport."
+
+[[available]]
+items = ["vehicle-thefts/lockdown"]
+after = ["missions/m10"]
+note = "Have the police hunt you, and take it from one of their roadblocks."
+
+[[available]]
+items = ["vehicle-thefts/n-forcer"]
+after = ["missions/m10"]
+note = "Have STAG hunt you. They come in it."
+
+[[available]]
+items = ["vehicle-thefts/tornado"]
+after = ["missions/m10"]
+note = "Parked in Sierra Point, guarded by the National Guard."
+
+[[available]]
+items = ["vehicle-thefts/vulture"]
+after = ["missions/m10"]
+note = "Parked in Port Pryor on a dock near the Three Count, guarded by the Luchadores."
+
+[[available]]
+items = ["vehicle-thefts/challenger"]
+after = ["missions/m10"]
+note = "Parked in Sierra Point, guarded by the National Guard."
+
+[[available]]
+items = ["vehicle-thefts/condor"]
+after = ["missions/m10"]
+note = "Parked in Sunset Park, guarded by STAG."
+
+[[available]]
+items = ["challenges/brutes", "challenges/hoods", "challenges/shortcuts", "challenges/compliments", "challenges/emus"]
+after = ["missions/m06"]
+note = "It counts from when the phone lists it."
+
+[[available]]
+items = ["challenges/decker-specialists", "challenges/luchadore-specialists", "challenges/morningstar-specialists", "challenges/vehicle-mods", "challenges/no-weapon-kills"]
+after = ["missions/m07"]
+note = "It counts from when the phone lists it."
+
+[[available]]
+items = ["challenges/stag-commandos"]
+after = ["missions/m10"]
+note = "It counts from when the phone lists it."
+
+[[available]]
+items = ["challenges/headshots", "challenges/nut-shots", "challenges/grenade-kills", "challenges/cars", "challenges/helicopters", "challenges/boats", "challenges/tanks", "challenges/carjackings", "challenges/mascots", "challenges/hostages", "challenges/stores-robbed", "challenges/streaking", "challenges/big-air", "challenges/taunts", "challenges/vehicle-surfing", "challenges/windshield-cannon", "challenges/run-over", "challenges/oncoming-lane", "challenges/wheelies", "challenges/powerslides", "challenges/near-misses", "challenges/car-torpedo", "challenges/human-shields", "challenges/two-wheels", "challenges/multi-kills", "challenges/base-jumps", "challenges/stoppies", "challenges/distance", "challenges/gang-operations", "challenges/survival"]
+after = ["missions/m03"]
 note = "It counts from when the phone lists it."
 
 [[available]]

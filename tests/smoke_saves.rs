@@ -663,26 +663,28 @@ fn every_game_tells_where_its_player_is_and_which_save_says_so()
     fs::remove_dir_all(set.live.parent().expect("the folder of the test")).expect("remove the fixture");
 }
 
-/// A save of Saints Row: The Third with nothing in it but the records of two stunts.
-fn save_with_two_stunts() -> Vec<u8>
+/// A save of Saints Row: The Third that has these numbers and is empty otherwise.
+fn third_save(numbers: &[(usize, u32)]) -> Vec<u8>
 {
     const LENGTH: usize = 108_776;
     const BUFFER: usize = 0x1AA00;
-    const STUNTS: usize = 0xff18;
-    const RECORD: usize = 16;
     let mut save = vec![0_u8; LENGTH];
-    let mut put = |at: usize, number: u32| {
-        save.get_mut(at..at.saturating_add(4)).expect("inside the save").copy_from_slice(&number.to_le_bytes());
-    };
-    // A jump in Loren Square and a barnstorming in Henry Steel Mills.
-    put(STUNTS, 0x0003_3A1D);
-    put(STUNTS.saturating_add(RECORD), 0x001C_2062);
+    for (at, number) in numbers
+    {
+        save.get_mut(*at..at.saturating_add(4)).expect("inside the save").copy_from_slice(&number.to_le_bytes());
+    }
     let counted = save.iter().skip(4).copied().chain(std::iter::repeat_n(0, BUFFER.saturating_sub(LENGTH)));
     let checksum = counted.fold(0_u32, |sum, byte| {
         return (0..8).fold(sum ^ u32::from(byte), |sum, _| return if sum & 1 == 1 { (sum >> 1) ^ 0xEDB8_8320 } else { sum >> 1 });
     });
     save.splice(0..4, checksum.to_le_bytes());
     return save;
+}
+
+/// A save with a jump in Loren Square and a barnstorming in Henry Steel Mills to do.
+fn save_with_two_stunts() -> Vec<u8>
+{
+    return third_save(&[(0xff18, 0x0003_3A1D), (0xff28, 0x001C_2062)]);
 }
 
 #[test]
@@ -740,6 +742,41 @@ fn every_value_of_the_sheet_of_saints_row_the_third_is_in_its_save()
     let richer = root.join("richer.sr3s_pc").display().to_string();
     run(&["saves", "patch", &save, "--preset", "money", "--output", &richer]);
     assert_eq!(run(&["saves", "get", &richer, "player.money"]), "5000000.00");
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
+#[test]
+fn a_new_game_of_saints_row_the_third_is_not_told_to_do_what_no_mission_has_opened()
+{
+    let root = temp_root("new-third-game");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let told = |save: &[u8], more: &[&str]| {
+        let path = root.join("sr3save_01.sr3s_pc");
+        fs::write(&path, save).expect("write the save");
+        let path = path.display().to_string();
+        let arguments: Vec<&str> = ["progress", path.as_str()].into_iter().chain(more.iter().copied()).collect();
+        return String::from_utf8_lossy(&run_with_env(&root, &arguments, &env).stdout).into_owned();
+    };
+    // The missions m01, m03, m06, m07 and m10, the survival in Espina and the last chop shop.
+    let new = [(14_320, 0x0347_ACD6), (14_336, 0x01B3_6D2F), (14_352, 0x01EC_1C78), (14_368, 0x00B2_1BCE), (14_384, 0x027D_3041), (0x3098, 0x0503_DC46), (0x2f14, 0x9963_3CAD)];
+    let (now, all) = (told(&third_save(&new), &["--now"]), told(&third_save(&new), &[]));
+    for (item, after, how) in [
+        ("missing espina (Survival", "We're Going to Need Guns", "bikers"),
+        ("missing 2-clovis (", "Return to Steelport", "Rim Jobs"),
+        ("missing condor (", "Gang Bang", "STAG"),
+        ("missing brutes (", "The Belgian Problem", "phone lists it"),
+    ]
+    {
+        assert!(!now.contains(item), "{item} is said to be possible in {now}");
+        let line = all.lines().find(|line| return line.contains(item)).unwrap_or_else(|| panic!("no {item} in {all}"));
+        assert!(line.contains(after) && line.contains(how), "{line}");
+    }
+    assert!(now.contains("missing m01 ("), "the first mission can be played: {now}");
+
+    let third_mission_done = [new.as_slice(), &[(14_344, 1 << 6)]].concat();
+    let now = told(&third_save(&third_mission_done), &["--now"]);
+    assert!(now.contains("missing espina (Survival") && now.contains("missing 1-karl (") && !now.contains("missing condor ("), "{now}");
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 
