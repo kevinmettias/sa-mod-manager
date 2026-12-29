@@ -11,7 +11,7 @@ use sa_mod_manager_live_memory::place::{MAIN, Names, Place};
 use sa_mod_manager_live_memory::script;
 use sa_mod_manager_live_memory::space::Space;
 use sa_mod_manager_live_memory::table::{Choice, Entry, Table};
-use sa_mod_manager_live_memory::things::{Count, IT, Things, Used};
+use sa_mod_manager_live_memory::things::{Count, IT, Near, Things, Used};
 
 /// The file of a package that says this.
 const MEMORY_FILE: &str = "memory.toml";
@@ -122,7 +122,19 @@ struct ListSchema
     /// How many bytes each has.
     length: u64,
     used: Option<UsedSchema>,
+    near: Option<NearSchema>,
     column: Vec<ColumnSchema>,
+}
+
+/// How far a thing is from the person who plays.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NearSchema
+{
+    /// The ids of the values with the place of the person.
+    to: Vec<String>,
+    /// The ids of the columns with the place of the thing.
+    by: Vec<String>,
 }
 
 /// What is kept of each thing. Its `at` counts from the thing.
@@ -232,7 +244,7 @@ impl ValueSchema
 
 impl ListSchema
 {
-    fn things(self, base: u64, names_of: NamesOf<'_>) -> Result<Things, String>
+    fn things(self, base: u64, names_of: NamesOf<'_>, values: &[Entry]) -> Result<Things, String>
     {
         let count = match self.count
         {
@@ -240,6 +252,10 @@ impl ListSchema
             CountSchema::At(at) => Count::At(at.text(base)?),
         };
         let used = self.used.map(|used| return Ok::<Used, String>(Used { at: used.at.text(base)?, mask: used.mask, is: used.is })).transpose()?;
+        let near = self.near.map(|near| {
+            let own = |id: &String| return values.iter().find(|value| return value.id == *id).cloned().ok_or_else(|| return format!("`near` names a value `{id}`, which is not in the table"));
+            return Ok::<Near, String>(Near { to: near.to.iter().map(own).collect::<Result<_, _>>()?, by: near.by });
+        }).transpose()?;
         let only_shown = self.column.iter().filter(|column| return column.only_shown).map(|column| return column.value.id.clone()).collect();
         let columns: Result<Vec<Entry>, String> = self.column.into_iter().map(|column| {
             let at = column.value.at.text_in_thing()?;
@@ -250,7 +266,7 @@ impl ListSchema
             }
             return Ok(entry);
         }).collect();
-        let things = Things { id: self.id, name: self.name, note: self.note, first: self.at.text(base)?, count, length: self.length, used, columns: columns?, only_shown };
+        let things = Things { id: self.id, name: self.name, note: self.note, first: self.at.text(base)?, count, length: self.length, used, columns: columns?, only_shown, near };
         things.check()?;
         return Ok(things);
     }
@@ -290,7 +306,7 @@ impl KnownProgram
         }
         let lists: Result<Vec<Things>, String> = schema.list.into_iter().map(|list| {
             let id = list.id.clone();
-            return list.things(base, names_of).map_err(|why| return format!("list `{id}`: {why}"));
+            return list.things(base, names_of, &entries).map_err(|why| return format!("list `{id}`: {why}"));
         }).collect();
         let known_at = schema.known_by.at.text(base).and_then(|text| return Place::parse(&text))?;
         return Ok(Self { name: schema.name, known_at, known_is: schema.known_by.is, table: Table { entries }, lists: lists? });

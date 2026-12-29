@@ -3,6 +3,8 @@
 use crate::prelude::AppError;
 use sa_mod_manager_live_memory::recording::{Recording, TakenBack};
 use sa_mod_manager_live_memory::space::Space;
+use sa_mod_manager_live_memory::system::pause::StandStill;
+use sa_mod_manager_live_memory::things::Things;
 use super::GameMemory;
 use super::kept::{keep_steps, kept_steps};
 
@@ -27,6 +29,17 @@ impl GameMemory
             keep_steps(&self.game_root, self.run, steps)?;
         }
         return done;
+    }
+
+    /// Put the person who plays beside one thing of a list, all at once and as one change.
+    pub fn go_beside(&self, things: &Things, slot: u64) -> Result<(), AppError>
+    {
+        /// So far beside it nobody stands in a car.
+        const BESIDE: f64 = 3.0;
+        let still = StandStill::of(&self.program).map_err(AppError::Usage)?;
+        let gone = self.change(&format!("go to one of {}", things.name), |program| return things.go_to(program, slot, BESIDE).map_err(AppError::Usage));
+        drop(still);
+        return gone;
     }
 
     /// What the last change was that can be taken back.

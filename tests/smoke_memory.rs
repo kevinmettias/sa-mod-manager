@@ -246,12 +246,19 @@ name = "made up"
 base = 0x400000
 known_by = {{ at = [0x400000], is = 0x00905A4D }}
 
+[[version.value]]
+id = "own-east"
+name = "Place, east"
+at = "{}"
+type = "f32"
+
 [[version.list]]
 id = "people"
 name = "People"
 at = "{}"
 count = 20
 length = 24
+near = {{ to = ["own-east"], by = ["east"] }}
 
 [[version.list.column]]
 id = "health"
@@ -267,16 +274,30 @@ at = [0x10]
 type = "i32"
 only_shown = true
 choices = [{{ value = "1", name = "Ballas" }}, {{ value = "2", name = "Grove Street" }}]
-"#, game.people);
+
+[[version.list.column]]
+id = "east"
+name = "East"
+at = [0x8]
+type = "f32"
+"#, game.gold, game.people);
+    // The number that is the gold elsewhere is here where you are, at 2411.5.
+    game.tell(&2411.5_f32.to_bits().cast_signed().to_string());
     fs::write(packages.join("gta-sa").join("memory.toml"), layout).expect("the package");
     let packages = packages.display().to_string();
     let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str())];
     let root = game.root.clone();
     let told = |args: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, &of_game(&root, args), &env).stdout).into_owned();
     let refused = |args: &[&str]| return String::from_utf8_lossy(&run_failing_with_env(&root, &of_game(&root, args), &env).stderr).into_owned();
-    assert!(told(&["memory", "rows"]).contains("People: Health, Who"));
+    assert!(told(&["memory", "rows"]).contains("People: Health, Who, East"));
     let people: serde_json::Value = serde_json::from_str(&told(&["memory", "rows", "people", "--search", "grove", "--json"])).expect("a JSON document");
-    assert_eq!((&people["count"], people["rows"].as_array().map(Vec::len), &people["rows"][1]["row"], &people["rows"][1]["values"][1]["choice"]), (&20.into(), Some(5), &6.into(), &"Grove Street".into()), "{people}");
+    assert_eq!((&people["count"], people["rows"].as_array().map(Vec::len), &people["rows"][0]["row"], &people["rows"][0]["away"], &people["rows"][0]["values"][1]["choice"]), (&20.into(), Some(5), &6.into(), &4.0.into(), &"Grove Street".into()), "{people}");
+    // The nearest first, those near you only, and to one of them.
+    assert!(told(&["memory", "rows", "people", "--within", "5"]).contains("People: 20 there now, 4 of them shown"));
+    assert!(told(&["memory", "rows", "people", "--row", "20", "--go"]).contains("beside number 20"));
+    assert_eq!(game.tell("where"), (2400.5_f32 + 19.0 * 3.0 + 3.0).to_bits().cast_signed());
+    told(&["memory", "undo"]);
+    assert_eq!(game.tell("where"), 2411.5_f32.to_bits().cast_signed());
     // Those of one gang, and nobody else.
     assert!(told(&["memory", "rows", "people", "--search", "grove", "--set", "health=500"]).contains("Health = 500: 5 of People"));
     assert_eq!((game.tell("health of 1"), game.tell("health of 2"), game.tell("health of 5")), (500, 98, 500));
@@ -284,7 +305,7 @@ choices = [{{ value = "1", name = "Ballas" }}, {{ value = "2", name = "Grove Str
     assert_eq!((game.tell("health of 1"), game.tell("health of 5")), (99, 95));
     assert!(refused(&["memory", "rows", "people", "--set", "health=5000"]).contains("to 1000"));
     assert!(refused(&["memory", "rows", "people", "--set", "who=2"]).contains("only shown"));
-    assert!(refused(&["memory", "rows", "people", "--set", "money=2"]).contains("there are health, who"));
+    assert!(refused(&["memory", "rows", "people", "--set", "money=2"]).contains("there are health, who, east"));
 }
 
 #[test]

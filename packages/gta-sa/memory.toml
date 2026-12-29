@@ -419,6 +419,7 @@ note = "Everybody who is near enough to be there, you among them."
 at = [0xB74490, 0x0, 0x0]
 count = [0xB74490, 0x8]
 length = 0x7C4
+near = { to = ["position-x", "position-y", "position-z"], by = ["east", "north", "height"] }
 used = { at = [0xB74490, 0x4, 0x0], mask = 0x80, is = 0 }
 
 [[version.list.column]]
@@ -479,6 +480,7 @@ note = "Everything that drives, flies or swims and is near enough to be there."
 at = [0xB74494, 0x0, 0x0]
 count = [0xB74494, 0x8]
 length = 0xA18
+near = { to = ["position-x", "position-y", "position-z"], by = ["east", "north", "height"] }
 used = { at = [0xB74494, 0x4, 0x0], mask = 0x80, is = 0 }
 
 [[version.list.column]]

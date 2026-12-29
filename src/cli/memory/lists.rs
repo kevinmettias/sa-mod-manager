@@ -18,7 +18,7 @@ pub(super) fn rows(mut given: Given) -> Result<(), AppError>
         return tell_known(&given);
     };
     given.nothing_more()?;
-    let memory = open(&given, if given.value("--set").is_some() { Purpose::Change } else { Purpose::Look })?;
+    let memory = open(&given, if given.value("--set").is_some() || given.has("--go") { Purpose::Change } else { Purpose::Look })?;
     if let Some(things) = memory.lists.iter().find(|things| return things.id.eq_ignore_ascii_case(&place) || things.name.eq_ignore_ascii_case(&place))
     {
         return known(&given, &memory, things);
@@ -79,13 +79,21 @@ fn shown(thing: &Thing, column: usize) -> String
 /// One of the known lists: all that is there, or those that `--search` finds and `--row` names.
 fn known(given: &Given, memory: &GameMemory, things: &Things) -> Result<(), AppError>
 {
+    if given.has("--go")
+    {
+        return go_there(given, memory, things);
+    }
     let sought = given.value("--search").unwrap_or_default().to_lowercase();
+    let within = given.parsed("--within", |text| return text.parse::<f64>().map_err(|_| return format!("`{text}` is no distance")))?;
     let numbers = given.parsed("--row", rows_named)?;
     let mut seen = things.look(&memory.program).map_err(told)?;
     let all = seen.len();
     // A thing keeps its number for as long as it is there, whoever comes and goes beside it.
     seen.retain(|thing| return numbers.as_ref().is_none_or(|numbers| return numbers.contains(&thing.slot.saturating_add(1))));
     seen.retain(|thing| return sought.is_empty() || (0..thing.cells.len()).any(|column| return shown(thing, column).to_lowercase().contains(&sought)));
+    seen.retain(|thing| return within.is_none_or(|most| return thing.away.is_some_and(|away| return away <= most)));
+    // The nearest first, and those of which it is not known at the end.
+    seen.sort_by(|one, other| return one.away.unwrap_or(f64::INFINITY).total_cmp(&other.away.unwrap_or(f64::INFINITY)));
     if let Some(asked) = given.value("--set")
     {
         return change(memory, things, &seen, asked);
@@ -94,20 +102,31 @@ fn known(given: &Given, memory: &GameMemory, things: &Things) -> Result<(), AppE
     {
         let rows: Vec<_> = seen.iter().map(|thing| {
             let values: Vec<_> = things.columns.iter().zip(&thing.cells).map(|(column, cell)| return serde_json::json!({ "id": column.id, "value": cell.text, "choice": cell.choice })).collect();
-            return serde_json::json!({ "row": thing.slot.saturating_add(1), "at": thing.at, "values": values });
+            return serde_json::json!({ "row": thing.slot.saturating_add(1), "at": thing.at, "away": thing.away, "values": values });
         }).collect();
         return print_json_report(&serde_json::json!({ "list": things.id, "count": all, "rows": rows }));
     }
     let most = given.parsed("--limit", count)?.unwrap_or(USUAL_THINGS);
-    let head = ["row".to_string(), "at".to_string()].into_iter().chain(things.columns.iter().map(|column| return column.name.clone()));
+    let (has_away, away) = (things.near.is_some(), |thing: &Thing| return thing.away.map_or("\u{2013}".to_string(), |away| return format!("{away:.0} m")));
+    let head = ["row".to_string(), "at".to_string()].into_iter().chain(has_away.then(|| return "away".to_string())).chain(things.columns.iter().map(|column| return column.name.clone()));
     let mut table: Vec<Vec<String>> = vec![head.collect()];
     table.extend(seen.iter().take(most).map(|thing| {
         let cells = (0..thing.cells.len()).map(|column| return shown(thing, column));
-        return [thing.slot.saturating_add(1).to_string(), format!("{:X}", thing.at)].into_iter().chain(cells).collect();
+        return [thing.slot.saturating_add(1).to_string(), format!("{:X}", thing.at)].into_iter().chain(has_away.then(|| return away(thing))).chain(cells).collect();
     }));
     print_table(&table);
     let part = if seen.len() == all { String::new() } else { format!(", {} of them shown", seen.len().min(most)) };
     println!("{}: {all} there now{part}", things.name);
+    return Ok(());
+}
+
+/// Put the person who plays beside the one that `--row` names.
+fn go_there(given: &Given, memory: &GameMemory, things: &Things) -> Result<(), AppError>
+{
+    let row = given.parsed("--row", rows_named)?.filter(|rows| return rows.start() == rows.end());
+    let row = *row.ok_or_else(|| return usage_error("--row says to which one, such as --row 12"))?.start();
+    memory.go_beside(things, row.saturating_sub(1))?;
+    println!("you are beside number {row} of {}; `memory undo` puts you back", things.name);
     return Ok(());
 }
 

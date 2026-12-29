@@ -15,6 +15,8 @@ use crate::theme;
 
 const TABLE_HEIGHT: f32 = 360.0;
 const SEARCH_WIDTH: f32 = 260.0;
+/// How far away one can be to be shown, in metres.
+const DISTANCES: [Option<u32>; 5] = [None, Some(5), Some(15), Some(50), Some(150)];
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMemory, can_change: bool)
 {
@@ -42,10 +44,23 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &Show
 
 fn one_list(ui: &mut egui::Ui, panel: &mut MemoryPanelState, list: &Things, can_change: bool)
 {
-    search_field(ui, &mut panel.things.search, SEARCH_WIDTH, &hints::SEARCH_THINGS);
-    let seen: Vec<Thing> = match panel.things.seen()
+    ui.horizontal_wrapped(|ui| {
+        search_field(ui, &mut panel.things.search, SEARCH_WIDTH, &hints::SEARCH_THINGS);
+        if list.near.is_some()
+        {
+            let words = |most: Option<u32>| return most.map_or("However far".to_string(), |most| return format!("Within {most} m"));
+            let menu = picker("memory_within").selected_text(words(panel.things.within)).show_ui(ui, |ui| {
+                for most in DISTANCES
+                {
+                    ui.selectable_value(&mut panel.things.within, most, words(most));
+                }
+            });
+            menu.response.explained(&hints::WITHIN);
+        }
+    });
+    let seen: Vec<Thing> = match panel.things.in_order()
     {
-        Ok(seen) => seen.into_iter().cloned().collect(),
+        Ok(seen) => seen,
         Err(why) =>
         {
             told(ui, &super::super::compact_text::as_sentence(&why));
@@ -55,24 +70,42 @@ fn one_list(ui: &mut egui::Ui, panel: &mut MemoryPanelState, list: &Things, can_
     let (count, all) = (seen.len(), panel.things.count());
     ui.label(theme::muted(ui, if count == all { format!("{} there now", thousands(all)) } else { format!("{} of {} there now", thousands(count), thousands(all)) }));
     changing(ui, panel, list, &seen, can_change);
-    let heads: Vec<Head> = list.columns.iter().map(|column| return Head { title: column.name.clone(), told: column.note.clone().unwrap_or_else(|| return column.name.clone()) }).collect();
-    let chosen = panel.things.chosen.and_then(|(slot, column)| return Some((seen.iter().position(|thing| return thing.slot == slot)?, column)));
-    let clicked = cell_table(ui, &CellTable {
-        id: "memory_things",
-        heads: &heads,
-        rows: count,
-        name_of_row: &|row| return seen.get(row).map(|thing| return thing.slot.saturating_add(1).to_string()).unwrap_or_default(),
-        cell: &|row, column| return seen.get(row).map(|thing| return (shown_cell(thing, column), panel.things.has_changed(thing, column))).unwrap_or_default(),
-        chosen,
-        row_hint: &hints::A_THING,
-        cell_hint: &hints::A_CELL_OF_THING,
-        height: Some(TABLE_HEIGHT),
+    // How far away it is stands before what the game keeps of it.
+    let extra = usize::from(list.near.is_some());
+    let away = list.near.iter().map(|_| return Head { title: "Away".to_string(), told: "How far it is from you, in metres".to_string() });
+    let heads: Vec<Head> = away.chain(list.columns.iter().map(|column| return Head { title: column.name.clone(), told: column.note.clone().unwrap_or_else(|| return column.name.clone()) })).collect();
+    let chosen = panel.things.chosen.and_then(|(slot, column)| return Some((seen.iter().position(|thing| return thing.slot == slot)?, column.saturating_add(extra))));
+    let things = &panel.things;
+    let cell = |row: usize, column: usize| {
+        let Some(thing) = seen.get(row) else
+        {
+            return (String::new(), false);
+        };
+        return match column.checked_sub(extra)
+        {
+            Some(column) => (shown_cell(thing, column), things.has_changed(thing, column)),
+            None => (thing.away.map_or("\u{2013}".to_string(), |away| return format!("{away:.0} m")), false),
+        };
+    };
+    let drawn = ui.scope(|ui| {
+        return cell_table(ui, &CellTable {
+            id: "memory_things",
+            heads: &heads,
+            rows: count,
+            name_of_row: &|row| return seen.get(row).map(|thing| return thing.slot.saturating_add(1).to_string()).unwrap_or_default(),
+            cell: &cell,
+            chosen,
+            row_hint: &hints::A_THING,
+            cell_hint: &hints::A_CELL_OF_THING,
+            height: Some(TABLE_HEIGHT),
+        });
     });
-    match clicked
+    panel.things.is_pointed_at = ui.rect_contains_pointer(drawn.response.rect);
+    match drawn.inner
     {
         // Everything else about it is asked under One place.
         Some(ClickedCell::Row(row)) => panel.place = seen.get(row).map(|thing| return format!("{:X}", thing.at)).unwrap_or_default(),
-        Some(ClickedCell::Cell(row, column)) => panel.things.chosen = seen.get(row).map(|thing| return (thing.slot, column)),
+        Some(ClickedCell::Cell(row, column)) => panel.things.chosen = seen.get(row).map(|thing| return (thing.slot, column.saturating_sub(extra))),
         None => {}
     }
 }
@@ -117,16 +150,20 @@ fn changing(ui: &mut egui::Ui, panel: &mut MemoryPanelState, list: &Things, seen
     {
         panel.write_things(list, &typed, false);
     }
-    if list.is_only_shown(column)
-    {
-        return;
-    }
+    let has_place = list.near.is_some() && thing.away.is_some();
+    let is_only_shown = list.is_only_shown(column);
     ui.add_enabled_ui(can_change, |ui| {
-        let why_not = if can_change { "" } else { "The game may only be looked at now." };
-        let words = format!("The same for all {}", thousands(seen.len()));
-        if labeled_button(ui, Icon::Copy, &words, Weight::Plain).explained(hints::ALL_THINGS.named(&words).refused(why_not)).clicked()
-        {
-            panel.write_things(list, &now, true);
-        }
+        ui.horizontal_wrapped(|ui| {
+            let why_not = if can_change { "" } else { "The game may only be looked at now." };
+            let words = format!("The same for all {}", thousands(seen.len()));
+            if !is_only_shown && labeled_button(ui, Icon::Copy, &words, Weight::Plain).explained(hints::ALL_THINGS.named(&words).refused(why_not)).clicked()
+            {
+                panel.write_things(list, &now, true);
+            }
+            if has_place && labeled_button(ui, Icon::Locate, hints::GO_THERE.name, Weight::Plain).explained(hints::GO_THERE.refused(why_not)).clicked()
+            {
+                panel.go_to_thing(list);
+            }
+        });
     });
 }

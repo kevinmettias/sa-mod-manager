@@ -241,8 +241,18 @@ hints! {
         why: "What you give to all is then given to these alone.",
         when: "Before you change several of them at once.",
     }
+    WITHIN = "How far away" {
+        what: "Shows only those that are no further from you than this.",
+        why: "Within five metres is mostly the one car that you stand at.",
+        when: "Before you change something for all: then only those near you are changed.",
+    }
+    GO_THERE = "Go there" {
+        what: "Puts you three metres beside this one, wherever it is. Take back puts you where you were.",
+        why: "Somebody who has to be found is found at once.",
+        when: "While you are on foot. In a vehicle the game goes by the place of the vehicle, and nothing happens.",
+    }
     A_THING = "One of them" {
-        what: "Its number in the list, which it keeps as long as it is there. Click it to make it the place that is asked about under One place.",
+        what: "Its number in the list, which it keeps as long as it is there. The nearest stands first, and the rows stay where they are while the pointer is on them. Click it to make it the place that is asked about under One place.",
         why: "What is around it shows everything that the game keeps of it.",
         when: "When you look for something that has no column here.",
     }

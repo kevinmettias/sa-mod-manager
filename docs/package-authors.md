@@ -879,6 +879,7 @@ type = "f32"
 | `at` | as above | **required** | Where the first thing begins. |
 | `count` | whole number, or as `at` | **required** | How many places the list has, or where that number stands, in four bytes. |
 | `length` | whole number | **required** | How many bytes a thing has. |
+| `near` | `{ to, by }` | – | How far a thing is from the person who plays. `to` are the ids of the values with the place of the person, one for each direction and the height last, and `by` the ids of the columns with that of the thing. The nearest is then listed first, and one can go there. |
 | `used` | `{ at, mask, is }` | every place | One byte for each place of the list. Something is there while the byte, with only the bits of `mask`, is `is`. |
 
 A `[[version.list.column]]` has the fields of a `[[version.value]]`. Its `at` counts from the thing: `[0x540]` is 0x540

@@ -42,7 +42,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value`; with `--against` or `--since` those that differ, with `offset`, `length`, `value`, `other`, `is_same` |
 | `memory template` | as `hex template` |
 | `memory undo` | `what`, `restored`, `left` (places where the game has written since) |
-| `memory rows` | without a word a list of `id`, `name`, `note`, `columns`; of a known list `list`, `count`, and `rows` with `row`, `at`, `values` (`id`, `value`, `choice`); around a place as `hex rows` of one list, where `from` and `at` are addresses |
+| `memory rows` | without a word a list of `id`, `name`, `note`, `columns`; of a known list `list`, `count`, and `rows` with `row`, `at`, `away` (metres), `values` (`id`, `value`, `choice`); around a place as `hex rows` of one list, where `from` and `at` are addresses |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers`; with `--places` an `instruction`, its `offset` from the beginning of a thing, and `places` with `at`, `place`, `count`, `value`, `begins`, `registers` |
 | `memory trace` | `steps` with `at`, `place`, `text`, `depth`, `registers` (before the instruction); `end`: `never-there`, `returned`, `enough` or `stopped` |
 | `memory changes` | `program`; `count` and `places` with `at`, `place`, `is_code`, `before`, `now`, `text_before`, `text_now`, `leads_to`, `author`; `authors` with `author`, `count`; `side_by_side` with `place`, `first`, `second`; `packed`. An author has `kind` (`game`, `outside`, `memory`, `unknown`), `file`, `mod` |

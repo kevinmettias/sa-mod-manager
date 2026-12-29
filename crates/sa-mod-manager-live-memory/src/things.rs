@@ -34,6 +34,16 @@ pub struct Used
     pub is: u8,
 }
 
+/// What says how far a thing is from the person who plays.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Near
+{
+    /// Where the person is, one entry for each direction.
+    pub to: Vec<Entry>,
+    /// The ids of the columns with the place of the thing, in the same order.
+    pub by: Vec<String>,
+}
+
 /// A list of things of one kind.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Things
@@ -51,10 +61,11 @@ pub struct Things
     pub columns: Vec<Entry>,
     /// The ids of the columns that are only shown: a car that is there does not become another by its number.
     pub only_shown: Vec<String>,
+    pub near: Option<Near>,
 }
 
 /// One thing that is there now.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Thing
 {
     /// Its place in the list, where 0 is the first. It keeps it for as long as it is there.
@@ -62,6 +73,8 @@ pub struct Thing
     pub at: u64,
     /// What stands in each of the columns.
     pub cells: Vec<Reading>,
+    /// How far it is from the person who plays, when both have a place.
+    pub away: Option<f64>,
 }
 
 /// The names by which the columns of a thing are found.
@@ -89,6 +102,14 @@ impl Things
         if let Some(unknown) = self.only_shown.iter().find(|id| return self.columns.iter().all(|column| return column.id != **id))
         {
             return Err(format!("`{}` has no column `{unknown}`", self.id));
+        }
+        if let Some(near) = &self.near
+        {
+            let has_all = near.by.iter().all(|id| return self.columns.iter().any(|column| return column.id == *id));
+            if near.by.is_empty() || near.by.len() != near.to.len() || !has_all
+            {
+                return Err(format!("`near` of `{}` needs a value and a column for each direction", self.id));
+            }
         }
         for column in &self.columns
         {
@@ -144,11 +165,55 @@ impl Things
         let is_used = |slot: u64| return marks.as_ref().is_none_or(|(used, marks)| {
             return usize::try_from(slot).ok().and_then(|slot| return marks.get(slot)).is_some_and(|mark| return mark & used.mask == used.is);
         });
+        let here = self.here(space);
         return Ok((0..count).filter(|slot| return is_used(*slot)).map(|slot| {
             let at = first.saturating_add(slot.saturating_mul(self.length));
             let names = names_of(at);
-            return Thing { slot, at, cells: self.columns.iter().map(|column| return column.read(space, &names)).collect() };
+            let cells: Vec<Reading> = self.columns.iter().map(|column| return column.read(space, &names)).collect();
+            let away = here.as_ref().and_then(|here| {
+                let there = self.place_of(&cells)?;
+                return Some(here.iter().zip(there).map(|(here, there)| return (here - there) * (here - there)).sum::<f64>().sqrt());
+            });
+            return Thing { slot, at, cells, away };
         }).collect());
+    }
+
+    /// Where the person who plays is.
+    fn here(&self, space: &dyn Space) -> Option<Vec<f64>>
+    {
+        let near = self.near.as_ref()?;
+        return near.to.iter().map(|entry| return entry.read(space, &Names::new()).text?.parse().ok()).collect();
+    }
+
+    /// Where a thing is, of which these are the cells.
+    fn place_of(&self, cells: &[Reading]) -> Option<Vec<f64>>
+    {
+        let near = self.near.as_ref()?;
+        return near.by.iter().map(|id| {
+            let column = self.columns.iter().position(|column| return column.id == *id)?;
+            return cells.get(column)?.text.as_ref()?.parse().ok();
+        }).collect();
+    }
+
+    /// Put the person who plays beside a thing: `beside` further along the first direction, and as much higher as they
+    /// need not to stand in the ground.
+    ///
+    /// # Errors
+    /// When it is gone, or one of them has no place at the moment.
+    pub fn go_to(&self, space: &dyn Space, slot: u64, beside: f64) -> Result<(), String>
+    {
+        const HIGHER: f64 = 1.0;
+        let near = self.near.as_ref().ok_or_else(|| return format!("it is not known where {} are", self.name.to_lowercase()))?;
+        let things = self.look(space)?;
+        let thing = things.iter().find(|thing| return thing.slot == slot).ok_or_else(|| return "it is not there any more".to_string())?;
+        let place = self.place_of(&thing.cells).filter(|_| return self.here(space).is_some()).ok_or_else(|| return "one of you has no place at the moment".to_string())?;
+        let last = place.len().saturating_sub(1);
+        for (direction, (entry, there)) in near.to.iter().zip(place).enumerate()
+        {
+            let more = if direction == 0 { beside } else if direction == last { HIGHER } else { 0.0 };
+            entry.write(space, &Names::new(), &format!("{:.3}", there + more))?;
+        }
+        return Ok(());
     }
 
     /// Let a column of these things say `text`. A thing that has gone since, or another in its place, is left alone.
@@ -230,6 +295,7 @@ mod tests
                 column("east", "East", "[it+0xC]+4", "f32"),
             ],
             only_shown: vec!["gang".to_string()],
+            near: Some(Near { to: vec![column("own-east", "East", "main+200", "f32")], by: vec!["east".to_string()] }),
         };
     }
 
@@ -262,6 +328,21 @@ mod tests
         assert_eq!(game.bytes(HEAP + 0x164, 4), Some(60.0_f32.to_le_bytes().to_vec()));
         assert!(people.write(&game, people.column("health").expect("a column"), &seen, "well").is_err());
         assert!(people.write(&game, people.column("who").expect("a column"), &seen, "7").expect_err("refused").contains("only shown"));
+    }
+
+    #[test]
+    fn it_is_known_how_far_they_are_and_one_can_go_there()
+    {
+        let (game, people) = (game(), people());
+        game.put(0x40_0200, &2390.0_f32.to_le_bytes());
+        let away: Vec<Option<f64>> = people.look(&game).expect("they are there").iter().map(|thing| return thing.away).collect();
+        assert_eq!(away, [Some(10.5), Some(12.5), None], "one has no place yet");
+        people.go_to(&game, 2, 3.0).expect("gone there");
+        assert_eq!(game.bytes(0x40_0200, 4), Some(2405.5_f32.to_le_bytes().to_vec()));
+        assert!(people.go_to(&game, 3, 3.0).expect_err("nowhere").contains("no place"));
+        assert!(people.go_to(&game, 1, 3.0).expect_err("empty").contains("not there"));
+        let wrong = Things { near: Some(Near { to: Vec::new(), by: vec!["east".to_string()] }), ..people };
+        assert!(wrong.check().is_err());
     }
 
     #[test]

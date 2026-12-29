@@ -25,7 +25,7 @@ const FLAGS: KnownFlags = KnownFlags {
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
         "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within", "--against", "--every", "--as", "--set", "--row", "--export",
     ],
-    without: &["--json", "--all", "--again", "--reads", "--runs", "--places", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own", "--keep", "--since", "--delete"],
+    without: &["--json", "--all", "--again", "--reads", "--runs", "--places", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own", "--keep", "--since", "--delete", "--go"],
     repeated: &[],
 };
 

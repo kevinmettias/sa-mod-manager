@@ -124,6 +124,12 @@ type = "f32"
     let layout = parse_memory_layout(&format!("{LAYOUT}{list}")).expect("the layout is right");
     let people = layout.versions.iter().flat_map(|version| return &version.lists).next().expect("a list");
     assert_eq!((people.first.as_str(), people.columns.iter().filter_map(|column| return column.at.as_deref()).collect::<Vec<_>>()), ("[[main+0x100]+0x0]+0x0", vec!["it+0x4", "[it+0xC]+0x30"]));
+    // How far one is from the person is worked out from a value of the table and a column.
+    let near = list.replace("length = 0x20", "length = 0x20\nnear = { to = [\"health\"], by = [\"east\"] }");
+    let layout = parse_memory_layout(&format!("{LAYOUT}{near}")).expect("the layout is right");
+    let near_one = layout.versions.iter().flat_map(|version| return &version.lists).next().and_then(|people| return people.near.clone()).expect("it is known");
+    assert_eq!(near_one.to.iter().filter_map(|value| return value.at.as_deref()).collect::<Vec<_>>(), ["[main+0x30]+0x14"]);
+    assert!(parse_memory_layout(&format!("{LAYOUT}{}", near.replace("[\"health\"]", "[\"nobody\"]"))).expect_err("refused").to_string().contains("nobody"));
     // The names of a value can be those that the save editor of the package has.
     let named = list.replace("at = [0x4]\ntype = \"f32\"", "at = [0x4]\ntype = \"u16\"\nnames = \"cars\"\nonly_shown = true");
     let names = named_values("[[names]]\nid = \"cars\"\nvalues = [[411, \"Infernus\"], [522, \"NRG-500\"]]\n[[other]]\nid = 5\n");

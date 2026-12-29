@@ -85,7 +85,7 @@ pub(crate) struct ShownMemory
 }
 
 /// What a list of the game had in it at one moment.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SeenThings
 {
     /// The id of the list.
@@ -138,6 +138,8 @@ pub(crate) enum KeeperAsk
     Watch(Option<String>),
     /// Let a column of these things say this. Each is named by its place in the list and in the memory.
     WriteThings { list: String, column: String, places: Vec<(u64, u64)>, text: String },
+    /// Put the person who plays beside the thing at this place of the list.
+    GoBeside { list: String, slot: u64 },
 }
 
 struct Shared
@@ -579,6 +581,13 @@ impl Work
             }
             KeeperAsk::TakeBack => return self.take_back(),
             KeeperAsk::Watch(list) => self.watched_list = list,
+            KeeperAsk::GoBeside { list, slot } => {
+                let memory = self.changing()?;
+                if let Some(things) = memory.lists.iter().find(|things| return things.id == list)
+                {
+                    memory.go_beside(things, slot)?;
+                }
+            }
             KeeperAsk::WriteThings { list, column, places, text } => {
                 let memory = self.changing()?;
                 let things = memory.lists.iter().find(|things| return things.id == list);
