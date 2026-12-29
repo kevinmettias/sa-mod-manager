@@ -51,15 +51,15 @@ impl ManagerWindow
         let mut open = ui.data(|data| return data.get_temp::<Option<Drawer>>(id)).flatten();
         let most = ui.available_height() * DRAWER_SHARE;
         let frame = Frame::NONE.inner_margin(Margin { top: 8, ..Margin::ZERO });
-        egui::TopBottomPanel::bottom("mod_list_drawers").frame(frame).resizable(false).show_inside(ui, |ui| {
+        let panel = egui::TopBottomPanel::bottom("mod_list_drawers").frame(frame).resizable(false).show_inside(ui, |ui| {
             if let Some(drawer) = open
             {
-                egui::ScrollArea::vertical().id_salt(drawer).max_height(most).auto_shrink([false, true]).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt(drawer).max_height(most).min_scrolled_height(most).auto_shrink([false, true]).show(ui, |ui| {
                     match drawer
                     {
                         Drawer::Setup => self.setup_state(ui),
-                        Drawer::Pairs => self.conflict_pair_panel(ui),
-                        Drawer::Folders => self.profile_root_overrides_panel(ui, entries),
+                        Drawer::Pairs => self.shared_files_drawer(ui),
+                        Drawer::Folders => self.folders_drawer(ui, entries),
                         Drawer::Profile => self.profile_settings(ui),
                     }
                 });
@@ -85,5 +85,14 @@ impl ManagerWindow
             });
         });
         ui.data_mut(|data| data.insert_temp(id, open));
+        // What it holds can come after it was opened. The panel is as high as it was at the
+        // last frame, so another one has to follow for the line at its foot to be seen.
+        let height = panel.response.rect.height();
+        let before = ui.data_mut(|data| return data.get_temp_mut_or(id.with("height"), height).to_owned());
+        if (before - height).abs() > 0.5
+        {
+            ui.data_mut(|data| data.insert_temp(id.with("height"), height));
+            ui.ctx().request_repaint();
+        }
     }
 }

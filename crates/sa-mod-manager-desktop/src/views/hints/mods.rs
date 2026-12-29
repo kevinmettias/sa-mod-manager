@@ -178,10 +178,20 @@ hints! {
 
     // The pairs of mods that share files.
 
-    SHOW_PAIRS = "Show pairs" {
-        what: "Reads the files of all mods that are on and lists which mods share files and who wins. The list does not follow later changes by itself; click again for a new one. Nothing is changed by looking.",
-        why: "You see who takes files from whom, and can turn it round with the button in front of a pair.",
+    WHO_WINS = "Who wins" {
+        what: "The mods that bring the same files, two at a time, with the one whose files the game gets. It is looked up when you open this drawer, and again when mods or their order change.",
+        why: "You see who takes files from whom, and can turn it round at the end of the line.",
         when: "When two mods do not work together, or before you decide which one should load last.",
+    }
+    UNDECIDED_FILES = "Files that the order cannot decide" {
+        what: "More than one mod has these files, and the place in the list has no say in who wins. Below each file stand the mods that have it, and the lit one is your choice.",
+        why: "The check before a start asks about them until you have chosen.",
+        when: "When the check names such a file, or a loader is not the version that a mod asks for.",
+    }
+    UNCOMPARED = "The mods could not be compared" {
+        what: "To know which files are shared, every mod that is on is read, and that has failed. The line names the reason. It is tried again when you change a mod or the order.",
+        why: "Until then nobody can tell who wins a file.",
+        when: "Look at the mod or the folder that the reason names.",
     }
     STEP_TARGETS = "Places that several mods want to write by hand" {
         what: "Some mods ask you to write something into archives of the game with another program. Here more than one of them names the same place, and the order of the mods cannot decide. You choose in the details of a mod, under By hand.",
@@ -198,20 +208,10 @@ hints! {
         why: "Two versions of the same loader cannot be there at the same time.",
         when: "When you install such a loader, or it is not the version that a mod asks for.",
     }
-    UNDECIDED_FILE = "A file that the order cannot decide" {
-        what: "The file, and in brackets the mods that bring or write it. If you made a choice, it stands behind the word apply.",
-        why: "It names everyone who has a claim on this file.",
-        when: "When you decide between the mods with the buttons below it.",
-    }
     USE_PROVIDER = "Use" {
-        what: "Notes in the profile that this file is to come from the mod named below. It is a note for you and for the checks: the manager does not copy or install the file because of it.",
+        what: "Notes in the profile that this file is to come from this mod, and a second click takes the note back. It is a note for you and for the checks: the manager does not copy or install the file because of it.",
         why: "The check before a start does not ask about this file any more.",
         when: "When you know which of the mods this file should come from.",
-    }
-    CLEAR_CHOICE = "clear" {
-        what: "Forgets which mod you chose for this file. No file is touched, and the file counts as undecided again.",
-        why: "A choice from earlier does not stay behind when the mods have changed.",
-        when: "When you chose the wrong mod, or removed the one you had chosen.",
     }
     NO_PAIRS = "No conflicting file pairs in this profile" {
         what: "No mod that is on takes a file from another one because of its place. For these mods the order makes no difference to their files.",
@@ -228,11 +228,6 @@ hints! {
         why: "It shows at once whether one file or half of a mod is at stake.",
         when: "When you decide whether the winner is the right one.",
     }
-    MORE_PAIRS = "More pairs" {
-        what: "The list here ends after the first pairs. The command in this line prints all of them in a console window.",
-        why: "A profile with many mods can have dozens of pairs, and the window stays readable.",
-        when: "When the pair you look for is not in the list.",
-    }
 
     // Single folders of a mod, for one profile.
 
@@ -247,24 +242,25 @@ hints! {
         when: "When you want to leave out one part of this mod.",
     }
     USE_FOLDER = "Use this folder" {
-        what: "Ticked, the files of this folder go into the game when this profile starts. Without the tick they are left out. It is written into the profile at once.",
+        what: "While the switch is on, the files of this folder go into the game when this profile starts. Otherwise they are left out. It is written into the profile at once.",
         why: "You leave out one part and keep the rest of the mod.",
         when: "When a mod brings something extra that you do not want, or that another mod does better.",
     }
-    FOLDER_SOURCE = "The folder in the mod" {
-        what: "The folder or file inside the mod, and behind the arrow the place it goes to in the folder of the game.",
-        why: "You can tell the parts of the mod apart.",
-        when: "When you look for the folder that you want to leave out or send elsewhere.",
-    }
-    FOLDER_TARGET = "The place in the game" {
-        what: "Where the files of this folder go, seen from the folder of the game. You can type another place inside that folder. It counts only after a click on Retarget.",
+    FOLDER_TARGET = "Goes to" {
+        what: "Where the files of this folder go, seen from the folder of the game. You can type another place inside that folder. It counts only after a click on Save.",
         why: "A mod that was packed for another layout can still find its place.",
         when: "When the files of a mod end up in the wrong folder of the game.",
     }
-    RETARGET = "Retarget" {
+    RETARGET = "Save" {
         what: "Writes the place that is typed beside it into this profile. From the next start the files of this folder go there. Places outside the folder of the game are refused.",
         why: "The mod does not have to be packed again.",
         when: "After you typed another place for this folder.",
+    }
+
+    FOLDER_BACK = "As in the mod" {
+        what: "Sends the files of this folder back to the place that the mod itself names. It is written into the profile at once.",
+        why: "You need not remember where they went before.",
+        when: "When the other place was no help.",
     }
 
     // One mod in the list.

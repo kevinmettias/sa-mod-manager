@@ -23,7 +23,7 @@ const NAME_ACT_ROOM: f32 = 104.0;
 
 /// One setting that is typed: its name, its field, and a button to keep it as soon as it is
 /// another than what the profile has. Returns whether to keep it.
-fn typed_setting(ui: &mut egui::Ui, [name, keep]: [&'static Hint; 2], text: &mut String, [saved, example]: [&str; 2]) -> bool
+pub(super) fn typed_setting(ui: &mut egui::Ui, [name, keep]: [&'static Hint; 2], text: &mut String, [saved, example]: [&str; 2]) -> bool
 {
     return ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;

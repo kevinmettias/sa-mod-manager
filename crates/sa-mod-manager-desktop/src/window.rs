@@ -19,6 +19,7 @@ mod save_marks;
 mod save_protection;
 mod save_history;
 mod save_since;
+mod shared_files;
 mod steam_panel;
 mod save_titles;
 mod saved_spots;
@@ -409,7 +410,7 @@ pub(super) struct ManagerWindow
     /// The selected profile's per-mod conflict report (pairs and shared
     /// external-tool targets), loaded on request by the center panel's order
     /// tools (never recomputed per frame).
-    pub(super) conflict_report: Option<ModConflictReport>,
+    pub(super) shared_files: self::shared_files::SharedFiles,
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     /// Run even when preflight finds blockers; each override is journaled

@@ -241,7 +241,7 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
     let mut ask = None;
     if !finding.detail.is_empty()
     {
-        ui.add(egui::Label::new(with_commands(ui, &finding.detail)).wrap());
+        ui.add(egui::Label::new(with_commands(ui, &finding.detail)).wrap()).explained(&hints::health::WHAT_IT_MEANS);
     }
     if let Some(fix) = &finding.suggested_fix
     {

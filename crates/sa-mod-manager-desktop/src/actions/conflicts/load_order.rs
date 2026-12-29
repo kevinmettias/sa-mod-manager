@@ -1,7 +1,7 @@
 //! Solving the load order, preferring a conflict pair's winner and recording runtime choices load order cannot decide.
 
 use super::super::super::window::ManagerWindow;
-use super::{LoadOrderReport, apply_load_order, collect_mod_conflict_summary, prefer_conflict_copy, pair_winners, ConflictPreference, set_step_choice, clear_step_choice};
+use super::{LoadOrderReport, apply_load_order, prefer_conflict_copy, pair_winners, ConflictPreference, set_step_choice, clear_step_choice};
 
 impl ManagerWindow
 {
@@ -50,27 +50,6 @@ impl ManagerWindow
 {
     /// Load the profile's winner/loser conflict pairs for the center panel's
     /// order tools. One content scan per request, never per frame.
-    pub(crate) fn load_conflict_pairs(&mut self)
-    {
-        let game_root = self.game_root();
-        let profile = self.selected_profile.clone();
-        match collect_mod_conflict_summary(&game_root, &profile)
-        {
-            Ok(report) =>
-            {
-                self.last_error = None;
-                self.status = format!(
-                    "{profile}: {} conflict pair(s), {} shared external-tool target(s), {} copy-vs-step file(s)",
-                    report.pairs.len(),
-                    report.steps.shared,
-                    report.cross_kind.len()
-                );
-                self.conflict_report = Some(report);
-            }
-            Err(err) => self.record_error(err),
-        }
-    }
-
     /// Move a pair's loser after its winner, then reload the pairs so the new
     /// order is reflected immediately.
     pub(crate) fn prefer_conflict_pair(&mut self, winner: &str, loser: &str)
@@ -93,7 +72,7 @@ impl ManagerWindow
             ConflictPreference::AlreadyLoadsAfter => "already loaded",
         };
         self.refresh();
-        self.load_conflict_pairs();
+        self.shared_files.look_again();
         // Said last: reloading the pairs writes its own status.
         match pair_winners(&self.game_root(), &self.selected_profile, loser, winner)
         {
@@ -124,7 +103,7 @@ impl ManagerWindow
     {
         self.last_error = None;
         self.status = format!("{profile}: use {provider} for {target}");
-        self.load_conflict_pairs();
+        self.shared_files.look_again();
     }
 
     /// Forget a recorded decision for a file load order cannot settle, then
@@ -139,7 +118,7 @@ impl ManagerWindow
             {
                 self.last_error = None;
                 self.status = format!("{profile}: cleared the decision for {target}");
-                self.load_conflict_pairs();
+                self.shared_files.look_again();
             }
             Err(err) => self.record_error(err),
         }

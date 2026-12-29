@@ -532,6 +532,7 @@ impl ManagerWindow
         let is_busy = self.task.is_some()
             || self.health_check.is_running()
             || self.crash_watch.is_running()
+            || self.shared_files.is_running()
             || (self.tab == UiTab::Import && self.import.is_working())
             || self.content.scan.is_running()
             || self.save_titles.is_loading()

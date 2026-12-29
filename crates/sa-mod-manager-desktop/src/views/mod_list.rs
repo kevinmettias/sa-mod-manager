@@ -10,7 +10,7 @@ use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::nothing_here;
 use super::{
-    ANALYSIS_NOTES_MAX_HEIGHT, BTreeMap, BTreeSet, EffectiveDisplay, GameCompatEvaluation, GameCompatStatus, GameInstall,
+    BTreeMap, BTreeSet, EffectiveDisplay, GameCompatEvaluation, GameCompatStatus, GameInstall,
     ModContentFlags, ModInstallRootJson, ModOverwriteState, PathBuf, ProfileModActivation, ProfileModEntry, ProfileRootOverride,
     RuntimeCapability, Separator, meta_color,
 };

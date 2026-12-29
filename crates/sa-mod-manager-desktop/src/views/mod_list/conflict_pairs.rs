@@ -1,238 +1,163 @@
-//! Winner/loser conflict pairs for the profile and the provider choice rows for files load order cannot decide.
+//! The drawer of the files that several mods bring: who wins between two of them, and the
+//! files that no order can decide.
 
-use eframe::egui;
+use eframe::egui::{self, vec2};
 use super::super::super::window::ManagerWindow;
-use super::super::hint::Explained;
+use super::super::chips::Chip;
+use super::super::hint::{Explained, Hint};
 use super::super::hints;
-use super::ANALYSIS_NOTES_MAX_HEIGHT;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{ListLine, LongList, counted, list_lines, notice, titled_card, told_line};
+use crate::prelude::ModConflictReport;
+use crate::theme::{self, colors};
 
-/// Conflict pairs the center panel lists before pointing at the CLI for the
-/// rest; a 160-file profile can have dozens of distinct pairs.
-pub(in crate::views) const CONFLICT_PAIR_ROWS_SHOWN: usize = 20;
+/// So many are listed until somebody asks for all: a large profile can have dozens.
+const PAIRS_SHOWN: usize = 6;
+const FILES_SHOWN: usize = 6;
 
-/// Whether a provider row already has a recorded choice.
-pub(in crate::views) enum ChoiceDecision
+/// What somebody wants done about a shared file.
+enum Asked
 {
-    Recorded,
-    Pending,
+    /// Have the second of these mods load after the first.
+    Prefer([String; 2]),
+    /// The file is to come from this mod.
+    Choose([String; 2]),
+    Clear(String),
 }
 
-impl ChoiceDecision
+/// A file that the order cannot decide.
+struct Undecided<'r>
 {
-    pub(in crate::views) fn is_recorded(self) -> bool
-    {
-        return matches!(self, ChoiceDecision::Recorded);
-    }
+    file: &'r str,
+    mods: Vec<String>,
+    chosen: Option<&'r str>,
+    /// Why the order cannot.
+    why: &'static Hint,
+}
+
+fn undecided(report: &ModConflictReport) -> Vec<Undecided<'_>>
+{
+    let written = report.cross_kind.iter().map(|file| {
+        return Undecided { file: &file.target, mods: file.providers(), chosen: file.chosen.as_deref(), why: &hints::mods::STEP_OVER_COPY };
+    });
+    let loaded_first = report.bootstrap.iter().map(|file| {
+        return Undecided { file: &file.target, mods: file.providers.clone(), chosen: file.chosen.as_deref(), why: &hints::mods::ONCE_BEFORE };
+    });
+    return written.chain(loaded_first).collect();
 }
 
 impl ManagerWindow
 {
-
-    /// Winner/loser conflict pairs for the profile, with a button per pair that
-    /// moves the losing mod after the winning one. Loaded on request (one
-    /// content scan), never recomputed per frame.
-    pub(in crate::views) fn conflict_pair_panel(&mut self, ui: &mut egui::Ui)
+    /// It looks by itself, and again after every change of the mods.
+    pub(super) fn shared_files_drawer(&mut self, ui: &mut egui::Ui)
     {
-        let mut load = false;
-        let mut prefer: Option<(String, String)> = None;
-        let mut choose: Option<(String, String)> = None;
-        let mut clear_choice: Option<String> = None;
-        ui.vertical(|ui| {
-                load = ui.button("Show pairs").explained(&hints::mods::SHOW_PAIRS).clicked();
-                let Some(report) = self.conflict_report.as_ref() else {
-                    return;
-                };
-                if report.steps.shared > 0
+        self.watch_shared_files(ui.ctx());
+        let mut asked = None;
+        match (self.shared_files.report(), self.shared_files.failure())
+        {
+            (Some(report), _) => asked = self.shared_files_found(ui, report),
+            (None, Some(reason)) =>
+            {
+                notice(ui, Icon::Warning, colors(ui).warning, &format!("The mods could not be compared: {reason}")).explained(&hints::mods::UNCOMPARED);
+            }
+            (None, None) =>
+            {
+                ui.horizontal(|ui| {
+                    let turning = ui.spinner();
+                    let words = ui.label(theme::muted(ui, "Comparing the files of the mods that are on..."));
+                    turning.union(words).explained(&hints::window::WORK_DONE_NOW);
+                });
+            }
+        }
+        match asked
+        {
+            Some(Asked::Prefer([winner, loser])) => self.prefer_conflict_pair(&winner, &loser),
+            Some(Asked::Choose([file, provider])) => self.set_runtime_choice(&file, &provider),
+            Some(Asked::Clear(file)) => self.clear_runtime_choice(&file),
+            None => {}
+        }
+    }
+
+    fn shared_files_found(&self, ui: &mut egui::Ui, report: &ModConflictReport) -> Option<Asked>
+    {
+        let undecided = undecided(report);
+        if report.pairs.is_empty() && undecided.is_empty() && report.steps.shared == 0
+        {
+            notice(ui, Icon::Check, colors(ui).done, "No mod takes a file from another one.").explained(&hints::mods::NO_PAIRS);
+            return None;
+        }
+        let mut asked = None;
+        if !report.pairs.is_empty()
+        {
+            asked = self.pairs_card(ui, report);
+        }
+        if !undecided.is_empty()
+        {
+            asked = self.undecided_card(ui, &undecided).or(asked);
+        }
+        if report.steps.shared > 0
+        {
+            let files = counted(report.steps.shared, "file is", "files are");
+            let told = format!("{files} written by the steps of several mods, {} of them still open. You choose in the details of a mod, under By hand.", report.steps.undecided);
+            notice(ui, Icon::Edit, colors(ui).accent, &told).explained(&hints::mods::STEP_TARGETS);
+        }
+        return asked;
+    }
+
+    /// Two mods with the same files, and the way to have it the other way round.
+    fn pairs_card(&self, ui: &mut egui::Ui, report: &ModConflictReport) -> Option<Asked>
+    {
+        return titled_card(ui, Icon::Content, &hints::mods::WHO_WINS, |ui| {
+            let mut asked = None;
+            let list = LongList::new(ui, "shared_pairs", [report.pairs.len(), PAIRS_SHOWN]);
+            list_lines(ui, |ui| {
+                for pair in report.pairs.iter().take(list.shown(ui))
                 {
-                    ui.weak(format!(
-                        "{} files are written by the steps of several mods: {} decided, {} open. Choose the mod under By hand in its details",
-                        report.steps.shared, report.steps.decided, report.steps.undecided
-                    ))
-                    .explained(&hints::mods::STEP_TARGETS);
-                }
-                if !report.cross_kind.is_empty()
-                {
-                    ui.weak(format!(
-                        "{} file(s) are copied and also written by an external-tool step (the step overwrites the copy; apply one)",
-                        report.cross_kind.len()
-                    ))
-                    .explained(&hints::mods::STEP_OVER_COPY);
-                    for collision in report.cross_kind.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
-                    {
-                        let chosen = collision
-                            .chosen
-                            .as_deref()
-                            .map(|chosen| format!(" [apply: {chosen}]"))
-                            .unwrap_or_default();
-                        ui.monospace(format!(
-                            "  {} (copied: {}; step: {}){chosen}",
-                            collision.target,
-                            collision.copies.join(", "),
-                            collision.steps.join(", ")
-                        ))
-                        .explained(hints::mods::UNDECIDED_FILE.named(&collision.target));
-                        Self::provider_choice_row(
-                            ui,
-                            &collision.target,
-                            &collision.providers(),
-                            &mut choose,
-                        );
-                        Self::clear_choice_button(
-                            ui,
-                            &collision.target,
-                            if collision.chosen.is_some()
-                            {
-                                ChoiceDecision::Recorded
-                            }
-                            else
-                            {
-                                ChoiceDecision::Pending
-                            },
-                            &mut clear_choice,
-                        );
-                    }
-                }
-                if !report.bootstrap.is_empty()
-                {
-                    ui.weak(format!(
-                        "{} runtime/bootstrap file(s) are provided by more than one mod (runs never copy them; install one provider)",
-                        report.bootstrap.len()
-                    ))
-                    .explained(&hints::mods::ONCE_BEFORE);
-                    for collision in report.bootstrap.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
-                    {
-                        let chosen = collision
-                            .chosen
-                            .as_deref()
-                            .map(|chosen| format!(" [apply: {chosen}]"))
-                            .unwrap_or_default();
-                        ui.monospace(format!(
-                            "  {} (providers: {}){chosen}",
-                            collision.target,
-                            collision.providers.join(", ")
-                        ))
-                        .explained(hints::mods::UNDECIDED_FILE.named(&collision.target));
-                        Self::provider_choice_row(
-                            ui,
-                            &collision.target,
-                            &collision.providers,
-                            &mut choose,
-                        );
-                        Self::clear_choice_button(
-                            ui,
-                            &collision.target,
-                            if collision.chosen.is_some()
-                            {
-                                ChoiceDecision::Recorded
-                            }
-                            else
-                            {
-                                ChoiceDecision::Pending
-                            },
-                            &mut clear_choice,
-                        );
-                    }
-                }
-                let pairs = &report.pairs;
-                if pairs.is_empty()
-                {
-                    ui.weak("No conflicting file pairs in this profile.").explained(&hints::mods::NO_PAIRS);
-                    return;
-                }
-                egui::ScrollArea::vertical()
-                    .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        for pair in pairs.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
+                    let [winner, loser] = [&pair.winner, &pair.loser].map(|id| return self.title_of_mod(id));
+                    let title = format!("{winner} wins over {loser}");
+                    let told = counted(pair.files, "file is in both", "files are in both");
+                    let line = ListLine { icon: Icon::Content, color: colors(ui).accent, title: &title, told: &told, is_chosen: false };
+                    let line = line.show(ui, |ui| {
+                        let button = labeled_button(ui, Icon::Order, "Turn round", Weight::Plain);
+                        if button.explained(hints::mods::PREFER.now(format!("{loser} would win"))).clicked()
                         {
-                            ui.horizontal(|ui| {
-                                let text = format!("Prefer {}", pair.loser);
-                                let clicked = ui.small_button(&text).explained(hints::mods::PREFER.named(&text)).clicked();
-                                if clicked
-                                {
-                                    prefer = Some((pair.winner.clone(), pair.loser.clone()));
-                                }
-                                ui.monospace(format!(
-                                    "{} lands over {} for {} shared file(s)",
-                                    pair.winner, pair.loser, pair.files
-                                ))
-                                .explained(&hints::mods::PAIR);
-                            });
-                        }
-                        let hidden_pairs = pairs.len().saturating_sub(CONFLICT_PAIR_ROWS_SHOWN);
-                        if hidden_pairs > 0
-                        {
-                            ui.weak(format!(
-                                "{hidden_pairs} more pair(s); `conflicts --by-mod` lists all"
-                            ))
-                            .explained(&hints::mods::MORE_PAIRS);
+                            asked = Some(Asked::Prefer([pair.winner.clone(), pair.loser.clone()]));
                         }
                     });
-            });
-        if load
-        {
-            self.load_conflict_pairs();
-        }
-        if let Some((winner, loser)) = prefer
-        {
-            self.prefer_conflict_pair(&winner, &loser);
-        }
-        if let Some((target, provider)) = choose
-        {
-            self.set_runtime_choice(&target, &provider);
-        }
-        if let Some(target) = clear_choice
-        {
-            self.clear_runtime_choice(&target);
-        }
-    }
-}
-
-impl ManagerWindow
-{
-
-    /// One "Use N" button per provider for a file load order cannot decide;
-    /// hovering names the full mod id. Returns the clicked choice.
-    pub(in crate::views) fn provider_choice_row(
-        ui: &mut egui::Ui,
-        target: &str,
-        providers: &[String],
-        choice: &mut Option<(String, String)>,
-    )
-    {
-        ui.horizontal(|ui| {
-            for (index, provider) in providers.iter().enumerate()
-            {
-                let text = format!("Use {}", index.saturating_add(1));
-                let clicked = ui.small_button(&text).explained(hints::mods::USE_PROVIDER.named(&text).now(provider)).clicked();
-                if clicked
-                {
-                    *choice = Some((target.to_string(), provider.clone()));
+                    line.explained(hints::mods::PAIR.named(title.as_str()).now(told.as_str()));
                 }
-            }
+            });
+            list.more_button(ui);
+            return asked;
         });
     }
-}
 
-impl ManagerWindow
-{
-
-    /// The "clear" control for a row that already has a recorded decision.
-    pub(in crate::views) fn clear_choice_button(
-        ui: &mut egui::Ui,
-        target: &str,
-        decision: ChoiceDecision,
-        clear: &mut Option<String>,
-    )
+    /// The files for which somebody has to choose, with a chip for each mod that has them.
+    fn undecided_card(&self, ui: &mut egui::Ui, files: &[Undecided<'_>]) -> Option<Asked>
     {
-        if !decision.is_recorded()
-        {
-            return;
-        }
-        let clicked = ui.small_button("clear").explained(&hints::mods::CLEAR_CHOICE).clicked();
-        if clicked
-        {
-            *clear = Some(target.to_string());
-        }
+        return titled_card(ui, Icon::Help, &hints::mods::UNDECIDED_FILES, |ui| {
+            let mut asked = None;
+            told_line(ui, "Choose the mod that each of them is to come from.").explained(&hints::mods::UNDECIDED_FILES);
+            let list = LongList::new(ui, "undecided_files", [files.len(), FILES_SHOWN]);
+            for file in files.iter().take(list.shown(ui))
+            {
+                ui.label(theme::strong(ui, file.file, theme::SMALL_SIZE)).explained(file.why.named(file.file));
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                    for id in &file.mods
+                    {
+                        let is_chosen = file.chosen == Some(id.as_str());
+                        let name = self.title_of_mod(id);
+                        let now = if is_chosen { "It is chosen, and a click takes that back" } else { "" };
+                        if Chip::new(&name, is_chosen).show(ui).explained(hints::mods::USE_PROVIDER.named(name.as_str()).now(now)).clicked()
+                        {
+                            asked = Some(if is_chosen { Asked::Clear(file.file.to_string()) } else { Asked::Choose([file.file.to_string(), id.clone()]) });
+                        }
+                    }
+                });
+            }
+            list.more_button(ui);
+            return asked;
+        });
     }
 }

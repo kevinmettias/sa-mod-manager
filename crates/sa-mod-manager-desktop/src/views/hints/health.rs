@@ -57,6 +57,11 @@ hints! {
         why: "It takes only one line until you are interested in it.",
         when: "When its title names a mod or a file that you wonder about.",
     }
+    WHAT_IT_MEANS = "What it means" {
+        what: "What is wrong in plain words, and what does not work because of it.",
+        why: "You can judge whether it matters for the way you play.",
+        when: "Read it before you follow the advice below.",
+    }
     WHAT_HELPS = "What helps" {
         what: "The way to mend what is told above. Words on a grey ground are commands to type into a terminal. Where a button does the same, it stands below.",
         why: "You need not search for the cure yourself.",

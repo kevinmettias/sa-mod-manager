@@ -4,7 +4,7 @@
 use eframe::egui;
 use std::path::Path;
 use crate::views::switch::switch_line;
-use super::cards::{CARD_GAP, overline};
+use super::cards::CARD_GAP;
 use super::chips::badge;
 use super::compact_text::as_sentence;
 use super::hint::Explained;
@@ -45,10 +45,9 @@ impl ManagerWindow
             });
             return;
         }
-        overline(ui, &hints::games::THE_OPEN_GAME);
         page_columns(ui, self, [
             PageColumn::new(1.0, |window, ui| {
-                window.install_card(ui, &context);
+                card_group(ui, &hints::games::THE_OPEN_GAME, |ui| window.install_card(ui, &context));
                 card_group(ui, &hints::games::ABOUT_THIS_GAME, |ui| window.about_game(ui, &context));
             }),
             PageColumn::new(1.0, |window, ui| {

@@ -5500,3 +5500,6 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   and copying, passing on and deleting. A field shows what is kept, and "Save" stands beside it only when it was
   changed. Before, the start options stood in grey behind an empty field, and saving that took them away.
 - "All off" and "All on" remember which mods were on until the manager closes, and one click brings that back.
+- "Shared files" looks by itself, beside the window, and names the mods by their titles: who wins over whom, with a
+  button that turns it round, and a chip for each mod that has a file which no order can decide.
+- "Folders" is a card for each mod that says where its files go, and opens to leave a folder out or send it elsewhere.

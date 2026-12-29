@@ -218,7 +218,7 @@ impl ManagerWindow
             asked_finding: None,
             pending_fetch: None,
             preset_diff: None,
-            conflict_report: None,
+            shared_files: super::shared_files::SharedFiles::default(),
             force_preflight: false,
             adopt_report: None,
             bootstrap_report: None,

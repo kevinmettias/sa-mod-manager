@@ -105,6 +105,7 @@ impl ManagerWindow
         // Any edit that reloads state (toggle, reorder, import, profile switch)
         // can change what materializes, so the files are read again.
         self.outdate_content();
+        self.shared_files.look_again();
         // Overwrite/compat badges come from the per-profile revision cache (or a
         // cheap recompute), so they never wait for a manual content scan.
         self.refresh_badge_caches();
