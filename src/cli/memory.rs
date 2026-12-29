@@ -12,18 +12,19 @@ use super::{print_json_report, usage_error};
 mod changes;
 mod following;
 mod looking;
+mod remembering;
 mod searching;
 mod standing;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
         "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within", "--against",
     ],
-    without: &["--json", "--all", "--again", "--reads", "--runs", "--places", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own", "--keep", "--since"],
+    without: &["--json", "--all", "--again", "--reads", "--runs", "--places", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own", "--keep", "--since", "--delete"],
     repeated: &[],
 };
 
@@ -38,6 +39,9 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "get" => table::get(given),
         "set" => table::set(given),
         "hold" => table::hold(given),
+        "remember" => remembering::remember(given),
+        "recall" => remembering::recall(given),
+        "remembered" => remembering::list(given),
         "add" => table::add(given),
         "remove" => table::remove(given),
         "on" => table::switch(given, true),

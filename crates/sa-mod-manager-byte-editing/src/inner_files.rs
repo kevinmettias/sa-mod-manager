@@ -10,6 +10,7 @@ mod tests;
 mod unpacking;
 
 use self::kinds::{KINDS, Kind, Look};
+pub use self::pictures::plain_texture;
 use self::unpacking::{Unpacked, unpack};
 use crate::source::ByteSource;
 use std::io::Write;
@@ -45,6 +46,16 @@ pub struct Packed
     pub ending: &'static str,
     /// It begins with the header of a file on its own, and not with the one of a part in another file.
     has_file_header: bool,
+}
+
+impl InnerFile
+{
+    /// What is in it in the end: the kind of the file itself, or of what is packed.
+    #[must_use]
+    pub fn content(&self) -> &'static str
+    {
+        return self.packed.map_or(self.ending, |packed| return packed.ending);
+    }
 }
 
 /// What to look for, and where.

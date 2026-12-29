@@ -13,7 +13,7 @@ test-support = ["sa-mod-manager-packages/test-support", "sa-mod-manager-foundati
 workspace = true
 
 [dependencies]
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "dds"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

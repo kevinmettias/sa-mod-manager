@@ -220,6 +220,11 @@ hints! {
         why: "Once it is marked, it can be taken out, or another file of the same length put in its place under Change.",
         when: "When you look for one certain picture or sound.",
     }
+    INNER_PICTURE = "The chosen picture" {
+        what: "The picture or texture that is marked, read out of the file without writing anything.",
+        why: "You see which one it is before you take it out or put another in its place.",
+        when: "Click the pictures of the list one after the other until you see the right one.",
+    }
     TAKE_ONE_OUT = "Take this one out" {
         what: "Writes the marked file into a folder that you choose. Its name says where it came from. No file there is replaced.",
         why: "Other programs can open it then.",
@@ -395,8 +400,33 @@ hints! {
         why: "You always know what the marks in the bytes are measured against.",
         when: "When you compared more than one file and are not sure which one it is now.",
     }
+    TAKE_THIS = "Take this over" {
+        what: "Puts what the other file has into this one, for the marked part only. Undo takes it back, and nothing is written before Write.",
+        why: "You get one thing out of another save, such as the money or a garage, and keep everything else.",
+        when: "After a click on a difference in the list, or after you marked a part yourself.",
+    }
+    TAKE_ALL = "Take all over" {
+        what: "Puts everything that differs from the other file into this one, as one step that Undo takes back.",
+        why: "Afterwards you can take single places back by hand, which is quicker when you want nearly all of it.",
+        when: "When the other file is the right one but this is the place where it has to be.",
+    }
+    FIND_MOVES = "Find moved bytes" {
+        what: "Looks for bytes that were put in or taken out, and not only for others at the same place.",
+        why: "One byte that was put in moves all behind it, and without this everything after it would look different.",
+        when: "When a file is longer or shorter than the other, as texts and lists are. It needs the whole of both in memory.",
+    }
+    FIND_CHECKSUM = "Find the checksum of the file" {
+        what: "Tries 25 ways to compute a checksum with all usual places, and tells which one the file really has, where it stands and what it is computed of.",
+        why: "Many games refuse a save whose checksum does not fit any more after a change.",
+        when: "Before you change a save of a game that the manager does not know. For the known ones it is kept right anyway.",
+    }
+    KEEP_CHECKSUM = "Keep this checksum right" {
+        what: "Computes this checksum anew each time the file is written, and puts it in its place as one more change that Undo takes back.",
+        why: "The game loads the changed save as if it had written it itself.",
+        when: "When a rule was found. Two that fit are rare; then compare with a second save, and only the right one stays.",
+    }
     A_DIFFERENCE = "A difference" {
-        what: "Where the two files differ, for how many bytes, and the name of that place when it is known. Click it to go there.",
+        what: "Where the two files differ, the name of that place when it is known, and what stands there: here, and in the other file. Click it to go there.",
         why: "Named differences tell you what happened between two saves.",
         when: "When you look for the one change that matters among many.",
     }

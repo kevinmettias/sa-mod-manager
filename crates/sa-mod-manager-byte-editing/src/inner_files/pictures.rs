@@ -1,6 +1,7 @@
 //! How long a picture is, and how large.
 
 use super::kinds::{Look, Measured};
+use crate::pixels::PixelKind;
 
 /// No picture of a game is wider or higher.
 const LARGEST: u64 = 0x1_0000;
@@ -202,6 +203,36 @@ pub(super) fn dds(look: &Look<'_>) -> Option<Measured>
         return flat.saturating_mul(side(depth));
     }).fold(0, u64::saturating_add);
     return Some(Measured::new(one.saturating_mul(pictures).saturating_add(header), format!("{}, {name}", size_note(width, height)?)));
+}
+
+/// The dots of a texture that keeps them as they are, its upper picture only: how wide and high it is, and the red,
+/// green, blue and cover of each. Nothing for a packed one.
+#[must_use]
+pub fn plain_texture(bytes: &[u8]) -> Option<(usize, usize, Vec<[u8; 4]>)>
+{
+    let look = Look { source: &bytes, at: 0 };
+    let is_plain = bytes.starts_with(b"DDS ") && look.number(80)? & 4 == 0;
+    let (height, width) = (usize::try_from(look.number(12)?).ok()?, usize::try_from(look.number(16)?).ok()?);
+    // The bits that are red tell in which order the colours stand.
+    let kind = match (look.number(88)?, look.number(92)?)
+    {
+        (32, 0xFF) => PixelKind::Rgba,
+        (32, _) => PixelKind::Bgra,
+        (24, 0xFF) => PixelKind::Rgb,
+        (24, _) => PixelKind::Bgr,
+        (16, 0xF800) => PixelKind::Rgb565,
+        (16, 0x7C00) => PixelKind::Argb1555,
+        (8, _) => PixelKind::Grey,
+        _ => return None,
+    };
+    let length = width.checked_mul(height)?.checked_mul(kind.bits())?.checked_div(8)?;
+    let mut dots = kind.dots(bytes.get(128..length.checked_add(128)?)?, width);
+    if look.number(104)? == 0
+    {
+        // Nothing says how much a dot covers, so the bits for that mean nothing.
+        dots.iter_mut().for_each(|dot| dot[3] = u8::MAX);
+    }
+    return (is_plain && width > 0 && dots.len() == width.checked_mul(height)?).then_some((width, height, dots));
 }
 
 /// The kinds of newer textures, by their number.

@@ -12,7 +12,8 @@ use crate::live_memory::hotkey::{Hotkey, KeysDown};
 use crate::live_memory::system::{keys, pause};
 use crate::live_memory::table::{Entry, Hold, Holding, Reading};
 use crate::prelude::AppError;
-use crate::workspace::game_memory::kept::{keep_own_table, own_table};
+use crate::workspace::game_memory::kept::{OwnTable, keep_own_table, own_table};
+use crate::workspace::game_memory::remembered::{key_id, meant_entries, of_key_id};
 use crate::workspace::game_memory::{GameMemory, Purpose, game_programs, why_not};
 use super::value_at;
 
@@ -65,8 +66,21 @@ pub(crate) struct ShownMemory
     pub(crate) speed: Option<f64>,
     /// The game was let stand still from here.
     pub(crate) stands_still: bool,
+    pub(crate) remembered: Vec<ShownRemembered>,
     /// The values at the places that a search found, in their order.
     pub(crate) looked_at: Vec<Option<String>>,
+}
+
+/// Values that were remembered together.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ShownRemembered
+{
+    pub(crate) id: String,
+    pub(crate) name: String,
+    /// What they are, each with the name of its entry.
+    pub(crate) values: Vec<(String, String)>,
+    /// The key that puts them back while the game is played.
+    pub(crate) key: Option<String>,
 }
 
 /// What the page asks of the thread.
@@ -75,6 +89,10 @@ pub(crate) enum KeeperAsk
     Write { id: String, text: String },
     Hold { id: String, hold: Hold },
     Release(String),
+    /// Remember the values of these entries or groups under a name.
+    Remember { name: String, what: Vec<String> },
+    PutBack(String),
+    Forget(String),
     Speed(f64),
     /// Let the game stand still, or go on.
     Stand { is_still: bool },
@@ -194,6 +212,18 @@ fn hotkeys_of(root: &Path) -> Vec<(Hotkey, String)>
     return own.hotkeys().map(|(id, key)| return (key, id.to_string())).collect();
 }
 
+/// `names` are those of the entries, by their id.
+fn shown_remembered(own: &OwnTable, names: &[(String, String)]) -> Vec<ShownRemembered>
+{
+    let name_of = |id: &String| return names.iter().find(|(own, _)| return own == id).map_or_else(|| return id.clone(), |(_, name)| return name.clone());
+    return own.remembered.iter().map(|(id, one)| return ShownRemembered {
+        id: id.clone(),
+        name: one.name.clone(),
+        values: one.values.iter().map(|value| return (name_of(&value.entry), value.value.clone())).collect(),
+        key: own.keys.get(&key_id(id)).cloned(),
+    }).collect();
+}
+
 impl Work
 {
     fn go_on(&mut self, asked: &Receiver<KeeperAsk>)
@@ -299,6 +329,11 @@ impl Work
     /// Switch a script, or hold a value or let it go. Returns whether it is on now.
     fn turn(&mut self, id: String) -> Result<bool, AppError>
     {
+        if let Some(remembered) = of_key_id(&id)
+        {
+            self.answer(KeeperAsk::PutBack(remembered.to_string()))?;
+            return Ok(true);
+        }
         let memory = self.changing()?;
         let is_script = memory.entry(&id)?.script.is_some();
         let is_on = if is_script { memory.switched_on.contains_key(&id) } else { self.holding.of(&id).is_some() };
@@ -329,7 +364,7 @@ impl Work
     {
         let nothing = Reading { at: None, text: None, choice: None };
         let key_of = |id: &str| return self.hotkeys.iter().find(|(_, own)| return own == id).map(|(key, _)| return key.to_string());
-        let (rows, looked_at) = match &self.memory
+        let (rows, looked_at): (Vec<ShownEntry>, Vec<Option<String>>) = match &self.memory
         {
             Some(memory) => {
                 let names = memory.names();
@@ -353,6 +388,9 @@ impl Work
                 (own.into_iter().map(|entry| return ShownEntry { key: key_of(&entry.id), entry, reading: nothing.clone(), is_on: false, hold: None, is_own: true }).collect(), Vec::new())
             }
         };
+        let names: Vec<(String, String)> = rows.iter().map(|row| return (row.entry.id.clone(), row.entry.name.clone())).collect();
+        let own = self.memory.as_ref().map_or_else(|| return own_table(&self.root).unwrap_or_default(), |memory| return memory.own.clone());
+        let remembered = shown_remembered(&own, &names);
         let speed = self.memory.as_ref().map(GameMemory::speed);
         // All at once: a game that runs without values would be told to have none.
         let mut shown = locked(&self.shared.shown);
@@ -360,6 +398,7 @@ impl Work
         shown.speed = speed;
         shown.stands_still = self.stands_still;
         shown.rows = rows;
+        shown.remembered = remembered;
         shown.looked_at = looked_at;
         drop(shown);
         self.context.request_repaint();
@@ -395,6 +434,33 @@ impl Work
                 self.holding.hold(&id, hold, &now);
             }
             KeeperAsk::Release(id) => self.holding.release(&id),
+            KeeperAsk::Remember { name, what } => {
+                let memory = self.changing()?;
+                let values = memory.values_now(&meant_entries(&memory.table(), &what)?)?;
+                let mut own = own_table(&self.root)?;
+                own.remember(&name, values)?;
+                keep_own_table(&self.root, &own)?;
+                return self.reload();
+            }
+            KeeperAsk::PutBack(id) => {
+                let own = own_table(&self.root)?;
+                let (_, remembered) = own.remembered_as(&id)?;
+                self.changing()?.put_back(remembered)?;
+                // What is held is held at the new value from now on.
+                for one in &remembered.values
+                {
+                    if let Some(hold) = self.holding.of(&one.entry)
+                    {
+                        self.holding.hold(&one.entry, hold, &one.value);
+                    }
+                }
+            }
+            KeeperAsk::Forget(id) => {
+                let mut own = own_table(&self.root)?;
+                own.forget_remembered(&id)?;
+                keep_own_table(&self.root, &own)?;
+                return self.reload();
+            }
             KeeperAsk::Key { id, key } => {
                 let mut own = own_table(&self.root)?;
                 own.set_key(&id, key.as_deref())?;

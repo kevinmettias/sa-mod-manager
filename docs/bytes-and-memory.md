@@ -31,11 +31,15 @@ A place in a file is a number, `4660` or `0x1234`.
 | Read a game that has letters of its own | `--table game.tbl` with `show`, `find`, `strings` and `set`; a line of the table reads `41=A` |
 | Make such a table | `hex table <file> "Liberty City" --out game.tbl`, from a text that you know is in the file |
 | See which files stand inside of a file: pictures, textures, sounds, films, fonts, programs, archives, packed parts | `hex files <file>`, `--search dds` for one kind, `--inside` to look into those too |
+| See them in every file of a folder, or of all mods | `hex files <folder> --name "*.pak"`, `hex files --mods --search dds` |
 | Take them out | `hex files <file> --files <folder>`; what is packed is unpacked, unless `--packed` is given |
 | Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
+| Take over what another file has | `hex take <file> <other>`; `--at` and `--length` for one part, `--search money` for the places with that name in a save |
 | List texts | `hex strings <file> --search weapon` |
 | Compute checksums | `hex digest <file>`, or of a stretch with `--at` and `--length` |
+| Find out which checksum a file carries, and where | `hex checksum <file>`, and with a second save of the game `hex checksum <file> <second>` for short ones |
+| Keep it right while you change the file | `hex set <file> i32:99999 --at 0x40 --checksum "crc32 0x8..end at 0x4"`, also with `replace`, `change`, `take`, `patch apply` and `script` |
 | Read a file with a template | `hex template <file>` with the one that fits, or `--with <x.hexpat or x.bt>` |
 | See which parts are packed or encrypted | `hex survey <file>` |
 | Copy bytes into source code | `hex copy <file> --at 0 --length 16 --as c` |
@@ -88,6 +92,14 @@ same value is somewhere else in the next file: a save of GTA San Andreas has par
 places that `hex fields` lists follow such parts; for a template or a package, begin at a mark in the file, as `at`
 with an `anchor` does in a save layout.
 
+**The checksum of a save.** Many games refuse a save whose checksum does not fit. For the saves that a package has a
+layout for it is set by itself. For any other file `hex checksum` tries 25 ways to compute one with all usual places,
+and says the one that fits as a rule: `crc32 0x8..end at 0x4` is a CRC-32 of everything from 8 on, kept at 4. `be`
+behind the way means that it is kept with its highest byte first; `as zero` or `left out` at the end how it is taken when it stands
+in these bytes itself; and an end behind the end of the file stands for zeros there, as Saints Row 2 has them. With
+`--checksum "<rule>"` every command that changes the file sets it anew, `hex checksum <file> --set "<rule>"` does only
+that, and on the Bytes page it is a tick under **Checksums**.
+
 **Edits that belong to a profile.** `hex patch keep`, and **Keep in the profile** on the Bytes page, leave the
 game's file as it is. The changed bytes go into the profile (the active one, or `--profile <name>`) as
 `replace-bytes` patches: a run puts them in after the mods are copied, and takes them out when it ends. Each
@@ -107,6 +119,7 @@ the table stands for its place too.
 | See what runs, and which version it is | `memory programs` |
 | See the table of the game | `memory table`, `memory table --search health` |
 | Read or write a value | `memory get money`, `memory set money 50000`, `memory get B7CE50 --type i32` |
+| Remember values under a name, and put them back together | `memory remember "Grove Street" Player/Place`, `memory recall "Grove Street"`; `memory remembered` lists them |
 | Hold values | `memory hold health=100 armour=100`; `health+` may still rise and `money-` still fall |
 | Find a value | `memory scan 100 --type i32`, change it in the game, `memory next 95`, and so on |
 | Find a value that is not shown | `memory scan unknown --type f32`, then `memory next down`, `up`, `changed`, `same`, `down:5`, `>10` or `10..20` |
@@ -148,6 +161,12 @@ files are found. `--in <file>` looks at another file that the game loaded.
 **Machine code with names.** Beside an instruction of the running game stands what it speaks of: a function of Windows,
 a text, a value, a place in another file (`DfEngine.dll+0x6B4B0`), or the mod that a jump goes on to over a piece of
 memory without a file (`goes on to DfEngine.dll`).
+
+**Coming back to a place.** `memory remember <name> <group or entry>...` keeps the values as they are now, and
+`memory recall <name>` writes all of them back at once while the game stands still for a moment. With the group for the
+place it is a teleport; in GTA San Andreas that is `Player/Place` on foot and `Vehicle/Place` in a car.
+`memory key remembered:<name> F6` puts them back with a key while you play. When one of the values is nowhere at the
+moment, as while a save is loaded, none is written.
 
 **From a value to a script.** Find the value, `memory watch <place>` to see which instruction writes it, and
 `memory script <that instruction> --name "No damage"` to have it taken out by an entry of the table. On the Memory page

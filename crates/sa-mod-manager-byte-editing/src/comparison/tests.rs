@@ -54,3 +54,24 @@ fn files_with_nothing_in_common_differ_as_a_whole()
     assert_eq!(with_moves(b"", b"bb"), [difference(0..0, 0..2)]);
     assert_eq!(with_moves(b"start-one-end", b"start-two!-end"), [difference(6..9, 6..10)]);
 }
+
+#[test]
+fn what_the_other_file_has_is_taken_over()
+{
+    use crate::document::Document;
+    let after = |first: &[u8], second: &[u8], differences: Vec<Difference>, only: Option<Range<u64>>| {
+        let mut document = Document::new(first.to_vec());
+        let changes = taken_over(&second, &differences, only.as_ref()).expect("read");
+        document.replace_all("taken over", &changes).expect("changed");
+        return String::from_utf8(document.bytes_up_to(0, 100)).expect("letters");
+    };
+    let (one, other) = (b"money 100, health 50".as_slice(), b"money 999, health 77 and more".as_slice());
+    let places = || return by_place(&one, &other);
+    assert_eq!(after(one, other, places(), None), "money 999, health 77 and more");
+    assert_eq!(after(one, other, places(), Some(0..10)), "money 999, health 50");
+    assert_eq!(after(one, other, places(), Some(7..8)), "money 190, health 50", "one letter of a longer difference");
+    assert_eq!(after(one, other, places(), Some(12..13)), "money 100, health 50", "nothing differs there");
+    // With bytes that were put in between, one difference is taken as a whole.
+    let (one, other) = (b"0123456789abcdef-money 100-0123456789abcdef".as_slice(), b"0123456789abcdef-lots of money 100-0123456789abcdef".as_slice());
+    assert_eq!(after(one, other, with_moves(one, other), Some(17..18)), String::from_utf8_lossy(other));
+}

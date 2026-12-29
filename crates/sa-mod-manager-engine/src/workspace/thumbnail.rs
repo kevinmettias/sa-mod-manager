@@ -268,7 +268,8 @@ pub fn decode_image_file(path: &Path) -> Result<DecodedImage, AppError>
     return decode_image_bytes(&bytes);
 }
 
-fn decode_image_bytes(bytes: &[u8]) -> Result<DecodedImage, AppError>
+/// The dots of a picture: PNG, JPEG, BMP, or a texture that is packed the usual way.
+pub fn decode_image_bytes(bytes: &[u8]) -> Result<DecodedImage, AppError>
 {
     let mut reader = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()

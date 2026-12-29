@@ -421,4 +421,48 @@ fn files_inside_of_a_file_are_listed_and_taken_out()
     assert!(told.contains("2 files written"), "{told}");
     assert_eq!(fs::read(folder.join("sounds-00000077.wav")).expect("the second"), sound);
     assert!(refusal(&root, &["hex", "files", file, "--files", folder.to_str().expect("a plain path")]).contains("there already"));
+
+    // Two files of the same name in two folders, and one with nothing in it.
+    let many = root.join("many");
+    for name in ["one/x.bin", "two/x.bin"]
+    {
+        fs::create_dir_all(many.join(name).parent().expect("a folder")).expect("made");
+        fs::write(many.join(name), &whole).expect("the file");
+    }
+    fs::write(many.join("empty.txt"), "nothing").expect("the file");
+    let folder = many.to_str().expect("a plain path");
+    let report = json(&root, &["hex", "files", folder]);
+    assert_eq!((&report["searched"], report["in"].as_array().map(Vec::len)), (&3.into(), Some(2)), "{report}");
+    assert_eq!(json(&root, &["hex", "files", folder, "--name", "*.txt"])["in"], serde_json::json!([]));
+    let taken = root.join("taken");
+    assert!(out(&root, &["hex", "files", folder, "--files", taken.to_str().expect("a plain path")]).contains("4 files written"));
+    assert_eq!(fs::read(taken.join("two_x.bin-00000009.wav")).expect("one of them"), sound);
+}
+
+#[test]
+fn a_checksum_is_found_and_kept_right_and_a_part_of_another_file_is_taken_over()
+{
+    let root = temp_root("hex-checksum");
+    let name = |file: &str| return root.join(file).to_str().expect("a plain path").to_string();
+    let (one, other) = (name("one.dat"), name("other.dat"));
+    let content = |seed: u32| return (0..500_u32).map(|index| return u8::try_from((index * index + seed) % 251).expect("small")).collect::<Vec<u8>>();
+    fs::write(&one, content(1)).expect("the file");
+    fs::write(&other, content(9)).expect("the file");
+    let rule = "crc32-jam 0x4..end at 0x0";
+    for file in [&one, &other]
+    {
+        out(&root, &["hex", "checksum", file, "--set", rule]);
+    }
+    assert_eq!(json(&root, &["hex", "checksum", &one, &other])[0]["rule"], rule);
+    assert!(refusal(&root, &["hex", "set", &one, "hex:77", "--at", "100", "--checksum", "sum32 0x4..end at 0x0"]).contains("is not how"));
+    out(&root, &["hex", "set", &one, "hex:77", "--at", "100", "--checksum", rule]);
+    assert_eq!(json(&root, &["hex", "checksum", &one])[0]["rule"], rule, "it still fits");
+    // Four bytes of the other file, and the checksum that belongs to the whole.
+    out(&root, &["hex", "take", &one, &other, "--at", "200", "--length", "4", "--checksum", rule]);
+    let (now, there) = (fs::read(&one).expect("read"), fs::read(&other).expect("read"));
+    assert_eq!((&now[200..204], now[204] == there[204]), (&there[200..204], false));
+    assert_eq!(json(&root, &["hex", "checksum", &one])[0]["rule"], rule);
+    out(&root, &["hex", "take", &one, &other]);
+    assert_eq!(fs::read(&one).expect("read"), there);
+    assert!(refusal(&root, &["hex", "take", &one, &other, "--search", "money"]).contains("no place of this file"));
 }

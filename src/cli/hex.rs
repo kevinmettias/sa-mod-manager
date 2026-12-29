@@ -1,6 +1,7 @@
 //! `hex`: any file as bytes: showing, reading, finding, changing, comparing and patching them, running
 //! templates over them, and opening them in another hex editor.
 
+use crate::byte_editing::checksum_rule::ChecksumRule;
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::parse_place;
 use crate::prelude::{AppError, Path, PathBuf};
@@ -10,6 +11,7 @@ use super::{print_json_report, usage_error};
 use std::ops::Range;
 
 mod changing;
+mod checksum;
 mod code;
 mod finding;
 mod inner;
@@ -25,13 +27,13 @@ pub(super) use self::code::print_code;
 pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, split, join, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, take, strings, digest, checksum, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, split, join, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--profile",
         "--at", "--length", "--columns", "--type", "--limit", "--from", "--shortest", "--search", "--kind", "--as", "--bits", "--address",
-        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every",
+        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every", "--checksum",
     ],
     repeated: &["--answer"],
     without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete", "--mods", "--inside", "--packed"],
@@ -53,6 +55,8 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "fields" => showing::fields(given),
         "copy" => showing::copy(given),
         "digest" => showing::digest(given),
+        "checksum" => checksum::checksum(given),
+        "take" => changing::take(given),
         "survey" => showing::survey_file(given),
         "find" => finding::find(given),
         "strings" => finding::strings(given),
@@ -110,6 +114,10 @@ fn held(file: &ByteFile, range: &Range<u64>) -> Result<Vec<u8>, AppError>
 /// Write what was changed: into the file, or to the new one that `--out` names.
 fn finish(given: &Given, mut file: ByteFile, reason: &str) -> Result<(), AppError>
 {
+    if let Some(rule) = given.value("--checksum")
+    {
+        file.keep_checksum(ChecksumRule::parse(rule).map_err(told)?)?;
+    }
     let has_new_checksum = !given.has("--exact") && file.mend_checksum()?;
     let changed = file.document.changed_stretches();
     if !file.document.is_changed() || changed.is_empty() && file.document.keeps_places()

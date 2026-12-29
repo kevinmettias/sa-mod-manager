@@ -121,8 +121,8 @@ pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::saved_spots::SavedSpots;
 pub(super) use self::frame_update::TAB_KEYS;
-pub(super) use self::bytes_panel::{BytesPanelState, BytesSide, COLUMNS, ManyRow, ScriptResult, SurveyedFile, TemplateRow, TypedInto, WIDEST_PICTURE, place_of};
-pub(super) use self::memory_panel::{Connection, EntryDraft, KeeperAsk, MOST_LISTED, MemoryPanelState, PlaceAnswer, PlaceSide, ShownEntry, ShownMemory};
+pub(super) use self::bytes_panel::{BytesPanelState, BytesSide, COLUMNS, ManyRow, Preview, ScriptResult, SurveyedFile, TemplateRow, TypedInto, WIDEST_PICTURE, place_of};
+pub(super) use self::memory_panel::{Connection, EntryDraft, KeeperAsk, MOST_LISTED, MemoryPanelState, PlaceAnswer, PlaceSide, ShownEntry, ShownMemory, ShownRemembered};
 pub(super) use self::game_icons::{GameIcon, GameIcons};
 #[cfg(test)]
 pub(super) use self::game_icons::context_with_icons;

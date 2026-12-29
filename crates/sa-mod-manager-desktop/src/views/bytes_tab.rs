@@ -16,6 +16,8 @@ use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
 
 mod beside;
 mod change_side;
+mod checksum_side;
+mod compared_side;
 mod hex_view;
 mod inside_side;
 mod many_list;

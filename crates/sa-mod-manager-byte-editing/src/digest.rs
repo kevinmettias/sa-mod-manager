@@ -1,6 +1,6 @@
 //! The numbers that tell whether bytes are the ones they should be.
 
-mod cyclic;
+pub(crate) mod cyclic;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;

@@ -75,3 +75,30 @@ fn a_large_file_is_not_made_longer_where_it_lies()
     assert!(why.contains("new file"), "{why}");
     assert_eq!(fs::read(&path).expect("the file"), vec![7; 5000]);
 }
+
+#[test]
+fn a_file_with_a_known_rule_keeps_a_checksum_that_fits()
+{
+    let root = test_fixture_root("byte-file-checksum");
+    let rule = ChecksumRule::parse("crc32 0x8..end at 0x4").expect("a rule");
+    let mut bytes: Vec<u8> = (0..400u32).map(|index| return u8::try_from(index * index % 251).expect("small")).collect();
+    let value = rule.compute(&bytes).expect("computed");
+    bytes[4..8].copy_from_slice(&value);
+    let path = root.join("slot.dat");
+    fs::write(&path, &bytes).expect("a file");
+    let mut file = ByteFile::open(&path).expect("opened");
+    assert_eq!(file.checksum_rules(&[], &|_| return true).expect("looked for"), [rule]);
+    let wrong = ChecksumRule::parse("sum32 0x8..end at 0x4").expect("a rule");
+    assert!(file.keep_checksum(wrong).expect_err("refused").to_string().contains("is not how"));
+    file.keep_checksum(rule).expect("it fits");
+    assert!(!file.mend_checksum().expect("nothing to do"));
+    for value in [1, 2]
+    {
+        // The second time what it is compared with is what was written before.
+        file.document.overwrite(100, &[value; 4]).expect("changed");
+        assert!(file.mend_checksum().expect("mended"));
+        file.write("a test").expect("written");
+        assert!(rule.fits(&fs::read(&path).expect("read")));
+        file.keep_checksum(rule).expect("it still fits");
+    }
+}

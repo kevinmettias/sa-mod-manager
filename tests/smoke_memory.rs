@@ -339,6 +339,27 @@ fn the_game_is_followed_from_the_instruction_that_changes_a_value()
 }
 
 #[test]
+fn values_are_remembered_under_a_name_and_put_back_together()
+{
+    let mut game = Game::begin("memory-remember");
+    game.out(&["memory", "add", &game.gold, "--name", "Gold", "--type", "i32", "--group", "Player/Purse"]);
+    assert!(refusal(&game.root, &["memory", "remember", "Rich", "Nobody"]).contains("is no entry"));
+    game.tell("4500");
+    let told = game.out(&["memory", "remember", "Before the race", "player"]);
+    assert!(told.contains("gold=4500") && told.contains("memory recall before-the-race"), "{told}");
+    game.tell("3");
+    let list = game.json(&["memory", "remembered"]);
+    assert_eq!((&list[0]["id"], &list[0]["values"][0]["value"]), (&"before-the-race".into(), &"4500".into()), "{list}");
+    assert!(game.out(&["memory", "recall", "before the race"]).contains("1 values put back"));
+    assert_eq!(game.tell("what"), 4500, "the game has it again");
+    game.out(&["memory", "key", "remembered:before-the-race", "F6"]);
+    assert_eq!(game.json(&["memory", "remembered"])[0]["key"], "F6");
+    game.out(&["memory", "remember", "before-the-race", "--delete"]);
+    assert_eq!(game.json(&["memory", "remembered"]), serde_json::json!([]));
+    assert!(refusal(&game.root, &["memory", "recall", "before-the-race"]).contains("nothing is remembered"));
+}
+
+#[test]
 fn an_instruction_tells_which_places_it_works_on()
 {
     let mut game = Game::begin("memory-places");

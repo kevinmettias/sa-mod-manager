@@ -96,6 +96,28 @@ min = 0
 max = 100000
 
 [[version.value]]
+id = "vehicle-x"
+name = "Place of the vehicle, east"
+group = "Vehicle/Place"
+note = "Of the one he drives or drove last. Change all three together: `memory remember` and `memory recall` do."
+at = [0xB6F5F0, 0x58C, 0x14, 0x30]
+type = "f32"
+
+[[version.value]]
+id = "vehicle-y"
+name = "Place of the vehicle, north"
+group = "Vehicle/Place"
+at = [0xB6F5F0, 0x58C, 0x14, 0x34]
+type = "f32"
+
+[[version.value]]
+id = "vehicle-z"
+name = "Place of the vehicle, height"
+group = "Vehicle/Place"
+at = [0xB6F5F0, 0x58C, 0x14, 0x38]
+type = "f32"
+
+[[version.value]]
 id = "hour"
 name = "Hour"
 group = "World"

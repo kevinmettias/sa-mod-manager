@@ -30,7 +30,7 @@ mod keeper;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::keeper::{Connection, Keeper, KeeperAsk, ShownEntry, ShownMemory};
+pub(crate) use self::keeper::{Connection, Keeper, KeeperAsk, ShownEntry, ShownMemory, ShownRemembered};
 
 /// Values that belong together are looked for in so many bytes.
 const GROUP_BYTES: u64 = 256;
@@ -152,6 +152,9 @@ pub(crate) struct MemoryPanelState
     pub(crate) comparing: Option<Job<ChangedCode>>,
     pub(crate) changed_code: Option<ChangedCode>,
     pub(crate) chosen_author: Option<Author>,
+    /// The name for values that are to be remembered, and the group they are of.
+    pub(crate) remember_as: String,
+    pub(crate) remember_what: String,
     /// The entry that is being added by hand.
     pub(crate) draft: Option<EntryDraft>,
     /// The game whose table was looked at for keys.

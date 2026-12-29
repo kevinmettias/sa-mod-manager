@@ -8,7 +8,7 @@ use super::super::chips::choice;
 use super::super::hint::{Explained, Said};
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{counted, fact_line, nothing_here, text_field, thousands, told};
+use super::super::page_parts::{counted, nothing_here, text_field, thousands, told};
 use super::super::search_field::search_field;
 use crate::byte_editing::inspector::readings;
 use crate::byte_editing::source::ByteSource;
@@ -67,11 +67,8 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             BytesSide::Found => found(ui, panel),
             BytesSide::Change => super::change_side::show(ui, panel),
             BytesSide::Code => code(ui, panel),
-            BytesSide::Compared => {
-                compared(ui, panel);
-                Ok(())
-            }
-            BytesSide::Checksums => checksums(ui, panel),
+            BytesSide::Compared => super::compared_side::show(ui, panel),
+            BytesSide::Checksums => super::checksum_side::show(ui, panel),
             BytesSide::Template => super::template_tree::show(ui, panel),
             BytesSide::Script => super::script_side::show(ui, panel),
             BytesSide::Notes => super::notes::notes(ui, panel),
@@ -365,50 +362,6 @@ fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
     if let Some(at) = goes_to
     {
         panel.go_to(at, 1);
-    }
-    return done;
-}
-
-fn compared(ui: &mut egui::Ui, panel: &mut BytesPanelState)
-{
-    let mut goes_to = None;
-    if let Some(compared) = panel.open.as_ref().and_then(|open| return open.compared.as_ref())
-    {
-        let count = compared.differences.len();
-        let more = if compared.is_cut { " and more" } else { "" };
-        ui.label(theme::strong(ui, compared.path.file_name().unwrap_or_default().to_string_lossy(), theme::SMALL_SIZE)).explained(hints::OTHER_FILE.now(compared.path.display().to_string()));
-        ui.label(theme::muted(ui, if count == 0 { "The files are the same".to_string() } else { format!("{}{more} places differ", thousands(count)) }));
-        let area = egui::ScrollArea::vertical().id_salt("bytes_compared").auto_shrink([false, false]);
-        area.show_rows(ui, LINE_HEIGHT, count, |ui, shown| {
-            for difference in compared.differences.get(shown).unwrap_or_default()
-            {
-                let length = difference.first.end.saturating_sub(difference.first.start);
-                let field = panel.field_at(difference.first.start).map(|field| return format!("  {}", field.path)).unwrap_or_default();
-                if leading_line(ui, mono(format!("{:08X}  {length} bytes{field}", difference.first.start)), &hints::A_DIFFERENCE)
-                {
-                    goes_to = Some((difference.first.start, length));
-                }
-            }
-        });
-    }
-    if let Some((at, length)) = goes_to
-    {
-        panel.go_to(at, length);
-    }
-}
-
-fn checksums(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
-{
-    told(ui, "Of what is marked, or of the whole file while nothing is");
-    let done = if labeled_button(ui, Icon::Reload, "Compute", Weight::Plain).explained(&hints::COMPUTE).clicked() { panel.sum_up() } else { Ok(()) };
-    if let Some(open) = &panel.open
-    {
-        egui::ScrollArea::vertical().id_salt("bytes_checksums").auto_shrink([false, false]).show(ui, |ui| {
-            for (kind, text) in &open.checksums
-            {
-                fact_line(ui, hints::A_CHECKSUM.named(kind.id()), text);
-            }
-        });
     }
     return done;
 }

@@ -2,17 +2,28 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use eframe::egui;
-use crate::byte_editing::inner_files::{InnerFile, InnerSearch, inner_files};
+use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
+use crate::byte_editing::inner_files::{InnerFile, InnerSearch, inner_files, plain_texture, take_out};
 use crate::byte_editing::source::ByteSource;
 use crate::live_memory::scan::Progress;
 use crate::prelude::AppError;
 use crate::workspace::byte_files::take_out_files;
+use crate::workspace::decode_image_bytes;
 use super::BytesPanelState;
 use super::template_run::content;
 use super::super::own_thread::Job;
 
 const MOST_FILES: usize = 10_000;
+/// A picture of more bytes than this is not shown at once.
+const LARGEST_SHOWN: u64 = 64 * 1024 * 1024;
+
+/// What there is to see of a file in the list.
+pub(crate) enum Preview
+{
+    Picture(TextureHandle),
+    /// Why there is nothing to see.
+    None(String),
+}
 
 #[derive(Default)]
 pub(crate) struct InnerFilesOfFile
@@ -24,12 +35,19 @@ pub(crate) struct InnerFilesOfFile
     /// Packed parts are written as they are, and not what is in them.
     pub(crate) stays_packed: bool,
     pub(crate) writing: Option<Job<String>>,
+    looking: Option<(InnerFile, Job<ColorImage>)>,
+    seen: Option<(InnerFile, Preview)>,
     /// What came of taking them out.
     pub(crate) said: Option<String>,
 }
 
 impl InnerFilesOfFile
 {
+    pub(crate) fn is_busy(&self) -> bool
+    {
+        return self.reading.is_some() || self.looking.is_some() || self.writing.is_some();
+    }
+
     /// The files that have the words in what is said about them.
     pub(crate) fn wanted(&self) -> Vec<&InnerFile>
     {
@@ -46,6 +64,23 @@ impl InnerFilesOfFile
 fn count(bytes: u64) -> usize
 {
     return usize::try_from(bytes).unwrap_or(usize::MAX);
+}
+
+/// Whether it is of a kind that can be shown.
+fn is_picture(file: &InnerFile) -> bool
+{
+    return matches!(file.content(), "png" | "jpg" | "bmp" | "dds");
+}
+
+fn picture_of(bytes: &[u8]) -> Result<ColorImage, AppError>
+{
+    if let Some((width, height, dots)) = plain_texture(bytes)
+    {
+        return Ok(ColorImage::from_rgba_unmultiplied([width, height], dots.as_flattened()));
+    }
+    let picture = decode_image_bytes(bytes)?;
+    let size = [picture.width, picture.height].map(|side| return usize::try_from(side).unwrap_or(0));
+    return Ok(ColorImage::from_rgba_unmultiplied(size, &picture.rgba));
 }
 
 fn is_going_on(progress: &Progress) -> bool
@@ -87,6 +122,42 @@ impl BytesPanelState
             self.inner.said = Some(done?);
         }
         return Ok(());
+    }
+
+    /// What there is to see of the marked file. Nothing when it is no picture, or while that is looked at.
+    pub(crate) fn preview(&mut self, context: &egui::Context) -> Result<Option<&Preview>, AppError>
+    {
+        let Some(file) = self.marked_inner_file().filter(|file| return is_picture(file)).cloned() else
+        {
+            return Ok(None);
+        };
+        let is_seen = self.inner.seen.as_ref().is_some_and(|(own, _)| return *own == file);
+        let is_looked_at = self.inner.looking.as_ref().is_some_and(|(own, _)| return *own == file);
+        if !is_seen && !is_looked_at && let Some(open) = &self.open
+        {
+            let source = content(open)?;
+            let own = file.clone();
+            self.inner.looking = Some((file.clone(), Job::begin(context, move |_| {
+                if own.length.max(own.packed.map_or(0, |packed| return packed.length)) > LARGEST_SHOWN
+                {
+                    return Err(AppError::Usage("it is too large to be shown here".to_string()));
+                }
+                let mut bytes = Vec::new();
+                take_out(&source, &own, true, &mut bytes).map_err(AppError::Usage)?;
+                return picture_of(&bytes);
+            })));
+        }
+        if let Some(done) = self.inner.looking.as_ref().and_then(|(_, job)| return job.take())
+        {
+            self.inner.looking = None;
+            let preview = match done
+            {
+                Ok(image) => Preview::Picture(context.load_texture("bytes_inner_file", image, TextureOptions::LINEAR)),
+                Err(why) => Preview::None(why.to_string()),
+            };
+            self.inner.seen = Some((file.clone(), preview));
+        }
+        return Ok(self.inner.seen.as_ref().filter(|(own, _)| return *own == file).map(|(_, preview)| return preview));
     }
 
     /// The file that is marked, when the marked part is just one of them.

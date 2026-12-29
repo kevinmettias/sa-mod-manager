@@ -3,7 +3,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use crate::byte_editing::comparison::{Difference, by_place};
 use crate::byte_editing::digest::{DigestKind, digests};
 use crate::byte_editing::search::{Expression, Match, Query, SearchOptions, find_all};
 use crate::byte_editing::source::ByteSource;
@@ -13,7 +12,9 @@ use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
 use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, read_text_table, take_back_edit};
 
+mod checksum_search;
 mod code_names;
+mod comparing;
 mod inner_files;
 mod many_files;
 mod marked_part;
@@ -27,8 +28,10 @@ mod template_run;
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub(crate) use self::checksum_search::ChecksumSearch;
 pub(crate) use self::code_names::CodeOfFile;
-pub(crate) use self::inner_files::InnerFilesOfFile;
+pub(crate) use self::comparing::ComparedFile;
+pub(crate) use self::inner_files::{InnerFilesOfFile, Preview};
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::marked_part::MarkedPart;
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
@@ -85,14 +88,6 @@ pub(crate) enum TypedInto
     Text,
 }
 
-/// Another file beside the open one, and where the two differ.
-pub(crate) struct ComparedFile
-{
-    pub(crate) path: PathBuf,
-    pub(crate) differences: Vec<Difference>,
-    pub(crate) is_cut: bool,
-}
-
 /// The open file.
 pub(crate) struct OpenBytes
 {
@@ -145,6 +140,9 @@ pub(crate) struct BytesPanelState
     pub(crate) note: NoteDraft,
     pub(crate) texts: TextsOfFile,
     pub(crate) inner: InnerFilesOfFile,
+    pub(crate) checksum: ChecksumSearch,
+    /// Bytes that were put in or taken out are looked for when another file is compared.
+    pub(crate) finds_moves: bool,
     pub(crate) survey: SurveyOfFile,
     /// Closing or opening another file waits for an answer, because something is not written.
     pub(crate) waits_with: Option<Option<PathBuf>>,
@@ -401,21 +399,6 @@ impl BytesPanelState
         }
     }
 
-    /// Put another file beside this one.
-    pub(crate) fn compare_with(&mut self, path: &Path) -> Result<(), AppError>
-    {
-        let other = ByteFile::open(path)?;
-        if let Some(open) = &mut self.open
-        {
-            let mut differences = by_place(&open.file.document, &other.document);
-            let is_cut = differences.len() > MOST_DIFFERENCES;
-            differences.truncate(MOST_DIFFERENCES);
-            open.compared = Some(ComparedFile { path: path.to_path_buf(), differences, is_cut });
-            self.side = BytesSide::Compared;
-        }
-        return Ok(());
-    }
-
     /// Compute the checksums of what is marked, or of everything while only the cursor is.
     pub(crate) fn sum_up(&mut self) -> Result<(), AppError>
     {
@@ -476,6 +459,12 @@ impl BytesPanelState
             {
                 self.goto = value.to_string();
                 self.go_where_asked()?;
+            }
+            "bytes-mark" =>
+            {
+                let place = |text: &str| return parse_place(text).map_err(AppError::Usage);
+                let (at, length) = value.split_once(',').unwrap_or((value, "1"));
+                self.go_to(place(at)?, place(length)?);
             }
             "bytes-find" =>
             {

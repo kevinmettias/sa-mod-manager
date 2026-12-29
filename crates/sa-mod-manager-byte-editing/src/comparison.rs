@@ -59,6 +59,39 @@ pub fn by_place(first: &dyn ByteSource, second: &dyn ByteSource) -> Vec<Differen
     return found;
 }
 
+/// The changes that give the first file what the second has at these differences. With `only`, just what lies in that
+/// stretch of the first: a part of a difference where both have as many bytes, and the whole of any other.
+///
+/// # Errors
+/// When the second cannot be read.
+pub fn taken_over(second: &dyn ByteSource, differences: &[Difference], only: Option<&Range<u64>>) -> Result<Vec<(Range<u64>, Vec<u8>)>, String>
+{
+    let mut changes = Vec::new();
+    for Difference { first, second: other } in differences
+    {
+        let (mut into, mut from) = (first.clone(), other.clone());
+        if let Some(only) = only
+        {
+            let touches = first.start < only.end && only.start < first.end || first.is_empty() && (only.start..=only.end).contains(&first.start);
+            if !touches
+            {
+                continue;
+            }
+            let length = |range: &Range<u64>| return range.end.saturating_sub(range.start);
+            if length(first) == length(other)
+            {
+                into = first.start.max(only.start)..first.end.min(only.end);
+                let skipped = into.start.saturating_sub(first.start);
+                from = other.start.saturating_add(skipped)..other.start.saturating_add(skipped).saturating_add(length(&into));
+            }
+        }
+        let count = usize::try_from(from.end.saturating_sub(from.start)).map_err(|why| return why.to_string())?;
+        let bytes = second.bytes(from.start, count).ok_or_else(|| return format!("the other file cannot be read at {:#x}", from.start))?;
+        changes.push((into, bytes));
+    }
+    return Ok(changes);
+}
+
 /// The differences when bytes may have been put in or taken out.
 #[must_use]
 pub fn with_moves(first: &[u8], second: &[u8]) -> Vec<Difference>

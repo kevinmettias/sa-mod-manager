@@ -8,6 +8,7 @@ use sa_mod_manager_live_memory::scan::Scan;
 use sa_mod_manager_live_memory::script::Applied;
 use sa_mod_manager_live_memory::table::{Entry, Table};
 use super::Run;
+use super::remembered::Remembered;
 
 const TABLE_FILE: &str = "table.json";
 const STRUCTURE_FILE: &str = "structure.bin";
@@ -28,6 +29,9 @@ pub struct OwnTable
     /// one that a package knows.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub keys: BTreeMap<String, String>,
+    /// Values that were remembered together, by their id.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub remembered: BTreeMap<String, Remembered>,
 }
 
 #[derive(Serialize, Deserialize)]

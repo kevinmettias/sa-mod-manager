@@ -216,6 +216,46 @@ hints! {
         why: "You can go on there with values you found here.",
         when: "When you need something that only the other program does.",
     }
+    REMEMBERED = "Remembered values" {
+        what: "Keeps the values of a group as they are now under a name, and writes all of them back at once when you ask for it.",
+        why: "With the group for the place it works like a teleport: remember a spot, and come back to it from anywhere.",
+        when: "Before a hard mission, or for places that you visit often. They stay after the game and the manager are closed.",
+    }
+    REMEMBER_WHAT = "What to remember" {
+        what: "The group of the table whose values are kept, with the groups below it.",
+        why: "A place has three numbers, which only make sense together.",
+        when: "Choose the group for the place to come back to a spot, or the one of the player for health and money.",
+    }
+    REMEMBER_AS = "A name for it" {
+        what: "What these values are called in the list. A name that is there already gets the new values.",
+        why: "You find it again among the others.",
+        when: "Before you press Remember.",
+    }
+    REMEMBER_NOW = "Remember" {
+        what: "Reads the values of the group and keeps them under the name. The game stands still for a moment, so that they belong together.",
+        why: "You can put them back at any time.",
+        when: "When you stand where you want to come back to.",
+    }
+    A_REMEMBERED = "What is remembered" {
+        what: "Values that were kept together, with what they were.",
+        why: "You see what Put back would write.",
+        when: "When you are not sure any more which place a name stands for.",
+    }
+    PUT_BACK = "Put back" {
+        what: "Writes all remembered values into the running game at once. When one of them is nowhere at the moment, none is written.",
+        why: "You are back at that spot, or have what you had then.",
+        when: "On foot for the place of the player: in a car, the car stays where it is.",
+    }
+    REMEMBERED_MORE = "More for these values" {
+        what: "Opens a small menu: a key that puts them back while you play, and forgetting them.",
+        why: "With a key you do not have to leave the game.",
+        when: "For a place that you go back to again and again.",
+    }
+    FORGET_IT = "Forget it" {
+        what: "Takes the values out of the list, together with their key. Nothing changes in the game.",
+        why: "The list stays short.",
+        when: "When you do not need that place any more.",
+    }
     GROUP = "A group of values" {
         what: "Entries that belong together. The group is a word you give an entry when you add it, or comes with the package of the game.",
         why: "What you need in one situation stands together.",

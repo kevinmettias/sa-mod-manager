@@ -1,5 +1,6 @@
 //! `hex set`, `replace`, `remove`, `change` and `undo`: writing bytes into a file.
 
+use crate::byte_editing::comparison::{by_place, taken_over, with_moves};
 use crate::byte_editing::search::{SearchOptions, find_all};
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::transforms::{Transform, transformed};
@@ -35,6 +36,47 @@ pub(super) fn set(mut given: Given) -> Result<(), AppError>
     let done = if given.has("--insert") { file.document.insert(at, &bytes) } else { file.document.overwrite(at, &bytes) };
     done.map_err(told)?;
     return finish(&given, file, &format!("hex set {at:#x} {value}"));
+}
+
+/// Take over what another file has: everywhere, in the stretch that `--at` and `--length` name, or in the places whose
+/// name has the words of `--search` in it.
+pub(super) fn take(mut given: Given) -> Result<(), AppError>
+{
+    let mut into = file(&mut given)?;
+    let other = file(&mut given)?;
+    given.nothing_more()?;
+    let differences = if given.has("--moves") { with_moves(into.held_bytes()?, other.held_bytes()?) } else { by_place(&into.document, &other.document) };
+    let stretches: Vec<Option<std::ops::Range<u64>>> = match given.value("--search")
+    {
+        Some(name) =>
+        {
+            let fields = into.save_fields().map(|layout| return layout.fields).unwrap_or_default();
+            let meant = fields.iter().filter(|field| return !field.in_file_name && field.path.to_lowercase().contains(&name.to_lowercase()));
+            let wide = |number: usize| return u64::try_from(number).unwrap_or(u64::MAX);
+            let mut found: Vec<_> = meant.map(|field| return wide(field.offset)..wide(field.offset.saturating_add(field.length))).collect();
+            if found.is_empty()
+            {
+                return Err(told(format!("no place of this file is called `{name}`; `hex fields` lists the names")));
+            }
+            found.sort_by_key(|range| return range.start);
+            found.dedup_by(|next, before| {
+                // Two names can stand for the same bytes, or for parts of each other.
+                let is_joined = next.start < before.end;
+                before.end = if is_joined { before.end.max(next.end) } else { before.end };
+                return is_joined;
+            });
+            found.into_iter().map(Some).collect()
+        }
+        None if given.value("--at").is_some() => vec![Some(stretch(&given, &into)?)],
+        None => vec![None],
+    };
+    let mut changes = Vec::new();
+    for only in &stretches
+    {
+        changes.extend(taken_over(&other.document, &differences, only.as_ref()).map_err(told)?);
+    }
+    into.document.replace_all("Taken over", &changes).map_err(told)?;
+    return finish(&given, into, &format!("hex take from {}", other.path().display()));
 }
 
 pub(super) fn replace(mut given: Given) -> Result<(), AppError>

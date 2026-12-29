@@ -2,6 +2,7 @@
 //! running program. Nothing here knows a game, a save or a window: the byte pages, the
 //! templates and the live memory of the manager all stand on this.
 
+pub mod checksum_rule;
 pub mod comparison;
 pub mod digest;
 pub mod document;

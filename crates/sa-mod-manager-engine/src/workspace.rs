@@ -269,7 +269,7 @@ pub use display_meta::{DisplayBackfillReport, are_names_outdated, backfill_displ
 pub(crate) use display_meta::write_display_meta;
 pub use display_fetch::{DisplayRefreshOptions, refresh_display_metadata};
 pub use display_fetch::DisplayRefreshReport;
-pub use thumbnail::decode_image_file;
+pub use thumbnail::{decode_image_bytes, decode_image_file};
 pub use vortex::{
     VortexDownload, VortexImportOptions, VortexImportReport,
     import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, is_vortex_game_match,

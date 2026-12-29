@@ -157,3 +157,95 @@ fn the_files_inside_are_listed_and_the_marked_one_is_taken_out()
     assert!(panel.inner.said.as_ref().is_some_and(|said| return said.starts_with("1 of 1 files")));
     assert_eq!(std::fs::read(folder.join("some-0000003F.webp")).expect("the file"), sound(60));
 }
+
+#[test]
+fn a_chosen_picture_is_shown_and_a_broken_one_says_why()
+{
+    let mut texture = [&b"DDS "[..], &[0; 124], &[3, 2, 1, 0, 30, 20, 10, 0]].concat();
+    for (at, number) in [(4, 124u32), (12, 1), (16, 2), (28, 1), (76, 32), (80, 0x40), (88, 32), (92, 0xFF_0000)]
+    {
+        texture.splice(at..at + 4, number.to_le_bytes());
+    }
+    // It has the parts of a picture, and nothing in them.
+    let broken = [&b"\x89PNG\r\n\x1A\n\0\0\0\x0DIHDR\0\0\0\x02\0\0\0\x02\x08\x02\0\0\0\0\0\0\0"[..], b"\0\0\0\0IEND\0\0\0\0"].concat();
+    let whole = [&b"in front"[..], &texture, &broken].concat();
+    let (mut panel, _) = opened("bytes-preview", &whole);
+    let context = eframe::egui::Context::default();
+    let wait = |panel: &mut BytesPanelState, is_done: &dyn Fn(&mut BytesPanelState) -> bool| {
+        for _ in 0..500
+        {
+            panel.follow_inner_files(&context).expect("followed");
+            if is_done(panel)
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("it takes too long");
+    };
+    wait(&mut panel, &|panel| return panel.inner.found.is_some());
+    assert!(panel.preview(&context).expect("nothing chosen").is_none());
+    let length = |bytes: &[u8]| return u64::try_from(bytes.len()).expect("small");
+    panel.go_to(8, length(&texture));
+    wait(&mut panel, &|panel| return panel.preview(&context).expect("looked at").is_some());
+    let Some(Preview::Picture(shown)) = panel.preview(&context).expect("looked at") else { panic!("a picture") };
+    assert_eq!(shown.size(), [2, 1]);
+    panel.go_to(8 + length(&texture), length(&broken));
+    wait(&mut panel, &|panel| return panel.preview(&context).expect("looked at").is_some());
+    assert!(matches!(panel.preview(&context), Ok(Some(Preview::None(why))) if why.contains("decode")));
+}
+
+#[test]
+fn what_another_file_has_is_taken_over_and_back()
+{
+    let (mut panel, path) = opened("bytes-taking", b"money 100, health 50");
+    let other = path.with_file_name("other.bin");
+    std::fs::write(&other, b"money 999, health 77").expect("the other file");
+    panel.compare_with(&other).expect("compared");
+    let differences = |panel: &BytesPanelState| return panel.open.as_ref().and_then(|open| return open.compared.as_ref()).map(|compared| return compared.differences.clone()).expect("compared");
+    let first = differences(&panel).first().cloned().expect("a difference");
+    assert_eq!(panel.both_sides(&first), Some(("31 30 30".to_string(), "39 39 39".to_string())));
+    panel.go_to(6, 3);
+    assert_eq!(panel.take_over(true).expect("taken"), 1);
+    assert_eq!((content(&panel), differences(&panel).len()), (b"money 999, health 50".to_vec(), 1));
+    assert_eq!(panel.take_over(false).expect("taken"), 1);
+    assert_eq!((content(&panel), differences(&panel).len()), (b"money 999, health 77".to_vec(), 0));
+    panel.undo();
+    panel.follow_comparison().expect("compared again");
+    assert_eq!(differences(&panel).len(), 1, "the list follows what is taken back");
+    // Longer files are compared by what was put in between.
+    std::fs::write(&other, b"0123456789abcdef-more-money 999, health 50").expect("the other file");
+    panel.compare_with(&other).expect("compared");
+    panel.finds_moves = true;
+    panel.compare_again().expect("compared");
+    assert_eq!(differences(&panel).first().map(|difference| return difference.first.clone()), Some(0..0));
+}
+
+#[test]
+fn the_checksum_of_a_file_is_found_and_kept_right()
+{
+    use crate::byte_editing::checksum_rule::ChecksumRule;
+    let rule = ChecksumRule::parse("crc32 0x8..end at 0x4").expect("a rule");
+    let mut bytes: Vec<u8> = (0..300_u32).map(|index| return u8::try_from(index * index % 251).expect("small")).collect();
+    let value = rule.compute(&bytes).expect("computed");
+    bytes.splice(4..8, value);
+    let (mut panel, path) = opened("bytes-checksum", &bytes);
+    panel.look_for_checksum(&eframe::egui::Context::default()).expect("begun");
+    for _ in 0..2000
+    {
+        panel.follow_checksum().expect("followed");
+        if panel.checksum.found.is_some()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(panel.checksum.found, Some(vec![rule]));
+    panel.keep_checksum(Some(rule)).expect("it fits");
+    panel.go_to(100, 1);
+    panel.type_byte(0x77).expect("typed");
+    let told = panel.write().expect("written").expect("something was");
+    assert!(told.contains("checksum"), "{told}");
+    let written = std::fs::read(&path).expect("read");
+    assert!(written.get(100) == Some(&0x77) && rule.fits(&written));
+}

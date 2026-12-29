@@ -16,8 +16,9 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex digest` | the checksums, each under its name |
 | `hex find` | a list of `at`, `length` |
 | `hex find <folder>`, `hex find --mods` | `searched`; `files` with `mod`, `file`, `places` (`at`, `length`, `inside`: the `file` in an archive and the place `at` in it), `has_more`; `not_read` with `file`, `why` |
+| `hex checksum` | a list of `rule`, `way`, `at`, `length` |
 | `hex strings` | a list of `at`, `kind`, `text` |
-| `hex files` | a list of `at`, `length`, `kind`, `name`, `note`, `unpacked_length`, `unpacked_kind`; `written` is the path with `--files` |
+| `hex files` | a list of `at`, `length`, `kind`, `name`, `note`, `unpacked_length`, `unpacked_kind`; `written` is the path with `--files`. For a folder or `--mods`: `searched`, `in` with `mod`, `file`, `files`, and `not_read` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
 | `hex table` | a list of `at`, `bytes_for_a_letter`, `table` (as it is written down) |
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
@@ -34,6 +35,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory scan`, `next`, `back`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
 | `memory show` | `at`, `place`, `bytes` |
 | `memory uses` | `count`, `uses` with `at`, `place`, `text`, `is_code` |
+| `memory remembered` | a list of `id`, `name`, `key`, `values` with `entry`, `value` |
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value`; with `--against` or `--since` those that differ, with `offset`, `length`, `value`, `other`, `is_same` |
 | `memory template` | as `hex template` |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers`; with `--places` an `instruction`, its `offset` from the beginning of a thing, and `places` with `at`, `place`, `count`, `value`, `begins`, `registers` |

@@ -1,16 +1,22 @@
 //! Cyclic redundancy checks of 16, 32 and 64 bits.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum CyclicKind
+pub(crate) enum CyclicKind
 {
     Ccitt16,
     Modbus16,
     Ieee32,
+    /// The usual one, beginning with nothing.
+    Zero32,
+    /// The usual one, with each byte from its high end.
+    High32,
+    HighZero32,
     Castagnoli32,
     Xz64,
 }
 
-/// What one of them is made of. All but the first go through each byte from its low end.
+/// What one of them is made of.
+#[derive(Clone)]
 struct Shape
 {
     bits: u32,
@@ -22,7 +28,8 @@ struct Shape
 
 const TABLE_LENGTH: usize = 256;
 
-pub(super) struct Cyclic
+#[derive(Clone)]
+pub(crate) struct Cyclic
 {
     shape: Shape,
     table: Vec<u64>,
@@ -38,6 +45,9 @@ impl CyclicKind
             Self::Ccitt16 => Shape { bits: 16, polynomial: 0x1021, start: 0xFFFF, last_xor: 0, is_low_first: false },
             Self::Modbus16 => Shape { bits: 16, polynomial: 0xA001, start: 0xFFFF, last_xor: 0, is_low_first: true },
             Self::Ieee32 => Shape { bits: 32, polynomial: 0xEDB8_8320, start: 0xFFFF_FFFF, last_xor: 0xFFFF_FFFF, is_low_first: true },
+            Self::Zero32 => Shape { bits: 32, polynomial: 0xEDB8_8320, start: 0, last_xor: 0, is_low_first: true },
+            Self::High32 => Shape { bits: 32, polynomial: 0x04C1_1DB7, start: 0xFFFF_FFFF, last_xor: 0, is_low_first: false },
+            Self::HighZero32 => Shape { bits: 32, polynomial: 0x04C1_1DB7, start: 0, last_xor: 0, is_low_first: false },
             Self::Castagnoli32 => Shape { bits: 32, polynomial: 0x82F6_3B78, start: 0xFFFF_FFFF, last_xor: 0xFFFF_FFFF, is_low_first: true },
             Self::Xz64 => Shape { bits: 64, polynomial: 0xC96C_5795_D787_0F42, start: u64::MAX, last_xor: u64::MAX, is_low_first: true },
         };
@@ -64,7 +74,7 @@ impl Shape
 
 impl Cyclic
 {
-    pub(super) fn new(kind: CyclicKind) -> Self
+    pub(crate) fn new(kind: CyclicKind) -> Self
     {
         let shape = kind.shape();
         let table = (0..=u64::from(u8::MAX)).map(|byte| return shape.step(byte)).collect();
@@ -72,7 +82,7 @@ impl Cyclic
         return Self { shape, table, value };
     }
 
-    pub(super) fn take(&mut self, bytes: &[u8])
+    pub(crate) fn take(&mut self, bytes: &[u8])
     {
         for byte in bytes
         {
@@ -82,6 +92,12 @@ impl Cyclic
             debug_assert_eq!(self.table.len(), TABLE_LENGTH, "one for each byte");
             self.value = step ^ if self.shape.is_low_first { self.value >> 8 } else { self.value << 8 };
         }
+    }
+
+    /// The number so far, before the last step. Bits above its own mean nothing.
+    pub(crate) fn raw(&self) -> u64
+    {
+        return self.value;
     }
 
     pub(super) fn finish(&self) -> String

@@ -1,7 +1,7 @@
 //! Beside the bytes: the files that stand inside of the open one, and taking them out.
 
 use eframe::egui;
-use super::super::super::window::BytesPanelState;
+use super::super::super::window::{BytesPanelState, Preview};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -11,6 +11,10 @@ use super::beside::{LINE_HEIGHT, leading_line, mono};
 use crate::byte_editing::inner_files::InnerFile;
 use crate::prelude::{AppError, human_bytes};
 use crate::theme;
+
+const PREVIEW_HEIGHT: f32 = 220.0;
+/// A small picture is made larger, but its dots not larger than this.
+const LARGEST_DOT: f32 = 4.0;
 
 /// What is said about a file in one line.
 fn line_of(file: &InnerFile) -> String
@@ -66,6 +70,19 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     if panel.inner.found.as_ref().is_some_and(Vec::is_empty)
     {
         told(ui, "No picture, sound, film, font, program, archive or packed part was found in this file. Formats that belong to one game have no common marks, so their files are not in this list");
+    }
+    let shown = panel.preview(ui.ctx())?;
+    match shown
+    {
+        Some(Preview::Picture(texture)) =>
+        {
+            let size = texture.size_vec2();
+            let scale = (ui.available_width() / size.x).min(PREVIEW_HEIGHT / size.y).min(LARGEST_DOT);
+            ui.image((texture.id(), egui::vec2(size.x * scale, size.y * scale))).explained(&hints::INNER_PICTURE);
+            ui.add_space(4.0);
+        }
+        Some(Preview::None(why)) => told(ui, &format!("It cannot be shown here: {why}")),
+        None => {}
     }
     let mut goes_to = None;
     egui::ScrollArea::vertical().id_salt("bytes_inside").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, wanted.len(), |ui, shown| {

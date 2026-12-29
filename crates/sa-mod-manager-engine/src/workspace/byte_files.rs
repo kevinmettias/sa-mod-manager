@@ -7,6 +7,7 @@ use crate::capabilities::save_layout::annotated::AnnotatedLayout;
 use crate::capabilities::save_layout::unique_package_layout;
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use sa_mod_manager_byte_editing::document::Document;
+use sa_mod_manager_byte_editing::checksum_rule::ChecksumRule;
 use sa_mod_manager_byte_editing::source::{ByteSource, FileBytes};
 use sa_mod_manager_byte_editing::text_table::TextTable;
 use std::time::SystemTime;
@@ -89,6 +90,8 @@ pub struct ByteFile
     stamp: Stamp,
     /// What the last write left on the disk, when it is not what the document started from.
     written: Option<Vec<u8>>,
+    /// How it keeps its checksum, when somebody found that out.
+    rule: Option<ChecksumRule>,
 }
 
 /// What a write left behind.
@@ -133,7 +136,7 @@ impl ByteFile
         {
             HeldBytes::File(FileBytes::open(path).map_err(|err| return cannot("read", path, &err))?)
         };
-        return Ok(Self { path: path.to_path_buf(), document: Document::new(held), stamp, written: None });
+        return Ok(Self { path: path.to_path_buf(), document: Document::new(held), stamp, written: None, rule: None });
     }
 
     pub fn path(&self) -> &Path

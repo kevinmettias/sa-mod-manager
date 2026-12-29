@@ -190,22 +190,33 @@ fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes
         }
         ui.separator();
         told(ui, if row.entry.script.is_some() { "A key that switches it in the game" } else { "A key that holds it in the game, and lets it go" });
-        ui.horizontal_wrapped(|ui| {
-            for key in KEYS
-            {
-                let is_own = row.key.as_deref() == Some(key);
-                if ui.selectable_label(is_own, key).explained(hints::KEY.named(key)).clicked()
-                {
-                    asks.push(KeeperAsk::Key { id: row.entry.id.clone(), key: Some(key.to_string()).filter(|_| return !is_own) });
-                }
-            }
-        });
+        if let Some(key) = key_choice(ui, row.key.as_deref())
+        {
+            asks.push(KeeperAsk::Key { id: row.entry.id.clone(), key });
+        }
         ui.separator();
         if row.is_own && ui.button("Remove from the table").explained(&hints::REMOVE).clicked()
         {
             asks.push(KeeperAsk::Remove(row.entry.id.clone()));
         }
     });
+}
+
+/// The keys to choose from. Returns the one that was clicked, and nothing in it when that takes the key away.
+pub(super) fn key_choice(ui: &mut egui::Ui, now: Option<&str>) -> Option<Option<String>>
+{
+    let mut chosen = None;
+    ui.horizontal_wrapped(|ui| {
+        for key in KEYS
+        {
+            let is_own = now == Some(key);
+            if ui.selectable_label(is_own, key).explained(hints::KEY.named(key)).clicked()
+            {
+                chosen = Some(Some(key.to_string()).filter(|_| return !is_own));
+            }
+        }
+    });
+    return chosen;
 }
 
 /// The entry that is being added.

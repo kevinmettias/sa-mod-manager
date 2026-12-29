@@ -169,3 +169,21 @@ fn a_real_program_is_as_long_as_it_says()
     let files = inner_files(&whole, &InnerSearch { range: 0..u64::MAX, goes_inside: false, limit: 1 }, &|_| return true);
     assert_eq!((files[0].at, files[0].ending, files[0].length), (8, "exe", own.len() as u64));
 }
+
+#[test]
+fn a_texture_that_is_not_packed_gives_its_dots()
+{
+    let mut file = vec![0; 128 + 4 * 2];
+    put(&mut file, 0, b"DDS ");
+    // Two dots side by side: 32 bits for each, red in the third byte, and no bits for how much they cover.
+    for (at, number) in [(4, 124u32), (12, 1), (16, 2), (28, 1), (76, 32), (80, 0x40), (88, 32), (92, 0xFF_0000)]
+    {
+        put(&mut file, at, &number.to_le_bytes());
+    }
+    put(&mut file, 128, &[3, 2, 1, 0, 30, 20, 10, 0]);
+    assert_eq!(plain_texture(&file), Some((2, 1, vec![[1, 2, 3, 255], [10, 20, 30, 255]])));
+    put(&mut file, 104, &0xFF00_0000u32.to_le_bytes());
+    assert_eq!(plain_texture(&file).map(|(_, _, dots)| return dots[0][3]), Some(0));
+    assert_eq!(plain_texture(&texture()), None, "a packed one");
+    assert_eq!(plain_texture(&file[..130]), None, "a cut one");
+}
