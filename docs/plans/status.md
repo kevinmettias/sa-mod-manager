@@ -6000,3 +6000,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A district counts as beside a place when it is no farther away than half its own width, so that an island far out has
   none. A place whose name says where it is, as "Stunt jump (water off Sunset Park) 1", keeps to that.
 - "Outside every district" stays the heading of such places in the checklist by district, and no count changes.
+
+### 2026-12-29 — the save editor grows with the screen
+
+- It opens on 78% of the width and 86% of the height, from 1060 by 760 up to 1620 by 1240, and smaller where the screen is.
+  It was 1060 by 760 on every screen.
+- From a page width of 1440 on, three groups of values stand beside each other, as those of Michael, Franklin and Trevor.

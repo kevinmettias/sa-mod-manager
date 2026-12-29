@@ -56,15 +56,17 @@ const NOTE_SHARE: f32 = 0.6;
 /// The lines that the title of a group and the room around it take.
 const TITLE_LINES: f32 = 2.0;
 
-/// On a page that is narrower, two groups beside each other would have no room for the
-/// names of their values.
+/// So many groups stand beside each other on a page as wide as this. On a narrower one there
+/// would be no room for the names of their values.
 const LEAST_FOR_TWO: f32 = 880.0;
+const LEAST_FOR_THREE: f32 = 1440.0;
 
 /// What stands from top to bottom on the page.
 enum Part<'s>
 {
     Whole(&'s SheetGroup),
-    Beside([Vec<&'s SheetGroup>; 2]),
+    /// The groups of each column. The ones on the right can be without any.
+    Beside(Vec<Vec<&'s SheetGroup>>),
 }
 
 pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
@@ -95,15 +97,15 @@ pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEdito
     end_exactly(ui);
     let list = egui::ScrollArea::vertical().id_salt("save_editor_named_values").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        for part in parts(&sheet.groups, ui.available_width() >= LEAST_FOR_TWO)
+        for part in parts(&sheet.groups, columns_on(ui.available_width()))
         {
             match part
             {
                 Part::Whole(group) => page.group(ui, group),
-                Part::Beside([left, right]) if right.is_empty() => left.into_iter().for_each(|group| page.group(ui, group)),
+                Part::Beside(sides) if sides.iter().skip(1).all(Vec::is_empty) => sides.into_iter().flatten().for_each(|group| page.group(ui, group)),
                 Part::Beside(sides) => ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.x = CARD_GAP;
-                    ui.columns_const(|columns: &mut [egui::Ui; 2]| {
+                    ui.columns(sides.len(), |columns| {
                         for (side, groups) in columns.iter_mut().zip(sides)
                         {
                             side.spacing_mut().item_spacing.x = 8.0;
@@ -131,12 +133,23 @@ pub(super) fn held<'l>(loaded: &'l SaveEditorLoaded, address: &str) -> Option<&'
     return loaded.row(address).map(|row| return row.value.as_str());
 }
 
-/// Put the groups on the page in their order: narrow ones beside each other where the page
-/// is wide enough, each on the side that is shorter so far, or else all on the left one.
-fn parts(groups: &[SheetGroup], is_wide: bool) -> Vec<Part<'_>>
+/// How many groups stand beside each other on a page.
+fn columns_on(page: f32) -> usize
+{
+    return match page
+    {
+        width if width >= LEAST_FOR_THREE => 3,
+        width if width >= LEAST_FOR_TWO => 2,
+        _ => 1,
+    };
+}
+
+/// Put the groups on the page in their order: narrow ones beside each other in so many
+/// columns, each in the one that is the shortest so far.
+fn parts(groups: &[SheetGroup], columns: usize) -> Vec<Part<'_>>
 {
     let mut parts = Vec::new();
-    let mut heights = [0.0_f32; 2];
+    let mut heights = vec![0.0_f32; columns];
     for group in groups
     {
         if group.columns.len() > NARROW_COLUMNS
@@ -146,13 +159,12 @@ fn parts(groups: &[SheetGroup], is_wide: bool) -> Vec<Part<'_>>
         }
         if !matches!(parts.last(), Some(Part::Beside(_)))
         {
-            parts.push(Part::Beside([Vec::new(), Vec::new()]));
-            heights = [0.0; 2];
+            parts.push(Part::Beside(vec![Vec::new(); columns]));
+            heights.fill(0.0);
         }
-        if let Some(Part::Beside([left, right])) = parts.last_mut()
+        if let Some(Part::Beside(sides)) = parts.last_mut()
+            && let Some((side, height)) = sides.iter_mut().zip(&mut heights).min_by(|(_, one), (_, other)| return one.total_cmp(other))
         {
-            let [left_height, right_height] = &mut heights;
-            let (side, height) = if is_wide && *right_height < *left_height { (right, right_height) } else { (left, left_height) };
             side.push(group);
             *height += lines_of(group);
         }
@@ -550,18 +562,19 @@ mod tests
     }
 
     #[test]
-    fn narrow_groups_fill_the_shorter_side_and_wide_ones_stand_alone()
+    fn narrow_groups_fill_the_shortest_column_and_wide_ones_stand_alone()
     {
         let groups = [group("a", 0, 9), group("b", 0, 3), group("c", 2, 2), group("wide", 3, 5), group("d", 0, 1)];
         let names = |groups: &[&SheetGroup]| return groups.iter().map(|group| return group.name.as_str()).collect::<Vec<_>>().join(" ");
         let words = |part: &Part<'_>| return match part
         {
             Part::Whole(group) => group.name.clone(),
-            Part::Beside([left, right]) => format!("{} | {}", names(left), names(right)),
+            Part::Beside(sides) => sides.iter().map(|side| return names(side)).collect::<Vec<_>>().join(" | "),
         };
-        let told = |is_wide: bool| return parts(&groups, is_wide).iter().map(words).collect::<Vec<String>>();
-        assert_eq!(told(true), ["a | b c", "wide", "d | "]);
-        assert_eq!(told(false), ["a b c | ", "wide", "d | "], "nothing stands beside another on a small page");
+        let told = |page: f32| return parts(&groups, columns_on(page)).iter().map(words).collect::<Vec<String>>();
+        assert_eq!(told(1028.0), ["a | b c", "wide", "d | "]);
+        assert_eq!(told(1588.0), ["a | b | c", "wide", "d |  | "]);
+        assert_eq!(told(712.0), ["a b c", "wide", "d"], "nothing stands beside another on a small page");
     }
 
     #[test]

@@ -21,13 +21,22 @@ use super::{
 use crate::theme::{self, colors};
 use std::path::{Path, PathBuf};
 
-const SHEET_SIZE: egui::Vec2 = vec2(1060.0, 760.0);
+/// How large the window opens: this share of the screen, but no smaller than the first size
+/// where the screen has room for it, and no larger than the second.
+const SHARE_OF_SCREEN: egui::Vec2 = vec2(0.78, 0.86);
+const SHEET_SIZES: [egui::Vec2; 2] = [vec2(1060.0, 760.0), vec2(1620.0, 1240.0)];
 const FOOT_HEIGHT: f32 = 30.0;
 /// The pages, the protection and the tools with the longest words on their buttons.
 const LEAST_FOR_ONE_LINE: f32 = 900.0;
 const PATH_WIDTH: f32 = 420.0;
 /// The notes of one write scroll beyond this height.
 const NOTES_HEIGHT: f32 = 110.0;
+
+fn size_on(screen: egui::Vec2) -> egui::Vec2
+{
+    let [least, most] = SHEET_SIZES;
+    return vec2(screen.x * SHARE_OF_SCREEN.x, screen.y * SHARE_OF_SCREEN.y).clamp(least, most);
+}
 
 /// Names the window, and with it the layer it is drawn in.
 pub(super) fn window_id() -> egui::Id
@@ -64,7 +73,7 @@ pub(in crate::views) fn save_editor_draw_window(
         mark: Mark::Icon(Icon::Edit),
         title: "Save editor",
         told: &place,
-        size: SHEET_SIZE,
+        size: size_on(ctx.screen_rect().size()),
         // Too much is worked on here to lose sight of it by a click beside it.
         is_left_by_click: false,
     };
