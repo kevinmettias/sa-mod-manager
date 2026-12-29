@@ -85,6 +85,7 @@ use self::layout_metrics::{
     CARD_VERTICAL_GAP,
 };
 pub(crate) use self::completion_tab::{KeptLists, open_route_menu};
+pub(crate) use self::save_editor::take_find_key;
 pub(crate) use self::mod_list::open_drawer;
 pub(crate) use self::page_parts::open_cards;
 pub(crate) use self::toolbar::paint_program_mark;

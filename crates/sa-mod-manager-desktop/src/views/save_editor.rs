@@ -25,11 +25,13 @@ mod newer_save;
 mod on_checklist;
 mod raw_tab;
 mod staging;
+mod tab_search;
 mod value_check;
 mod writing;
 
 pub(super) use self::save_bar::changes;
 use self::window_frame::Beside;
+pub(crate) use self::tab_search::take_find_key;
 pub(super) use self::window_frame::save_editor_draw_window;
 pub(super) use self::raw_tab::save_editor_raw_tab;
 pub(super) use self::edit_controls::save_editor_controls;
@@ -159,9 +161,14 @@ impl ManagerWindow
                 editor.comparison.follow(ctx, loaded, self.save_source.request(&self.game_root()), read_compared);
             }
         }
+        if self::save_bar::is_save_asked(ctx, &editor)
+        {
+            action = Some(SaveEditorAction::Apply);
+        }
         let title = editor.loaded.as_ref().and_then(|loaded| return self.save_titles.of(&loaded.place, loaded.read_unix));
         let saves = self.saves_to_open();
         save_editor_draw_window(ctx, &mut editor, &Beside { title, saves: &saves, titles: &self.save_titles }, &mut open_window, &mut action);
+        self::tab_search::forget_find_key(ctx);
         self.save_titles.read_wanted(ctx, &self.game_root());
         self.save_editor = editor;
         if !open_window

@@ -17,13 +17,33 @@ const REDO: egui::KeyboardShortcut = egui::KeyboardShortcut::new(egui::Modifiers
 const REDO_TOO: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::Z);
 
+const SAVE: egui::KeyboardShortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S);
+
+/// Whether the editor is the window in front and asks nothing.
+fn takes_keys(ctx: &egui::Context, editor: &SaveEditorState) -> bool
+{
+    let is_in_front = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, window_id()));
+    return editor.loaded.is_some() && editor.waiting.is_none() && is_in_front;
+}
+
+/// Whether there is something to write, and nothing that cannot be.
+fn can_save(editor: &SaveEditorState) -> bool
+{
+    return editor.review.count > 0 && editor.review.problems.is_empty();
+}
+
+/// Whether Ctrl+S asks for the last look at the changes, as the button does.
+pub(super) fn is_save_asked(ctx: &egui::Context, editor: &SaveEditorState) -> bool
+{
+    return takes_keys(ctx, editor) && can_save(editor) && ctx.input_mut(|input| return input.consume_shortcut(&SAVE));
+}
+
 /// Undo and redo from the keyboard, while the editor is the window in front and
 /// asks nothing. A text field that is being typed into has its own undo, and
 /// keeps these keys.
 pub(super) fn undo_keys(ctx: &egui::Context, editor: &mut SaveEditorState)
 {
-    let is_in_front = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, window_id()));
-    if editor.loaded.is_none() || editor.waiting.is_some() || !is_in_front || is_typing(ctx)
+    if !takes_keys(ctx, editor) || is_typing(ctx)
     {
         return;
     }
@@ -65,7 +85,7 @@ pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorSta
         return;
     };
     let count = editor.review.count;
-    let can_save = count > 0 && editor.review.problems.is_empty();
+    let can_save = can_save(editor);
     let refused = if can_save { "" } else { why_not(count) };
     let label = save_label(count);
     let save = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Saves, &label, Weight::Main)).inner;
@@ -188,6 +208,7 @@ fn ask_for_output(loaded: &SaveEditorLoaded) -> Option<std::path::PathBuf>
 mod tests
 {
     use super::super::tests::{editor_on_sample, fixture_root};
+    use super::super::value_check::review_edits;
     use super::*;
     use crate::window::WaitingSave;
 
@@ -204,6 +225,40 @@ mod tests
             egui::Window::new("Save Editor").id(window_id()).show(context, |ui| return ui.label("fields"));
             egui::Window::new("Other").show(context, |ui| return ui.label("something else"));
         });
+    }
+
+    #[test]
+    fn ctrl_s_asks_for_the_last_look_only_when_all_of_it_can_be_written()
+    {
+        let root = fixture_root("editor-save-key");
+        let (mut ui, _) = editor_on_sample(&root);
+        let editor = &mut ui.save_editor;
+        let context = egui::Context::default();
+        let mut is_asked = |editor: &mut SaveEditorState, money: Option<&str>| {
+            if let Some(money) = money
+            {
+                editor.edits.change("player_info.money", Some(money.to_string()));
+            }
+            if let Some(loaded) = &editor.loaded
+            {
+                review_edits(&mut editor.review, loaded, &editor.edits);
+            }
+            let modifiers = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
+            let mut asked = Vec::new();
+            for events in [Vec::new(), vec![egui::Event::Key { key: egui::Key::S, physical_key: None, pressed: true, repeat: false, modifiers }]]
+            {
+                let input = egui::RawInput { modifiers, events, ..egui::RawInput::default() };
+                let _ = context.run(input, |context| {
+                    asked.push(is_save_asked(context, editor));
+                    egui::Window::new("Save Editor").id(window_id()).show(context, |ui| return ui.label("fields"));
+                });
+            }
+            return asked;
+        };
+        assert_eq!(is_asked(editor, None), [false, false], "nothing is changed");
+        assert_eq!(is_asked(editor, Some("7")), [false, true]);
+        assert_eq!(is_asked(editor, Some("much")), [false, false], "that is no amount");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

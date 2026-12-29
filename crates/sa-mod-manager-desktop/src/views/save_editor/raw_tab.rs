@@ -10,7 +10,7 @@ use super::super::hints;
 use super::super::icons::Icon;
 use super::super::mod_tile::cut;
 use super::super::page_parts::{left_label, notice_with};
-use super::super::search_field::search_field;
+use super::tab_search::tab_search;
 use super::{SAVE_EDITOR_LIST_HEIGHT, certainty};
 use crate::capabilities::raw_view::RawView;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
@@ -93,7 +93,7 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
         is_byte_clicked: false,
     };
     ui.horizontal(|ui| {
-        search_field(ui, &mut editor.raw_search, SEARCH_WIDTH, &hints::save_editor::SEARCH_BYTES);
+        tab_search(ui, &mut editor.raw_search, SEARCH_WIDTH, &hints::save_editor::SEARCH_BYTES);
         for (hint, lines) in [(&hints::save_editor::REGIONS, &loaded.regions), (&hints::save_editor::READER_SAYS, &loaded.notes)]
         {
             if !lines.is_empty()

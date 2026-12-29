@@ -6166,3 +6166,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Crowns of trees and lamp posts stay: a version has to cover about as much as the shape itself, and what is long and
   thin is not merged away.
 - The tests that need a graphics card take turns. A driver stopped for good when several opened it in the same moment.
+
+### 2026-12-29 — keys of the save editor
+
+- Ctrl+F leads to the search of the page that is open in the save editor, and no longer to a search behind it. Ctrl+S opens
+  the last look at the changes, once there are some and all of them can be written.

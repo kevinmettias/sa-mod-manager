@@ -67,6 +67,7 @@ hints! {
         what: "Opens the last look at your changes. It lists them all and says what could go wrong. The save is written only when you agree there, and the old one is kept as a backup.",
         why: "You can check everything once more before your save is touched.",
         when: "When all values are as you want them, and the game is closed.",
+        keys: "Ctrl+S",
     }
     SAVE_COPY = "Save a copy\u{2026}" {
         what: "Asks for the name of a new file, shows the changes once more, and writes the changed save there. The open save stays as it is, and a file that exists is never replaced.",
@@ -141,6 +142,7 @@ hints! {
         what: "Lists only the fields that have these letters in their technical name or in their meaning. Capital letters make no difference.",
         why: "A save has hundreds or thousands of fields, and a word finds the few you need.",
         when: "Type what it is about, such as money or health.",
+        keys: "Ctrl+F",
     }
     GROUP = "Which part of the save" {
         what: "The fields of a save lie in groups, such as the player or the garages. The one chosen here is listed, and all others are hidden.",
@@ -213,6 +215,7 @@ hints! {
         what: "Shows only the values with these words in their name or in the title of their group. Other common names of a thing are found too.",
         why: "You find a weapon or a figure without scrolling through all groups.",
         when: "When you know what the thing is called in the game.",
+        keys: "Ctrl+F",
     }
     SEARCH_ALL = "Search all fields for it" {
         what: "Takes your words to the page All fields and looks for them there, among everything the save holds.",
@@ -350,11 +353,13 @@ hints! {
         what: "Lists only the differences that have these letters in their name, in their group or in one of the two values. Capital letters make no difference.",
         why: "Two saves can differ in many things, and you usually want one.",
         when: "When you want to see whether a certain thing is different.",
+        keys: "Ctrl+F",
     }
     SEARCH_DIFFERENT = "Search fields" {
         what: "Lists only the differing fields that have these letters in their technical name or their meaning.",
         why: "Thousands of fields can differ, and most of them are counters and places.",
         when: "When you know a part of the name, or what the field is about.",
+        keys: "Ctrl+F",
     }
     ONLY_TAKEN = "Only what can be taken" {
         what: "Hides the differences that cannot be taken over into the open save.",
@@ -431,6 +436,7 @@ hints! {
         what: "Looks for the name of a field, for a value, or for bytes written as pairs such as 0a ff. What fits is listed below, and a click goes there.",
         why: "A number that you know from the game leads you to where it is kept.",
         when: "When you want to find out where the save has something.",
+        keys: "Ctrl+F",
     }
     REGIONS = "Regions" {
         what: "Opens the list of the larger parts that the save is made of. Each line has the name of the part, where it begins and ends in the counting by sixteen, and what it holds.",

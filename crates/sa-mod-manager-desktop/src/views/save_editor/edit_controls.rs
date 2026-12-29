@@ -7,9 +7,9 @@ use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_toggle, labeled_button};
 use super::super::page_parts::{picker, text_field};
-use super::super::search_field::search_field;
 use super::super::switch::switch_line;
 use super::save_bar::changes;
+use super::tab_search::tab_search;
 use super::value_check::unproven_notice;
 use super::{SAVE_EDITOR_PRESET_WIDTH, SAVE_EDITOR_VALUE_WIDTH, SaveEditorAction};
 use crate::capabilities::save_layout::FittedPreset;
@@ -30,7 +30,7 @@ pub(in crate::views) fn save_editor_controls(ui: &mut egui::Ui, editor: &mut Sav
         return;
     };
     ui.horizontal(|ui| {
-        search_field(ui, &mut editor.search, SEARCH_WIDTH, &hints::save_editor::SEARCH_FIELDS);
+        tab_search(ui, &mut editor.search, SEARCH_WIDTH, &hints::save_editor::SEARCH_FIELDS);
         group_choice(ui, "save_editor_block_filter", &loaded.groups, &mut editor.block_filter);
         ui.add_space(4.0);
         // The built-in editor can write every field it lists.
@@ -136,7 +136,7 @@ pub(in crate::views) fn save_editor_preset(
         SaveEditorTab::Named =>
         {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                return search_field(ui, named_search, SEARCH_WIDTH, &hints::save_editor::SEARCH_PAGE);
+                return tab_search(ui, named_search, SEARCH_WIDTH, &hints::save_editor::SEARCH_PAGE);
             });
         }
         _ => {}

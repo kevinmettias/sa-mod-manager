@@ -7,13 +7,13 @@ use super::super::hints;
 use super::super::save_picker::told_of_save;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{counted, notice_with, picker, told, told_line};
-use super::super::search_field::search_field;
 use super::super::switch::switch_line;
 use super::super::super::window::{
     FieldDifference, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorState, SaveTitles, StagedEdits,
 };
 use super::edit_controls::group_choice;
 use super::field_rows::{save_editor_address, save_editor_cell, save_editor_line, save_editor_list};
+use super::tab_search::tab_search;
 use super::value_check::{field_names, value_problem};
 use super::{
     SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_VALUE_WIDTH, SaveEditorAction,
@@ -79,7 +79,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
     }
     ui.horizontal(|ui| {
         let hint = if comparison.is_by_name() { &hints::save_editor::SEARCH_VALUES } else { &hints::save_editor::SEARCH_DIFFERENT };
-        search_field(ui, &mut comparison.search, SEARCH_WIDTH, hint);
+        tab_search(ui, &mut comparison.search, SEARCH_WIDTH, hint);
         if !comparison.is_by_name()
         {
             group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);

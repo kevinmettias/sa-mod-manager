@@ -5,6 +5,7 @@ use super::{Duration, Instant};
 use crate::prelude::log_warn;
 use super::super::preferences::UiPreferences;
 use super::super::state::UiTab;
+use super::super::views::take_find_key;
 use egui::Key;
 use super::ManagerWindow;
 use super::graphics_memory::{give_back_unshown, give_focus_back, is_out_of_sight, keep_focus};
@@ -65,6 +66,10 @@ impl ManagerWindow
         if self.finder.is_open
         {
             return;
+        }
+        if self.save_editor.open || self.mod_info.is_some()
+        {
+            take_find_key(ctx, !self.save_editor.open || self.is_asking());
         }
         let editing = ctx.memory(|memory| memory.focused().is_some());
         // When nothing is focused and no modal is up, Escape clears the banner.
