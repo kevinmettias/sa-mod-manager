@@ -159,6 +159,9 @@ enum MapAction
     /// Plan the way from here through every shown marker that is missing.
     /// From this place, or from where the game goes on.
     PlanRoute(Option<[f64; 2]>),
+    /// The route that waits for its start begins here.
+    StartRouteAt([f64; 2]),
+    DropAskedRoute,
     /// Go to this item from where the game goes on; first of all, where a route is
     /// planned.
     GoThere(MarkerKey),
@@ -473,6 +476,12 @@ impl ManagerWindow
                 self.map_panel.want_route(start);
                 context.request_repaint();
             }
+            MapAction::StartRouteAt(start) =>
+            {
+                self.map_panel.start_route_at(start);
+                context.request_repaint();
+            }
+            MapAction::DropAskedRoute => self.map_panel.drop_asked_route(),
             MapAction::GoThere(key) => self.map_panel.go_there(map, &key),
             MapAction::StepRoute(forward) =>
             {

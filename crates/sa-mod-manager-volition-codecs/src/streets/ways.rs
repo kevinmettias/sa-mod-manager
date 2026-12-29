@@ -3,7 +3,7 @@
 use sa_mod_manager_road_network::RoadKind;
 
 use super::apart;
-use super::lanes::Lane;
+use super::Lane;
 
 /// How far apart the places are that a lane is looked at, in metres.
 const STEP: f64 = 4.0;

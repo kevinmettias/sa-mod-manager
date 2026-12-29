@@ -32,11 +32,11 @@ pub(super) struct Thing
 /// which of these it uses.
 pub(super) type GroundPart<'a> = (Thing, std::rc::Rc<Materials>, (Part<'a>, Vec<u32>));
 
-pub(super) struct Zone(Vec<u8>);
+pub(in crate::saints_row_3) struct Zone(Vec<u8>);
 
 impl Zone
 {
-    pub(super) fn new(bytes: Vec<u8>) -> Self
+    pub(in crate::saints_row_3) fn new(bytes: Vec<u8>) -> Self
     {
         return Self(bytes);
     }
@@ -65,6 +65,13 @@ impl Zone
             }
             at = end;
         }
+    }
+
+    /// The contents of a section that is read somewhere else.
+    pub(in crate::saints_row_3) fn contents(&self, wanted: u32) -> Option<&[u8]>
+    {
+        let (start, end) = self.section(wanted)?;
+        return self.0.get(start..end);
     }
 
     fn thing(&self, at: usize) -> Option<Thing>

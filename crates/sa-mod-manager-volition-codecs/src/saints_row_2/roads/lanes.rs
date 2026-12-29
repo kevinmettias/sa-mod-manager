@@ -3,6 +3,7 @@
 use sa_mod_manager_road_network::RoadKind;
 
 use super::super::city::SEA_LEVEL;
+use crate::streets::Lane;
 use crate::{read_u16, read_u32};
 
 /// How long the lists are together, before anything else. Places count from after it.
@@ -30,62 +31,6 @@ const NO_ROAD: u32 = 0x2000 | 0x2_0000 | 0x4_0000 | 0x20_0000 | 0x40_0000;
 /// How high above the sea its ways lie, in metres.
 const ABOVE_THE_SEA: f32 = 1.5;
 const LEVEL: f32 = 0.1;
-
-/// A piece of a curve: where it starts, the two places that bend it, and where it ends.
-type Bend = [[f64; 2]; 4];
-
-/// A lane, driven from the start of its curve to the end.
-pub(super) struct Lane
-{
-    /// Nothing for a lane that is no road.
-    pub(super) kind: Option<RoadKind>,
-    pub(super) length: f64,
-    curve: Vec<Bend>,
-    /// The lanes that go on where it ends.
-    pub(super) next: Vec<usize>,
-    /// The lane at its side, in the same direction or in the other.
-    pub(super) beside: Option<usize>,
-}
-
-impl Lane
-{
-    pub(super) fn start(&self) -> [f64; 2]
-    {
-        return self.curve.first().map_or([0.0; 2], |[start, ..]| return *start);
-    }
-
-    pub(super) fn end(&self) -> [f64; 2]
-    {
-        return self.curve.last().map_or([0.0; 2], |[.., end]| return *end);
-    }
-
-    /// Whether another lane goes about the same way and not back.
-    pub(super) fn has_direction_of(&self, other: &Self) -> bool
-    {
-        let ([from_x, from_z], [to_x, to_z]) = (self.start(), self.end());
-        let ([other_x, other_z], [end_x, end_z]) = (other.start(), other.end());
-        return (to_x - from_x) * (end_x - other_x) + (to_z - from_z) * (end_z - other_z) > 0.0;
-    }
-
-    /// The place at this share of its curve.
-    pub(super) fn at(&self, share: f64) -> [f64; 2]
-    {
-        // cast: allow a lane has a handful of pieces
-        let (count, last) = (self.curve.len() as f64, self.curve.len().saturating_sub(1));
-        let along = share.clamp(0.0, 1.0) * count;
-        // cast: allow it is between nothing and the number of pieces
-        let piece = (along as usize).min(last);
-        let Some(bend) = self.curve.get(piece) else
-        {
-            return [0.0; 2];
-        };
-        // cast: allow a lane has a handful of pieces
-        let to = along - piece as f64;
-        let from = 1.0 - to;
-        let weights = [from * from * from, 3.0 * from * from * to, 3.0 * from * to * to, to * to * to];
-        return bend.iter().zip(weights).fold([0.0; 2], |[x, z], ([at_x, at_z], weight)| return [x + at_x * weight, z + at_z * weight]);
-    }
-}
 
 /// Every lane of a city file; nothing when it has none or its lists do not hold together.
 pub(super) fn lanes(city: &[u8]) -> Option<Vec<Lane>>

@@ -218,6 +218,11 @@ fn route_choice(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opt
         });
         return None;
     }
+    if panel.start_asked
+    {
+        let button = labeled_button(ui, Icon::Remove, "Cancel route", Weight::Plain).explained(&hints::CANCEL_ROUTE);
+        return button.clicked().then_some(MapAction::DropAskedRoute);
+    }
     if panel.route.is_none()
     {
         return map.can_place_markers().then(|| return route_button(ui, map)).flatten();
@@ -309,12 +314,9 @@ fn unplaced_people(ui: &mut egui::Ui, map: &ShownMap)
 /// Plan a route through what is shown and missing.
 fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
 {
-    if map.model.players.is_empty()
-    {
-        return None;
-    }
     let button = labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain);
-    if let [_] = map.model.players.as_slice()
+    // Where nobody is known to be, the map asks where to start.
+    if let [] | [_] = map.model.players.as_slice()
     {
         return button.explained(&hints::PLAN_ROUTE).clicked().then_some(MapAction::PlanRoute(None));
     }

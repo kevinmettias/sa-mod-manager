@@ -195,6 +195,8 @@ would want it. The search finds these explanations as well, under "What things d
   The pointer on a row, here or in "Markers", rings the place on the map, or shows at the edge where it is;
   on a stop it also brings out the way there, and the rest of the route steps back. The other way round, a
   place under the pointer on the map lights up its row in the list, and its card says which stop it is and how far.
+  It starts where you saved. When the saves of a game do not say where that is, as in Saints Row: The Third, the map asks you to
+  click where you stand.
   It goes by land over the roads of the game or by air in straight lines. By land there is the fastest way, which takes the highways, and the
   shortest, which has the fewest metres; the times come from a speed the package assumes for
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all

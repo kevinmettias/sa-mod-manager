@@ -706,6 +706,9 @@ pub(crate) struct MapPanelState
     pub(crate) outlined: Vec<OutlinedArea>,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
+    /// A route waits for somebody to say on the map where it starts: the save of this game
+    /// does not know where the player is.
+    pub(crate) start_asked: bool,
     /// What the saves did that came since somebody last closed the card about that.
     pub(crate) changes: Option<MapChanges>,
     /// Show what changed since the save before, as soon as the two are compared.
@@ -788,7 +791,7 @@ impl MapPanelState
     /// soon as the save is read.
     pub(crate) fn want_route(&mut self, start: Option<[f64; 2]>)
     {
-        (self.route_wanted, self.route_start) = (true, start);
+        (self.route_wanted, self.route_start, self.start_asked) = (true, start, false);
         self.route_through = None;
         self.plan_wanted_route(None);
     }
@@ -796,9 +799,28 @@ impl MapPanelState
     /// Plan a route through these places and no others, whatever the map shows.
     pub(crate) fn want_route_through(&mut self, places: Vec<MarkerKey>)
     {
-        (self.route_wanted, self.route_start) = (true, None);
+        (self.route_wanted, self.route_start, self.start_asked) = (true, None, false);
         self.route_through = Some(places);
         self.plan_wanted_route(None);
+    }
+
+    /// Plan the route that waits for its start from this place.
+    pub(crate) fn start_route_at(&mut self, start: [f64; 2])
+    {
+        (self.route_wanted, self.route_start, self.start_asked) = (true, Some(start), false);
+        self.plan_wanted_route(None);
+    }
+
+    /// Give up the route that waits for its start.
+    pub(crate) fn drop_asked_route(&mut self)
+    {
+        (self.start_asked, self.route_through) = (false, None);
+    }
+
+    /// Whether a click on the map says where something is, and picks nothing.
+    pub(crate) fn takes_a_place(&self) -> bool
+    {
+        return self.calibrating || self.start_asked;
     }
 
     pub(crate) fn is_loading(&self) -> bool
@@ -963,7 +985,7 @@ impl MapPanelState
         self.link = None;
         (self.outlined, self.area_wanted) = (Vec::new(), None);
         (self.fit_wanted, self.serving_wanted) = (false, None);
-        (self.route_wanted, self.route_start, self.route_through) = (false, None, None);
+        (self.route_wanted, self.route_start, self.route_through, self.start_asked) = (false, None, None, false);
         (self.changes, self.changes_wanted, self.changes_in_view, self.session) = (None, false, false, None);
         self.forget_view();
         self.glide.arrive();

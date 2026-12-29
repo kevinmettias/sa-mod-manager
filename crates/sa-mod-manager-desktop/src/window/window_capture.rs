@@ -171,6 +171,7 @@ fn apply_view(
         "now" => ui.map_panel.only_now = value == "true",
         // Planned once the map is read, from where the player saved.
         "route" => ui.map_panel.route_wanted = value == "true",
+        "route-from" => ui.map_panel.start_route_at(view_place(key, value)?),
         // The menu that asks what a route leads through.
         "game-menu" => capture.opens_game_menu = value == "true",
         // One of the drawers below the list of mods: setup, pairs, folders or profile.
@@ -187,13 +188,8 @@ fn apply_view(
         // Shown and not kept: a picture sets no pin.
         "pin" =>
         {
-            let (x, y) = value.split_once(',').unwrap_or_default();
-            let (Ok(x), Ok(y)) = (x.trim().parse::<f64>(), y.trim().parse::<f64>()) else
-            {
-                return Err(AppError::Usage(format!("view setting `pin` needs a place as X,Y, not `{value}`")));
-            };
             let game_root = ui.game_root();
-            ui.map_panel.pins.show_unkept(&game_root, [x, y]);
+            ui.map_panel.pins.show_unkept(&game_root, view_place(key, value)?);
         }
         "fit" => ui.map_panel.fit_wanted = value == "true",
         "list" => ui.map_panel.list_folded = value != "true",
@@ -481,6 +477,17 @@ fn category_and_item<'v>(key: &str, value: &'v str) -> Result<(&'v str, &'v str)
     return value
         .split_once(':')
         .ok_or_else(|| return AppError::Usage(format!("view setting `{key}` needs category:item, not `{value}`")));
+}
+
+/// A place of the world out of the value of a view setting.
+fn view_place(key: &str, value: &str) -> Result<[f64; 2], AppError>
+{
+    let (x, y) = value.split_once(',').unwrap_or_default();
+    return match (x.trim().parse(), y.trim().parse())
+    {
+        (Ok(x), Ok(y)) => Ok([x, y]),
+        _ => Err(AppError::Usage(format!("view setting `{key}` needs a place as X,Y, not `{value}`"))),
+    };
 }
 
 fn view_number(key: &str, value: &str) -> Result<f32, AppError>

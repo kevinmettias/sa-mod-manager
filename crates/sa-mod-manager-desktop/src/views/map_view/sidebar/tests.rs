@@ -108,6 +108,15 @@ fn click_words(context: &egui::Context, map: &ShownMap, words: &str) -> (Option<
 }
 
 #[test]
+fn a_game_whose_saves_know_no_place_has_the_route_button_too()
+{
+    let mut map = sample_map();
+    map.model.players.clear();
+    let (answer, _) = click_words(&egui::Context::default(), &map, "Plan a route");
+    assert!(matches!(answer, Some(MapAction::PlanRoute(None))), "the map asks where to start");
+}
+
+#[test]
 fn with_more_than_one_person_the_route_button_asks_who_sets_out()
 {
     let mut map = sample_map();

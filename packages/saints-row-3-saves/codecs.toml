@@ -35,6 +35,13 @@ module = "codecs.wasm"
 contract = "1.2"
 operations = ["source_identity", "areas"]
 
+# The streets, from the lanes the game's traffic drives by.
+[[codec]]
+id = "saints-row-3-saves.roads"
+module = "codecs.wasm"
+contract = "1.2"
+operations = ["source_identity", "roads"]
+
 # The city itself with its shapes and textures, for the satellite view.
 [[codec]]
 id = "saints-row-3-saves.world"

@@ -350,6 +350,11 @@ hints! {
         why: "You go from place to place without looking for the way yourself.",
         when: "When you collect many things in one go.",
     }
+    START_ASKED = "Where the route starts" {
+        what: "The saves of this game do not say where you are. Click the place on the map where you stand, and the route goes from there through all that is shown and missing.",
+        why: "From another place another order would be shorter.",
+        when: "Look at the map in the game first, then click the same place here.",
+    }
     PICKED_PLACES = "Places you picked" {
         what: "How much is done in each place whose boundary you picked on the map, and in all of them together. It counts everything on this map there, whatever the list on the left hides.",
         why: "You know how much is left before a district is finished.",

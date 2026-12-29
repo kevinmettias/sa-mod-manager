@@ -115,6 +115,10 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
             panel.step_session(is_after);
         }
     }
+    if panel.start_asked && pressed(Key::Escape)
+    {
+        return Some(MapAction::DropAskedRoute);
+    }
     // The card of a place lies over that of the session, and goes first.
     if panel.session.is_some() && panel.selected.is_none() && panel.pins.selected.is_none() && pressed(Key::Escape)
     {

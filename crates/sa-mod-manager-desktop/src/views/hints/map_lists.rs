@@ -66,6 +66,11 @@ hints! {
         why: "You need not think about what comes next, and drive no way twice.",
         when: "When you want to do many things on one trip, after you hid the categories that should stay out of it.",
     }
+    CANCEL_ROUTE = "Cancel route" {
+        what: "The map waits for a click that says where the route starts. This stops it, and no route is planned. `Esc` does the same.",
+        why: "A click on the map picks marks again.",
+        when: "When you clicked \u{201c}Plan a route\u{201d} by mistake.",
+    }
     PLANNING = "The route is being planned" {
         what: "The shortest way through all of these places is looked for. With hundreds of them that takes a moment, and the map can be used meanwhile.",
         why: "A good order saves you many kilometres.",

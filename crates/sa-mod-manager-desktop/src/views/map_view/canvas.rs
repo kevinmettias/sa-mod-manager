@@ -189,11 +189,11 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let pointer = response.hover_pos().filter(|pointer| return !controls.all().iter().any(|plate| return plate.contains(*pointer)));
     // With Ctrl held the pointer picks ground, whatever lies on it.
     let held_keys = ui.input(|input| return input.modifiers);
-    let is_picking = (held_keys.command || panel.land_shown) && !panel.calibrating && !response.dragged();
+    let is_picking = (held_keys.command || panel.land_shown) && !panel.takes_a_place() && !response.dragged();
     let ground = pointer.and_then(|pointer| return ground_at(map, picture_point(placed, pointer), held_keys.shift != panel.land_shown));
     let is_shown = panel.boundaries_shown;
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || is_shown);
-    let shaded = pointer.filter(|_| return shares.is_instead_of_marks() && !is_picking && !panel.calibrating);
+    let shaded = pointer.filter(|_| return shares.is_instead_of_marks() && !is_picking && !panel.takes_a_place());
     let shaded = shaded.and_then(|pointer| return shaded_ground(map, &shares, picture_point(placed, pointer)));
     shares.draw(&painter, map, placed, shaded);
     draw_boundaries(&painter, map, &panel.outlined, (placed, look), BoundaryChoice { is_all: is_shown, pointed: pointed_ground, is_untinted: panel.shares_shown });
@@ -215,7 +215,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         };
     });
     let on = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
-    let is_busy = is_picking || panel.calibrating || response.dragged();
+    let is_busy = is_picking || panel.takes_a_place() || response.dragged();
     let (ring, is_ring_coming) = ItemRing::follow(&painter, &marks, map, &Pointing { at: pointer, on, is_busy });
     let held = ring.as_ref().zip(pointer).and_then(|(ring, pointer)| return ring.held(pointer));
     let under = held.map(Under::Ring).or(under);
@@ -224,7 +224,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let picked: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     let choice = NameChoice {
         outlined: &picked,
-        pointer: pointer.filter(|_| return under.is_none() && !panel.calibrating),
+        pointer: pointer.filter(|_| return under.is_none() && !panel.takes_a_place()),
         only_outlined: panel.names_hidden,
         figures: Some(&shares.figures),
     };
@@ -344,7 +344,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         });
     }
     if response.clicked()
-        && !panel.calibrating
+        && !panel.takes_a_place()
         && let Some(Under::Mark(Hit::Bubble(index)) | Under::Ring(Held::Mark(Hit::Bubble(index)))) = &under
     {
         if let Some(bubble) = marks.bubbles.get(*index)
@@ -360,6 +360,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
             placed
                 .contains(pointer)
                 .then(|| return MapAction::PlaceSelected(picture_point(placed, pointer)))
+        }
+        else if panel.start_asked
+        {
+            map.world_at(picture_point(placed, pointer)).map(MapAction::StartRouteAt)
         }
         else
         {
@@ -504,7 +508,7 @@ fn ground_at(map: &ShownMap, point: Pos2, is_whole: bool) -> Option<String>
 fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, (marks, ring, venues): (&Marks, Option<&ItemRing>, &VenueMarks<'_>), under: Option<Under>)
 {
     let response = response.clone();
-    if panel.calibrating
+    if panel.takes_a_place()
     {
         response.on_hover_cursor(egui::CursorIcon::Crosshair);
         return;
@@ -747,6 +751,11 @@ impl TopNote
                 || return "Pick a marker in the list first.".to_string(),
                 |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
             )
+        }
+        else if panel.start_asked
+        {
+            hint = Some(&hints::map::START_ASKED);
+            "Where are you in the game? Click there, and the route starts from it.".to_string()
         }
         else if !panel.outlined.is_empty() && !panel.land_shown
         {

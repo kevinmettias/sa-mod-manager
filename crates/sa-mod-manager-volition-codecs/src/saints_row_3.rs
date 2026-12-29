@@ -7,6 +7,7 @@ mod city_files;
 mod hood_tree;
 mod peg;
 mod remastered;
+pub mod roads;
 mod string_table;
 #[cfg(test)]
 mod test_archives;

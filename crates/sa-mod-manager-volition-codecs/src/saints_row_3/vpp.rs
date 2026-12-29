@@ -212,6 +212,17 @@ pub(super) fn each_nested_place<S: FileSource>(source: &S, archive: &str, is_wan
     return Ok(true);
 }
 
+/// Read a file that [`each_nested_place`] gave the place of.
+pub(super) fn read_place<S: FileSource>(source: &S, archive: &str, place: Entry) -> Result<Vec<u8>, String>
+{
+    let stored = source.read_archive_range(archive, place.offset, place.stored_length)?;
+    return match place.unpacked_length
+    {
+        Some(length) => remastered::unpack(&stored, length),
+        None => Ok(stored),
+    };
+}
+
 /// Read one entry of an archive that is an entry itself.
 pub(super) fn read_nested_entry(archive: &[u8], name: &str) -> Result<Option<Vec<u8>>, String>
 {

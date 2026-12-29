@@ -8,10 +8,10 @@ use super::super::vpp::{Entry, each_nested_place};
 use crate::prelude::*;
 use crate::saints_row_2::FileSource;
 
-pub(super) const CITY_FROM_AFAR: &str = "sr3_city_0.vpp_pc";
+pub(in crate::saints_row_3) const CITY_FROM_AFAR: &str = "sr3_city_0.vpp_pc";
 pub(super) const CITY_FROM_NEAR: &str = "sr3_city_1.vpp_pc";
 /// The container with the city as it is seen from afar, and the name of its textures.
-const ALWAYS_THERE: &str = "awld_compact";
+pub(in crate::saints_row_3) const ALWAYS_THERE: &str = "awld_compact";
 const SHARED_PICTURES: &str = "sr3_city_awld";
 /// How the names of the zones begin, and what those that are seen from afar have behind it.
 const ZONE_NAME: &str = "sr3_city~";

@@ -117,7 +117,7 @@ impl MapPanelState
         };
         let Some(start) = self.route_start.or(map.model.players.first().map(|player| return player.world)) else
         {
-            (self.route_wanted, self.route_start) = (false, None);
+            (self.route_wanted, self.start_asked) = (false, map.can_place_markers());
             return;
         };
         let wish = self.route_wish(&map, start);
@@ -268,6 +268,32 @@ mod tests
         assert!(panel.is_planning(), "another way through so many is looked for beside the window as well");
         plan_to_the_end(&mut panel, &context);
         assert_eq!((stops(&panel), panel.route.as_ref().map(MapRoute::travel)), (Some(100), Some(Travel::Air)));
+    }
+
+    #[test]
+    fn where_the_save_does_not_say_where_the_player_is_the_map_asks()
+    {
+        let mut map = map_with(12, [0.0, 0.0]);
+        map.model.players.clear();
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(map.clone()));
+        panel.want_route(None);
+        assert!(panel.start_asked && panel.takes_a_place() && panel.route.is_none() && !panel.route_wanted);
+        panel.drop_asked_route();
+        assert!(!panel.takes_a_place() && panel.route.is_none(), "it is given up");
+
+        // The places that were asked for on another page are still the ones it goes through.
+        let some = map.model.markers.iter().take(3).map(MarkerKey::of).collect();
+        panel.want_route_through(some);
+        assert!(panel.start_asked);
+        panel.start_route_at([5.0, 0.0]);
+        let route = panel.route.as_ref().expect("a route from there");
+        assert_eq!((route.stops().len(), route.here()), (3, [5.0, 0.0]));
+        assert!(!panel.start_asked);
+
+        panel.want_route(None);
+        panel.want_route(Some([1.0, 0.0]));
+        assert!(!panel.start_asked && panel.route.is_some(), "a start that is known is not asked for");
     }
 
     #[test]

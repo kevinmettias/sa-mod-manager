@@ -2,7 +2,7 @@
 
 use sa_mod_manager_road_network::RoadKind;
 
-use super::lanes::Lane;
+use super::Lane;
 use super::apart;
 
 /// Lanes that follow each other meet within this, in metres.

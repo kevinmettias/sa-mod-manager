@@ -4,6 +4,7 @@
 pub mod packfile_rewrite;
 pub mod saints_row_2;
 pub mod saints_row_3;
+mod streets;
 pub mod volition_texture;
 
 use std::fmt;

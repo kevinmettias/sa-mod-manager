@@ -25,7 +25,9 @@ use catalog::{CITY_FROM_AFAR, CITY_FROM_NEAR, Catalog, Place};
 use frame::{Materials, material_list};
 use mesh::Part;
 use pictures::Pictures;
-use zone::Zone;
+
+pub(super) use catalog::{ALWAYS_THERE, CITY_FROM_AFAR as ALWAYS_THERE_ARCHIVE};
+pub(super) use zone::Zone;
 
 pub const WORLD_CODEC: &str = "saints-row-3-saves.world";
 

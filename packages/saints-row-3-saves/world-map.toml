@@ -19,9 +19,13 @@ calibration = [
 ]
 
 # The game measures in metres: its table of weapons says so of their range (weapons.xtbl,
-# "in meters"). The speed is assumed, for a helicopter from one place to the other.
+# "in meters"). The roads are the lanes of its traffic ("The roads"). The speeds (in km/h)
+# are assumed: what a quick driver holds on such a road with its corners and its traffic,
+# and a helicopter from one place to the other.
 [routes]
 air_speed = 150
+roads = { codec = "saints-row-3-saves.roads" }
+speeds = { highway = 110, street = 65, lane = 35, off_road = 25 }
 
 # The hoods as the game's own map names them, each in its district ("Hoods").
 [areas]

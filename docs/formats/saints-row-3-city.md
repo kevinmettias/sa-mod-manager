@@ -162,6 +162,48 @@ hood of the airport the same surface to 0.01%.
 The codec cuts the tree at a height of 20 m, which is above all streets. From 10 m up the
 ground of Sierra Point is the same at every height.
 
+## The roads
+
+`saints-row-3-saves.roads` reads the lanes that the game's traffic drives by, as the codec of
+Saints Row 2 does ([saints-row-2-packfiles.md](saints-row-2-packfiles.md), "The roads"). They
+are in the section `0x2236` of the zone `sr3_city~fawld`, in the container `awld_compact` of
+`sr3_city_0.vpp_pc`. *Found by looking for lists that hold together, 2026-12-29; no published
+description was found.*
+
+The section begins with 16 bytes for each of its lists: `u32` count, 0, `u32` where it
+begins, 0. The first list is that of the lanes, the second that of the nodes. Two more have
+the lanes that go on from a lane and that lead to it; the others are not read.
+
+A node is three `f32`: x, height, z. A lane has 64 bytes:
+
+| Offset | Type | Meaning |
+|---|---|---|
+| 0x00, 0x02 | `u16` | the node it comes from and the one it leads to |
+| 0x04 | 3 × `f32` | where it begins to bend |
+| 0x10 | 3 × `f32` | where it is straight again |
+| 0x1C | `u32` | flags |
+| 0x24 | 6 × `i16` | the box around it, in 16ths of a metre from its beginning |
+| 0x34, 0x36 | `u16` | the lane that goes on and the one that leads to it. From the count of lanes on, it is a place in the third or the fourth list instead, with a count and as many lanes |
+| 0x3A, 0x3C | `u16` | the lane beside it, on the one side and on the other. `0xFFFF` for none |
+
+It runs straight from its node to where it bends, and straight again to the next one. How it
+bends is not read: it is drawn as a curve that leaves and comes in the directions of the
+straight parts.
+
+| Flag | What it is | On the map |
+|---|---|---|
+| 0x10 | highways and bridges | highway |
+| 0x400 alone | streets with traffic | street |
+| 0x8, 0x100, 0x8000 | taxiways and yards, small ways, alleys | lane |
+| 0x1000000 | the power plant of Burns Hill and the island in the south-east | as the others |
+| 0x40000, 0x10000 | boats, a circle over the water | left out |
+
+Small ways lead on over the water to boats and rafts, at height 0. Those are left out.
+
+*Verified*: of 12,209 lanes that go on from another one 12,205 begin at the node where that one
+ends; 4,542 lanes have one of the other direction beside them, 6 metres away; the lanes lie in
+the streets of the map. *Inferred from where the lanes lie:* what each flag means.
+
 ## The texts
 
 `.le_strings` is the string table of Saints Row 2 with other widths and another byte order:
@@ -200,6 +242,4 @@ the picture. The other 4 are three stunt jumps and a barnstorming, which can be 
 ## Open questions
 
 1. The original game's containers, zones and texts on a real install.
-2. Where the traffic drives, for routes over land. The zone `sr3_city~fawld` has a section
-   `0x2236` of 1.8 MB with it, which is not read yet.
-3. The game's own numbers for the corners of the picture.
+2. The game's own numbers for the corners of the picture.
