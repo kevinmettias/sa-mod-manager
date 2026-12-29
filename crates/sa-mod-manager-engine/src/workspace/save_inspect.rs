@@ -16,6 +16,7 @@ use super::save_write::edit_reason;
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::package_store::ExternalPluginSpec;
 use crate::capabilities::progress::ChangeFinding;
+use crate::capabilities::save_sheet::SaveSheet;
 use crate::capabilities::{
     PluginOperation, PluginScope, require_operation_plugin, resolve_operation_plugin,
 };
@@ -339,7 +340,7 @@ impl SaveDocument
             let _ = fs::remove_file(output);
             return Err(err);
         }
-        let reason = edit_reason(None, changes.iter().map(|change| return change.split(':').next().unwrap_or(change)));
+        let reason = edit_reason(&SaveSheet::default(), changes.iter().map(|change| return change.split(':').next().unwrap_or(change)));
         note_copy(&self.source, self.original_sha256.clone(), output, &self.bytes, &reason);
         return Ok(DerivedSaveReport {
             source: self.source.display().to_string(),

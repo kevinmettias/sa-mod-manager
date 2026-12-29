@@ -5949,3 +5949,14 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   black edge lay in the light card like a smear. A bright picture leaves the card light.
 - In a window of medium width the search of the checklist gives way, so that "By category" stands beside it and not alone
   on a third line.
+
+### 2026-12-29 — a warning stands at the change that brought it, by its name
+
+- What a save keeps once and the package reads by two names, such as a reward and the flag that it was given, belongs to
+  the change under both. With several changes at once the warnings about rewards of Saints Row 2 all stood at the first
+  one, so that leaving it out moved them to the next.
+- The question before saving, the messages of the editor and the history of edits name homies and weapons as the page
+  does: "Vehicle delivery" and "SKR-9 Threat", not "Homie 1" and "Weapon 3".
+- `saves patch` and the refusal to write name a value as the editor does, with its address behind it.
+- A value that another change takes out of the save, such as the rounds of a pistol that is replaced, is told so. It said
+  that the field "did not survive the round trip".

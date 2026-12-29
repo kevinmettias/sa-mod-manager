@@ -43,6 +43,13 @@ impl BytePlace
         return self.from < from.saturating_add(length) && from < self.from.saturating_add(self.length);
     }
 
+    /// Whether a bit of the save belongs to both.
+    pub(super) fn shares_bits_with(&self, other: &Self) -> bool
+    {
+        let end = self.from.saturating_add(self.length).min(other.from.saturating_add(other.length));
+        return (self.from.max(other.from)..end).any(|at| return self.mask_at(at) & other.mask_at(at) != 0);
+    }
+
     /// Which bits of the byte at `at` it may change.
     fn mask_at(&self, at: usize) -> u8
     {

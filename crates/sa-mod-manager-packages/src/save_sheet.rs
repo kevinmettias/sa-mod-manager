@@ -194,7 +194,8 @@ impl SaveSheet
 {
     /// What of it a save has, by what it holds at each address. A field that is not in
     /// the save leaves an empty place; a value without any field, or whose `when` does
-    /// not hold, goes, and so does a group without values.
+    /// not hold, goes, and so does a group without values. A record is named by what it
+    /// holds.
     #[must_use]
     pub fn of_save(mut self, held: impl Fn(&str) -> Option<String>) -> Self
     {
@@ -218,6 +219,10 @@ impl SaveSheet
                 if let Some(record) = &mut value.called_by
                 {
                     record.address = spelled(record.address.clone()).unwrap_or_else(|| return record.address.clone());
+                    if let Some(name) = held(&record.address).and_then(|holds| return Some(record.names.name_of(&holds)?.to_string()))
+                    {
+                        value.name = name;
+                    }
                 }
             }
             group.values.retain(|value| return value.present().next().is_some() && value.when.iter().all(holds));

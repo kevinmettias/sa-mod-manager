@@ -8,6 +8,7 @@ use crate::prelude::*;
 use super::save_facts::SaveFacts;
 use crate::capabilities::progress::ChangeFinding;
 use crate::capabilities::save_layout::{FittedPreset, PresetText, WantedValue};
+use crate::capabilities::save_sheet::sheet_of_package;
 use super::save_editing::change_plan::{ChangePlan, ChangeRequest, Consent, check_edited_save, require_agreement};
 use super::save_editing::codec_edit::{SettledEdit, settle_codec_edit};
 use super::save_editing::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions};
@@ -619,9 +620,9 @@ pub(super) fn apply_codec_edits(
         .collect();
     notes.extend(codec.verify(&bytes)?);
     let route = load_route(source, opened.bytes, codec.game.as_deref()).ok().flatten();
-    let package = route.as_ref().map(|route| return route.package.id.as_str());
+    let sheet = route.and_then(|route| return sheet_of_package(&route.package.id).ok().flatten()).unwrap_or_default();
     let changed = changes.iter().filter(|change| return change.is_another_value());
-    let reason = edit_reason(package, changed.map(|change| return change.address.as_str()));
+    let reason = edit_reason(&sheet, changed.map(|change| return change.address.as_str()));
     changes.extend(moved);
     return Ok(AppliedLayout { bytes, changes, renames: Vec::new(), notes, followed: Vec::new(), reason });
 }

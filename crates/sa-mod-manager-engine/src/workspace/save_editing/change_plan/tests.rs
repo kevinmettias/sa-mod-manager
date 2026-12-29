@@ -211,6 +211,20 @@ fn an_edit_to_the_value_that_is_there_is_not_written_and_not_told()
     plan.require_a_change().expect("the cash changes");
 }
 
+/// A reward is one bit of the save, which the editor knows as unlimited ammunition and the
+/// checklist as a reward that was given.
+#[test]
+fn a_warning_stands_at_the_value_that_brought_it_and_has_its_name()
+{
+    let save = PlayedSave::copied("blame");
+    let reward = "unlocks.rewards[0].unlimited_crib_ammo_shotguns";
+    let edits = owned(&[("player.cash", "4242.00"), (reward, "1")]);
+    let found = ChangePlan::of(&save.request(&edits, &[])).expect("it can be made").findings;
+    assert_eq!(risky(&found), [reward], "{found:?}");
+    let what: Vec<&str> = found.iter().filter(|finding| return finding.id == reward).map(|finding| return finding.what.as_str()).collect();
+    assert_eq!(what, ["Shotguns"]);
+}
+
 #[test]
 fn a_rule_between_two_fields_is_told_at_the_field_that_was_edited()
 {

@@ -8,7 +8,7 @@ use crate::workspace::SetSave;
 use crate::workspace::save_write::{OpenedSave, damaged_save_error, edit_reason};
 use crate::capabilities::save_layout::encode_field_value;
 use super::change_plan::{ChangePlan, ChangeRequest, Consent};
-use super::display::display_field;
+use super::display::{display_field, sheet_of_save};
 use super::route::SaveRoute;
 use super::settling::take_along;
 
@@ -343,9 +343,16 @@ impl<'r> SaveToChange<'r>
         {
             let Some(field) = final_layout.fields.iter().find(|field| field.path == path) else
             {
-                return Err(AppError::Tool(format!(
-                    "edited field `{path}` did not survive the round trip"
-                )));
+                // As the rounds of a weapon that another one replaces.
+                let is_alone = edits.len().saturating_add(marks.len()) == 1;
+                return Err(AppError::Usage(if is_alone
+                {
+                    format!("the save has no `{path}` any more once it is changed")
+                }
+                else
+                {
+                    "another of these changes takes this value out of the save; write that one first, and this one after it if the value is still there".to_string()
+                }));
             };
             let new = display_field(field);
             if field.in_file_name && old != new
@@ -368,7 +375,7 @@ impl<'r> SaveToChange<'r>
             {
                 let changed = changes.iter().filter(|change| return change.is_another_value()).map(|change| return change.address.as_str());
                 let asked = |address: &&str| return edits.iter().any(|(edited, _)| return edited == address);
-                edit_reason(Some(&self.route.package.id), changed.filter(asked))
+                edit_reason(&sheet_of_save(self.route, &final_layout).unwrap_or_default(), changed.filter(asked))
             }
             marks => marks_reason(marks),
         };

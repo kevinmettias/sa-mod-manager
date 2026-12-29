@@ -10,13 +10,13 @@ use crate::capabilities::progress::{
     AskedChanges, ChangeFinding, ChangedItem, EditedField, FindingLevel, ItemMark, check_changes,
 };
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout};
-use crate::capabilities::save_sheet::{SaveSheet, sheet_of_package};
-use crate::prelude::{AppError, BTreeMap, Path, PathBuf};
+use crate::capabilities::save_sheet::SaveSheet;
+use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::plugin_saves::{SaveCodec, apply_codec_edits};
 use crate::workspace::save_write::OpenedSave;
 use self::byte_check::{BytePlace, stray_changes};
 use super::beside::keep_beside;
-use super::display::display_field;
+use super::display::sheet_of_save;
 use super::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions, apply_layout_edits, renamed_destination};
 use super::route::SaveRoute;
 use super::running_session::refuse_running_game;
@@ -137,13 +137,14 @@ impl ChangePlan
         {
             self.findings.push(against_the_save("The edited save does not come out the same when it is saved once more.".to_string()));
         }
-        self.findings.extend(values_beyond_the_game(route, &edited.changes, &after));
+        let sheet = sheet_of_save(route, &after);
+        self.findings.extend(sheet.iter().flat_map(|sheet| return values_beyond_the_game(sheet, &edited.changes)));
         if let Some(progress) = route.progress_of(&before)?
         {
             let edits = request.edited_fields(&places, &after);
             let checked = check_changes(&progress, &before, &after, AskedChanges { marks: request.marks, edits: &edits });
             self.items = checked.items;
-            self.findings.extend(checked.findings);
+            self.findings.extend(checked.findings.into_iter().map(|finding| return by_its_name(finding, sheet.as_ref())));
         }
         return Ok(());
     }
@@ -247,12 +248,8 @@ pub fn check_edited_save(route: Option<&SaveRoute>, before: &[u8], after: &[u8])
 
 /// The new values that the save can hold and the game itself never gives, by the limits
 /// the package names for what a player looks for.
-fn values_beyond_the_game(route: &SaveRoute, changes: &[LayoutEditChange], after: &AnnotatedLayout) -> Vec<ChangeFinding>
+fn values_beyond_the_game(sheet: &SaveSheet, changes: &[LayoutEditChange]) -> Vec<ChangeFinding>
 {
-    let Some(sheet) = sheet_of_save(route, after) else
-    {
-        return Vec::new();
-    };
     let beyond = |change: &LayoutEditChange| {
         let [least, most] = sheet.limits_of(&change.address)?;
         let value = change.new.parse::<f64>().ok()?;
@@ -268,12 +265,15 @@ fn values_beyond_the_game(route: &SaveRoute, changes: &[LayoutEditChange], after
     return changes.iter().filter(|change| return change.is_another_value()).filter_map(beyond).collect();
 }
 
-/// The values the package names, as far as this save has them.
-fn sheet_of_save(route: &SaveRoute, annotated: &AnnotatedLayout) -> Option<SaveSheet>
+/// The finding with the name of the value that it is about, where it had its address alone.
+fn by_its_name(finding: ChangeFinding, sheet: Option<&SaveSheet>) -> ChangeFinding
 {
-    let sheet = sheet_of_package(&route.package.id).ok().flatten()?;
-    let fields: BTreeMap<&str, &AnnotatedField> = annotated.fields.iter().map(|field| return (field.path.as_str(), field)).collect();
-    return Some(sheet.of_save(|address| return fields.get(address).map(|field| return display_field(field))));
+    let name = sheet.filter(|_| return finding.what == finding.id).and_then(|sheet| return sheet.called(&finding.id));
+    return match name
+    {
+        Some(what) => ChangeFinding { what, ..finding },
+        None => finding,
+    };
 }
 
 fn not_whole(doubt: &str) -> ChangeFinding
@@ -353,20 +353,22 @@ impl ChangeRequest<'_>
         return Ok(places);
     }
 
-    /// The edits with the fields of the layout they changed.
+    /// The edits with the fields of the layout they changed. What the save calls by two
+    /// names, such as a reward and the flag that it was given, changes under both.
     fn edited_fields(&self, places: &[BytePlace], after: &AnnotatedLayout) -> Vec<EditedField>
     {
         let fields_in = |place: &BytePlace| -> Vec<String> {
-            let is_in = |field: &&AnnotatedField| return place.meets(field.offset, field.length);
+            let is_in = |field: &&AnnotatedField| {
+                return place.meets(field.offset, field.length) && place.shares_bits_with(&BytePlace::of_field(field, after.endian));
+            };
             return after.fields.iter().filter(is_in).map(|field| return field.path.clone()).collect();
         };
         return self
             .edits
             .iter()
             .map(|(address, _)| {
-                let is_own = after.fields.iter().any(|field| return field.path == *address);
                 let place = places.iter().find(|place| return place.address == *address);
-                let fields = if is_own { vec![address.clone()] } else { place.map(fields_in).unwrap_or_default() };
+                let fields = place.map_or_else(|| return vec![address.clone()], fields_in);
                 return EditedField { address: address.clone(), fields };
             })
             .collect();

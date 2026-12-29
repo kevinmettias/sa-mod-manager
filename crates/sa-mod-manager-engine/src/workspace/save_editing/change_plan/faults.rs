@@ -5,8 +5,9 @@ use crate::adapter_codecs::own_words;
 use crate::capabilities::progress::{ChangeFinding, FindingLevel, ItemMark};
 use crate::prelude::{AppError, BTreeMap};
 use crate::reporting::as_sentence;
+use super::super::display::sheet_of_save;
 use super::super::edit::SaveToChange;
-use super::{ChangePlan, ChangeRequest, against_the_save, sheet_of_save};
+use super::{ChangePlan, ChangeRequest, against_the_save};
 
 /// One change the user asked for.
 #[derive(Clone)]

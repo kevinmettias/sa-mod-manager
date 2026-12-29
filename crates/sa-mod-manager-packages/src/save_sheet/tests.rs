@@ -71,6 +71,12 @@ fn a_record_is_called_by_what_it_holds_and_found_by_that_name()
     assert_eq!(names(&sheet.matching("pist weapons", holding("22"))), ["Weapon 1"], "one word in the name, one in that of the group");
     assert_eq!(names(&sheet.matching("weapon's pistol", holding("22"))), ["Weapon 1"], "with a sign that the names do not have");
     assert_eq!(sheet.matching("nothing of it", holding("22")), SaveSheet::default());
+    let of_save = |number: &'static str| {
+        let sheet = sheet.clone().of_save(|address| return Some(if address == "weapon.2.type" { number } else { "1" }.to_string()));
+        let address = weapon.present().next().map(|field| return field.address.clone()).expect("its field");
+        return sheet.called(&address);
+    };
+    assert_eq!([of_save("22"), of_save("99")].map(Option::unwrap_or_default), ["Pistol (Weapon)", "Weapon 1 (Weapon)"], "a sentence names it like the page");
 }
 
 #[test]

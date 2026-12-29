@@ -2,7 +2,7 @@
 //! edit in place replaces only the bytes that were read, after a verified backup.
 
 use crate::prelude::{AppError, Path, fs, sha256_file, write_bytes_atomic};
-use crate::capabilities::save_sheet::sheet_of_package;
+use crate::capabilities::save_sheet::SaveSheet;
 use crate::logging::log_warn;
 use super::content_identity::sha256_bytes;
 use super::save_editing::running_session::running_session_error;
@@ -226,11 +226,9 @@ fn not_as_meant(path: &Path, now: &str) -> AppError
 const NAMED_EDITS: usize = 4;
 
 /// Why a save set has a revision that an edit made: the values it set, by the
-/// names the save's `package` has for them.
-pub(crate) fn edit_reason<'e>(package: Option<&str>, addresses: impl Iterator<Item = &'e str>) -> String
+/// names that `sheet` has for them, or else by their addresses.
+pub(crate) fn edit_reason<'e>(sheet: &SaveSheet, addresses: impl Iterator<Item = &'e str>) -> String
 {
-    // Without the names the addresses tell it, too.
-    let sheet = package.and_then(|package| return sheet_of_package(package).ok().flatten()).unwrap_or_default();
     let mut names: Vec<String> = Vec::new();
     for address in addresses
     {
@@ -307,8 +305,8 @@ mod tests
     #[test]
     fn the_reason_of_an_edit_names_a_few_values()
     {
-        assert_eq!(edit_reason(None, ["player.cash"].into_iter()), "edited: player.cash");
-        assert_eq!(edit_reason(None, ["a", "b", "c", "d", "e", "f"].into_iter()), "edited: a, b, c, d and 2 more");
+        assert_eq!(edit_reason(&SaveSheet::default(), ["player.cash"].into_iter()), "edited: player.cash");
+        assert_eq!(edit_reason(&SaveSheet::default(), ["a", "b", "c", "d", "e", "f"].into_iter()), "edited: a, b, c, d and 2 more");
     }
 
     #[test]
