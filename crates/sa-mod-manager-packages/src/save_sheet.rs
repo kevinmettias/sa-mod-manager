@@ -88,7 +88,8 @@ impl SheetField
     #[must_use]
     pub fn called(&self, value: &str) -> Option<String>
     {
-        if self.is_switch
+        // What a save has as true or false needs no list to be read as yes or no.
+        if self.is_switch || (self.names.is_none() && matches!(value, "true" | "false"))
         {
             return Some(if is_on(value) { "Yes" } else { "No" }.to_string());
         }

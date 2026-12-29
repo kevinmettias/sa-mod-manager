@@ -79,6 +79,10 @@ fn a_number_that_is_yes_or_no_is_told_in_these_words()
     let field = sheet.groups.first().and_then(|group| return group.values.first()?.present().next()).expect("the field");
     let told = ["1", "true", "0", "false"].map(|value| return field.called(value).unwrap_or_default());
     assert_eq!(told, ["Yes", "Yes", "No", "No"]);
+
+    let plain = parse_save_sheet("[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\nfield = \"a\"\n").expect("the sheet");
+    let told = ["1", "true", "false"].map(|value| return plain.told(|_| return Some(value)).remove(0).told);
+    assert_eq!(told, ["1", "Yes", "No"], "only a number can be something else");
 }
 
 #[test]

@@ -5770,3 +5770,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Doors, weapons, health and other places with nothing of the checklist are small coloured squares until the map is near
   enough for their signs, and grow into them. Under the pointer, and while the list "Places" is open, they show their
   signs from afar as well. None lies on the dot of the player any more.
+
+### 2026-12-29 — yes and no in the save editor
+
+- What a save has as true or false is told as "Yes" or "No" everywhere, as in the list of changes and in `saves values`.
+  "Never gets tired: true" stood beside "Free resprays: No".
