@@ -165,18 +165,27 @@ fn a_value_is_found_by_searching_twice_and_kept_in_the_table()
     assert_eq!(game.tell(""), 777);
     assert!(refusal(&game.root, &["memory", "set", "gold", "10000"]).contains("9999"));
 
-    let held = std::thread::scope(|scope| {
-        let root = &game.root;
-        let holding = scope.spawn(move || return told(root, &["memory", "hold", "gold=900", "--for", "2"]));
-        std::thread::sleep(std::time::Duration::from_millis(1200));
-        writeln!(game.input.as_mut().expect("it listens"), "5").expect("told");
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        writeln!(game.input.as_mut().expect("it listens")).expect("told");
-        return holding.join().expect("held");
-    });
-    assert!(held.contains("held: gold at 900"), "{held}");
-    let answers: Vec<String> = game.lines.by_ref().map_while(Result::ok).filter(|line| return line.contains("has ")).take(2).collect();
-    assert!(answers[1].contains("has 900"), "{answers:?}");
+    let mut holder = manager_command(&game.root)
+        .args(of_game(&game.root, &["memory", "hold", "gold=900", "--for", "100"]))
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("the manager holds it");
+    let mut words = BufReader::new(holder.stdout.take().expect("its words")).lines().map_while(Result::ok);
+    assert!(words.any(|line| return line.contains("held: gold at 900")));
+    game.tell("5");
+    // However busy the computer is, it is put back at some time.
+    let begun = std::time::Instant::now();
+    while game.tell("") != 900
+    {
+        assert!(begun.elapsed() < std::time::Duration::from_secs(60), "the game kept what it had set");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    holder.kill().expect("it is let go");
+    holder.wait().expect("it ended");
+    assert_eq!(game.tell("5"), 5);
+    assert_eq!(game.tell(""), 5, "nobody holds it any more");
+    game.out(&["memory", "hold", "gold=900", "--for", "1"]);
+    assert_eq!(game.tell(""), 900, "it was held until the time was over");
 }
 
 #[test]
@@ -231,4 +240,26 @@ fn a_game_that_does_not_run_is_said_to()
     let root = temp_root("memory-nothing");
     fs::write(root.join("gta_sa.exe"), b"MZ").expect("the game");
     assert!(refusal(&root, &["memory", "scan", "5"]).contains("does not run"));
+}
+
+/// What describes a file also describes a structure of the running game, and a part of it becomes a file.
+#[test]
+fn a_place_is_read_with_a_template_and_copied_into_a_file()
+{
+    let game = Game::begin("memory-template");
+    let path = |name: &str| return game.root.join(name).to_str().expect("a plain path").to_string();
+    let [from_there, by_address, copy] = ["there.hexpat", "address.hexpat", "gold.bin"].map(path);
+    fs::write(&from_there, "s32 gold @ 0x00;").expect("a template");
+    fs::write(&by_address, "s32 gold @ $;").expect("another one");
+    let first = game.json(&["memory", "template", &game.gold, "--with", &from_there]);
+    assert_eq!((first["fields"][0]["at"].as_u64(), first["fields"][0]["value"].as_str()), (Some(0), Some("73519287")), "{first}");
+    let second = game.json(&["memory", "template", &game.gold, "--with", &by_address, "--absolute"]);
+    let at = u64::from_str_radix(&game.gold, 16).expect("a place");
+    assert_eq!((second["fields"][0]["at"].as_u64(), second["fields"][0]["value"].as_str()), (Some(at), Some("73519287")), "{second}");
+
+    game.out(&["memory", "copy", &game.gold, "--length", "4", "--out", &copy]);
+    assert_eq!(fs::read(&copy).expect("the copy"), FIRST_GOLD.to_le_bytes());
+    assert!(refusal(&game.root, &["memory", "copy", &game.gold, "--length", "4", "--out", &copy]).contains("cannot write"), "a file that is there stays");
+    assert!(refusal(&game.root, &["memory", "copy", "10", "--length", "4", "--out", &path("none.bin")]).contains("nothing"));
+    assert!(!game.root.join("none.bin").exists());
 }

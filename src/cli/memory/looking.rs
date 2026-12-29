@@ -1,4 +1,5 @@
-//! `memory show`, `code`, `structure` and `watch`: what is around a place, and what uses it.
+//! `memory show`, `code`, `structure`, `template`, `copy` and `watch`: what is around a place, and what
+//! uses it.
 
 use crate::byte_editing::listing::rows;
 use crate::byte_editing::source::ByteSource;
@@ -8,10 +9,13 @@ use crate::live_memory::structure::{Likely, members};
 use crate::live_memory::system::watch::{Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions};
 use crate::prelude::AppError;
+use crate::workspace::file_templates::find_template;
 use crate::workspace::game_memory::Purpose;
+use std::io::Write;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
-use super::{Given, count, open, print_json_report, told};
+use super::super::hex::run_over;
+use super::{Given, count, open, print_json_report, told, usage_error};
 
 pub(super) fn show(mut given: Given) -> Result<(), AppError>
 {
@@ -78,6 +82,71 @@ pub(super) fn structure(mut given: Given) -> Result<(), AppError>
     {
         println!("+{:04X}  {:<8} {}", member.offset, kind(&member.likely), member.text);
     }
+    return Ok(());
+}
+
+/// The bytes from a place on, as if they were a file of their own.
+struct FromPlace<'memory>
+{
+    memory: SpaceBytes<'memory>,
+    at: u64,
+}
+
+impl ByteSource for FromPlace<'_>
+{
+    fn end(&self) -> u64
+    {
+        return self.memory.end().saturating_sub(self.at);
+    }
+
+    fn read(&self, at: u64, into: &mut [u8]) -> bool
+    {
+        return self.at.checked_add(at).is_some_and(|at| return self.memory.read(at, into));
+    }
+}
+
+/// Read what is at a place with a template, as a file is read. Its places count from there, or, with
+/// `--absolute`, are addresses, so that it can follow the ones that stand in the memory.
+pub(super) fn template(mut given: Given) -> Result<(), AppError>
+{
+    let place = given.word("place")?;
+    given.nothing_more()?;
+    let path = find_template(given.value("--with").ok_or_else(|| return usage_error("--with names the template"))?)?;
+    let memory = open(&given, Purpose::Look)?;
+    let at = memory.place(&place)?;
+    let whole = SpaceBytes(&memory.program);
+    if given.has("--absolute")
+    {
+        return run_over(&given, &path, &whole, at);
+    }
+    return run_over(&given, &path, &FromPlace { memory: whole, at }, 0);
+}
+
+/// Write a stretch of the memory to a new file.
+pub(super) fn copy(mut given: Given) -> Result<(), AppError>
+{
+    const AT_ONCE: usize = 1 << 20;
+    let place = given.word("place")?;
+    given.nothing_more()?;
+    let length = given.parsed("--length", count)?.ok_or_else(|| return usage_error("--length says how many bytes"))?;
+    let out = given.value("--out").ok_or_else(|| return usage_error("--out names the new file"))?;
+    let memory = open(&given, Purpose::Look)?;
+    let source = FromPlace { memory: SpaceBytes(&memory.program), at: memory.place(&place)? };
+    let cannot = |why: &dyn std::fmt::Display| return told(format!("cannot write {out}: {why}"));
+    // Read before the file is made, so that a wrong place leaves none behind.
+    let missing = || return told(format!("the game has nothing for some of the {length} bytes from {place} on"));
+    let first = source.bytes(0, length.min(AT_ONCE)).ok_or_else(missing)?;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(out).map_err(|err| return cannot(&err))?;
+    file.write_all(&first).map_err(|err| return cannot(&err))?;
+    let mut done = first.len();
+    while done < length
+    {
+        let at = u64::try_from(done).map_err(|err| return cannot(&err))?;
+        let next = source.bytes(at, length.saturating_sub(done).min(AT_ONCE)).ok_or_else(missing)?;
+        file.write_all(&next).map_err(|err| return cannot(&err))?;
+        done = done.saturating_add(next.len());
+    }
+    println!("{length} bytes from {} written to {out}", memory.program.name_of(source.at));
     return Ok(());
 }
 

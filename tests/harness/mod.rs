@@ -126,7 +126,8 @@ pub fn command_of(program: &str) -> Command
     return command;
 }
 
-fn manager_command(root: &Path) -> Command
+/// The manager, kept away from the settings, logs and saves of whoever runs the tests.
+pub fn manager_command(root: &Path) -> Command
 {
     let mut command = command_of(binary());
     command.current_dir(root);

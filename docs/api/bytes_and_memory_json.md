@@ -29,6 +29,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory scan`, `next`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
 | `memory show` | `at`, `place`, `bytes` |
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
+| `memory template` | as `hex template` |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |
 | `memory speed` | `speed`, where 1 is as usual |
 

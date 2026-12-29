@@ -19,6 +19,7 @@ mod templates;
 mod tools;
 
 pub(super) use self::code::print_code;
+pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
 const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, assemble, patch, template, templates, note, notes, open, tools";

@@ -83,6 +83,8 @@ the table stands for its place too.
 | Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
 | Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
 | See what is around a place | `memory show <place>`, `memory structure <place>`, `memory code <place>` |
+| Read a structure with a template | `memory template <place> --with player.hexpat`; with `--absolute` the template sees addresses and can follow them |
+| Make a file of a part of the memory | `memory copy <place> --length 4096 --out part.bin`, for the Bytes page or another editor |
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
 | Switch an entry while playing | `memory key money Num1`, `memory key money none` |

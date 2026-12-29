@@ -13,14 +13,14 @@ mod looking;
 mod searching;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, watch, speed, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, template, copy, watch, speed, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
-        "--max", "--script", "--step", "--depth", "--in", "--from", "--to",
+        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out",
     ],
-    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes"],
+    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute"],
 };
 
 pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -49,6 +49,8 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "show" => looking::show(given),
         "code" => looking::code(given),
         "structure" => looking::structure(given),
+        "template" => looking::template(given),
+        "copy" => looking::copy(given),
         "watch" => looking::watch_place(given),
         "speed" => speed(given),
         "key" => table::key(given),
