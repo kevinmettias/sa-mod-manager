@@ -10,10 +10,7 @@ impl ManagerWindow
     pub(in crate::actions) fn show_save_set_created(&mut self, created: &SaveSetSummary)
     {
         self.inputs.save.new_set.clear();
-        self.status = format!(
-            "created save set {} ({} revision(s))",
-            created.name, created.revisions
-        );
+        self.status = format!("The save set {} holds a copy of the game's saves", created.name);
         self.last_error = None;
         self.save_panel.sessions_checked = false;
         self.refresh_save_sessions();
@@ -27,7 +24,7 @@ impl ManagerWindow
     /// Show that a profile was bound to a save set.
     pub(in crate::actions) fn show_save_set_bound(&mut self, profile: &str, set: &str)
     {
-        self.status = format!("{profile} is bound to save set {set}");
+        self.status = format!("{profile} plays on the save set {set}");
         self.last_error = None;
         if let Err(err) = self.reload_state()
         {
@@ -45,7 +42,7 @@ impl ManagerWindow
     /// Show that a profile no longer binds a save set.
     pub(in crate::actions) fn show_save_set_unbound(&mut self, profile: &str)
     {
-        self.status = format!("{profile} no longer binds a save set");
+        self.status = format!("{profile} plays on the game's own saves again");
         self.last_error = None;
         if let Err(err) = self.reload_state()
         {
@@ -61,10 +58,7 @@ impl ManagerWindow
     /// Show a manual capture into the bound save set.
     pub(in crate::actions) fn show_save_set_captured(&mut self, set: &str, captured: &SaveSetRevision)
     {
-        self.status = format!(
-            "captured {} into save set {set}",
-            captured.id
-        );
+        self.status = format!("The saves of the game are kept in {set}");
         self.last_error = None;
         self.save_panel.sessions_checked = false;
         self.refresh_save_sessions();
@@ -80,7 +74,7 @@ impl ManagerWindow
         let name = self.inputs.save.new_set.trim().to_string();
         if name.is_empty()
         {
-            self.status = "enter a name for the new save set".to_string();
+            self.status = "Type a name for the new save set first".to_string();
             return;
         }
         let profile = self.selected_profile.clone();
@@ -147,7 +141,7 @@ impl ManagerWindow
     pub(crate) fn capture_bound_save_set(&mut self)
     {
         let Some(set) = self.selected_profile_save_set() else {
-            self.status = "the selected profile does not bind a save set".to_string();
+            self.status = "This profile plays on no save set".to_string();
             return;
         };
         let profile = self.selected_profile.clone();

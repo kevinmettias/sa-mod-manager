@@ -594,164 +594,179 @@ hints! {
         when: "When a file is in the game folder and you do not know where it comes from.",
     }
 
-    SAVE_SETS = "Save sets and sessions" {
-        what: "A save set keeps saves apart from the others, with every state they had. A profile that uses one plays on it: its saves are put in place before the game starts, and the progress is kept afterwards. Sessions are these games.",
-        why: "Two playthroughs with other mods cannot spoil each other's saves.",
-        when: "When you want to look into the versions behind a profile, or a game was cut off.",
+    SAVE_SETS = "Save sets" {
+        what: "A save set keeps saves apart from the others, with every state they had. A profile that plays on one gets its saves before the game starts, and the progress is kept in it afterwards. The saves of the game itself stay as they are.",
+        why: "Two games that should not mix each keep their own saves, and an old state can be looked up again.",
+        when: "When you play a second game beside your main one, or try a mod that could harm a save.",
     }
-    SETS_READ = "Refresh the save sets" {
-        what: "Reads the sets, their revisions and the list of sessions again from the disk. No save is changed.",
-        why: "It also shows a game that has ended since this page was opened.",
-        when: "After you played, if the list below still shows the old state.",
+    SETS = "All save sets" {
+        what: "Every set of this game, with how many states of it were kept. The line in the accent colour is the one that the open profile plays on.",
+        why: "You see which games you have, and which one the next start goes on with.",
+        when: "When you want to go on with another game, or look up what one of them had.",
+    }
+    SETS_READ = "Read the save sets again" {
+        what: "Reads the sets, their states and the list of games again from the disk. No save is changed.",
+        why: "What another window or a command did shows up here.",
+        when: "When a set is missing that you have just made somewhere else.",
     }
     SET_NAME = "Name of a new save set" {
-        what: "How the new set is to be called. The name must not be in use yet, and nothing is made before you click Create from live.",
-        why: "A name such as that of the playthrough makes it easy to find among several.",
-        when: "Before you put the present saves away as a set of their own.",
+        what: "How the new set is to be called. The name must not be in use yet, and nothing is made before you click the button beside it.",
+        why: "A good name says which game it is, such as the profile and the month.",
+        when: "Before you make a set.",
     }
-    SET_CREATE = "Create from live" {
-        what: "Copies the saves that the game has now into a new set with the name beside this button. The saves of the game stay where they are, and no profile uses the set until you bind it.",
-        why: "The state of today is kept apart, whatever happens to your saves later.",
-        when: "Before you begin a second playthrough, or let somebody else play.",
+    SET_CREATE = "Copy the game's saves into it" {
+        what: "Makes a new set with this name and copies the saves into it that the game has now. The saves of the game stay where they are, and no profile plays on the set until you choose it.",
+        why: "You get a second game that begins where the first one is.",
+        when: "Before you try something with a mod that your main game should not have.",
     }
-    BOUND_SET = "The save set of this profile" {
-        what: "Which set the open profile plays on. Without one it plays on the saves of the game itself, unless it is set to keep saves of its own.",
-        why: "You know beforehand which progress you will find in the game.",
-        when: "Before you start the game with a profile that you have not used for a while.",
+    BOUND_SET = "What this profile plays on" {
+        what: "The saves that the next start uses. Without a set these are the ones in the game's own folder, unless the profile is set to keep saves of its own.",
+        why: "You know which game goes on before you press Play.",
+        when: "Before you start the game, above all after a change of the profile.",
     }
-    CAPTURE = "Capture live into bound set" {
-        what: "Adds the saves that the game has now to the set of this profile as a new revision. The next start goes on from it. Earlier revisions stay, and the saves of the game are not changed.",
-        why: "Progress that was made without the manager is not left behind.",
-        when: "After you played with a start from outside, or copied a save into the folder.",
+    KEEP_NOW = "Keep the saves as they are" {
+        what: "Adds the saves that the game has now to the set of this profile as its newest state. The next start goes on from it. Earlier states stay, and the saves of the game are not changed.",
+        why: "What was saved without the manager is not lost to the set.",
+        when: "After you played without the manager, or put a save into the folder yourself.",
     }
-    UNBIND = "Unbind" {
-        what: "The open profile no longer plays on its set. It happens at once, and no save is deleted: the set stays in the list and can be bound again.",
-        why: "The profile then uses the saves of the game like any start without the manager.",
-        when: "When a profile should go on with your usual saves.",
+    PLAY_ON_OWN = "Play on the game's own saves" {
+        what: "The open profile plays on no set any more. It happens at once and deletes no save: the set stays in the list, and you can choose it again.",
+        why: "The profile goes back to the saves that every other one uses.",
+        when: "When you are through with a second game, or chose the wrong set.",
     }
     SAVE_SET = "A save set" {
-        what: "Saves that are kept apart, with the number of states that were kept and the one from which the next game goes on. The coloured line is the set of the open profile.",
-        why: "You see where each playthrough stands without starting it.",
-        when: "When you want to give a profile other saves, or look for an earlier state.",
+        what: "Saves that are kept apart, with the number of states that were kept and when the last one was.",
+        why: "The newest one tells which game you played last.",
+        when: "When you look for a certain game among several.",
     }
-    SET_REVISIONS = "Revisions" {
-        what: "Lists below every state of this set that was kept, one for each game, and lets you compare two of them. It only reads.",
-        why: "Between two states you can see what a game added.",
-        when: "When a save was still right some games ago.",
+    SET_STATES = "States" {
+        what: "Lists below this line every state of the set that was kept, the newest first, and lets you see what came since each of them. It only reads.",
+        why: "A set forgets nothing: here is what it had, and when.",
+        when: "When you want to know how far a game was on a certain day.",
+    }
+    STATES_CLOSE = "Fold the states away" {
+        what: "Closes the list of the states below this set.",
+        why: "The other sets are in sight again.",
+        when: "When you have found what you looked for.",
     }
     SET_IS_OURS = "This profile's set" {
-        what: "The open profile plays on this set: the next start puts its saves in place, and what you achieve is kept in it as a new revision.",
-        why: "You see at once where the progress of the next game will go.",
-        when: "Before you play, if you have several sets.",
+        what: "The open profile plays on this set: the next start puts its saves in place, and what you achieve is kept in it as a new state.",
+        why: "You see at once which set the next game goes to.",
+        when: "Before you start the game with a profile that you have not used for long.",
     }
-    BIND = "Bind" {
-        what: "Lets the open profile play on this set from the next start on, in place of the one it uses now. No save is moved or deleted.",
-        why: "One playthrough can be continued with another set of mods.",
-        when: "When you made a new profile and want to go on with progress you have.",
+    PLAY_ON_SET = "Play on it" {
+        what: "Lets the open profile play on this set from the next start on, in place of what it uses now. No save is moved or deleted.",
+        why: "You change from one game to the other without copying files.",
+        when: "When you want to go on with this game.",
     }
-    REVISIONS_OF = "The revisions of a set" {
-        what: "Every state of the set named here, one a line. A revision is written once and not changed afterwards.",
-        why: "Each of them is a point to which the playthrough can be compared.",
-        when: "When you want to find out in which game something was lost.",
+    STATE = "One kept state" {
+        what: "The saves as they were at one moment, why they were kept, and what is known of them. A state is written once and not changed afterwards.",
+        why: "It is a point that you can compare with, however much you played since.",
+        when: "When you look for the state before something went wrong.",
     }
-    FROM_TO = "From and to" {
-        what: "The two round buttons in front of each line: the first marks the older state of a comparison, the second the newer one. Diff selected then compares the two.",
-        why: "Any two states can be compared, not only neighbours.",
-        when: "Before you click Diff selected.",
+    STATE_IS_ACTIVE = "Goes on from here" {
+        what: "The next game on this set begins with the saves of this state. It is the newest one, unless you went back to another.",
+        why: "You see what you will find in the game.",
+        when: "Before you start, when a set had several states on one day.",
     }
-    REVISION_COLUMN = "Revision" {
-        what: "Below stand the number of each state, why it was kept, where it came from in square brackets, and what is known of its saves. The one marked as active is where the next game goes on.",
-        why: "The number and the reason tell which state you are looking at.",
-        when: "When you look for the state before a certain game.",
+    COMPARE_STATE = "What came since" {
+        what: "Compares this state with the one that the next game goes on from: which save files are new, changed or gone, and what lies between them in progress and money.",
+        why: "You see what the games since then brought, without starting the game.",
+        when: "When you wonder whether an evening was kept, or how far you were back then.",
     }
-    ARTIFACT_LABEL = "Link artifact as" {
-        what: "The two fields beside these words describe files from other tools that belong to a state: which tool made them, and in what form they are. They are used by Import snapshot and by Link.",
-        why: "Months later you still know what a file is and which program opens it.",
-        when: "Only if you use recordings, emulators or test tools together with your saves.",
+    COMPARE_CLOSE = "Close the comparison" {
+        what: "Takes the comparison below this line away.",
+        why: "The list is short again.",
+        when: "When you have read it.",
     }
-    PROVIDER = "Provider" {
-        what: "Which tool the files come from. Import snapshot and Link need it, and an import takes one of these: save-file, runtime, emulator, input-lab or xvpe.",
-        why: "Files of different tools are kept apart by this word.",
-        when: "Before you click one of the two.",
+    MORE_STATES = "Older states" {
+        what: "Lists all states of this set, and with a second click only the newest again.",
+        why: "A set that is played for months has many of them.",
+        when: "When the state that you look for is older than those shown.",
     }
-    FORMAT = "Format" {
-        what: "In what form the file is, in words of your own. It may stay empty, and it is only noted beside the file.",
-        why: "It helps you to pick the right program for it later.",
-        when: "When a tool writes files in more than one form.",
+    DIFF_TOTAL = "The save files since then" {
+        what: "How many save files came, changed or went from this state to the one that the next game goes on from.",
+        why: "Without a change nothing was saved in between.",
+        when: "When you want to be sure that a game was kept.",
     }
-    IMPORT_SNAPSHOT = "Import a snapshot" {
-        what: "Asks for a folder and copies what is in it into this set as a new revision. The next game of the set goes on from it. The folder itself is not changed. The field for the provider has to be filled in first.",
-        why: "A state from another tool or another computer gets its place in the history.",
-        when: "When you want to go on with saves from elsewhere and keep your own.",
-    }
-    REVISION_FROM = "Compare from this one" {
-        what: "Makes this revision the older side of the comparison. Only one line can be chosen in this column.",
-        why: "What the other state has more than this one is shown as added.",
-        when: "Choose the state before the game that you want to look at.",
-    }
-    REVISION_TO = "Compare to this one" {
-        what: "Makes this revision the newer side of the comparison. At first it is the one from which the next game goes on.",
-        why: "Everything that came since the other state is listed for it.",
-        when: "Choose the state after the game that you want to look at.",
-    }
-    REVISION = "One kept state" {
-        what: "The saves as they were at one moment: their number, why they were kept, where they came from, and what is known of them. The one marked as active is where the next game of this set goes on.",
-        why: "It is a point in your playthrough that nothing overwrites.",
-        when: "When you look for the last state in which all was well.",
-    }
-    LINK_ARTIFACT = "Link a file" {
-        what: "Asks for a file and notes its place and its fingerprint beside this revision. The file is not copied, so it has to stay where it is. The field for the provider has to be filled in first.",
-        why: "A recording or a report is found again together with the save it belongs to.",
-        when: "When you made something with another tool from exactly this state.",
-    }
-    UNLINK_ARTIFACT = "Take the link away" {
-        what: "Forgets that this file belongs to the revision. It happens at once, and the file itself is not touched.",
-        why: "The line stays short, and does not point at a file that is gone.",
-        when: "When you moved or deleted the file, or linked the wrong one.",
-    }
-    DIFF = "Diff selected" {
-        what: "Compares the two chosen revisions and lists below which save files were added, removed or changed, and what progress lies between them. Both stay as they are.",
-        why: "You see what a game did to your saves without loading either of them.",
-        when: "When you are not sure which of two states is the better one.",
-    }
-    DIFF_TOTAL = "The difference in figures" {
-        what: "The two states that are compared, and how many save files were added (+), removed (-) or changed (~) from the first to the second. The rest are the same in both.",
-        why: "A file that was removed is the first thing to look for when a save is missing.",
-        when: "After each click on Diff selected.",
-    }
-    DIFF_PROGRESS = "The progress between them" {
-        what: "What the save of the second state has more or less than that of the first, such as missions, money or hours, as far as the saves of this game can be read.",
-        why: "It is quicker than loading both saves and comparing them yourself.",
-        when: "When you want to know what an evening of playing brought.",
+    DIFF_PROGRESS = "What changed in the save" {
+        what: "What the save of this state said, and after the arrow what the present one says, as far as the saves of this game can be read.",
+        why: "It is the progress of all games since then in one line.",
+        when: "When you compare two evenings, or look for the moment at which something was lost.",
     }
     DIFF_FILE = "A save file that differs" {
-        what: "One file that is not the same in both states. A plus stands for a new one, a minus for one that is gone, and a wave for one with another content.",
-        why: "It names the very save that is concerned.",
-        when: "When you look for one certain save.",
+        what: "One file that is not the same in both states, and what became of it: new, changed or gone.",
+        why: "The number in its name is the slot in the game, so you see which game was saved.",
+        when: "When you use several slots and want to know which one a game wrote.",
+    }
+    OTHER_TOOLS = "Files of other tools" {
+        what: "For recordings, emulator states and other files that belong to one of these states: brings a folder in as a new state, or notes a file beside one. A click unfolds it.",
+        why: "What another tool made can be found again with the save that it belongs to.",
+        when: "When you test with such a tool. For playing it is not needed.",
+    }
+    PROVIDER = "The tool" {
+        what: "Which tool the files come from. Both buttons need it, and bringing a folder in takes one of these: save-file, runtime, emulator, input-lab or xvpe.",
+        why: "The manager checks some kinds of files, and has to know which it has.",
+        when: "Before you bring something in or note a file.",
+    }
+    FORMAT = "The form of the file" {
+        what: "In what form the file is, in words of your own. It may stay empty, and it is only noted beside the file.",
+        why: "It helps you to tell two files of one tool apart later.",
+        when: "When a tool writes several kinds of files.",
+    }
+    IMPORT_SNAPSHOT = "Bring a folder in" {
+        what: "Asks for a folder and copies what is in it into this set as its newest state. The next game of the set goes on from it. The folder itself is not changed.",
+        why: "Saves that another tool made become part of this game.",
+        when: "When you have saves from elsewhere that this set should go on with.",
+    }
+    LINKED_STATE = "The state that a file belongs to" {
+        what: "Which state the next file is noted beside. At first it is the one that the next game goes on from.",
+        why: "A recording is of use only with the save that it begins with.",
+        when: "Before you note a file that belongs to an older state.",
+    }
+    LINK_FILE = "Note a file" {
+        what: "Asks for a file and notes its place and its fingerprint beside the chosen state. The file is not copied, so it has to stay where it is.",
+        why: "You find it again with the save that it belongs to, and see whether it was changed.",
+        when: "After a recording or a test that began with this state.",
+    }
+    LINKED_FILE = "A noted file" {
+        what: "A file of another tool that belongs to a state, with the place where it lies. The manager keeps no copy of it.",
+        why: "You know which file goes with which save.",
+        when: "When you want to repeat a test.",
+    }
+    UNLINK_FILE = "Take it away" {
+        what: "Forgets that this file belongs to the state. It happens at once, and the file itself is not touched.",
+        why: "Files that no longer exist need not stand here.",
+        when: "When you noted the wrong file.",
+    }
+    PAST_GAMES = "Played on save sets" {
+        what: "The last games that were played on a set of this game, the newest first. Games on the game's own saves are on the Saves page.",
+        why: "You see which game brought which progress, and that it was kept.",
+        when: "When some progress is missing and you want to know where it went.",
     }
     IN_PLAY = "The game is running" {
-        what: "The game was started with the saves of this set. When it closes, they are kept as a new revision, and nothing has to be done for it.",
+        what: "The game was started with the saves of this set. When it closes, they are kept as a new state, and nothing has to be done for it.",
         why: "You know where the progress of the present game will be kept.",
         when: "While you play. Do not copy saves by hand before the game is closed.",
     }
-    NOTHING_INTERRUPTED = "No game was cut off" {
-        what: "Every game that was started with a save set has ended in the usual way, and its progress is kept.",
-        why: "You can start the next one without losing anything.",
-        when: "After a crash, to see that your saves are where they belong.",
+    NOTHING_PLAYED = "Nothing played on a set" {
+        what: "No game of this list was started with a save set. As long as a profile plays on the game's own saves nothing is noted here.",
+        why: "An empty list is no sign of a fault.",
+        when: "Before your first game on a set.",
     }
     INTERRUPTED = "A game that was cut off" {
         what: "The manager put saves in place for this game and could not tidy up afterwards, because it or the computer was stopped. The progress may lie only in the save folder and not be in the set yet.",
         why: "You learn of it before another start mixes the saves up.",
-        when: "When you see it, click Recover interrupted session before you play again.",
+        when: "When you see it, keep its progress with the button below before you play again.",
     }
-    RECOVER = "Recover interrupted session" {
-        what: "Keeps the progress of the game that was cut off as the newest revision of its set, and then puts back the saves that were there before and are in no set. You are asked first.",
+    RECOVER = "Keep its progress" {
+        what: "Keeps the progress of the game that was cut off as the newest state of its set, and then puts back the saves that were there before and are in no set. You are asked first.",
         why: "Neither the progress nor your other saves are lost.",
         when: "After a crash of the computer or the manager, once the game is really closed.",
     }
-    SESSION = "One game with a save set" {
-        what: "The name of the session, its set, how far it got (finalized means that all is done), the number the game gave back when it closed, and how many save files were added (+), changed (~) or removed (-).",
-        why: "It tells which game brought which progress, and whether it was kept.",
-        when: "When some progress is missing and you want to know where it went.",
+    PAST_GAME = "One game on a set" {
+        what: "When it began, on which set, how long it took, which save files it brought, and with what error the game closed, if it did.",
+        why: "It tells which evening brought which progress, and whether it was kept.",
+        when: "When you look for the game in which something was lost.",
     }
 }

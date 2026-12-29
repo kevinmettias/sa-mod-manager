@@ -160,6 +160,7 @@ impl ManagerWindow
                 diff_from: None,
                 diff_to: None,
                 diff_report: None,
+                linked_state: None,
                 sessions_checked: false,
                 policy: None,
                 policy_of: None,

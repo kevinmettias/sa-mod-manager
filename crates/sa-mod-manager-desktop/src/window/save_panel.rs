@@ -53,6 +53,8 @@ pub(crate) struct SavePanelState
     pub(crate) diff_from: Option<String>,
     pub(crate) diff_to: Option<String>,
     pub(crate) diff_report: Option<SaveSetDiff>,
+    /// The state of the open set that a file of another tool is noted beside.
+    pub(crate) linked_state: Option<String>,
     pub(crate) sessions_checked: bool,
     /// Save policy and discovered slots for the Saves tab.
     pub(crate) policy: Option<ResolvedSavePolicy>,
