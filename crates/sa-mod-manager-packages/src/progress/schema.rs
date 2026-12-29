@@ -4,7 +4,7 @@
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use super::amounts::{AmountSchema, AmountSpec};
-use super::applies::AppliesWhen;
+use super::applies::{AppliesWhen, Wording};
 use super::campaign::{CampaignSchema, Campaigns};
 use super::counts_while::CountsWhile;
 use super::early::{Early, EarlySchema};
@@ -127,6 +127,8 @@ pub struct ProgressLayout
     pub mark_note: Option<String>,
     /// What the fields of a save have to be to each other.
     pub(super) field_rules: Vec<FieldRule>,
+    /// Other names of the items, for some of the saves.
+    pub(super) wordings: Vec<Wording>,
     /// Every declared completion figure. The three fields above hold the first
     /// one until [`ProgressLayout::for_save`] picks the save's own.
     pub(super) game_percents: Vec<GamePercent>,
@@ -162,6 +164,8 @@ struct ProgressFile
     categories: Vec<CategorySchema>,
     #[serde(default, rename = "field_rule")]
     field_rules: Vec<FieldRuleSchema>,
+    #[serde(default, rename = "wording")]
+    wordings: Vec<Wording>,
 }
 
 /// `[save_name]`: the text by which the player knows a save in a list.
@@ -315,6 +319,10 @@ pub fn parse_progress_with_codecs(
         .iter()
         .map(|rule| return rule.resolve(&categories).map_err(|reason| return AppError::Usage(format!("progress.toml: {reason}"))))
         .collect::<Result<Vec<FieldRule>, AppError>>()?;
+    for wording in &parsed.wordings
+    {
+        wording.check(&categories).map_err(|reason| return AppError::Usage(format!("progress.toml: {reason}")))?;
+    }
     let first = game_percents.first().cloned();
     let mut layout = ProgressLayout {
         game_percent_field: None,
@@ -326,6 +334,7 @@ pub fn parse_progress_with_codecs(
         play_time: parsed.play_time,
         mark_note: parsed.mark_note,
         field_rules,
+        wordings: parsed.wordings,
         game_percents,
         story: None,
         skills: None,

@@ -5731,3 +5731,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   did so already.
 - "Turn on for all Steam games" passes over a game that has launch options of its own and names it, where it stopped and
   changed nothing. An entry of the manager with an older path of its programs is written anew without being asked twice.
+
+### 2026-12-29 — the rewards of Saints Row 2 as the game that is played has them
+
+- With Gentlemen of the Row the rewards go by what that mod gives: "Silenced Pistol, mug 60 people" in place of
+  "Paintball Mask, or the Silenced Pistol with Gentlemen of the Row". A save of the stock game has the names of the stock
+  game.
+- Carlos was offered as something to do since "Visiting Hours", though that mod gives him with "Corporate Meltdown". Mr.
+  Wong, Jane Valderama, the CDs and barnstorming follow that mod as well.
+- For packages: `[[wording]]` in `progress.toml` has other names for some of the saves, and `only_for` in an
+  `[[available]]` table of `story.toml` other conditions. The contract is 1.9.

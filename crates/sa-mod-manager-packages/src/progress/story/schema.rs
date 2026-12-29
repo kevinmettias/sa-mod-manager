@@ -4,6 +4,7 @@
 use crate::prelude::*;
 use super::facts::{Facts, Risk};
 use super::hours::{Clock, Hours};
+use super::super::applies::AppliesWhen;
 use super::{Characters, Need, People, Story, StoryEvent, StoryPart, Window, item_key};
 use super::super::item_patterns::matches_pattern;
 use super::super::schema::ProgressLayout;
@@ -69,6 +70,8 @@ struct EventSchema
 struct WindowSchema
 {
     items: Vec<String>,
+    /// The saves this table is for, where a mod gives an item under other conditions.
+    only_for: Option<AppliesWhen>,
     #[serde(default)]
     after: Vec<NeedSchema>,
     #[serde(default)]
@@ -184,6 +187,7 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
     {
         let items = references.items(&window.items)?;
         let shared = Window {
+            only_for: window.only_for.clone(),
             after: references.needs(&window.after)?,
             after_any: references.needs(&window.after_any)?,
             until: references.all(&window.until)?,
@@ -398,7 +402,7 @@ fn named_by<'k>(patterns: &[String], keys: impl Iterator<Item = &'k String> + Cl
 
 /// In which part each item opens: the last part that what it needs lies in.
 /// Something that needs nothing is there from the first part on.
-fn opening_parts(story: &Story) -> BTreeMap<String, usize>
+pub(super) fn opening_parts(story: &Story) -> BTreeMap<String, usize>
 {
     let mut parts: BTreeMap<String, usize> = BTreeMap::new();
     for (index, part) in story.parts.iter().enumerate()

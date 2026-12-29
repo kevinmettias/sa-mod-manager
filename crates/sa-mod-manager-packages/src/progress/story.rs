@@ -13,6 +13,8 @@ mod tests;
 mod words;
 
 use crate::prelude::*;
+use crate::save_layout::annotated::AnnotatedLayout;
+use super::applies::AppliesWhen;
 use super::save_fields::SaveFields;
 use super::state::ItemState;
 use self::facts::Risk;
@@ -98,6 +100,8 @@ struct StoryEvent
 #[derive(Clone, Debug)]
 struct Window
 {
+    /// The saves it is for; `None` for all of them.
+    only_for: Option<AppliesWhen>,
     after: Vec<Need>,
     /// One of these is enough.
     after_any: Vec<Need>,
@@ -150,6 +154,28 @@ impl Story
     pub(super) fn states(&self) -> impl Iterator<Item = &ItemState>
     {
         return self.events.iter().map(|event| return &event.state);
+    }
+
+    /// The story as one save has it. What an item has for such saves takes the place of
+    /// what it has for all of them.
+    pub(super) fn for_save(mut self, annotated: &AnnotatedLayout) -> Self
+    {
+        if self.windows.iter().all(|window| return window.only_for.is_none())
+        {
+            return self;
+        }
+        let windows = &self.windows;
+        let is_for_save = |index: &usize| {
+            let only_for = windows.get(*index)?.only_for.as_ref();
+            return only_for.map(|saves| return saves.holds(annotated));
+        };
+        self.windows_of.retain(|_, indices| {
+            let has_own = indices.iter().any(|index| return is_for_save(index) == Some(true));
+            indices.retain(|index| return is_for_save(index) == has_own.then_some(true));
+            return !indices.is_empty();
+        });
+        self.opens_in = self::schema::opening_parts(&self);
+        return self;
     }
 
     fn add_window(&mut self, window: Window, items: Vec<String>)

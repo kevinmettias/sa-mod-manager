@@ -1,4 +1,5 @@
 use crate::parse_save_layout;
+use crate::progress::story::parse_story;
 use crate::progress::{ManualMarks, evaluate_progress, parse_progress};
 use crate::save_layout::annotated::AnnotatedLayout;
 
@@ -69,6 +70,67 @@ fn a_save_gets_only_the_categories_of_the_game_that_wrote_it()
     assert_eq!(category_ids(1), ["first", "both"]);
     assert_eq!(category_ids(2), ["second", "both"]);
     assert_eq!(category_ids(3), ["both"]);
+}
+
+const WORDING: &str = r#"
+[[wording]]
+when = { field = "header.edition", equals = 2 }
+names = { "both/only" = "Something else" }
+"#;
+
+#[test]
+fn an_item_goes_by_the_name_that_the_game_of_the_save_has_for_it()
+{
+    let name = |edition: u32| {
+        let layout = parse_progress(&format!("{PROGRESS}{WORDING}")).expect("progress parses").for_save(&save(edition, 10.0, 25.0));
+        let both = layout.categories.into_iter().find(|category| return category.id == "both");
+        return both.and_then(|both| return both.items.into_iter().next()).map(|item| return item.name);
+    };
+    assert_eq!(name(1).as_deref(), Some("Only"));
+    assert_eq!(name(2).as_deref(), Some("Something else"));
+
+    let refused = |from: &str, to: &str| {
+        let wording = WORDING.replace(from, to);
+        return parse_progress(&format!("{PROGRESS}{wording}")).expect_err("it is refused").to_string();
+    };
+    assert!(refused("both/only", "both/other").contains("which is no item"));
+    assert!(refused("Something else", " ").contains("no name for `both/only`"));
+}
+
+const FEAT: &str = r#"
+[[category]]
+id = "feats"
+name = "Feats"
+item = [
+    { id = "mission", name = "A mission", state = { field = "stats.first_figure", at_least = 1 } },
+    { id = "feat", name = "A feat", state = { field = "stats.second_figure", at_least = 1 } },
+]
+"#;
+
+const WHEN_IT_OPENS: &str = r#"
+[[available]]
+items = ["feats/mission"]
+[[available]]
+items = ["feats/feat"]
+[[available]]
+items = ["feats/feat"]
+only_for = { field = "header.edition", equals = 2 }
+after = ["feats/mission"]
+"#;
+
+#[test]
+fn a_feat_opens_as_the_game_of_the_save_has_it()
+{
+    let state = |edition: u32| {
+        let mut layout = parse_progress(FEAT).expect("progress parses");
+        layout.story = Some(parse_story(WHEN_IT_OPENS, &layout).expect("the story parses"));
+        let annotated = save(edition, 0.0, 0.0);
+        let report = evaluate_progress(&layout.for_save(&annotated), &annotated, &ManualMarks::default());
+        let report = serde_json::to_value(report).expect("the report is written");
+        return report.pointer("/story/items/feats~1feat/state").and_then(serde_json::Value::as_str).map(str::to_string);
+    };
+    assert_eq!(state(1).as_deref(), Some("now"), "the rule of the other edition says nothing here");
+    assert_eq!(state(2).as_deref(), Some("later"), "it takes the place of the rule for all");
 }
 
 #[test]

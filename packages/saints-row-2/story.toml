@@ -849,14 +849,14 @@ reward = "Level 6: 30% more damage in melee"
 items = ["activities/fight_pr-1"]
 after = ["missions/tss02"]
 reward = "Level 3: Legal Lee as a homie. Level 6: Troy as a homie"
-note = "With Gentlemen of the Row: the gold Desert Eagle at level 3. Mr. Wong takes the place of Legal Lee, and comes with \"One Man's Junk...\"."
+note = "With Gentlemen of the Row: the gold plated GDHC .50 at level 3. Mr. Wong takes the place of Legal Lee, and comes with \"One Man's Junk...\"."
 
 [[available]]
 items = ["activities/fight_pr-2", "activities/fight_pr-3"]
 after = ["activities/fight_pr-1"]
 in_order = true
 reward = "Level 3: Legal Lee as a homie. Level 6: Troy as a homie"
-note = "With Gentlemen of the Row: the gold Desert Eagle at level 3. Mr. Wong takes the place of Legal Lee, and comes with \"One Man's Junk...\"."
+note = "With Gentlemen of the Row: the gold plated GDHC .50 at level 3. Mr. Wong takes the place of Legal Lee, and comes with \"One Man's Junk...\"."
 
 [[available]]
 items = ["activities/fight_pr-4", "activities/fight_pr-5", "activities/fight_pr-6"]
@@ -1049,14 +1049,14 @@ reward = "Level 6: unlimited ammo for submachine guns from your cribs"
 items = ["activities/torch_ap-1"]
 after = ["missions/tss02"]
 reward = "Level 3: Brotherhood notoriety falls 5% faster. Level 6: Brotherhood notoriety falls 15% faster. All 12 Trail Blazing levels: a fire suit to wear"
-note = "With Gentlemen of the Row: the SPAS-12 shotgun at level 3."
+note = "With Gentlemen of the Row: the AS12 Riot at level 3."
 
 [[available]]
 items = ["activities/torch_ap-2", "activities/torch_ap-3"]
 after = ["activities/torch_ap-1"]
 in_order = true
 reward = "Level 3: Brotherhood notoriety falls 5% faster. Level 6: Brotherhood notoriety falls 15% faster. All 12 Trail Blazing levels: a fire suit to wear"
-note = "With Gentlemen of the Row: the SPAS-12 shotgun at level 3."
+note = "With Gentlemen of the Row: the AS12 Riot at level 3."
 
 [[available]]
 items = ["activities/torch_ap-4", "activities/torch_ap-5", "activities/torch_ap-6"]
@@ -1810,7 +1810,7 @@ note = "You get it for finishing \"Down Payment\"."
 
 [[available]]
 items = ["cribs/SB_Aisha"]
-note = "It is yours from the start with Gentlemen of the Row."
+note = "It is yours from the start."
 
 [[available]]
 items = ["cribs/HE_Loft_Crib", "cribs/AI_Hotel_Crib"]
@@ -1851,12 +1851,23 @@ note = "Buy it at the marker in front of it."
 items = ["cds/*"]
 after = ["missions/tss01"]
 reward = "A free song for the radio at 10, 20, 30 and 40. All 50: every song in the shops is free"
-note = "Gentlemen of the Row gives an outfit for every 10 instead: The Vercetti, The Croft Classic, The ENigma, The 47 and The Solo."
+
+[[available]]
+items = ["cds/*"]
+only_for = { field = "cribs.count", equals = 14 }
+after = ["missions/tss01"]
+reward = "An outfit for every 10: The Vercetti, The Croft Classic, The ENigma, The 47 and The Solo"
 
 [[available]]
 items = ["barnstorming/*"]
 after = ["missions/tss01"]
-note = "The stock game gives respect only. Gentlemen of the Row gives unlimited ammo at 5, 10, 20, 30 and 35."
+reward = "Respect only"
+
+[[available]]
+items = ["barnstorming/*"]
+only_for = { field = "cribs.count", equals = 14 }
+after = ["missions/tss01"]
+reward = "Unlimited ammo at 5, 10, 20, 30 and 35"
 
 [[available]]
 items = ["tags/*"]
@@ -2219,7 +2230,14 @@ note = "It counts in every playthrough. The PC game gives no trophy for it."
 [[available]]
 items = ["trophies/welcoming-committee"]
 after = ["missions/tss02"]
-reward = "30 people: a paintball mask. 50: Jane Valderama as a homie. With Gentlemen of the Row Jane at 30, and a silenced pistol at 60"
+reward = "30 people: a paintball mask. 50: Jane Valderama as a homie"
+note = "It counts in every playthrough. The PC game gives no trophy for it."
+
+[[available]]
+items = ["trophies/welcoming-committee"]
+only_for = { field = "cribs.count", equals = 14 }
+after = ["missions/tss02"]
+reward = "30 people: Jane Valderama as a homie. 60: the Silenced Pistol"
 note = "It counts in every playthrough. The PC game gives no trophy for it."
 
 # --- Respect and style: `skills.toml` says how to raise them ---
@@ -2473,6 +2491,11 @@ items = ["rewards/diversion-mugging"]
 note = "Mug 30 people."
 
 [[available]]
+items = ["rewards/diversion-mugging"]
+only_for = { field = "cribs.count", equals = 14 }
+note = "Mug 60 people."
+
+[[available]]
 items = ["rewards/diversion-racing-all"]
 after = ["races/car_*", "races/bike_*", "races/boat_*", "races/jetski_*", "races/heli_*", "races/plane_*"]
 
@@ -2655,12 +2678,20 @@ after = ["missions/ep04"]
 [[available]]
 items = ["rewards/ro07-heli"]
 after = ["missions/rn07"]
-note = "With Gentlemen of the Row, Carlos comes with \"Corporate Meltdown\"."
+
+[[available]]
+items = ["rewards/ro07-heli"]
+only_for = { field = "cribs.count", equals = 14 }
+after = ["missions/dlc05"]
 
 [[available]]
 items = ["rewards/ss03-heli"]
 after = ["missions/ss03"]
-note = "With Gentlemen of the Row, Mr. Wong comes with \"One Man's Junk...\"."
+
+[[available]]
+items = ["rewards/ss03-heli"]
+only_for = { field = "cribs.count", equals = 14 }
+after = ["missions/rn11"]
 
 [[available]]
 items = ["rewards/bh10-minigun"]
@@ -2689,7 +2720,12 @@ note = "One star is enough in each of the other eight tricks of combat."
 
 [[available]]
 items = ["rewards/diversion-mugging2"]
-note = "Mug 50 people, or 30 with Gentlemen of the Row."
+note = "Mug 50 people."
+
+[[available]]
+items = ["rewards/diversion-mugging2", "homies/jane-valderama"]
+only_for = { field = "cribs.count", equals = 14 }
+note = "Mug 30 people."
 
 [[available]]
 items = ["rewards/diversion-hitman-all"]
@@ -2798,12 +2834,16 @@ after = ["activities/fight_pr-6"]
 
 [[available]]
 items = ["homies/legal-lee"]
-after_any = ["activities/fight_pr-3", "missions/ss03"]
-note = "With Gentlemen of the Row the mission brings him, else the Fight Club."
+after = ["activities/fight_pr-3"]
+
+[[available]]
+items = ["homies/legal-lee"]
+only_for = { field = "cribs.count", equals = 14 }
+after = ["missions/rn11"]
 
 [[available]]
 items = ["homies/jane-valderama"]
-note = "Mug 50 people, or 30 with Gentlemen of the Row."
+note = "Mug 50 people."
 
 [[available]]
 items = ["homies/zombie-carlos"]

@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.8`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.9`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -153,6 +153,7 @@ do without:
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
 | `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
+| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml), and `only_for` in an `[[available]]` table of [`story.toml`](#storytoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -1909,6 +1910,8 @@ An unknown field is an error in this file.
 | `[[category.item]] id`, `name` | string | **required** in the table | An item. Its id is used once in the category. |
 | `[[category.item]] state`, `mark` | table | those of the category | Its own state. |
 | `[[category]] early`, `[[category.item]] early` | sentence, or `{ level = "note", reason = "…" }` | risky | What it does when the item is done in a save whose story does not offer it yet; see [below](#what-a-change-of-a-save-is-held-against). |
+| `[[wording]] when` | `{ field = "…", equals = 1 }` | **required** in the table | For which saves the items have other names. A mod can give something else for the same feat. |
+| `[[wording]] names` | table | **required** in the table | The other name of each such item, by its `category/item`: `{ "rewards/race" = "Golden car" }`. |
 | `[[field_rule]] field` | field path, one `*` for any characters | **required** in the table | A field that has a rule; see [below](#what-a-change-of-a-save-is-held-against). |
 | `[[field_rule]] at_least_field`, `at_most_field` | field path | – | The field it must not be below or above. A `*` in it is what the `*` of `field` stood for. |
 | `[[field_rule]] after` | list of `category/item` | – | What has to be done before the field is changed. |
@@ -2123,6 +2126,7 @@ any characters: `missions/*` is the whole category.
 | `[[story_event]] state` | table | **required** | How to see that it has happened, written as a [state](#progresstoml) of `progress.toml`. |
 | `[[story_event]] decided_in` | list of items | – | The missions in which it is decided. After them it can no longer happen. Without it, it can happen at any time. |
 | `[[available]] items` | list of items | **required** | The items this table is about. An item can be in several tables: it can be done whenever one of them is open. |
+| `[[available]] only_for` | `{ field = "…", equals = 1 }` | – | Only for such saves, and there in place of the tables of the same item that have no `only_for`. For a mod that gives something under other conditions. |
 | `[[available]] after` | list | – | All of these have to be done first. |
 | `[[available]] after_any` | list | – | One of these is enough. |
 | `[[available]] until` | list of items and events | – | The first of these that is done closes it. |

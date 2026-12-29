@@ -25,6 +25,38 @@ unit = "s"
 [game_percent]
 field = "progress.percent_complete"
 
+# What Gentlemen of the Row gives in place of the stock game's rewards. Its saves have three cribs more.
+[[wording]]
+when = { field = "cribs.count", equals = 14 }
+
+[wording.names]
+"rewards/diversion-cd1" = "The Vercetti (outfit)"
+"rewards/diversion-cd2" = "The Croft Classic (outfit)"
+"rewards/diversion-cd3" = "The ENigma (outfit)"
+"rewards/diversion-cd4" = "The 47 (outfit)"
+"rewards/diversion-cd5" = "The Solo (outfit)"
+"rewards/crowd-1-half" = "Red Cyclone (outfit)"
+"rewards/crowd-2-half" = "Crowd control (outfit)"
+"rewards/drug-2-whole" = "Luz as a homie"
+"rewards/escort-2-whole" = "Sonic Boom (outfit)"
+"rewards/fightclub-1-half" = "Nut Punch (outfit)"
+"rewards/fightclub-2-half" = "Gold Plated GDHC .50"
+"rewards/fraud-2-half" = "The Clown Prince of Crime (outfit)"
+"rewards/fuzz-2-half" = "Police (outfit)"
+"rewards/heli-1-half" = "Croft Legend (outfit)"
+"rewards/heli-2-half" = "Gyro Daddy (helicopter)"
+"rewards/mayhem-2-half" = "Crib Customization Discount: 15%"
+"rewards/mayhem-2-whole" = "Chainsaw Launcher"
+"rewards/septic-2-half" = "Clockwork Alex (outfit)"
+"rewards/diversion-mugging" = "Silenced Pistol"
+"rewards/diversion-racing-all" = "Platinum UFO"
+"rewards/torch-1-half" = "Indiana (outfit)"
+"rewards/torch-2-half" = "AS12 Riot"
+"rewards/ro07-heli" = "Carlos as a homie"
+"rewards/ss03-heli" = "Mr. Wong as a homie"
+"rewards/diversion-combatgun" = "AR-50 with a grenade launcher"
+"homies/legal-lee" = "Mr. Wong"
+
 # The 50 CDs of cds_sr2_city.cts. The save lists the collected ones.
 [[category]]
 id = "cds"
@@ -1139,7 +1171,7 @@ item = [
 # ---------------------------------------------------------------
 
 # What the game calls unlockables: one bit for each row of unlockables.xtbl, in its order. Row 9 is only a
-# reminder. Gentlemen of the Row gives something else for 27 of them, and adds rows behind these.
+# reminder. Gentlemen of the Row gives something else for 27 of them, most of which the `wording` above names, and adds rows behind these.
 [[category]]
 id = "rewards"
 name = "Rewards"
@@ -1148,36 +1180,36 @@ item = [
     { id = "diversion-ambulance1", name = "Shock Paddles", state = { field = "rewards.given[0]" } },
     { id = "diversion-ambulance2", name = "Ambulance", state = { field = "rewards.given[1]" } },
     { id = "diversion-basejump", name = "Reduced Falling Damage", state = { field = "rewards.given[2]" } },
-    { id = "diversion-cd1", name = "Free music track: Bachelor Samba, or the Tommy outfit with Gentlemen of the Row", state = { field = "rewards.given[3]" } },
-    { id = "diversion-cd2", name = "Free music track: Coconuts, or the Lara outfit with Gentlemen of the Row", state = { field = "rewards.given[4]" } },
-    { id = "diversion-cd3", name = "Free music track: Marvelous Singers Remix, or the Riddler outfit with Gentlemen of the Row", state = { field = "rewards.given[5]" } },
-    { id = "diversion-cd4", name = "Free music track: Stereo Cha Cha, or the Agent 47 outfit with Gentlemen of the Row", state = { field = "rewards.given[6]" } },
-    { id = "diversion-cd5", name = "Music Store Discount: 100%, or the Solo outfit with Gentlemen of the Row", state = { field = "rewards.given[7]" } },
+    { id = "diversion-cd1", name = "Free music track: Bachelor Samba", state = { field = "rewards.given[3]" } },
+    { id = "diversion-cd2", name = "Free music track: Coconuts", state = { field = "rewards.given[4]" } },
+    { id = "diversion-cd3", name = "Free music track: Marvelous Singers Remix", state = { field = "rewards.given[5]" } },
+    { id = "diversion-cd4", name = "Free music track: Stereo Cha Cha", state = { field = "rewards.given[6]" } },
+    { id = "diversion-cd5", name = "Music Store Discount: 100%", state = { field = "rewards.given[7]" } },
     { id = "diversion-chopshop", name = "Combine", state = { field = "rewards.given[8]" } },
     { id = "diversion-chopshop-all", name = "Mechanic Discount: 75%", state = { field = "rewards.given[10]" } },
     { id = "diversion-combat", name = "Avenger Jacket", state = { field = "rewards.given[11]" } },
     { id = "diversion-drivingstunts", name = "Bandit", state = { field = "rewards.given[12]" } },
-    { id = "crowd-1-half", name = "Pepper Spray, or the Zangief outfit with Gentlemen of the Row", state = { field = "rewards.given[13]" } },
+    { id = "crowd-1-half", name = "Pepper Spray", state = { field = "rewards.given[13]" } },
     { id = "crowd-1-whole", name = "Chainsaw", state = { field = "rewards.given[14]" } },
-    { id = "crowd-2-half", name = "Clothing Store Discount: 5%, or a suit with Gentlemen of the Row", state = { field = "rewards.given[15]" } },
+    { id = "crowd-2-half", name = "Clothing Store Discount: 5%", state = { field = "rewards.given[15]" } },
     { id = "crowd-2-whole", name = "Clothing Store Discount: 15%", state = { field = "rewards.given[16]" } },
     { id = "demo-derby-half", name = "Mechanic Discount: 5%", state = { field = "rewards.given[17]" } },
     { id = "demo-derby-whole", name = "Mechanic Discount: 15%", state = { field = "rewards.given[18]" } },
     { id = "drug-1-half", name = "XS-2 Ultimax", state = { field = "rewards.given[19]" } },
     { id = "drug-1-whole", name = "Unlimited Shotgun Ammo", state = { field = "rewards.given[20]" } },
     { id = "drug-2-half", name = "Ronin Notoriety Reduced, first step", state = { field = "rewards.given[21]" } },
-    { id = "drug-2-whole", name = "Ronin Notoriety Reduced, second step, or Luz with Gentlemen of the Row", state = { field = "rewards.given[22]" } },
+    { id = "drug-2-whole", name = "Ronin Notoriety Reduced, second step", state = { field = "rewards.given[22]" } },
     { id = "escort-1-half", name = "Vehicle Delivery", state = { field = "rewards.given[23]" } },
     { id = "escort-1-whole", name = "Vehicle Delivery, free of charge", state = { field = "rewards.given[24]" } },
     { id = "escort-2-half", name = "Sons of Samedi Notoriety Reduced, first step", state = { field = "rewards.given[25]" } },
-    { id = "escort-2-whole", name = "Sons of Samedi Notoriety Reduced, second step, or the Guile outfit with Gentlemen of the Row", state = { field = "rewards.given[26]" } },
-    { id = "fightclub-1-half", name = "Pumped Up, first step, or the Cage outfit with Gentlemen of the Row", state = { field = "rewards.given[27]" } },
+    { id = "escort-2-whole", name = "Sons of Samedi Notoriety Reduced, second step", state = { field = "rewards.given[26]" } },
+    { id = "fightclub-1-half", name = "Pumped Up, first step", state = { field = "rewards.given[27]" } },
     { id = "fightclub-1-whole", name = "Pumped Up, second step", state = { field = "rewards.given[28]" } },
-    { id = "fightclub-2-half", name = "Legal Lee, or the Gold Plated GDHC .50 with Gentlemen of the Row", state = { field = "rewards.given[29]" } },
+    { id = "fightclub-2-half", name = "Legal Lee", state = { field = "rewards.given[29]" } },
     { id = "fightclub-2-whole", name = "Troy", state = { field = "rewards.given[30]" } },
     { id = "fraud-1-half", name = "Sprint Increase, first step", state = { field = "rewards.given[31]" } },
     { id = "fraud-1-whole", name = "Sprint Increase, second step", state = { field = "rewards.given[32]" } },
-    { id = "fraud-2-half", name = "Reduced Vehicle Damage, first step, or the Joker outfit with Gentlemen of the Row", state = { field = "rewards.given[33]" } },
+    { id = "fraud-2-half", name = "Reduced Vehicle Damage, first step", state = { field = "rewards.given[33]" } },
     { id = "diversion-firetruck2", name = "Fireman Outfit", state = { field = "rewards.given[34]" } },
     { id = "diversion-firetruck1", name = "Firetruck", state = { field = "rewards.given[35]" } },
     { id = "diversion-hitman-3", name = "Satchel Charges", state = { field = "rewards.given[36]" } },
@@ -1188,30 +1220,30 @@ item = [
     { id = "fraud-2-whole", name = "Reduced Vehicle Damage, second step", state = { field = "rewards.given[41]" } },
     { id = "fuzz-1-half", name = "Kobra", state = { field = "rewards.given[42]" } },
     { id = "fuzz-1-whole", name = "Unlimited Pistol Ammo", state = { field = "rewards.given[43]" } },
-    { id = "fuzz-2-half", name = "Police Notoriety Reduced, first step, or the police outfit with Gentlemen of the Row", state = { field = "rewards.given[44]" } },
+    { id = "fuzz-2-half", name = "Police Notoriety Reduced, first step", state = { field = "rewards.given[44]" } },
     { id = "fuzz-2-whole", name = "Police Notoriety Reduced, second step", state = { field = "rewards.given[45]" } },
-    { id = "heli-1-half", name = "Reduced Bullet Damage, first step, or the Lara outfit with Gentlemen of the Row", state = { field = "rewards.given[46]" } },
+    { id = "heli-1-half", name = "Reduced Bullet Damage, first step", state = { field = "rewards.given[46]" } },
     { id = "heli-1-whole", name = "Reduced Bullet Damage, second step", state = { field = "rewards.given[47]" } },
-    { id = "heli-2-half", name = "Weapon Store Discount: 5%, or a helicopter with Gentlemen of the Row", state = { field = "rewards.given[48]" } },
+    { id = "heli-2-half", name = "Weapon Store Discount: 5%", state = { field = "rewards.given[48]" } },
     { id = "heli-2-whole", name = "Weapon Store Discount: 15%", state = { field = "rewards.given[49]" } },
     { id = "mayhem-1-half", name = "Flamethrower", state = { field = "rewards.given[50]" } },
     { id = "mayhem-1-whole", name = "Annihilator RPG", state = { field = "rewards.given[51]" } },
-    { id = "mayhem-2-half", name = "Crib Customization Discount: 5%, or Crib Customization Discount: 15% with Gentlemen of the Row", state = { field = "rewards.given[52]" } },
-    { id = "mayhem-2-whole", name = "Crib Customization Discount: 15%, or the Chainsaw Launcher with Gentlemen of the Row", state = { field = "rewards.given[53]" } },
+    { id = "mayhem-2-half", name = "Crib Customization Discount: 5%", state = { field = "rewards.given[52]" } },
+    { id = "mayhem-2-whole", name = "Crib Customization Discount: 15%", state = { field = "rewards.given[53]" } },
     { id = "ss03-tobias", name = "Tobias", state = { field = "rewards.given[54]" } },
     { id = "septic-1-half", name = "Improved Weapon Accuracy, first step", state = { field = "rewards.given[55]" } },
     { id = "septic-1-whole", name = "Improved Weapon Accuracy, second step", state = { field = "rewards.given[56]" } },
-    { id = "septic-2-half", name = "Food and Liquor Store Discount: 5%, or the Clockwork outfit with Gentlemen of the Row", state = { field = "rewards.given[57]" } },
+    { id = "septic-2-half", name = "Food and Liquor Store Discount: 5%", state = { field = "rewards.given[57]" } },
     { id = "septic-2-whole", name = "Food and Liquor Store Discount: 15%", state = { field = "rewards.given[58]" } },
-    { id = "diversion-mugging", name = "Paintball Mask, or the Silenced Pistol with Gentlemen of the Row", state = { field = "rewards.given[59]" } },
-    { id = "diversion-racing-all", name = "Cowboy Hat, or a platinum UFO with Gentlemen of the Row", state = { field = "rewards.given[60]" } },
+    { id = "diversion-mugging", name = "Paintball Mask", state = { field = "rewards.given[59]" } },
+    { id = "diversion-racing-all", name = "Cowboy Hat", state = { field = "rewards.given[60]" } },
     { id = "snatch-1-half", name = "Health Regeneration 2x", state = { field = "rewards.given[61]" } },
     { id = "snatch-1-whole", name = "Health Regeneration 3x", state = { field = "rewards.given[62]" } },
     { id = "snatch-2-half", name = "GAL 43", state = { field = "rewards.given[63]" } },
     { id = "snatch-2-whole", name = "Unlimited SMG Ammo", state = { field = "rewards.given[64]" } },
-    { id = "torch-1-half", name = "Reduced Explosion Damage, first step, or the Indy outfit with Gentlemen of the Row", state = { field = "rewards.given[65]" } },
+    { id = "torch-1-half", name = "Reduced Explosion Damage, first step", state = { field = "rewards.given[65]" } },
     { id = "torch-1-whole", name = "Reduced Explosion Damage, second step", state = { field = "rewards.given[66]" } },
-    { id = "torch-2-half", name = "Brotherhood Notoriety Reduced, first step, or the AS12 Riot with Gentlemen of the Row", state = { field = "rewards.given[67]" } },
+    { id = "torch-2-half", name = "Brotherhood Notoriety Reduced, first step", state = { field = "rewards.given[67]" } },
     { id = "torch-2-whole", name = "Brotherhood Notoriety Reduced, second step", state = { field = "rewards.given[68]" } },
     { id = "bonus-mission", name = "Julius' Car", state = { field = "rewards.given[69]" } },
     { id = "redlightcrib", name = "Red Light Apartment Crib", state = { field = "rewards.given[70]" } },
@@ -1249,14 +1281,14 @@ item = [
     { id = "rnarc3", name = "Ronin Personality", state = { field = "rewards.given[102]" } },
     { id = "bharc3", name = "Brotherhood Personality", state = { field = "rewards.given[103]" } },
     { id = "ep04-heli", name = "Attack Helicopter", state = { field = "rewards.given[104]" } },
-    { id = "ro07-heli", name = "Medical Helicopter, or Carlos with Gentlemen of the Row", state = { field = "rewards.given[105]" } },
-    { id = "ss03-heli", name = "News Helicopter, or Mr. Wong with Gentlemen of the Row", state = { field = "rewards.given[106]" } },
+    { id = "ro07-heli", name = "Medical Helicopter", state = { field = "rewards.given[105]" } },
+    { id = "ss03-heli", name = "News Helicopter", state = { field = "rewards.given[106]" } },
     { id = "bh10-minigun", name = "Mini-gun", state = { field = "rewards.given[107]" } },
     { id = "ep02-pimpcane", name = "Pimpcane", state = { field = "rewards.given[108]" } },
     { id = "demo-derby-whole2", name = "Demo Derby Vehicles", state = { field = "rewards.given[109]" } },
     { id = "septic-all", name = "Septic Truck", state = { field = "rewards.given[110]" } },
     { id = "escort-all", name = "Escort Vehicles", state = { field = "rewards.given[111]" } },
-    { id = "diversion-combatgun", name = "AR-50 XMAC Special, or the AR-50 with a grenade launcher with Gentlemen of the Row", state = { field = "rewards.given[112]" } },
+    { id = "diversion-combatgun", name = "AR-50 XMAC Special", state = { field = "rewards.given[112]" } },
     { id = "diversion-mugging2", name = "Jane Valderama", state = { field = "rewards.given[113]" } },
     { id = "diversion-hitman-all", name = "Unlimited Rifle Ammo", state = { field = "rewards.given[114]" } },
     { id = "diversion-hitman-1", name = "Hand Grenades", state = { field = "rewards.given[115]" } },
@@ -1367,13 +1399,13 @@ item = [
     { id = "pierce", name = "Pierce", state = { array = "homies.records", where = { field = "name_hash", equals = 2955479927 }, field = "state", at_least = 1 } },
     { id = "tobias", name = "Tobias", state = { array = "homies.records", where = { field = "name_hash", equals = 4022214458 }, field = "state", at_least = 1 } },
     { id = "troy", name = "Troy", state = { array = "homies.records", where = { field = "name_hash", equals = 3634797115 }, field = "state", at_least = 1 } },
-    { id = "legal-lee", name = "Legal Lee, or Mr. Wong with Gentlemen of the Row", state = { array = "homies.records", where = { field = "name_hash", equals = 2369174459 }, field = "state", at_least = 1 } },
+    { id = "legal-lee", name = "Legal Lee", state = { array = "homies.records", where = { field = "name_hash", equals = 2369174459 }, field = "state", at_least = 1 } },
     { id = "jane-valderama", name = "Jane Valderama", state = { array = "homies.records", where = { field = "name_hash", equals = 543116118 }, field = "state", at_least = 1 } },
     { id = "zombie-carlos", name = "Zombie Carlos", state = { array = "homies.records", where = { field = "name_hash", equals = 3180314276 }, field = "state", at_least = 1 } },
     { id = "vehicle-delivery", name = "Vehicle delivery", state = { array = "homies.records", where = { field = "name_hash", equals = 921568580 }, field = "state", at_least = 1 } },
-    { id = "aisha", name = "Aisha (Gentlemen of the Row)", state = { array = "homies.records", where = { field = "name_hash", equals = 3801853720 }, field = "state", at_least = 1 }, optional = true },
-    { id = "carlos", name = "Carlos (Gentlemen of the Row)", state = { array = "homies.records", where = { field = "name_hash", equals = 2248944514 }, field = "state", at_least = 1 }, optional = true },
-    { id = "luz", name = "Luz (Gentlemen of the Row)", state = { array = "homies.records", where = { field = "name_hash", equals = 2602066229 }, field = "state", at_least = 1 }, optional = true },
+    { id = "aisha", name = "Aisha", state = { array = "homies.records", where = { field = "name_hash", equals = 3801853720 }, field = "state", at_least = 1 }, optional = true },
+    { id = "carlos", name = "Carlos", state = { array = "homies.records", where = { field = "name_hash", equals = 2248944514 }, field = "state", at_least = 1 }, optional = true },
+    { id = "luz", name = "Luz", state = { array = "homies.records", where = { field = "name_hash", equals = 2602066229 }, field = "state", at_least = 1 }, optional = true },
 ]
 
 # A mission that was finished by two players. The trophies of the console editions ask for all 42 (Partners in
