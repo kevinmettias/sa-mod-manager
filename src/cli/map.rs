@@ -316,6 +316,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut through_closed = false;
     let mut picture = None;
     let mut side = None;
+    let mut satellite = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -369,8 +370,9 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             }
             "--picture" =>
             {
-                picture = Some(PathBuf::from(iter.next().ok_or_else(|| return usage_error("--picture requires a new .png file"))?));
+                picture = Some(PathBuf::from(iter.next().ok_or_else(|| return usage_error("--picture requires a new .png or .jpg file"))?));
             }
+            "--satellite" => satellite = true,
             "--side" =>
             {
                 let Some(value) = iter.next() else
@@ -446,9 +448,13 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     {
         return Err(usage_error("--side belongs to --picture"));
     }
+    if satellite && picture.is_none()
+    {
+        return Err(usage_error("--satellite belongs to --picture"));
+    }
     if picture.is_some() && (is_filtered || regions || places || route || open || marker.is_some())
     {
-        return Err(usage_error("--picture writes the map as the game has it, without markers; it goes with --side, --save and --json alone"));
+        return Err(usage_error("--picture writes the map as the game has it, without markers; it goes with --satellite, --side, --save and --json alone"));
     }
     if route && (open || marker.is_some())
     {
@@ -472,7 +478,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         travel,
         order,
         through_closed,
-        picture: picture.map(|output| return self::picture::PictureRequest::new(output, side)),
+        picture: picture.map(|output| return self::picture::PictureRequest::new(output, side, satellite)),
     });
 }
 
@@ -646,6 +652,9 @@ mod tests
             &["--through-closed"],
             &["--route", "--open"],
             &["--open", "--category", "tags"],
+            &["--satellite"],
+            &["--side", "8k"],
+            &["--picture", "map.png", "--satellite", "--open"],
         ]
         {
             assert!(parse_map_arguments(args(wrong)).is_err(), "{wrong:?}");

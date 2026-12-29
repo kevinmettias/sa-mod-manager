@@ -7,11 +7,77 @@ use std::sync::{Mutex, PoisonError};
 use eframe::egui::{Color32, ColorImage};
 
 use super::super::map_enlarged::PixelArea;
-use super::{MapPicture, PIXEL_BYTES, color_and_alpha};
+use super::tiles_at_hand::TilesAtHand;
+use super::{MapPicture, PIXEL_BYTES, TilePlace, color_and_alpha};
 
 /// A thread paints this many rows, in pieces of this width.
 const ROWS: usize = 64;
 const COLUMNS: usize = 512;
+
+/// Gives a part of a level.
+type PieceOf<'a> = dyn Fn(PixelArea) -> Option<ColorImage> + Sync + 'a;
+
+/// The picture in a wanted size from top to bottom, some rows of red, green, blue and alpha
+/// at a time.
+pub(crate) struct WholeRows<'a>
+{
+    picture: &'a MapPicture,
+    size: [usize; 2],
+    level: usize,
+    /// For a picture whose tiles are painted one by one.
+    tiles: Option<TilesAtHand<'a>>,
+    threads: usize,
+    /// The first row that was not given yet.
+    next: usize,
+}
+
+impl WholeRows<'_>
+{
+    /// How many rows are given at a time; the last ones can be fewer.
+    pub(crate) fn rows_at_a_time(&self) -> usize
+    {
+        return ROWS.saturating_mul(self.threads);
+    }
+
+    /// How much was given, 0 to 1.
+    pub(crate) fn share(&self) -> f32
+    {
+        // cast: allow a side of a picture is far below what an f32 holds exactly
+        return self.next.min(self.size[1]) as f32 / self.size[1].max(1) as f32;
+    }
+
+    fn strip(&mut self, top: usize, rows: usize) -> Result<Vec<u8>, String>
+    {
+        let (picture, level) = (self.picture, self.level);
+        if let Some(tiles) = &mut self.tiles
+        {
+            let whole = picture.level_size(level)[1];
+            let last = covered(top.saturating_add(rows).saturating_sub(1), self.size[1], whole);
+            tiles.fetch(&(covered(top, self.size[1], whole).first..last.first.saturating_add(last.shares.len())))?;
+        }
+        let piece = |area: PixelArea| return self.tiles.as_ref().map_or_else(|| return picture.piece(level, area), |tiles| return tiles.part(area));
+        return Ok(picture.strip((self.size, level), [top, rows], self.threads, &piece));
+    }
+}
+
+impl Iterator for WholeRows<'_>
+{
+    type Item = Result<Vec<u8>, String>;
+
+    fn next(&mut self) -> Option<Self::Item>
+    {
+        let (top, height) = (self.next, self.size[1]);
+        if top >= height
+        {
+            return None;
+        }
+        let rows = self.rows_at_a_time().min(height.saturating_sub(top));
+        let strip = self.strip(top, rows);
+        // After an error there is nothing more to give.
+        self.next = if strip.is_ok() { top.saturating_add(rows) } else { height };
+        return Some(strip);
+    }
+}
 
 /// The pixels of a level that one new pixel covers, along one side.
 struct Covered
@@ -38,23 +104,21 @@ impl MapPicture
         return width.max(height);
     }
 
-    /// Paint the picture in this size and give it to `take` from top to bottom, some
-    /// rows of red, green, blue and alpha at a time. What `take` fails with ends it.
-    pub(crate) fn whole<Failure>(&self, size: [usize; 2], mut take: impl FnMut(&[u8]) -> Result<(), Failure>) -> Result<(), Failure>
+    /// Paint the picture in this size.
+    pub(crate) fn whole(&self, size: [usize; 2]) -> WholeRows<'_>
     {
         let threads = std::thread::available_parallelism().map_or(1, |count| return count.get().div_ceil(2));
-        let strip = ROWS.saturating_mul(threads);
-        for top in (0..size[1]).step_by(strip)
-        {
-            take(&self.strip(size, top, size[1].saturating_sub(top).min(strip), threads))?;
-        }
-        return Ok(());
+        let level = self.level_that_fills(size);
+        let tiles = self.photo.as_ref().map(|photo| {
+            let paint = move |[row, column]: [usize; 2]| return photo.passing_tile(TilePlace { level, column, row });
+            return TilesAtHand::new(self.level_size(level)[0], Box::new(paint));
+        });
+        return WholeRows { picture: self, size, level, tiles, threads, next: 0 };
     }
 
-    /// Some rows of the picture, from `top` on.
-    fn strip(&self, size: [usize; 2], top: usize, rows: usize, threads: usize) -> Vec<u8>
+    /// So many rows of the picture, from `top` on, out of the pieces of a level.
+    fn strip(&self, (size, level): ([usize; 2], usize), [top, rows]: [usize; 2], threads: usize, piece: &PieceOf<'_>) -> Vec<u8>
     {
-        let level = self.level_that_fills(size);
         let row_bytes = size[0].saturating_mul(PIXEL_BYTES).max(1);
         let mut bytes = vec![0_u8; row_bytes.saturating_mul(rows)];
         let bands = Mutex::new(bytes.chunks_mut(row_bytes.saturating_mul(ROWS)).enumerate());
@@ -70,7 +134,7 @@ impl MapPicture
                         {
                             return;
                         };
-                        self.paint_band(level, size, top.saturating_add(index.saturating_mul(ROWS)), band);
+                        self.paint_band((size, level), top.saturating_add(index.saturating_mul(ROWS)), band, piece);
                     }
                 });
             }
@@ -86,7 +150,7 @@ impl MapPicture
     }
 
     /// Paint some rows of the picture, from `top` on.
-    fn paint_band(&self, level: usize, size: [usize; 2], top: usize, band: &mut [u8])
+    fn paint_band(&self, (size, level): ([usize; 2], usize), top: usize, band: &mut [u8], piece: &PieceOf<'_>)
     {
         let whole = self.level_size(level);
         let row_bytes = size[0].saturating_mul(PIXEL_BYTES);
@@ -96,7 +160,7 @@ impl MapPicture
         {
             let width = size[0].saturating_sub(left).min(COLUMNS);
             let columns: Vec<Covered> = (0..width).map(|column| return covered(left.saturating_add(column), size[0], whole[0])).collect();
-            let Some((area, piece)) = area_of(&columns, &rows).and_then(|area| return Some((area, self.piece(level, area)?))) else
+            let Some((area, piece)) = area_of(&columns, &rows).and_then(|area| return Some((area, piece(area)?))) else
             {
                 continue;
             };
@@ -192,13 +256,7 @@ mod tests
 
     fn painted(picture: &MapPicture, size: [usize; 2]) -> Vec<u8>
     {
-        let mut bytes = Vec::new();
-        let taken = picture.whole(size, |rows| {
-            bytes.extend_from_slice(rows);
-            return Ok::<(), String>(());
-        });
-        taken.expect("painted");
-        return bytes;
+        return picture.whole(size).flat_map(|rows| return rows.expect("painted")).collect();
     }
 
     #[test]

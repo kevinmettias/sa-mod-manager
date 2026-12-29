@@ -150,12 +150,12 @@ hints! {
         when: "When you open the map for the first time, or meet a mark you do not know.",
     }
     SAVE_PICTURE = "Save the map as a picture" {
-        what: "Writes the map as the game draws it into a picture file, without markers. The buttons below are the sizes that this map is sharp enough for.",
+        what: "Writes the map as you see it now into a picture file, without markers: drawn as in the game, or the world from above while the satellite view is on. The buttons below are the sizes that it is sharp enough for.",
         why: "A picture can be printed, sent to somebody or kept open on another device.",
         when: "When you want the map as a wallpaper, on paper or on your phone.",
     }
     PICTURE_SIZE = "Size of the picture" {
-        what: "Asks where the picture goes and writes it there as a PNG file of this size, while you go on with something else. A file that is there already is replaced only when you agree.",
+        what: "Asks where the picture goes and writes it there in this size, as a PNG or a smaller JPEG file, while you go on with something else. A file that is there already is replaced only when you agree.",
         why: "A large one keeps every street sharp, and a small one is easy to send.",
         when: "Take the smallest for a screen, and the largest for print or for zooming in.",
     }

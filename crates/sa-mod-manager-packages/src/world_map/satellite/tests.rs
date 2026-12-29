@@ -194,6 +194,22 @@ fn what_is_seen_from_close_by_is_painted_when_it_is_asked_for()
 }
 
 #[test]
+fn what_is_painted_for_a_file_is_not_kept()
+{
+    let folder = test_fixture_root("satellite-passing");
+    let (first, _) = satellite(&folder, "files 1", true);
+    let level = first.pyramid().finest();
+    let place = TilePlace { level, column: 1, row: 1 };
+    let passing = first.passing_tile(place).expect("it is painted").expect("it is on the picture");
+    let (again, asked) = satellite(&folder, "files 1", true);
+    let kept = again.tile(place).expect("it is painted").expect("it is on the picture");
+    assert!(asked.load(Ordering::Relaxed) > 0, "nothing was kept, so it is painted again");
+    assert_eq!([passing.width, passing.height], [kept.width, kept.height]);
+    assert_eq!(passing.points, kept.points);
+    assert!(first.passing_tile(TilePlace { level, column: 10_000, row: 0 }).expect("nothing went wrong").is_none());
+}
+
+#[test]
 fn other_files_of_the_game_are_painted_anew_and_only_two_worlds_are_kept()
 {
     let folder = test_fixture_root("satellite-others");

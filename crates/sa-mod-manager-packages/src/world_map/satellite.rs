@@ -172,10 +172,8 @@ impl Satellite
                 }
             }
         };
-        // Not on all threads: somebody may be playing the game.
-        let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(MOST_THREADS);
         std::thread::scope(|scope| {
-            for _ in 0..threads
+            for _ in 0..Self::threads()
             {
                 scope.spawn(paint_squares);
             }
@@ -234,6 +232,29 @@ impl Satellite
         // error: allow what is kept only saves time
         let _ = self.tiles.keep(place, &piece);
         return Ok(Some(piece));
+    }
+
+    /// The same for a picture of the whole world that is written away. What is painted for it
+    /// is not kept: it would take the room of the places somebody looks at.
+    ///
+    /// # Errors
+    ///
+    /// When the world cannot be read.
+    pub fn passing_tile(&self, place: TilePlace) -> Result<Option<Piece>, AppError>
+    {
+        let Some(bordered) = self.pyramid.bordered(place) else
+        {
+            return Ok(None);
+        };
+        return self.tiles.read(place).map_or_else(|| return self.painted(place.level, bordered, Wanted::AllOfTheWorld), Ok).map(Some);
+    }
+
+    /// How many tiles are painted at the same time at most: each takes some memory, and
+    /// somebody may be playing the game.
+    #[must_use]
+    pub fn threads() -> usize
+    {
+        return std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(MOST_THREADS);
     }
 
     /// What stands where; read once.

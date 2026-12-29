@@ -54,6 +54,17 @@ impl Photo
         self.satellite.rest();
     }
 
+    /// One tile with its border for a picture that is written away. A place that cannot be
+    /// painted is an error there, and no empty spot.
+    pub(super) fn passing_tile(&self, place: TilePlace) -> Result<Option<ColorImage>, String>
+    {
+        if place.level == self.pyramid().coarsest()
+        {
+            return Ok((place.column == 0 && place.row == 0).then(|| return self.smallest.clone()));
+        }
+        return self.satellite.passing_tile(place).map(|tile| return tile.as_ref().map(image)).map_err(|reason| return reason.to_string());
+    }
+
     /// One tile and its size without the border, `None` for a place outside.
     pub(super) fn tile(&self, place: TilePlace) -> Option<([usize; 2], ColorImage)>
     {

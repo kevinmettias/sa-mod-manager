@@ -13,8 +13,8 @@ mod theme;
 mod views;
 mod widgets;
 
-pub use window::{CaptureRequest, MapOpening, UiClosed, UiOpener, run_ui, run_ui_capture};
-pub use map_file::write_map_picture;
+pub use window::{CaptureRequest, MapOpening, UiClosed, UiOpener, WorldAsked, run_ui, run_ui_capture};
+pub use map_file::{write_map_picture, write_satellite_picture};
 pub use launch_dialog::{BuildProgressRequest, LaunchChoiceRequest, LaunchErrorReport, run_launch_choice, run_launch_error, run_with_build_progress};
 
 use sa_mod_manager_engine::{

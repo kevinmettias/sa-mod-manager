@@ -1,5 +1,8 @@
 //! Running one long operation off the UI thread and applying its result when it finishes.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use eframe::egui;
 use super::{log_warn, AppError, UpdateCheckReport, UpdateApplyReport, CowBuildReport, CowVerifyReport, CowLaunchReport, DisplayBackfillReport, DisplayRefreshReport, VortexImportReport};
 use super::{ActiveRun, ManagerWindow};
@@ -10,6 +13,31 @@ pub(crate) struct BackgroundTask
 {
     pub(crate) label: String,
     pub(super) receiver: std::sync::mpsc::Receiver<TaskResult>,
+    share: TaskShare,
+}
+
+/// How much of a task is done, for one that can say so.
+#[derive(Clone, Default)]
+pub(crate) struct TaskShare
+{
+    /// Nothing as long as the task has not said anything.
+    thousandths: Arc<AtomicU32>,
+}
+
+impl TaskShare
+{
+    /// Say how much is done, 0 to 1.
+    pub(crate) fn tell(&self, share: f32)
+    {
+        // cast: allow a share is between 0 and 1
+        self.thousandths.store((share.clamp(0.0, 1.0) * 1000.0) as u32, Ordering::Relaxed);
+    }
+
+    pub(crate) fn told(&self) -> Option<f32>
+    {
+        let thousandths = u16::try_from(self.thousandths.load(Ordering::Relaxed)).unwrap_or(u16::MAX);
+        return (thousandths > 0).then(|| return f32::from(thousandths) / 1000.0);
+    }
 }
 
 /// An import that has ended: which package it was, and how it went.
@@ -47,14 +75,22 @@ impl ManagerWindow
         work: impl FnOnce() -> TaskResult + Send + 'static,
     )
     {
+        self.spawn_told_task(ctx, label, |_| return work());
+    }
+
+    /// The same for work that says how much of it is done.
+    pub(crate) fn spawn_told_task(&mut self, ctx: &egui::Context, label: &str, work: impl FnOnce(&TaskShare) -> TaskResult + Send + 'static)
+    {
         if self.task.is_some()
         {
             return;
         }
         let (sender, receiver) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
+        let share = TaskShare::default();
+        let told = share.clone();
         std::thread::spawn(move || {
-            let result = work();
+            let result = work(&told);
             if sender.send(result).is_err()
             {
                 log_warn!("background task finished after its receiver was dropped");
@@ -66,6 +102,7 @@ impl ManagerWindow
         self.task = Some(BackgroundTask {
             label: label.to_string(),
             receiver,
+            share,
         });
     }
 }
@@ -176,8 +213,32 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
+    /// How much of the task is done, when it says so.
+    pub(crate) fn task_share(&self) -> Option<f32>
+    {
+        return self.task.as_ref()?.share.told();
+    }
+
     pub(crate) fn task_label(&self) -> Option<&str>
     {
         return self.task.as_ref().map(|task| task.label.as_str());
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::TaskShare;
+
+    #[test]
+    fn a_task_that_says_nothing_has_no_share_and_what_it_says_is_heard_elsewhere()
+    {
+        let share = TaskShare::default();
+        let heard = share.clone();
+        assert_eq!(heard.told(), None);
+        share.tell(0.42);
+        assert!(heard.told().is_some_and(|told| return (told - 0.42).abs() < 0.001));
+        share.tell(1.2);
+        assert_eq!(heard.told(), Some(1.0));
     }
 }

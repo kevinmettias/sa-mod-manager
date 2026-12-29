@@ -213,7 +213,8 @@ would want it. The search finds these explanations as well, under "What things d
   "Satellite" in the corner, or `V`, shows the world of San Andreas, GTA IV, Saints Row 2 or Saints Row: The Third Remastered itself from above instead: every house, road and
   tree of your own game files, down to about 10 cm a point, with shadows and water, and your markers, routes and areas
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
-  once, until the game's files change. Close up, a small map in the
+  once, until the game's files change. "Save as a picture" under the eye writes what you see, the drawn map or the
+  world from above, to a PNG or JPEG file in 4K, 8K or 16K. Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
   still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
   "Land area", the button with the arrow or `A`, measures how much land the map has and each of its cities and counties, in
@@ -314,6 +315,7 @@ cargo run -- map --install <game> --now --region Harbour  # what can be done now
 cargo run -- map --install <game> --regions               # how much of each category is done in each city or region
 cargo run -- map --install <game> --places --search duality # what is no item of the checklist: shops, things to do, doors, pickups
 cargo run -- map --install <game> --picture map.png       # the game's map as a picture in 8K, drawn sharp; --side 4k, 16k or a number
+cargo run -- map --install <game> --picture world.jpg --satellite # the world of the game seen from above, in the same sizes
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves values --game <game>                   # money, skills, weapons and more by name, with their addresses
 cargo run -- saves diff <save> <other-save>              # what differs between two saves, by name; --all lists every field

@@ -30,6 +30,10 @@ impl ManagerWindow
     {
         ui.add(egui::Spinner::new());
         ui.strong(format!("{label}…")).explained(hints::WORK_DONE_NOW.named(label));
+        if let Some(share) = self.task_share()
+        {
+            ui.add(egui::ProgressBar::new(share).desired_width(PROGRESS_BAR_WIDTH).show_percentage());
+        }
         if let Some(slot) = &self.update.progress
             && let Ok(guard) = slot.lock()
             && let Some(progress) = guard.as_ref()

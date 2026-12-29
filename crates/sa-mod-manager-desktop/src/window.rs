@@ -138,8 +138,9 @@ pub(super) use self::map_panel::{sample_doors, sample_sessions, sample_venues, t
 pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
 pub(super) use self::land_area::LandArea;
-pub(super) use self::map_satellite::SatelliteView;
-pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
+pub(super) use self::map_satellite::{SatelliteView, painted_world};
+pub use self::map_satellite::WorldAsked;
+pub(super) use self::map_picture::{MapPicture, TILE_SIDE, WholeRows};
 pub(super) use self::map_textures::MapTextures;
 pub(super) use self::map_pins::PinBoard;
 pub(super) use self::map_route::{MapRoute, RouteStop, StopOnWay, StopStanding};

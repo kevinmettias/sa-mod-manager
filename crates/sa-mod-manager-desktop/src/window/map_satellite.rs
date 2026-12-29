@@ -15,12 +15,12 @@ use crate::capabilities::world_map::satellite::{Satellite, SatelliteSource};
 
 /// The world that is shown: of which package, out of which files, under how large a picture.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct WorldAsked
+pub struct WorldAsked
 {
-    pub(super) package: String,
-    pub(super) source: SatelliteSource,
-    pub(super) files_root: PathBuf,
-    pub(super) size: [u32; 2],
+    pub package: String,
+    pub source: SatelliteSource,
+    pub files_root: PathBuf,
+    pub size: [u32; 2],
 }
 
 #[derive(Default)]
@@ -176,16 +176,23 @@ impl Coming
 
 fn made(asked: &WorldAsked, game_root: &Path, context: &egui::Context, told: &Told) -> Result<MapPicture, String>
 {
+    let tell = |share: f32| {
+        // cast: allow a share is between 0 and 1
+        told.thousandths.fetch_max((share * 1000.0) as u32, Ordering::Relaxed);
+        context.request_repaint();
+        return !told.is_dropped.load(Ordering::Relaxed);
+    };
+    return painted_world(asked, game_root, &tell);
+}
+
+/// The world as a picture, painted first when nobody has looked at it before. `told` hears
+/// how much of that is done, and says whether to go on.
+pub(crate) fn painted_world(asked: &WorldAsked, game_root: &Path, told: &(dyn Fn(f32) -> bool + Sync)) -> Result<MapPicture, String>
+{
     let satellite = Satellite::open(&asked.package, &asked.source, game_root, &asked.files_root, asked.size).map_err(|reason| return reason.to_string())?;
     if !satellite.is_made()
     {
-        let tell = |share: f32| {
-            // cast: allow a share is between 0 and 1
-            told.thousandths.fetch_max((share * 1000.0) as u32, Ordering::Relaxed);
-            context.request_repaint();
-            return !told.is_dropped.load(Ordering::Relaxed);
-        };
-        satellite.make(&tell).map_err(|reason| return reason.to_string())?;
+        satellite.make(told).map_err(|reason| return reason.to_string())?;
     }
     return MapPicture::of_satellite(satellite);
 }

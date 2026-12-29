@@ -15,6 +15,7 @@ use super::save_source::SaveSource;
 use crate::capabilities::progress::ManualMarks;
 
 /// A square metre as a part of a square kilometre.
+#[cfg(test)]
 const SQUARE_METRE: f64 = 1e-6;
 
 /// Some land with its size in square kilometres and its shape.

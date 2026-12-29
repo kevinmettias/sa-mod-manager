@@ -15,9 +15,12 @@ use crate::capabilities::world_map::satellite::{Satellite, TilePlace};
 use self::photo::Photo;
 use std::sync::OnceLock;
 
+pub(crate) use self::whole_picture::WholeRows;
+
 mod drawn;
 mod ground_color;
 mod photo;
+mod tiles_at_hand;
 mod whole_picture;
 
 /// The side of one square tile, in picture pixels. With its border it is 512, which

@@ -15,9 +15,10 @@ use super::super::hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::cards::overline;
 use super::super::chips::noted_row;
+use super::super::scroll_fade::show_faded_in_card;
 use super::super::state_marks::legend_entry;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapPanelState, ShownMap, turf_color};
+use super::super::super::window::{MapPanelState, MapPicture, ShownMap, turf_color};
 
 pub(super) const OVERLAY_MARGIN: f32 = 12.0;
 
@@ -32,6 +33,8 @@ const PEOPLE_WIDTH: f32 = 210.0;
 
 /// The usual sizes of large pictures, by their longer side.
 const PICTURE_SIZES: [(&str, usize); 3] = [("4K", 4096), ("8K", 8192), ("16K", 16_384)];
+/// The line with these sizes, below the list that scrolls.
+const PICTURE_LINE: f32 = 46.0;
 
 /// Between one plate and the next.
 const PLATE_GAP: f32 = 8.0;
@@ -356,8 +359,8 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
         ui.set_max_height(room + 4.0 * OVERLAY_MARGIN);
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_width(OPTIONS_WIDTH);
-            egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
-                let turned = overlay_switches(ui, panel, map);
+            show_faded_in_card(ui, egui::ScrollArea::vertical().max_height(room - PICTURE_LINE), |ui| {
+                action = overlay_switches(ui, panel, map);
                 overline(ui, &hints::map::THE_MAP);
                 let mut is_grouped = !panel.ungrouped;
                 switch_line(ui, &mut is_grouped, "Group crowded markers").explained(&hints::map::GROUPED);
@@ -387,9 +390,12 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
                 ui.add_space(6.0);
                 overline(ui, &hints::map::MARKERS);
                 mark_legend(ui, map, !panel.ungrouped);
-                ui.add_space(6.0);
-                action = picture_sizes(ui, map).or(turned);
             });
+            if let Some(own) = &map.picture
+            {
+                ui.separator();
+                action = picture_sizes(ui, &panel.satellite.over(own)).or(action.take());
+            }
         });
     });
     let is_outside = shown.response.clicked_elsewhere() && !button.clicked();
@@ -400,13 +406,12 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
     return action;
 }
 
-/// The sizes in which the map can be saved as a picture.
-fn picture_sizes(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
+/// The sizes in which the map that is seen can be saved as a picture.
+fn picture_sizes(ui: &mut egui::Ui, picture: &MapPicture) -> Option<MapAction>
 {
-    let picture = map.picture.as_ref()?;
     let mut chosen = None;
-    overline(ui, &hints::map::SAVE_PICTURE);
     ui.horizontal(|ui| {
+        ui.label("Save as a picture").explained(&hints::map::SAVE_PICTURE);
         for (name, longest) in PICTURE_SIZES.into_iter().filter(|(_, longest)| return *longest <= picture.longest_side())
         {
             let [width, height] = picture.size_with(longest);
