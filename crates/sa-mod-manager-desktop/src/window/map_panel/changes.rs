@@ -390,7 +390,7 @@ impl MapPanelState
 
     /// What the card in the upper left corner leaves of the map, where that is the larger
     /// part of it; otherwise all of the map.
-    pub(super) fn room_beside_card(&self, canvas: egui::Rect) -> egui::Rect
+    pub(crate) fn room_beside_card(&self, canvas: egui::Rect) -> egui::Rect
     {
         let left = self.changes_beside.filter(|left| return canvas.right() - left > canvas.width() / 2.0);
         return left.map_or(canvas, |left| return canvas.with_min_x(left));

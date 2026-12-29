@@ -547,6 +547,7 @@ fn a_map_becomes_sharp_when_its_shapes_are_there()
     let mut map = sample_map();
     map.late_shapes = Some(LateShapes::of(coming));
     let blurred = map.picture.clone().expect("a picture");
+    let counted_blurred = Arc::clone(&map.land_search);
     let shown = |panel: &MapPanelState| return panel.map.as_ref().and_then(|map| return map.picture.clone()).expect("a picture");
     panel.show(Ok(map));
     panel.follow_sharpening(&context);
@@ -570,6 +571,29 @@ fn a_map_becomes_sharp_when_its_shapes_are_there()
     assert_eq!(shown(&panel).size(), blurred.size());
     let last = panel.last_read.as_ref().and_then(|map| return map.picture.clone()).expect("a picture");
     assert!(Arc::ptr_eq(&last, &shown(&panel)), "the next save is read with the sharp one");
+    assert!(panel.map.as_ref().is_some_and(|map| return !Arc::ptr_eq(&map.land_search, &counted_blurred)), "its land is counted on the sharp one");
+}
+
+#[test]
+fn a_map_that_nobody_waits_to_see_is_there_once_it_is_sharp()
+{
+    let (shapes, coming) = std::sync::mpsc::channel();
+    let mut map = sample_map();
+    map.late_shapes = Some(LateShapes::of(coming));
+    let blurred = map.picture.clone().expect("a picture");
+    let slow = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let corner = |x: f32, y: f32| return Corner { place: [x, y], color: [200, 30, 40] };
+        let drawing = MapDrawing::flat(vec![corner(0.0, 0.0), corner(9.0, 0.0), corner(0.0, 9.0)], vec![[0, 1, 2]]);
+        return shapes.send(Ok(drawing)).is_ok();
+    });
+    let sharp = map.once_sharp().picture.expect("a picture");
+    assert!(slow.join().expect("the shapes are read"));
+    assert!(!Arc::ptr_eq(&sharp, &blurred));
+
+    let as_it_is = sample_map();
+    let picture = as_it_is.picture.clone().expect("a picture");
+    assert!(as_it_is.once_sharp().picture.is_some_and(|same| return Arc::ptr_eq(&same, &picture)), "a map without shapes that come later stays as it is");
 }
 
 #[test]

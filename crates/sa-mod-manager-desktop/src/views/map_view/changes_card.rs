@@ -68,6 +68,8 @@ pub(super) fn over_corner(ui: &egui::Ui, canvas: Rect, contents: impl FnOnce(&mu
     let card = egui::Area::new(egui::Id::new(CHANGES_CARD)).fixed_pos(corner).show(ui.ctx(), |ui| {
         floating_frame(ui).show(ui, |ui| {
             ui.set_width(WIDTH.min(canvas.width() - 4.0 * OVERLAY_MARGIN));
+            // Else a list that grows keeps the height it had before.
+            ui.set_max_height(canvas.height());
             contents(ui);
         });
     });

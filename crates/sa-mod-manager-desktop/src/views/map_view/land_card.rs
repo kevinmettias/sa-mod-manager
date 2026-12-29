@@ -6,21 +6,24 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind,
 
 use super::MapAction;
 use super::changes_card::{SIGN_SIDE, over_corner};
+use super::super::chips::choice;
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::paint_bar;
 use super::super::scroll_fade::show_faded_in_card;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{LandArea, MapPanelState, ShownMap};
+use super::super::super::window::{Laid, LandArea, MapPanelState, Measured, OtherLands, ShownMap};
 use crate::capabilities::world_map::measures::surface_in_words;
 
 const ROW_HEIGHT: f32 = 34.0;
 const BOX_SIDE: f32 = 15.0;
+/// How far the places of a game stand in from its name.
+const INDENT: f32 = 16.0;
 /// The list scrolls when it is longer than this part of the map it lies over.
 const MOST_OF_HEIGHT: f32 = 0.46;
 /// What the title, the sum and the buttons take beside the map.
-const ROOM_AROUND_ROWS: f32 = 250.0;
+const ROOM_AROUND_ROWS: f32 = 292.0;
 /// So many names are written out before the others are counted.
 const NAMED: usize = 3;
 const SUM_SIZE: f32 = 26.0;
@@ -147,6 +150,25 @@ fn comparison(ui: &mut egui::Ui, rows: f32, panel: &mut MapPanelState, map: &Sho
     let names: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     sum(ui, land, &names, picked);
     ui.add_space(8.0);
+    if let Some(whole) = land.whole.filter(|_| return !panel.other_lands.games.is_empty())
+    {
+        let count = panel.other_lands.games.len();
+        ui.horizontal(|ui| {
+            choice(ui, &mut panel.other_lands.is_open, false, "This map", None).explained(&hints::map::LAND_PLACES);
+            choice(ui, &mut panel.other_lands.is_open, true, "Other games", Some(count)).explained(&hints::map::LAND_OTHER_GAMES);
+        });
+        ui.add_space(6.0);
+        if panel.other_lands.is_open
+        {
+            let beside = whole * if names.is_empty() { 1.0 } else { picked };
+            let area = egui::ScrollArea::vertical().id_salt("other_lands").max_height(rows);
+            if let Some(laid) = show_faded_in_card(ui, area, |ui| return other_games(ui, &panel.other_lands, whole, beside)).inner
+            {
+                panel.other_lands.turn(laid);
+            }
+            return None;
+        }
+    }
     let mut chosen = None;
     let area = egui::ScrollArea::vertical().id_salt("map_land").max_height(rows);
     show_faded_in_card(ui, area, |ui| {
@@ -230,14 +252,87 @@ fn sum(ui: &mut egui::Ui, land: &LandArea, names: &[&str], picked: f64)
     ui.add(egui::Label::new(theme::muted(ui, words)).wrap()).explained(&hints::map::LAND_REST);
 }
 
+/// The other games with the size of their land, and the cities of the one that lies over the
+/// map. `whole` is the land of this map and `beside` that of what is picked on it, both in
+/// square kilometres. Returns what is to be laid over the map, or taken away.
+fn other_games(ui: &mut egui::Ui, lands: &OtherLands, whole: f64, beside: f64) -> Option<Laid>
+{
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let known = lands.games.iter().filter_map(|game| return if let Measured::Known(land) = &game.land { Some(land.whole.size) } else { None });
+    let largest = known.fold(whole, f64::max);
+    let mut turned = None;
+    for (number, game) in lands.games.iter().enumerate()
+    {
+        let land = match &game.land
+        {
+            Measured::Known(land) => land,
+            Measured::NotYet | Measured::Unknown =>
+            {
+                let is_coming = matches!(game.land, Measured::NotYet);
+                let size = if is_coming { "Measuring\u{2026}" } else { "No size known" }.to_string();
+                paint_row(ui, &Row { name: &game.name, size, note: String::new(), filled: 0.0, picked: None, indent: 0.0 }).explained(&hints::map::LAND_OTHER_GAMES);
+                continue;
+            }
+        };
+        let is_open = lands.laid.is_some_and(|laid| return laid.game == number);
+        let mut each = |ui: &mut egui::Ui, place: Option<usize>| {
+            let sized = land.of(place);
+            let laid = Laid { game: number, place };
+            let name = if place.is_some() { sized.name.as_str() } else { game.name.as_str() };
+            let indent = if place.is_some() { INDENT } else { 0.0 };
+            let row = Row { name, size: surface_in_words(sized.size), note: times_in_words(sized.size / beside.max(f64::MIN_POSITIVE)), filled: sized.size / largest, picked: Some(lands.laid == Some(laid)), indent };
+            if paint_row(ui, &row).explained(&hints::map::LAND_LAY).clicked()
+            {
+                turned = Some(laid);
+            }
+        };
+        each(ui, None);
+        for place in (0..land.places.len()).filter(|_| return is_open)
+        {
+            each(ui, Some(place));
+        }
+    }
+    return turned;
+}
+
+/// `3.5\u{d7}` for something larger, and `24%` for something smaller.
+fn times_in_words(times: f64) -> String
+{
+    return match times
+    {
+        _ if times < 0.995 => percent(times),
+        _ if times < 9.95 => format!("{times:.1}\u{d7}"),
+        _ => format!("{times:.0}\u{d7}"),
+    };
+}
+
+/// A line of the list: a name with a box to pick it, its size with a note behind it, and a bar.
+struct Row<'a>
+{
+    name: &'a str,
+    size: String,
+    note: String,
+    /// How far the bar is filled, 0 to 1.
+    filled: f64,
+    /// Nothing for something that cannot be picked.
+    picked: Option<bool>,
+    indent: f32,
+}
+
 /// A place with a box to pick it, its size, and a bar beside the largest one. One that
 /// cannot be picked has no box.
 fn row(ui: &mut egui::Ui, land: &LandArea, (name, share, largest): (&str, f64, f64), picked: Option<bool>) -> egui::Response
 {
+    let note = if land.whole.is_some() { percent(share) } else { String::new() };
+    return paint_row(ui, &Row { name, size: size_in_words(land, share), note, filled: share / largest.max(f64::MIN_POSITIVE), picked, indent: 0.0 });
+}
+
+fn paint_row(ui: &mut egui::Ui, row: &Row<'_>) -> egui::Response
+{
+    let Row { name, size, note, filled, picked, indent } = row;
     let sense = if picked.is_some() { Sense::click() } else { Sense::hover() };
     let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), sense);
-    let is_picked = picked == Some(true);
-    let size = size_in_words(land, share);
+    let is_picked = *picked == Some(true);
     response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Checkbox, picked.is_some(), is_picked, format!("{name}, {size}")));
     let colors = colors(ui);
     let painter = ui.painter();
@@ -246,7 +341,7 @@ fn row(ui: &mut egui::Ui, land: &LandArea, (name, share, largest): (&str, f64, f
         painter.rect_filled(area, CornerRadius::same(theme::CONTROL_CORNER), ui.visuals().widgets.hovered.weak_bg_fill);
     }
     let line = area.top() + 12.0;
-    let left = area.left() + 4.0;
+    let left = area.left() + 4.0 + indent;
     if picked.is_some()
     {
         let mark = Rect::from_center_size(pos2(left + BOX_SIDE / 2.0, line), vec2(BOX_SIDE, BOX_SIDE));
@@ -264,17 +359,16 @@ fn row(ui: &mut egui::Ui, land: &LandArea, (name, share, largest): (&str, f64, f
     let text = left + BOX_SIDE + 8.0;
     let right = area.right() - 6.0;
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let share_words = if land.whole.is_some() { percent(share) } else { String::new() };
-    let of_all = painter.text(pos2(right, line), egui::Align2::RIGHT_CENTER, share_words, egui::FontId::proportional(theme::TINY_SIZE), colors.muted);
+    let of_all = painter.text(pos2(right, line), egui::Align2::RIGHT_CENTER, note, egui::FontId::proportional(theme::TINY_SIZE), colors.muted);
     let figure = painter.text(pos2(right - of_all.width().max(28.0) - 6.0, line), egui::Align2::RIGHT_CENTER, size, theme::strong_font(ui.style(), font.size), colors.text);
     let ink = if picked.is_some() { colors.text } else { colors.muted };
     let room = figure.left() - 8.0 - text;
-    let galley = egui::WidgetText::from(egui::RichText::new(name).color(ink)).into_galley(ui, Some(egui::TextWrapMode::Truncate), room, font);
+    let galley = egui::WidgetText::from(egui::RichText::new(*name).color(ink)).into_galley(ui, Some(egui::TextWrapMode::Truncate), room, font);
     painter.galley(pos2(text, line - galley.size().y / 2.0), galley, ink);
     let bar = Rect::from_min_max(pos2(text, area.bottom() - 10.0), pos2(right, area.bottom() - 6.0));
-    let filled: Color32 = if is_picked { colors.accent } else { colors.muted.gamma_multiply(0.7) };
+    let paint: Color32 = if is_picked { colors.accent } else { colors.muted.gamma_multiply(0.7) };
     // cast: allow a share is shown on a few hundred points
-    paint_bar(painter, bar, (share / largest.max(f64::MIN_POSITIVE)) as f32, [filled, colors.line]);
+    paint_bar(painter, bar, *filled as f32, [paint, colors.line]);
     return if picked.is_some() { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
 }
 
@@ -288,6 +382,12 @@ mod tests
     {
         let words = [1.7, 9.4, 30.3, 118.2].map(beside_the_known);
         assert_eq!(words, ["about 50% of Central Park", "about 2.8 times Central Park", "about 51% of Manhattan", "about 2.0 times Manhattan"]);
+    }
+
+    #[test]
+    fn something_larger_is_told_in_times_and_something_smaller_in_percent()
+    {
+        assert_eq!([224.6, 9.96, 3.47, 1.0, 0.996, 0.241, 0.004].map(times_in_words), ["225\u{d7}", "10\u{d7}", "3.5\u{d7}", "1.0\u{d7}", "1.0\u{d7}", "24%", "< 1%"]);
     }
 
     #[test]

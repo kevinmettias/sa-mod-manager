@@ -47,6 +47,26 @@ hints! {
         why: "You put together exactly what you want to measure.",
         when: "When you want to know how large several places are together.",
     }
+    LAND_PLACES = "This map" {
+        what: "The cities and counties of the open map, the largest first, to pick and to add up.",
+        why: "You see at once what the land of this game is made of.",
+        when: "To measure a few places together, or to come back from your other games.",
+    }
+    LAND_OTHER_GAMES = "Your other games" {
+        what: "How much land the other games on this computer have, beside this map or what you picked on it. Their maps are read one after the other the first time you look, which takes some seconds each.",
+        why: "You see how large a world is beside one that you know well.",
+        when: "Whenever you wonder which of your cities is the largest.",
+    }
+    LAND_LAY = "Lay it over this map" {
+        what: "Draws the outline of this land over the open map, both at the same scale. Behind its size stands how large it is beside what is named at the top: 24% of it, or 1.7 times as large. A click on the same line takes it away.",
+        why: "A size in square kilometres says little. Beside streets that you know it says a lot.",
+        when: "Click a game first: its cities then stand below it, and each can be laid over the map alone.",
+    }
+    LAID_LAND = "The land over this map" {
+        what: "The land of another game at the scale of this map. It stays in the middle while you move and zoom the map beneath it.",
+        why: "You can bring its coast to any place and see how far it reaches from there.",
+        when: "Drag the map to compare it with one city after the other. Another click on its line in the list takes it away.",
+    }
     LAND_ELSEWHERE = "Outside of these" {
         what: "Land that the game gives to none of the places in this list.",
         why: "The list adds up to all land with it.",

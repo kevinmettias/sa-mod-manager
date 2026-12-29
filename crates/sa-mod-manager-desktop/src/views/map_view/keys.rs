@@ -133,7 +133,11 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     }
     if panel.land_shown && is_nothing_picked && pressed(Key::Escape)
     {
-        panel.turn_land();
+        // What lies over the map goes first.
+        if panel.other_lands.laid.take().is_none()
+        {
+            panel.turn_land();
+        }
         return None;
     }
     let has_route = panel.route.is_some();

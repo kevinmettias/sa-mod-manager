@@ -185,6 +185,8 @@ fn apply_view(
         "changes" => ui.map_panel.changes_wanted = value == "true",
         // How much is done in each district.
         "land" if value == "true" => ui.map_panel.turn_land(),
+        // The other games in the comparison of land, with one of them or of their places laid over the map.
+        "lay" => (ui.map_panel.other_lands.is_open, ui.map_panel.other_lands.wanted) = (true, Some(value.to_string())),
         "shares" => ui.map_panel.shares_shown = value == "true",
         // The places that belong to the selected item, by the number of their kind.
         "serving" => ui.map_panel.go_to_serving(value.parse().unwrap_or_default()),
@@ -587,6 +589,7 @@ impl ManagerWindow
             || (self.map_panel.shares_shown && self.map_panel.map.as_ref().is_some_and(|map| return !map.has_all_boundaries()))
             || (self.map_panel.land_shown && self.map_panel.map.as_ref().is_some_and(|map| return map.land_area().is_none()))
             || self.map_panel.textures.is_waiting()
+            || self.map_panel.other_lands.is_measuring()
             || self.game_icons.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)
             || self.save_editor.comparison.is_loading()

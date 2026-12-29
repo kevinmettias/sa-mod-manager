@@ -35,6 +35,17 @@ pub(crate) struct PlaceSize
     pieces: Vec<[Pos2; 4]>,
 }
 
+/// Land as a stencil: which cells of a picture are land, and how large it is in the world.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct LandShape
+{
+    /// How many cells it is wide and high.
+    pub(super) cells: [usize; 2],
+    pub(super) is_land: Vec<bool>,
+    /// The same in metres.
+    pub(crate) metres: [f64; 2],
+}
+
 /// The land of one map.
 pub(crate) struct LandArea
 {
@@ -115,6 +126,12 @@ impl LandGrid
     /// The same for pieces that can overlap: what several hold counts once.
     fn land_in_any<'p>(&self, pieces: impl Iterator<Item = &'p [Pos2; 4]>) -> usize
     {
+        return self.land_cells(pieces).iter().filter(|is_land| return **is_land).count();
+    }
+
+    /// Which cells are land within pieces that can overlap.
+    fn land_cells<'p>(&self, pieces: impl Iterator<Item = &'p [Pos2; 4]>) -> Vec<bool>
+    {
         let mut marked = vec![false; self.is_dry.len()];
         for piece in pieces
         {
@@ -125,7 +142,27 @@ impl LandGrid
                 }
             });
         }
-        return marked.iter().zip(&self.is_dry).filter(|(marked, dry)| return **marked && **dry).count();
+        for (marked, dry) in marked.iter_mut().zip(&self.is_dry)
+        {
+            *marked &= *dry;
+        }
+        return marked;
+    }
+
+    /// These cells as a stencil, no larger than the land in it. `sides` are those of the
+    /// picture in metres.
+    fn stencil(&self, is_land: &[bool], sides: [f64; 2]) -> Option<LandShape>
+    {
+        let rows = || return is_land.chunks(self.width.max(1));
+        let is_in = |row: &&[bool]| return row.contains(&true);
+        let top = rows().position(|row| return is_in(&row))?;
+        let bottom = self.height.saturating_sub(rows().rev().position(|row| return is_in(&row))?);
+        let left = rows().filter_map(|row| return row.iter().position(|is_land| return *is_land)).min()?;
+        let right = rows().filter_map(|row| return row.iter().rposition(|is_land| return *is_land)).max()?.saturating_add(1);
+        let cells = [right.saturating_sub(left), bottom.saturating_sub(top)];
+        let cut = rows().skip(top).take(cells[1]).flat_map(|row| return row.get(left..right).unwrap_or_default()).copied().collect();
+        let metres = [sides[0] * part(cells[0], self.width), sides[1] * part(cells[1], self.height)];
+        return Some(LandShape { cells, is_land: cut, metres });
     }
 }
 
@@ -149,6 +186,15 @@ impl LandArea
         let elsewhere = 1.0 - part(grid.land_in_any(compared.iter().flat_map(|place| return &place.pieces)), dry);
         let whole = surface.map(|surface| return surface * part(dry, grid.is_dry.len()) * SQUARE_METRE);
         return Some(Self { grid, dry, whole, has_water_in_it, compared, elsewhere });
+    }
+
+    /// All land as a stencil, and that of each place that is compared, by its name. `sides`
+    /// are those of the picture in metres.
+    pub(super) fn shapes(&self, sides: [f64; 2]) -> Option<(LandShape, Vec<(String, LandShape)>)>
+    {
+        let whole = self.grid.stencil(&self.grid.is_dry, sides)?;
+        let places = self.compared.iter().filter_map(|place| return Some((place.name.clone(), self.grid.stencil(&self.grid.land_cells(place.pieces.iter()), sides)?)));
+        return Some((whole, places.collect()));
     }
 
     /// The land of these places together as a share of all land.
@@ -192,7 +238,7 @@ impl ShownMap
         });
     }
 
-    fn measure_land(&self) -> Option<LandArea>
+    pub(super) fn measure_land(&self) -> Option<LandArea>
     {
         let (grid, has_water_in_it) = self.picture.as_ref()?.land_grid()?;
         let has_regions = self.districts.iter().filter(|district| return district.is_region).count() > 1;
@@ -212,8 +258,16 @@ impl ShownMap
         return ground.pieces.iter().map(piece).collect();
     }
 
-    /// How many square metres of the world the picture covers; none for a game of which
+    /// How many metres of the world the picture is wide and high; none for a game of which
     /// nobody says what it measures in.
+    pub(crate) fn sides_in_metres(&self) -> Option<[f64; 2]>
+    {
+        let [corner, right, below] = [Pos2::ZERO, Pos2::new(1.0, 0.0), Pos2::new(0.0, 1.0)].map(|point| return self.world_at(point));
+        let ([x, y], [right_x, right_y], [below_x, below_y]) = (corner?, right?, below?);
+        return self.model.layout.routes.is_in_metres.then(|| return [(right_x - x).hypot(right_y - y), (below_x - x).hypot(below_y - y)]);
+    }
+
+    /// How many square metres of the world the picture covers.
     fn surface(&self) -> Option<f64>
     {
         let is_in_metres = self.model.layout.routes.is_in_metres;

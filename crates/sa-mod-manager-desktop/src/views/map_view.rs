@@ -11,7 +11,7 @@ use crate::theme;
 use super::page_outline::come_out_of_outline;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 mod area_boundary;
 mod asked_leg;
@@ -31,6 +31,7 @@ mod further_places;
 mod ground_overlays;
 mod ground_switch;
 mod hidden_list;
+mod laid_land;
 mod land_card;
 mod hover_card;
 mod item_ring;
@@ -194,6 +195,12 @@ impl ManagerWindow
         let install_root = self.game_root();
         let is_running = self.is_game_running();
         self.map_panel.goals.clone_from(&self.completion.goals);
+        if self.map_panel.land_shown
+        {
+            self.shelf.find(context, &install_root);
+            let games: Vec<(String, PathBuf)> = self.shelf.games().iter().filter(|game| return game.is_there).map(|game| return (game.name.clone(), game.root.clone())).collect();
+            self.map_panel.other_lands.follow(context, &games, &install_root);
+        }
         self.map_panel.follow(context, &self.save_source, MapReading {
             install_root: &install_root,
             marks: &self.completion.marks,

@@ -112,8 +112,27 @@ impl Sharpening
         let is_blurred = |map: &Arc<ShownMap>| return map.picture.as_ref().is_some_and(|picture| return Arc::ptr_eq(picture, &self.blurred));
         if let Some(map) = map.as_mut().filter(|map| return is_blurred(map))
         {
-            Arc::make_mut(map).picture = Some(Arc::clone(sharper));
+            let map = Arc::make_mut(map);
+            // The coast is another one on the sharp picture, so the land is counted again.
+            (map.picture, map.land_search) = (Some(Arc::clone(sharper)), Arc::default());
         }
+    }
+}
+
+impl ShownMap
+{
+    /// The map with its sharp picture, however long that takes. Only for a map that nobody
+    /// waits to see: what is counted on it is then the same every time.
+    pub(in super::super) fn once_sharp(mut self) -> Self
+    {
+        let shapes = self.late_shapes.as_ref().and_then(LateShapes::take);
+        // error: allow without its shapes the map stays as the game has it
+        let drawing = shapes.and_then(|shapes| return shapes.recv().ok()?.ok());
+        if let Some((drawing, picture)) = drawing.zip(self.picture.as_ref())
+        {
+            self.picture = Some(Arc::new(picture.with_drawing(drawing)));
+        }
+        return self;
     }
 }
 

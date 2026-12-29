@@ -38,6 +38,7 @@ mod map_closed;
 mod map_overlays;
 mod turf_border;
 mod map_panel;
+mod other_lands;
 mod outlined_area;
 mod map_camera;
 mod map_enlarged;
@@ -163,6 +164,7 @@ use self::opening::{GameRead, OpeningWindow};
 pub(crate) use self::program_icon::with_program_icon;
 pub(crate) use self::game_art::{ArtShelf, GameArt, fade_shape, paint_fade};
 pub(crate) use self::game_shelf::{GameProgress, GameShelf, ShelfGame};
+pub(crate) use self::other_lands::{Laid, Measured, OtherLands};
 pub(crate) use self::panel_load::PanelLoad;
 
 /// A window size is a width and a height.

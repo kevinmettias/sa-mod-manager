@@ -18,6 +18,7 @@ use super::card_beside::MapOnScreen;
 use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named_place_hint};
 use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
+use super::laid_land::{draw_laid_land, laid_in_words};
 use super::landings::Landings;
 use super::lettering::{NameChoice, draw_district_names, note, note_plate, note_within};
 use super::markers::{Hit, Marks, at_opacity};
@@ -221,6 +222,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let under = held.map(Under::Ring).or(under);
     let hovered = if held.is_some() { None } else { on };
     let asked_leg = follow_pointer(ui, panel, map, (canvas, placed), items_under(&marks, held, hovered));
+    // Below the marks and names of this map: they say where the other land lies.
+    draw_laid_land(&painter, panel, map, (canvas, placed));
     let picked: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     let choice = NameChoice {
         outlined: &picked,
@@ -751,6 +754,11 @@ impl TopNote
                 || return "Pick a marker in the list first.".to_string(),
                 |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
             )
+        }
+        else if let Some(laid) = laid_in_words(panel)
+        {
+            hint = Some(&hints::map::LAID_LAND);
+            laid
         }
         else if panel.start_asked
         {

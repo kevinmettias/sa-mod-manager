@@ -13,6 +13,7 @@ use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
 use super::ground_thumbnails::GroundThumbnails;
 use super::land_area::{LandArea, LandSearch};
+use super::other_lands::OtherLands;
 use super::map_satellite::{SatelliteView, WorldAsked};
 use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
@@ -235,7 +236,7 @@ impl ShownMap
     /// Read the save, and of the map what `kept` does not already hold: the
     /// picture and the positions come from the game's files, not from the save,
     /// and reading them takes far longer.
-    fn read(request: &SaveRequest, marks: &ManualMarks, kept: Option<&Self>) -> Result<Self, String>
+    pub(super) fn read(request: &SaveRequest, marks: &ManualMarks, kept: Option<&Self>) -> Result<Self, String>
     {
         let files_root = crate::workspace::active_environment_root(&request.install_root);
         let mut held_picture = None;
@@ -683,6 +684,8 @@ pub(crate) struct MapPanelState
     pub(crate) shares_shown: bool,
     /// The map is about how large its places are, and a click on one picks it.
     pub(crate) land_shown: bool,
+    /// The land of the other games, to compare with that of this map.
+    pub(crate) other_lands: OtherLands,
     /// Where the map was before that, and where it was moved for it.
     land_view: LandView,
     /// The places that are picked with their land together, as a share of all land.
@@ -1161,6 +1164,7 @@ impl MapPanelState
             self.camera = before.sent();
         }
         self.outlined.clear();
+        self.other_lands.laid = None;
         self.land_shown = is_shown;
     }
 
