@@ -6215,3 +6215,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 ### 2026-12-29 — Maisonette 9
 
 - The map of The Ballad of Gay Tony has its main club, which the game marks with an icon of its own.
+
+### 2026-12-29 — the lists of places have the same order in every game
+
+- Shops, Things to do, Services, Doors, Vehicles that are parked, Pickups that come back: in this order in San Andreas,
+  GTA IV, GTA V and Saints Row 2. A heading that a package or the user's own map file names again stands there once.

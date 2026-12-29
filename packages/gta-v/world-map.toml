@@ -450,35 +450,55 @@ items = ["optional-jobs/ojhu"]
 icon = "blips_texturesheet_ng/1_11" # radar_rampage
 items = ["optional-jobs/sc_rc_ram*"]
 
-# The character that stands for each category on a marker that is large enough.
-# What lies there again after it was taken. The game keeps the places in its compiled
-# scripts, so they come from the `map.toml` of the user, below the same names.
 [[places]]
-name = "Weapons"
-listed_under = "Pickups that come back"
+name = "Ammu-Nation"
+listed_under = "Shops"
 symbol = "🔫"
-note = "Those on land come back after ten minutes, those in a wreck when you return to it."
 
 [[places]]
-name = "Health packs"
-listed_under = "Pickups that come back"
-symbol = "➕"
+name = "Los Santos Customs"
+listed_under = "Shops"
+symbol = "🔧"
 
 [[places]]
-name = "Body armour"
-listed_under = "Pickups that come back"
-symbol = "⛨"
+name = "Beeker's Garage"
+listed_under = "Shops"
+symbol = "🔧"
 
 [[places]]
-name = "Parachutes"
-listed_under = "Pickups that come back"
-symbol = "☂"
+name = "Binco"
+listed_under = "Shops"
+symbol = "👕"
 
 [[places]]
-name = "Money under water"
-listed_under = "Pickups that come back"
-symbol = "💰"
-note = "The case is back when a game day has passed since you took one, or after you load a save."
+name = "Discount Store"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Suburban"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Ponsonbys"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Masks"
+listed_under = "Shops"
+symbol = "🎭"
+
+[[places]]
+name = "Barbers"
+listed_under = "Shops"
+symbol = "💈"
+
+[[places]]
+name = "Tattoo parlors"
+listed_under = "Shops"
+symbol = "✒"
 
 # Where to play, drink and buy. Where they are is in the scripts alone, so the map file of the user has it.
 [[places]]
@@ -541,71 +561,6 @@ name = "Yoga"
 listed_under = "Things to do"
 symbol = "☯"
 
-[[places]]
-name = "Ammu-Nation"
-listed_under = "Shops"
-symbol = "🔫"
-
-[[places]]
-name = "Los Santos Customs"
-listed_under = "Shops"
-symbol = "🔧"
-
-[[places]]
-name = "Beeker's Garage"
-listed_under = "Shops"
-symbol = "🔧"
-
-[[places]]
-name = "Binco"
-listed_under = "Shops"
-symbol = "👕"
-
-[[places]]
-name = "Discount Store"
-listed_under = "Shops"
-symbol = "👕"
-
-[[places]]
-name = "Suburban"
-listed_under = "Shops"
-symbol = "👕"
-
-[[places]]
-name = "Ponsonbys"
-listed_under = "Shops"
-symbol = "👕"
-
-[[places]]
-name = "Masks"
-listed_under = "Shops"
-symbol = "🎭"
-
-[[places]]
-name = "Barbers"
-listed_under = "Shops"
-symbol = "💈"
-
-[[places]]
-name = "Tattoo parlors"
-listed_under = "Shops"
-symbol = "✒"
-
-[[places]]
-name = "Car washes"
-listed_under = "Services"
-symbol = "🚿"
-
-[[places]]
-name = "Hospitals"
-listed_under = "Services"
-symbol = "✚"
-
-[[places]]
-name = "Police stations"
-listed_under = "Services"
-symbol = "👮"
-
 # From the map files of the game, which the user can read out for himself: they stand unencrypted in its archives.
 [[places]]
 name = "Telescopes"
@@ -624,6 +579,21 @@ name = "Drinks machines"
 listed_under = "Things to do"
 symbol = "🍫"
 note = "A can costs a dollar and gives health back."
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+
+[[places]]
+name = "Hospitals"
+listed_under = "Services"
+symbol = "✚"
+
+[[places]]
+name = "Police stations"
+listed_under = "Services"
+symbol = "👮"
 
 [[places]]
 name = "Cash machines"
@@ -654,6 +624,36 @@ name = "Special vehicles"
 listed_under = "Vehicles that are parked"
 symbol = "🚗"
 note = "The game parks one here."
+
+# The character that stands for each category on a marker that is large enough.
+# What lies there again after it was taken. The game keeps the places in its compiled
+# scripts, so they come from the `map.toml` of the user, below the same names.
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+note = "Those on land come back after ten minutes, those in a wreck when you return to it."
+
+[[places]]
+name = "Health packs"
+listed_under = "Pickups that come back"
+symbol = "➕"
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+
+[[places]]
+name = "Parachutes"
+listed_under = "Pickups that come back"
+symbol = "☂"
+
+[[places]]
+name = "Money under water"
+listed_under = "Pickups that come back"
+symbol = "💰"
+note = "The case is back when a game day has passed since you took one, or after you load a save."
 
 [symbols]
 skills = "🏋"

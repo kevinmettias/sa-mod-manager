@@ -490,137 +490,6 @@ items = ["tbogt_minigames/tbogt-champagne", "tbogt_minigames/tbogt-dancing"]
 icon = "tbogt/territory_1"
 items = ["tbogt_minigames/tbogt-cage_fighting"]
 
-# The character that stands for each category on a marker that is large enough.
-# What lies there again after it was taken. The script that starts a story creates it.
-[[places]]
-name = "Weapons"
-listed_under = "Pickups that come back"
-symbol = "🔫"
-only_with = "pigeons"
-position = { codec = "gta-iv.pickup-positions", named = ["weapon"] }
-
-[[places]]
-name = "First aid"
-listed_under = "Pickups that come back"
-symbol = "➕"
-only_with = "pigeons"
-position = { codec = "gta-iv.pickup-positions", named = ["first-aid"] }
-
-[[places]]
-name = "Body armour"
-listed_under = "Pickups that come back"
-symbol = "⛨"
-only_with = "pigeons"
-position = { codec = "gta-iv.pickup-positions", named = ["armour"] }
-
-[[places]]
-name = "Weapons"
-listed_under = "Pickups that come back"
-symbol = "🔫"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-pickup-positions", named = ["weapon"] }
-
-[[places]]
-name = "First aid"
-listed_under = "Pickups that come back"
-symbol = "➕"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-pickup-positions", named = ["first-aid"] }
-
-[[places]]
-name = "Body armour"
-listed_under = "Pickups that come back"
-symbol = "⛨"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-pickup-positions", named = ["armour"] }
-
-[[places]]
-name = "Weapons"
-listed_under = "Pickups that come back"
-symbol = "🔫"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-pickup-positions", named = ["weapon"] }
-
-[[places]]
-name = "First aid"
-listed_under = "Pickups that come back"
-symbol = "➕"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-pickup-positions", named = ["first-aid"] }
-
-[[places]]
-name = "Body armour"
-listed_under = "Pickups that come back"
-symbol = "⛨"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-pickup-positions", named = ["armour"] }
-
-# Where to play, drink, eat and buy: the places that the game marks on its own map. `main.sco`
-# of each story fills the table with them. Not every one is in use there: the clothes shops are
-# started in the first story alone, and the shows not in the last.
-[[places]]
-name = "Bowling alleys"
-listed_under = "Things to do"
-symbol = "🎳"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["bowling"] }
-
-[[places]]
-name = "Pool tables"
-listed_under = "Things to do"
-symbol = "🎱"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["pool"] }
-
-[[places]]
-name = "Darts"
-listed_under = "Things to do"
-symbol = "🎯"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["darts"] }
-
-[[places]]
-name = "Bars"
-listed_under = "Things to do"
-symbol = "🍺"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["bar"] }
-
-[[places]]
-name = "Clubs"
-listed_under = "Things to do"
-symbol = "🎵"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["club"] }
-
-[[places]]
-name = "Strip clubs"
-listed_under = "Things to do"
-symbol = "💋"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["strip-club"] }
-
-[[places]]
-name = "Shows"
-listed_under = "Things to do"
-symbol = "🎭"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["show"] }
-
-[[places]]
-name = "Helicopter tours"
-listed_under = "Things to do"
-symbol = "🚁"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["helicopter-tours"] }
-
-[[places]]
-name = "Internet cafés"
-listed_under = "Things to do"
-symbol = "@"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["internet-cafe"] }
-
 [[places]]
 name = "Russian Shop"
 listed_under = "Shops"
@@ -709,25 +578,126 @@ only_with = "pigeons"
 position = { codec = "gta-iv.city-place-positions", named = ["restaurant"] }
 
 [[places]]
-name = "Pay 'n' Spray"
-listed_under = "Services"
-symbol = "🎨"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["spray-shop"] }
+name = "Gun shops"
+listed_under = "Shops"
+symbol = "🔫"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["gun-shop"] }
 
 [[places]]
-name = "Car washes"
-listed_under = "Services"
-symbol = "🚿"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["car-wash"] }
+name = "Burger Shot"
+listed_under = "Shops"
+symbol = "🍔"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["burger-shot"] }
 
 [[places]]
-name = "Fire stations"
-listed_under = "Services"
-symbol = "🔥"
+name = "Cluckin' Bell"
+listed_under = "Shops"
+symbol = "🍗"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["cluckin-bell"] }
+
+[[places]]
+name = "Restaurants"
+listed_under = "Shops"
+symbol = "🍴"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["restaurant"] }
+
+[[places]]
+name = "Gun shops"
+listed_under = "Shops"
+symbol = "🔫"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["gun-shop"] }
+
+[[places]]
+name = "Burger Shot"
+listed_under = "Shops"
+symbol = "🍔"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["burger-shot"] }
+
+[[places]]
+name = "Cluckin' Bell"
+listed_under = "Shops"
+symbol = "🍗"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["cluckin-bell"] }
+
+[[places]]
+name = "Restaurants"
+listed_under = "Shops"
+symbol = "🍴"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["restaurant"] }
+
+# Where to play, drink, eat and buy: the places that the game marks on its own map. `main.sco`
+# of each story fills the table with them. Not every one is in use there: the clothes shops are
+# started in the first story alone, and the shows not in the last.
+[[places]]
+name = "Bowling alleys"
+listed_under = "Things to do"
+symbol = "🎳"
 only_with = "pigeons"
-position = { codec = "gta-iv.city-place-positions", named = ["fire-station"] }
+position = { codec = "gta-iv.city-place-positions", named = ["bowling"] }
+
+[[places]]
+name = "Pool tables"
+listed_under = "Things to do"
+symbol = "🎱"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["pool"] }
+
+[[places]]
+name = "Darts"
+listed_under = "Things to do"
+symbol = "🎯"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["darts"] }
+
+[[places]]
+name = "Bars"
+listed_under = "Things to do"
+symbol = "🍺"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["bar"] }
+
+[[places]]
+name = "Clubs"
+listed_under = "Things to do"
+symbol = "🎵"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["club"] }
+
+[[places]]
+name = "Strip clubs"
+listed_under = "Things to do"
+symbol = "💋"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["strip-club"] }
+
+[[places]]
+name = "Shows"
+listed_under = "Things to do"
+symbol = "🎭"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["show"] }
+
+[[places]]
+name = "Helicopter tours"
+listed_under = "Things to do"
+symbol = "🚁"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["helicopter-tours"] }
+
+[[places]]
+name = "Internet cafés"
+listed_under = "Things to do"
+symbol = "@"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["internet-cafe"] }
 
 [[places]]
 name = "Bowling alleys"
@@ -807,55 +777,6 @@ only_with = "tlad_seagulls"
 position = { codec = "gta-iv.tlad-city-place-positions", named = ["internet-cafe"] }
 
 [[places]]
-name = "Gun shops"
-listed_under = "Shops"
-symbol = "🔫"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["gun-shop"] }
-
-[[places]]
-name = "Burger Shot"
-listed_under = "Shops"
-symbol = "🍔"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["burger-shot"] }
-
-[[places]]
-name = "Cluckin' Bell"
-listed_under = "Shops"
-symbol = "🍗"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["cluckin-bell"] }
-
-[[places]]
-name = "Restaurants"
-listed_under = "Shops"
-symbol = "🍴"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["restaurant"] }
-
-[[places]]
-name = "Pay 'n' Spray"
-listed_under = "Services"
-symbol = "🎨"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["spray-shop"] }
-
-[[places]]
-name = "Car washes"
-listed_under = "Services"
-symbol = "🚿"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["car-wash"] }
-
-[[places]]
-name = "Fire stations"
-listed_under = "Services"
-symbol = "🔥"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-place-positions", named = ["fire-station"] }
-
-[[places]]
 name = "Bowling alleys"
 listed_under = "Things to do"
 symbol = "🎳"
@@ -932,55 +853,6 @@ symbol = "@"
 only_with = "tbogt_seagulls"
 position = { codec = "gta-iv.tbogt-city-place-positions", named = ["internet-cafe"] }
 
-[[places]]
-name = "Gun shops"
-listed_under = "Shops"
-symbol = "🔫"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["gun-shop"] }
-
-[[places]]
-name = "Burger Shot"
-listed_under = "Shops"
-symbol = "🍔"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["burger-shot"] }
-
-[[places]]
-name = "Cluckin' Bell"
-listed_under = "Shops"
-symbol = "🍗"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["cluckin-bell"] }
-
-[[places]]
-name = "Restaurants"
-listed_under = "Shops"
-symbol = "🍴"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["restaurant"] }
-
-[[places]]
-name = "Pay 'n' Spray"
-listed_under = "Services"
-symbol = "🎨"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["spray-shop"] }
-
-[[places]]
-name = "Car washes"
-listed_under = "Services"
-symbol = "🚿"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["car-wash"] }
-
-[[places]]
-name = "Fire stations"
-listed_under = "Services"
-symbol = "🔥"
-only_with = "tbogt_seagulls"
-position = { codec = "gta-iv.tbogt-city-place-positions", named = ["fire-station"] }
-
 # What the map of the game does not mark: things in the streets and rooms to walk into, from
 # the lists of what stands where. The episodes have the same city with rooms of their own.
 [[places]]
@@ -1021,45 +893,6 @@ symbol = "🍫"
 only_with = "pigeons"
 position = { codec = "gta-iv.city-thing-positions", named = ["vending-machine"] }
 note = "A can costs a dollar and gives health back."
-
-[[places]]
-name = "Cash machines"
-listed_under = "Services"
-symbol = "🏧"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-thing-positions", named = ["cash-machine"] }
-note = "People who draw money here have it with them."
-
-[[places]]
-name = "Subway stations"
-listed_under = "Services"
-symbol = "🚇"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-thing-positions", named = ["train-station"] }
-note = "The trains can be ridden."
-
-[[places]]
-name = "Toll booths"
-listed_under = "Services"
-symbol = "🚧"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-thing-positions", named = ["toll-booth"] }
-
-[[places]]
-name = "Buildings to enter"
-listed_under = "Doors"
-symbol = "🚪"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-thing-positions", named = ["room"] }
-note = "Some of them open only while a mission needs them."
-
-[[places]]
-name = "Houses with stairs"
-listed_under = "Doors"
-symbol = "⬆"
-only_with = "pigeons"
-position = { codec = "gta-iv.city-thing-positions", named = ["stairs"] }
-note = "The stairs lead to flats, and in many houses to the roof."
 
 [[places]]
 name = "Arcade machines"
@@ -1108,45 +941,6 @@ position = { codec = "gta-iv.tlad-city-thing-positions", named = ["vending-machi
 note = "A can costs a dollar and gives health back."
 
 [[places]]
-name = "Cash machines"
-listed_under = "Services"
-symbol = "🏧"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-thing-positions", named = ["cash-machine"] }
-note = "People who draw money here have it with them."
-
-[[places]]
-name = "Subway stations"
-listed_under = "Services"
-symbol = "🚇"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-thing-positions", named = ["train-station"] }
-note = "The trains can be ridden."
-
-[[places]]
-name = "Toll booths"
-listed_under = "Services"
-symbol = "🚧"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-thing-positions", named = ["toll-booth"] }
-
-[[places]]
-name = "Buildings to enter"
-listed_under = "Doors"
-symbol = "🚪"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-thing-positions", named = ["room"] }
-note = "Some of them open only while a mission needs them."
-
-[[places]]
-name = "Houses with stairs"
-listed_under = "Doors"
-symbol = "⬆"
-only_with = "tlad_seagulls"
-position = { codec = "gta-iv.tlad-city-thing-positions", named = ["stairs"] }
-note = "The stairs lead to flats, and in many houses to the roof."
-
-[[places]]
 name = "Arcade machines"
 listed_under = "Things to do"
 symbol = "🎮"
@@ -1186,6 +980,115 @@ position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["vending-mach
 note = "A can costs a dollar and gives health back."
 
 [[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["spray-shop"] }
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["car-wash"] }
+
+[[places]]
+name = "Fire stations"
+listed_under = "Services"
+symbol = "🔥"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["fire-station"] }
+
+[[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["spray-shop"] }
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["car-wash"] }
+
+[[places]]
+name = "Fire stations"
+listed_under = "Services"
+symbol = "🔥"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["fire-station"] }
+
+[[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["spray-shop"] }
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["car-wash"] }
+
+[[places]]
+name = "Fire stations"
+listed_under = "Services"
+symbol = "🔥"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["fire-station"] }
+
+[[places]]
+name = "Cash machines"
+listed_under = "Services"
+symbol = "🏧"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["cash-machine"] }
+note = "People who draw money here have it with them."
+
+[[places]]
+name = "Subway stations"
+listed_under = "Services"
+symbol = "🚇"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["train-station"] }
+note = "The trains can be ridden."
+
+[[places]]
+name = "Toll booths"
+listed_under = "Services"
+symbol = "🚧"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["toll-booth"] }
+
+[[places]]
+name = "Cash machines"
+listed_under = "Services"
+symbol = "🏧"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["cash-machine"] }
+note = "People who draw money here have it with them."
+
+[[places]]
+name = "Subway stations"
+listed_under = "Services"
+symbol = "🚇"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["train-station"] }
+note = "The trains can be ridden."
+
+[[places]]
+name = "Toll booths"
+listed_under = "Services"
+symbol = "🚧"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["toll-booth"] }
+
+[[places]]
 name = "Cash machines"
 listed_under = "Services"
 symbol = "🏧"
@@ -1212,6 +1115,38 @@ position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["toll-booth"]
 name = "Buildings to enter"
 listed_under = "Doors"
 symbol = "🚪"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["room"] }
+note = "Some of them open only while a mission needs them."
+
+[[places]]
+name = "Houses with stairs"
+listed_under = "Doors"
+symbol = "⬆"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["stairs"] }
+note = "The stairs lead to flats, and in many houses to the roof."
+
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["room"] }
+note = "Some of them open only while a mission needs them."
+
+[[places]]
+name = "Houses with stairs"
+listed_under = "Doors"
+symbol = "⬆"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["stairs"] }
+note = "The stairs lead to flats, and in many houses to the roof."
+
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
 only_with = "tbogt_seagulls"
 position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["room"] }
 note = "Some of them open only while a mission needs them."
@@ -1223,6 +1158,71 @@ symbol = "⬆"
 only_with = "tbogt_seagulls"
 position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["stairs"] }
 note = "The stairs lead to flats, and in many houses to the roof."
+
+# The character that stands for each category on a marker that is large enough.
+# What lies there again after it was taken. The script that starts a story creates it.
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+only_with = "pigeons"
+position = { codec = "gta-iv.pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "First aid"
+listed_under = "Pickups that come back"
+symbol = "➕"
+only_with = "pigeons"
+position = { codec = "gta-iv.pickup-positions", named = ["first-aid"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+only_with = "pigeons"
+position = { codec = "gta-iv.pickup-positions", named = ["armour"] }
+
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "First aid"
+listed_under = "Pickups that come back"
+symbol = "➕"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-pickup-positions", named = ["first-aid"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-pickup-positions", named = ["armour"] }
+
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "First aid"
+listed_under = "Pickups that come back"
+symbol = "➕"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-pickup-positions", named = ["first-aid"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-pickup-positions", named = ["armour"] }
 
 [symbols]
 girlfriends = "❤"

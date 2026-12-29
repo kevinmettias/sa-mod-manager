@@ -393,27 +393,6 @@ symbol = "🍫"
 position = { codec = "gta-sa.activity-positions", named = ["vending-machine"] }
 note = "A can or a bar costs a dollar and gives health back."
 
-# Every way in and out. The name of each is the one that the game shows when you go in.
-[[places]]
-name = "Buildings to enter"
-listed_under = "Doors"
-symbol = "🚪"
-position = { codec = "gta-sa.entrance-positions", named = ["building"] }
-note = "Doors that belong to the story open with it."
-
-[[places]]
-name = "Lifts and ways to a roof"
-listed_under = "Doors"
-symbol = "⬆"
-position = { codec = "gta-sa.entrance-positions", named = ["passage"] }
-
-[[places]]
-name = "Doors for burglars"
-listed_under = "Doors"
-symbol = "🔑"
-position = { codec = "gta-sa.entrance-positions", named = ["house"] }
-note = "They open while the job of a burglar runs. The game puts more houses to rob where no door is on its map."
-
 # The garages of the map by their use, and where the script lets the player wake up.
 [[places]]
 name = "Pay 'n' Spray"
@@ -456,6 +435,27 @@ listed_under = "Services"
 symbol = "🏠"
 position = { codec = "gta-sa.service-positions", named = ["garage"] }
 note = "Each belongs to a house, and opens once the house is yours."
+
+# Every way in and out. The name of each is the one that the game shows when you go in.
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+position = { codec = "gta-sa.entrance-positions", named = ["building"] }
+note = "Doors that belong to the story open with it."
+
+[[places]]
+name = "Lifts and ways to a roof"
+listed_under = "Doors"
+symbol = "⬆"
+position = { codec = "gta-sa.entrance-positions", named = ["passage"] }
+
+[[places]]
+name = "Doors for burglars"
+listed_under = "Doors"
+symbol = "🔑"
+position = { codec = "gta-sa.entrance-positions", named = ["house"] }
+note = "They open while the job of a burglar runs. The game puts more houses to rob where no door is on its map."
 
 # What flies, swims or has two wheels, and cars that no traffic has.
 [[places]]

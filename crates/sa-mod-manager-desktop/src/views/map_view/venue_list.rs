@@ -38,11 +38,38 @@ const HEADING_HEIGHT: f32 = 24.0;
 /// So many of them stand above the markers that a search finds.
 const MOST_FOUND: usize = 4;
 
-/// The shops that the filters let through, switched off or not.
+/// Put what has the same name together, where the first of them stands. A package can name a
+/// heading in several places, and the user's own map file adds kinds behind all others.
+fn gather<Thing>(things: &mut [Thing], name: impl Fn(&Thing) -> Option<String>)
+{
+    let mut names: Vec<Option<String>> = Vec::new();
+    for thing in things.iter()
+    {
+        let name = name(thing);
+        if !names.contains(&name)
+        {
+            names.push(name);
+        }
+    }
+    things.sort_by_cached_key(|thing| {
+        let name = name(thing);
+        return names.iter().position(|known| return *known == name);
+    });
+}
+
+/// The shops that the filters let through, switched off or not, each beside the others of its
+/// heading.
 pub(super) fn listed_venues<'m>(panel: &MapPanelState, map: &'m ShownMap) -> Vec<VenueKind<'m>>
 {
     let is_there = |chain: &VenueKind<'_>| return chain.worlds().any(|world| return panel.is_region_shown(map, world));
-    return map.venues().filter(|chain| return panel.lets_venue_through(map, *chain) && is_there(chain)).collect();
+    let mut listed: Vec<VenueKind<'_>> = map.venues().filter(|chain| return panel.lets_venue_through(map, *chain) && is_there(chain)).collect();
+    gather(&mut listed, heading_of);
+    return listed;
+}
+
+fn heading_of(chain: &VenueKind<'_>) -> Option<String>
+{
+    return chain.places.spec.listed_under.clone();
 }
 
 pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
@@ -62,11 +89,10 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let rows = egui::ScrollArea::vertical().id_salt("map_venues").auto_shrink([false, false]).min_scrolled_height(0.0);
     let drawn = rows.show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        let heading = |chain: &VenueKind<'_>| return chain.places.spec.listed_under.clone();
         let is_long = listed.len() > FOLDED_FROM && panel.search.trim().is_empty();
-        for (at, of_one) in listed.chunk_by(|one, other| return heading(one) == heading(other)).enumerate()
+        for (at, of_one) in listed.chunk_by(|one, other| return heading_of(one) == heading_of(other)).enumerate()
         {
-            let name = of_one.first().and_then(heading);
+            let name = of_one.first().and_then(heading_of);
             // What is searched for is never folded away.
             let is_open = !is_long || name.as_ref().is_none_or(|name| return panel.is_heading_open(name, at == 0 && of_one.len() <= FEW_KINDS));
             if let Some(heading) = name
@@ -365,6 +391,14 @@ mod tests
             return count_in_words(&panel, map.venues().next().expect("the doors"));
         };
         assert_eq!([said(""), said("entrances"), said("track")], ["2 on the map", "2 on the map", "1 of 2 fit"]);
+    }
+
+    #[test]
+    fn a_heading_that_comes_again_is_told_once()
+    {
+        let mut kinds = [("Shops", "Binco"), ("Services", "Hospitals"), ("Shops", "Zip"), ("", "Alone"), ("Services", "Toll booths")];
+        gather(&mut kinds, |(heading, _)| return Some((*heading).to_string()).filter(|heading| return !heading.is_empty()));
+        assert_eq!(kinds.map(|(_, name)| return name), ["Binco", "Zip", "Hospitals", "Toll booths", "Alone"], "each group in its own order");
     }
 
     #[test]
