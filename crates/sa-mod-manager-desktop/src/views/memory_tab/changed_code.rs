@@ -24,7 +24,7 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
         }
         told(ui, "Some mods bring a library of their own, which changes the code of the game while it runs. This tells which one changed what");
         let words = if panel.changed_code.is_some() { "Compare again" } else { hints::COMPARE.name };
-        let why_not = if is_open { "" } else { "The game does not run." };
+        let why_not = if is_open { "" } else { "The game is not running." };
         ui.add_enabled_ui(is_open, |ui| {
             if labeled_button(ui, Icon::Eye, words, Weight::Plain).explained(hints::COMPARE.named(words).refused(why_not)).clicked()
             {

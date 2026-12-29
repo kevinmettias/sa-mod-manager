@@ -5,7 +5,7 @@ use super::super::super::window::{BytesPanelState, WIDEST_PICTURE};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{nothing_here, told};
+use super::super::page_parts::{nothing_here, picker, told};
 use crate::byte_editing::pixels::PixelKind;
 use crate::theme;
 
@@ -31,7 +31,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState)
 {
     let is_marked = panel.cursor != panel.anchor;
     ui.horizontal_wrapped(|ui| {
-        let kinds = egui::ComboBox::from_id_salt("bytes_picture_kind").selected_text(words_for(panel.picture.kind)).show_ui(ui, |ui| {
+        let kinds = picker("bytes_picture_kind").selected_text(words_for(panel.picture.kind)).show_ui(ui, |ui| {
             for kind in PixelKind::ALL
             {
                 ui.selectable_value(&mut panel.picture.kind, kind, words_for(kind));

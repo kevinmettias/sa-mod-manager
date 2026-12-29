@@ -4,13 +4,14 @@
 use eframe::egui;
 use std::path::{Path, PathBuf};
 use super::cards::card_frame;
-use super::hint::Explained;
+use super::hint::{Explained, Hint};
 use super::hints::{bytes as hints, window};
 use super::icons::{Icon, Weight, labeled_button};
-use super::page_parts::{nothing_here, notice, page_head, text_field};
+use super::page_parts::{notice, page_head, picker, text_field, titled_card, told};
 use super::search_field::search_field;
 use super::super::window::{BytesPanelState, BytesSide, ManagerWindow};
 use crate::prelude::AppError;
+use crate::workspace::byte_files::remember_opened;
 use crate::theme::{self, colors};
 use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
 
@@ -27,6 +28,7 @@ mod overview;
 mod picture_side;
 mod rows_side;
 mod script_side;
+mod start;
 mod template_tree;
 mod typing;
 
@@ -60,17 +62,17 @@ enum Wish
 }
 
 /// What is looked for, and as what. Says whether Enter was pressed in it.
-fn search_words(ui: &mut egui::Ui, bytes: &mut BytesPanelState) -> bool
+fn search_words(ui: &mut egui::Ui, bytes: &mut BytesPanelState, hint: &Hint) -> bool
 {
     let kind = SEARCHED.iter().find(|(id, _)| return *id == bytes.search_kind).map_or("Bytes", |(_, words)| return *words);
-    let kinds = egui::ComboBox::from_id_salt("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
+    let kinds = picker("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
         for (id, words) in SEARCHED
         {
             ui.selectable_value(&mut bytes.search_kind, id.to_string(), words);
         }
     });
     kinds.response.explained(&hints::SEARCH_KIND);
-    let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, &hints::SEARCH);
+    let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, hint);
     if std::mem::take(&mut bytes.wants_search)
     {
         field.request_focus();
@@ -93,14 +95,7 @@ impl ManagerWindow
         self.unwritten_question(ui);
         if self.bytes.open.is_none()
         {
-            ui.add_space(40.0);
-            nothing_here(ui, "No file is open", "Open any file: a save, a program, a mod's data. Nothing is changed before you write it");
-            if ui.vertical_centered(|ui| return labeled_button(ui, Icon::Folder, "Open a file…", Weight::Main).explained(hints::OPEN.named("Open a file…")).clicked()).inner
-            {
-                wish = Some(Wish::Open);
-            }
-            ui.add_space(24.0);
-            self.search_without_file(ui);
+            egui::ScrollArea::vertical().id_salt("bytes_start").auto_shrink([false, false]).show(ui, |ui| self.bytes_start(ui, &mut wish));
         }
         else
         {
@@ -143,9 +138,10 @@ impl ManagerWindow
     {
         let root = self.game_root();
         let mut done = Ok(());
-        card_frame(ui).show(ui, |ui| {
+        titled_card(ui, Icon::Search, &hints::SEARCH_MANY, |ui| {
+            told(ui, "Finds the file that a text, a value or some bytes stand in");
             ui.horizontal_wrapped(|ui| {
-                let is_asked = search_words(ui, &mut self.bytes);
+                let is_asked = search_words(ui, &mut self.bytes, &hints::SEARCH_ANY);
                 done = self::many_list::buttons(ui, &mut self.bytes, &root);
                 if is_asked && !self.bytes.search.is_empty()
                 {
@@ -193,13 +189,14 @@ impl ManagerWindow
             {
                 *wish = Some(Wish::Close);
             }
-            if labeled_button(ui, Icon::Folder, "Open…", Weight::Plain).explained(&hints::OPEN).clicked()
-            {
-                *wish = Some(Wish::Open);
-            }
+            // Without a file the page itself has the button.
             if !is_open
             {
                 return;
+            }
+            if labeled_button(ui, Icon::Folder, "Open…", Weight::Plain).explained(&hints::OPEN).clicked()
+            {
+                *wish = Some(Wish::Open);
             }
             let more = ui.menu_button("More", |ui| {
                 if ui.button("Write to a new file…").explained(&hints::WRITE_COPY).clicked()
@@ -302,7 +299,7 @@ impl ManagerWindow
                 problem = bytes.go_where_asked().err();
             }
             ui.separator();
-            let is_asked = search_words(ui, bytes);
+            let is_asked = search_words(ui, bytes, &hints::SEARCH);
             if (is_asked || labeled_button(ui, Icon::Search, "Find", Weight::Plain).explained(&hints::FIND).clicked()) && !bytes.search.is_empty()
             {
                 problem = bytes.find().err();
@@ -358,7 +355,7 @@ impl ManagerWindow
         match next
         {
             Some(path) => {
-                let opened = self.bytes.open(path);
+                let opened = self.bytes.open(path).and_then(|()| return remember_opened(path));
                 self.tell_bytes(opened.map(|()| return format!("opened {}", path.display())));
             }
             None => self.bytes.close(),

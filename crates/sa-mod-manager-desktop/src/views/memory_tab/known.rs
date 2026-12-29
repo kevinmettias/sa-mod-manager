@@ -7,8 +7,8 @@ use super::super::chips::badge;
 use super::super::kinds::kind_picker;
 use super::super::hint::{Explained, Hint};
 use super::super::hints::memory as hints;
-use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
-use super::super::page_parts::{card_group, nothing_here, text_field, titled_card, told};
+use super::super::icons::{ICON_SIDE, Icon, Weight, icon_button, icon_toggle, labeled_button};
+use super::super::page_parts::{card_group, nothing_here, picker, text_field, titled_card, told};
 use super::super::search_field::search_field;
 use super::super::switch::switch;
 use super::super::super::window::{Connection, EntryDraft, KeeperAsk, MemoryPanelState, ShownEntry, ShownMemory};
@@ -18,24 +18,60 @@ use crate::theme::{self, colors};
 const ROW_HEIGHT: f32 = 30.0;
 const VALUE_WIDTH: f32 = 130.0;
 
+const WHILE_YOU_PLAY: [(Icon, &str, &str); 4] = [
+    (Icon::Search, "Find a value", "Type what the game shows, such as your money, change it in the game and search again"),
+    (Icon::Lock, "Change it or hold it", "Type another number, or keep your health where it is"),
+    (Icon::Undo, "Take it back", "Every change can be undone while the game runs"),
+    (Icon::Clock, "Slow the game down or speed it up", "Half as fast for a hard jump, five times as fast for a long drive"),
+];
+
 /// Keys that few games use. Any other can be chosen with `memory key`.
 const KEYS: [&str; 18] = [
     "Num1", "Num2", "Num3", "Num4", "Num5", "Num6", "Num7", "Num8", "Num9", "F1", "F2", "F3", "F4", "F6", "F7", "F8", "F10", "F11",
 ];
 
+/// What is said while the game is not running. Returns whether it is to be started.
+pub(super) fn not_running(ui: &mut egui::Ui, has_values: bool, why_not: &str) -> bool
+{
+    let mut starts = false;
+    card(ui, |ui| {
+        nothing_here(ui, "The game is not running", if has_values { "Below are the values that are known. What they are is shown while you play" } else { "Its values are listed here while you play" });
+        ui.vertical_centered(|ui| {
+            ui.add_enabled_ui(why_not.is_empty(), |ui| {
+                starts = labeled_button(ui, Icon::Play, "Play", Weight::Main).explained(hints::START_GAME.refused(why_not)).clicked();
+            });
+        });
+        ui.add_space(8.0);
+    });
+    return starts;
+}
+
+/// What can be done here once the game runs, in place of controls that would do nothing now.
+pub(super) fn while_you_play(ui: &mut egui::Ui)
+{
+    titled_card(ui, Icon::Memory, &hints::WHILE_YOU_PLAY, |ui| {
+        for (icon, what, how) in WHILE_YOU_PLAY
+        {
+            ui.horizontal(|ui| {
+                let (area, _) = ui.allocate_exact_size(vec2(ICON_SIDE, ICON_SIDE), egui::Sense::hover());
+                icon.paint(ui.painter(), area.center(), ICON_SIDE, colors(ui).accent);
+                ui.vertical(|ui| {
+                    ui.label(theme::strong(ui, what, theme::BODY_SIZE));
+                    told(ui, how);
+                });
+            });
+        }
+    });
+}
+
 pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMemory, can_change: bool)
 {
     if shown.rows.is_empty()
     {
-        let (words, told) = if shown.connection == Connection::NotRunning
+        if shown.connection != Connection::NotRunning
         {
-            ("The game does not run", "Its values are listed here while you play. You can add some, or take a table in, at any time")
+            card(ui, |ui| nothing_here(ui, "No values are known yet", "Search for a value of the running game and add it, or take a table in"));
         }
-        else
-        {
-            ("No values are known yet", "Search for a value of the running game and add it, or take a table in")
-        };
-        card(ui, |ui| nothing_here(ui, words, told));
         return;
     }
     search_field(ui, &mut panel.table_search, ui.available_width().min(320.0), &hints::TABLE_SEARCH);
@@ -133,7 +169,7 @@ fn value_field(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>)
     if !row.entry.choices.is_empty()
     {
         let words = row.reading.choice.clone().unwrap_or_else(|| return now.clone());
-        let picker = egui::ComboBox::from_id_salt(id).selected_text(words).width(VALUE_WIDTH).show_ui(ui, |ui| {
+        let picker = picker(id).selected_text(words).width(VALUE_WIDTH).show_ui(ui, |ui| {
             for choice in &row.entry.choices
             {
                 if ui.selectable_label(choice.value == now, &choice.name).clicked()

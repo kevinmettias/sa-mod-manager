@@ -6,6 +6,41 @@ hints! {
         why: "You see what is really in a file, whatever program it belongs to.",
         when: "When a save, a mod or a game file does something you cannot explain from the outside.",
     }
+    OPEN_ONE = "Look into a file" {
+        what: "Shows a file byte by byte, with what the bytes mean beside them.",
+        why: "You see what is really in it, whatever program it belongs to, and can change it.",
+        when: "When a save, a mod or a game file does something you cannot explain from the outside.",
+    }
+    OPENED_BEFORE = "Opened before" {
+        what: "The files that you looked into last, the newest first. Click one to open it again.",
+        why: "Your notes and lists of a file are kept, so you go on where you stopped.",
+        when: "When you come back to a file.",
+    }
+    SAVES_OF_GAME = "Saves of the game" {
+        what: "The newest saves in the folder of the game. Click one to see its bytes.",
+        why: "You need not know where the game keeps them or what it calls their files.",
+        when: "When you want to find out where a save keeps something. Your save is not changed until you press Write, and a copy of it is kept then.",
+    }
+    PROGRAMS_OF_GAME = "Programs of the game" {
+        what: "The programs that start this game. Click one to see its bytes, its texts and its code.",
+        why: "Many limits and texts of a game stand in its program.",
+        when: "When a guide tells you a place in the program, or you want to know which code speaks of a file.",
+    }
+    A_FILE_TO_OPEN = "A file" {
+        what: "Click it to open it on this page.",
+        why: "Nothing in it changes until you press Write.",
+        when: "When this is the file you want to look into.",
+    }
+    SEARCH_ANY = "A text, a value or bytes" {
+        what: "What is looked for in the files. Choose at the left whether it is a text, a number or bytes in hex.",
+        why: "The same number is stored in different ways, so the kind has to be known.",
+        when: "Before you choose where to look.",
+    }
+    SEARCH_MANY = "Search many files at once" {
+        what: "Looks for a text, a value or bytes in all mods of the game, or in every file of a folder, and lists the files that have it.",
+        why: "You need not open them one by one.",
+        when: "When you know what you look for, but not where it is.",
+    }
     CLOSE = "Close" {
         what: "Closes the open file. When there are changes that are not written, you are asked what to do with them.",
         why: "It lets the file go and frees the memory it took here.",

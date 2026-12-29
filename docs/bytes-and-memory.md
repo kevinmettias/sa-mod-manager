@@ -211,7 +211,7 @@ memory without a file (`goes on to DfEngine.dll`).
 
 **From one to all of them.** Games keep their people, cars and shops in long lists of equal records. Find one value of
 one of them, such as somebody's health, and `memory rows <place>` shows the list that it is in, one row for each. On the
-Memory page that is **As a table** under **One place**: the table goes on with the game, and what has changed in the last
+Memory page that is **All like it** under **One place**: the table goes on with the game, and what has changed in the last
 two seconds is coloured. How long a record is and where the list begins is found out, which is a good guess and no more;
 the page has the other lengths that fit, and buttons to move the beginning. A click on a value lets you type another one,
 give it to all of them, or take it into the table of the game, where it can be held. **Take back** at the top of the page
@@ -226,7 +226,7 @@ moment, as while a save is loaded, none is written.
 
 **From a value to a script.** Find the value, `memory watch <place>` to see which instruction writes it, and
 `memory script <that instruction> --name "No damage"` to have it taken out by an entry of the table. On the Memory page
-these are three clicks: **What writes it**, the instruction in the list, **Take it out**. The script finds its place by
+these are three clicks: **What changes it**, the instruction in the list, **Switch it off**. The script finds its place by
 the bytes around it, so it still fits after a new start, and mostly in another version of the game too.
 
 The speed is changed at the clocks that the files of the game ask for the time. A game that finds its clocks in
@@ -253,7 +253,8 @@ game you find the values yourself and keep them in a table of your own.
 
 ## In the window
 
-**Bytes** (`Ctrl+H`) shows any file: open one there, or drop it on the page. Click a byte in the hex or the text half and
+**Bytes** (`Ctrl+H`) shows any file: open one there, or drop it on the page. Before one is open, the page offers the files that you
+opened last, the newest saves of the game and its programs, and a search over all mods or a folder. Click a byte in the hex or the text half and
 type over it; `Tab` changes the half, `Insert` whether typing puts bytes in between. `Ctrl+Z` and `Ctrl+Y` undo
 and redo, `Ctrl+C` and `Ctrl+V` copy and paste, the right mouse button opens a menu for what is marked, `Ctrl+F` goes to the search and `F3` to the next place that was
 found. **Find in all mods** looks through every file of every mod, also while no file is open, and a click opens the

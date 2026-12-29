@@ -6,7 +6,7 @@ use super::super::super::window::BytesPanelState;
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{text_field, thousands, told};
+use super::super::page_parts::{picker, text_field, thousands, told};
 use super::super::record_table::{Clicked, Fit, TableLook, chosen_cell, fitting, lengths_row, record_table};
 use super::super::typed_value::typed_over;
 use crate::byte_editing::records::Records;
@@ -108,7 +108,7 @@ fn known_lists(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     let known = panel.rows.found.as_ref().and_then(|found| return found.known.as_deref());
     let shown = known.unwrap_or("Known lists");
     let mut chosen = None;
-    let picker = egui::ComboBox::from_id_salt("bytes_known_lists").selected_text(shown).height(KNOWN_HEIGHT).show_ui(ui, |ui| {
+    let picker = picker("bytes_known_lists").selected_text(shown).height(KNOWN_HEIGHT).show_ui(ui, |ui| {
         for (index, list) in open.lists.iter().enumerate()
         {
             let words = format!("{}  \u{b7}  {}", list.name, thousands(usize::try_from(list.count).unwrap_or(usize::MAX)));

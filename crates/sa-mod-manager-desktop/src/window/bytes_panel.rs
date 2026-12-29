@@ -165,6 +165,8 @@ pub(crate) struct BytesPanelState
     pub(crate) saves: Option<FollowedSaves>,
     /// Bytes that were put in or taken out are looked for when another file is compared.
     pub(crate) finds_moves: bool,
+    /// The files that were opened before. Nothing until somebody looks.
+    pub(crate) recent: Option<Vec<PathBuf>>,
     pub(crate) named: NamedComparison,
     pub(crate) survey: SurveyOfFile,
     /// Closing or opening another file waits for an answer, because something is not written.

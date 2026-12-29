@@ -7,7 +7,7 @@ use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::kinds::kind_picker;
-use super::super::page_parts::{text_field, thousands};
+use super::super::page_parts::{picker, text_field, thousands};
 use crate::byte_editing::listing::CopyStyle;
 use crate::byte_editing::transforms::Transform;
 use crate::prelude::AppError;
@@ -41,7 +41,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     ui.separator();
     ui.horizontal_wrapped(|ui| {
         let words = CHANGES.iter().find(|(name, _)| return *name == panel.part.name).map_or("Fill with", |(_, words)| return *words);
-        let picker = egui::ComboBox::from_id_salt("bytes_change").selected_text(words).show_ui(ui, |ui| {
+        let picker = picker("bytes_change").selected_text(words).show_ui(ui, |ui| {
             for (name, words) in CHANGES
             {
                 ui.selectable_value(&mut panel.part.name, name.to_string(), words);

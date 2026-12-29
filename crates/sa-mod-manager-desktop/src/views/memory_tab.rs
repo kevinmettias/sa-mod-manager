@@ -73,6 +73,10 @@ impl ManagerWindow
                 }
             });
             more.response.explained(&hints::MORE_TABLES);
+            if shown.connection == Connection::NotRunning
+            {
+                return;
+            }
             let last = shown.last_change.clone().unwrap_or_default();
             ui.add_enabled_ui(!last.is_empty(), |ui| {
                 let said = if last.is_empty() { hints::TAKE_BACK.refused("Nothing was changed in this run of the game.") } else { hints::TAKE_BACK.now(&last) };
@@ -96,6 +100,26 @@ impl ManagerWindow
         }
         let is_open = matches!(shown.connection, Connection::Open { .. });
         let can_change = matches!(shown.connection, Connection::Open { only_looking: None, .. });
+        if shown.connection == Connection::NotRunning
+        {
+            let has_values = !shown.rows.is_empty();
+            let starts = std::cell::Cell::new(false);
+            columns_from(LEAST_COLUMN, ui, self, [
+                PageColumn::new(TABLE_SHARE, |window, ui| {
+                    self::known::draft_card(ui, &mut window.memory);
+                    let why_not = if window.is_busy() { "Something else is still being done. The line at the bottom says what" } else { "" };
+                    starts.set(self::known::not_running(ui, has_values, why_not));
+                    self::known::table_cards(ui, &mut window.memory, &shown, false);
+                    self::remembered::card(ui, &mut window.memory, &shown, false);
+                }),
+                PageColumn::new(1.0, |_, ui| self::known::while_you_play(ui)),
+            ]);
+            if starts.get()
+            {
+                self.run_selected_target(ui.ctx());
+            }
+            return;
+        }
         columns_from(LEAST_COLUMN, ui, self, [
             PageColumn::new(TABLE_SHARE, |window, ui| {
                 self::known::draft_card(ui, &mut window.memory);

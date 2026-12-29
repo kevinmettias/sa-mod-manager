@@ -126,7 +126,7 @@ impl ManagerWindow
         {
             self.refresh_save_sessions();
         }
-        if matches!(self.tab, UiTab::Home | UiTab::Saves | UiTab::Completion | UiTab::Map) && self.save_panel.policy.is_none()
+        if matches!(self.tab, UiTab::Home | UiTab::Saves | UiTab::Completion | UiTab::Map | UiTab::Bytes) && self.save_panel.policy.is_none()
         {
             self.refresh_saves();
         }

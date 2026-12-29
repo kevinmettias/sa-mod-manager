@@ -5,7 +5,7 @@ use super::super::chips::badge;
 use super::super::hint::Explained;
 use super::super::hints::memory as hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::super::page_parts::{text_field, titled_card, told};
+use super::super::page_parts::{picker, text_field, titled_card, told};
 use super::super::super::window::{KeeperAsk, MemoryPanelState, ShownMemory, ShownRemembered};
 use super::known::key_choice;
 use crate::theme::{self, colors};
@@ -53,7 +53,7 @@ fn remember_row(ui: &mut egui::Ui, panel: &mut MemoryPanelState, groups: &[Strin
         panel.remember_what = place.or(groups.first()).cloned().unwrap_or_default();
     }
     ui.horizontal_wrapped(|ui| {
-        let picker = egui::ComboBox::from_id_salt("memory_remember").selected_text(&panel.remember_what).show_ui(ui, |ui| {
+        let picker = picker("memory_remember").selected_text(&panel.remember_what).show_ui(ui, |ui| {
             for group in groups
             {
                 ui.selectable_value(&mut panel.remember_what, group.clone(), group);

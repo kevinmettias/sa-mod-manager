@@ -6,6 +6,16 @@ hints! {
         why: "What a guide tells you is in your table after a minute.",
         when: "When you know the place of a value already and do not need to search for it.",
     }
+    START_GAME = "Play" {
+        what: "Starts the game with the current profile, as the button at the top does.",
+        why: "This page is for the running game, and shows its values as soon as it runs.",
+        when: "When you want to look at or change something while you play.",
+    }
+    WHILE_YOU_PLAY = "What you can do here while you play" {
+        what: "The page looks into the running game. Its controls appear once the game runs.",
+        why: "What is found, changed and held here is in the game at once, without a save.",
+        when: "When you play alone. While a game is played online the page leaves it alone.",
+    }
     TAKE_BACK = "Take back" {
         what: "Puts the bytes back that stood there before your last change: a value that you typed, one for a whole list, or values that you put back together. Where the game has written since, its own value stays. Press it again for the change before.",
         why: "You can try something out without starting the game anew when it goes wrong.",
@@ -141,12 +151,12 @@ hints! {
         why: "It also finds code that runs only once in an hour.",
         when: "For values at a fixed place of the program, and for functions and texts. A value that a pointer leads to is named nowhere.",
     }
-    TAKE_OUT = "Take it out" {
+    TAKE_OUT = "Switch it off" {
         what: "Writes a script that puts nothing in the place of this instruction, and opens it as a new entry. Nothing in the game changes before you add it and switch it on.",
         why: "Without the instruction that takes health or money away, nobody loses any.",
         when: "After a watch showed which instruction changes the value, and you clicked it.",
     }
-    OWN_CODE = "Own code in its place" {
+    OWN_CODE = "Put your own code there" {
         what: "Writes a script that jumps to code of your own, runs what stood there after it and goes back. It opens as a new entry.",
         why: "You can change what the instruction does, and not only leave it out.",
         when: "When you know a little machine code: halve the damage, or add twice the money.",
@@ -186,7 +196,12 @@ hints! {
         why: "You can paste what a guide or another tool says.",
         when: "When a guide names an address, or after Look at this place in the menu of a row filled it in.",
     }
-    WHAT_WRITES = "What writes it" {
+    MORE_SIDES = "More about the place" {
+        what: "Six more questions about the place: what reads it, how it is found after a new start, and what the code there does.",
+        why: "They need some knowledge of machine code, and most values are changed and held without them.",
+        when: "When you write a script, or want to know how the game works.",
+    }
+    WHAT_WRITES = "What changes it" {
         what: "Watches the running game for up to a minute and lists each instruction that changes this place, with how often it did.",
         why: "Change that instruction, and the game stops taking your health or your money.",
         when: "When you want a script instead of holding a value. Press Watch, go back to the game and let the value change.",
@@ -199,14 +214,14 @@ hints! {
     WORKS_ON = "What it works on" {
         what: "Watches one instruction for up to a minute and lists every place that it reads or changes, with the value there and where the person or car begins that the value is a part of.",
         why: "The code that takes your health away mostly takes it from everybody. Here you see who else it is for, before you switch it off.",
-        when: "After What writes it gave you an instruction, and you clicked it. Then compare two of the things under What is around it, to find what tells you from the others.",
+        when: "After What changes it gave you an instruction, and you clicked it. Then compare two of the things under What is around it, to find what tells you from the others.",
     }
     AROUND = "What is around it" {
         what: "The bytes from this place on, each read as what it most likely is: a number, a real number, a text or the address of something else.",
         why: "Health, armour and position of one person mostly stand close together.",
         when: "When you know one value of a thing and want the others.",
     }
-    LISTED = "As a table" {
+    LISTED = "All like it" {
         what: "Finds the list of equal records that this place is in and shows it as a table, one row for each person, car or shop, which goes on with the game. What has just changed stands out.",
         why: "From the health of one person you get to that of all of them, and see which column is what while you play.",
         when: "When you know one value of a thing of which the game has many.",
@@ -218,7 +233,7 @@ hints! {
     }
     A_LISTED_RECORD = "Where a record begins" {
         what: "The address of the first byte of this record. Click it to make it the place that is asked about.",
-        why: "What writes it and What is around it then speak of this one thing.",
+        why: "What changes it and What is around it then speak of this one thing.",
         when: "When you want to know more about one person or car of the list.",
     }
     A_LISTED_CELL = "A value of the list" {
@@ -239,7 +254,7 @@ hints! {
     CODE_THERE = "Code" {
         what: "The instructions at this place and just before it, as the processor reads them.",
         why: "You see what an instruction does before you change it.",
-        when: "After What writes it gave you the address of an instruction.",
+        when: "After What changes it gave you the address of an instruction.",
     }
     WAYS = "Ways to it" {
         what: "Chains of addresses that begin at a fixed place of the program and end here. Looked for again after a new start, only those stay that still lead to the value.",

@@ -18,6 +18,7 @@ pub use self::many_files::{FileGroup, FoundInFile, FoundInFiles, FoundPlace, fil
 pub use self::named_lists::named_lists;
 pub use self::notes::{ByteNote, NotedColumn, NotedList, noted_lists, notes_of, put_list, put_note, remove_note};
 pub use self::packed_part::{UnpackedFrom, packed_part_at, put_part_back, repack_part, take_key_off, told_lengths, unpack_part};
+pub use self::recent::{recent_files, remember_opened};
 pub use self::parts::{join_files, parts_after, split_file};
 pub use self::scripts::{keep_made_files, name_of_made, script_options};
 use super::content_identity::sha256_bytes;
@@ -34,6 +35,7 @@ mod named_lists;
 mod notes;
 mod packed_part;
 mod parts;
+mod recent;
 mod scripts;
 mod stretches;
 #[cfg(test)]

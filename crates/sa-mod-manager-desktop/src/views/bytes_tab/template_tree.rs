@@ -5,7 +5,7 @@ use super::super::super::window::{BytesPanelState, TemplateRow};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
-use super::super::page_parts::{nothing_here, thousands, told};
+use super::super::page_parts::{nothing_here, picker, thousands, told};
 use super::super::typed_value::typed_over;
 use super::beside::{LINE_HEIGHT, leading_line, mono};
 use crate::prelude::{AppError, PathBuf};
@@ -86,7 +86,7 @@ fn changing(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppErr
         ui.label(theme::strong(ui, &field.name, theme::SMALL_SIZE)).explained(hints::A_FIELD.named(&field.name));
         if !choices.is_empty() && choices.len() <= MOST_CHOICES
         {
-            let list = egui::ComboBox::from_id_salt("bytes_template_choice").selected_text(&value).show_ui(ui, |ui| {
+            let list = picker("bytes_template_choice").selected_text(&value).show_ui(ui, |ui| {
                 for choice in &choices
                 {
                     if ui.selectable_label(*choice == value, *choice).clicked() && *choice != value
