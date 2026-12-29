@@ -97,7 +97,8 @@ fn kinds_in_words(items: &[StoryItem]) -> Option<String>
             [] => None,
         };
     });
-    let words: Vec<String> = named.chain(more.map(|more| return format!("and {more} more kinds"))).collect();
+    let more = more.map(|more| return if more == 1 { "and 1 more kind".to_string() } else { format!("and {more} more kinds") });
+    let words: Vec<String> = named.chain(more).collect();
     return (!words.is_empty()).then(|| return words.join(", "));
 }
 
@@ -120,6 +121,7 @@ mod tests
         assert_eq!(kinds_in_words(&items).as_deref(), Some("All photos (2), BEA"), "the largest kind comes first");
         let many: Vec<StoryItem> = ["a", "b", "c", "d", "e", "f", "g"].iter().map(|kind| return item(kind, "one")).collect();
         assert_eq!(kinds_in_words(&many).as_deref(), Some("ONE, ONE, ONE, ONE, ONE, and 2 more kinds"));
+        assert_eq!(kinds_in_words(many.get(1..).unwrap_or_default()).as_deref(), Some("ONE, ONE, ONE, ONE, ONE, and 1 more kind"));
     }
 
     #[test]

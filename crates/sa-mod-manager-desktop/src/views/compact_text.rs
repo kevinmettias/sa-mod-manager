@@ -56,10 +56,13 @@ const LEAST_OF_NAME: usize = 4;
 
 /// A name of a list that `fits` its room: `Mulholland Inters\u{2026} (stunt jump 57)`.
 /// What stands in brackets at its end tells it from its neighbours, so the middle
-/// gives way. Any other name is left as it is, for its end to be cut off.
+/// gives way. The same holds for what stands behind the brackets, as in
+/// `Septic Avenger (Suburbs\u{2026}, level 1`. Any other name is left as it is, for its end
+/// to be cut off.
 pub(super) fn with_its_end(name: &str, fits: impl Fn(&str) -> bool) -> String
 {
-    let end = name.rfind(" (").filter(|_| return name.ends_with(')')).and_then(|at| return name.split_at_checked(at));
+    let end = if name.ends_with(')') { name.rfind(" (") } else { name.rfind(')').and_then(|at| return at.checked_add(1)) };
+    let end = end.and_then(|at| return name.split_at_checked(at));
     let Some((front, end)) = end.filter(|_| return !fits(name)) else
     {
         return name.to_string();
@@ -249,6 +252,9 @@ mod tests
         assert_eq!(in_room(jump, 33), jump, "it fits");
         assert_eq!(in_room(jump, 24), "Mulholland In\u{2026} (jump 57)");
         assert_eq!(in_room(jump, 13), jump, "nothing of the name would be left");
+        let level = "Septic Avenger (Suburbs Expansion), level 1";
+        assert_eq!(in_room(level, 43), level, "it fits");
+        assert_eq!(in_room(level, 30), "Septic Avenger (Subu\u{2026}, level 1", "what stands behind the brackets tells the levels apart");
         let plain = "A long name without an end of its own";
         assert_eq!(in_room(plain, 10), plain);
     }

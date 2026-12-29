@@ -5509,3 +5509,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "Next up" and the tag on the map named an assassination of GTA V whose own note says to wait until the ending, because
   it was nearer than the main mission. A risk with an `until` that is still to come now puts an item behind everything
   else that the game's 100% needs, and where only such items are left they stand under "Better later".
+
+### 2026-12-28 — a long name leaves the figure at the end of its row readable
+
+- In "Next up" of Saints Row 2, "Septic Avenger (Suburbs Expansion), level 1" ran over the distance. A name with
+  something behind its brackets gives way in the middle now, so the level stays, and any other ends where the room does.

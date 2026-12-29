@@ -196,6 +196,11 @@ impl ItemRow<'_>
         let words = ui.fonts(|fonts| return with_its_end(self.name, fits_in(fonts, &font, room)));
         let line = |person: Option<&str>| {
             let mut line = egui::text::LayoutJob::default();
+            // The person is only named where there is room for the whole line.
+            if person.is_none()
+            {
+                line.wrap = egui::text::TextWrapping::truncate_at_width(room.max(0.0));
+            }
             line.append(&words, 0.0, egui::TextFormat::simple(font.clone(), colors.text));
             if let Some(person) = person
             {
