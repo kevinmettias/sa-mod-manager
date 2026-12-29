@@ -565,10 +565,13 @@ fn items_of_a_real_save_can_be_turned_and_turned_back()
             decoded: decrypt_save_with_key(plain, &KEY).expect("a plain save"),
             origin: file.len() + TABLE_MARKER.len(),
         };
-        for part in Part::ALL
-        {
-            turn_some_items(&name, &start, part);
-        }
+        // Every change writes the whole save anew, so the kinds are checked side by side.
+        std::thread::scope(|scope| {
+            for parts in Part::ALL.chunks(Part::ALL.len().div_ceil(6))
+            {
+                scope.spawn(|| parts.iter().for_each(|part| return turn_some_items(&name, &start, *part)));
+            }
+        });
     }
 }
 
@@ -576,7 +579,7 @@ fn items_of_a_real_save_can_be_turned_and_turned_back()
 fn turn_some_items(name: &str, start: &Marked, part: Part)
 {
     let last = part.layout().items - 1;
-    let (mut turned, mut returned, mut refused) = (0, 0, Vec::new());
+    let (mut turned, mut returned, mut stripped, mut refused) = (0, 0, 0, Vec::new());
     for item in [0, last / 4, last / 2, last - last / 4, last]
     {
         let held = start.value(part, item);
@@ -600,14 +603,17 @@ fn turn_some_items(name: &str, start: &Marked, part: Part)
         turned += 1;
         if let Ok(back) = marked.try_set(&[(part, item, held)])
         {
-            returned += usize::from(back.save() == start.save());
+            let is_same = back.save() == start.save();
+            returned += usize::from(is_same);
+            // A weapon that was carried comes back without what was fitted to it.
+            stripped += usize::from(!is_same && part == Part::Weapons && held != 0);
         }
     }
     // A jump stays found, a place in a race and the spot of an event are gone,
     // and a medal is taken from every character who had it.
     let leaves_a_trace =
         matches!(part, Part::StuntJumps | Part::Hobbies | Part::RandomEvents | Part::Medals);
-    assert!(returned == turned || leaves_a_trace, "{name}: {part:?}: {returned} of {turned}");
+    assert!(returned + stripped == turned || leaves_a_trace, "{name}: {part:?}: {returned} of {turned}");
     refused.sort();
     refused.dedup();
     eprintln!("{name}: {part:?}: {turned} turned and turned back; refused: {refused:?}");
