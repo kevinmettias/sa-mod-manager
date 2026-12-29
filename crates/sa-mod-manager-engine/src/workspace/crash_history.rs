@@ -3,8 +3,8 @@
 
 use super::compose::{profile_content_index, profile_mods};
 use super::steam_play::PlaySession;
-use crate::game_launch::{CrashedIn, RecordedCrash, recorded_crashes};
-use crate::prelude::{AppError, Path};
+use crate::game_launch::{CallPlace, CrashWay, CrashedIn, RecordedCrash, recorded_crashes, way_to_crash};
+use crate::prelude::{AppError, Path, log_debug};
 
 /// How long a run goes on in the records after the game is gone, at the most: Windows
 /// first writes what it knows of the crash.
@@ -20,6 +20,8 @@ pub struct KnownCrash
 {
     pub crash: RecordedCrash,
     pub of_mod: Option<String>,
+    /// Who called whom on the way there, when a dump of it is left.
+    pub way: Option<CrashWay>,
 }
 
 /// The crashes of a game, the newest first.
@@ -52,18 +54,30 @@ pub struct SinceItRanWell
 pub fn crash_history(game_root: &Path, profile: &str) -> Result<CrashHistory, AppError>
 {
     let crashes = recorded_crashes(game_root);
-    let is_in_file = crashes.iter().any(|crash| return matches!(crash.within, CrashedIn::GameFile(_)));
+    let mut ways: Vec<Option<CrashWay>> = crashes.iter().map(|crash| {
+        let dump = crash.files.dump.as_ref()?;
+        return way_to_crash(dump, game_root).map_err(|why| log_debug!("who called whom in {} cannot be told: {why}", dump.display())).ok();
+    }).collect();
+    let is_of_game = |within: &CrashedIn| return matches!(within, CrashedIn::GameFile(_));
+    let is_in_file = crashes.iter().any(|crash| return is_of_game(&crash.within)) || ways.iter_mut().flatten().any(|way| return places_of(way).any(|place| return is_of_game(&place.within)));
     // To index the files of the mods takes a while, and most crashes are in none of them.
     let index = is_in_file.then(|| return profile_content_index(game_root, profile, &profile_mods(game_root, profile)?)).transpose()?;
-    let owner = |crash: &RecordedCrash| -> Option<String> {
-        let CrashedIn::GameFile(path) = &crash.within else
+    let owner = |within: &CrashedIn| -> Option<String> {
+        let CrashedIn::GameFile(path) = within else
         {
             return None;
         };
         let entry = index.as_ref()?.entries.iter().find(|entry| return entry.target.eq_ignore_ascii_case(path))?;
         return entry.deployed_winner().map(str::to_string);
     };
-    return Ok(CrashHistory { crashes: crashes.into_iter().map(|crash| return KnownCrash { of_mod: owner(&crash), crash }).collect() });
+    ways.iter_mut().flatten().flat_map(places_of).for_each(|place| place.of_mod = owner(&place.within));
+    return Ok(CrashHistory { crashes: crashes.into_iter().zip(ways).map(|(crash, way)| return KnownCrash { of_mod: owner(&crash.within), crash, way }).collect() });
+}
+
+/// Every place on the way to a crash, those of the round that it did not get out of as well.
+fn places_of(way: &mut CrashWay) -> impl Iterator<Item = &mut CallPlace>
+{
+    return way.callers.iter_mut().chain(way.ring.iter_mut().flat_map(|ring| return ring.places.iter_mut()));
 }
 
 impl CrashHistory

@@ -1,4 +1,4 @@
-//! `crash-dumps` and `crash-report`: whether Windows saves a game's whole memory when it crashes, and the report of a game's latest crash.
+//! `crash-dumps`, `crash-report` and `crash-callers`: whether Windows saves a game's whole memory when it crashes, the report of a game's latest crash, and who called whom on the way to one.
 
 use crate::prelude::{AppError, PathBuf, unix_now};
 use super::{GAME_FLAG, GAME_FLAG_REQUIRES_PATH, default_game_root_path, print_json_report, usage_error};
@@ -71,6 +71,60 @@ pub(super) fn handle_crash_dumps_command(arguments: Vec<String>) -> Result<(), A
     {
         println!("run `crash-dumps enable` to save the whole memory of a crashed game (asks for administrator rights once)");
     }
+    return Ok(());
+}
+
+/// `crash-callers [DUMP] [--json] [--game]`: who called whom on the way to a crash,
+/// the latest one of the game that left a dump when none is named.
+pub(super) fn handle_crash_callers_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut dump = None;
+    let mut json = false;
+    let mut game_root = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG =>
+            {
+                let value = iter.next().ok_or_else(|| return usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = Some(PathBuf::from(value));
+            }
+            other if dump.is_none() && !other.starts_with("--") => dump = Some(PathBuf::from(other)),
+            other => return Err(AppError::CommandLine(format!("unexpected argument `{other}`"))),
+        }
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let (dump, way) = match dump
+    {
+        Some(dump) =>
+        {
+            let way = crate::game_launch::way_to_crash(&dump, &game_root).map_err(AppError::Usage)?;
+            (dump, way)
+        }
+        None =>
+        {
+            let history = crate::workspace::crash_history(&game_root, &crate::workspace::read_active_profile(&game_root))?;
+            let latest = history.crashes.into_iter().find_map(|known| return Some((known.crash.files.dump?, known.way?)));
+            latest.ok_or_else(|| return AppError::Usage("no crash of the game left a dump that can be read; `crash-dumps enable` has Windows keep them".to_string()))?
+        }
+    };
+    if json
+    {
+        let place = |place: &crate::game_launch::CallPlace| return serde_json::json!({ "place": place.place(), "file": place.module, "offset": place.offset, "mod": place.of_mod });
+        let ring = way.ring.as_ref().map(|ring| {
+            return serde_json::json!({ "places": ring.places.iter().map(place).collect::<Vec<_>>(), "times": ring.times, "has_used_up_the_stack": ring.has_used_it_up });
+        });
+        let registers: std::collections::BTreeMap<_, _> = way.registers.iter().cloned().collect();
+        return print_json_report(&serde_json::json!({
+            "dump": dump.display().to_string(), "instruction": way.instruction, "registers": registers, "ring": ring,
+            "callers": way.callers.iter().map(place).collect::<Vec<_>>(), "unknown": way.unknown,
+        }));
+    }
+    println!("{}", dump.display());
+    way.in_lines().iter().for_each(|line| println!("{line}"));
     return Ok(());
 }
 

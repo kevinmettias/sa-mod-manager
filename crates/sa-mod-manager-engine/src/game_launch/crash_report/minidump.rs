@@ -3,14 +3,15 @@
 //! Only the header, the exception and the module list are read, by seeking, so
 //! a full-memory dump of several gigabytes costs a few small reads.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// "MDMP", the first four bytes of every minidump.
 const SIGNATURE: u32 = 0x504D_444D;
-const MODULE_LIST_STREAM: u32 = 4;
-const EXCEPTION_STREAM: u32 = 6;
+pub(super) const MODULE_LIST_STREAM: u32 = 4;
+pub(super) const EXCEPTION_STREAM: u32 = 6;
 const MISC_INFO_STREAM: u32 = 15;
 /// `MINIDUMP_MISC1_PROCESS_TIMES`: the misc info holds the process's creation time.
 const MISC_PROCESS_TIMES: u32 = 0x2;
@@ -49,12 +50,10 @@ pub(crate) struct DumpFault
     pub(crate) ran_for_seconds: Option<u64>,
 }
 
-/// Read the crash a dump records. A dump without an exception (one written of
-/// a running program) is an error, as is a file that is not a minidump.
-pub(crate) fn read_fault(path: &Path) -> Result<DumpFault, String>
+/// The first bytes of a dump, and where each of its streams begins.
+pub(super) fn streams_of(file: &mut File, path: &Path) -> Result<(Vec<u8>, BTreeMap<u32, u64>), String>
 {
-    let mut file = File::open(path).map_err(|err| format!("{}: {err}", path.display()))?;
-    let header = read_bytes(&mut file, 0, 32)?;
+    let header = read_bytes(file, 0, 32)?;
     if u32_at(&header, 0) != SIGNATURE
     {
         return Err(format!("{} is not a minidump", path.display()));
@@ -65,24 +64,68 @@ pub(crate) fn read_fault(path: &Path) -> Result<DumpFault, String>
     {
         return Err(format!("{} declares {stream_count} streams", path.display()));
     }
-    let entries = read_bytes(&mut file, directory, (stream_count as usize).saturating_mul(12))?;
-    let mut exception = None;
-    let mut modules = None;
-    let mut misc = None;
-    for index in 0..stream_count as usize
+    let entries = read_bytes(file, directory, (stream_count as usize).saturating_mul(12))?;
+    let streams = entries.chunks_exact(12).map(|entry| return (u32_at(entry, 0), u64::from(u32_at(entry, 8)))).collect();
+    return Ok((header, streams));
+}
+
+/// A program or library that was loaded when the dump was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct DumpedModule
+{
+    pub(super) base: u64,
+    pub(super) size: u64,
+    /// When it was built, as its file says; another version of the file has another one.
+    pub(super) stamp: u32,
+    pub(super) path: String,
+}
+
+impl DumpedModule
+{
+    pub(super) fn holds(&self, address: u64) -> bool
     {
-        let at = index.saturating_mul(12);
-        let kind = u32_at(&entries, at);
-        let rva = u64::from(u32_at(&entries, at.saturating_add(8)));
-        match kind
-        {
-            EXCEPTION_STREAM => exception = Some(rva),
-            MODULE_LIST_STREAM => modules = Some(rva),
-            MISC_INFO_STREAM => misc = Some(rva),
-            _ => {}
-        }
+        return address.checked_sub(self.base).is_some_and(|into| return into < self.size);
     }
-    let exception = exception.ok_or_else(|| format!("{} records no exception", path.display()))?;
+
+    /// The name of its file.
+    pub(super) fn name(&self) -> &str
+    {
+        return self.path.rsplit(['\\', '/']).next().unwrap_or(&self.path);
+    }
+}
+
+/// Every module of the dump, the program itself first.
+pub(super) fn modules_in(file: &mut File, list: u64) -> Result<Vec<DumpedModule>, String>
+{
+    let count = u32_at(&read_bytes(file, list, 4)?, 0);
+    if count > MODULE_LIMIT
+    {
+        return Err(format!("the module list declares {count} modules"));
+    }
+    let entries = read_bytes(file, list.saturating_add(4), (count as usize).saturating_mul(MODULE_ENTRY_BYTES as usize))?;
+    return entries.chunks_exact(MODULE_ENTRY_BYTES as usize).map(|entry| {
+        return Ok(DumpedModule { base: u64_at(entry, 0), size: u64::from(u32_at(entry, 8)), stamp: u32_at(entry, 16), path: text_at(file, u64::from(u32_at(entry, 20)))? });
+    }).collect();
+}
+
+/// A text of the dump: how many bytes it has, and then its letters.
+fn text_at(file: &mut File, at: u64) -> Result<String, String>
+{
+    let length = u32_at(&read_bytes(file, at, 4)?, 0) / 2;
+    let units = read_bytes(file, at.saturating_add(4), (length.min(NAME_LIMIT) as usize).saturating_mul(2))?;
+    let wide: Vec<u16> = units.chunks_exact(2).map(|pair| return u16::from_le_bytes(<[u8; 2]>::try_from(pair).unwrap_or_default())).collect();
+    return Ok(String::from_utf16_lossy(&wide));
+}
+
+/// Read the crash a dump records. A dump without an exception (one written of
+/// a running program) is an error, as is a file that is not a minidump.
+pub(crate) fn read_fault(path: &Path) -> Result<DumpFault, String>
+{
+    let mut file = File::open(path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let (header, streams) = streams_of(&mut file, path)?;
+    let modules = streams.get(&MODULE_LIST_STREAM).copied();
+    let misc = streams.get(&MISC_INFO_STREAM).copied();
+    let exception = streams.get(&EXCEPTION_STREAM).copied().ok_or_else(|| format!("{} records no exception", path.display()))?;
     // MINIDUMP_EXCEPTION_STREAM: thread id and alignment, then MINIDUMP_EXCEPTION.
     let record = read_bytes(&mut file, exception, 56)?;
     let code = u32_at(&record, 8);
@@ -103,16 +146,10 @@ pub(crate) fn read_fault(path: &Path) -> Result<DumpFault, String>
     {
         None
     };
-    let holder = match modules
-    {
-        Some(rva) => module_holding(&mut file, rva, address)?,
-        None => None,
-    };
-    let (module, offset) = match holder
-    {
-        Some((name, base)) => (Some(name), Some(address.saturating_sub(base))),
-        None => (None, None),
-    };
+    let modules = modules.map(|rva| return modules_in(&mut file, rva)).transpose()?.unwrap_or_default();
+    let holder = modules.iter().find(|module| return module.holds(address));
+    let module = holder.map(|holder| return holder.name().to_string());
+    let offset = holder.map(|holder| return address.saturating_sub(holder.base));
     let dumped_at = u64::from(u32_at(&header, 20));
     let ran_for_seconds = match misc
     {
@@ -127,39 +164,7 @@ pub(crate) fn read_fault(path: &Path) -> Result<DumpFault, String>
     return Ok(DumpFault { code, address, module, offset, access, ran_for_seconds });
 }
 
-/// The file name and base of the module whose image holds `address`.
-fn module_holding(file: &mut File, list: u64, address: u64) -> Result<Option<(String, u64)>, String>
-{
-    let count = u32_at(&read_bytes(file, list, 4)?, 0);
-    if count > MODULE_LIMIT
-    {
-        return Err(format!("the module list declares {count} modules"));
-    }
-    for index in 0..u64::from(count)
-    {
-        let at = list.saturating_add(4).saturating_add(index.saturating_mul(MODULE_ENTRY_BYTES));
-        let entry = read_bytes(file, at, MODULE_ENTRY_BYTES as usize)?;
-        let base = u64_at(&entry, 0);
-        let size = u64::from(u32_at(&entry, 8));
-        if address < base || address >= base.saturating_add(size)
-        {
-            continue;
-        }
-        let name_rva = u64::from(u32_at(&entry, 20));
-        let length = u32_at(&read_bytes(file, name_rva, 4)?, 0) / 2;
-        let units = read_bytes(file, name_rva.saturating_add(4), (length.min(NAME_LIMIT) as usize).saturating_mul(2))?;
-        let wide: Vec<u16> = units
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes(<[u8; 2]>::try_from(pair).unwrap_or_default()))
-            .collect();
-        let full = String::from_utf16_lossy(&wide);
-        let name = full.rsplit(['\\', '/']).next().unwrap_or(&full).to_string();
-        return Ok(Some((name, base)));
-    }
-    return Ok(None);
-}
-
-fn read_bytes(file: &mut File, at: u64, length: usize) -> Result<Vec<u8>, String>
+pub(super) fn read_bytes(file: &mut File, at: u64, length: usize) -> Result<Vec<u8>, String>
 {
     let mut buffer = vec![0u8; length];
     file.seek(SeekFrom::Start(at)).map_err(|err| err.to_string())?;
@@ -169,13 +174,13 @@ fn read_bytes(file: &mut File, at: u64, length: usize) -> Result<Vec<u8>, String
 
 /// The little-endian word at `at`; zero past the end, which [`read_bytes`]
 /// rules out by reading every field it is asked for.
-fn u32_at(bytes: &[u8], at: usize) -> u32
+pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32
 {
     let word = at.checked_add(4).and_then(|end| bytes.get(at..end)).and_then(|slice| <[u8; 4]>::try_from(slice).ok());
     return word.map_or(0, u32::from_le_bytes);
 }
 
-fn u64_at(bytes: &[u8], at: usize) -> u64
+pub(super) fn u64_at(bytes: &[u8], at: usize) -> u64
 {
     let word = at.checked_add(8).and_then(|end| bytes.get(at..end)).and_then(|slice| <[u8; 8]>::try_from(slice).ok());
     return word.map_or(0, u64::from_le_bytes);

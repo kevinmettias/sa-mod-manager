@@ -179,7 +179,7 @@ use self::run_lifecycle::handle_recover_command;
 use self::report::handle_report_command;
 use self::logs::handle_logs_command;
 use self::logs::handle_last_run_command;
-use self::crash_dumps::{handle_crash_dumps_command, handle_crash_report_command};
+use self::crash_dumps::{handle_crash_callers_command, handle_crash_dumps_command, handle_crash_report_command};
 use self::support_bundle::handle_support_bundle_command;
 use self::bootstrap::handle_bootstrap_plan_command;
 use self::bootstrap::BootstrapAction;

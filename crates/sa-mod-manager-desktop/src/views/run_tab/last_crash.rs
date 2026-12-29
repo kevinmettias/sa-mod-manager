@@ -4,7 +4,7 @@
 use eframe::egui::{self, CornerRadius, Margin, Sense, Stroke, Vec2, vec2};
 use super::super::super::window::ManagerWindow;
 use super::super::cards::{CARD_GAP, overline};
-use super::super::crash_words::{crash_meaning, crash_place, files_left, how_often, open_left_file};
+use super::super::crash_words::{crash_meaning, crash_place, crash_way, files_left, how_often, open_left_file};
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -53,6 +53,10 @@ impl ManagerWindow
                     ui.spacing_mut().item_spacing.y = 6.0;
                     overline(ui, &hints::launch::CRASH_MEANING);
                     ui.add(egui::Label::new(crash_meaning(&known)).wrap());
+                    if let Some(way) = crash_way(&known, &|id| return window.title_of_mod(id))
+                    {
+                        ui.add(egui::Label::new(way).wrap()).explained(&hints::launch::CRASH_WAY);
+                    }
                     let history = window.crash_watch.shown();
                     told(ui, &how_often(&history.at_place_of(&known.crash)));
                 }),

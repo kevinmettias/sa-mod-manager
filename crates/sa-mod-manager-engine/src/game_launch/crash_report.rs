@@ -7,6 +7,7 @@
 use crate::prelude::{Path, PathBuf, log_debug, log_warn, state_directory, unix_now};
 use std::time::UNIX_EPOCH;
 
+pub(super) mod callers;
 pub(super) mod event_log;
 mod minidump;
 
@@ -269,6 +270,10 @@ fn report_text(facts: &CrashFacts, headline: &str, profile: &str, runtime_root: 
         Some(dump) => text.push_str(&format!("memory dump: {}\n", dump.display())),
         None => text.push_str("memory dump: none\n"),
     }
+    if let Some(dump) = &facts.dump
+    {
+        text.push_str(&way_text(dump, runtime_root));
+    }
     text.push_str("\nwho had the screen while the game ran (times since the launch):\n");
     let started_ms = started_unix.saturating_mul(1000);
     let changes = super::focus_watch::focus_changes_since(started_ms);
@@ -313,6 +318,21 @@ fn report_text(facts: &CrashFacts, headline: &str, profile: &str, runtime_root: 
         }
     }
     return text;
+}
+
+/// The way to the crash for the report: the instruction, the registers, and who called whom.
+fn way_text(dump: &Path, runtime_root: &Path) -> String
+{
+    let way = match super::crash_history::way_to_crash(dump, runtime_root)
+    {
+        Ok(way) => way,
+        Err(err) =>
+        {
+            log_warn!("could not read who called whom in {}: {err}", dump.display());
+            return String::new();
+        }
+    };
+    return format!("\n{}", way.in_lines().join("\n")) + "\n";
 }
 
 /// Write the report under the game's log folder and keep the newest

@@ -5,6 +5,7 @@
 //! the manager crashes unseen, and what is seen is a number.
 
 use super::crash_dumps::{crash_dump_folder, game_program_names, shared_crash_dump_folder};
+use super::crash_report::callers::{CrashWay, read_way};
 use super::crash_report::event_log::{LoggedCrash, every_crash};
 use super::crash_report::{dump_name_parts, exception_name};
 use crate::prelude::{Path, PathBuf, state_directory};
@@ -196,6 +197,16 @@ fn path_inside(folder: &Path, path: &str) -> Option<String>
     let path = slashed(path);
     let (start, rest) = path.split_at_checked(folder.len())?;
     return start.eq_ignore_ascii_case(folder).then(|| return rest.strip_prefix('/').map(str::to_string)).flatten();
+}
+
+/// Read from a dump who called whom on the way to its crash.
+pub fn way_to_crash(dump: &Path, game_root: &Path) -> Result<CrashWay, String>
+{
+    let name = |path: &str| return path.rsplit(['\\', '/']).next().unwrap_or(path).to_string();
+    return read_way(dump, &|module_path, program_path| {
+        let file = LoggedCrash { module: name(module_path), module_path: module_path.to_string(), program: name(program_path), program_path: program_path.to_string(), ..LoggedCrash::default() };
+        return crashed_in(&file, game_root);
+    });
 }
 
 fn crashed_in(crash: &LoggedCrash, game_root: &Path) -> CrashedIn

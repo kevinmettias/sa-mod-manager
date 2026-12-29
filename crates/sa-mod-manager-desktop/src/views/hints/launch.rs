@@ -549,6 +549,11 @@ hints! {
         why: "A crash that comes back at one place has one cause that can be found.",
         when: "Before you turn off mods at random.",
     }
+    CRASH_WAY = "Who was on the way" {
+        what: "The files whose code called on until the game crashed, read from the memory dump. The report has every place.",
+        why: "A crash often comes to light in the game or in Windows, while a mod or another program brought it about.",
+        when: "When the place of the crash itself says little.",
+    }
     SINCE_GOOD_RUN = "Since it last ran well" {
         what: "Compares the mods with the last run of this profile that lasted at least five minutes and did not crash. Mods that were added since, and those that were taken off, are listed.",
         why: "What is new since a good run is the first thing to suspect.",
@@ -565,7 +570,7 @@ hints! {
         when: "When the crash names a mod. It is the first one to look at, though not always the guilty one.",
     }
     CRASH_REPORT = "Its report" {
-        what: "Opens the text that the manager wrote after the crash: the error, the memory it touched, and the last lines of the logs of the game.",
+        what: "Opens the text that the manager wrote after the crash: the error, the memory it touched, who called whom, and the last lines of the logs of the game.",
         why: "Everything that helpers ask for is in one file.",
         when: "When you want to know more, or somebody in a forum asks for your crash log.",
     }
