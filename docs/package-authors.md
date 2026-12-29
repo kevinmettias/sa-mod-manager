@@ -855,6 +855,12 @@ memory of the game, not even to look. Name what a game's anti-cheat is made of. 
 A `[[version.script]]` has `id`, `name`, `group`, `note` and `text`, which is a script in the language of Cheat
 Engine's auto assembler. It is checked when the package is.
 
+A `[[version.crash]]` says what a crash at a certain place of the program means. `at` is a list of addresses, those of the
+instructions that crash; `means` and `advice` are sentences for the person who plays, the first about what is wrong and
+the second about what to do; `source` says who found it out, `function` is the name of the function, and
+`is_assumed = true` tells that the cause is only a likely one. It counts for this version alone, which is looked up by
+`known_by` in the file of the program, so that has to be an address without pointers.
+
 A `[[version.list]]` describes something that the game has many of, such as its people or its vehicles. `memory rows`
 and the Memory page show it as a table of those that are there now, with a row for each:
 

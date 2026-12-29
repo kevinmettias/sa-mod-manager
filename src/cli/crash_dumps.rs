@@ -107,7 +107,14 @@ pub(super) fn handle_crash_callers_command(arguments: Vec<String>) -> Result<(),
         None =>
         {
             let history = crate::workspace::crash_history(&game_root, &crate::workspace::read_active_profile(&game_root))?;
-            let latest = history.crashes.into_iter().find_map(|known| return Some((known.crash.files.dump?, known.way?)));
+            let latest = history.crashes.into_iter().find_map(|known| {
+                if let (Some(place), true) = (&known.known, known.crash.files.dump.is_some() && known.way.is_some() && !json)
+                {
+                    let function = place.function.as_ref().map(|name| return format!(" ({name})")).unwrap_or_default();
+                    println!("{}{function}: {} {}", known.crash.place(), place.means, place.advice);
+                }
+                return Some((known.crash.files.dump?, known.way?));
+            });
             latest.ok_or_else(|| return AppError::Usage("no crash of the game left a dump that can be read; `crash-dumps enable` has Windows keep them".to_string()))?
         }
     };

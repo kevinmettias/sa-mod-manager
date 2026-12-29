@@ -2,9 +2,11 @@
 //! one happened in, the run it ended, and what is different since the game last ran well.
 
 use super::compose::{profile_content_index, profile_mods};
+use super::game_memory::crash_places::known_crash_places;
 use super::steam_play::PlaySession;
 use crate::game_launch::{CallPlace, CrashWay, CrashedIn, RecordedCrash, recorded_crashes, way_to_crash};
-use crate::prelude::{AppError, Path, log_debug};
+use crate::capabilities::memory_layout::CrashPlace;
+use crate::prelude::{AppError, BTreeMap, Path, log_debug};
 
 /// How long a run goes on in the records after the game is gone, at the most: Windows
 /// first writes what it knows of the crash.
@@ -22,6 +24,8 @@ pub struct KnownCrash
     pub of_mod: Option<String>,
     /// Who called whom on the way there, when a dump of it is left.
     pub way: Option<CrashWay>,
+    /// What the package of the game knows about the place.
+    pub known: Option<CrashPlace>,
 }
 
 /// The crashes of a game, the newest first.
@@ -71,7 +75,17 @@ pub fn crash_history(game_root: &Path, profile: &str) -> Result<CrashHistory, Ap
         return entry.deployed_winner().map(str::to_string);
     };
     ways.iter_mut().flatten().flat_map(places_of).for_each(|place| place.of_mod = owner(&place.within));
-    return Ok(CrashHistory { crashes: crashes.into_iter().zip(ways).map(|(crash, way)| return KnownCrash { of_mod: owner(&crash.within), crash, way }).collect() });
+    let mut places: BTreeMap<String, Vec<CrashPlace>> = BTreeMap::new();
+    let mut known_place = |crash: &RecordedCrash| -> Option<CrashPlace> {
+        if crash.within != CrashedIn::GameProgram
+        {
+            return None;
+        }
+        let of_program = places.entry(crash.program.to_lowercase()).or_insert_with(|| return known_crash_places(game_root, &crash.program));
+        return of_program.iter().find(|place| return place.at.contains(&crash.offset)).cloned();
+    };
+    let known = crashes.into_iter().zip(ways).map(|(crash, way)| return KnownCrash { of_mod: owner(&crash.within), known: known_place(&crash), crash, way });
+    return Ok(CrashHistory { crashes: known.collect() });
 }
 
 /// Every place on the way to a crash, those of the round that it did not get out of as well.

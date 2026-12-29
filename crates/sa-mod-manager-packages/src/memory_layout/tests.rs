@@ -144,3 +144,22 @@ type = "f32"
         assert!(why.contains("list `people`"), "{why}");
     }
 }
+
+#[test]
+fn a_known_crash_is_found_by_its_place_in_this_version_only()
+{
+    let crash = "[[version.crash]]\nat = [0x401010, 0x401020]\nmeans = \"A model is damaged.\"\nadvice = \"Take it off.\"\nsource = \"a list\"\n";
+    let layout = parse_memory_layout(&format!("{LAYOUT}{crash}")).expect("the layout is right");
+    let [newer, older] = layout.versions.as_slice() else
+    {
+        panic!("there are two versions");
+    };
+    assert_eq!(older.crash_at(0x1020).map(|crash| return crash.means.as_str()), Some("A model is damaged."));
+    assert!(older.crash_at(0x1021).is_none() && newer.crash_at(0x1020).is_none());
+    assert_eq!(older.mark(), Some((0x40_0010, 5)));
+
+    let refused = |crash: &str| return parse_memory_layout(&format!("{LAYOUT}{crash}")).err().map(|why| return why.to_string()).unwrap_or_default();
+    assert!(refused(&format!("{crash}{crash}")).contains("0x401010 is there twice"));
+    assert!(refused(&crash.replace("0x401010", "0x10")).contains("before the `base`"));
+    assert!(refused(&crash.replace("A model is damaged.", " ")).contains("needs `at`, `means` and `advice`"));
+}

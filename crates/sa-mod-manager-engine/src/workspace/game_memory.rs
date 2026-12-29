@@ -1,6 +1,7 @@
 //! The memory of the running game: whether the manager may open it, what its packages and the person
 //! have in its table, and what is kept from one command to the next.
 
+pub use crate::capabilities::memory_layout::CrashPlace;
 use crate::capabilities::memory_layout::{Guard, MemoryLayout, memory_layout_of};
 use crate::capabilities::package_store::{PackageOutcome, PackageRecord, platform_packages};
 use crate::game::GameContext;
@@ -20,6 +21,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 pub mod changed_code;
+pub(crate) mod crash_places;
 pub mod kept;
 pub mod key_actions;
 pub mod loaded_mods;

@@ -54,6 +54,28 @@ struct VersionSchema
     script: Vec<ScriptSchema>,
     #[serde(default)]
     list: Vec<ListSchema>,
+    #[serde(default)]
+    crash: Vec<CrashSchema>,
+}
+
+/// A place where this version is known to crash.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CrashSchema
+{
+    /// The instructions that crash.
+    at: Vec<u64>,
+    /// What is wrong then, as a sentence for the person who plays.
+    means: String,
+    /// What to do about it, as a sentence.
+    advice: String,
+    /// What the function is called, for those who look into the program.
+    function: Option<String>,
+    /// Those who wrote the cause down only took it to be this one.
+    #[serde(default)]
+    is_assumed: bool,
+    /// Where it was written down.
+    source: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -168,6 +190,19 @@ struct UsedSchema
     is: u8,
 }
 
+/// A place where a version of the program is known to crash, and what that means.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrashPlace
+{
+    /// The instructions, counted from the beginning of the program.
+    pub at: Vec<u64>,
+    pub means: String,
+    pub advice: String,
+    pub function: Option<String>,
+    pub is_assumed: bool,
+    pub source: String,
+}
+
 /// One version of a game's program.
 #[derive(Clone, Debug)]
 pub struct KnownProgram
@@ -178,6 +213,9 @@ pub struct KnownProgram
     pub table: Table,
     /// Its people, its vehicles and whatever else it has many of.
     pub lists: Vec<Things>,
+    pub crashes: Vec<CrashPlace>,
+    /// The address of its mark as the program was built, when the mark stands at a fixed place.
+    mark: Option<u64>,
 }
 
 /// What the packages of a game say about its memory.
@@ -272,8 +310,37 @@ impl ListSchema
     }
 }
 
+impl CrashSchema
+{
+    fn place(self, base: u64) -> Result<CrashPlace, String>
+    {
+        let at: Result<Vec<u64>, String> = self.at.iter().map(|at| return at.checked_sub(base).ok_or_else(|| return format!("crash: the address {at:#x} lies before the `base`"))).collect();
+        let at = at?;
+        if at.is_empty() || self.means.trim().is_empty() || self.advice.trim().is_empty()
+        {
+            return Err("a crash needs `at`, `means` and `advice`".to_string());
+        }
+        return Ok(CrashPlace { at, means: self.means, advice: self.advice, function: self.function, is_assumed: self.is_assumed, source: self.source });
+    }
+}
+
 impl KnownProgram
 {
+    /// What is known about a crash so many bytes from the beginning of the program.
+    #[must_use]
+    pub fn crash_at(&self, offset: u64) -> Option<&CrashPlace>
+    {
+        return self.crashes.iter().find(|crash| return crash.at.contains(&offset));
+    }
+
+    /// The address that tells this version from others, and the number of four bytes that stands there, to look for it
+    /// in the file of the program. Nothing when only the running program has it.
+    #[must_use]
+    pub fn mark(&self) -> Option<(u64, u32)>
+    {
+        return self.mark.map(|at| return (at, self.known_is));
+    }
+
     fn parse(schema: VersionSchema, names_of: NamesOf<'_>) -> Result<Self, String>
     {
         let base = schema.base;
@@ -309,7 +376,18 @@ impl KnownProgram
             return list.things(base, names_of, &entries).map_err(|why| return format!("list `{id}`: {why}"));
         }).collect();
         let known_at = schema.known_by.at.text(base).and_then(|text| return Place::parse(&text))?;
-        return Ok(Self { name: schema.name, known_at, known_is: schema.known_by.is, table: Table { entries }, lists: lists? });
+        let mark = match &schema.known_by.at
+        {
+            PlaceSchema::Steps(steps) if steps.len() == 1 => steps.first().copied(),
+            _ => None,
+        };
+        let crashes = schema.crash.into_iter().map(|crash| return crash.place(base)).collect::<Result<Vec<_>, _>>()?;
+        let mut places = BTreeSet::new();
+        if let Some(twice) = crashes.iter().flat_map(|crash| return &crash.at).find(|at| return !places.insert(**at))
+        {
+            return Err(format!("the crash at {:#x} is there twice", twice.saturating_add(base)));
+        }
+        return Ok(Self { name: schema.name, known_at, known_is: schema.known_by.is, table: Table { entries }, lists: lists?, crashes, mark });
     }
 
     /// Whether the program that runs there is this version.

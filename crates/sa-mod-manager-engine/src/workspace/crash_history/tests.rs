@@ -21,7 +21,7 @@ fn crash(at_unix: u64, module: &str, offset: u64) -> RecordedCrash
 
 fn history(crashes: Vec<RecordedCrash>) -> CrashHistory
 {
-    return CrashHistory { crashes: crashes.into_iter().map(|crash| return KnownCrash { crash, of_mod: None, way: None }).collect() };
+    return CrashHistory { crashes: crashes.into_iter().map(|crash| return KnownCrash { crash, of_mod: None, way: None, known: None }).collect() };
 }
 
 fn play(started_unix: u64, lasted: u64, mods: Option<&[&str]>) -> PlaySession

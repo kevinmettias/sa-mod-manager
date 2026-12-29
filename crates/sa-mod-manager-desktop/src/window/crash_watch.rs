@@ -139,7 +139,7 @@ pub(crate) mod tests
             within,
             files: CrashFiles::default(),
         };
-        return KnownCrash { crash, of_mod: None, way: None };
+        return KnownCrash { crash, of_mod: None, way: None, known: None };
     }
 
     fn run(created_unix: u64, lasted: u64) -> PlayedRun

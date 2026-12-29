@@ -37,6 +37,11 @@ pub(super) fn crash_meaning(known: &KnownCrash) -> String
     {
         return ring_meaning(known, ring);
     }
+    if let Some(place) = &known.known
+    {
+        let begin = if place.is_assumed { "This place is known, and this is the likely cause:" } else { "This place is known:" };
+        return format!("{begin} {} {}", place.means, place.advice);
+    }
     return match (&known.crash.within, &known.of_mod)
     {
         (CrashedIn::GameFile(path), Some(_)) => format!("It was in {path}. Look for a newer version of the mod, or play once without it."),
@@ -263,6 +268,19 @@ mod tests
         let known = KnownCrash { way: Some(only_game), ..crash_in(CrashedIn::GameProgram, "Skylark.exe", NOON) };
         assert_eq!(crash_way(&known, &str::to_string).as_deref(), Some("No mod was on the way there, as far as the memory dump tells."));
         assert_eq!(crash_way(&crash_in(CrashedIn::GameProgram, "Skylark.exe", NOON), &str::to_string), None, "without a dump there is nothing to tell");
+    }
+
+    #[test]
+    fn a_place_that_the_package_knows_says_what_is_wrong_and_what_to_do()
+    {
+        let place = crate::workspace::game_memory::CrashPlace { at: vec![0x1B27], means: "A model is damaged.".to_string(), advice: "Take it off.".to_string(), function: None, is_assumed: false, source: "a list".to_string() };
+        let mut known = KnownCrash { known: Some(place), ..crash_in(CrashedIn::GameProgram, "Skylark.exe", NOON) };
+        assert_eq!(crash_meaning(&known), "This place is known: A model is damaged. Take it off.");
+        if let Some(place) = &mut known.known
+        {
+            place.is_assumed = true;
+        }
+        assert!(crash_meaning(&known).contains("this is the likely cause: A model"));
     }
 
     #[test]

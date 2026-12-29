@@ -537,3 +537,179 @@ id = "height"
 name = "Height"
 at = [0x14, 0x38]
 type = "f32"
+
+# Where this version is known to crash. Players of Multi Theft Auto wrote the causes down, for the same program; each
+# address was then looked up in the program itself, and those where nothing can crash were left out.
+
+[[version.crash]]
+at = [0x40F64C, 0x40F663, 0x40F67C]
+function = "CCollisionData::GetShadTrianglePoint"
+means = "The shape of a new model does not work with the shadows of high quality."
+advice = "Lower the quality of the visual effects in the settings of the game, or take off the models that you added last."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x4A2CF3]
+function = "FxEmitterBP_c::Render"
+means = "The file of the effects, models/effects.fxp, is damaged or does not fit."
+advice = "Take off the mod for effects that you added last. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x4C9691]
+function = "CVehicleModelInfo::CreateInstance"
+means = "The model of a vehicle is missing or cannot be read."
+advice = "Take off the vehicles that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x4C9F98]
+function = "RwD3D9RasterLock"
+means = "A skin or its texture is damaged or does not fit."
+advice = "Take off the skins and clothes that you added last."
+is_assumed = true
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x4D7BD6]
+function = "CAEAudioChannel::UpdateStatus"
+means = "A sound cannot be played."
+advice = "Take off the mods for sounds that you added last. When it still crashes without mods, have the store check the files of the game."
+is_assumed = true
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x4DFE92, 0x4DFF90]
+function = "CAEMP3BankLoader::Service"
+means = "A file with sounds is missing or damaged, or the driver of the sound card is at fault."
+advice = "Take off the mods for sounds, and renew the driver of the sound card. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x534134]
+function = "CEntity::GetBoundRect"
+means = "A model has no shape to bump into, is damaged, or the archive models/gta3.img is."
+advice = "Take off the models that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x537D6E]
+function = "CFileLoader::LoadCollisionModelVer3"
+means = "The game had no memory left while it read the shapes of models."
+advice = "Take off mods with very large textures or models, and start the game anew after a long session."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x54F3B6, 0x54F406]
+function = "CPlaceable::RemoveMatrix"
+means = "The game had no memory left."
+advice = "Take off mods with very large textures or models, and start the game anew after a long session."
+is_assumed = true
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x565096]
+function = "CWorld::FindObjectsKindaCollidingSectorList"
+means = "The shape that a model has for bumping into it is damaged."
+advice = "Take off the models that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x59BD39]
+function = "CMatrix::Attach"
+means = "A model that was near is damaged; it mostly happens when somebody fires a weapon."
+advice = "Take off the models that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x5A49D4]
+function = "CClothesBuilder::BlendGeometry"
+means = "The clothes of the player, models/player.img, are damaged or do not fit."
+advice = "Take off the mods for clothes and for the body of the player. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x5B6B2F]
+function = "CVehicleModelInfo::LoadVehicleColours"
+means = "The colours of the vehicles, data/carcols.dat, are missing or wrong."
+advice = "Take off the mod that brings this file, or look at the lines that were added to it. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x5D6E6A]
+function = "CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB"
+means = "A building has wrong colours for the night, or the memory for graphics was full."
+advice = "Take off the models that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x5E26EE]
+function = "CPed::ProcessEntityCollision"
+means = "Somebody bumped into something whose shape is damaged."
+advice = "Take off the models that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x6FE144, 0x6FEC20]
+function = "CCustomRoadsignMgr"
+means = "The letters of the road signs are missing or damaged."
+advice = "Take off the mods for road signs and for textures that you added last. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x72F4DE]
+function = "CMemoryMgr::MallocAlign"
+means = "The game had no memory left."
+advice = "Take off mods with very large textures or models, and start the game anew after a long session."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x749B7B]
+function = "RpClumpForAllAtomics"
+means = "A skin has a damaged skeleton."
+advice = "Take off the skins that you added last, one after the other."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x757DEC]
+function = "D3D9AtomicDefaultInstanceCallback"
+means = "The game had no memory left for graphics."
+advice = "Take off mods with very large textures or models, and start the game anew after a long session."
+is_assumed = true
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x7C91CC]
+function = "RpD3D9SkinGeometryReinstance"
+means = "The game had no memory left for graphics."
+advice = "Take off mods with very large textures or models, and start the game anew after a long session."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x7EC9DA]
+function = "RwStreamRead"
+means = "A file of the game is missing or damaged, mostly anim/ped.ifp."
+advice = "Take off the mods for animations that you added last. When it still crashes without mods, have the store check the files of the game."
+is_assumed = true
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x7F0BF7]
+function = "RwFrameAddChild"
+means = "The model of a vehicle is damaged."
+advice = "Take off the vehicles that you added last, one after the other."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x7F18CF]
+function = "RwMatrixMultiply"
+means = "A model is damaged."
+advice = "Take off the models that you added last, one after the other. When it still crashes without mods, have the store check the files of the game."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
+
+[[version.crash]]
+at = [0x7F5A3A]
+function = "RwD3D9DynamicVertexBufferCreate"
+means = "The game had no memory left for graphics."
+advice = "Take off mods with very large textures or models, and start the game anew after a long session."
+source = "https://wiki.multitheftauto.com/wiki/GTA_Crash_Codes"
