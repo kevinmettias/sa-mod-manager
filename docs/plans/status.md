@@ -5900,3 +5900,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   "Samu…".
 - The columns of a comparison follow the width of the page, and the name of the group goes first. "Take" was outside of a
   small window.
+
+### 2026-12-29 — the bar of a route fits onto a narrow map
+
+- Where the buttons leave no room between them, the name of the next stop stands on a line of its own under them. "Skip"
+  lay over "Stop 1 of 51", and no name was to be seen.
+- The note on what a route leaves out stands under the card of the stop, not behind the small map, and waits until the card
+  is closed where there is no room.
+- In a low window the notes on the map make room for the stops of a route.

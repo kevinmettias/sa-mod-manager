@@ -136,14 +136,19 @@ fn with_more_than_one_person_the_route_button_asks_who_sets_out()
 /// The words of the sidebar as wide as it usually is, and where they stand.
 fn words_beside(map: &ShownMap) -> Vec<(String, Rect)>
 {
+    return words_of(&mut MapPanelState::default(), map, 800.0);
+}
+
+/// The same with what was asked of the map, in a window that leaves so much height.
+fn words_of(panel: &mut MapPanelState, map: &ShownMap, height: f32) -> Vec<(String, Rect)>
+{
     let context = egui::Context::default();
-    let mut panel = MapPanelState::default();
     let mut words = Vec::new();
     for _ in 0..3
     {
-        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(342.0, 800.0))), ..Default::default() };
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(342.0, height))), ..Default::default() };
         let output = context.run(input, |context| {
-            egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| map_sidebar(ui, &mut panel, map, Path::new("X:/no-such-game")));
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| map_sidebar(ui, panel, map, Path::new("X:/no-such-game")));
         });
         words = output.shapes.iter().filter_map(|shape| {
             return if let egui::Shape::Text(text) = &shape.shape { Some((text.galley.text().to_string(), text.visual_bounding_rect())) } else { None };
@@ -169,6 +174,21 @@ fn a_route_is_planned_beside_the_filters_and_nobody_takes_a_line_of_the_list()
     let words = words_beside(&map);
     assert!(at(&words, "Ann").is_none() && at(&words, "Ben").is_none(), "the button on the map goes to them");
     assert_eq!(at(&words, "Categories"), Some(list), "the list begins where it did");
+}
+
+/// The lines above the stops and the notes at the foot do not fit into a low window together.
+#[test]
+fn in_a_low_window_the_notes_make_room_for_a_route()
+{
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    let has_notes = |panel: &mut MapPanelState, height: f32| {
+        return words_of(panel, &map, height).iter().any(|(text, _)| return text.starts_with("About this map"));
+    };
+    assert!(has_notes(&mut panel, 340.0), "without a route there is room for them");
+    panel.plan_route(&map, [0.0, 0.0]);
+    assert!(panel.route.is_some());
+    assert_eq!([340.0, 460.0].map(|height| return has_notes(&mut panel, height)), [false, true]);
 }
 
 /// The eye beside the lists hides every category and brings them back, and nothing in the

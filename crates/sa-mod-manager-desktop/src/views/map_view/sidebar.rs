@@ -26,6 +26,10 @@ const LINE_HEIGHT: f32 = 22.0;
 /// The height above the controls that the filters and a list need together.
 const FILTERS_ROOM: f32 = 230.0;
 
+/// The height from which on the notes have a line under the stops of a route, which
+/// has more lines of its own above the list.
+const NOTES_UNDER_STOPS: f32 = 400.0;
+
 /// The panel at the bottom of the sidebar.
 const CONTROLS_PANEL: &str = "map_calibration";
 
@@ -70,7 +74,9 @@ pub(super) fn map_sidebar(
     // Opened in a low window, the controls scroll instead of leaving the
     // markers no room.
     let most = ui.available_height() * CONTROLS_SHARE;
-    egui::TopBottomPanel::bottom(CONTROLS_PANEL).frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6))).show_inside(ui, |ui| {
+    let has_notes = panel.route.is_none() || panel.calibrating || ui.available_height() >= NOTES_UNDER_STOPS;
+    let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6));
+    egui::TopBottomPanel::bottom(CONTROLS_PANEL).frame(frame).show_animated_inside(ui, has_notes, |ui| {
         // The panel offers the height of the frame before, so a section that
         // opens has to ask for the height it was drawn with.
         let height_id = ui.id().with("controls_height");

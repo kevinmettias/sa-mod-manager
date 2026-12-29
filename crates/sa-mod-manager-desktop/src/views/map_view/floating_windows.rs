@@ -36,9 +36,11 @@ pub(super) fn card_over_map(context: &egui::Context, panel: &MapPanelState, map:
 /// narrow map it has several lines.
 const MOST_OF_HEIGHT: f32 = 0.12;
 
-/// What stays free between a note and the card, and the least room worth writing in.
+/// What stays free between a note and the card, and the least room worth writing in:
+/// beside the card, and below it for a note of two lines.
 const BESIDE_CARD: f32 = 8.0;
 const LEAST_ROOM: f32 = 150.0;
+const LEAST_BELOW: f32 = 48.0;
 
 /// Where those that are open lie. They are drawn after the map and are as large
 /// as their words, so this is where they were a moment ago.
@@ -65,18 +67,25 @@ impl WindowsOverMap
         return [self.route_bar, self.card, self.changes].into_iter().flatten();
     }
 
-    /// Where a note that belongs at `corner` starts and how wide it can be. The
-    /// card is drawn over it, so it ends before that, and stands below the card
-    /// where that leaves too little room.
-    pub(super) fn place_beside_card(&self, corner: Pos2, canvas: Rect) -> (Pos2, f32)
+    /// Where a note that belongs at `corner` starts and how wide it can be. The card is
+    /// drawn over it, so it ends before that, or stands under the card where that leaves too
+    /// little room: the small map is beside it. None where the bar of the route leaves no
+    /// room there either. The note then waits until the card is closed.
+    pub(super) fn place_beside_card(&self, corner: Pos2, canvas: Rect) -> Option<(Pos2, f32)>
     {
         let all = canvas.right() - corner.x - BESIDE_CARD;
         let Some(card) = self.card.filter(|card| return card.bottom() > corner.y && card.right() > corner.x) else
         {
-            return (corner, all);
+            return Some((corner, all));
         };
         let room = card.left() - corner.x - BESIDE_CARD;
-        return if room >= LEAST_ROOM { (corner, room) } else { (Pos2::new(corner.x, card.bottom() + BESIDE_CARD), all) };
+        if room >= LEAST_ROOM
+        {
+            return Some((corner, room));
+        }
+        let below = Pos2::new(corner.x.max(card.left()), card.bottom() + BESIDE_CARD);
+        let buttons = PLATE_SIDE + 2.0 * OVERLAY_MARGIN;
+        return (self.top_of_bar(canvas) - below.y >= LEAST_BELOW).then(|| return (below, canvas.right() - buttons - below.x));
     }
 
     /// Where the bar of the route begins, or the lower edge of the map without one.
@@ -133,10 +142,13 @@ mod tests
             return WindowsOverMap { card: Some(card), ..WindowsOverMap::default() };
         };
         let canvas = |width: f32| return Rect::from_min_max(Pos2::ZERO, Pos2::new(width, 600.0));
-        assert_eq!(with_card(500.0).place_beside_card(corner, canvas(850.0)), (corner, 432.0));
-        assert_eq!(with_card(100.0).place_beside_card(corner, canvas(450.0)), (Pos2::new(60.0, 408.0), 382.0));
+        assert_eq!(with_card(500.0).place_beside_card(corner, canvas(850.0)), Some((corner, 432.0)));
+        assert_eq!(with_card(100.0).place_beside_card(corner, canvas(450.0)), Some((Pos2::new(100.0, 408.0), 350.0 - PLATE_SIDE - 2.0 * OVERLAY_MARGIN)));
+        let bar = Some(Rect::from_min_max(Pos2::new(12.0, 440.0), Pos2::new(390.0, 580.0)));
+        let over_bar = WindowsOverMap { route_bar: bar, ..with_card(100.0) };
+        assert_eq!(over_bar.place_beside_card(corner, canvas(450.0)), None, "the note would lie under the bar");
         let without = WindowsOverMap::default();
-        assert_eq!(without.place_beside_card(corner, canvas(850.0)), (corner, 782.0));
+        assert_eq!(without.place_beside_card(corner, canvas(850.0)), Some((corner, 782.0)));
     }
     use eframe::egui::{pos2, vec2};
     use super::super::super::super::window::sample_map;

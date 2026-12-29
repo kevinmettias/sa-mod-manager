@@ -807,7 +807,7 @@ impl TopNote
         {
             return None;
         };
-        let (corner, room) = windows.place_beside_card(corner, canvas);
+        let (corner, room) = windows.place_beside_card(corner, canvas)?;
         return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text, hint });
     }
 

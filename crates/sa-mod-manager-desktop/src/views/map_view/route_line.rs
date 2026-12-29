@@ -46,6 +46,12 @@ const BAR_SIDE_ROOM: f32 = 56.0;
 /// From this width on, the length of the route and every choice stand on one line.
 const WIDE_BAR: f32 = 800.0;
 
+/// From this width on, the buttons leave room for the name of the stop between them.
+const NAME_BETWEEN: f32 = 520.0;
+
+/// Below this width the bar says `1 of 51` and not `Stop 1 of 51`.
+const WORD_FOR_STOP: f32 = 270.0;
+
 /// A leg that takes less than this has no time beside its length.
 pub(super) const TOLD_SECONDS: f64 = 10.0;
 
@@ -239,6 +245,35 @@ pub(super) fn draw_arrows(painter: &egui::Painter, points: &[Pos2], strength: f3
     }
 }
 
+/// How much the bar has on a line, and between which edges it stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum BarLayout
+{
+    /// The next stop, and under it how all of the route is travelled.
+    Whole,
+    /// The next stop alone.
+    OneLine,
+    /// The name of the next stop under the buttons.
+    NameBelow,
+}
+
+impl BarLayout
+{
+    /// The layout on a map as wide as `canvas`, and the part of its width that the bar can
+    /// take. The zoom buttons stand in the right corner. As much stays free on the left,
+    /// until the bar needs that room itself.
+    fn on(canvas: Rect) -> (Self, egui::Rangef)
+    {
+        let centered = canvas.x_range().shrink(BAR_SIDE_ROOM);
+        if centered.span() >= NAME_BETWEEN
+        {
+            return (if centered.span() >= WIDE_BAR { Self::Whole } else { Self::OneLine }, centered);
+        }
+        let all = egui::Rangef::new(canvas.left() + BAR_MARGIN, centered.max);
+        return (if all.span() >= NAME_BETWEEN { Self::OneLine } else { Self::NameBelow }, all);
+    }
+}
+
 /// Where the user is on the route, over the lower edge of the map: the next
 /// stop, how far it is, how the route is travelled, and the button that takes
 /// the route off the map.
@@ -246,15 +281,14 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
 {
     let route = panel.route.as_ref()?;
     let mut action = None;
-    let middle = pos2(canvas.center().x, canvas.bottom() - BAR_MARGIN);
-    // The zoom buttons stand in the corner; as much stays free on the left.
-    let width = canvas.width() - 2.0 * BAR_SIDE_ROOM;
+    let (layout, room) = BarLayout::on(canvas);
+    let middle = pos2(room.center(), canvas.bottom() - BAR_MARGIN);
     egui::Area::new(egui::Id::new(ROUTE_BAR)).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
-        ui.set_max_width(width);
+        ui.set_max_width(room.span());
         floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
             // A narrow map gets the stop alone, and how to travel on demand: the
             // bar would lie on the way it shows.
-            let is_wide = width >= WIDE_BAR;
+            let is_wide = layout == BarLayout::Whole;
             let open_id = egui::Id::new(ROUTE_BAR).with("choices");
             let mut is_open = ui.data(|data| return data.get_temp::<bool>(open_id)).unwrap_or_default();
             let next = route.next_stop();
@@ -279,23 +313,24 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
             }
             else if let Some(stop) = next
             {
-                // The buttons stand at the end of the line; the name takes what is left.
+                let at_the_end = egui::Layout::right_to_left(egui::Align::Center);
                 ui.horizontal(|ui| {
                     ui.set_width(ui.available_width());
                     action = step_controls(ui, map, route);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.with_layout(at_the_end, |ui| {
                         action = bar_buttons(ui, is_wide, open_id, &mut is_open).or(action.take());
-                        action = skip_button(ui, route).or(action.take());
-                        way_to_next(ui, map, route);
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            if let Some(marker) = marker_of(map, stop)
-                            {
-                                let name = egui::Label::new(theme::strong(ui, &marker.item_name, theme::BODY_SIZE)).truncate();
-                                ui.add(name).explained(hints::NEXT_STOP.named(&marker.item_name));
-                            }
-                        });
+                        if layout == BarLayout::OneLine
+                        {
+                            action = way_and_name(ui, map, route, stop).or(action.take());
+                        }
                     });
                 });
+                if layout == BarLayout::NameBelow
+                {
+                    let line = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+                    let below = ui.allocate_ui_with_layout(line, at_the_end, |ui| return way_and_name(ui, map, route, stop));
+                    action = below.inner.or(action.take());
+                }
             }
             if is_wide
             {
@@ -321,6 +356,22 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                 ui.horizontal_wrapped(|ui| action = order_buttons(ui, map, route).or(action.take()));
             }
         });
+    });
+    return action;
+}
+
+/// The end of a line, from its right edge: the button that leaves the stop out, how far it
+/// is, and its name in what is left.
+fn way_and_name(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>
+{
+    let action = skip_button(ui, route);
+    way_to_next(ui, map, route);
+    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        if let Some(marker) = marker_of(map, stop)
+        {
+            let name = egui::Label::new(theme::strong(ui, &marker.item_name, theme::BODY_SIZE)).truncate();
+            ui.add(name).explained(hints::NEXT_STOP.named(&marker.item_name));
+        }
     });
     return action;
 }
@@ -518,11 +569,12 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
 fn step_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
 {
     let mut action = None;
+    let word = if ui.available_width() < WORD_FOR_STOP { "" } else { "Stop " };
     if step_button(ui, route.can_step(false), Icon::ChevronLeft, (&hints::STOP_BEFORE, "Nothing is left to do at a stop before this one."))
     {
         action = Some(MapAction::StepRoute(false));
     }
-    let text = format!("Stop {} of {}", route.next_index().saturating_add(1), route.stops().len());
+    let text = format!("{word}{} of {}", route.next_index().saturating_add(1), route.stops().len());
     let left = way_left(map, route).map_or_else(String::new, |way| return format!("{way} until the last stop"));
     if ui.button(text).explained(hints::SHOW_STOP.now(left)).clicked()
     {
@@ -595,6 +647,16 @@ mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn on_a_narrow_map_the_name_of_a_stop_goes_under_the_buttons()
+    {
+        let on = |width: f32| return BarLayout::on(Rect::from_min_size(pos2(100.0, 0.0), egui::vec2(width, 400.0)));
+        assert_eq!(on(1000.0), (BarLayout::Whole, egui::Rangef::new(156.0, 1044.0)));
+        assert_eq!(on(700.0), (BarLayout::OneLine, egui::Rangef::new(156.0, 744.0)));
+        assert_eq!(on(600.0), (BarLayout::OneLine, egui::Rangef::new(112.0, 644.0)));
+        assert_eq!(on(366.0), (BarLayout::NameBelow, egui::Rangef::new(112.0, 410.0)));
+    }
 
     #[test]
     fn a_long_name_keeps_what_tells_it_from_others()
