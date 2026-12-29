@@ -13,7 +13,7 @@ use crate::live_memory::scan::group::{Member, find_group};
 use crate::live_memory::scan::{Against, Area, Condition, Progress, Scan, Sought};
 use crate::live_memory::script::starting::Wish;
 use crate::live_memory::space::{Space, SpaceBytes};
-use crate::live_memory::structure::{Likely, members};
+use crate::live_memory::structure::{Likely, compared, members};
 use crate::live_memory::system::pause::StandStill;
 use crate::live_memory::system::trace::End;
 use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
@@ -91,6 +91,8 @@ pub(crate) enum PlaceSide
 pub(crate) enum PlaceAnswer
 {
     Hits(Vec<Hit>),
+    /// A structure was read, to be compared with later.
+    Remembered(u64, Vec<u8>),
     Lines(Vec<PlaceLine>),
     Ways(Vec<String>),
 }
@@ -128,6 +130,10 @@ pub(crate) struct MemoryPanelState
     /// The place that is asked about, as it was written.
     pub(crate) place: String,
     pub(crate) place_side: PlaceSide,
+    /// Another structure, beside which the one at the place is shown.
+    pub(crate) other_place: String,
+    /// A structure as it was: where it is, and what was in it.
+    pub(crate) remembered: Option<(u64, Vec<u8>)>,
     pub(crate) asking: Option<Job<PlaceAnswer>>,
     pub(crate) answer: Option<PlaceAnswer>,
     /// What mods changed in the program of the game, and whose changes are listed.
@@ -209,6 +215,7 @@ impl MemoryPanelState
             self.asking = None;
             match done
             {
+                Ok(PlaceAnswer::Remembered(at, bytes)) => self.remembered = Some((at, bytes)),
                 Ok(answer) => self.answer = Some(answer),
                 Err(why) => problem = Some(why),
             }
@@ -357,6 +364,40 @@ impl MemoryPanelState
         self.comparing = Some(Job::begin(context, move |_| return GameMemory::open(&root, None, Purpose::Look)?.changed_code(None)));
     }
 
+    /// Keep the structure at the place as it is now.
+    pub(crate) fn remember_structure(&mut self, context: &egui::Context)
+    {
+        let (root, place) = (self.game_root(), self.place.clone());
+        self.answer = None;
+        self.asking = Some(Job::begin(context, move |_| {
+            let memory = GameMemory::open(&root, None, Purpose::Look)?;
+            let at = memory.place(&place)?;
+            let bytes = memory.program.bytes(at, STRUCTURE_BYTES).ok_or_else(|| return AppError::Usage(format!("the game has nothing for some of the {STRUCTURE_BYTES} bytes there")))?;
+            return Ok(PlaceAnswer::Remembered(at, bytes));
+        }));
+    }
+
+    /// List what changed in the structure that was kept, or what is different in another one.
+    pub(crate) fn compare_structure(&mut self, context: &egui::Context, is_since: bool)
+    {
+        let (root, place, other) = (self.game_root(), self.place.clone(), self.other_place.clone());
+        let remembered = self.remembered.clone().filter(|_| return is_since);
+        self.answer = None;
+        self.asking = Some(Job::begin(context, move |_| {
+            let memory = GameMemory::open(&root, None, Purpose::Look)?;
+            let (at, bytes) = match remembered
+            {
+                Some(remembered) => remembered,
+                None => {
+                    let other = memory.place(&other)?;
+                    let bytes = memory.program.bytes(other, STRUCTURE_BYTES);
+                    (memory.place(&place)?, bytes.ok_or_else(|| return AppError::Usage(format!("the game has nothing for some of the {STRUCTURE_BYTES} bytes at the other place")))?)
+                }
+            };
+            return Ok(PlaceAnswer::Lines(differences(&memory, at, &bytes)));
+        }));
+    }
+
     /// Find out what is asked about the place.
     pub(crate) fn ask_about_place(&mut self, context: &egui::Context, is_again: bool)
     {
@@ -468,6 +509,20 @@ fn steps(memory: &GameMemory, at: u64, is_stopped: &AtomicBool) -> Result<Vec<Pl
         let registers: Vec<String> = step.registers.iter().map(|(name, value)| return format!("{name} = {value:X}")).collect();
         return PlaceLine { text: format!("{}  {}   {}", step.place, step.text, step.news_since(before)), hint: registers.join("\n"), leads_to: None };
     }).collect());
+}
+
+/// The members that differ, with what this one has and what the other has.
+fn differences(memory: &GameMemory, at: u64, other: &[u8]) -> Vec<PlaceLine>
+{
+    let found = compared(&memory.program, at, other);
+    let count = found.iter().filter(|one| return !one.is_same).count();
+    let head = PlaceLine { text: format!("{count} of {} members differ: here, and there", found.len()), hint: memory.program.name_of(at), leads_to: None };
+    let lines = found.into_iter().filter(|one| return !one.is_same).map(|one| {
+        let place = at.saturating_add(one.member.offset);
+        let text = format!("+{:03X}  {:<24} {}", one.member.offset, one.member.text, one.other.unwrap_or_default());
+        return PlaceLine { text, hint: memory.program.name_of(place), leads_to: Some(place) };
+    });
+    return std::iter::once(head).chain(lines).collect();
 }
 
 fn around(memory: &GameMemory, at: u64) -> Vec<PlaceLine>

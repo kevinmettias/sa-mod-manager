@@ -43,6 +43,38 @@ pub fn members(space: &dyn Space, at: u64, length: usize) -> Vec<Member>
     return members;
 }
 
+/// A member of a structure beside the same one of another, or of the same structure at another time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Compared
+{
+    pub member: Member,
+    /// What the other one has there. Nothing where it is shorter.
+    pub other: Option<String>,
+    pub is_same: bool,
+}
+
+/// The members of the structure at `at` beside the ones in `other`, which is as long.
+#[must_use]
+pub fn compared(space: &dyn Space, at: u64, other: &[u8]) -> Vec<Compared>
+{
+    let own = space.bytes(at, other.len()).unwrap_or_default();
+    return members(space, at, other.len()).into_iter().map(|member| {
+        let from = usize::try_from(member.offset).unwrap_or(usize::MAX);
+        let bytes = |all: &[u8]| return all.get(from..from.saturating_add(member.length)).map(<[u8]>::to_vec);
+        let there = bytes(other);
+        let shown = there.as_ref().and_then(|there| return match member.likely
+        {
+            Likely::Value(kind) => kind.show(there),
+            Likely::Pointer(_) => {
+                let mut eight = [0; 8];
+                eight.iter_mut().zip(there).for_each(|(into, byte)| *into = *byte);
+                Some(space.name_of(u64::from_le_bytes(eight)))
+            }
+        });
+        return Compared { is_same: there.is_some() && there == bytes(&own), other: shown, member };
+    }).collect();
+}
+
 fn member_at(space: &dyn Space, regions: &[Region], rest: &[u8], offset: u64) -> Member
 {
     let value = |kind: ValueKind, length: usize| {
@@ -102,5 +134,23 @@ mod tests
         assert_eq!(shown, [(0, "game.exe+0x10"), (4, "2495.5"), (8, "350"), (12, "GROVE"), (20, "-1")]);
         assert_eq!(found[0].likely, Likely::Pointer(0x40_0010));
         assert_eq!(members(&game, 0x500_0000, 24), []);
+    }
+
+    #[test]
+    fn two_structures_are_told_apart_member_by_member()
+    {
+        let game = MadeUp::game(Width::Bits32);
+        let (own, other) = (0x100_0000, 0x100_1000);
+        for (at, health, is_player) in [(own, 100.0_f32, 1_i32), (other, 55.5, 0)]
+        {
+            game.put(at, &0x40_0010_u32.to_le_bytes());
+            game.put(at + 4, &health.to_le_bytes());
+            game.put(at + 8, &350_i32.to_le_bytes());
+            game.put(at + 12, &is_player.to_le_bytes());
+        }
+        let found = compared(&game, own, &game.bytes(other, 16).expect("there"));
+        let told: Vec<_> = found.iter().map(|one| return (one.member.offset, one.member.text.as_str(), one.other.as_deref(), one.is_same)).collect();
+        assert_eq!(told, [(0, "game.exe+0x10", Some("game.exe+0x10"), true), (4, "100", Some("55.5"), false), (8, "350", Some("350"), true), (12, "1", Some("0"), false)]);
+        assert!(compared(&game, 0x500_0000, &[0; 16]).is_empty());
     }
 }

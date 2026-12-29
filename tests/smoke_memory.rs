@@ -292,6 +292,22 @@ fn a_search_is_taken_back_compared_with_its_beginning_and_the_game_stands_still(
 }
 
 #[test]
+fn what_changed_in_a_structure_is_told()
+{
+    let mut game = Game::begin("memory-structures");
+    let gold = game.gold.clone();
+    assert!(refusal(&game.root, &["memory", "structure", "--since"]).contains("no structure was kept"));
+    game.out(&["memory", "structure", &gold, "--length", "8", "--keep"]);
+    assert_eq!(game.json(&["memory", "structure", "--since"])["members"], serde_json::json!([]));
+    game.tell("4321");
+    let changed = game.json(&["memory", "structure", "--since"]);
+    let first = &changed["members"][0];
+    assert_eq!((&first["offset"], &first["value"], &first["other"]), (&0.into(), &"4321".into(), &FIRST_GOLD.to_string().into()), "{changed}");
+    let against = game.out(&["memory", "structure", &gold, "--against", &gold, "--length", "8"]);
+    assert!(against.contains("0 of"), "{against}");
+}
+
+#[test]
 fn a_script_is_made_for_the_instruction_that_changes_a_value()
 {
     let mut game = Game::begin("memory-make-script");

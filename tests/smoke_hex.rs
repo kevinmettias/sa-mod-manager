@@ -215,13 +215,15 @@ fn the_named_places_of_a_save_go_out_as_a_template_and_come_back()
     }
 }
 
-/// The manager itself is a program that has texts and calls Windows.
+/// A small program of Windows itself, which is only read.
 #[cfg(windows)]
 #[test]
 fn code_is_shown_with_what_it_speaks_of_and_found_by_what_it_uses()
 {
     let root = temp_root("hex-uses");
-    let program = env!("CARGO_BIN_EXE_sa-mod-manager");
+    let windows = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).expect("Windows");
+    let program = windows.join("System32").join("where.exe").display().to_string();
+    let program = program.as_str();
     let code = json(&root, &["hex", "code", program, "--limit", "3000"]);
     let rows = code["instructions"].as_array().expect("instructions");
     let named = rows.iter().find(|row| return row["memory"].is_u64() && row["meaning"].as_str().is_some_and(|words| return words.contains('.') && !words.starts_with('"'))).expect("a function of Windows");
@@ -248,6 +250,35 @@ fn something_is_found_in_all_files_of_a_folder_and_in_all_mods()
     let found = json(&root, &["hex", "find", place, "CARL", "--type", "text", "--name", "*.asi", "--limit", "1"]);
     assert_eq!((&found["searched"], &found["files"][0]["places"][0]["at"], &found["files"][0]["has_more"]), (&1.into(), &2.into(), &true.into()), "{found}");
     assert!(out(&root, &["hex", "find", "--mods", "carl", "--type", "text", "--game", place]).contains("in 0 of 0 files"));
+}
+
+/// An archive of San Andreas: a list of its files, each in blocks of 2048 bytes behind it.
+#[test]
+fn a_place_in_an_archive_is_told_with_the_file_it_belongs_to()
+{
+    let root = temp_root("hex-find-archive");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("a game");
+    let mods = root.join("cars");
+    fs::create_dir_all(&mods).expect("a folder");
+    let mut archive = b"VER2".to_vec();
+    archive.extend(2_u32.to_le_bytes());
+    for (block, name) in [(1_u32, "admiral.txd"), (2, "bobcat.dff")]
+    {
+        archive.extend(block.to_le_bytes());
+        archive.extend([1_u16, 0].map(u16::to_le_bytes).concat());
+        let mut own = name.as_bytes().to_vec();
+        own.resize(24, 0);
+        archive.extend(own);
+    }
+    archive.resize(3 * 2048, 0);
+    archive[2 * 2048 + 0x40..2 * 2048 + 0x46].copy_from_slice(b"chrome");
+    fs::write(mods.join("cars.img"), archive).expect("an archive");
+    let (place, game) = (mods.to_str().expect("a plain path"), root.to_str().expect("a plain path"));
+    let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("packages").display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str())];
+    let told = run_with_env(&root, &["hex", "find", place, "chrome", "--type", "text", "--game", game], &env);
+    let told = String::from_utf8_lossy(&told.stdout).into_owned();
+    assert!(told.contains("in bobcat.dff at 40"), "{told}");
 }
 
 #[test]

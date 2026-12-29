@@ -69,9 +69,10 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<Opt
                     let name = if file.group.is_empty() { file.name.clone() } else { format!("{}  \u{b7}  {}", file.group, file.name) };
                     return leading_line(ui, theme::strong(ui, name, theme::SMALL_SIZE), hints::A_FOUND_FILE.now(file.path.display().to_string()));
                 }),
-                ManyRow::Place(file, place) => found.files.get(file).and_then(|file| return file.places.get(place)).is_some_and(|(place, bytes)| {
-                    let bytes = bytes.get(..SHOWN_BYTES).unwrap_or(bytes);
-                    return leading_line(ui, mono(format!("  {:08X}  {}  {}", place.at, hex(bytes), readable(bytes))), &hints::A_FOUND_PLACE);
+                ManyRow::Place(file, place) => found.files.get(file).and_then(|file| return file.places.get(place)).is_some_and(|place| {
+                    let bytes = place.bytes.get(..SHOWN_BYTES).unwrap_or(&place.bytes);
+                    let inside = place.inside.as_ref().map(|(name, _)| return format!("   in {name}")).unwrap_or_default();
+                    return leading_line(ui, mono(format!("  {:08X}  {}  {}{inside}", place.found.at, hex(bytes), readable(bytes))), &hints::A_FOUND_PLACE);
                 }),
             };
             if is_clicked

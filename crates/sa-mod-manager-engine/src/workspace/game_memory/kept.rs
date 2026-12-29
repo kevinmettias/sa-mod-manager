@@ -10,6 +10,7 @@ use sa_mod_manager_live_memory::table::{Entry, Table};
 use super::Run;
 
 const TABLE_FILE: &str = "table.json";
+const STRUCTURE_FILE: &str = "structure.bin";
 const SCAN_FILE: &str = "search.bin";
 const SCRIPTS_FILE: &str = "switched-on.json";
 /// Apart from the scripts, whose ids the person chooses.
@@ -276,6 +277,28 @@ pub fn forget_scan(game_root: &Path)
     {
         log_warn!("the last search stays in {}: {error}", path.display());
     }
+}
+
+/// Keep a structure as it is now, to see later what changed in it.
+pub fn keep_structure(game_root: &Path, run: Run, at: u64, bytes: &[u8]) -> Result<(), AppError>
+{
+    let head = [run.process_id.to_le_bytes().to_vec(), run.started.to_le_bytes().to_vec(), at.to_le_bytes().to_vec()].concat();
+    return write_bytes_atomic(&path_of(game_root, STRUCTURE_FILE), &[&head, bytes].concat());
+}
+
+/// The structure that was kept in this run of the game: where it is, and what was in it.
+pub fn kept_structure(game_root: &Path, run: Run) -> Result<(u64, Vec<u8>), AppError>
+{
+    let none = || return AppError::Usage("no structure was kept in this run of the game; `memory structure <place> --keep` keeps one".to_string());
+    let bytes = fs::read(path_of(game_root, STRUCTURE_FILE)).map_err(|_| return none())?;
+    let (process_id, rest) = bytes.split_first_chunk().ok_or_else(none)?;
+    let (started, rest) = rest.split_first_chunk().ok_or_else(none)?;
+    let (at, own) = rest.split_first_chunk().ok_or_else(none)?;
+    if u32::from_le_bytes(*process_id) != run.process_id || u64::from_le_bytes(*started) != run.started
+    {
+        return Err(none());
+    }
+    return Ok((u64::from_le_bytes(*at), own.to_vec()));
 }
 
 /// Keep the ways to a place that a pointer search found. They are tried again after the game was

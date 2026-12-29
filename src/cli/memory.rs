@@ -21,9 +21,9 @@ const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
-        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within",
+        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within", "--against",
     ],
-    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own"],
+    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own", "--keep", "--since"],
     repeated: &[],
 };
 

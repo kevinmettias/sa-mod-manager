@@ -107,6 +107,8 @@ the table stands for its place too.
 | Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
 | Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
 | See what is around a place | `memory show <place>`, `memory structure <place>`, `memory code <place>` |
+| See what changes in a structure while you play | `memory structure <place> --keep`, do something in the game, `memory structure --since` |
+| Compare two structures of a kind, such as you and somebody else | `memory structure <place> --against <other place>` |
 | Find the code that names a place, without waiting for it to be run | `memory uses <place>` |
 | Read a structure with a template | `memory template <place> --with player.hexpat`; with `--absolute` the template sees addresses and can follow them |
 | Make a file of a part of the memory | `memory copy <place> --length 4096 --out part.bin`, for the Bytes page or another editor |
@@ -157,7 +159,7 @@ What each command prints with `--json` is in `docs/api/bytes_and_memory_json.md`
 type over it; `Tab` changes the half, `Insert` whether typing puts bytes in between. `Ctrl+Z` and `Ctrl+Y` undo
 and redo, `Ctrl+C` and `Ctrl+V` copy and paste, `Ctrl+F` goes to the search and `F3` to the next place that was
 found. **Find in all mods** looks through every file of every mod, also while no file is open, and a click opens the
-file at the place. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
+file at the place. For a place in an archive of the game it says which file in it that is. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
 found, the machine code, the fields a template finds as a tree, a script to change the file with, your notes, the texts in the file, how full
 each part of it is, the bytes as a picture, the differences to another file, and checksums. To note something, mark it, name it and say what it is; it is there again whenever
 you open the file, and **Write out** turns the notes into a template or into fields for a package.

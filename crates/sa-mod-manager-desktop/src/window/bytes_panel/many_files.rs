@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui;
 use crate::byte_editing::search::SearchOptions;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::{FoundInFiles, files_of_folder, files_of_mods, find_in_files};
+use crate::workspace::byte_files::{FoundInFiles, files_of_folder, files_of_mods, find_in_files, name_insides};
 use super::BytesPanelState;
 use super::super::own_thread::Job;
 
@@ -61,7 +61,9 @@ impl BytesPanelState
                 None => files_of_mods(&root, &[])?,
             };
             let options = SearchOptions { limit: MOST_IN_EACH, ..SearchOptions::default() };
-            return Ok(find_in_files(&groups, &query, options, &progress.is_cancelled));
+            let mut found = find_in_files(&groups, &query, options, &progress.is_cancelled);
+            name_insides(&mut found, Some(&root));
+            return Ok(found);
         }));
         return Ok(());
     }
@@ -99,7 +101,7 @@ impl BytesPanelState
             ManyRow::Place(file, place) => (file, place),
         };
         let file = found.files.get(file)?;
-        let (place, _) = file.places.get(place)?;
+        let place = file.places.get(place)?.found;
         let length = u64::try_from(place.length).unwrap_or(1);
         if self.open.as_ref().is_some_and(|open| return open.file.path() == file.path)
         {

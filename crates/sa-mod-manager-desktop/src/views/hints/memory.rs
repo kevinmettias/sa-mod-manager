@@ -111,6 +111,26 @@ hints! {
         why: "It leads from a number to the part of the game that decides about it.",
         when: "When you found a value and want more than to change it once.",
     }
+    REMEMBER = "Remember it" {
+        what: "Keeps this structure as it is at this moment.",
+        why: "Later you see at once which of its many values have changed, and which have not.",
+        when: "Right before you do something in the game: get into a car, take a hit, spend money.",
+    }
+    WHAT_CHANGED = "What changed since" {
+        what: "Lists the values of the remembered structure that are different now: how each is now, and how it was.",
+        why: "What you did in the game is in one of these lines.",
+        when: "After you did it. You can press it again and again.",
+    }
+    OTHER_PLACE = "Another place" {
+        what: "Where another structure of the same kind begins: another car, another person, another weapon.",
+        why: "What differs between two of a kind is what makes them different in the game.",
+        when: "When you found two of the same kind, for example you and somebody who shoots at you.",
+    }
+    COMPARE_BOTH = "Compare both" {
+        what: "Lists every value in which the two structures differ.",
+        why: "It shows the switch that tells a player from everybody else.",
+        when: "After you typed the other place.",
+    }
     NAMED_BY = "Code that names it" {
         what: "Looks through all code of the game and its mods for instructions that have this place in them. Nothing is watched, and you need not play on.",
         why: "It also finds code that runs only once in an hour.",

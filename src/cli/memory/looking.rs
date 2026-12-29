@@ -5,12 +5,13 @@ use crate::byte_editing::listing::rows;
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::{hex, parse_place};
 use crate::live_memory::space::{Space, SpaceBytes};
-use crate::live_memory::structure::{Likely, members};
+use crate::live_memory::structure::{Compared, Likely, compared, members};
 use crate::live_memory::system::watch::{Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions};
 use crate::prelude::AppError;
 use crate::workspace::file_templates::find_template;
-use crate::workspace::game_memory::Purpose;
+use crate::workspace::game_memory::kept::{keep_structure, kept_structure};
+use crate::workspace::game_memory::{GameMemory, Purpose};
 use std::io::Write;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -83,13 +84,58 @@ pub(super) fn uses(mut given: Given) -> Result<(), AppError>
     return Ok(());
 }
 
+/// The structure beside another one, or beside itself as it was kept. Only what differs is listed.
+fn compare_structures(given: &Given, memory: &GameMemory, at: u64, other: &[u8]) -> Result<(), AppError>
+{
+    let found = compared(&memory.program, at, other);
+    let is_wanted = |one: &&Compared| return given.has("--all") || !one.is_same;
+    if given.is_json()
+    {
+        let rows: Vec<_> = found.iter().filter(is_wanted).map(|one| {
+            return serde_json::json!({ "offset": one.member.offset, "length": one.member.length, "value": one.member.text, "other": one.other, "is_same": one.is_same });
+        }).collect();
+        return print_json_report(&serde_json::json!({ "at": at, "members": rows }));
+    }
+    println!("{}", memory.program.name_of(at));
+    for one in found.iter().filter(is_wanted)
+    {
+        let mark = if one.is_same { ' ' } else { '*' };
+        println!("{mark} +{:04X}  {:<28} {}", one.member.offset, one.member.text, one.other.as_deref().unwrap_or("–"));
+    }
+    println!("{} of {} members differ", found.iter().filter(|one| return !one.is_same).count(), found.len());
+    return Ok(());
+}
+
 pub(super) fn structure(mut given: Given) -> Result<(), AppError>
 {
+    if given.has("--since")
+    {
+        given.nothing_more()?;
+        let memory = open(&given, Purpose::Look)?;
+        let (at, before) = kept_structure(memory.game_root(), memory.run)?;
+        return compare_structures(&given, &memory, at, &before);
+    }
     let place = given.word("place")?;
     given.nothing_more()?;
     let memory = open(&given, Purpose::Look)?;
+    let length = given.parsed("--length", count)?.unwrap_or(0x100).min(0x1_0000);
+    let nothing = |at: u64| return told(format!("the game has nothing for some of the {length} bytes from {} on", memory.program.name_of(at)));
+    if let Some(other) = given.value("--against")
+    {
+        let other = memory.place(other)?;
+        let bytes = memory.program.bytes(other, length).ok_or_else(|| return nothing(other))?;
+        return compare_structures(&given, &memory, memory.place(&place)?, &bytes);
+    }
+    if given.has("--keep")
+    {
+        let at = memory.place(&place)?;
+        let bytes = memory.program.bytes(at, length).ok_or_else(|| return nothing(at))?;
+        keep_structure(memory.game_root(), memory.run, at, &bytes)?;
+        println!("kept {length} bytes from {}; `memory structure --since` says what changed in them", memory.program.name_of(at));
+        return Ok(());
+    }
     let at = memory.place(&place)?;
-    let found = members(&memory.program, at, given.parsed("--length", count)?.unwrap_or(0x100).min(0x1_0000));
+    let found = members(&memory.program, at, length);
     let kind = |likely: &Likely| return match likely
     {
         Likely::Value(kind) => kind.id(),

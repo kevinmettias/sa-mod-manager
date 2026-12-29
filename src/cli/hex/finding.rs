@@ -6,7 +6,7 @@ use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::survey::texts;
 use crate::byte_editing::values::{ValueKind, hex, parse_place};
 use crate::prelude::{AppError, Path, PathBuf};
-use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, find_in_files};
+use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, find_in_files, name_insides};
 use std::sync::atomic::AtomicBool;
 use super::{Given, count, file, held, limit, print_json_report, stretch, told, usage_error};
 
@@ -46,11 +46,16 @@ fn find_in_many(given: &mut Given, folder: Option<&Path>) -> Result<(), AppError
     };
     let alignment = given.parsed("--step", parse_place)?.unwrap_or(1).max(1);
     let options = SearchOptions { limit: limit(given, USUAL_IN_EACH)?, alignment, ..SearchOptions::default() };
-    let found = find_in_files(&groups, &query, options, &AtomicBool::new(false));
+    let mut found = find_in_files(&groups, &query, options, &AtomicBool::new(false));
+    let game = (folder.is_none() || given.value("--game").is_some()).then(|| return given.game_root());
+    name_insides(&mut found, game.as_deref());
     if given.is_json()
     {
         let files: Vec<_> = found.files.iter().map(|file| {
-            let places: Vec<_> = file.places.iter().map(|(place, _)| return serde_json::json!({ "at": place.at, "length": place.length })).collect();
+            let places: Vec<_> = file.places.iter().map(|place| {
+                let inside = place.inside.as_ref().map(|(name, at)| return serde_json::json!({ "file": name, "at": at }));
+                return serde_json::json!({ "at": place.found.at, "length": place.found.length, "inside": inside });
+            }).collect();
             let owner = Some(&file.group).filter(|group| return !group.is_empty());
             return serde_json::json!({ "mod": owner, "file": file.path, "places": places, "has_more": file.is_cut });
         }).collect();
@@ -60,9 +65,10 @@ fn find_in_many(given: &mut Given, folder: Option<&Path>) -> Result<(), AppError
     for file in &found.files
     {
         println!("{}{}", if file.group.is_empty() { String::new() } else { format!("{}: ", file.group) }, file.name);
-        for (place, bytes) in &file.places
+        for place in &file.places
         {
-            println!("  {:08X}  {}  {}", place.at, hex(bytes), crate::byte_editing::listing::readable(bytes));
+            let inside = place.inside.as_ref().map(|(name, at)| return format!("  in {name} at {at:X}")).unwrap_or_default();
+            println!("  {:08X}  {}  {}{inside}", place.found.at, hex(&place.bytes), crate::byte_editing::listing::readable(&place.bytes));
         }
         if file.is_cut
         {

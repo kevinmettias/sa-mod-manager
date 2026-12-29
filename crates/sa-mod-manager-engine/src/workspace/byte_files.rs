@@ -10,7 +10,7 @@ use sa_mod_manager_byte_editing::document::Document;
 use sa_mod_manager_byte_editing::source::{ByteSource, FileBytes};
 use std::time::SystemTime;
 pub use self::kept_edits::{KeptEdits, keep_edits_in_profile};
-pub use self::many_files::{FileGroup, FoundInFile, FoundInFiles, files_of_folder, files_of_mods, find_in_files};
+pub use self::many_files::{FileGroup, FoundInFile, FoundInFiles, FoundPlace, files_of_folder, files_of_mods, find_in_files, name_insides};
 pub use self::notes::{ByteNote, notes_of, put_note, remove_note};
 pub use self::scripts::{keep_made_files, name_of_made, script_options};
 use super::content_identity::sha256_bytes;

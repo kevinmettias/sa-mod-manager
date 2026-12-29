@@ -13,6 +13,7 @@ use crate::theme::{self, colors};
 
 const LIST_HEIGHT: f32 = 340.0;
 const LINE_HEIGHT: f32 = 22.0;
+const OTHER_WIDTH: f32 = 150.0;
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: bool, can_change: bool)
 {
@@ -74,6 +75,10 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
                 }
             });
         });
+        if panel.place_side == PlaceSide::Around
+        {
+            ui.add_enabled_ui(why_not.is_empty(), |ui| compare_row(ui, panel));
+        }
         if matches!(panel.place_side, PlaceSide::Code | PlaceSide::Writers)
         {
             ui.add_enabled_ui(is_open && !panel.place.trim().is_empty(), |ui| {
@@ -93,6 +98,32 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
     });
 }
 
+/// The structure at the place beside itself at another time, or beside another one.
+fn compare_row(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
+{
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(hints::REMEMBER.name).explained(&hints::REMEMBER).clicked()
+        {
+            panel.remember_structure(ui.ctx());
+        }
+        let is_kept = panel.remembered.is_some();
+        ui.add_enabled_ui(is_kept, |ui| {
+            let why_not = if is_kept { "" } else { "Nothing is remembered yet." };
+            if ui.button(hints::WHAT_CHANGED.name).explained(hints::WHAT_CHANGED.refused(why_not)).clicked()
+            {
+                panel.compare_structure(ui.ctx(), true);
+            }
+        });
+        ui.add(text_field(&mut panel.other_place).hint_text("another place").desired_width(OTHER_WIDTH)).explained(&hints::OTHER_PLACE);
+        ui.add_enabled_ui(!panel.other_place.trim().is_empty(), |ui| {
+            if ui.button(hints::COMPARE_BOTH.name).explained(&hints::COMPARE_BOTH).clicked()
+            {
+                panel.compare_structure(ui.ctx(), false);
+            }
+        });
+    });
+}
+
 fn mono(text: String) -> RichText
 {
     return RichText::new(text).monospace().size(theme::SMALL_SIZE);
@@ -105,7 +136,7 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
     let area = egui::ScrollArea::vertical().id_salt("memory_place").max_height(LIST_HEIGHT).auto_shrink([false, true]);
     match &panel.answer
     {
-        None => {}
+        None | Some(PlaceAnswer::Remembered(..)) => {}
         Some(PlaceAnswer::Hits(hits)) if hits.is_empty() => told(ui, "Nothing used it in this time"),
         Some(PlaceAnswer::Hits(hits)) => {
             area.show(ui, |ui| {

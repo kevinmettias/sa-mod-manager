@@ -15,7 +15,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex fields` | a list of the named places of a save, with `path`, `offset`, `length` and the value |
 | `hex digest` | the checksums, each under its name |
 | `hex find` | a list of `at`, `length` |
-| `hex find <folder>`, `hex find --mods` | `searched`; `files` with `mod`, `file`, `places` (`at`, `length`), `has_more`; `not_read` with `file`, `why` |
+| `hex find <folder>`, `hex find --mods` | `searched`; `files` with `mod`, `file`, `places` (`at`, `length`, `inside`: the `file` in an archive and the place `at` in it), `has_more`; `not_read` with `file`, `why` |
 | `hex strings` | a list of `at`, `kind`, `text` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
@@ -32,7 +32,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory scan`, `next`, `back`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
 | `memory show` | `at`, `place`, `bytes` |
 | `memory uses` | `count`, `uses` with `at`, `place`, `text`, `is_code` |
-| `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
+| `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value`; with `--against` or `--since` those that differ, with `offset`, `length`, `value`, `other`, `is_same` |
 | `memory template` | as `hex template` |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |
 | `memory trace` | `steps` with `at`, `place`, `text`, `depth`, `registers` (before the instruction); `end`: `never-there`, `returned`, `enough` or `stopped` |

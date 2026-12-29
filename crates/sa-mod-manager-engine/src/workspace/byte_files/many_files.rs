@@ -1,7 +1,8 @@
 //! One search over many files: a folder, or everything that the mods of a game bring along.
 
 use crate::parsing::collect_files_recursive;
-use crate::prelude::{AppError, Path, PathBuf};
+use crate::prelude::{AppError, BTreeMap, Path, PathBuf};
+use crate::workspace::archive_contents::inspect_archive;
 use crate::workspace::mod_inspect::list_imported_mods;
 use sa_mod_manager_byte_editing::search::{Match, Query, SearchOptions, find_all};
 use sa_mod_manager_byte_editing::source::{ByteSource, FileBytes};
@@ -22,6 +23,17 @@ pub struct FileGroup
     pub files: Vec<PathBuf>,
 }
 
+/// One place in a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundPlace
+{
+    pub found: Match,
+    /// What stands there, to be shown.
+    pub bytes: Vec<u8>,
+    /// The file in the archive that it belongs to, and how far it is from its beginning.
+    pub inside: Option<(String, u64)>,
+}
+
 /// A file in which something was found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoundInFile
@@ -30,8 +42,7 @@ pub struct FoundInFile
     pub group: String,
     pub name: String,
     pub path: PathBuf,
-    /// The places, each with the bytes that stand there.
-    pub places: Vec<(Match, Vec<u8>)>,
+    pub places: Vec<FoundPlace>,
     /// There are more than were asked for.
     pub is_cut: bool,
 }
@@ -134,6 +145,40 @@ pub fn find_in_files(groups: &[FileGroup], query: &Query, options: SearchOptions
     return told;
 }
 
+/// Files with an ending that nobody can read as an archive are not tried again after so many.
+const MOST_TRIED: usize = 3;
+
+/// Say for each place in an archive which file in it the place belongs to. `game` is the game whose archives they
+/// are; without one it is found out from where the archive lies.
+pub fn name_insides(found: &mut FoundInFiles, game: Option<&Path>)
+{
+    let mut failed: BTreeMap<String, usize> = BTreeMap::new();
+    for file in &mut found.files
+    {
+        let ending = file.path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+        if failed.get(&ending).is_some_and(|count| return *count >= MOST_TRIED)
+        {
+            continue;
+        }
+        let Ok(archive) = inspect_archive(&file.path, game, usize::MAX, None) else
+        {
+            let count = failed.entry(ending).or_default();
+            *count = count.saturating_add(1);
+            continue;
+        };
+        // One that can be read counts for all with this ending.
+        failed.insert(ending, 0);
+        let mut entries = archive.sample;
+        entries.sort_by_key(|entry| return entry.offset);
+        for place in &mut file.places
+        {
+            let before = entries.partition_point(|entry| return entry.offset <= place.found.at);
+            let entry = before.checked_sub(1).and_then(|index| return entries.get(index));
+            place.inside = entry.filter(|entry| return place.found.at < entry.offset.saturating_add(entry.bytes)).map(|entry| return (entry.name.clone(), place.found.at.saturating_sub(entry.offset)));
+        }
+    }
+}
+
 fn find_in_file(group: &FileGroup, path: &Path, query: &Query, options: SearchOptions) -> Result<Option<FoundInFile>, String>
 {
     let source = FileBytes::open(path).map_err(|why| return why.to_string())?;
@@ -151,7 +196,7 @@ fn find_in_file(group: &FileGroup, path: &Path, query: &Query, options: SearchOp
         group: group.name.clone(),
         name: name.display().to_string(),
         path: path.to_path_buf(),
-        places: found.into_iter().map(|found| return (found, source.bytes_up_to(found.at, found.length.max(SHOWN_BYTES)))).collect(),
+        places: found.into_iter().map(|found| return FoundPlace { found, bytes: source.bytes_up_to(found.at, found.length.max(SHOWN_BYTES)), inside: None }).collect(),
         is_cut,
     }));
 }
@@ -187,9 +232,9 @@ mod tests
         let groups = files_of_folder(&folder("many-files"), &[]).expect("a folder");
         let found = find_in_files(&groups, &gold(), SearchOptions { limit: 1, ..SearchOptions::default() }, &AtomicBool::new(false));
         assert_eq!((found.searched, found.not_read.len()), (4, 0));
-        let told: Vec<_> = found.files.iter().map(|file| return (file.name.replace('\\', "/"), file.places[0].0.at, file.is_cut)).collect();
+        let told: Vec<_> = found.files.iter().map(|file| return (file.name.replace('\\', "/"), file.places[0].found.at, file.is_cut)).collect();
         assert_eq!(told, [("deep/two.dll".to_string(), 0, false), ("one.asi".to_string(), 2, true)]);
-        assert_eq!(found.files[1].places[0].1, b"gold__gold");
+        assert_eq!(found.files[1].places[0].bytes, b"gold__gold");
     }
 
     #[test]
