@@ -5,6 +5,7 @@
 #pragma magic [ ?? 00 00 00 ?? ?? ?? ?? ?? ?? ?? 18 ] @ 0x00
 
 #include <std/mem.pat>
+#include <std/string.pat>
 
 enum Part : u32 {
     Data = 0x01, Text = 0x02, Extension = 0x03, Texture = 0x06, Material = 0x07, MaterialList = 0x08,
@@ -56,6 +57,6 @@ struct Chunk {
     } else if (size > 0) {
         u8 data[size];
     }
-} [[name(std::format("{}", part))]];
+} [[name(std::string::substr(std::format("{}", part), 6, 40))]];
 
 Chunk file @ 0x00;

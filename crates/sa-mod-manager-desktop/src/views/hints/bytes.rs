@@ -210,6 +210,16 @@ hints! {
         why: "You can look at your changes once more.",
         when: "When you are not sure whether you want to keep them.",
     }
+    WHERE_YOU_ARE = "Where you are" {
+        what: "The place of the cursor in hex, and as a decimal number beside it, or how many bytes are marked.",
+        why: "It is the number by which you, a guide or a script find this place again.",
+        when: "When you want to tell somebody about a place, or write it down.",
+    }
+    READ_AS = "One way to read the bytes" {
+        what: "What the bytes at the cursor would be, read in this way.",
+        why: "The same bytes mean something else in each line, and mostly only one of them makes sense.",
+        when: "When you look for the line whose value fits what you know from the game.",
+    }
     VALUE_HERE = "A value at the cursor" {
         what: "The bytes here, read as this kind of value. Type another one and press Enter, and the bytes are changed to match. Write then puts them into the file.",
         why: "You change a number as a number, and the bytes follow.",

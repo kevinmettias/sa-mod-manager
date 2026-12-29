@@ -138,16 +138,16 @@ fn most_common(ui: &mut egui::Ui, survey: &SurveyedFile)
     let colors = colors(ui);
     for (byte, count) in counts.into_iter().take(NAMED_BYTES)
     {
-        ui.horizontal(|ui| {
+        let row = ui.horizontal(|ui| {
             let letter = u8::try_from(byte).ok().filter(u8::is_ascii_graphic).map(char::from);
             ui.add_sized([46.0, 20.0], egui::Label::new(mono(format!("{byte:02X} {}", letter.unwrap_or(' ')))));
-            let (area, response) = ui.allocate_exact_size(vec2((ui.available_width() - 70.0).max(40.0), 20.0), Sense::hover());
+            let (area, _) = ui.allocate_exact_size(vec2((ui.available_width() - 70.0).max(40.0), 20.0), Sense::hover());
             // cast: allow a bar is some hundred points wide
             let width = (area.width() * share_of(count, most) as f32).max(2.0);
             let bar = Rect::from_min_size(pos2(area.left(), area.center().y - BAR_HEIGHT / 2.0), vec2(width, BAR_HEIGHT));
             ui.painter().rect_filled(bar, CornerRadius { nw: 0, sw: 0, ne: 4, se: 4 }, colors.accent);
-            response.explained(hints::A_COMMON_BYTE.now(format!("It is there {} times.", thousands(usize::try_from(count).unwrap_or(usize::MAX)))));
             ui.label(theme::muted(ui, format!("{:.1} %", 100.0 * share_of(count, survey.counts.total))));
         });
+        row.response.explained(hints::A_COMMON_BYTE.now(format!("It is there {} times.", thousands(usize::try_from(count).unwrap_or(usize::MAX)))));
     }
 }

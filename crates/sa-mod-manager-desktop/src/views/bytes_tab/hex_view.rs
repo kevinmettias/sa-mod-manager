@@ -122,7 +122,42 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         response.request_focus();
     }
     paint(ui, panel, &places, &font, shown, response.has_focus());
+    let hovered = response.hover_pos().filter(|at| return area.contains(*at) && at.y > area.top() + HEAD_HEIGHT);
+    let named = hovered.and_then(|at| {
+        // cast: allow the line under the pointer is one of the shown ones
+        let row = ((at.y - area.top() - HEAD_HEIGHT) / ROW_HEIGHT).floor() as u64;
+        let (into, column) = places.under(at);
+        let place = panel.first_row.saturating_add(row).saturating_mul(COLUMNS).saturating_add(column);
+        // cast: allow a window has a few dozen lines
+        let top = area.top() + HEAD_HEIGHT + ROW_HEIGHT * row as f32;
+        let (left, wide) = if into == TypedInto::Hex { (places.hex_left(column), 2.0 * letter) } else { (places.text_left(column), letter) };
+        return Some((place, Rect::from_min_size(pos2(left, top), vec2(wide, ROW_HEIGHT)), named_at(panel, place)?));
+    });
+    if let Some((place, byte, (name, value))) = named
+    {
+        // The card belongs to the byte, and stands beside it and not beside the whole view.
+        ui.interact(byte, response.id.with(("named", place)), Sense::hover()).explained_by(|ui| {
+            ui.label(theme::strong(ui, &name, theme::BODY_SIZE));
+            ui.label(theme::muted(ui, &value));
+        });
+    }
     return problem;
+}
+
+/// The name that a byte has, from the person, a template or a package, and what stands there.
+fn named_at(panel: &BytesPanelState, at: u64) -> Option<(String, String)>
+{
+    let open = panel.open.as_ref()?;
+    if let Some(note) = open.notes.iter().find(|note| return note.place().contains(&at))
+    {
+        return Some((note.name.clone(), note.value(&open.file.document).unwrap_or_default()));
+    }
+    let run = panel.templates.run.as_ref().filter(|_| return panel.side == BytesSide::Template);
+    if let Some(row) = run.and_then(|run| return run.rows.iter().find(|row| return !row.has_children && (row.at..row.at.saturating_add(row.length)).contains(&at)))
+    {
+        return Some((row.name.clone(), row.value.clone()));
+    }
+    return panel.field_at(at).map(|field| return (field.path.clone(), field.shown()));
 }
 
 /// The wheel, the bar, and following the cursor.

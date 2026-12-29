@@ -97,8 +97,8 @@ fn values(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError
     let at = marked.start;
     let length = marked.end.saturating_sub(at);
     ui.horizontal(|ui| {
-        ui.label(theme::strong(ui, format!("{at:X}"), theme::BODY_SIZE));
-        ui.label(theme::muted(ui, if length > 1 { format!("{length} bytes marked") } else { format!("byte {at}") }));
+        ui.label(theme::strong(ui, format!("{at:X}"), theme::BODY_SIZE)).explained(&hints::WHERE_YOU_ARE);
+        ui.label(theme::muted(ui, if length > 1 { format!("{length} bytes marked") } else { format!("byte {at}") })).explained(&hints::WHERE_YOU_ARE);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.checkbox(&mut panel.is_big_endian, "Highest byte first").explained(&hints::HIGHEST_FIRST);
         });
@@ -122,11 +122,11 @@ fn values(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError
             ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(egui::vec2(NAME_WIDTH, LINE_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.set_min_width(NAME_WIDTH);
-                    ui.add(Label::new(theme::muted(ui, row.name)).truncate());
+                    ui.add(Label::new(theme::muted(ui, row.name)).truncate()).explained(hints::READ_AS.named(row.name).about(meaning_of(row.name)));
                 });
                 let Some(kind) = row.kind else
                 {
-                    ui.add(Label::new(mono(row.text)).truncate());
+                    ui.add(Label::new(mono(row.text)).truncate()).explained(hints::READ_AS.named(row.name).about(meaning_of(row.name)));
                     return;
                 };
                 if let Some(text) = typed_over(ui, row.name, at, &row.text)
@@ -147,6 +147,38 @@ fn values(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError
         return done;
     }
     return Ok(());
+}
+
+/// What a short name stands for: `u` is never below 0, `i` can be, `f` has a fraction, and the number
+/// says how many bits there are.
+fn meaning_of(name: &str) -> String
+{
+    let whole = match name
+    {
+        "binary" => "The eight bits of the first byte.",
+        "unix time" | "unix time 64" => "The seconds since 1970, as a date.",
+        "windows time" => "The time as Windows counts it, in tiny steps since 1601.",
+        "dos time" => "Date and time in four bytes, as archives and old programs keep them.",
+        "bool" => "Yes when the first byte is 1, and no when it is 0.",
+        "text" | "utf8" | "utf16" | "utf16be" => "The bytes as letters, as far as they are any.",
+        "uleb128" => "A whole number that takes only as many bytes as it needs.",
+        "guid" => "Sixteen bytes as an id that Windows programs use.",
+        "color" => "Four bytes as red, green, blue and how solid the colour is.",
+        _ => "",
+    };
+    if !whole.is_empty()
+    {
+        return whole.to_string();
+    }
+    let bytes = name.get(1..).and_then(|bits| return bits.parse::<u32>().ok()).and_then(|bits| return bits.checked_div(8));
+    let kind = match name.get(..1)
+    {
+        Some("u") => "A whole number that is never below 0",
+        Some("i") => "A whole number that can be below 0",
+        Some("f") => "A real number, one with a fraction",
+        _ => return String::new(),
+    };
+    return bytes.map(|bytes| return format!("{kind}, of {bytes} {}.", if bytes == 1 { "byte" } else { "bytes" })).unwrap_or_default();
 }
 
 /// A field with a value that is there. Returns what was typed instead, once Enter is pressed.
