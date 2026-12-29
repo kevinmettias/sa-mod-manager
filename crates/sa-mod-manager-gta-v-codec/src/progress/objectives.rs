@@ -191,11 +191,11 @@ const STRANGERS: [&str; 82] = [
 /// How many objectives there are.
 pub(super) const OBJECTIVES: usize = {
     let mut count = STRANGERS.len();
-    let mut mission = 0;
-    while mission < STORY.len()
+    let mut missions: &[(u32, &[&str])] = &STORY;
+    while let [(_, names), others @ ..] = missions
     {
-        count += STORY[mission].1.len();
-        mission += 1;
+        count += names.len();
+        missions = others;
     }
     count
 };
