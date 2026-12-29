@@ -5787,3 +5787,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - What the search of the save editor finds on the checklist stands above its values, with a click that opens the
   checklist of the same save there. "Nothing on this page is called that" was all it said of missions, stores and
   upgrades, which are marked on the checklist.
+
+### 2026-12-29 — the world in three dimensions
+
+- The map of San Andreas, GTA IV, Saints Row 2 and Saints Row: The Third Remastered can be left for the world itself: the
+  buildings, bridges and hills that the installed game has, with the markers, the names and the planned route in it. The
+  button with the block at the lower right does it, or T. Dragging goes on, the right button turns and leans, the wheel
+  comes closer, and the compass turns north up again.
+- `sa-mod-manager-world-flight` draws it on the graphics card and knows no game. The shapes and textures come from the
+  codecs that paint the satellite view, and stay on the PC. Open: names lie under the marks of what is done, and marks
+  far away are as large as those near by.
