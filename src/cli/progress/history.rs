@@ -1,6 +1,6 @@
 //! `progress --history`: how far the player was in each save the profile had.
 
-use crate::capabilities::progress::{ChangedItem, ManualMarks, MovedItem, NeededPart};
+use crate::capabilities::progress::{ChangedItem, ManualMarks, MovedItem, NeededPart, ShortName, in_one_line, names_in_short};
 use crate::cli::print_json_report;
 use crate::prelude::{AppError, Path};
 use crate::reporting::local_datetime;
@@ -174,24 +174,30 @@ const NAMED_ITEMS: usize = 12;
 
 fn changed_names(save: &ProgressAtSave, is_done: bool) -> Option<String>
 {
-    return listed(save.changed.iter().filter(|item| return item.is_done == is_done).map(|item| return item.name.clone()).collect());
+    return listed(names_in_short(save.changed.iter().filter(|item| return item.is_done == is_done).map(|item| return item.name.as_str())));
 }
 
 fn moved_names(save: &ProgressAtSave, has_more: bool) -> Option<String>
 {
     let moved = save.moved.iter().filter(|item| return item.has_more() == has_more);
-    return listed(moved.map(|item| return format!("{} {}", item.name, item.in_words())).collect());
+    return listed(moved.map(|item| return whole(format!("{} {}", item.name, item.in_words()))).collect());
 }
 
-fn listed(mut names: Vec<String>) -> Option<String>
+/// A line of its own, which stands for one item.
+fn whole(text: String) -> ShortName
 {
-    let more = names.len().saturating_sub(NAMED_ITEMS);
-    names.truncate(NAMED_ITEMS);
+    return ShortName { place: text.clone(), text, count: 1 };
+}
+
+fn listed(names: Vec<ShortName>) -> Option<String>
+{
+    let more: usize = names.iter().skip(NAMED_ITEMS).map(|name| return name.count).sum();
+    let mut told: Vec<String> = names.into_iter().take(NAMED_ITEMS).map(|name| return name.text).collect();
     if more > 0
     {
-        names.push(format!("and {more} more"));
+        told.push(format!("and {more} more"));
     }
-    return (!names.is_empty()).then(|| return names.join(", "));
+    return (!told.is_empty()).then(|| return in_one_line(&told));
 }
 
 /// One save as a line: when, how far, and how many items changed.

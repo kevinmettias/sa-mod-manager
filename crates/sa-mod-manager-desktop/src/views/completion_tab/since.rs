@@ -19,7 +19,7 @@ use super::super::page_parts::{LongList, picker};
 use super::super::save_picker::dated;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SinceBefore, SincePanelState};
-use crate::capabilities::progress::{ChangedItem, MovedItem, StoryItem};
+use crate::capabilities::progress::{ChangedItem, MovedItem, StoryItem, in_one_line, names_in_short};
 use crate::workspace::{SaveHistory, SavePlace};
 
 /// How many saves can be chosen here.
@@ -131,20 +131,18 @@ fn opened(items: &[StoryItem]) -> Vec<Group<'_>>
     return by_category(items.iter().map(|item| return (item.category_id.as_str(), item.category.as_str(), item.id.as_str(), item.name.as_str())));
 }
 
-/// The names in one line, each once: of `Oyster Bay (oyster 4)` and `Oyster Bay
-/// (oyster 9)` the place is enough, for the row says how many there are.
+/// The names in one line, what they have in common once: the row says how many there are.
 pub(super) fn in_short(names: &[(&str, &str)]) -> String
 {
-    let mut places: Vec<&str> = Vec::new();
-    for (_, name) in names
+    let mut places: Vec<String> = Vec::new();
+    for name in names_in_short(names.iter().map(|(_, name)| return *name))
     {
-        let place = name.strip_suffix(')').and_then(|name| return name.rsplit_once(" (")).map_or(*name, |(place, _)| return place);
-        if !places.contains(&place)
+        if !places.contains(&name.place)
         {
-            places.push(place);
+            places.push(name.place);
         }
     }
-    return places.join(", ");
+    return in_one_line(&places);
 }
 
 fn wish_to_see() -> egui::Id
@@ -461,6 +459,7 @@ mod tests
     {
         let names = [("1", "Oyster Bay (oyster 4)"), ("2", "Oyster Bay (oyster 9)"), ("3", "The Pier"), ("4", "Hill (north) end")];
         assert_eq!(in_short(&names), "Oyster Bay, The Pier, Hill (north) end");
+        assert_eq!(in_short(&[("1", "Taxi, level 6"), ("2", "Taxi, level 7"), ("3", "Taxi, level 8"), ("4", "Hill (tag 1)"), ("5", "Hill (jump 2)")]), "Taxi, level 6\u{2013}8, Hill");
     }
 
     #[test]

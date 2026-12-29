@@ -5830,3 +5830,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   seemed to be for the stop. The stops say how long all of it takes, and how much of that is driving.
 - A filter that is off no longer looks as if it could not be switched on. "286 left, worth 78.61%" says why the count
   and the percentage of a game differ.
+
+### 2026-12-29 — many steps of one thing are one piece in the history
+
+- "What changed" and `progress --history` say "Taxi, level 6–10" for five steps, "Ganton (tag 83, 84)" for two tags, and
+  what stands before a colon once: "Trailer Park Hitman: Shannon, Roje". An evening that ended in "and 17 more" fits on
+  its line, and the number of what is left out still counts each item.
