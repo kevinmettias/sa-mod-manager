@@ -5920,3 +5920,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   What a run brought on the checklist stands over its bar wherever there is room, also where the bars are narrow.
 - Advice on the Health page has a light bulb and no tick, which looked as if it were done. "Clear old runs…" and "Remove
   unused … profiles…" say what they do.
+
+### 2026-12-29 — a small icon is not covered by its number
+
+- "×2" on a small icon of the map lay over nearly all of it. It is smaller there and stands beside the corner, and how many
+  shops stand together is told from the zoom on at which they have their names.
+- The filters of the checklist leave out "Soon missed" and "Missed" while there is none of it in the save, so that they
+  take one line less on a narrow page. A search does not make a button come or go.
+- "Next up" keeps clear of the button for a route, which has only its icon where there is no room for the word.

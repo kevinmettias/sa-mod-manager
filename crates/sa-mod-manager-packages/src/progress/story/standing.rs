@@ -489,6 +489,13 @@ impl StoryStanding
     }
 
     /// What can no longer be done.
+    /// Whether something that is open now ends for good, and whether something was missed.
+    pub fn has_ending_and_missed(&self) -> [bool; 2]
+    {
+        let is_any = |is_so: fn(&Availability) -> bool| return self.items.values().any(|item| return is_so(&item.availability));
+        return [is_any(|now| return now.ending().is_some()), is_any(|now| return matches!(now, Availability::Missed { .. }))];
+    }
+
     pub fn missed(&self) -> Vec<StoryItem>
     {
         return self

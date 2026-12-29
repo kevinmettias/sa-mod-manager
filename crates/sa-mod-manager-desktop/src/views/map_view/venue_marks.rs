@@ -7,7 +7,7 @@ use eframe::egui::{self, Pos2, Rect, Vec2, pos2, vec2};
 use std::sync::Arc;
 use super::category_spotlight::Spotlight;
 use super::lettering::{PLATE, PLATE_TEXT};
-use super::markers::{at_opacity, draw_count, look_of};
+use super::markers::{at_opacity, draw_count_of, look_of};
 use super::super::state_marks::CategoryLook;
 use super::name_room::{Obstacles, covered_share};
 use super::person_names::name_places;
@@ -355,9 +355,12 @@ impl<'m> VenueMarks<'m>
             {
                 look.paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
             }
-            if spot.count > 1 && side >= LEAST_SIDE
+            // How many shops stand together matters where their names do. From afar it is
+            // one figure more among those of what is left to do.
+            let is_counted = self.zoom >= NAMED_ZOOM || spot.is_asked || spot.is_chosen || pointed == Some(index);
+            if spot.count > 1 && side >= LEAST_SIDE && is_counted
             {
-                draw_count(&painter, pos2(spot.at.x + side * 0.5, spot.at.y - side * 0.5), spot.count);
+                draw_count_of(&painter, (spot.at, side * 0.62), spot.count);
             }
             if spot.is_chosen
             {

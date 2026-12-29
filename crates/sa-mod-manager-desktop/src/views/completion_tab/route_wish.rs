@@ -65,9 +65,9 @@ fn region_around(nearest: &[ListedItem]) -> Option<(&str, usize)>
 
 /// The button that offers a route through all of `nearest`, through the goals among
 /// them, or through one kind.
-pub(super) fn route_menu(ui: &mut egui::Ui, checklist: &Checklist, (nearest, kinds): (&[ListedItem], &[NextItem<'_>]), is_whole: bool) -> Option<RouteWish>
+pub(super) fn route_menu(ui: &mut egui::Ui, checklist: &Checklist, (nearest, kinds): (&[ListedItem], &[NextItem<'_>]), words: &str) -> Option<RouteWish>
 {
-    let button = labeled_button(ui, Icon::Route, if is_whole { "Plan a route" } else { "Route" }, Weight::Plain);
+    let button = labeled_button(ui, Icon::Route, words, Weight::Plain);
     let menu = egui::Id::new(MENU);
     if button.clicked()
     {

@@ -72,6 +72,8 @@ const DONE_SIZE_FROM_AFAR: f32 = 0.7;
 const BUBBLE_SHADE: f32 = 2.0;
 /// The plate with the number of items at one place.
 const COUNT_SIDE: f32 = 15.0;
+/// A mark with this radius has room for that number on its corner.
+const COUNT_ON_IT: f32 = 13.0;
 
 pub(super) const PLATE: Color32 = Color32::from_rgb(20, 25, 33);
 pub(super) const PLATE_TEXT: Color32 = Color32::from_rgb(238, 242, 248);
@@ -545,7 +547,7 @@ impl Marks
                 let open = items.filter(|item| return item.is_open()).count();
                 if open > 1
                 {
-                    draw_count(painter, count_place(point, radius), open);
+                    draw_count_of(painter, (point, radius), open);
                 }
             }
             Hit::Bubble(index) =>
@@ -696,7 +698,7 @@ impl Marks
             // On a small mark in the distance it would cover the icon.
             if missing > 1 && spot.size > SIZE_WITH_COUNT
             {
-                draw_count(painter, count_place(point, radius), missing);
+                draw_count_of(painter, (point, radius), missing);
             }
         }
     }
@@ -1062,20 +1064,35 @@ pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
     return CategoryLook::new(map.category_index(category), symbol).with_icon(icon);
 }
 
-/// Where that number stands beside a marker.
+/// Where that number stands beside a marker: on its corner, and beside the corner of a small
+/// one, of which it would cover all.
 fn count_place(point: Pos2, radius: f32) -> Pos2
 {
-    return pos2(point.x + radius * 0.8, point.y - radius * 0.8);
+    let aside = (COUNT_ON_IT - radius).max(0.0);
+    return pos2(point.x + radius * 0.8 + aside, point.y - radius * 0.8 - aside * 0.5);
+}
+
+/// The number of a mark of this size: a small one has a small number.
+pub(super) fn draw_count_of(painter: &egui::Painter, (point, radius): (Pos2, f32), count: usize)
+{
+    let part = ((radius - 6.0) / (COUNT_ON_IT - 6.0)).clamp(0.0, 1.0);
+    draw_plate(painter, count_place(point, radius), count, 0.82 + 0.18 * part);
 }
 
 /// How many items are missing at a place that has several: `×3`, as a figure alone would be
 /// the number of a stop.
 pub(super) fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
 {
-    let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE);
+    draw_plate(painter, point, count, 1.0);
+}
+
+fn draw_plate(painter: &egui::Painter, point: Pos2, count: usize, scale: f32)
+{
+    let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE * scale);
     let galley = painter.layout_no_wrap(format!("\u{d7}{count}"), font, PLATE_TEXT);
-    let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0).max(COUNT_SIDE), COUNT_SIDE));
-    painter.rect(plate, 7.5, PLATE, Stroke::new(1.0_f32, PLATE_TEXT), egui::StrokeKind::Inside);
+    let side = COUNT_SIDE * scale;
+    let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0 * scale).max(side), side));
+    painter.rect(plate, side / 2.0, PLATE, Stroke::new(scale, PLATE_TEXT.gamma_multiply(0.85)), egui::StrokeKind::Inside);
     let middle = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());
     painter.galley(middle.min, galley, PLATE_TEXT);
 }
@@ -1091,6 +1108,22 @@ mod tests
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
         return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false, is_waiting: false, size: 1.0 };
+    }
+
+    #[test]
+    fn the_number_of_a_place_leaves_its_icon_to_be_seen()
+    {
+        let point = pos2(100.0, 100.0);
+        for radius in [6.0_f32, 7.5, 9.0, 11.0, 13.0, 16.0]
+        {
+            // As wide as a number of two figures is at the most.
+            let scale = 0.82 + 0.18 * ((radius - 6.0) / (COUNT_ON_IT - 6.0)).clamp(0.0, 1.0);
+            let number = Rect::from_center_size(count_place(point, radius), vec2(23.0, COUNT_SIDE) * scale);
+            let icon = Rect::from_center_size(point, Vec2::splat(radius * 1.3));
+            let hidden = number.intersect(icon);
+            let share = hidden.width().max(0.0) * hidden.height().max(0.0) / icon.area();
+            assert!(share < 0.25, "{radius}: {share}");
+        }
     }
 
     #[test]

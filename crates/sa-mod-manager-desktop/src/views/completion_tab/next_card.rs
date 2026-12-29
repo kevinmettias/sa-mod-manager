@@ -40,6 +40,8 @@ pub(super) struct Narrowed<'a>
 
 /// From this width on, the button for a route says all of it.
 const WHOLE_BUTTON: f32 = 330.0;
+/// And for a single word on it, beside the heading.
+const SHORT_BUTTON: f32 = 262.0;
 
 /// Below a route there are still so many kinds.
 const LEAST_KINDS: usize = 3;
@@ -210,7 +212,12 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        let whole_button = ui.available_width() >= WHOLE_BUTTON;
+        let route_words = match ui.available_width()
+        {
+            width if width >= WHOLE_BUTTON => "Plan a route",
+            width if width >= SHORT_BUTTON => "Route",
+            _ => "",
+        };
         ui.horizontal(|ui| {
             heading(ui, Icon::Locate, &hints::story::NEXT_UP);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -219,7 +226,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 {
                     action = Some(if is_by_distance { ChecklistAction::ListNearest } else { ChecklistAction::List(ChecklistFilter::Now) });
                 }
-                if let Some(wish) = route_menu(ui, checklist, (&nearest, &kinds), whole_button)
+                if let Some(wish) = route_menu(ui, checklist, (&nearest, &kinds), route_words)
                 {
                     action = Some(ChecklistAction::PlanRoute(wish));
                 }

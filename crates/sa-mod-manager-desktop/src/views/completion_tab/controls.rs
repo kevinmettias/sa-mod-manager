@@ -88,6 +88,10 @@ pub(super) struct Offered<'a>
     pub(super) has_gains: bool,
     /// The package says when the items can be done.
     pub(super) has_story: bool,
+    /// Whether something ends soon in this save, and whether something was missed. A filter
+    /// for nothing only takes room; these do not depend on the search, so that no button
+    /// goes while somebody types.
+    pub(super) has_ending_and_missed: [bool; 2],
     /// Whether the package says who gives something.
     pub(super) has_people: bool,
     /// The cities and counties of the game with what is done there; none where
@@ -111,6 +115,7 @@ impl<'a> Offered<'a>
             tells_needed: checklist.data.progress.tells_needed(),
             has_gains: checklist.data.progress.game_gains(&checklist.report).iter().any(Option::is_some),
             has_story: checklist.report.story.is_some(),
+            has_ending_and_missed: checklist.report.story.as_ref().map_or([false; 2], |story| return story.has_ending_and_missed()),
             has_people: checklist.report.story.as_ref().is_some_and(|story| return !story.people().is_empty()),
             has_wide_regions: are_wide(checklist, regions.len()),
             regions: if regions.len() > 1 { regions } else { Vec::new() },
@@ -227,6 +232,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     });
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
+        let chosen = *filter;
         let mut offer = |ui: &mut egui::Ui, own: ChecklistFilter, hint: &'static Hint| {
             let count = counts.of(own);
             choice(ui, filter, own, hint.name, Some(count)).explained(hint.now(things_in_words(count)));
@@ -235,8 +241,14 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         if offered.has_story
         {
             offer(ui, ChecklistFilter::Now, &hints::completion::CAN_DO_NOW);
-            offer(ui, ChecklistFilter::Ending, &hints::completion::ENDING);
-            offer(ui, ChecklistFilter::Missed, &hints::completion::MISSED);
+            let seldom = [(ChecklistFilter::Ending, &hints::completion::ENDING), (ChecklistFilter::Missed, &hints::completion::MISSED)];
+            for ((own, hint), has_some) in seldom.into_iter().zip(offered.has_ending_and_missed)
+            {
+                if has_some || chosen == own
+                {
+                    offer(ui, own, hint);
+                }
+            }
         }
         offer(ui, ChecklistFilter::Done, &hints::completion::DONE);
         offer(ui, ChecklistFilter::All, &hints::completion::EVERYTHING);
@@ -518,6 +530,7 @@ mod tests
             tells_needed: false,
             has_gains: false,
             has_story: true,
+            has_ending_and_missed: [true, false],
             has_people: false,
             regions: Vec::new(),
             characters: Vec::new(),
