@@ -134,6 +134,171 @@ items = ["missions_*/*", "races/*", "schools/*", "school_gold_medals/*", "challe
 position = { codec = "gta-sa.reward-vehicle-positions" }
 note = "It waits here once you have earned it, and another one comes when you take it."
 
+# The shops, each with what `data/shopping.dat` lists for it. A door has the name of such a
+# list, so the codec knows which shop it leads to.
+[[places]]
+name = "Binco"
+listed_under = "Shops"
+items = ["clothes/binco-*"]
+position = { codec = "gta-sa.shop-positions", named = ["cschp"] }
+
+[[places]]
+name = "ProLaps"
+listed_under = "Shops"
+items = ["clothes/prolaps-*"]
+position = { codec = "gta-sa.shop-positions", named = ["cssprt"] }
+
+[[places]]
+name = "SubUrban"
+listed_under = "Shops"
+items = ["clothes/suburban-*"]
+position = { codec = "gta-sa.shop-positions", named = ["lacs1"] }
+
+[[places]]
+name = "Zip"
+listed_under = "Shops"
+items = ["clothes/zip-*"]
+position = { codec = "gta-sa.shop-positions", named = ["clothgp"] }
+
+[[places]]
+name = "Victim"
+listed_under = "Shops"
+items = ["clothes/victim-*"]
+position = { codec = "gta-sa.shop-positions", named = ["csdesgn"] }
+
+[[places]]
+name = "Didier Sachs"
+listed_under = "Shops"
+items = ["clothes/didier-*"]
+position = { codec = "gta-sa.shop-positions", named = ["csexl"] }
+
+[[places]]
+name = "Reece's barber shop"
+listed_under = "Shops"
+items = [
+    "haircuts/cesar-*", "haircuts/afro-*", "haircuts/cesar", "haircuts/afro", "haircuts/flattop",
+    "haircuts/jheri-curl", "haircuts/cornrow", "haircuts/high-fade",
+]
+position = { codec = "gta-sa.shop-positions", named = ["barbers"] }
+
+[[places]]
+name = "Barber in Playa del Seville"
+listed_under = "Shops"
+items = [
+    "haircuts/bald-*", "haircuts/cesar", "haircuts/red-hair", "haircuts/blue-hair", "haircuts/green-hair",
+    "haircuts/slope", "haircuts/mohawk-beard", "haircuts/elvis-hair",
+]
+position = { codec = "gta-sa.shop-positions", named = ["barber3"] }
+
+[[places]]
+name = "Other barber shops"
+listed_under = "Shops"
+items = [
+    "haircuts/blonde-*", "haircuts/pink-*", "haircuts/cesar", "haircuts/high-afro", "haircuts/wedge",
+    "haircuts/detail-cut", "haircuts/groove-cut", "haircuts/mohawk",
+]
+position = { codec = "gta-sa.shop-positions", named = ["barber2"] }
+
+[[places]]
+name = "Tattoo parlors, Los Santos"
+listed_under = "Shops"
+items = [
+    "tattoos/right-chest-los-*", "tattoos/belly-grove-*", "tattoos/left-upper-arm-grave", "tattoos/left-forearm-gun",
+    "tattoos/right-upper-arm-africa", "tattoos/right-forearm-cross-70", "tattoos/back-grove-st",
+    "tattoos/back-westside", "tattoos/back-los-santos", "tattoos/back-gun", "tattoos/left-chest-gun",
+    "tattoos/left-chest-bullet", "tattoos/lower-back-angel", "tattoos/lower-back-dagger",
+]
+position = { codec = "gta-sa.shop-positions", named = ["tattoo"] }
+
+[[places]]
+name = "Tattoo parlor, San Fierro"
+listed_under = "Shops"
+items = [
+    "tattoos/back-san-*", "tattoos/lower-back-mayan-*", "tattoos/left-chest-gun", "tattoos/left-upper-arm-weed",
+    "tattoos/left-forearm-rose", "tattoos/right-upper-arm-aztec", "tattoos/right-upper-arm-clown",
+    "tattoos/right-forearm-cross-25", "tattoos/right-forearm-cross-40", "tattoos/left-chest-rasta",
+    "tattoos/right-chest-weed", "tattoos/belly-jail", "tattoos/belly-gods-gift",
+]
+position = { codec = "gta-sa.shop-positions", named = ["tatto2"] }
+
+[[places]]
+name = "Tattoo parlor, Las Venturas"
+listed_under = "Shops"
+items = [
+    "tattoos/belly-dice-*", "tattoos/left-upper-arm-spider", "tattoos/left-forearm-cross",
+    "tattoos/left-forearm-clown", "tattoos/right-upper-arm-web", "tattoos/right-forearm-mary", "tattoos/back-card",
+    "tattoos/left-chest-crown", "tattoos/left-chest-homeboy", "tattoos/right-chest-o-g", "tattoos/lower-back-masks",
+    "tattoos/lower-back-cross",
+]
+position = { codec = "gta-sa.shop-positions", named = ["tatto3"] }
+
+[[places]]
+name = "TransFender"
+listed_under = "Shops"
+items = [
+    "car_parts/square-*", "car_parts/spoiler-*", "car_parts/fury-scoop", "car_parts/champ-scoop",
+    "car_parts/worx-scoop", "car_parts/race-scoop", "car_parts/oval-hood-vent", "car_parts/large-exhaust",
+    "car_parts/medium-exhaust", "car_parts/small-exhaust", "car_parts/twin-exhaust", "car_parts/upswept-exhaust",
+    "car_parts/round-fog-lamp", "car_parts/2x-nitrous", "car_parts/5x-nitrous", "car_parts/10x-nitrous",
+    "car_parts/roof-scoop", "car_parts/side-skirt", "car_parts/wheels-import", "car_parts/wheels-atomic",
+    "car_parts/wheels-ahab", "car_parts/wheels-virtual", "car_parts/wheels-access", "car_parts/wheels-off-road",
+    "car_parts/wheels-mega", "car_parts/wheels-grove", "car_parts/wheels-twist", "car_parts/wheels-wires",
+    "car_parts/bass-boost", "car_parts/hydraulics",
+]
+position = { codec = "gta-sa.shop-positions", named = ["carmod1"] }
+note = "It takes nearly every car. Drive up to the door with the car that the part is for."
+
+[[places]]
+name = "Loco Low Co."
+listed_under = "Shops"
+items = [
+    "car_parts/savanna-*", "car_parts/blade-*", "car_parts/broadway-*", "car_parts/remington-*",
+    "car_parts/slamvan-*", "car_parts/tornado-*", "car_parts/2x-nitrous", "car_parts/5x-nitrous",
+    "car_parts/10x-nitrous", "car_parts/wheels-virtual", "car_parts/wheels-access", "car_parts/wheels-twist",
+    "car_parts/wheels-wires", "car_parts/bass-boost", "car_parts/hydraulics", "car_parts/wheels-classic",
+    "car_parts/wheels-dollar", "car_parts/wheels-trance", "car_parts/wheels-cutter", "car_parts/wheels-rimshine",
+]
+position = { codec = "gta-sa.shop-positions", named = ["carmod2"] }
+note = "It takes lowriders only: Blade, Broadway, Remington, Savanna, Slamvan and Tornado."
+
+[[places]]
+name = "Wheel Arch Angels"
+listed_under = "Shops"
+items = [
+    "car_parts/sultan-*", "car_parts/flash-*", "car_parts/elegy-*", "car_parts/jester-*", "car_parts/uranus-*",
+    "car_parts/stratum-*", "car_parts/2x-nitrous", "car_parts/5x-nitrous", "car_parts/10x-nitrous",
+    "car_parts/spoiler-drag", "car_parts/spoiler-alpha", "car_parts/wheels-import", "car_parts/wheels-atomic",
+    "car_parts/wheels-mega", "car_parts/wheels-grove", "car_parts/bass-boost", "car_parts/hydraulics",
+    "car_parts/wheels-classic", "car_parts/wheels-dollar", "car_parts/wheels-cutter", "car_parts/wheels-rimshine",
+    "car_parts/wheels-switch", "car_parts/wheels-shadow",
+]
+position = { codec = "gta-sa.shop-positions", named = ["carmod3"] }
+note = "It takes street racers only: Elegy, Flash, Jester, Stratum, Sultan and Uranus."
+
+[[places]]
+name = "Cluckin' Bell"
+listed_under = "Shops"
+items = ["meals/cluckin-*"]
+position = { codec = "gta-sa.shop-positions", named = ["fdchick"] }
+
+[[places]]
+name = "Burger Shot"
+listed_under = "Shops"
+items = ["meals/burger-*"]
+position = { codec = "gta-sa.shop-positions", named = ["fdburg"] }
+
+[[places]]
+name = "Well Stacked Pizza"
+listed_under = "Shops"
+items = ["meals/well-*"]
+position = { codec = "gta-sa.shop-positions", named = ["fdpiza"] }
+
+[[places]]
+name = "Ammu-Nation"
+listed_under = "Shops"
+items = ["ammu_nation/*"]
+position = { codec = "gta-sa.shop-positions", named = ["ammun1", "ammun2", "ammun3", "ammun4", "ammun5"] }
+
 [[layer]]
 category = "assets"
 position = { codec = "gta-sa.asset-positions" }

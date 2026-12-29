@@ -3,7 +3,7 @@
 //! Sources and checks: `docs/formats/gta-sa-progress.md`, "Burglary".
 
 use super::archived_placements::{OBJECT_BYTES, OBJECTS, archived_records};
-use super::level::{break_in_doors, definition_sources, models_named, placement_rows, placement_sources};
+use super::level::{break_in_doors, definition_sources, garages, models_named, placement_sources};
 use super::parked_cars::{COMMANDS, scripted};
 use super::script::Script;
 use super::{ArchivedSources, MarkerPositions, ReadFile, SCRIPT_FILE, required};
@@ -65,25 +65,13 @@ pub(super) fn starts(read: ReadFile<'_>) -> Result<MarkerPositions, CodecError>
             return [x, y];
         })
         .collect();
-    let garages: Vec<[f64; 2]> = placement_rows(read, "grge")?.iter().filter_map(|row| return lock_up(row)).collect();
+    let lock_ups = garages(read)?.into_iter().filter(|garage| return LOCK_UPS.contains(&garage.id.as_str()));
+    let garages: Vec<[f64; 2]> = lock_ups.map(|garage| return garage.place).collect();
     return Ok(MarkerPositions {
         ids: vec![ITEM.to_string(); vans.len()],
         ends: vans.iter().map(|van| return nearest(&garages, *van)).collect(),
         positions: vans,
     });
-}
-
-/// The middle of one of the garages: a corner (3), the corner next to it on the one
-/// side (2), that on the other side (3), door, use and name.
-fn lock_up(row: &[String]) -> Option<[f64; 2]>
-{
-    let name = row.last()?;
-    if !LOCK_UPS.iter().any(|known| return known.eq_ignore_ascii_case(name))
-    {
-        return None;
-    }
-    let number = |column: usize| return row.get(column)?.parse::<f64>().ok();
-    return Some([f64::midpoint(number(3)?, number(5)?), f64::midpoint(number(4)?, number(6)?)]);
 }
 
 fn nearest(garages: &[[f64; 2]], [x, y]: [f64; 2]) -> Option<[f64; 2]>

@@ -323,12 +323,12 @@ fn shown_with_what_serves(near: &[Pos2], card: Rect) -> Vec<Pos2>
     let second = map.model.markers.get(1).expect("the sample has markers").clone();
     let its_own = format!("{}/{}", second.category, second.item_id);
     let place = |at: Pos2, items: &str| {
-        return UsefulPlace { world: map.world_at(at).expect("a place on the map"), items: Some(items.to_string()) };
+        return UsefulPlace::at(map.world_at(at).expect("a place on the map"), Some(items.to_string()));
     };
     let mut places: Vec<UsefulPlace> = near.iter().map(|at| return place(*at, &its_own)).collect();
     // What serves another item is not asked for.
     places.push(place(pos2(0.01, 0.99), "other/item"));
-    let spec = UsefulPlacesSpec { name: "Cars".to_string(), items: vec!["*".to_string()], codec: "demo.cars".to_string(), note: None };
+    let spec = UsefulPlacesSpec { name: "Cars".to_string(), items: vec!["*".to_string()], codec: "demo.cars".to_string(), named: Vec::new(), listed_under: None, note: None };
     Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places = vec![UsefulPlaces { spec, places }];
     let mut panel = MapPanelState::default();
     frame(&context, &mut panel, &map, Vec::new());

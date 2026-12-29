@@ -61,7 +61,7 @@ pub(super) fn sign_of_item<'c>(checklist: &'c Checklist, category_id: &str, id: 
 /// its place on the map, when it has one there.
 pub(super) fn place_asked(row: &egui::Response, checklist: &Checklist, category_id: &str, id: &str) -> Option<ChecklistAction>
 {
-    if !checklist.mapped.contains(category_id)
+    if !checklist.is_on_map(category_id, id)
     {
         return None;
     }

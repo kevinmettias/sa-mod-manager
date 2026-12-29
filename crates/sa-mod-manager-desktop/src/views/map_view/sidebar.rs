@@ -11,6 +11,7 @@ use super::marker_list::marker_list;
 use super::own_map::{about_this_map, own_map_hint};
 use super::own_pins::pin_list;
 use super::stop_list::stop_list;
+use super::venue_list::{listed_venues, venue_list};
 use super::super::chips::{Chip, NamePicker, choice, toggle};
 use super::super::hint::Explained;
 use super::super::hints::map_lists as hints;
@@ -39,6 +40,9 @@ const THREE_BOXES: [f32; 3] = [0.335, 0.36, 0.305];
 
 /// The room that both of them need beside the filters.
 const ONE_LINE: f32 = 476.0;
+
+/// From this width on every list tells how much it has.
+const ALL_COUNTS_ROOM: f32 = 420.0;
 
 /// The room of the icons in the search field.
 const FIELD_ICON: f32 = 28.0;
@@ -100,6 +104,10 @@ pub(super) fn map_sidebar(
     {
         panel.listing = MapListing::Categories;
     }
+    if panel.listing == MapListing::Places && map.model.venues.is_empty()
+    {
+        panel.listing = MapListing::Categories;
+    }
     panel.list_what_is_found();
     let categories = ListedCategories::of(panel, map);
     // What is placed by hand is picked from the markers.
@@ -112,6 +120,7 @@ pub(super) fn map_sidebar(
         MapListing::Stops => stop_list(ui, panel, map),
         MapListing::Pins => pin_list(ui, &panel.pins),
         MapListing::Hidden => hidden_list(ui, panel, map),
+        MapListing::Places => venue_list(ui, panel, map),
         MapListing::Categories => category_list(ui, panel, map, &categories),
     };
     return clicked.or(action);
@@ -345,19 +354,33 @@ fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, 
     let pins = panel.pins.pins().len();
     let hidden = hidden_markers(panel, map).len();
     let stops = panel.route.as_ref().map(|route| return route.stops().len());
+    // In a narrow list only the chosen one tells its number: the buttons need the room.
+    let is_wide = ui.available_width() >= ALL_COUNTS_ROOM;
+    let chosen = panel.listing;
+    let told = |listing: MapListing| return is_wide || chosen == listing;
     let line = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         if stops.is_some()
         {
             choice(ui, &mut panel.listing, MapListing::Stops, "Stops", stops).explained(&hints::LIST_STOPS);
         }
-        let listed = Chip::new("Categories", panel.listing == MapListing::Categories).count(categories.counted(panel)).show(ui);
+        let mut listed = Chip::new("Categories", panel.listing == MapListing::Categories);
+        if told(MapListing::Categories)
+        {
+            listed = listed.count(categories.counted(panel));
+        }
+        let listed = listed.show(ui);
         if listed.explained(&hints::LIST_CATEGORIES).clicked()
         {
             panel.listing = MapListing::Categories;
         }
-        choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown)).explained(&hints::LIST_MARKERS);
-        let mut last = choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins)).explained(&hints::LIST_PINS);
+        choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown).filter(|_| return told(MapListing::Markers))).explained(&hints::LIST_MARKERS);
+        if !map.model.venues.is_empty()
+        {
+            let places = listed_venues(panel, map).len();
+            choice(ui, &mut panel.listing, MapListing::Places, "Places", Some(places).filter(|_| return told(MapListing::Places))).explained(&super::super::hints::venues::LIST_VENUES);
+        }
+        let mut last = choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins).filter(|pins| return *pins > 0 || told(MapListing::Pins))).explained(&hints::LIST_PINS);
         // Things are hidden on their cards; until then there is nothing to list.
         if hidden > 0 || panel.listing == MapListing::Hidden
         {

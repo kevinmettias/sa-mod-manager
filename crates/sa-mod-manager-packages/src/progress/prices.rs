@@ -179,7 +179,7 @@ impl Price
     }
 
     /// `$30,000`.
-    pub(super) fn costs_in_words(&self) -> String
+    pub fn costs_in_words(&self) -> String
     {
         return amount(&self.sign, self.costs);
     }
@@ -206,7 +206,7 @@ impl ShoppingList
 {
     /// The sum of these prices, each with whether it can be paid now; nothing where
     /// nothing is for sale.
-    pub(super) fn of<'p>(prices: impl Iterator<Item = (&'p Price, bool)>) -> Option<Self>
+    pub fn of<'p>(prices: impl Iterator<Item = (&'p Price, bool)>) -> Option<Self>
     {
         let prices: Vec<(&Price, bool)> = prices.collect();
         let (first, _) = prices.first()?;

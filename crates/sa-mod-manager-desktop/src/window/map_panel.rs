@@ -35,6 +35,7 @@ mod live_player;
 mod planning;
 mod session_view;
 mod sharpening;
+mod venues;
 
 pub(crate) use self::changes::{MapChanges, News};
 #[cfg(test)]
@@ -42,6 +43,9 @@ pub(crate) use self::session_view::sample_sessions;
 pub(crate) use self::session_view::SessionView;
 use self::live_player::LiveState;
 pub(crate) use self::live_player::LiveMark;
+pub(crate) use self::venues::VenueKind;
+#[cfg(test)]
+pub(crate) use self::venues::tests::sample_venues;
 use self::sharpening::{LateShapes, Shapes, Sharpening};
 
 /// How close a marker opened from a link or the list is shown.
@@ -124,6 +128,8 @@ pub(crate) enum MapListing
     Pins,
     /// What the user hid.
     Hidden,
+    /// The places that the package lists for themselves, such as the shops.
+    Places,
 }
 
 /// One loaded map. The model's image is taken out: the picture holds it.
@@ -524,11 +530,14 @@ impl ShownMap
         return report.unknown_reason.as_deref();
     }
 
-    /// Every category that has places on the map, without these.
+    /// Every category that has places on the map, without these, and the shops that have
+    /// nothing of these.
     pub(crate) fn categories_but(&self, shown: &[String]) -> BTreeSet<String>
     {
         let others = self.model.layout.layers.iter().filter(|layer| return !shown.contains(&layer.category));
-        return others.map(|layer| return layer.category.clone()).collect();
+        let sells = |chain: &VenueKind<'_>| return shown.contains(&chain.id()) || chain.venue.goods.iter().any(|item| return shown.contains(&item.category));
+        let shops = self.venues().filter(|chain| return !sells(chain)).map(VenueKind::id);
+        return others.map(|layer| return layer.category.clone()).chain(shops).collect();
     }
 
     /// The pairs the user placed on this picture.
@@ -689,6 +698,8 @@ pub(crate) struct MapPanelState
     /// Bring the places of this kind that serve the selected item into view, by their
     /// place in the model's list.
     serving_wanted: Option<usize>,
+    /// Bring every shop of the chain into view whose card opens.
+    venues_wanted: bool,
     /// Show the boundaries of these places when the map is next drawn.
     pub(super) area_wanted: Option<(Vec<String>, Approach)>,
     /// The places that were picked, whose boundaries are shown.
@@ -1326,14 +1337,10 @@ impl MapPanelState
         {
             return false;
         };
-        let covered = card.expand(CARD_DISTANCE);
-        let free = egui::Rect::from_min_max(canvas.min, egui::pos2(canvas.right(), floor)).shrink(CARD_DISTANCE);
-        let (beside, below) = (free.with_max_x(covered.left()), free.with_min_y(covered.bottom()));
-        let room = if beside.width() * beside.height() >= below.width() * below.height() { beside } else { below };
-        if room.width().min(room.height()) < LEAST_ROOM_FOR_WAY
+        let Some(room) = room_beside(canvas, (card, floor)) else
         {
             return false;
-        }
+        };
         self.camera.show_part_in(room, canvas, picture, part, WAY_ZOOM);
         let placed = self.camera.placed(canvas, picture);
         let seen = egui::Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
@@ -1362,10 +1369,22 @@ impl MapPanelState
         {
             return;
         }
+        let shop = self.selected_venue(map);
+        if std::mem::take(&mut self.venues_wanted)
+            && let Some((chain, _)) = shop
+        {
+            let places: Vec<[f64; 2]> = chain.worlds().collect();
+            if let (Some(room), Some(part), Some(picture)) = (room_beside(canvas, (card, floor)), part_with(map, &places), map.picture_size())
+            {
+                self.camera.show_all_in(room, canvas, picture, part, WAY_ZOOM);
+                return;
+            }
+        }
+        let shop = shop.and_then(|(chain, index)| return chain.worlds().nth(index)).and_then(|world| return map.place_of(world));
         let place = match self.pins.selected_pin()
         {
             Some(pin) => map.place_of(pin.world),
-            None => self.selected_marker(map).and_then(|marker| return map.place(marker)),
+            None => self.selected_marker(map).and_then(|marker| return map.place(marker)).or(shop),
         };
         let (Some(place), Some(picture)) = (place, map.picture_size()) else
         {
@@ -1438,7 +1457,8 @@ impl MapPanelState
     fn shown_part(&self, map: &ShownMap) -> Option<egui::Rect>
     {
         let places = map.model.markers.iter().filter(|marker| return self.shows(map, marker));
-        let mut places = places.filter_map(|marker| return map.place(marker));
+        let shops = self.shown_venues(map).filter_map(|world| return map.place_of(world));
+        let mut places = places.filter_map(|marker| return map.place(marker)).chain(shops);
         let first = places.next()?;
         return Some(places.fold(egui::Rect::from_min_max(first, first), |mut part, place| {
             part.extend_with(place);
@@ -1460,6 +1480,11 @@ impl MapPanelState
         if let Some(categories) = self.alone_wanted.take()
         {
             self.hidden_categories = map.categories_but(&categories);
+            // What is only sold is looked at by its shops.
+            if !map.model.layout.layers.iter().any(|layer| return categories.contains(&layer.category)) && self.venues_are_there(map)
+            {
+                self.listing = MapListing::Places;
+            }
         }
         match self.shown_part(map)
         {
@@ -1546,6 +1571,14 @@ impl MapPanelState
             return;
         }
         self.link = None;
+        // What has no place of its own may be sold somewhere.
+        if marker.is_none()
+            && let [_, category, item] = parts.as_slice()
+            && let Some(chain) = map.venues().find(|chain| return chain.venue.has(category, item))
+        {
+            self.look_at_venues(&map, chain.name());
+            return;
+        }
         let Some(marker) = marker else
         {
             self.notice = Some(format!("This map has no marker `{link}`."));
@@ -1650,6 +1683,17 @@ pub(crate) struct MapReading<'a>
     pub(crate) marks: &'a ManualMarks,
     /// The game of this folder runs.
     pub(crate) is_running: bool,
+}
+
+/// The largest part of the map that the card and the bar below `floor` leave; none where that
+/// is too small to show anything in.
+fn room_beside(canvas: egui::Rect, (card, floor): (egui::Rect, f32)) -> Option<egui::Rect>
+{
+    let covered = card.expand(CARD_DISTANCE);
+    let free = egui::Rect::from_min_max(canvas.min, egui::pos2(canvas.right(), floor)).shrink(CARD_DISTANCE);
+    let (beside, below) = (free.with_max_x(covered.left()), free.with_min_y(covered.bottom()));
+    let room = if beside.width() * beside.height() >= below.width() * below.height() { beside } else { below };
+    return (room.width().min(room.height()) >= LEAST_ROOM_FOR_WAY).then_some(room);
 }
 
 /// The smallest part of the picture that has all these places of the world.

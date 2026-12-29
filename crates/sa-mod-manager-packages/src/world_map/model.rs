@@ -3,7 +3,7 @@
 use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::platform_packages;
 use crate::progress::{
-    Gains, ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, SaveToCheck, item_key, load_checklist, parse_progress_with_codecs,
+    Gains, ItemFields, ItemStanding, ManualMarks, ProgressItem, ProgressLayout, ProgressReport, SaveToCheck, item_key, load_checklist, parse_progress_with_codecs,
     unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
@@ -26,7 +26,7 @@ use super::schema::{
 };
 use super::route::distance;
 use super::transform::MapTransform;
-use super::useful_places::{UsefulPlace, UsefulPlaces, UsefulPlacesSpec};
+use super::useful_places::{Venue, UsefulPlaces, UsefulPlacesSpec};
 use super::{MapImage, MarkerPosition, NamedArea, NumberedPlaces, PlaceNumbers};
 use std::sync::Arc;
 
@@ -107,6 +107,31 @@ pub struct MapMarker
 
 impl MapMarker
 {
+    /// An item without a place, of which no report has said anything yet.
+    pub(super) fn of_item(package: &str, category: &str, item: &ProgressItem) -> Self
+    {
+        return Self {
+            package: package.to_string(),
+            category: category.to_string(),
+            item_id: item.id.clone(),
+            item_name: item.name.clone(),
+            state: MarkerState::Unknown,
+            world: None,
+            area: None,
+            region: None,
+            standing: None,
+            person: None,
+            icon: None,
+            characters: Vec::new(),
+            others: Vec::new(),
+            end: None,
+            numbered: None,
+            is_left_out: false,
+            is_perhaps_missing: false,
+            is_needed: None,
+        };
+    }
+
     /// Take over what a report says of the item. One that the checklist does not
     /// have any more is unknown.
     pub fn restate(&mut self, progress: &ProgressLayout, report: &ProgressReport)
@@ -277,6 +302,8 @@ pub struct WorldMapModel
     /// that is not here can be.
     pub unmarkable: BTreeMap<(String, String), String>,
     pub landmarks: Arc<Landmarks>,
+    /// The places that the map lists for themselves, with what they serve.
+    pub venues: Vec<Venue>,
     /// Where the player had better not go in this save. What stays closed for
     /// good comes last, then the worst.
     pub closed: Vec<Arc<ClosedArea>>,
@@ -318,10 +345,12 @@ impl WorldMapModel
     }
 
     /// Read from a save what lies over the map: what is closed, who holds which
-    /// part of the city, and where the player has been. The markers stay.
+    /// part of the city, where the player has been, and what is left in the shops. The
+    /// markers stay.
     pub fn read_overlays(&mut self, progress: &ProgressLayout, report: &ProgressReport, annotated: &AnnotatedLayout)
     {
         self.gains = progress.gains(report);
+        self.venues = Venue::all(&self.landmarks.useful_places, &self.package.id, progress, report);
         self.closed = closed_in(&self.landmarks.closed, progress, report);
         let territories = self.layout.territories.as_ref();
         self.territories =
@@ -635,6 +664,7 @@ pub fn load_world_map_model(
         players,
         unmarkable,
         landmarks: Arc::new(landmarks),
+        venues: Vec::new(),
         closed: Vec::new(),
         territories: None,
         explored: None,
@@ -814,18 +844,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         {
             let place = places.places.get(index).and_then(Option::as_ref);
             let mut marker = MapMarker {
-                package: context.package_id.to_string(),
-                category: layer.category.clone(),
-                item_id: item.id.clone(),
-                item_name: item.name.clone(),
-                state: MarkerState::Unknown,
                 world: place.map(|place| return place.world),
-                area: None,
-                region: None,
-                standing: None,
-                person: None,
-                icon: None,
-                characters: Vec::new(),
                 others: place
                     .iter()
                     .flat_map(|place| return &place.others)
@@ -833,9 +852,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                     .collect(),
                 end: place.and_then(|place| return place.end),
                 numbered: numbered.get(index).cloned().flatten().map(Arc::new),
-                is_left_out: false,
-                is_perhaps_missing: false,
-                is_needed: None,
+                ..MapMarker::of_item(context.package_id, &layer.category, item)
             };
             marker.restate(context.progress, context.report);
             markers.push(marker);
@@ -992,7 +1009,7 @@ fn read_useful_places(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> V
         {
             Ok(positions) =>
             {
-                let places = positions.into_iter().map(|position| return UsefulPlace { world: position.world, items: position.id }).collect();
+                let places = spec.places(positions.into_iter().map(|position| return (position.world, position.id)));
                 found.push(UsefulPlaces { spec: spec.clone(), places });
             }
             Err(reason) => notes.push(format!("{}: {}", spec.name, own_words(&reason))),

@@ -8,6 +8,7 @@ use super::card_beside::hint_beside;
 use super::hover_card::{OPENS_CARD, click_line, item_facts};
 use super::markers::look_of_marker;
 use super::route_line::way_to;
+use super::venue_list::found_venues;
 use super::place::Place;
 use super::pointed::light_row;
 use super::super::found_words::{from_what_was_found, is_found_in};
@@ -41,6 +42,11 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
 {
     let listed = listed_markers(panel, map);
     let mut pointed = None;
+    let (venues, venue) = found_venues(ui, panel, map);
+    if venues > 0 && listed.is_empty()
+    {
+        return venue;
+    }
     ui.horizontal(|ui| {
         let count = if listed.len() == 1 { "1 marker".to_string() } else { format!("{} markers", listed.len()) };
         ui.label(theme::muted(ui, count)).explained(&hints::MARKER_COUNT);
@@ -64,7 +70,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         });
         return None;
     }
-    let mut action = None;
+    let mut action = venue;
     end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_markers").auto_shrink([false, false]).min_scrolled_height(0.0);
     ui.spacing_mut().item_spacing.y = 1.0;

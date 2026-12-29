@@ -975,7 +975,7 @@ impl ManagerWindow
                         let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
                         return (section, rows);
                     });
-                    Shown::Names(NamedList::of(ui, sections.collect(), &shared))
+                    Shown::Names(NamedList::of(ui, sections.collect(), (&shared, &checklist.venues)))
                 }
             };
             let names = match &shown
@@ -1053,7 +1053,7 @@ impl ManagerWindow
             return ItemCell {
                 item: *item,
                 width: 0.0,
-                is_mapped: checklist.mapped.contains(&item.category_id),
+                is_mapped: checklist.is_on_map(&item.category_id, &item.id),
                 look: category.filter(|_| return !look_alike).map(|index| {
                     return look_of(checklist, index, &item.category_id).with_icon(checklist.icon_of_item(&item.category_id, &item.id));
                 }),

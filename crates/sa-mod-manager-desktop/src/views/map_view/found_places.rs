@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::category_spotlight::Spotlight;
 use super::mark_motion::beat;
 use super::markers::{Marks, Spot, at_opacity};
-use super::super::super::window::{MapPanelState, ShownMap};
+use super::super::super::window::{MapPanelState, ShownMap, VenueKind};
 use crate::capabilities::world_map::MapMarker;
 
 /// More places than these are not few.
@@ -126,7 +126,10 @@ pub(super) fn follow_search(context: &Context, panel: &mut MapPanelState, map: &
     }
     keep(true, last.since);
     let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker));
-    let places: Vec<egui::Pos2> = shown.filter_map(|marker| return map.place(marker)).map(|at| return placed.lerp_inside(at.to_vec2())).collect();
+    let sold = map.venues().filter(|chain| return panel.shows_venue(map, *chain)).flat_map(VenueKind::worlds);
+    let sold = sold.filter(|world| return panel.is_region_shown(map, *world)).filter_map(|world| return map.place_of(world));
+    let places = shown.filter_map(|marker| return map.place(marker)).chain(sold);
+    let places: Vec<egui::Pos2> = places.map(|at| return placed.lerp_inside(at.to_vec2())).collect();
     if !places.is_empty() && !places.iter().any(|place| return canvas.contains(*place))
     {
         panel.fit_wanted = true;

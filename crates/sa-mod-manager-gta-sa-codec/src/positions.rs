@@ -10,6 +10,7 @@ mod parked_cars;
 mod races;
 mod reward_vehicles;
 mod script;
+mod shops;
 mod starts;
 mod vehicle_jobs;
 
@@ -101,9 +102,12 @@ enum Source
     /// The doors of all buildings and interiors, in the order in which a save
     /// numbers them.
     Doors,
+    /// The doors of the shops and the garages that tune cars, by the list of goods that
+    /// each sells.
+    Shops,
 }
 
-const CODECS: [(&str, Source); 26] = [
+const CODECS: [(&str, Source); 27] = [
     ("gta-sa.tag-positions", Source::GangTags),
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
@@ -130,6 +134,7 @@ const CODECS: [(&str, Source); 26] = [
     ("gta-sa.burglary-positions", Source::Burglary),
     ("gta-sa.reward-vehicle-positions", Source::RewardVehicles),
     ("gta-sa.door-positions", Source::Doors),
+    ("gta-sa.shop-positions", Source::Shops),
 ];
 
 fn source(codec_id: &str) -> Result<&'static Source, CodecError>
@@ -177,6 +182,7 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
         Source::Zones => level::zone_markers(read)?,
         Source::Girlfriends => landmarks::girlfriends(&script()?),
         Source::RewardVehicles => reward_vehicles::markers(&script()?),
+        Source::Shops => shops::markers(read)?,
         Source::Burglary =>
         {
             let vans = burglary::starts(read)?;
@@ -245,10 +251,11 @@ pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String
     {
         Source::GangTags | Source::Gyms | Source::Doors => Vec::new(),
         Source::Zones => vec![ZONE_FILE.to_string()],
+        Source::Shops => vec![shops::GOODS_FILE.to_string()],
         Source::StreamedStarts(_) => vec![SCRIPT_FILE.to_string(), STREAMED_SCRIPTS.to_string()],
         _ => vec![SCRIPT_FILE.to_string()],
     };
-    if matches!(source, Source::GangTags | Source::Gyms | Source::ShootingRange | Source::Doors)
+    if matches!(source, Source::GangTags | Source::Gyms | Source::ShootingRange | Source::Doors | Source::Shops)
     {
         let level = LevelFile::read(read)?;
         sources.push(LEVEL_FILE.to_string());

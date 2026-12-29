@@ -4,6 +4,7 @@ mod burglary;
 mod real_data;
 mod reward_vehicles;
 mod script_places;
+mod shops;
 mod vehicle_jobs;
 
 const OYSTER: &str = "gta-sa.oyster-positions";

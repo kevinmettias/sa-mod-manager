@@ -67,6 +67,9 @@ mod small_map;
 mod stop_list;
 mod stop_numbers;
 mod useful_spots;
+mod venue_card;
+mod venue_list;
+mod venue_marks;
 mod view_controls;
 mod way_sign;
 mod what_follows;
@@ -83,6 +86,7 @@ use self::own_pins::pin_card;
 use self::floating_windows::{WindowsOverMap, card_over_map};
 use self::route_line::route_bar;
 use self::sidebar::map_sidebar;
+use self::venue_card::venue_card;
 
 /// The list opens as wide as its buttons need, and in a wide window with room
 /// for whole names.
@@ -123,6 +127,14 @@ enum MapAction
     /// Bring the places of this kind that serve the selected item into view, by their place
     /// in the model's list.
     ShowServing(usize),
+    /// Open the card of a place that many items share, such as a shop, where it is.
+    SelectVenue(MarkerKey),
+    /// Go there as well.
+    GoToVenue(MarkerKey),
+    /// Bring all places of this name into view, and open the card of the nearest.
+    ShowVenues(String),
+    /// Open the checklist at this category.
+    ListCategory(String),
     /// Show it beside the others that are shown, or take it out from among them.
     OutlineToo(String),
     /// The selected marker belongs at this picture point, 0 to 1 on both axes.
@@ -340,6 +352,11 @@ impl ManagerWindow
                 }
                 action = marker_card(ui, ground, &map, marker, &facts).or(action.take());
             }
+            else if let Some(venue) = self.map_panel.selected_venue(&map)
+            {
+                let ground = WindowsOverMap::of(ui.ctx(), &self.map_panel, &map).ground_of_card(canvas);
+                action = venue_card(ui, ground, &map, venue).or(action.take());
+            }
             action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
             if let Some(card) = card_over_map(ui.ctx(), &self.map_panel, &map)
             {
@@ -414,6 +431,22 @@ impl ManagerWindow
             MapAction::Outline(name) => self.map_panel.outline(name),
             MapAction::Visit(name) => self.map_panel.outline_all(vec![name]),
             MapAction::ShowServing(kind) => self.map_panel.go_to_serving(kind),
+            MapAction::SelectVenue(key) => self.map_panel.select_venue(key),
+            MapAction::GoToVenue(key) =>
+            {
+                let world = map.venue_of(&key).and_then(|(chain, index)| return chain.worlds().nth(index));
+                self.map_panel.select_venue(key);
+                if let Some(world) = world
+                {
+                    self.map_panel.look_at_place(map, world);
+                }
+            }
+            MapAction::ShowVenues(name) => self.map_panel.look_at_venues(map, &name),
+            MapAction::ListCategory(category) =>
+            {
+                self.completion.list_category(category);
+                self.tab = UiTab::Completion;
+            }
             MapAction::OutlineToo(name) => self.map_panel.outline_too(map, &name),
             MapAction::SelectPin(id) =>
             {

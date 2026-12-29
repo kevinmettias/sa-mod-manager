@@ -84,6 +84,7 @@ mod display_labels;
 mod bytes_panel;
 mod memory_panel;
 mod own_thread;
+mod venue_goods;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, TypedFolder, UiInputs};
 pub(super) use self::mod_details::{FileChoice, ModDetailsTab, ModDetailsEdits, ModDetailsView};
@@ -98,6 +99,7 @@ pub(super) use self::save_editor::{
     SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits, WaitingSave,
 };
 pub(super) use self::completion_panel::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
+pub(super) use self::venue_goods::VenueGoods;
 #[cfg(test)]
 pub(super) use self::completion_panel::fixture_checklist;
 pub(super) use self::apply_review::{ApplyReview, ReviewFrom, ReviewRow, edited_rows};
@@ -126,10 +128,10 @@ pub(super) use self::outlined_area::OutlinedArea;
 pub(super) use self::map_closed::ClosedShape;
 pub(super) use self::map_overlays::{TurfShape, UnseenGround, turf_color};
 pub(super) use self::map_panel::{
-    CardMenu, DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, SessionView, ShownMap,
+    CardMenu, DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, SessionView, ShownMap, VenueKind,
 };
 #[cfg(test)]
-pub(super) use self::map_panel::{sample_sessions, tests::sample_map};
+pub(super) use self::map_panel::{sample_sessions, sample_venues, tests::sample_map};
 pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
 pub(super) use self::land_area::LandArea;

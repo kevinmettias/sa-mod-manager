@@ -1,0 +1,282 @@
+//! Places that the package lists for themselves, such as the shops: many items share them,
+//! and have none of their own. Which of them the filters show, whose card is open, and where
+//! they lie.
+
+use super::{MapPanelState, MarkerKey, ShownMap};
+use crate::capabilities::world_map::MapMarker;
+use crate::capabilities::world_map::route::distance;
+use crate::capabilities::world_map::useful_places::{Venue, UsefulPlaces};
+
+/// What stands before the name of such places where a category has its id. No id of a
+/// category has a slash.
+const PLACE: &str = "place/";
+
+/// The places of one name as the map shows them, such as the shops of a chain.
+#[derive(Clone, Copy)]
+pub(crate) struct VenueKind<'m>
+{
+    pub(crate) venue: &'m Venue,
+    pub(crate) places: &'m UsefulPlaces,
+}
+
+impl<'m> VenueKind<'m>
+{
+    pub(crate) fn name(self) -> &'m str
+    {
+        return self.places.spec.name.as_str();
+    }
+
+    /// What the list of hidden categories calls them.
+    pub(crate) fn id(self) -> String
+    {
+        return format!("{PLACE}{}", self.name());
+    }
+
+    /// The category of most of what is sold there. It gives the shops their look.
+    pub(crate) fn category(self) -> &'m str
+    {
+        let mut most: (&str, usize) = ("", 0);
+        for goods in self.venue.goods.chunk_by(|one, other| return one.category == other.category)
+        {
+            let category = goods.first().map_or("", |item| return item.category.as_str());
+            if goods.len() > most.1
+            {
+                most = (category, goods.len());
+            }
+        }
+        return most.0;
+    }
+
+    /// What is selected on the map while the card of its shop number `index` is open.
+    pub(crate) fn key(self, index: usize) -> MarkerKey
+    {
+        return MarkerKey { category: self.id(), item: index.to_string() };
+    }
+
+    pub(crate) fn worlds(self) -> impl Iterator<Item = [f64; 2]> + 'm
+    {
+        return self.places.places.iter().map(|place| return place.world);
+    }
+
+    /// What this one is called, and what there is to say of it alone.
+    pub(crate) fn told_of(self, index: usize) -> (Option<&'m str>, Option<&'m str>)
+    {
+        let place = self.places.places.get(index);
+        return place.map(|place| return (place.name.as_deref(), place.note.as_deref())).unwrap_or_default();
+    }
+
+    /// What is not done yet of what is sold there.
+    pub(crate) fn left(self) -> impl Iterator<Item = &'m MapMarker>
+    {
+        return self.venue.goods.iter().filter(|item| return item.is_open());
+    }
+}
+
+impl ShownMap
+{
+    /// The shops of this map, in the order of the package.
+    pub(crate) fn venues(&self) -> impl Iterator<Item = VenueKind<'_>>
+    {
+        let kinds = &self.model.landmarks.useful_places;
+        return self.model.venues.iter().filter_map(|shop| return Some(VenueKind { venue: shop, places: kinds.get(shop.kind)? }));
+    }
+
+    /// The shops that have this item, and which one of them this key is about.
+    pub(crate) fn venue_of(&self, key: &MarkerKey) -> Option<(VenueKind<'_>, usize)>
+    {
+        let name = key.category.strip_prefix(PLACE)?;
+        let chain = self.venues().find(|chain| return chain.name() == name)?;
+        let index = key.item.parse::<usize>().ok()?;
+        return (index < chain.places.places.len()).then_some((chain, index));
+    }
+
+    /// The shop of a chain that is nearest to who can go there, and all of them in that
+    /// order with how far they are. Without a player they stay as the game has them.
+    pub(crate) fn by_distance(&self, chain: VenueKind<'_>) -> Vec<(usize, [f64; 2], Option<f64>)>
+    {
+        let away = |world: [f64; 2]| return self.model.players.iter().map(|player| return distance(player.world, world)).min_by(f64::total_cmp);
+        let mut each: Vec<_> = chain.worlds().enumerate().map(|(index, world)| return (index, world, away(world))).collect();
+        each.sort_by(|(_, _, one), (_, _, other)| return one.unwrap_or(0.0).total_cmp(&other.unwrap_or(0.0)));
+        return each;
+    }
+}
+
+impl MapPanelState
+{
+    /// The shop whose card is open.
+    pub(crate) fn selected_venue<'m>(&self, map: &'m ShownMap) -> Option<(VenueKind<'m>, usize)>
+    {
+        return map.venue_of(self.selected.as_ref()?);
+    }
+
+    /// Open the card of a shop.
+    pub(crate) fn select_venue(&mut self, key: MarkerKey)
+    {
+        self.selected = Some(key);
+        self.is_alone = false;
+        self.pins.selected = None;
+        self.card_opened = true;
+        self.notice = None;
+    }
+
+    /// Open the card of the nearest shop of this chain, with all of them in view.
+    pub(crate) fn look_at_venues(&mut self, map: &ShownMap, name: &str)
+    {
+        let Some(chain) = map.venues().find(|chain| return chain.name() == name) else
+        {
+            return;
+        };
+        let Some((nearest, _, _)) = map.by_distance(chain).first().copied() else
+        {
+            return;
+        };
+        self.hidden_categories.remove(&chain.id());
+        self.select_venue(chain.key(nearest));
+        self.venues_wanted = true;
+    }
+
+    /// Whether the shops of a chain are seen with the filters as they are: something is
+    /// sold there that the filters let through.
+    pub(crate) fn shows_venue(&self, map: &ShownMap, chain: VenueKind<'_>) -> bool
+    {
+        return !self.hidden_categories.contains(&chain.id()) && self.lets_venue_through(map, chain);
+    }
+
+    /// The same for one that may be switched off.
+    pub(crate) fn lets_venue_through(&self, map: &ShownMap, chain: VenueKind<'_>) -> bool
+    {
+        // Nobody of the story gives what is sold.
+        if self.person.is_some()
+        {
+            return false;
+        }
+        let words = self.search.trim();
+        let is_named = !words.is_empty() && chain.name().to_lowercase().contains(&words.to_lowercase());
+        if chain.venue.goods.is_empty()
+        {
+            return words.is_empty() || is_named;
+        }
+        return chain.venue.goods.iter().any(|item| {
+            return !(self.only_missing && !item.is_open())
+                && !(self.only_now && !item.can_be_done_now())
+                && self.character.as_ref().is_none_or(|character| return item.can_be_done_by(character))
+                && (words.is_empty() || is_named || map.model.fits_search(item, words));
+        });
+    }
+
+    /// Whether a shop there is let through by the choice of a city or county.
+    pub(crate) fn is_region_shown(&self, map: &ShownMap, world: [f64; 2]) -> bool
+    {
+        return self.region.as_ref().is_none_or(|region| return map.model.region_at(world) == Some(region.as_str()));
+    }
+
+    /// Whether the map is about the shops alone, or a search is on: then they are seen from
+    /// afar too.
+    pub(crate) fn are_venues_asked_for(&self, map: &ShownMap) -> bool
+    {
+        let is_hidden = |category: &String| return self.hidden_categories.contains(category);
+        return !self.search.trim().is_empty() || map.model.layout.layers.iter().all(|layer| return is_hidden(&layer.category));
+    }
+
+    /// Whether any of them is shown.
+    pub(super) fn venues_are_there(&self, map: &ShownMap) -> bool
+    {
+        return map.venues().any(|chain| return self.shows_venue(map, chain));
+    }
+
+    /// Where the shops lie that are shown.
+    pub(super) fn shown_venues<'m>(&self, map: &'m ShownMap) -> impl Iterator<Item = [f64; 2]>
+    {
+        let are_meant = self.are_venues_asked_for(map);
+        let shown = map.venues().filter(move |chain| return are_meant && self.shows_venue(map, *chain));
+        return shown.flat_map(VenueKind::worlds).filter(|world| return self.is_region_shown(map, *world));
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests
+{
+    use super::*;
+    use super::super::tests::sample_map;
+    use crate::capabilities::world_map::MarkerState;
+    use crate::capabilities::world_map::useful_places::{UsefulPlace, UsefulPlacesSpec};
+    use std::sync::Arc;
+
+    /// The sample map with two shops of one name, of whose two hats one is bought.
+    pub(crate) fn sample_venues() -> ShownMap
+    {
+        let mut map = sample_map();
+        let spec = UsefulPlacesSpec {
+            name: "Hats".to_string(),
+            items: vec!["clothes/*".to_string()],
+            codec: "demo.shops".to_string(),
+            named: Vec::new(),
+            listed_under: Some("Shops".to_string()),
+            note: None,
+        };
+        let places = [[10.0, 10.0], [80.0, 80.0]].map(|world| return UsefulPlace::at(world, None)).into();
+        let landmarks = Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map");
+        landmarks.useful_places = vec![UsefulPlaces { spec, places }];
+        let any = map.model.markers.first().expect("a marker").clone();
+        let hat = |name: &str, state: MarkerState| {
+            return MapMarker { category: "clothes".to_string(), item_id: name.to_string(), item_name: name.to_string(), world: None, state, ..any.clone() };
+        };
+        map.model.venues = vec![Venue { kind: 0, goods: vec![hat("Top hat", MarkerState::Done), hat("Cap", MarkerState::Missing)] }];
+        return map;
+    }
+
+    #[test]
+    fn a_shop_is_shown_while_the_filters_leave_something_of_it()
+    {
+        let map = sample_venues();
+        let chain = map.venues().next().expect("a shop");
+        let mut panel = MapPanelState { only_missing: true, ..MapPanelState::default() };
+        assert!(panel.shows_venue(&map, chain), "the cap is still to be bought");
+        panel.search = "top hat".to_string();
+        assert!(!panel.shows_venue(&map, chain), "that one is bought");
+        panel.only_missing = false;
+        assert!(panel.shows_venue(&map, chain));
+        panel.search = "hats".to_string();
+        assert!(panel.shows_venue(&map, chain), "by its own name");
+        panel.hidden_categories.insert(chain.id());
+        assert!(!panel.shows_venue(&map, chain) && panel.lets_venue_through(&map, chain));
+    }
+
+    #[test]
+    fn a_selected_shop_is_found_by_its_key_and_is_no_marker()
+    {
+        let map = sample_venues();
+        let mut panel = MapPanelState::default();
+        panel.look_at_venues(&map, "Hats");
+        let (chain, _) = panel.selected_venue(&map).expect("the card of a shop");
+        assert_eq!((chain.name(), chain.category()), ("Hats", "clothes"));
+        assert!(panel.selected_marker(&map).is_none());
+        panel.select_venue(chain.key(7));
+        assert!(panel.selected_venue(&map).is_none(), "there are only two");
+        panel.look_at_venues(&map, "Shoes");
+        assert!(panel.selected_venue(&map).is_none(), "nobody sells those");
+    }
+
+    #[test]
+    fn shops_come_into_view_with_the_rest_only_when_the_map_is_about_them()
+    {
+        let map = sample_venues();
+        let mut panel = MapPanelState::default();
+        assert_eq!(panel.shown_venues(&map).count(), 0);
+        panel.hidden_categories = map.categories_but(&["clothes".to_string()]);
+        assert_eq!(panel.shown_venues(&map).count(), 2, "nothing else is shown");
+        panel.hidden_categories = map.categories_but(&["tags".to_string()]);
+        assert_eq!(panel.shown_venues(&map).count(), 0, "the shops are switched off with the others");
+    }
+
+    #[test]
+    fn a_link_to_what_is_sold_leads_to_the_shop()
+    {
+        let map = sample_venues();
+        let mut panel = MapPanelState { map: Some(Arc::new(map.clone())), ..MapPanelState::default() };
+        panel.follow_link("demo:clothes:Cap".to_string());
+        panel.open_link();
+        let chain = panel.selected_venue(&map).map(|(chain, _)| return chain.name());
+        assert_eq!((chain, panel.notice.as_deref()), (Some("Hats"), None));
+    }
+}

@@ -7,7 +7,7 @@ use super::super::window::GameIcon;
 use super::hint::Hint;
 use super::hints;
 use super::icons::Icon;
-use super::progress_marks::{INK, paint_sign, paint_tile};
+use super::progress_marks::{INK, paint_bar, paint_sign, paint_tile};
 use crate::capabilities::progress::{Availability, ItemStanding, Urgency};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
@@ -489,6 +489,48 @@ impl<'a> CategoryLook<'a>
         }
     }
 }
+
+impl CategoryLook<'_>
+{
+    /// The mark of a place that many items share, such as a shop: a square with the sign of
+    /// what it has. The bar at its foot says how much of that is done, once there is room.
+    pub(super) fn paint_venue(self, painter: &egui::Painter, center: Pos2, side: f32, standing: Standing, share: f32)
+    {
+        let dull = theme::mixed(self.color, Color32::from_rgb(134, 143, 158), 0.6);
+        let (side, fill, edge, ink) = match standing
+        {
+            Standing::Done => (side * 0.72, theme::mixed(DONE, DARK_GROUND, 0.28), INK, Color32::WHITE),
+            Standing::Later | Standing::InVain | Standing::Missed => (side * 0.88, DARK_GROUND, dull, dull),
+            Standing::Open | Standing::Unknown => (side, self.color, Color32::WHITE, INK),
+        };
+        let area = Rect::from_center_size(center, Vec2::splat(side));
+        let corner = side * 0.26;
+        let stroke = Stroke::new((side * 0.08).clamp(1.0, 2.0), edge);
+        painter.rect_filled(area.expand(1.6).translate(vec2(0.0, 1.0)), corner + 1.6, Color32::from_black_alpha(95));
+        painter.rect(area, corner, fill, stroke, egui::StrokeKind::Middle);
+        if side < SIGN_RADIUS * 1.7
+        {
+            return;
+        }
+        if standing == Standing::Done
+        {
+            Icon::Check.paint(painter, center, side * 0.74, ink);
+            return;
+        }
+        let has_bar = side >= LEAST_BARRED_SIDE && share > 0.0;
+        let sign = if has_bar { pos2(center.x, center.y - side * 0.09) } else { center };
+        self.paint_sign(painter, sign, side * if has_bar { 0.42 } else { 0.48 }, [ink, fill]);
+        if has_bar
+        {
+            let foot = area.bottom() - side * 0.17;
+            let bar = Rect::from_x_y_ranges(area.x_range().shrink(side * 0.16), foot - side * 0.05..=foot + side * 0.05);
+            paint_bar(painter, bar, share, [Color32::WHITE, Color32::from_black_alpha(130)]);
+        }
+    }
+}
+
+/// From this side on such a square has room for the bar.
+const LEAST_BARRED_SIDE: f32 = 19.0;
 
 /// A mark with the word that explains it, which stay on one line. What there is to say
 /// about it is told by who draws it.

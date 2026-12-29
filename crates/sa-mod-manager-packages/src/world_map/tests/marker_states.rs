@@ -113,6 +113,7 @@ fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
         players: Vec::new(),
         unmarkable: Default::default(),
         landmarks: Default::default(),
+        venues: Vec::new(),
         closed: Vec::new(),
         territories: None,
         explored: None,

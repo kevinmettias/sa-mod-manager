@@ -15,7 +15,7 @@ use super::next_tag::NEXT_COLOR;
 use super::person_names::PersonNames;
 use super::super::state_marks::{CategoryLook, Standing, ending_ring};
 use super::super::super::theme;
-use super::super::super::window::{MapPanelState, ShownMap};
+use super::super::super::window::{MapPanelState, ShownMap, VenueKind};
 use crate::capabilities::world_map::tally::Tally;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
@@ -656,13 +656,15 @@ const NAMED_ZOOM: f32 = 1.9;
 
 impl Marks
 {
-    /// Which of the categories that are drawn the pointer brings out.
-    fn spotlight(&self, context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Spotlight
+    /// Which of the categories and shops that are drawn the pointer brings out.
+    pub(super) fn spotlight(&self, context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Spotlight
     {
         let single = self.spots.iter().flat_map(|spot| return spot.items.iter().copied());
         let items = single.chain(self.bubbles.iter().flat_map(Bubble::items));
         let drawn: BTreeSet<&str> = items.filter_map(|item| return map.model.markers.get(item)).map(|marker| return marker.category.as_str()).collect();
-        return Spotlight::follow(context, (panel.pointed_category.as_deref(), panel.marks_seen), drawn.into_iter());
+        let venues: Vec<String> = map.venues().map(VenueKind::id).collect();
+        let drawn = drawn.into_iter().chain(venues.iter().map(String::as_str));
+        return Spotlight::follow(context, (panel.pointed_category.as_deref(), panel.marks_seen), drawn);
     }
 
     /// A place that is in no bubble.

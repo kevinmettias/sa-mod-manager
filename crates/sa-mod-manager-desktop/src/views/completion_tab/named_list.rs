@@ -14,6 +14,7 @@ use super::shared_facts::{beside_heading, shared_facts};
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::super::theme;
+use super::super::super::window::VenueGoods;
 
 /// The narrowest column an item's name still reads well in.
 pub(super) const ITEM_COLUMN_WIDTH: f32 = 330.0;
@@ -53,6 +54,8 @@ struct Family<'c>
     title: Option<&'c str>,
     /// Where to go for all of them.
     told: Option<String>,
+    /// The first of them, where one place on the map has them all.
+    sold: Option<(&'c str, &'c str)>,
     rows: Vec<ListRow<'c>>,
 }
 
@@ -60,7 +63,7 @@ struct Family<'c>
 /// first, for below a heading they would seem to belong to it. A list whose names go back
 /// and forth, like that of the missions of several people, has an order that says more, and
 /// stays as it is.
-fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts) -> Vec<Family<'c>>
+fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts, venues: &VenueGoods) -> Vec<Family<'c>>
 {
     let titles: HashSet<&str> = rows.iter().filter_map(ListRow::beginning).collect();
     let titled = rows.iter().filter(|row| return row.beginning().is_some()).count();
@@ -72,9 +75,9 @@ fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts) -> Vec<Family<'c>>
         && runs <= titles.len().saturating_mul(2);
     if !is_parted
     {
-        return vec![Family { title: None, told: None, rows }];
+        return vec![Family { title: None, told: None, sold: None, rows }];
     }
-    let mut families = vec![Family { title: None, told: None, rows: Vec::new() }];
+    let mut families = vec![Family { title: None, told: None, sold: None, rows: Vec::new() }];
     for row in rows
     {
         let title = row.beginning();
@@ -82,7 +85,7 @@ fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts) -> Vec<Family<'c>>
         match families.iter_mut().find(|family| return family.title == title)
         {
             Some(family) => family.rows.push(row),
-            None => families.push(Family { title, told: None, rows: vec![row] }),
+            None => families.push(Family { title, told: None, sold: None, rows: vec![row] }),
         }
     }
     families.retain(|family| return !family.rows.is_empty());
@@ -90,6 +93,9 @@ fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts) -> Vec<Family<'c>>
     {
         let below = shared_facts(family.rows.iter().flat_map(ListRow::items));
         family.told = family.title.and_then(|title| return beside_heading(title, &below, of_list));
+        let mut items = family.rows.iter().flat_map(ListRow::items).map(|item| return (item.category_id.as_str(), item.id.as_str()));
+        let is_sold = family.title.is_some() && venues.place_for_all(items.clone()).is_some();
+        family.sold = items.next().filter(|_| return is_sold);
     }
     return families;
 }
@@ -136,9 +142,11 @@ impl Needs
 }
 
 /// What the names of the rows below begin with, how many they are, and where to go for them.
-/// It is quieter than the heading of a section, for it says where and not when.
-fn family_head(ui: &mut egui::Ui, title: &str, count: usize, told: Option<&str>)
+/// It is quieter than the heading of a section, for it says where and not when. Returns
+/// whether somebody asks for the map.
+fn family_head(ui: &mut egui::Ui, (title, count): (&str, usize), told: Option<&str>, has_map: bool) -> bool
 {
+    let mut is_map_asked = false;
     ui.add_space(8.0);
     let color = theme::colors(ui).muted;
     ui.horizontal(|ui| {
@@ -146,6 +154,11 @@ fn family_head(ui: &mut egui::Ui, title: &str, count: usize, told: Option<&str>)
         let words = ui.label(theme::strong(ui, title, theme::SMALL_SIZE).color(color));
         let count = ui.label(egui::RichText::new(count.to_string()).size(theme::TINY_SIZE).color(theme::colors(ui).faint));
         words.union(count).explained(hints::completion::ALIKE_NAMES.named(title));
+        if has_map
+        {
+            let link = ui.link(egui::RichText::new(hints::completion::MAP_OF_SHOP.name).size(theme::SMALL_SIZE));
+            is_map_asked = link.explained(&hints::completion::MAP_OF_SHOP).clicked();
+        }
         if let Some(told) = told
         {
             let words = egui::RichText::new(told).size(theme::SMALL_SIZE).color(theme::colors(ui).faint);
@@ -153,14 +166,15 @@ fn family_head(ui: &mut egui::Ui, title: &str, count: usize, told: Option<&str>)
         }
     });
     ui.add_space(2.0);
+    return is_map_asked;
 }
 
 impl<'c> NamedList<'c>
 {
     /// `of_list` holds for all of it, and is told above.
-    pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>, of_list: &Facts) -> Self
+    pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>, (of_list, venues): (&Facts, &VenueGoods)) -> Self
     {
-        let sections: Vec<(Section, Vec<Family<'c>>)> = sections.into_iter().map(|(section, rows)| return (section, families(rows, of_list))).collect();
+        let sections: Vec<(Section, Vec<Family<'c>>)> = sections.into_iter().map(|(section, rows)| return (section, families(rows, of_list, venues))).collect();
         let parts = || return sections.iter().flat_map(|(_, families)| return families);
         let rows = || return parts().flat_map(|family| return &family.rows);
         let head = |section: &Section| {
@@ -209,11 +223,15 @@ impl<'c> NamedList<'c>
             {
                 ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.").explained(&hints::completion::NOT_DRAWN);
             }
-            for Family { title, told, mut rows } in families
+            for Family { title, told, sold, mut rows } in families
             {
                 if let Some(title) = title
                 {
-                    family_head(ui, title, rows.len(), told.as_deref());
+                    let has_map = sold.is_some();
+                    if family_head(ui, (title, rows.len()), told.as_deref(), has_map)
+                    {
+                        action = sold.map(|(category, item)| return ChecklistAction::ShowOnMap { category: category.to_string(), item: item.to_string() });
+                    }
                 }
                 rows.iter_mut().for_each(|row| row.set_width(width));
                 // Down each column, as a list is read.
@@ -272,7 +290,7 @@ mod tests
             let names = shops.iter().flat_map(|(shop, count)| return (0..*count).map(move |number| return format!("{shop}Shirt {number}")));
             let items: Vec<_> = names.map(|name| return item("clothes", &name, None)).collect();
             let rows = cells(&items).into_iter().map(|cell| return ListRow::Item(ItemCell { shares_its_beginning: cell.item.name.contains(": "), ..cell }));
-            let families = families(rows.collect(), &Facts::default()).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
+            let families = families(rows.collect(), &Facts::default(), &VenueGoods::default()).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
             return families.collect::<Vec<_>>();
         };
         let named = |title: &str, count: usize| return (Some(title.to_string()), count);

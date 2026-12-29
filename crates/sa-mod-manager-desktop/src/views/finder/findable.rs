@@ -362,7 +362,7 @@ pub(super) fn of_checklist(checklist: &Checklist) -> Vec<Entry>
             let person = story.and_then(|story| return story.giver_of(&category.id, &item.id));
             let shown_area = area.filter(|area| return !item.name.contains(area));
             let told = [Some(category.name.as_str()), person, shown_area].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
-            let is_on_map = place.is_some() || checklist.mapped.contains(&category.id);
+            let is_on_map = place.is_some() || checklist.is_on_map(&category.id, &item.id);
             let goal = Goal::Item { category: category.id.clone(), item: item.id.clone(), name: item.name.clone(), is_on_map };
             let icon = checklist.icon_of_item(&category.id, &item.id).map(str::to_string);
             let mut entry = Entry::new((Kind::Item, goal), Sign::Category(CategorySign { icon, ..sign.clone() }), &item.name, told);

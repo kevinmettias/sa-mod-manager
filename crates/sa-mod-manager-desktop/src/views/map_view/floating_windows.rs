@@ -9,6 +9,7 @@ use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 pub(super) const ROUTE_BAR: &str = "map_route_bar";
 pub(super) const MARKER_CARD: &str = "map_marker_card";
 pub(super) const PIN_CARD: &str = "map_pin_card";
+pub(super) const VENUE_CARD: &str = "map_venue_card";
 pub(super) const CHANGES_CARD: &str = "map_changes_card";
 
 /// Where a window of that name was drawn last. One that is closed since has a
@@ -18,13 +19,14 @@ fn place_of(context: &egui::Context, name: &str) -> Option<Rect>
     return context.memory(|memory| return memory.area_rect(egui::Id::new(name)));
 }
 
-/// Where the card of the selected place or pin lies.
+/// Where the card of what is selected lies.
 pub(super) fn card_over_map(context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Option<Rect>
 {
     let name = match (panel.pins.selected_pin(), panel.selected_marker(map))
     {
         (Some(_), _) => PIN_CARD,
         (None, Some(_)) => MARKER_CARD,
+        (None, None) if panel.selected_venue(map).is_some() => VENUE_CARD,
         (None, None) => return None,
     };
     return place_of(context, name);

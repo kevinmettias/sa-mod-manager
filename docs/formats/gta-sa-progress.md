@@ -722,6 +722,17 @@ paint job, which have no flag.*
   tattoos after "Ryder", Binco, ProLaps and SubUrban after "Nines and AKs", Ammu-Nation after "Doberman", Loco Low Co.
   after "Cesar Vialpando", Zip after "Are You Going to San Fierro?", Wheel Arch Angels after "Zeroing In", Victim
   with the call after "Learning to Fly", Didier Sachs after "Saint Mark's Bistro".
+- **Where the shops are** (`gta-sa.shop-positions`): the doors in the `enex` sections of the map files have the name
+  of their interior, and a list of goods in `shopping.dat` has the same one: `CSCHP` is Binco, `CSSPRT` ProLaps,
+  `LACS1` SubUrban, `CLOTHGP` Zip, `CSDESGN` Victim, `CSEXL` Didier Sachs, `BARBERS`, `BARBER2`, `BARBER3`, `TATTOO`,
+  `TATTO2`, `TATTO3`, `FDCHICK`, `FDBURG`, `FDPIZA` and `AMMUN1` to `AMMUN5`. A door outside has interior 0. In the
+  original game these are 73 doors.
+- **The tuning garages** have no such door. The streamed script `CARMOD1` asks whether the player is in front of one and
+  then loads a list: `CARMOD1` (TransFender) at 1042, -1020, at -1935, 247 and at 2387, 1050; `CARMOD2` (Loco Low Co.)
+  at 2645, -2046; `CARMOD3` (Wheel Arch Angels) at -2724, 218. In the `grge` sections those are the garages `bodLAwN`,
+  `mdsSFSe`, `vEcmod`, `modlast` and `mds1SFS`, and `main.scm` gives them the kinds 38, 38, 38, 36 and 37 (opcode 02FA).
+- **Who sells what** is said by the lists: each piece of clothing is in one of them, of the haircuts only the Cesar is
+  in all three, one tattoo is in two, and some wheels, the nitro, the bass boost and the hydraulics are in several.
 - **Ammu-Nation** (`ammu.scm`) sells the first six goods of its list at first. Each of ten missions adds the next one.
 
 **Special outfits** are eight globals of the script, which the wardrobe asks for: 2555 gimp suit ("Key to Her

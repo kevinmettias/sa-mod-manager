@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.6`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.7`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -151,6 +151,7 @@ do without:
 | `1.4` | `satellite` in the `[image]` table of [`world-map.toml`](#world-maptoml) |
 | `1.5` | `taken_back` in an `[[available]]` table of [`story.toml`](#storytoml) |
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
+| `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2505,12 +2506,18 @@ there have to be as many places as items.
 job. While the marker of the item is pointed at or selected, they are small dots on the map, and its card says how
 many there are.
 
+With `listed_under` they are places of their own on the map: the shops, which have what no item has a place for. The
+map lists them below that heading with how much of their items is done, draws them as squares, and has a card for each
+with what is left there. The checklist leads to them from the items and from the heading of a shop. A list whose names
+begin with `Binco: ` has such a heading, so give the places the same name.
+
 | Key of `[[places]]` | Default | Meaning |
 |---|---|---|
 | `name` | **required** | What they are, as the card has it: `Houses to rob`. |
 | `items` | **required** | The items they serve, as `category/item`. |
-| `position` | **required** | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). Where it names ids, each is `category/item`, with `*` for any characters, and the place is shown with these items only. |
-| `note` | – | One or two sentences, shown at each dot. |
+| `position` | **required** | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). Where it names ids, each is `category/item`, with `*` for any characters, and the place is shown with these items only. With `named = ["…"]` only the places are meant to which the codec gives one of these names, and each serves all `items`: so one codec can give the shops of every name. |
+| `listed_under` | – | The heading under which the map lists them for themselves: `Shops`. Those with the same heading stand below each other in the file. |
+| `note` | – | One or two sentences, shown at each dot, or on the card. |
 
 **Do not put pictures, icons or coordinates out of the game into the package.** They belong to the game's maker.
 Let a codec read them from the user's own files. Where that is not possible, the user can supply them in

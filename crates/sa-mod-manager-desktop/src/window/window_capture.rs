@@ -205,6 +205,7 @@ fn apply_view(
                 "markers" => MapListing::Markers,
                 "pins" => MapListing::Pins,
                 "hidden" => MapListing::Hidden,
+                "places" => MapListing::Places,
                 "stops" => MapListing::Stops,
                 _ => MapListing::Categories,
             };

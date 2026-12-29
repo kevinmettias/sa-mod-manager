@@ -42,6 +42,7 @@ pub(super) mod saves;
 pub(super) mod steam;
 pub(super) mod story;
 pub(super) mod telemetry;
+pub(super) mod venues;
 pub(crate) mod window;
 
 /// The hints of one file, by the names of their constants.
@@ -70,6 +71,7 @@ const PAGES: &[(UiTab, OfPage)] = &[
     (UiTab::Steam, steam::ALL),
     (UiTab::Completion, story::ALL),
     (UiTab::Telemetry, telemetry::ALL),
+    (UiTab::Map, venues::ALL),
     (UiTab::Home, window::ALL),
 ];
 

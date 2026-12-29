@@ -33,6 +33,8 @@ use super::route_line::{along_the_route, draw_route, is_in_sight};
 use super::stop_numbers::{StopNumbers, draw_ends};
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
+use super::venue_card::venue_hint;
+use super::venue_marks::VenueMarks;
 use super::ground_switch::ground_switch;
 use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
 use super::super::hint::{Explained, Hint, Said};
@@ -63,6 +65,8 @@ enum Under
     Further(FurtherPlace),
     /// A place that serves the selected item, such as a house to rob.
     Useful(UsefulSpot),
+    /// A place that many items share, such as a shop, by its number among those drawn.
+    Venue(usize),
     /// The name of a city or a district.
     Name(String),
     /// The ground of one, which a click adds to those that are picked.
@@ -145,8 +149,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let landings = Landings::lay_out(canvas, panel, map, |place| return marks.point_of(place), marks.radius());
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
+    let mut venues = VenueMarks::lay_out(canvas, panel, map, (placed, shown.zoom), marks.radius());
     if !shares.is_instead_of_marks()
     {
+        obstacles.marks.extend(venues.covered());
         obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()));
         obstacles.faint.extend(landings.ways());
     }
@@ -167,6 +173,11 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     if !shares.is_instead_of_marks()
     {
         obstacles.marks.extend(people.covered());
+    }
+    if !shares.is_instead_of_marks()
+    {
+        venues.name_them(&painter, &obstacles);
+        obstacles.marks.extend(venues.covered());
     }
     let closed_words = if are_closed_shown { closed_labels(&painter, &map.closed, placed, &obstacles) } else { Vec::new() };
     obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
@@ -196,7 +207,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
                 let named = next.as_ref().and_then(|next| return next.at(pointer, &marks));
                 let mark = named.or_else(|| return marks.at(pointer)).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
                 let useful_spot = useful.at(pointer).map(Under::Useful);
-                if useful.are_few() { useful_spot.or(mark) } else { mark.or(useful_spot) }
+                let venue = venues.at(pointer);
+                let (asked, other) = if venue.is_some_and(|venue| return venues.is_first(venue)) { (venue, None) } else { (None, venue) };
+                let found = if useful.are_few() { useful_spot.or(mark) } else { mark.or(useful_spot) };
+                asked.map(Under::Venue).or(found).or(other.map(Under::Venue))
             }
         };
     });
@@ -273,11 +287,18 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         useful.draw(&behind, useful_spot);
     }
     further.draw(&behind, map);
+    let venue = if let Some(Under::Venue(venue)) = &under { Some(*venue) } else { None };
+    let spotlight = marks.spotlight(ui.ctx(), panel, map);
+    if !shares.is_instead_of_marks()
+    {
+        venues.draw(&painter, map, (&spotlight, venue), false);
+    }
     marks.draw(&painter, panel, map, &people, hovered);
     if useful.are_few()
     {
         useful.draw(&behind, useful_spot);
     }
+    venues.draw(&painter, map, (&spotlight, venue), true);
     if let Some(next) = &next
     {
         next.draw(&painter, panel.marks_seen);
@@ -357,6 +378,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
                 Some(Under::Ring(_)) => None,
                 // Else the click would take all of them from the map.
                 Some(Under::Useful(_)) => None,
+                Some(Under::Venue(venue)) => venues.spots.get(*venue).map(|spot| return MapAction::SelectVenue(spot.key())),
                 None if is_picking => None,
                 Some(Under::Mark(Hit::Bubble(_))) | None => Some(MapAction::Deselect),
             }
@@ -393,7 +415,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     else
     {
-        hover_text(&response, panel, map, (&marks, ring.as_ref()), under.filter(|_| return is_told));
+        hover_text(&response, panel, map, (&marks, ring.as_ref(), &venues), under.filter(|_| return is_told));
     }
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
     {
@@ -479,7 +501,7 @@ fn ground_at(map: &ShownMap, point: Pos2, is_whole: bool) -> Option<String>
     return name.map(str::to_string);
 }
 
-fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, (marks, ring): (&Marks, Option<&ItemRing>), under: Option<Under>)
+fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, (marks, ring, venues): (&Marks, Option<&ItemRing>, &VenueMarks<'_>), under: Option<Under>)
 {
     let response = response.clone();
     if panel.calibrating
@@ -521,6 +543,13 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         Under::Useful(spot) =>
         {
             at_pointer(&response, "useful place").explained(said_in_lines(&hints::map::USEFUL_PLACE, &useful_text(map, &spot)));
+        }
+        Under::Venue(venue) =>
+        {
+            if let Some((spot, room)) = venues.spots.get(venue).zip(venues.room_of(venue))
+            {
+                hint_at_mark(&response, egui::Id::new(("venue", spot.key().category, spot.key().item)), room, |ui| venue_hint(ui, map, spot));
+            }
         }
         Under::Mark(Hit::Marker(index)) =>
         {

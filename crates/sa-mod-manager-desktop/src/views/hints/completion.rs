@@ -266,6 +266,11 @@ hints! {
         why: "You see where these things lie, and which of them lie together.",
         when: "When you want to collect the rest of one kind.",
     }
+    MAP_OF_SHOP = "Where to get these" {
+        what: "Opens the Map page with every place that has these things in view, and the card of the nearest one. The card lists what is left to get there.",
+        why: "You need not know which shop is where, or search the map for it.",
+        when: "When you want to buy the rest of these in one go.",
+    }
     MAP_OF_DISTRICT = "Show on the map" {
         what: "Opens the Map page at this district, with its outline drawn. The filter, the region and the character that are chosen here hold there too.",
         why: "You see where the district begins and ends, and what is left in it.",

@@ -1,0 +1,355 @@
+//! Places that many items share, such as the shops, on the map. They are square, where the
+//! mark of an item is round, and the bar at the foot says how much of what they have is done.
+//! From afar they would only cover the marks, so they come with the zoom, or when they are
+//! asked for.
+
+use eframe::egui::{self, Pos2, Rect, Vec2, pos2, vec2};
+use std::sync::Arc;
+use super::category_spotlight::Spotlight;
+use super::lettering::{PLATE, PLATE_TEXT};
+use super::markers::{at_opacity, draw_count, look_of};
+use super::name_room::{Obstacles, covered_share};
+use super::person_names::name_places;
+use super::super::progress_marks::share_of;
+use super::super::state_marks::Standing;
+use super::super::super::theme;
+use super::super::super::window::{MapPanelState, MarkerKey, VenueKind, ShownMap};
+
+/// From this zoom on all of them are seen, and from the second on with their names.
+const SHOWN_ZOOM: f32 = 2.4;
+const NAMED_ZOOM: f32 = 4.2;
+
+/// The side of the square against the radius of a mark, and that of the one whose card is
+/// open.
+const SIDE: f32 = 1.75;
+const CHOSEN: f32 = 1.3;
+const LEAST_SIDE: f32 = 9.0;
+const REACH: f32 = 3.0;
+
+/// Two of one kind that are nearer to each other than this part of their side are one mark.
+const MERGED: f32 = 0.6;
+
+/// How often those that lie on each other give way, and the gap that they leave.
+const STEPS: usize = 12;
+const GAP: f32 = 2.0;
+
+/// The part of a name that may lie over the marks.
+const MOST_UNDER_MARKS: f32 = 0.12;
+
+/// How the shops of a chain stand to the player: the best that can be said of anything
+/// that is left there.
+pub(super) fn standing_of(chain: VenueKind<'_>) -> Standing
+{
+    if chain.venue.goods.is_empty()
+    {
+        return Standing::Open;
+    }
+    let left: Vec<Standing> = chain.left().map(Standing::of).collect();
+    let has = |standing: Standing| return left.contains(&standing);
+    let best = [Standing::Open, Standing::Unknown, Standing::InVain, Standing::Later, Standing::Missed];
+    return best.into_iter().find(|standing| return has(*standing)).unwrap_or(Standing::Done);
+}
+
+/// One shop on the screen.
+pub(super) struct VenueSpot<'m>
+{
+    pub(super) chain: VenueKind<'m>,
+    pub(super) index: usize,
+    at: Pos2,
+    /// How many of its kind are at this spot.
+    count: usize,
+    /// Its card is open.
+    is_chosen: bool,
+    /// It, or another of its chain, was asked for by its name.
+    is_asked: bool,
+}
+
+impl VenueSpot<'_>
+{
+    pub(super) fn key(&self) -> MarkerKey
+    {
+        return self.chain.key(self.index);
+    }
+}
+
+struct VenueName
+{
+    spot: usize,
+    plate: Rect,
+    letters: Arc<egui::Galley>,
+}
+
+/// The shops that are seen.
+pub(super) struct VenueMarks<'m>
+{
+    pub(super) spots: Vec<VenueSpot<'m>>,
+    names: Vec<VenueName>,
+    side: f32,
+    are_named: bool,
+}
+
+impl<'m> VenueMarks<'m>
+{
+    pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, (placed, zoom): (Rect, f32), radius: f32) -> Self
+    {
+        let side = (radius * SIDE).max(LEAST_SIDE);
+        let room = canvas.expand(side);
+        let are_all_shown = zoom >= SHOWN_ZOOM || panel.are_venues_asked_for(map);
+        let selected = panel.selected_venue(map).map(|(chain, index)| return (chain.id(), index));
+        let mut spots = Vec::new();
+        for chain in map.venues()
+        {
+            let first = spots.len();
+            let id = chain.id();
+            let chosen = selected.as_ref().filter(|(selected, _)| return *selected == id).map(|(_, index)| return *index);
+            let is_asked = chosen.is_some() || panel.pointed_category.as_ref() == Some(&id);
+            if !is_asked && !(are_all_shown && panel.shows_venue(map, chain))
+            {
+                continue;
+            }
+            for (index, world) in chain.worlds().enumerate().filter(|(_, world)| return is_asked || panel.is_region_shown(map, *world))
+            {
+                let at = map.place_of(world).map(|place| return placed.lerp_inside(place.to_vec2()));
+                let Some(at) = at.filter(|at| return room.contains(*at)) else
+                {
+                    continue;
+                };
+                let is_chosen = chosen == Some(index);
+                let mut of_kind = spots.iter_mut().skip(first);
+                if let Some(same) = of_kind.find(|spot: &&mut VenueSpot<'_>| return apart(spot.at, at) < side * MERGED)
+                {
+                    same.count = same.count.saturating_add(1);
+                    if is_chosen
+                    {
+                        (same.index, same.is_chosen) = (index, true);
+                    }
+                    continue;
+                }
+                spots.push(VenueSpot { chain, index, at, count: 1, is_chosen, is_asked });
+            }
+        }
+        // What was asked for is found first, and is drawn last.
+        spots.sort_by_key(|spot| return (spot.is_asked, spot.is_chosen));
+        give_way(&mut spots, side + GAP);
+        return Self { spots, names: Vec::new(), side, are_named: zoom >= NAMED_ZOOM };
+    }
+
+    fn side_of(&self, spot: &VenueSpot<'_>) -> f32
+    {
+        return if spot.is_chosen { self.side * CHOSEN } else { self.side };
+    }
+
+    /// What names stay clear of.
+    pub(super) fn covered(&self) -> impl Iterator<Item = Rect>
+    {
+        let squares = self.spots.iter().map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(self.side_of(spot))));
+        return squares.chain(self.names.iter().map(|name| return name.plate));
+    }
+
+    /// Write the names for which there is room. Those that were asked for have theirs from
+    /// afar too.
+    pub(super) fn name_them(&mut self, painter: &egui::Painter, obstacles: &Obstacles)
+    {
+        let canvas = painter.clip_rect();
+        let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE + 0.5);
+        let mut taken = obstacles.plates.clone();
+        let mut names = Vec::new();
+        for (index, spot) in self.spots.iter().enumerate().rev().filter(|(_, spot)| return self.are_named || spot.is_asked)
+        {
+            let letters = painter.layout_no_wrap(spot.chain.name().to_string(), font.clone(), PLATE_TEXT);
+            let size = vec2(letters.size().x + 10.0, letters.size().y + 3.0);
+            let is_free = |plate: &Rect| {
+                let is_seen = canvas.contains_rect(*plate) && !taken.iter().any(|other| return other.intersects(*plate));
+                return is_seen && covered_share(*plate, &obstacles.marks) <= MOST_UNDER_MARKS;
+            };
+            if let Some(plate) = name_places(spot.at, self.side_of(spot) / 2.0, size).into_iter().find(is_free)
+            {
+                taken.push(plate);
+                names.push(VenueName { spot: index, plate, letters });
+            }
+        }
+        self.names = names;
+    }
+
+    /// The shop under the pointer, the nearest of several, by its place among the `spots`.
+    pub(super) fn at(&self, pointer: Pos2) -> Option<usize>
+    {
+        let near = self.spots.iter().enumerate().map(|(index, spot)| {
+            return (apart(spot.at, pointer), index, self.side_of(spot) / 2.0 + REACH);
+        });
+        let near = near.filter(|(away, _, reach)| return away <= reach);
+        // Of two that lie on each other the last one is on top.
+        let on_square = near.min_by(|one, other| return one.0.total_cmp(&other.0).then(other.1.cmp(&one.1))).map(|(_, index, _)| return index);
+        return on_square.or_else(|| return self.names.iter().find(|name| return name.plate.contains(pointer)).map(|name| return name.spot));
+    }
+
+    /// Whether this one goes before a mark that lies at the same place.
+    pub(super) fn is_first(&self, index: usize) -> bool
+    {
+        return self.spots.get(index).is_some_and(|spot| return spot.is_asked);
+    }
+
+    /// The square of one of them, for the card about it.
+    pub(super) fn room_of(&self, index: usize) -> Option<Rect>
+    {
+        return self.spots.get(index).map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(self.side_of(spot) + 6.0)));
+    }
+
+    /// Those that were asked for lie on the marks, and the others under them.
+    pub(super) fn draw(&self, painter: &egui::Painter, map: &ShownMap, (spotlight, pointed): (&Spotlight, Option<usize>), are_asked: bool)
+    {
+        let is_meant = |index: usize| return self.is_first(index) == are_asked;
+        for (index, spot) in self.spots.iter().enumerate().filter(|(index, _)| return is_meant(*index))
+        {
+            let painter = at_opacity(painter, if are_asked { 1.0 } else { spotlight.opacity(spotlight.on(&spot.chain.id())) });
+            let goods = &spot.chain.venue.goods;
+            let share = share_of(spot.chain.venue.done(), goods.len());
+            let grown = if pointed == Some(index) { 1.14 } else { 1.0 };
+            let side = self.side_of(spot) * grown;
+            look_of(map, spot.chain.category()).paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
+            if spot.count > 1
+            {
+                draw_count(&painter, pos2(spot.at.x + side * 0.5, spot.at.y - side * 0.5), spot.count);
+            }
+            if spot.is_chosen
+            {
+                let ring = Rect::from_center_size(spot.at, Vec2::splat(side + 9.0));
+                painter.rect_stroke(ring, side * 0.36, egui::Stroke::new(2.5_f32, egui::Color32::WHITE), egui::StrokeKind::Middle);
+            }
+        }
+        for name in self.names.iter().filter(|name| return is_meant(name.spot))
+        {
+            painter.rect_filled(name.plate, 5.0, PLATE.gamma_multiply(0.88));
+            painter.galley(pos2(name.plate.left() + 5.0, name.plate.top() + 1.5), Arc::clone(&name.letters), PLATE_TEXT);
+        }
+    }
+}
+
+/// How far two squares of one size are from each other: from this side on they do not touch.
+fn apart(one: Pos2, other: Pos2) -> f32
+{
+    let away = one - other;
+    return away.x.abs().max(away.y.abs());
+}
+
+/// Move those that lie on each other apart, each by as little as it takes. The later one of
+/// two at the very same spot goes to the right.
+fn give_way(spots: &mut [VenueSpot<'_>], side: f32)
+{
+    for _ in 0..STEPS
+    {
+        let mut has_moved = false;
+        for later in 1..spots.len()
+        {
+            let (before, rest) = spots.split_at_mut(later);
+            let Some(spot) = rest.first_mut() else
+            {
+                continue;
+            };
+            for other in before.iter_mut()
+            {
+                let away = spot.at - other.at;
+                if apart(other.at, spot.at) >= side
+                {
+                    continue;
+                }
+                // Along the side on which they are nearly free of each other already.
+                let is_beside = away.x.abs() >= away.y.abs();
+                let missing = (side - away.x.abs().max(away.y.abs()) + 0.1) / 2.0;
+                let push = if is_beside { vec2(if away.x < 0.0 { -missing } else { missing }, 0.0) } else { vec2(0.0, if away.y < 0.0 { -missing } else { missing }) };
+                spot.at += push;
+                other.at -= push;
+                has_moved = true;
+            }
+        }
+        if !has_moved
+        {
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_venues;
+    use crate::capabilities::world_map::MarkerState;
+
+    const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
+
+    fn count(panel: &MapPanelState, map: &ShownMap, zoom: f32) -> usize
+    {
+        return VenueMarks::lay_out(CANVAS, panel, map, (CANVAS, zoom), 10.0).spots.len();
+    }
+
+    #[test]
+    fn shops_come_with_the_zoom_or_when_they_are_asked_for()
+    {
+        let map = sample_venues();
+        let mut panel = MapPanelState::default();
+        assert_eq!((count(&panel, &map, 1.0), count(&panel, &map, SHOWN_ZOOM)), (0, 2));
+        panel.look_at_venues(&map, "Hats");
+        assert_eq!(count(&panel, &map, 1.0), 2, "the whole chain, with the one whose card is open");
+        panel.selected = None;
+        panel.pointed_category = map.venues().next().map(VenueKind::id);
+        assert_eq!(count(&panel, &map, 1.0), 2, "the pointer is on them in the list");
+        panel.pointed_category = None;
+        panel.hidden_categories.extend(map.venues().map(VenueKind::id));
+        assert_eq!(count(&panel, &map, SHOWN_ZOOM), 0);
+    }
+
+    #[test]
+    fn a_shop_stands_as_the_best_of_what_is_left_there()
+    {
+        let mut map = sample_venues();
+        let standing = |map: &ShownMap| return map.venues().next().map(standing_of);
+        assert_eq!(standing(&map), Some(Standing::Open));
+        for shop in &mut map.model.venues
+        {
+            shop.goods.iter_mut().for_each(|item| item.state = MarkerState::Done);
+        }
+        assert_eq!(standing(&map), Some(Standing::Done));
+    }
+
+    #[test]
+    fn those_that_lie_on_each_other_give_way_and_two_of_a_kind_are_one()
+    {
+        let mut map = sample_venues();
+        let panel = MapPanelState::default();
+        let kinds = &mut Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places;
+        let mut shoes = kinds.first().expect("a kind").clone();
+        shoes.spec.name = "Shoes".to_string();
+        for (place, x) in shoes.places.iter_mut().zip([12.0, 12.5])
+        {
+            place.world = [x, 10.0];
+        }
+        kinds.push(shoes);
+        let mut goods = map.model.venues.first().expect("what they sell").clone();
+        goods.kind = 1;
+        map.model.venues.push(goods);
+        let marks = VenueMarks::lay_out(CANVAS, &panel, &map, (CANVAS, SHOWN_ZOOM), 10.0);
+        let counts: Vec<(&str, usize)> = marks.spots.iter().map(|spot| return (spot.chain.name(), spot.count)).collect();
+        assert_eq!(counts, [("Hats", 1), ("Hats", 1), ("Shoes", 2)]);
+        for (index, spot) in marks.spots.iter().enumerate()
+        {
+            let nearest = marks.spots.iter().skip(index + 1).map(|other| return apart(spot.at, other.at)).fold(f32::INFINITY, f32::min);
+            assert!(nearest >= marks.side, "{nearest} from the next one");
+        }
+    }
+
+    #[test]
+    fn the_pointer_finds_the_square_and_what_was_asked_for_lies_on_top()
+    {
+        let map = sample_venues();
+        let mut panel = MapPanelState::default();
+        panel.look_at_venues(&map, "Hats");
+        let marks = VenueMarks::lay_out(CANVAS, &panel, &map, (CANVAS, SHOWN_ZOOM), 10.0);
+        let spot = marks.spots.last().expect("the chosen one is drawn last");
+        assert!(spot.is_chosen);
+        let corner = pos2(spot.at.x + 10.0, spot.at.y + 10.0);
+        let found = marks.at(corner).expect("the corner of the square belongs to it");
+        assert!(marks.is_first(found));
+        assert_eq!(marks.at(pos2(spot.at.x + 40.0, spot.at.y)), None);
+    }
+}

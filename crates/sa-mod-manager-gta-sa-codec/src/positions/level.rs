@@ -226,6 +226,27 @@ pub(super) fn door_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecE
     return Ok(doors.iter().map(Door::place).collect());
 }
 
+/// The place in front of each door outside whose interior has one of these names, given in
+/// small letters, with that name.
+pub(super) fn doors_to(read: ReadFile<'_>, interiors: &BTreeSet<String>) -> Result<Vec<Marker>, CodecError>
+{
+    let outside = doors(read)?.into_iter().filter(Door::is_outside);
+    let named = outside.map(|door| return Marker::new(door.name.to_ascii_lowercase(), door.place()));
+    return Ok(named.filter(|marker| return interiors.contains(&marker.id)).collect());
+}
+
+/// The middle of every garage, with its name in small letters. A row has a corner (3), the
+/// corner next to it on the one side (2), that on the other side (3), door, use and name.
+pub(super) fn garages(read: ReadFile<'_>) -> Result<Vec<Marker>, CodecError>
+{
+    let garage = |row: &Vec<String>| {
+        let number = |column: usize| return row.get(column)?.parse::<f64>().ok();
+        let middle = [f64::midpoint(number(3)?, number(5)?), f64::midpoint(number(4)?, number(6)?)];
+        return Some(Marker::new(row.last()?.to_ascii_lowercase(), middle));
+    };
+    return Ok(placement_rows(read, "grge")?.iter().filter_map(garage).collect());
+}
+
 /// The doors of houses that only a burglar gets through.
 pub(super) fn break_in_doors(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
 {

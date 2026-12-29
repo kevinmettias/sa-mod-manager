@@ -86,6 +86,7 @@ pub(crate) fn sample_map() -> ShownMap
         ],
         players: Vec::new(),
         unmarkable: Default::default(),
+        venues: Vec::new(),
         landmarks: Default::default(),
         closed: Default::default(),
         territories: None,

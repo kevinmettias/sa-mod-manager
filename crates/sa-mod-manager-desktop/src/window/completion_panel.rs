@@ -11,6 +11,7 @@ use super::save_history::HistoryPanelState;
 use super::save_marks::SaveMarks;
 use super::save_since::SincePanelState;
 use super::save_source::{OpenedSave, SaveLabel, SaveRequest, SaveSource};
+use super::venue_goods::VenueGoods;
 use crate::capabilities::package_store::platform_packages;
 pub(crate) use crate::capabilities::progress::KnownPlace;
 use crate::capabilities::progress::{
@@ -19,6 +20,7 @@ use crate::capabilities::progress::{
 use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
+use crate::capabilities::world_map::useful_places::UsefulPlacesSpec;
 use crate::workspace::save_editing::route::unread_save_error;
 use crate::workspace::{SaveReading, other_installs_with};
 use std::path::Path;
@@ -35,6 +37,8 @@ pub(crate) struct Checklist
     pub(crate) has_own_marks: bool,
     /// The categories whose items the package also puts on its map.
     pub(crate) mapped: BTreeSet<String>,
+    /// Where the things are to be had that have no place of their own there.
+    pub(crate) venues: VenueGoods,
     /// The sign that the package's map gives a category.
     pub(crate) symbols: BTreeMap<String, String>,
     /// The icons that the game itself has for them.
@@ -97,6 +101,7 @@ impl Checklist
             report,
             has_own_marks,
             mapped: on_map.categories,
+            venues: VenueGoods::of(&on_map.useful_places, &data.progress),
             symbols: on_map.symbols,
             icons: on_map.icons,
             is_in_metres: on_map.is_in_metres,
@@ -106,6 +111,12 @@ impl Checklist
             players: Vec::new(),
             named_values,
         });
+    }
+
+    /// Whether the map can show where this is: at a place of its own, or where it is sold.
+    pub(crate) fn is_on_map(&self, category: &str, item: &str) -> bool
+    {
+        return self.mapped.contains(category) || self.venues.place_for(category, item).is_some();
     }
 
     /// Put the items where the game's files say they are.
@@ -212,6 +223,7 @@ pub(crate) fn no_package_reads(save: &OpenedSave) -> String
 struct OnMap
 {
     categories: BTreeSet<String>,
+    useful_places: Vec<UsefulPlacesSpec>,
     symbols: BTreeMap<String, String>,
     icons: Option<Arc<IconSource>>,
     is_in_metres: bool,
@@ -229,6 +241,7 @@ impl OnMap
             is_in_metres: layout.routes.is_in_metres,
             icons: IconSource::of(package_id, files_root, layout.icons.as_ref()),
             categories: layout.layers.into_iter().map(|layer| return layer.category).collect(),
+            useful_places: layout.useful_places,
             symbols: layout.symbols,
         };
     }

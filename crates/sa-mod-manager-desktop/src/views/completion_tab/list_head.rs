@@ -139,7 +139,7 @@ impl HeadOf<'_>
             return if has_words { labeled_button(ui, Icon::Map, hint.name, Weight::Plain).explained(hint) } else { icon_button(ui, Icon::Map, hint) };
         };
         let mapped = group.category.and_then(|category| return checklist.report.categories.get(category));
-        if let Some(category) = mapped.filter(|category| return checklist.mapped.contains(&category.id) && !group.items.is_empty())
+        if let Some(category) = mapped.filter(|category| return (checklist.mapped.contains(&category.id) || checklist.venues.has_category(&category.id)) && !group.items.is_empty())
         {
             if to_the_map(ui, &hints::completion::MAP_OF_CATEGORY).clicked()
             {

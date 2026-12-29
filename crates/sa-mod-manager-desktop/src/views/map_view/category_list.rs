@@ -11,7 +11,7 @@ use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::found_words::with_found;
 use super::super::completion_tab::goal_star;
-use super::super::hint::{Explained, are_names_only};
+use super::super::hint::{Explained, Hint, are_names_only};
 use super::super::hints::map_lists as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_toggle};
 use super::super::progress_marks::{paint_bar, share_of};
@@ -42,7 +42,7 @@ const LOCK_SIDE: f32 = 14.0;
 
 /// The word after a count of what can be done now. Only that count is in the accent
 /// colour, so that it means the same with every filter.
-const NOW: &str = "now";
+pub(super) const NOW: &str = "now";
 
 /// One category in the list.
 pub(super) struct ListedCategory<'m>
@@ -357,7 +357,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     };
     tally_line(ui, &painter, room, &report.name, &tally, beside, if is_near { colors.pressed } else { colors.line });
 
-    if is_near && only_button(ui, only).clicked()
+    if is_near && only_button(ui, only, &hints::ONLY).clicked()
     {
         panel.hidden_categories = map.categories_but(&[category.to_string()]);
         return None;
@@ -387,12 +387,12 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
 
 /// The button over a row that shows its category alone. It takes no room of its
 /// own, so that the rows below stay where they are.
-fn only_button(ui: &mut egui::Ui, room: Rect) -> egui::Response
+pub(super) fn only_button(ui: &mut egui::Ui, room: Rect, hint: &'static Hint) -> egui::Response
 {
     let button = egui::Button::new(theme::muted(ui, "Only")).small().wrap_mode(egui::TextWrapMode::Extend);
     let layout = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
     let mut over = ui.new_child(egui::UiBuilder::new().id_salt("map_category_only").max_rect(room).layout(layout));
-    return over.add(button).explained(&hints::ONLY);
+    return over.add(button).explained(hint);
 }
 
 /// Whether the game's package says of anything when it can be done.

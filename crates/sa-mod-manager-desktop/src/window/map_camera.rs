@@ -134,7 +134,19 @@ impl MapCamera
     /// The same in the `room` that other windows leave of the canvas.
     pub(crate) fn show_part_in(&mut self, room: Rect, canvas: Rect, picture: Vec2, part: Rect, closest: f32)
     {
-        self.zoom = zoom_for((room, canvas), picture, part, PART_SHARE).min(closest).max(WHOLE_MAP);
+        self.show_part_from((room, WHOLE_MAP), canvas, picture, part, closest);
+    }
+
+    /// The same from as far as it takes: the whole map gets smaller than the canvas where a
+    /// part as large as that has to go beside a card.
+    pub(crate) fn show_all_in(&mut self, room: Rect, canvas: Rect, picture: Vec2, part: Rect, closest: f32)
+    {
+        self.show_part_from((room, FARTHEST), canvas, picture, part, closest);
+    }
+
+    fn show_part_from(&mut self, (room, farthest): (Rect, f32), canvas: Rect, picture: Vec2, part: Rect, closest: f32)
+    {
+        self.zoom = zoom_for((room, canvas), picture, part, PART_SHARE).min(closest).max(farthest);
         let size = self.placed(canvas, picture).size();
         let (middle, all, free) = (part.center(), canvas.center(), room.center());
         self.set_center(pos2(middle.x + (all.x - free.x) / size.x, middle.y + (all.y - free.y) / size.y));

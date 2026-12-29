@@ -5585,3 +5585,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A line that has no place on the map and no price says how the thing is got: "Combine, two full lists of the chop shops".
 - The clothes, tattoos and music of Saints Row 2 name the districts of their stores.
 - "of 1272" and "All 1522" were the last counts without a comma.
+
+### 2026-12-28 — the map shows the shops, and the checklist leads to them
+
+- San Andreas has 523 things to buy, and none of them had a place. The 78 shops are on the map now: square marks with
+  the sign of what they sell and a bar for how much of it is done, hollow while the story keeps them closed.
+- A click opens a card with what is still to get there, each price, what all of it costs and whether the money is
+  enough, the other shops of that name with their distance, and the way to the checklist.
+- The list "Places" beside the map has the 19 names. A click shows all shops of one name and opens the nearest.
+- "Where to get these" beside the heading of a shop in the checklist opens the map there, and so does a click on a
+  piece of clothing. The search on the map finds shops by what they sell: "savanna" finds Loco Low Co.
+- `[[places]]` has `listed_under` and `named` for it (package contract 1.7). Doors and lists of goods come from the
+  installed game; the proof is in `docs/formats/gta-sa-progress.md`.
