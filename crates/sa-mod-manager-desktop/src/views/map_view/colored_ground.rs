@@ -10,8 +10,9 @@ use super::closed_areas::closed_color;
 use super::ground_overlays::{UNSEEN, turf_tint};
 use super::super::super::window::{AreaPart, Flown, GroundColors, MapPanelState, ShownMap};
 
-/// The light of the world takes some of a colour away, so there is more of it than on the map.
-const TURF: f32 = 1.35;
+/// A whole city is held by gangs, and is to keep its own colours: there is less of theirs
+/// than on the flat map, and the lines between them say the rest.
+const TURF: f32 = 0.55;
 /// Half of a map can be closed, and is to keep its own colours: the edge says it.
 const CLOSED: f32 = 0.10;
 const UNSEEN_COVER: f32 = 0.58;
