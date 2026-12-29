@@ -69,6 +69,17 @@ element = { fields = [
 ] }
 
 [[format.array]]
+path = "shops"
+at = 0x56
+count = 1
+stride = 2
+element = { fields = [
+    { path = "bakery", at = 0, type = "bits", bit_offset = 0, bit_count = 1 },
+    { path = "garage", at = 0, type = "bits", bit_offset = 7, bit_count = 1 },
+    { path = "casino", at = 1, type = "bits", bit_offset = 1, bit_count = 1 },
+] }
+
+[[format.array]]
 path = "hits"
 at = 0x54
 count = 2
@@ -108,6 +119,14 @@ value = [
 ]
 
 [[list]]
+fills = "shops"
+packed = true
+at = [0x405000]
+count = 10
+stride = 0x4
+value = [{ at = [0], bit = 0 }]
+
+[[list]]
 fills = "hits"
 at = [0x404000]
 count = 2
@@ -135,9 +154,9 @@ fn save() -> AnnotatedLayout
 {
     let numbers: [u32; 21] = [2, 71, 72, 0, 0, 11, 1, 12, 1, 13, 1, 14, 0, 15, 0, 21, 2, 22, 1, 23, 0];
     let mut bytes: Vec<u8> = numbers.iter().flat_map(|number| return number.to_le_bytes()).collect();
-    bytes.extend([0b01, 0]);
+    bytes.extend([0b01, 0, 0b1, 0]);
     let layout = parse_save_layout(SAVE).expect("the layout is valid");
-    let format = layout.match_file("one.demo", 86).expect("the format matches");
+    let format = layout.match_file("one.demo", 88).expect("the format matches");
     return format.interpret(&bytes).expect("the save is read");
 }
 
@@ -165,6 +184,8 @@ fn game() -> Memory
             (0x40_4000, vec![0x62_0000, 0, 0x62_0100, 0]),
             (0x62_0000, hit(2, [1, 1])),
             (0x62_0100, hit(1, [0, 1])),
+            // The bakery, a shop that no field of the save is for, and the casino.
+            (0x40_5000, vec![1, 0, 1, 0, 0, 0, 0, 0, 0, 1]),
         ],
     };
 }
@@ -188,6 +209,7 @@ fn what_the_running_game_has_done_since_is_in_the_save_as_it_would_be()
     assert_eq!(tags, [1, 1, 1, 1, 0], "each by its own name");
     assert_eq!(values(&["jumps[0].level", "jumps[1].level", "jumps[1].closed", "jumps[2].closed"]), [1, 3, 0, 1]);
     assert_eq!(values(&["hits[0]", "hits[1]"]), [0b11, 0], "a list has as many as the game says");
+    assert_eq!(values(&["shops[0].bakery", "shops[0].garage", "shops[0].casino"]), [1, 0, 1], "each by the number of its bit");
     assert!(!counts.put_into(&mut now), "nothing more is new");
     let raw = now.fields.iter().find(|field| return field.path == "jumps[1].level").map(|field| return field.raw_bytes.clone());
     assert_eq!(raw, Some(vec![0b111]), "the other bits of the byte stay in it");
@@ -219,6 +241,7 @@ fn a_mistake_names_its_list()
     assert!(refused("key = \"name\"", "key = \"title\"").contains("`title`"));
     assert!(refused("bit = 4, bits = 2", "bit = 31, bits = 2").contains("32 bits"));
     assert!(refused("is = 2", "is = 2, bit = 1").contains("either"));
+    assert!(refused("value = [{ at = [0], bit = 0 }]", "value = [{ field = \"casino\", at = [0], bit = 0 }]").contains("packed"));
 }
 
 #[test]

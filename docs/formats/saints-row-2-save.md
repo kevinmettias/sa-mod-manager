@@ -433,10 +433,17 @@ pointer that stands at x. The player is `[0x21703D4]`.
 | hitman lists | `0x63FBE0` | 0xEA1214 | 0xC | 0xEA1210 | `[0]` is the list: its length at 0x173C, and for each target, 0x3CC apart, a byte at 0x74 that is 1 when he is dead |
 | chop shops | `0x601260` | `[0x140B178]` + 0x1288 | 0x24 | `[0x140B178]` + 0x133C | from 0x5 on a byte for each vehicle that is still wanted |
 | cribs | `0x692D60` | `[0x25274C0]` | 0x19C | u16 at 0x25274B8 | hash 0; bit 1 of the byte at 0x198 while it is locked |
+| homies | `0x692040` | 0x29DC238 | 0x3AC | u16 at 0x2528400 | hash 0x24; rank 0xE4; state 0xD8 |
+| rewards | `0x6BD280` | 0x27DD0DC | 0xD0 | 0x145A29C | a byte, 1 when given |
+| melee styles | `0x6933A3` | – | – | – | bit 0 of the bytes 0x215FF48, 0x215FF78 and 0x215FFA8 |
+| stores owned | `0x693207` | `[0x21F2AA8]` | 0xA0 | 0x21F2AA4 | bit 0 of the byte at 0x26; one bit for each in the save |
+| weapons in the crib | `0xB74020` | `[0x22D7BCC]` | 0x498 | 0x22D7BD0 | bit 27 of the number at 0xC; one bit for each in the save |
 
 - *Verified* on 2026-12-29 by reading them in a game that was being played, beside its save of seven minutes before: 40
   CDs, 85 missions, 26 activities, 50 tags, 250 triggers, 53 hoods, 28 races, 5 hitman lists, 5 chop shops and 14 cribs
   were the same but for one tag, and the save that was written five minutes later has that tag.
+- *Verified* in the same way: 12 homies, 149 rewards and the melee styles. *Inferred* from the functions alone: the stores
+  and the weapons in the crib, which the package does not name for that reason.
 - Seen only at rest: no mission, race, crib or territory changed while it was looked at. That these change at once in the
   game is inferred from the functions, which write what stands there.
 - Two players at once have a second set of mission bytes at 0xC and 0x10 of an entry, which `0x692A00` takes instead while

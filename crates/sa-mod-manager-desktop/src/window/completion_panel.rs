@@ -90,7 +90,7 @@ impl Checklist
         {
             return Err(no_package_reads(&opened));
         };
-        if let Some(counts) = &request.counts
+        if let Some(counts) = request.counts()
         {
             data.count_along(counts);
         }

@@ -269,7 +269,7 @@ impl ShownMap
             install_root: &files_root,
             marks,
             held_picture: held_picture.as_ref().map(|picture| return picture_size(picture)),
-            counts: request.counts.as_deref(),
+            counts: request.counts(),
         });
         let mut model = match loaded
         {

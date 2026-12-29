@@ -145,7 +145,7 @@ pub(crate) struct SaveRequest
     /// The profile the window shows; the active one before it shows any.
     profile: Option<String>,
     picked: Option<SavePlace>,
-    pub(crate) counts: Option<Arc<LiveCounts>>,
+    counts: Option<Arc<LiveCounts>>,
 }
 
 /// One save as read from disk or from the profile's save set.
@@ -202,6 +202,14 @@ impl SaveRequest
     pub(crate) fn profile(&self) -> Option<&str>
     {
         return self.profile.as_deref();
+    }
+
+    /// What the running game has counted since this save. It plays the active profile, so
+    /// it says nothing of the saves of another one.
+    pub(crate) fn counts(&self) -> Option<&LiveCounts>
+    {
+        let is_played = |profile: &String| return *profile == read_active_profile(&self.install_root);
+        return self.counts.as_deref().filter(|_| return self.profile.as_ref().is_none_or(is_played));
     }
 
     pub(crate) fn read(&self) -> Result<OpenedSave, String>
@@ -334,7 +342,7 @@ mod tests
     fn what_the_running_game_counts_goes_to_the_newest_save_alone()
     {
         let (mut source, root) = (SaveSource::default(), Path::new("X:/game"));
-        source.open_for(root, "default");
+        source.open_for(root, &read_active_profile(root));
         let before = source.revision();
         let counts = || return Some(Arc::new(LiveCounts::default()));
         source.count_along(counts());
@@ -342,13 +350,17 @@ mod tests
         let before = source.revision();
         source.count_along(counts());
         assert_eq!(source.revision(), before, "nothing new was counted");
-        assert!(source.request(root).counts.is_some());
+        let is_counted = |source: &SaveSource| return source.request(root).counts().is_some();
+        assert!(is_counted(&source));
         source.pick(PathBuf::from("X:/saves/one"));
-        assert!(source.request(root).counts.is_none(), "that is an older save, and is looked at as it is");
+        assert!(!is_counted(&source), "that is an older save, and is looked at as it is");
         source.follow_newest();
-        assert!(source.request(root).counts.is_some());
-        source.open_for(Path::new("X:/other"), "default");
-        assert!(source.request(root).counts.is_none(), "it was another game");
+        assert!(is_counted(&source));
+        source.open_for(root, "another profile");
+        source.count_along(counts());
+        assert!(!is_counted(&source), "the game plays the active profile, and this is not its save");
+        source.open_for(Path::new("X:/other"), &read_active_profile(root));
+        assert!(!is_counted(&source), "it was another game");
     }
 
     #[test]

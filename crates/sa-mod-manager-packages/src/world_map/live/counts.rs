@@ -4,6 +4,7 @@
 //! an entry fills.
 
 use crate::prelude::*;
+use crate::save_layout::annotated::AnnotatedField;
 use crate::save_layout::{AnnotatedLayout, put_number};
 use super::{Path, ProgramMemory, follow, read};
 
@@ -31,6 +32,10 @@ pub(in super::super) struct ListSchema
     next: Option<u64>,
     /// The field that says which entry of the save it is. Else they stand in the same order.
     key: Option<String>,
+    /// The save has one bit for each entry, one after the other from the first byte of the
+    /// array on, whatever its fields are called.
+    #[serde(default)]
+    packed: bool,
     value: Vec<EntryValueSchema>,
 }
 
@@ -154,6 +159,7 @@ struct List
     values: Vec<EntryValue>,
     /// The entries that somebody wants to know, where these are not all.
     rows: Option<BTreeSet<u32>>,
+    is_packed: bool,
 }
 
 /// Where one version of a program keeps what a save has.
@@ -174,6 +180,7 @@ struct ReadList
     entries: Vec<(u32, Vec<u32>)>,
     /// All of the list is there. Else the save keeps what it has of the others.
     is_whole: bool,
+    is_packed: bool,
 }
 
 /// What the running game had of a save at one moment.
@@ -317,6 +324,10 @@ impl List
         {
             return Err(refused("nothing says how long it is".to_string()));
         }
+        if schema.packed && (schema.key.is_some() || !matches!(schema.value.as_slice(), [value] if value.field.is_none()))
+        {
+            return Err(refused("one that is packed has one value for each entry, and no field and no key".to_string()));
+        }
         let place = |key: &String| {
             let place = schema.value.iter().position(|value| return value.field.as_ref() == Some(key));
             return place.ok_or_else(|| return refused(format!("its key `{key}` is none of its values")));
@@ -329,6 +340,7 @@ impl List
             key: schema.key.as_ref().map(place).transpose()?,
             values: schema.value.iter().map(EntryValue::parse).collect::<Result<_, _>>().map_err(refused)?,
             rows: None,
+            is_packed: schema.packed,
         });
     }
 
@@ -342,7 +354,11 @@ impl List
             return true;
         }
         let start = format!("{}[", self.fills);
-        let named = names.range(start.as_str()..).take_while(|name| return name.starts_with(&start));
+        let mut named = names.range(start.as_str()..).take_while(|name| return name.starts_with(&start));
+        if self.is_packed
+        {
+            return named.next().is_some();
+        }
         let rows: BTreeSet<u32> = named.filter_map(|name| return name.get(start.len()..)?.split_once(']')?.0.parse().ok()).collect();
         let is_any = !rows.is_empty();
         self.rows = Some(rows);
@@ -396,6 +412,7 @@ impl List
             fields: self.values.iter().map(|value| return value.field.clone()).collect(),
             entries: self.entries(memory)?.into_iter().map(of_entry).collect::<Option<_>>()?,
             is_whole: self.rows.is_none(),
+            is_packed: self.is_packed,
         });
     }
 }
@@ -443,6 +460,20 @@ type Change = (usize, u32);
 
 impl ReadList
 {
+    /// The fields that are one bit of the array, by the number of that bit.
+    fn packed_bits(&self, save: &AnnotatedLayout) -> BTreeMap<u32, usize>
+    {
+        let start = format!("{}[", self.fills);
+        let first = save.arrays.iter().find(|array| return array.path == self.fills).map(|array| return array.offset);
+        let own = save.fields.iter().enumerate().filter(|(_, field)| return field.path.starts_with(&start));
+        let number = |field: &AnnotatedField| {
+            let bit = field.bits.filter(|bits| return bits.count == 1)?;
+            let byte = u32::try_from(field.offset.checked_sub(first?)?).ok()?;
+            return byte.checked_mul(u8::BITS)?.checked_add(bit.from);
+        };
+        return own.filter_map(|(place, field)| return Some((number(field)?, place))).collect();
+    }
+
     /// What the list says of each field that it fills. Nothing where the save has things
     /// done and the game none at all.
     fn changes(&self, save: &AnnotatedLayout, places: &BTreeMap<&str, usize>) -> Option<Vec<Change>>
@@ -456,8 +487,14 @@ impl ReadList
             let value = &save.fields.get(place)?.value;
             return value.as_u64().or_else(|| return value.as_bool().map(u64::from));
         };
+        let mut changes = Vec::new();
         let mut rows: BTreeMap<usize, &[u32]> = BTreeMap::new();
-        if let Some((key, field)) = self.key.and_then(|key| return Some((key, self.fields.get(key)?)))
+        if self.is_packed
+        {
+            let bits = self.packed_bits(save);
+            changes.extend(self.entries.iter().filter_map(|(row, entry)| return Some((*bits.get(row)?, *entry.first()?))));
+        }
+        else if let Some((key, field)) = self.key.and_then(|key| return Some((key, self.fields.get(key)?)))
         {
             let known: BTreeMap<u64, usize> = (0..size).filter_map(|row| return Some((saved(place(row, field)?)?, row))).collect();
             let row_of = |entry: &'_ Vec<u32>| return known.get(&u64::from(*entry.get(key)?)).copied();
@@ -470,7 +507,6 @@ impl ReadList
             let numbered = self.entries.iter().filter_map(|(row, entry)| return Some((usize::try_from(*row).ok()?, entry.as_slice())));
             rows.extend(numbered.filter(|(row, _)| return *row < size));
         }
-        let mut changes = Vec::new();
         for (row, entry) in rows
         {
             for (index, field) in self.fields.iter().enumerate().filter(|(index, _)| return Some(*index) != self.key)

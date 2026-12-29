@@ -6220,3 +6220,12 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Shops, Things to do, Services, Doors, Vehicles that are parked, Pickups that come back: in this order in San Andreas,
   GTA IV, GTA V and Saints Row 2. A heading that a package or the user's own map file names again stands there once.
+
+### 2026-12-29 — counting along: rewards and homies, and the profile that runs
+
+- The checklist of Saints Row 2 counts rewards and homies along with the running game too. Compared with one recording of
+  the game's memory and the save made beside it.
+- What the running game counts goes to the active profile alone. The save of another profile that was looked at while the
+  game ran got the same counts.
+- `packed = true` of `[[live.list]]`: a list that the save keeps with one bit for each entry. No package uses it yet; the
+  stores owned and the weapons in the crib of Saints Row 2 wait for a comparison with the running game.
