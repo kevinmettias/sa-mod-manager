@@ -331,7 +331,7 @@ reward = "$6,000 and 2,000 respect. Oleg as a homie, the RC Possessor, and more 
 [[available]]
 items = ["missions/m07"]
 after = ["missions/m06"]
-reward = "$8,000 and 2,000 respect. Angel's Gym, Kinzie's Warehouse, Zimos' Pad and The Penetrator"
+reward = "$8,000 and 2,000 respect. Angel's Gym, Kinzie's Warehouse, Zimos' Pad, The Penetrator, and gimps for the gang"
 
 [[available]]
 items = ["missions/m08"]
@@ -341,7 +341,7 @@ reward = "$8,000 and 2,000 respect. A gunship"
 [[available]]
 items = ["missions/sh02"]
 after = ["missions/m08", "crew-missions/mm-z-04"]
-reward = "$8,000 and 2,000 respect. Safeword"
+reward = "$8,000 and 2,000 respect. Safeword, and the Morningstar and their cars for the gang"
 
 [[available]]
 items = ["missions/m09"]
@@ -382,7 +382,7 @@ reward = "$10,000 and 2,500 respect"
 [[available]]
 items = ["missions/sh03"]
 after = ["missions/m15", "crew-missions/mm-k-05"]
-reward = "$10,000 and 2,500 respect. The Burns Hill Reactors"
+reward = "$10,000 and 2,500 respect. The Burns Hill Reactors, and the Deckers and their cars for the gang"
 
 [[available]]
 items = ["missions/m16"]
@@ -396,7 +396,7 @@ after = ["missions/m16", "missions/m13"]
 [[available]]
 items = ["missions/m17"]
 after = ["missions/mm-m16-5"]
-reward = "$16,000 and 4,000 respect. Satchel Charges, the jet bike and the prototype tank"
+reward = "$16,000 and 4,000 respect. Satchel Charges and the jet bike"
 
 [[available]]
 items = ["missions/m18"]
@@ -416,7 +416,7 @@ reward = "$16,000 and 4,000 respect"
 [[available]]
 items = ["missions/sh04"]
 after = ["missions/m20", "crew-missions/mm-a-04"]
-reward = "$12,000 and 3,000 respect. The 3 Count"
+reward = "$12,000 and 3,000 respect. The 3 Count, and the Luchadores and their cars for the gang"
 
 [[available]]
 items = ["missions/m21"]
@@ -426,7 +426,7 @@ reward = "$16,000 and 4,000 respect. Killbane's mask or his Apoca-Fists"
 [[available]]
 items = ["missions/m22"]
 after = ["missions/m19", "missions/m21"]
-reward = "$20,000 and 5,000 respect. The STAG N-Forcer"
+reward = "$20,000 and 5,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-01"]

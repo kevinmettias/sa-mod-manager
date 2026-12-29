@@ -5564,3 +5564,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   GTA V: 236 km and 4 h 16 min in place of 251 km and 4 h 25 min for 390 stops; Saints Row 2: 92 in place of 95 km for
   325. The routes of San Andreas and GTA IV with 51 and 99 stops were as good as they get, and stay within 100 m.
 - With one kind at a time GTA V takes 9 h 8 min in place of 9 h 25 min.
+
+### 2026-12-28 — the rewards of Saints Row: The Third agree with what a save was given
+
+- The prototype tank and the STAG N-Forcer are no longer promised: the missions that name them are done in both late
+  saves, and neither was given. The gimps, and the gangs and cars that come with three of the cribs, are named.
