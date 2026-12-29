@@ -171,39 +171,22 @@ impl MapPanelState
         self.venues_wanted = true;
     }
 
-    /// Whether the user has these places off the map, or has not asked yet for some that
-    /// are off at first.
+    /// Whether the user has these places off the map.
     pub(crate) fn is_venue_off(&self, chain: VenueKind<'_>) -> bool
     {
-        let id = chain.id();
-        return self.hidden_categories.contains(&id) || (chain.places.spec.is_hidden_at_first && !self.opened_places.contains(&id));
+        return self.hidden_categories.contains(&chain.id());
     }
 
     pub(crate) fn switch_venue(&mut self, chain: VenueKind<'_>, is_on: bool)
     {
-        let id = chain.id();
-        if !is_on
+        if is_on
         {
-            self.opened_places.remove(&id);
-            // Those that are off at first need nothing more, and no filter is on.
-            if !chain.places.spec.is_hidden_at_first
-            {
-                self.hidden_categories.insert(id);
-            }
-            return;
+            self.hidden_categories.remove(&chain.id());
         }
-        self.hidden_categories.remove(&id);
-        if chain.places.spec.is_hidden_at_first
+        else
         {
-            self.opened_places.insert(id);
+            self.hidden_categories.insert(chain.id());
         }
-    }
-
-    /// Leave these places alone on the map.
-    pub(crate) fn show_venue_alone(&mut self, map: &ShownMap, chain: VenueKind<'_>)
-    {
-        self.hidden_categories = map.categories_but(&[chain.id()]);
-        self.switch_venue(chain, true);
     }
 
     /// Whether the shops of a chain are seen with the filters as they are: something is
@@ -306,7 +289,6 @@ pub(crate) mod tests
             named: Vec::new(),
             listed_under: Some("Shops".to_string()),
             symbol: None,
-            is_hidden_at_first: false,
             only_with: None,
             note: None,
         };
@@ -340,7 +322,7 @@ pub(crate) mod tests
 
     /// The sample map with two doors in the place of the shops. They serve nothing, and one
     /// has a name of its own.
-    pub(crate) fn sample_doors(is_hidden_at_first: bool) -> ShownMap
+    pub(crate) fn sample_doors() -> ShownMap
     {
         let mut map = sample_venues();
         let landmarks = Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map");
@@ -349,7 +331,6 @@ pub(crate) mod tests
             kind.spec.name = "Entrances".to_string();
             kind.spec.items.clear();
             kind.spec.symbol = Some("D".to_string());
-            kind.spec.is_hidden_at_first = is_hidden_at_first;
             if let Some(door) = kind.places.last_mut()
             {
                 (door.name, door.note) = (Some("Inside Track".to_string()), Some("Open 8:00 to 22:00".to_string()));
@@ -360,27 +341,9 @@ pub(crate) mod tests
     }
 
     #[test]
-    fn what_is_off_at_first_is_no_filter_and_stays_on_once_it_was_asked_for()
-    {
-        let map = sample_doors(true);
-        let chain = map.venues().next().expect("the doors");
-        let mut panel = MapPanelState::default();
-        assert!(!panel.shows_venue(&map, chain) && !panel.is_filtered());
-        panel.switch_venue(chain, true);
-        panel.clear_filters();
-        assert!(panel.shows_venue(&map, chain), "clearing the filters leaves them on");
-        panel.switch_venue(chain, false);
-        assert!(!panel.shows_venue(&map, chain) && !panel.is_filtered());
-        panel.show_venue_alone(&map, chain);
-        assert!(panel.shows_venue(&map, chain));
-        panel.look_at_venues(&map, "Entrances");
-        assert_eq!(panel.selected_venue(&map).map(|(chain, _)| return chain.name()), Some("Entrances"));
-    }
-
-    #[test]
     fn a_search_finds_a_single_place_by_its_own_name_or_note()
     {
-        let map = sample_doors(false);
+        let map = sample_doors();
         let chain = map.venues().next().expect("the doors");
         for (words, shown) in [("", 2), ("entr", 2), ("inside TRACK", 1), ("22:00", 1)]
         {

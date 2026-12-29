@@ -31,8 +31,6 @@ pub struct UsefulPlacesSpec
     /// One character that the map draws for them. Without it they look like the category of
     /// what they serve.
     pub symbol: Option<String>,
-    /// The map leaves them out until the user asks for them.
-    pub is_hidden_at_first: bool,
     /// Only a save whose checklist has this category has these places.
     pub only_with: Option<String>,
     pub note: Option<String>,
@@ -48,8 +46,6 @@ pub(super) struct UsefulPlacesSchema
     position: Option<CodecSchema>,
     listed_under: Option<String>,
     symbol: Option<String>,
-    #[serde(default)]
-    hidden_at_first: bool,
     only_with: Option<String>,
     note: Option<String>,
 }
@@ -81,9 +77,9 @@ pub(super) fn parse_useful_places(schema: UsefulPlacesSchema) -> Result<UsefulPl
     {
         return Err(AppError::Usage(format!("world-map.toml places `{}` need `items` that they serve, or `listed_under`", schema.name)));
     }
-    if schema.listed_under.is_none() && (schema.hidden_at_first || schema.symbol.is_some())
+    if schema.listed_under.is_none() && schema.symbol.is_some()
     {
-        return Err(AppError::Usage(format!("world-map.toml places `{}` have `symbol` or `hidden_at_first`, which need `listed_under`", schema.name)));
+        return Err(AppError::Usage(format!("world-map.toml places `{}` have a `symbol`, which needs `listed_under`", schema.name)));
     }
     if let Some(symbol) = schema.symbol.as_ref().filter(|symbol| return symbol.trim().chars().count() != 1)
     {
@@ -98,7 +94,6 @@ pub(super) fn parse_useful_places(schema: UsefulPlacesSchema) -> Result<UsefulPl
         named: named.unwrap_or_default(),
         listed_under: schema.listed_under,
         symbol: schema.symbol,
-        is_hidden_at_first: schema.hidden_at_first,
         only_with: schema.only_with,
         note: schema.note,
     });
@@ -266,7 +261,6 @@ mod tests
                 named: Vec::new(),
                 listed_under: None,
                 symbol: None,
-                is_hidden_at_first: false,
                 only_with: None,
                 note: None,
             },
@@ -289,7 +283,6 @@ mod tests
             named: vec!["hats".to_string()],
             listed_under: Some("Shops".to_string()),
             symbol: None,
-            is_hidden_at_first: false,
             only_with: None,
             note: None,
         };

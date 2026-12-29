@@ -21,9 +21,6 @@ pub(crate) struct GameView
 {
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     hidden: BTreeSet<String>,
-    /// The places that the map leaves out at first and that the user asked for.
-    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    opened_places: BTreeSet<String>,
     only_missing: bool,
     /// Only what can be done at this point of the story is on the map.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -258,7 +255,6 @@ impl ManagerWindow
         let camera = map.live.view_to_keep(map.camera);
         return GameView {
             hidden: map.hidden_categories.clone(),
-            opened_places: map.opened_places.clone(),
             only_missing: map.only_missing,
             only_now: map.only_now,
             nearest_first: map.nearest_first,
@@ -297,7 +293,6 @@ impl ManagerWindow
     fn show_view(&mut self, view: GameView)
     {
         self.map_panel.hidden_categories = view.hidden;
-        self.map_panel.opened_places = view.opened_places;
         self.map_panel.only_missing = view.only_missing;
         self.map_panel.only_now = view.only_now;
         self.map_panel.nearest_first = view.nearest_first;

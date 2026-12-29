@@ -866,7 +866,7 @@ fn places_that_serve_an_item_name_the_items_and_what_they_are()
     assert!(spec.serves("jobs", "burglar-1") && !spec.serves("jobs", "taxi"));
     let items = ["jobs/taxi".to_string()];
     assert_eq!(spec.unknown_items(&items).collect::<Vec<_>>(), ["jobs/burglar-*"]);
-    for (rest, word) in [("name = \" \"\nitems = [\"a/b\"]", "empty name"), ("name = \"Houses\"\nitems = []", "`items`"), ("name = \"Houses\"", "`listed_under`"), ("name = \"Houses\"\nitems = [\"a/b\"]\nsymbol = \"H\"", "need `listed_under`"), ("name = \"Houses\"\nlisted_under = \"Doors\"\nsymbol = \"HH\"", "one character")]
+    for (rest, word) in [("name = \" \"\nitems = [\"a/b\"]", "empty name"), ("name = \"Houses\"\nitems = []", "`items`"), ("name = \"Houses\"", "`listed_under`"), ("name = \"Houses\"\nitems = [\"a/b\"]\nsymbol = \"H\"", "needs `listed_under`"), ("name = \"Houses\"\nlisted_under = \"Doors\"\nsymbol = \"HH\"", "one character")]
     {
         let reason = places(rest).expect_err("refused").to_string();
         assert!(reason.contains(word), "{reason}");

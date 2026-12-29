@@ -14,8 +14,8 @@ pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 2);
 /// 1.4 `satellite` to the `[image]` of `world-map.toml`, 1.5 `taken_back` to the
 /// `[[available]]` of `story.toml`, 1.6 `sum`, `any_of` and `at_most` to a state of
 /// `progress.toml`, 1.7 `listed_under` and `named` to the `[[places]]` of
-/// `world-map.toml`, and 1.8 places there without `items` or `position`, with `symbol`,
-/// `hidden_at_first` and `only_with`.
+/// `world-map.toml`, and 1.8 places there without `items` or `position`, with `symbol`
+/// and `only_with`.
 pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

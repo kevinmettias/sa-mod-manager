@@ -178,7 +178,7 @@ pub(super) fn venue_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     }
     if is_near && only_button(ui, only, &hints::VENUE_ONLY).clicked()
     {
-        panel.show_venue_alone(map, chain);
+        panel.hidden_categories = map.categories_but(&[id]);
         return None;
     }
     said_beside(&response, None, hints::VENUE_ROW.named(chain.name()).now(in_words(map, chain, is_shown)));
@@ -279,7 +279,7 @@ mod tests
     #[test]
     fn a_kind_that_serves_nothing_says_how_many_there_are_or_fit()
     {
-        let map = sample_doors(false);
+        let map = sample_doors();
         let said = |search: &str| {
             let mut panel = MapPanelState::default();
             panel.search = search.to_string();

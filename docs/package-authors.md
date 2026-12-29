@@ -152,7 +152,7 @@ do without:
 | `1.5` | `taken_back` in an `[[available]]` table of [`story.toml`](#storytoml) |
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
-| `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol`, `hidden_at_first` and `only_with`. A codec can give each place a name and a note |
+| `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2522,7 +2522,6 @@ begin with `Binco: ` has such a heading, so give the places the same name.
 | `position` | – | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). Where it names ids, each is `category/item`, with `*` for any characters, and the place is shown with these items only. With `named = ["…"]` only the places are meant to which the codec gives one of these names, and each serves all `items`: so one codec can give the shops of every name. |
 | `listed_under` | – | The heading under which the map lists them for themselves: `Shops`. Those with the same heading stand below each other in the file. |
 | `symbol` | – | One character that the map draws for them. Without it they look like the category of what they serve. Needs `listed_under`. |
-| `hidden_at_first` | `false` | The map leaves them out until the user asks for them in its list of places. Needs `listed_under`. |
 | `only_with` | – | Only a save whose checklist has this category has them, such as those of one story of a game. |
 | `note` | – | One or two sentences, shown at each dot, or on the card. |
 

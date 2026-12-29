@@ -373,7 +373,7 @@ mod tests
     #[test]
     fn a_name_that_stands_beside_already_is_not_written_again()
     {
-        let mut map = sample_doors(false);
+        let mut map = sample_doors();
         let kinds = &mut Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places;
         for (place, x) in kinds.iter_mut().flat_map(|kind| return &mut kind.places).zip([40.0, 60.0])
         {

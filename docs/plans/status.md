@@ -5634,7 +5634,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - GTA IV and its two stories: 217, 217 and 216 weapons, first aid packs and body armours. Saints Row 2: the three pimp
   canes in the Ultor base. Saints Row: The Third has none in its city.
 - GTA V keeps its places in compiled scripts, so they go into the user's own `map.toml`, which can have `[[places]]` now.
-- `[[places]]` needs neither `items` nor `position`, and has `symbol`, `hidden_at_first` and `only_with`; a codec gives
+- `[[places]]` needs neither `items` nor `position`, and has `symbol` and `only_with`; a codec gives
   each place a name and a note (package contract 1.8). The list "Places" has an eye for each heading, and the search
   finds a single place by its name or note: "duality" finds the arcade machines that play it.
 - `map --places [--search] [--region] [--json]` lists them.

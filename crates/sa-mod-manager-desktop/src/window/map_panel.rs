@@ -607,8 +607,6 @@ pub(crate) struct MapPanelState
     /// List the markers from where the player saved outwards.
     pub(crate) nearest_first: bool,
     pub(crate) hidden_categories: BTreeSet<String>,
-    /// The places that are off at first and that the user asked for, by the same ids.
-    pub(crate) opened_places: BTreeSet<String>,
     /// Only what this person gives.
     pub(crate) person: Option<String>,
     /// Only what this one of the characters can do.
@@ -956,7 +954,6 @@ impl MapPanelState
         self.notice = None;
         self.search.clear();
         self.hidden_categories.clear();
-        self.opened_places.clear();
         self.alone_wanted = None;
         (self.person, self.region, self.character) = (None, None, None);
         self.selected = None;

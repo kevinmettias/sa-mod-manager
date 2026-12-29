@@ -123,7 +123,6 @@ mod tests
             named: Vec::new(),
             listed_under: Some("Ways in".to_string()),
             symbol: None,
-            is_hidden_at_first: false,
             only_with: None,
             note: None,
         };

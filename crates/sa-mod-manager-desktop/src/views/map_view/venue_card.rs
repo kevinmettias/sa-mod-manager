@@ -363,7 +363,7 @@ mod tests
     fn a_door_with_a_name_has_it_before_its_kind_and_a_shop_the_name_of_its_chain()
     {
         let title = |map: &ShownMap, index: usize| return titles(map, map.venues().next().expect("a kind"), index).0;
-        let doors = sample_doors(false);
+        let doors = sample_doors();
         assert_eq!([title(&doors, 0), title(&doors, 1)], ["Entrances", "Inside Track"]);
         assert!(titles(&doors, doors.venues().next().expect("the doors"), 1).1.starts_with("Entrances \u{b7} "));
         assert_eq!(title(&sample_venues(), 0), "Hats");
@@ -372,7 +372,7 @@ mod tests
     #[test]
     fn what_lies_beside_it_is_named_and_what_is_far_away_is_not()
     {
-        let mut map = sample_doors(false);
+        let mut map = sample_doors();
         let kinds = &mut std::sync::Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places;
         let places = &mut kinds.first_mut().expect("the doors").places;
         let first = places.first().expect("a door").clone();
