@@ -993,51 +993,185 @@ place = "Where a gang stands together, at its icon on the map"
 # Who attacks in a survival and which mission opens it is told by the game's table of the
 # survivals and by the objects of the zone files, which agree for all 26.
 [[available]]
-items = ["survivals/henry-steel-mills-1", "survivals/henry-steel-mills-2", "survivals/loren-square-1", "survivals/camano-place-2", "survivals/rosen-oaks-1", "survivals/rosen-oaks-2"]
+items = ["survivals/henry-steel-mills-1"]
 after = ["missions/m03"]
 call = "The phone rings with it"
+reward = "$915 to $1,545 and 460 to 775 respect, the harder the more"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/henry-steel-mills-2"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$1,240 to $2,860 and 620 to 1,430 respect, the harder the more"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/loren-square-1"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$860 to $2,080 and 430 to 1,040 respect, the harder the more"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/camano-place-2"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$620 to $1,820 and 310 to 860 respect, the harder the more"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/rosen-oaks-1"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$920 to $1,990 and 460 to 995 respect, the harder the more"
+note = "Against the Morningstar, who also come by helicopter."
+
+[[available]]
+items = ["survivals/rosen-oaks-2"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$510 to $1,780 and 255 to 890 respect, the harder the more"
 note = "Against the Morningstar, who also come by helicopter."
 
 [[available]]
 items = ["survivals/sunset-park"]
 after = ["missions/m05"]
 call = "The phone rings with it"
+reward = "$990 to $1,920 and 495 to 960 respect, the harder the more"
 note = "Against the Morningstar, who also come by helicopter."
 
 [[available]]
-items = ["survivals/loren-square-3", "survivals/arapice-island-1", "survivals/bridgeport", "survivals/port-pryor", "survivals/the-grove"]
+items = ["survivals/loren-square-3"]
 after = ["missions/m03"]
 call = "The phone rings with it"
+reward = "$810 to $1,350 and 405 to 675 respect, the harder the more"
 note = "Against the Luchadores."
 
 [[available]]
-items = ["survivals/ashwood-2", "survivals/ashwood-3", "survivals/burns-hill", "survivals/salander-1"]
+items = ["survivals/arapice-island-1"]
 after = ["missions/m03"]
 call = "The phone rings with it"
+reward = "$450 to $900 and 225 to 450 respect, the harder the more"
+note = "Against the Luchadores."
+
+[[available]]
+items = ["survivals/bridgeport"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$570 to $1,160 and 285 to 580 respect, the harder the more"
+note = "Against the Luchadores."
+
+[[available]]
+items = ["survivals/port-pryor"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$1,190 to $2,010 and 545 to 1,005 respect, the harder the more"
+note = "Against the Luchadores."
+
+[[available]]
+items = ["survivals/the-grove"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$1,030 to $1,720 and 515 to 860 respect, the harder the more"
+note = "Against the Luchadores."
+
+[[available]]
+items = ["survivals/ashwood-2"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$540 to $1,390 and 270 to 695 respect, the harder the more"
 note = "Against the Deckers."
 
 [[available]]
-items = ["survivals/loren-square-2", "survivals/camano-place-1", "survivals/wesley-cutter-international", "survivals/ashwood-1", "survivals/brickston", "survivals/salander-2", "survivals/yearwood"]
+items = ["survivals/ashwood-3"]
 after = ["missions/m03"]
 call = "The phone rings with it"
+reward = "$675 to $1,350 and 340 to 675 respect, the harder the more"
+note = "Against the Deckers."
+
+[[available]]
+items = ["survivals/burns-hill"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$675 to $1,470 and 340 to 735 respect, the harder the more"
+note = "Against the Deckers."
+
+[[available]]
+items = ["survivals/salander-1"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$1,720 to $3,170 and 860 to 1,535 respect, the harder the more"
+note = "Against the Deckers."
+
+[[available]]
+items = ["survivals/loren-square-2"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$800 to $1,040 and 400 to 520 respect, the harder the more"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/camano-place-1"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$820 to $1,780 and 410 to 890 respect, the harder the more"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/wesley-cutter-international"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$735 to $1,335 and 370 to 670 respect, the harder the more"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/ashwood-1"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$700 to $1,370 and 350 to 685 respect, the harder the more"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/brickston"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$610 to $2,410 and 305 to 1,205 respect, the harder the more"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/salander-2"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$630 to $1,340 and 315 to 670 respect, the harder the more"
+note = "Against the police and STAG, with tanks and helicopters."
+
+[[available]]
+items = ["survivals/yearwood"]
+after = ["missions/m03"]
+call = "The phone rings with it"
+reward = "$435 to $1,140 and 220 to 570 respect, the harder the more"
 note = "Against the police and STAG, with tanks and helicopters."
 
 [[available]]
 items = ["survivals/new-baranec"]
 after = ["missions/m03"]
 call = "The phone rings with it"
+reward = "$435 to $1,695 and 220 to 850 respect, the harder the more"
 note = "Against mascots, and the police and STAG with tanks and helicopters."
 
 [[available]]
 items = ["survivals/espina"]
 after = ["missions/m03"]
 call = "The phone rings with it"
+reward = "$555 to $1,185 and 275 to 600 respect, the harder the more"
 note = "Against bikers."
 
 [[available]]
 items = ["survivals/arapice-island-2"]
 after = ["missions/m19"]
 call = "The phone rings with it"
+reward = "$3,200 and 1,600 respect"
 note = "Against zombies."
 
 [[available]]

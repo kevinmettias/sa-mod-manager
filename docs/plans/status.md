@@ -5460,3 +5460,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Each brings $100, and the last of a kind $100,000 more, which the checklist of San Andreas did not say. A horseshoe
   also adds to the luck. It is from the reversed source of the game, and was not checked in play.
+
+### 2026-12-28 — Saints Row: The Third says what its survivals pay
+
+- Each of the 26 names its cash and respect, from the easiest fight to the hardest, added up from the waves in the table
+  of the game. The table and the save are joined by the objects of the city.
