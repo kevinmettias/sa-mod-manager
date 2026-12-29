@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use super::super::city_files::CityFiles;
-use super::super::vpp::{Entry, each_nested_place};
+use super::super::vpp::{Entry, Packing, each_nested_place};
 use crate::prelude::*;
 use crate::saints_row_2::FileSource;
 
@@ -42,8 +42,12 @@ impl Place
     /// As text without a blank or a colon.
     pub(super) fn to_text(self) -> String
     {
-        let Entry { offset, stored_length, unpacked_length } = self.entry;
-        let unpacked = unpacked_length.map_or_else(String::new, |length| return format!("{length:x}"));
+        let Entry { offset, stored_length, packing } = self.entry;
+        let unpacked = match packing
+        {
+            Packing::None => String::new(),
+            Packing::Blocks(length) | Packing::Stream { length, .. } => format!("{length:x}"),
+        };
         return format!("{}.{offset:x}.{stored_length:x}.{unpacked}", self.archive);
     }
 
@@ -52,12 +56,16 @@ impl Place
         let mut parts = text.split('.');
         let mut number = || return u64::from_str_radix(parts.next()?, 16).ok();
         let (archive, offset, stored_length) = (usize::try_from(number()?).ok()?, number()?, number()?);
-        return Some(Self { archive, entry: Entry { offset, stored_length, unpacked_length: number() } });
+        return Some(Self { archive, entry: Entry { offset, stored_length, packing: number().map_or(Packing::None, Packing::Blocks) } });
     }
 
     fn length(self) -> u64
     {
-        return self.entry.unpacked_length.unwrap_or(self.entry.stored_length);
+        return match self.entry.packing
+        {
+            Packing::None => self.entry.stored_length,
+            Packing::Blocks(length) | Packing::Stream { length, .. } => length,
+        };
     }
 
     pub(super) fn read<S: FileSource>(self, source: &S, catalog: &Catalog) -> Result<Vec<u8>, String>
@@ -71,8 +79,8 @@ impl Place
     pub(super) fn read_part<S: FileSource>(self, source: &S, catalog: &Catalog, skip: u64, length: usize) -> Result<Vec<u8>, String>
     {
         let archive = catalog.archives.get(self.archive).ok_or_else(|| return "there is no such archive".to_string())?;
-        let Entry { offset, stored_length, unpacked_length } = self.entry;
-        if let Some(unpacked) = unpacked_length
+        let Entry { offset, stored_length, packing } = self.entry;
+        if let Packing::Blocks(unpacked) = packing
         {
             let mut left = usize::try_from(unpacked.saturating_sub(skip)).unwrap_or(usize::MAX).min(length);
             let mut read = Vec::new();
@@ -142,6 +150,10 @@ impl Catalog
             {
                 return Err(format!("the game folder has no `{path}`"));
             }
+        }
+        if catalog.files.values().any(|place| return matches!(place.entry.packing, Packing::Stream { .. }))
+        {
+            return Err("the models of the original game are packed in a way that only the map reads so far".to_string());
         }
         return Ok(catalog);
     }

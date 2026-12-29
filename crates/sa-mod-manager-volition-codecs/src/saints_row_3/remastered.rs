@@ -4,7 +4,7 @@
 //! wider fields in other places. `docs/formats/saints-row-3-packfiles.md` holds
 //! the facts and their evidence.
 
-use super::vpp::{Entry, c_string};
+use super::vpp::{Entry, Packing, c_string};
 use crate::prelude::*;
 
 /// Bytes of the header that hold fields.
@@ -86,7 +86,7 @@ where
             Entry {
                 offset: stored_offset,
                 stored_length: if is_packed { compressed_length } else { length },
-                unpacked_length: is_packed.then_some(length),
+                packing: if is_packed { Packing::Blocks(length) } else { Packing::None },
             }
         }
         else
@@ -96,7 +96,7 @@ where
                     .checked_add(field(ROW_DATA_OFFSET))
                     .ok_or_else(overflow)?,
                 stored_length: length,
-                unpacked_length: None,
+                packing: Packing::None,
             }
         };
         stored_offset = entry

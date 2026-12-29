@@ -6,6 +6,7 @@ mod city;
 mod city_files;
 mod hood_tree;
 mod peg;
+mod original;
 mod remastered;
 pub mod roads;
 mod string_table;

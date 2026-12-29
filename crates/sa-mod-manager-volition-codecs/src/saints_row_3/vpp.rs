@@ -3,15 +3,10 @@
 
 use std::io::{Read, Seek, SeekFrom};
 
-use super::remastered;
+use super::{original, remastered};
 use crate::prelude::*;
 use crate::saints_row_2::vpp::FileSource;
 
-const MAGIC: u32 = 0x5189_0ace;
-const VERSION: u32 = 6;
-const TABLE_OFFSET: u64 = 0x800;
-const ENTRY_SIZE: usize = 24;
-const ALIGN: u64 = 0x800;
 
 /// Archives inside an archive: the files of one streamed item.
 const CONTAINER_EXTENSION: &str = "str2_pc";
@@ -23,12 +18,36 @@ pub(super) struct Entry
     pub(super) offset: u64,
     /// Bytes the entry takes in the archive.
     pub(super) stored_length: u64,
-    /// Its size when unpacked; `None` when it is stored as it is.
-    pub(super) unpacked_length: Option<u64>,
+    pub(super) packing: Packing,
 }
 
-/// Parse a VPP_PC v6 archive index into lowercase entry names mapped to
-/// absolute archive range and length.
+/// How the bytes of an entry are packed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Packing
+{
+    None,
+    /// LZ4 blocks, each behind a header, which make a file of this length.
+    Blocks(u64),
+    /// A zlib stream with `before` bytes ahead of the file.
+    Stream { before: u64, length: u64 },
+}
+
+impl Entry
+{
+    /// The bytes of the file, from those that the archive has for it.
+    fn unpack(self, stored: Vec<u8>) -> Result<Vec<u8>, String>
+    {
+        return match self.packing
+        {
+            Packing::None => Ok(stored),
+            Packing::Blocks(length) => remastered::unpack(&stored, length),
+            Packing::Stream { before, length } => original::unpack(&stored, before, length),
+        };
+    }
+}
+
+/// The entries of an archive of the original game that packs nothing, by their names in
+/// lower case: the absolute place of each and its length.
 pub fn parse_vpp6_index<R>(
     file_len: u64,
     mut read: R,
@@ -36,75 +55,14 @@ pub fn parse_vpp6_index<R>(
 where
     R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
 {
-    let header = read(0, 0x180)?;
-    let magic = read_u32(&header, 0).unwrap_or(0);
-    if magic != MAGIC
-    {
-        return Err("not a VPP_PC archive".to_string());
-    }
-    let version = read_u32(&header, 4).unwrap_or(0);
-    if version != VERSION
-    {
-        return Err(format!(
-            "unsupported VPP_PC version {version}; expected 6"
-        ));
-    }
-    let count = read_u32(&header, 0x154).ok_or_else(|| "truncated header".to_string())?;
-    let count = usize::try_from(count).map_err(|_| "entry count too large".to_string())?;
-    let index_size = u64::from(read_u32(&header, 0x15c).unwrap_or(0));
-    let names_size = u64::from(read_u32(&header, 0x160).unwrap_or(0));
-    let compressed_size = read_u32(&header, 0x168).unwrap_or(0);
-    if compressed_size != u32::MAX
-    {
-        return Err("compressed archives are not supported".to_string());
-    }
-    let expected_index = u64::try_from(count)
-        .ok()
-        .and_then(|value| value.checked_mul(u64::try_from(ENTRY_SIZE).ok()?))
-        .ok_or_else(|| "index size overflows".to_string())?;
-    if index_size != expected_index
-    {
-        return Err(format!(
-            "index size {index_size} does not match {count} entries"
-        ));
-    }
-    let table = read(TABLE_OFFSET, index_size)?;
-    let names_offset = align_up(
-        TABLE_OFFSET
-            .checked_add(index_size)
-            .ok_or_else(|| "packfile offset overflow".to_string())?,
-    )?;
-    let names = read(names_offset, names_size)?;
-    let data_offset = align_up(
-        names_offset
-            .checked_add(names_size)
-            .ok_or_else(|| "packfile offset overflow".to_string())?,
-    )?;
-    let mut entries = BTreeMap::new();
-    for row in table.as_chunks::<ENTRY_SIZE>().0
-    {
-        let name_offset = usize::try_from(read_u32(row, 0).unwrap_or(0)).unwrap_or(0);
-        let body_offset = u64::from(read_u32(row, 8).unwrap_or(0));
-        let body_len = u64::from(read_u32(row, 12).unwrap_or(0));
-        let compressed_len = read_u32(row, 16).unwrap_or(0);
-        let name = c_string(&names, name_offset)?;
-        if compressed_len != u32::MAX
+    let plain = |(name, entry): (String, Entry)| {
+        return match entry.packing
         {
-            return Err(format!("compressed entry `{name}` is not supported"));
-        }
-        let absolute = data_offset
-            .checked_add(body_offset)
-            .ok_or_else(|| "packfile entry offset overflow".to_string())?;
-        let end = absolute
-            .checked_add(body_len)
-            .ok_or_else(|| "packfile entry range overflow".to_string())?;
-        if end > file_len
-        {
-            return Err(format!("entry `{name}` lies past the end of the file"));
-        }
-        entries.insert(name.to_ascii_lowercase(), (absolute, body_len));
-    }
-    return Ok(entries);
+            Packing::None => Ok((name, (entry.offset, entry.stored_length))),
+            Packing::Blocks(_) | Packing::Stream { .. } => Err(format!("compressed entry `{name}` is not supported")),
+        };
+    };
+    return original::read_index(file_len, &mut read)?.into_iter().map(plain).collect();
 }
 
 /// Read one entry of an archive in either layout.
@@ -128,8 +86,7 @@ where
     {
         return Ok(entries);
     }
-    let plain = |(offset, length)| return Entry { offset, stored_length: length, unpacked_length: None };
-    return Ok(parse_vpp6_index(file_len, &mut *read)?.into_iter().map(|(name, range)| return (name, plain(range))).collect());
+    return original::read_index(file_len, read);
 }
 
 fn read_stored<R>(entry: Entry, name: &str, read: &mut R) -> Result<Vec<u8>, String>
@@ -137,11 +94,7 @@ where
     R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
 {
     let stored = read(entry.offset, entry.stored_length)?;
-    return match entry.unpacked_length
-    {
-        None => Ok(stored),
-        Some(length) => remastered::unpack(&stored, length).map_err(|reason| format!("entry `{name}`: {reason}")),
-    };
+    return entry.unpack(stored).map_err(|reason| return format!("entry `{name}`: {reason}"));
 }
 
 /// Hand over every file of a kind that the containers of an archive hold, a
@@ -163,7 +116,7 @@ pub(super) fn each_nested_file<S: FileSource>(
     for (container, place) in containers.into_iter().filter(|(name, _)| return is_kind(name, CONTAINER_EXTENSION))
     {
         let context = |reason| format!("parse packfile {archive}, `{container}`: {reason}");
-        if place.unpacked_length.is_some()
+        if place.packing != Packing::None
         {
             return Err(context("a packed container is not supported".to_string()));
         }
@@ -197,7 +150,7 @@ pub(super) fn each_nested_place<S: FileSource>(source: &S, archive: &str, is_wan
     let containers = read_index(file_len, &mut read).map_err(|reason| return format!("parse packfile {archive}: {reason}"))?;
     let end = format!(".{CONTAINER_EXTENSION}");
     let containers = containers.into_iter().filter_map(|(name, place)| return Some((name.strip_suffix(&end)?.to_string(), place)));
-    for (container, place) in containers.filter(|(name, place)| return place.unpacked_length.is_none() && is_wanted(name))
+    for (container, place) in containers.filter(|(name, place)| return place.packing == Packing::None && is_wanted(name))
     {
         let mut inner = |offset: u64, length: u64| {
             let is_within = offset.checked_add(length).is_some_and(|end| return end <= place.stored_length);
@@ -215,12 +168,7 @@ pub(super) fn each_nested_place<S: FileSource>(source: &S, archive: &str, is_wan
 /// Read a file that [`each_nested_place`] gave the place of.
 pub(super) fn read_place<S: FileSource>(source: &S, archive: &str, place: Entry) -> Result<Vec<u8>, String>
 {
-    let stored = source.read_archive_range(archive, place.offset, place.stored_length)?;
-    return match place.unpacked_length
-    {
-        Some(length) => remastered::unpack(&stored, length),
-        None => Ok(stored),
-    };
+    return place.unpack(source.read_archive_range(archive, place.offset, place.stored_length)?);
 }
 
 /// Read one entry of an archive that is an entry itself.
@@ -310,18 +258,6 @@ impl Archive
     }
 }
 
-fn align_up(value: u64) -> Result<u64, String>
-{
-    let mask = ALIGN.checked_sub(1).ok_or_else(|| "alignment underflow".to_string())?;
-    let rounded = value
-        .checked_add(mask)
-        .ok_or_else(|| "packfile alignment overflows".to_string())?;
-    return rounded
-        .checked_div(ALIGN)
-        .and_then(|blocks| blocks.checked_mul(ALIGN))
-        .ok_or_else(|| "packfile alignment overflows".to_string());
-}
-
 fn read_range_from(file: &mut fs::File, offset: u64, length: u64) -> Result<Vec<u8>, String>
 {
     let length = usize::try_from(length).map_err(|_| "range length too large".to_string())?;
@@ -346,7 +282,7 @@ pub(super) fn c_string(bytes: &[u8], offset: usize) -> Result<String, String>
     return Ok(String::from_utf8_lossy(value).into_owned());
 }
 
-fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
+pub(super) fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 {
     let end = offset.checked_add(4)?;
     let slice = bytes.get(offset..end)?;

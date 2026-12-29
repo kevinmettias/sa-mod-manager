@@ -5,15 +5,28 @@
 use super::city::Spot;
 use crate::prelude::*;
 
-const SECTION_HEAD_BYTES: usize = 0x20;
+/// What differs between the zones of the Remastered and those of the original game.
+#[derive(Clone, Copy)]
+struct Layout
+{
+    section_head: usize,
+    /// Where the handles are in the section of the objects.
+    handles_at: usize,
+    object_align: usize,
+}
+
+const REMASTERED: Layout = Layout { section_head: 0x20, handles_at: 0x30, object_align: 16 };
+const ORIGINAL: Layout = Layout { section_head: 0xC, handles_at: 0x20, object_align: 4 };
+/// Every section of the original has this bit in its id.
+const ORIGINAL_SECTION: u32 = 0x8000_0000;
+/// A section starts at a multiple of this.
+const SECTION_ALIGN: usize = 4;
 const OBJECT_SECTION: u32 = 0x2234;
 const MAGIC: &[u8] = b"FBOW";
 const VERSION: u32 = 5;
 const COUNT_AT: usize = 0x8;
-const HANDLES_AT: usize = 0x30;
 const HANDLE_BYTES: usize = 8;
 const OBJECT_HEAD_BYTES: usize = 28;
-const OBJECT_ALIGN: usize = 16;
 const PROPERTY_HEAD_BYTES: usize = 8;
 const PROPERTY_ALIGN: usize = 4;
 
@@ -116,22 +129,25 @@ fn split_property(bytes: &[u8]) -> Option<(u32, &[u8], &[u8])>
 /// Every object of a zone file. Most files have none: they hold the models only.
 pub(super) fn zone_objects(zone: &[u8]) -> Result<Vec<ZoneObject<'_>>, String>
 {
+    let is_original = read_u32(zone, 0).is_some_and(|id| return id & ORIGINAL_SECTION != 0);
+    let layout = if is_original { ORIGINAL } else { REMASTERED };
     let mut objects = Vec::new();
     let mut rest = zone;
-    while let Some((kind, size)) = read_u32(rest, 0).zip(read_u32(rest, 4))
+    while let Some((id, size)) = read_u32(rest, 0).zip(read_u32(rest, 4))
     {
-        let end = usize::try_from(size).ok().and_then(|size| return size.checked_add(SECTION_HEAD_BYTES));
-        let section = end.and_then(|end| return rest.get(SECTION_HEAD_BYTES..end)).ok_or("a section of the zone is cut off")?;
-        if kind == OBJECT_SECTION
+        let end = usize::try_from(size).ok().and_then(|size| return size.checked_add(layout.section_head));
+        let section = end.and_then(|end| return rest.get(layout.section_head..end)).ok_or("a section of the zone is cut off")?;
+        if id & !ORIGINAL_SECTION == OBJECT_SECTION
         {
-            read_objects(section, &mut objects)?;
+            read_objects(section, layout, &mut objects)?;
         }
-        rest = end.and_then(|end| return rest.get(end..)).unwrap_or_default();
+        let next = end.and_then(|end| return end.checked_next_multiple_of(SECTION_ALIGN));
+        rest = next.and_then(|next| return rest.get(next..)).unwrap_or_default();
     }
     return Ok(objects);
 }
 
-fn read_objects<'zone>(section: &'zone [u8], objects: &mut Vec<ZoneObject<'zone>>) -> Result<(), String>
+fn read_objects<'zone>(section: &'zone [u8], layout: Layout, objects: &mut Vec<ZoneObject<'zone>>) -> Result<(), String>
 {
     if !section.starts_with(MAGIC) || read_u32(section, 4) != Some(VERSION)
     {
@@ -139,10 +155,11 @@ fn read_objects<'zone>(section: &'zone [u8], objects: &mut Vec<ZoneObject<'zone>
     }
     let cut_off = || return "the objects of the zone are cut off".to_string();
     let count = read_u32(section, COUNT_AT).and_then(|count| return usize::try_from(count).ok()).ok_or_else(cut_off)?;
-    let handles = count.checked_mul(HANDLE_BYTES).and_then(|bytes| return bytes.checked_add(HANDLES_AT));
-    let mut at = handles.and_then(|end| return end.checked_next_multiple_of(OBJECT_ALIGN)).ok_or_else(cut_off)?;
+    let handles = count.checked_mul(HANDLE_BYTES).and_then(|bytes| return bytes.checked_add(layout.handles_at));
+    let mut at = handles.ok_or_else(cut_off)?;
     for _ in 0..count
     {
+        at = at.checked_next_multiple_of(layout.object_align).ok_or_else(cut_off)?;
         let (object, end) = object_at(section, at).ok_or_else(cut_off)?;
         objects.push(object);
         at = end;
@@ -162,7 +179,7 @@ fn object_at(section: &[u8], at: usize) -> Option<(ZoneObject<'_>, usize)>
         kind: read_u32(head, 16)?,
         properties: head.get(OBJECT_HEAD_BYTES..end)?,
     };
-    return Some((object, at.checked_add(end)?.checked_next_multiple_of(OBJECT_ALIGN)?));
+    return Some((object, at.checked_add(end)?));
 }
 
 pub(super) fn read_u64(bytes: &[u8], at: usize) -> Option<u64>
@@ -221,15 +238,27 @@ pub(super) mod zones
         return u32::try_from(number).expect("a small zone").to_le_bytes();
     }
 
-    /// A section that is of no use here, and one with the objects.
+    /// A zone of the Remastered: a section that is of no use here, and one with the objects.
     pub(crate) fn zone(objects: &[Placed<'_>]) -> Vec<u8>
     {
+        return zone_in(REMASTERED, objects);
+    }
+
+    /// The same in the original game.
+    pub(crate) fn original_zone(objects: &[Placed<'_>]) -> Vec<u8>
+    {
+        return zone_in(ORIGINAL, objects);
+    }
+
+    fn zone_in(layout: Layout, objects: &[Placed<'_>]) -> Vec<u8>
+    {
+        let marked = |id: usize| return if layout.section_head == ORIGINAL.section_head { id | 0x8000_0000 } else { id };
         let mut body = [MAGIC, &long(5), &long(objects.len()), &long(objects.len())].concat();
-        body.resize(HANDLES_AT, 0);
+        body.resize(layout.handles_at, 0);
         body.extend(objects.iter().flat_map(|object| return object.handle.to_le_bytes()));
         for object in objects
         {
-            pad(&mut body, OBJECT_ALIGN);
+            pad(&mut body, layout.object_align);
             let mut properties = Vec::new();
             for (name, value) in &object.properties
             {
@@ -244,12 +273,12 @@ pub(super) mod zones
             body.extend([0; 4]);
             body.extend(properties);
         }
-        let mut zone = [long(0x2233), long(4)].concat();
-        zone.resize(SECTION_HEAD_BYTES, 0);
+        let mut zone = [long(marked(0x2233)), long(4)].concat();
+        zone.resize(layout.section_head, 0);
         zone.extend([1, 2, 3, 4]);
         let start = zone.len();
-        zone.extend([long(0x2234), long(body.len())].concat());
-        zone.resize(start.saturating_add(SECTION_HEAD_BYTES), 0);
+        zone.extend([long(marked(0x2234)), long(body.len())].concat());
+        zone.resize(start.saturating_add(layout.section_head), 0);
         zone.extend(body);
         return zone;
     }
@@ -258,7 +287,7 @@ pub(super) mod zones
 #[cfg(test)]
 mod tests
 {
-    use super::zones::{Placed, floats, place, text, zone};
+    use super::zones::{Placed, floats, original_zone, place, text, zone};
     use super::*;
 
     fn two_objects() -> Vec<u8>
@@ -286,6 +315,20 @@ mod tests
         assert_eq!((hood.handle, hood.parent), (0x1_0000_0008, 7));
         assert_eq!(hood.corners(name_hash("city_takeover_points")), [[1.0, 2.0], [3.0, 4.0]]);
         assert_eq!(hood.link(name_hash("owner")), Some(9));
+    }
+
+    #[test]
+    fn a_zone_of_the_original_game_says_the_same()
+    {
+        let crib = || return Placed { handle: 7, parent: 0, kind: "crib", properties: vec![text("ctg_object_name", "Pier"), place(3.5, -2.0)] };
+        let file = original_zone(&[crib(), crib()]);
+        let objects = zone_objects(&file).expect("a whole zone");
+        assert_eq!(objects.len(), 2);
+        for object in objects
+        {
+            assert_eq!((object.handle, object.text(name_hash("ctg_object_name")), object.place()), (7, Some("Pier"), Some([3.5, -2.0])));
+        }
+        assert!(zone_objects(file.get(..file.len().saturating_sub(4)).expect("a part of it")).is_err());
     }
 
     #[test]

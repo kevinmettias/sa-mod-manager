@@ -8,6 +8,7 @@ description = "Volition codecs: Saints Row 2/3 VPP_PC packfiles, CTS navpoints a
 workspace = true
 
 [dependencies]
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-lz4-block = { path = "../sa-mod-manager-lz4-block" }

@@ -3574,6 +3574,7 @@ dependencies = [
 name = "sa-mod-manager-volition-codecs"
 version = "0.1.0"
 dependencies = [
+ "miniz_oxide",
  "sa-mod-manager-archive-plan",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-lz4-block",
