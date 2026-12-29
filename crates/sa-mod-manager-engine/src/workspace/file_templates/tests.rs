@@ -54,3 +54,26 @@ fn what_is_no_template_is_said_by_its_name()
     assert!(read_template(&path).err().expect("it is refused").to_string().contains("notes.txt"));
     assert!(find_template("no-such-template").is_err());
 }
+
+/// Each says which files it is for, and finds what is in a small one.
+#[test]
+fn the_templates_that_come_with_the_manager_read_files_of_their_format()
+{
+    let part = |kind: u32, content: &[u8]| {
+        let size = u32::try_from(content.len()).expect("small");
+        return [&kind.to_le_bytes()[..], &size.to_le_bytes(), &0x1803_FFFF_u32.to_le_bytes(), content].concat();
+    };
+    let mut archive = [&b"VER2"[..], &1_u32.to_le_bytes(), &1_u32.to_le_bytes(), &2_u16.to_le_bytes(), &0_u16.to_le_bytes(), b"tree.dff"].concat();
+    archive.resize(40, 0);
+    let model = part(0x10, &[part(0x01, &[1, 0, 0, 0]), part(0x03, &part(0x0253_F2FE, b"trunk"))].concat());
+    let program = fs::read(std::env::current_exe().expect("this program")).expect("it can be read");
+    for (name, bytes, field, value) in [("img", archive, "name", "tree.dff"), ("renderware", model, "text", "trunk"), ("exe", program, "name", ".text")]
+    {
+        let fitting = fitting_templates(&bytes);
+        let known = fitting.iter().find(|known| return known.name == name).unwrap_or_else(|| panic!("{name} fits: {fitting:?}"));
+        let outcome = read_template(&known.path).expect("it is read").run(&bytes, &RunOptions::default());
+        assert!(outcome.fault.is_none(), "{name}: {:?}", outcome.fault);
+        let found: Vec<_> = outcome.walk().filter(|walked| return walked.field.name == field).map(|walked| return walked.field.shown_value(&bytes)).collect();
+        assert!(found.iter().any(|found| return found == value), "{name}: {found:?}");
+    }
+}

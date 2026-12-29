@@ -2,6 +2,7 @@
 //! this computer, which of them fit a file, and running one over it.
 
 use crate::capabilities::byte_tools::byte_tools;
+use crate::capabilities::package_store::platform_packages;
 use crate::game_launch::expand_environment;
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use crate::settings::manager_config_directory;
@@ -38,11 +39,20 @@ fn folders_of_tools(which: impl Fn(crate::capabilities::byte_tools::ByteTool) ->
     return tools.flat_map(which).map(|folder| return PathBuf::from(expand_environment(&folder))).filter(|folder| return folder.is_dir()).collect();
 }
 
-/// The folders that templates lie in: the person's own first, and then those of the tools that are here.
+/// The templates that packages bring along, for the files of their game.
+fn folders_of_packages() -> Vec<PathBuf>
+{
+    let packages = platform_packages();
+    let records = packages.iter().flat_map(|packages| return packages.records());
+    return records.map(|record| return record.directory.join("templates")).filter(|folder| return folder.is_dir()).collect();
+}
+
+/// The folders that templates lie in: the person's own first, then those of the packages, and then those
+/// of the tools that are here.
 fn template_folders() -> Vec<PathBuf>
 {
     let own = own_template_folder().into_iter().filter(|folder| return folder.is_dir());
-    return own.chain(folders_of_tools(|tool| return tool.template_folders)).collect();
+    return own.chain(folders_of_packages()).chain(folders_of_tools(|tool| return tool.template_folders)).collect();
 }
 
 fn collect(folder: &Path, deeper: usize, into: &mut Vec<KnownTemplate>)

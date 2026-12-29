@@ -47,7 +47,8 @@ when the highest byte comes first, and `text`, `latin1`, `utf16`, `utf16be` and 
 **Templates.** `hex template` runs the patterns of ImHex and the binary templates of 010 Editor itself; neither has
 to be installed. It lists every field it finds with its place, type and value; `--search`, `--depth` and `--limit`
 make the list shorter. `hex templates` lists the ones that are on this computer: your own, in
-`%APPDATA%\sa-mod-manager\templates`, and those of the editors that are installed. The other way round,
+`%APPDATA%\sa-mod-manager\templates`, those that packages bring along (programs of Windows, `.img` archives,
+`.dff` and `.txd` files so far), and those of the editors that are installed. The other way round,
 `hex template <save> --export hexpat` or `bt` writes what the package knows about a save as a template.
 
 A command that writes shows each place with what was there and what is there now. `--dry-run` stops there, and

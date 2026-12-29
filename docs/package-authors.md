@@ -850,6 +850,13 @@ Engine's auto assembler. It is checked when the package is.
 
 Say in a comment where the addresses are from. Do not copy a table of somebody who did not allow it.
 
+### Templates for the files of a game
+
+Not a capability: templates in the folder `templates` of a package, `.hexpat` in the pattern language of ImHex or `.bt`
+in the language of 010 Editor, are offered by `hex template` and on the Bytes page. One that names the bytes a file
+begins with, `#pragma magic [ 56 45 52 32 ] @ 0x00`, is offered for such files by itself. `packages/gta-sa/templates`
+has two. `hex notes <file> --export hexpat` writes a first one from what you noted about a file.
+
 ### `byte-tools.toml`
 
 Capability `byte-tools`. Hex editors and memory tools of other makers, how each is found, and what it is told on
