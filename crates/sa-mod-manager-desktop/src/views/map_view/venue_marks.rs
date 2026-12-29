@@ -375,7 +375,7 @@ mod tests
     {
         let mut map = sample_doors(false);
         let kinds = &mut Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places;
-        for (place, x) in kinds.iter_mut().flat_map(|kind| return &mut kind.places).zip([40.0, 48.0])
+        for (place, x) in kinds.iter_mut().flat_map(|kind| return &mut kind.places).zip([40.0, 60.0])
         {
             (place.world, place.name) = ([x, 50.0], Some("24-7".to_string()));
         }

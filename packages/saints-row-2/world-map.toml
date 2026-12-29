@@ -342,7 +342,7 @@ name = "Pimp canes"
 listed_under = "Pickups that come back"
 symbol = "🔫"
 position = { codec = "saints-row-2.pickup-positions" }
-note = "They lie in the Ultor base under the city and are back about four minutes after you took them."
+note = "They lie in the Pyramid, the base of Ultor under the city, and are back about four minutes after you took them."
 
 [symbols]
 cds = "💿"

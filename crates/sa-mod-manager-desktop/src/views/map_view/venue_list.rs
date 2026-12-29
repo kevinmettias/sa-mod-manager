@@ -281,7 +281,8 @@ mod tests
     {
         let map = sample_doors(false);
         let said = |search: &str| {
-            let panel = MapPanelState { search: search.to_string(), ..MapPanelState::default() };
+            let mut panel = MapPanelState::default();
+            panel.search = search.to_string();
             return count_in_words(&panel, map.venues().next().expect("the doors"));
         };
         assert_eq!([said(""), said("entrances"), said("track")], ["2 on the map", "2 on the map", "1 of 2 fit"]);
