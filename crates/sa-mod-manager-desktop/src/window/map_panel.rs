@@ -598,6 +598,9 @@ fn narrow(value: f64) -> f32
 
 /// How far a place is from the card about it, at least.
 const CARD_DISTANCE: f32 = 28.0;
+/// A place at the edge of the free part has its mark there, and what is next stands beside
+/// the player.
+const ROOM_OF_MARKS: f32 = 34.0;
 
 /// The room beside a card that a place is moved into, at least.
 const ROOM_BESIDE_CARD: f32 = 90.0;
@@ -1419,10 +1422,12 @@ impl MapPanelState
         if std::mem::take(&mut self.venues_wanted)
             && let Some((chain, _)) = shop
         {
-            let places: Vec<[f64; 2]> = chain.worlds().collect();
+            // Which of them is near says little without the player.
+            let player = map.model.players.iter().find(|player| return player.is_played).map(|player| return player.world);
+            let places: Vec<[f64; 2]> = chain.worlds().chain(player).collect();
             if let (Some(room), Some(part), Some(picture)) = (room_beside(canvas, (card, floor)), part_with(map, &places), map.picture_size())
             {
-                self.camera.show_all_in(room, canvas, picture, part, WAY_ZOOM);
+                self.camera.show_all_in(room.shrink2(egui::vec2(ROOM_OF_MARKS, 0.0)), canvas, picture, part, WAY_ZOOM);
                 return;
             }
         }

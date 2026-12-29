@@ -179,13 +179,14 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         obstacles.marks.extend(people.covered());
     }
+    // Before the names of shops, which give way to it.
+    let closed_words = if are_closed_shown { closed_labels(&painter, &map.closed, placed, &obstacles) } else { Vec::new() };
+    obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
     if !shares.is_instead_of_marks()
     {
         venues.name_them(&painter, &obstacles);
         obstacles.marks.extend(venues.covered());
     }
-    let closed_words = if are_closed_shown { closed_labels(&painter, &map.closed, placed, &obstacles) } else { Vec::new() };
-    obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
     if are_closed_shown
     {
         obstacles.marks.extend(barrier_marks(&map.closed, placed));

@@ -52,12 +52,23 @@ impl ManagerWindow
     pub(in crate::views) fn setup_in_words(&self) -> (String, bool)
     {
         let items = &self.state.infrastructure;
-        let there = items.iter().filter(|item| return item.present).count();
+        let there = items.iter().filter(|item| return item.present || self.comes_with_a_run(&item.label)).count();
         if there == items.len()
         {
             return ("Game setup".to_string(), true);
         }
         return (format!("Game setup {there} of {}", items.len()), false);
+    }
+
+    /// Whether this is in the game folder while somebody plays, because a mod brings it:
+    /// then nothing is missing. The health check has found that out.
+    pub(in crate::views) fn comes_with_a_run(&self, label: &str) -> bool
+    {
+        let mut facts = self.doctor.iter().flat_map(|report| return &report.findings).filter_map(|finding| return finding.fact.as_ref());
+        return facts.any(|fact| {
+            let is_named = fact.label == "Comes with a run" && fact.value.split(", ").any(|name| return name == label);
+            return is_named || (fact.label == label && fact.value == "comes with a run");
+        });
     }
 
     pub(super) fn setup_state(&mut self, ui: &mut egui::Ui)
@@ -74,7 +85,7 @@ impl ManagerWindow
                 match context.install.as_ref()
                 {
                     Some(install) if !context.has_declared_runtimes() => described_game(left, install),
-                    _ => setup_lines(left, &self.state.infrastructure),
+                    _ => setup_lines(left, &self.state.infrastructure, |label| return self.comes_with_a_run(label)),
                 }
             }
             overline(right, &hints::mods::LAST_SCAN);
@@ -148,7 +159,7 @@ fn described_game(ui: &mut egui::Ui, install: &GameInstall)
 }
 
 /// One line for each program and loader. Its hint is where it belongs.
-fn setup_lines(ui: &mut egui::Ui, items: &[InfrastructureItem])
+fn setup_lines(ui: &mut egui::Ui, items: &[InfrastructureItem], comes_with_a_run: impl Fn(&str) -> bool)
 {
     if items.is_empty()
     {
@@ -157,17 +168,23 @@ fn setup_lines(ui: &mut egui::Ui, items: &[InfrastructureItem])
     }
     for item in items
     {
-        let (icon, color): (Icon, Color32) = if item.present { (Icon::Check, colors(ui).done) } else { (Icon::Close, colors(ui).warning) };
+        let is_brought = !item.present && comes_with_a_run(&item.label);
+        let (icon, color): (Icon, Color32) = if item.present || is_brought { (Icon::Check, colors(ui).done) } else { (Icon::Close, colors(ui).warning) };
         let line = ui.horizontal(|ui| {
             let mut words = icon.show(ui, ICON_SIDE * 0.85, color) | ui.label(&item.label);
             if !item.present
             {
-                words |= ui.label(theme::muted(ui, "not there"));
+                words |= ui.label(theme::muted(ui, if is_brought { "comes with a run" } else { "not there" }));
             }
             return words;
         });
         let place = item.path.display();
-        let now = if item.present { format!("It is there: {place}") } else { format!("Missing. It belongs at {place}") };
+        let now = match (item.present, is_brought)
+        {
+            (true, _) => format!("It is there: {place}"),
+            (false, true) => format!("A mod of this profile puts it at {place} for as long as you play"),
+            (false, false) => format!("Missing. It belongs at {place}"),
+        };
         (line.inner | line.response).explained(hints::mods::SETUP_LINE.named(&item.label).now(now));
     }
 }

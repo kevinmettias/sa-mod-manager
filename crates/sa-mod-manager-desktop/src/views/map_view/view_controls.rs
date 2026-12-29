@@ -42,6 +42,13 @@ const PLATE_GAP: f32 = 8.0;
 /// The side of a plate with one button.
 pub(super) const PLATE_SIDE: f32 = ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
 
+/// Where a card over the map ends at the right: beside the buttons there, the widest of
+/// which is the one for the satellite view.
+pub(super) fn right_of_cards(canvas: Rect) -> f32
+{
+    return canvas.right() - 2.0 * OVERLAY_MARGIN - PLATE_SIDE.max(super::ground_switch::SIDE);
+}
+
 /// Draw `count` buttons under each other on a plate whose corner is at `corner`.
 fn plate(ui: &mut egui::Ui, area: Rect, draw: impl FnOnce(&mut egui::Ui))
 {

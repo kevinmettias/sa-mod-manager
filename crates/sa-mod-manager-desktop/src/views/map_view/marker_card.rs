@@ -100,7 +100,7 @@ pub(super) fn marker_card(
 ) -> Option<MapAction>
 {
     // The buttons over the map keep the edge of it, so the card stands beside them.
-    let right = canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE;
+    let right = super::view_controls::right_of_cards(canvas);
     let corner = pos2(right, canvas.top() + CARD_MARGIN);
     let height = (canvas.height() - 2.0 * CARD_MARGIN - FRAME_ROOM).max(LEAST_HEIGHT);
     let area = egui::Area::new(egui::Id::new(MARKER_CARD)).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner);

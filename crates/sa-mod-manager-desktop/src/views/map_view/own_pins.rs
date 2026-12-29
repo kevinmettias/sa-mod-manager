@@ -147,7 +147,7 @@ fn pin_row(ui: &mut egui::Ui, pin: &MapPin, is_selected: bool) -> egui::Response
 pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin, edition: u32) -> Option<MapAction>
 {
     let mut action = None;
-    let corner = pos2(canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE, canvas.top() + CARD_MARGIN);
+    let corner = pos2(super::view_controls::right_of_cards(canvas), canvas.top() + CARD_MARGIN);
     egui::Area::new(egui::Id::new(PIN_CARD)).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner).show(ui.ctx(), |ui| {
         floating_frame(ui).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);

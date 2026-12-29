@@ -3,8 +3,8 @@
 
 use eframe::egui::{self, Pos2, Rangef, Rect};
 use super::super::super::window::{MapPanelState, ShownMap};
-use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
-use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
+use super::marker_card::CARD_WIDTH;
+use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE, right_of_cards};
 
 pub(super) const ROUTE_BAR: &str = "map_route_bar";
 pub(super) const MARKER_CARD: &str = "map_marker_card";
@@ -90,7 +90,7 @@ impl WindowsOverMap
     /// under it.
     pub(super) fn ground_of_card(&self, canvas: Rect) -> Rect
     {
-        let left = canvas.right() - 2.0 * CARD_MARGIN - PLATE_SIDE - CARD_WIDTH;
+        let left = right_of_cards(canvas) - CARD_WIDTH;
         let Some(bar) = self.route_bar.filter(|bar| return bar.right() > left) else
         {
             return canvas;

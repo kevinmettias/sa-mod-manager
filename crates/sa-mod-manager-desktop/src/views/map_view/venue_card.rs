@@ -39,7 +39,7 @@ const LEAST_HEIGHT: f32 = 120.0;
 
 pub(super) fn venue_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, (chain, index): (VenueKind<'_>, usize)) -> Option<MapAction>
 {
-    let corner = pos2(canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE, canvas.top() + CARD_MARGIN);
+    let corner = pos2(super::view_controls::right_of_cards(canvas), canvas.top() + CARD_MARGIN);
     let height = (canvas.height() - 2.0 * CARD_MARGIN - FRAME_ROOM).max(LEAST_HEIGHT);
     let shown = egui::Area::new(egui::Id::new(VENUE_CARD)).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner).show(ui.ctx(), |ui| {
         let frame = floating_frame(ui).show(ui, |ui| {

@@ -92,26 +92,33 @@ impl ManagerWindow
     pub(in crate::views) fn run_panel_infrastructure(&mut self, ui: &mut egui::Ui)
     {
         let items = &self.state.infrastructure;
-        let present = items.iter().filter(|item| return item.present).count();
-        let state = format!("{present} of {} are there", items.len());
+        let brought: Vec<bool> = items.iter().map(|item| return !item.present && self.comes_with_a_run(&item.label)).collect();
+        let present = items.iter().filter(|item| return item.present).count().saturating_add(brought.iter().filter(|is_brought| return **is_brought).count());
+        let state = if present == items.len() { format!("All {present} are there when you play") } else { format!("{present} of {} are there", items.len()) };
         fold_card(Icon::Game, &hints::launch::PROGRAMS, &state).show(ui, |ui| {
             let colors = colors(ui);
-            for item in items
+            for (item, is_brought) in items.iter().zip(brought)
             {
+                let is_there = item.present || is_brought;
                 let path = item.path.display().to_string();
                 let line = ListLine {
-                    icon: if item.present { Icon::Check } else { Icon::Minus },
-                    color: if item.present { colors.done } else { colors.faint },
+                    icon: if is_there { Icon::Check } else { Icon::Minus },
+                    color: if is_there { colors.done } else { colors.faint },
                     title: &item.label,
                     told: &path,
                     is_chosen: false,
                 };
-                let state = if item.present { format!("It is there: {path}") } else { format!("It is not there: {path}") };
+                let state = match (item.present, is_brought)
+                {
+                    (true, _) => format!("It is there: {path}"),
+                    (false, true) => format!("A mod of this profile puts it there for as long as you play: {path}"),
+                    (false, false) => format!("It is not there: {path}"),
+                };
                 let said = hints::launch::PROGRAM_ROW.named(&item.label).now(state);
                 let response = line.show(ui, |ui| {
                     if !item.present
                     {
-                        ui.label(crate::theme::muted(ui, "Not there")).explained(said.clone());
+                        ui.label(crate::theme::muted(ui, if is_brought { "Comes with a run" } else { "Not there" })).explained(said.clone());
                     }
                 });
                 response.explained(said);
