@@ -124,6 +124,7 @@ impl Checklist
     {
         let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated, live);
         (self.places, self.players) = (placed.places, placed.players);
+        self.venues.take_nearest(places.nearest_venues(&self.players), self.is_in_metres);
     }
 
     /// What its distances count from, in words. Of several characters it is the

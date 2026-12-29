@@ -1231,6 +1231,20 @@ impl ChecklistPlaces
         return Ok(Self { markers: ground.markers, landmarks: Arc::new(ground.landmarks), players: layout.players });
     }
 
+    /// The nearest place of each kind that the map lists for itself, such as the shops of one
+    /// name: that name, the district, and how far it is from the nearest of these players.
+    pub fn nearest_venues(&self, players: &[PlayerPlace]) -> Vec<(String, Option<String>, f64)>
+    {
+        let away = |world: [f64; 2]| return players.iter().map(|player| return distance(player.world, world)).min_by(f64::total_cmp);
+        let listed = self.landmarks.useful_places.iter().filter(|kind| return kind.spec.listed_under.is_some());
+        let nearest = listed.filter_map(|kind| {
+            let places = kind.places.iter().filter_map(|place| return Some((away(place.world)?, place.world)));
+            let (distance, world) = places.min_by(|(one, _), (other, _)| return one.total_cmp(other))?;
+            return Some((kind.spec.name.clone(), self.landmarks.districts.name_at(world).map(str::to_string), distance));
+        });
+        return nearest.collect();
+    }
+
     /// The items that can have a place, by category and item. One that is not
     /// always at the same place stands where the save has it that was read first.
     pub fn by_item(&self) -> BTreeMap<(&str, &str), &MapMarker>

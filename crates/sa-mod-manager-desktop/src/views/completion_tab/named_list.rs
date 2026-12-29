@@ -56,18 +56,29 @@ struct Family<'c>
     told: Option<String>,
     /// The first of them, where one place on the map has them all.
     sold: Option<(&'c str, &'c str)>,
+    /// Where the nearest such place is.
+    nearest: Option<&'c str>,
     rows: Vec<ListRow<'c>>,
 }
 
-/// The rows gathered by what their names begin with. Those that begin like no other come
+impl<'c> Family<'c>
+{
+    fn of(title: Option<&'c str>, rows: Vec<ListRow<'c>>) -> Self
+    {
+        return Self { title, told: None, sold: None, nearest: None, rows };
+    }
+}
+
+/// The rows gathered by what their names begin with, or else by the shop that has them. Those that begin like no other come
 /// first, for below a heading they would seem to belong to it. A list whose names go back
 /// and forth, like that of the missions of several people, has an order that says more, and
 /// stays as it is.
-fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts, venues: &VenueGoods) -> Vec<Family<'c>>
+fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts, venues: &'c VenueGoods) -> Vec<Family<'c>>
 {
-    let titles: HashSet<&str> = rows.iter().filter_map(ListRow::beginning).collect();
-    let titled = rows.iter().filter(|row| return row.beginning().is_some()).count();
-    let runs = rows.chunk_by(|one, other| return one.beginning() == other.beginning()).count();
+    let heading = |row: &ListRow<'c>| return row.beginning().or_else(|| return venues.place_for_all(keys_of(row)));
+    let titles: HashSet<&str> = rows.iter().filter_map(heading).collect();
+    let titled = rows.iter().filter(|row| return heading(row).is_some()).count();
+    let runs = rows.chunk_by(|one, other| return heading(one) == heading(other)).count();
     let is_parted = titles.len() > 1
         && rows.len() >= LEAST_PARTED
         && titled.saturating_mul(2) >= rows.len()
@@ -75,17 +86,17 @@ fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts, venues: &VenueGoods) ->
         && runs <= titles.len().saturating_mul(2);
     if !is_parted
     {
-        return vec![Family { title: None, told: None, sold: None, rows }];
+        return vec![Family::of(None, rows)];
     }
-    let mut families = vec![Family { title: None, told: None, sold: None, rows: Vec::new() }];
+    let mut families = vec![Family::of(None, Vec::new())];
     for row in rows
     {
-        let title = row.beginning();
-        let row = if let Some(title) = title { row.titled(title) } else { row };
+        let title = heading(&row);
+        let row = if let Some(beginning) = row.beginning() { row.titled(beginning) } else { row };
         match families.iter_mut().find(|family| return family.title == title)
         {
             Some(family) => family.rows.push(row),
-            None => families.push(Family { title, told: None, sold: None, rows: vec![row] }),
+            None => families.push(Family::of(title, vec![row])),
         }
     }
     families.retain(|family| return !family.rows.is_empty());
@@ -93,11 +104,17 @@ fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts, venues: &VenueGoods) ->
     {
         let below = shared_facts(family.rows.iter().flat_map(ListRow::items));
         family.told = family.title.and_then(|title| return beside_heading(title, &below, of_list));
-        let mut items = family.rows.iter().flat_map(ListRow::items).map(|item| return (item.category_id.as_str(), item.id.as_str()));
-        let is_sold = family.title.is_some() && venues.place_for_all(items.clone()).is_some();
-        family.sold = items.next().filter(|_| return is_sold);
+        let place = family.title.and_then(|_| return venues.place_for_all(family.rows.iter().flat_map(keys_of)));
+        family.sold = place.and_then(|_| return family.rows.first()).and_then(|row| return keys_of(row).next());
+        family.nearest = place.and_then(|place| return venues.nearest(place));
     }
     return families;
+}
+
+/// The category and the id of each item that a row stands for.
+fn keys_of<'c>(row: &ListRow<'c>) -> impl Iterator<Item = (&'c str, &'c str)> + use<'c>
+{
+    return row.items().into_iter().map(|item| return (item.category_id.as_str(), item.id.as_str()));
 }
 
 struct Needs
@@ -144,7 +161,7 @@ impl Needs
 /// What the names of the rows below begin with, how many they are, and where to go for them.
 /// It is quieter than the heading of a section, for it says where and not when. Returns
 /// whether somebody asks for the map.
-fn family_head(ui: &mut egui::Ui, (title, count): (&str, usize), told: Option<&str>, has_map: bool) -> bool
+fn family_head(ui: &mut egui::Ui, (title, count): (&str, usize), told: Option<&str>, way: Option<&str>) -> bool
 {
     let mut is_map_asked = false;
     ui.add_space(8.0);
@@ -154,9 +171,9 @@ fn family_head(ui: &mut egui::Ui, (title, count): (&str, usize), told: Option<&s
         let words = ui.label(theme::strong(ui, title, theme::SMALL_SIZE).color(color));
         let count = ui.label(egui::RichText::new(count.to_string()).size(theme::TINY_SIZE).color(theme::colors(ui).faint));
         words.union(count).explained(hints::completion::ALIKE_NAMES.named(title));
-        if has_map
+        if let Some(way) = way
         {
-            let link = ui.link(egui::RichText::new(hints::completion::MAP_OF_SHOP.name).size(theme::SMALL_SIZE));
+            let link = ui.link(egui::RichText::new(way).size(theme::SMALL_SIZE));
             is_map_asked = link.explained(&hints::completion::MAP_OF_SHOP).clicked();
         }
         if let Some(told) = told
@@ -172,7 +189,7 @@ fn family_head(ui: &mut egui::Ui, (title, count): (&str, usize), told: Option<&s
 impl<'c> NamedList<'c>
 {
     /// `of_list` holds for all of it, and is told above.
-    pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>, (of_list, venues): (&Facts, &VenueGoods)) -> Self
+    pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>, (of_list, venues): (&Facts, &'c VenueGoods)) -> Self
     {
         let sections: Vec<(Section, Vec<Family<'c>>)> = sections.into_iter().map(|(section, rows)| return (section, families(rows, of_list, venues))).collect();
         let parts = || return sections.iter().flat_map(|(_, families)| return families);
@@ -223,12 +240,12 @@ impl<'c> NamedList<'c>
             {
                 ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.").explained(&hints::completion::NOT_DRAWN);
             }
-            for Family { title, told, sold, mut rows } in families
+            for Family { title, told, sold, nearest, mut rows } in families
             {
                 if let Some(title) = title
                 {
-                    let has_map = sold.is_some();
-                    if family_head(ui, (title, rows.len()), told.as_deref(), has_map)
+                    let way = sold.map(|_| return nearest.map_or_else(|| return hints::completion::MAP_OF_SHOP.name.to_string(), |place| return format!("Nearest in {place}")));
+                    if family_head(ui, (title, rows.len()), told.as_deref(), way.as_deref())
                     {
                         action = sold.map(|(category, item)| return ChecklistAction::ShowOnMap { category: category.to_string(), item: item.to_string() });
                     }
@@ -267,6 +284,7 @@ mod tests
     use super::super::bunch::tests::{cells, item};
     use super::super::item_cell::ItemCell;
     use super::super::item_table::COLUMN_GAP;
+    use super::super::super::super::window::shops;
 
     /// So many rows of 514 points each, when they tell everything.
     fn needs(rows: usize) -> Needs
@@ -290,7 +308,8 @@ mod tests
             let names = shops.iter().flat_map(|(shop, count)| return (0..*count).map(move |number| return format!("{shop}Shirt {number}")));
             let items: Vec<_> = names.map(|name| return item("clothes", &name, None)).collect();
             let rows = cells(&items).into_iter().map(|cell| return ListRow::Item(ItemCell { shares_its_beginning: cell.item.name.contains(": "), ..cell }));
-            let families = families(rows.collect(), &Facts::default(), &VenueGoods::default()).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
+            let shops = VenueGoods::default();
+            let families = families(rows.collect(), &Facts::default(), &shops).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
             return families.collect::<Vec<_>>();
         };
         let named = |title: &str, count: usize| return (Some(title.to_string()), count);
@@ -301,6 +320,19 @@ mod tests
         let parts = [("Blade: ", 8), ("", 2), ("Savanna: ", 8), ("Blade: ", 4)];
         assert_eq!(told(&parts), [(None, 2), named("Blade", 12), named("Savanna", 8)], "what belongs to none of them stands above them");
         assert_eq!(told(&[("", 20), ("Blade: ", 6), ("Savanna: ", 6)]), [(None, 32)], "most of them have no beginning to share");
+    }
+
+    #[test]
+    fn what_has_no_beginning_stands_under_the_shop_that_sells_it()
+    {
+        let items: Vec<_> = (0..24).map(|number| return item("clothes", &format!("Cap {number}"), None)).collect();
+        let ids: Vec<&str> = items.iter().map(|item| return item.id.as_str()).collect();
+        let (first, rest) = ids.split_at(10);
+        let shops = shops(&[("Hats", first), ("Caps", rest)]);
+        let rows = cells(&items).into_iter().map(ListRow::Item).collect();
+        let families = families(rows, &Facts::default(), &shops);
+        let told: Vec<(Option<&str>, usize, bool)> = families.iter().map(|family| return (family.title, family.rows.len(), family.sold.is_some())).collect();
+        assert_eq!(told, [(Some("Hats"), 10, true), (Some("Caps"), 14, true)]);
     }
 
     #[test]

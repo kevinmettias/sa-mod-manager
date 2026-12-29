@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use crate::capabilities::progress::ProgressLayout;
+use crate::capabilities::world_map::measures::distance_in_words;
 use crate::capabilities::world_map::useful_places::UsefulPlacesSpec;
 
 /// The first place, by its name on the map, that has each item.
@@ -12,6 +13,8 @@ pub(crate) struct VenueGoods
     names: Vec<String>,
     /// By category and item, which of the `names`.
     has: BTreeMap<String, BTreeMap<String, usize>>,
+    /// By name, where the nearest one is, once the game's files were read: `Ganton, 640 m`.
+    nearest: BTreeMap<String, String>,
 }
 
 impl VenueGoods
@@ -20,7 +23,7 @@ impl VenueGoods
     pub(crate) fn of(places: &[UsefulPlacesSpec], progress: &ProgressLayout) -> Self
     {
         let listed: Vec<&UsefulPlacesSpec> = places.iter().filter(|places| return places.listed_under.is_some()).collect();
-        let mut goods = Self { names: listed.iter().map(|places| return places.name.clone()).collect(), has: BTreeMap::new() };
+        let mut goods = Self { names: listed.iter().map(|places| return places.name.clone()).collect(), has: BTreeMap::new(), nearest: BTreeMap::new() };
         for category in &progress.categories
         {
             let sold = category.items.iter().filter_map(|item| {
@@ -34,6 +37,22 @@ impl VenueGoods
             }
         }
         return goods;
+    }
+
+    /// Take over where the nearest of each is: its name, the district and the distance.
+    pub(crate) fn take_nearest(&mut self, nearest: Vec<(String, Option<String>, f64)>, is_in_metres: bool)
+    {
+        let words = nearest.into_iter().filter_map(|(name, district, away)| {
+            let parts: Vec<String> = [district, distance_in_words(away, is_in_metres)].into_iter().flatten().collect();
+            return (!parts.is_empty()).then(|| return (name, parts.join(", ")));
+        });
+        self.nearest = words.collect();
+    }
+
+    /// Where the nearest place of this name is.
+    pub(crate) fn nearest(&self, name: &str) -> Option<&str>
+    {
+        return self.nearest.get(name).map(String::as_str);
     }
 
     /// Where this is to be had.
@@ -68,7 +87,7 @@ pub(crate) mod tests
     {
         let names = goods.iter().map(|(name, _)| return (*name).to_string()).collect();
         let items = goods.iter().enumerate().flat_map(|(index, (_, items))| return items.iter().map(move |item| return ((*item).to_string(), index)));
-        return VenueGoods { names, has: BTreeMap::from([("clothes".to_string(), items.collect())]) };
+        return VenueGoods { names, has: BTreeMap::from([("clothes".to_string(), items.collect())]), nearest: BTreeMap::new() };
     }
 
     #[test]
@@ -81,5 +100,15 @@ pub(crate) mod tests
         assert_eq!(all(&["cap", "crown"]), None, "nobody sells a crown");
         assert_eq!(all(&[]), None);
         assert!(shops.has_category("clothes") && !shops.has_category("tags"));
+    }
+
+    #[test]
+    fn the_nearest_shop_is_told_by_its_district_and_how_far_it_is()
+    {
+        let mut shops = shops(&[("Binco", &["cap"]), ("Zip", &["scarf"])]);
+        shops.take_nearest(vec![("Binco".to_string(), Some("Ganton".to_string()), 640.0)], true);
+        assert_eq!((shops.nearest("Binco"), shops.nearest("Zip")), (Some("Ganton, 640 m"), None));
+        shops.take_nearest(vec![("Zip".to_string(), None, 640.0)], false);
+        assert_eq!(shops.nearest("Zip"), None, "neither a name nor a length that means anything");
     }
 }

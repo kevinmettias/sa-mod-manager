@@ -101,6 +101,8 @@ pub(super) use self::save_editor::{
 pub(super) use self::completion_panel::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
 pub(super) use self::venue_goods::VenueGoods;
 #[cfg(test)]
+pub(super) use self::venue_goods::tests::shops;
+#[cfg(test)]
 pub(super) use self::completion_panel::fixture_checklist;
 pub(super) use self::apply_review::{ApplyReview, ReviewFrom, ReviewRow, edited_rows};
 pub(super) use self::leaving::{Leaving, LeavingState};
