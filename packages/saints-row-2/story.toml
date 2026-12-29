@@ -139,7 +139,7 @@ call = "Carlos, right after Three Kings"
 [[available]]
 items = ["missions/bh02"]
 after = ["missions/bh01"]
-reward = "Donnie's Voxel"
+reward = "Donnie's Voxel. With Gentlemen of the Row also his outfit"
 
 [[available]]
 items = ["strongholds/sh_bh_apartments"]
@@ -169,6 +169,7 @@ reward = "The territory Poseidon Alley. Showdown needs it"
 [[available]]
 items = ["missions/bh05"]
 after = ["missions/bh04"]
+reward = "With Gentlemen of the Row: Jessica's car and outfit"
 
 [[available]]
 items = ["strongholds/sh_bh_airport"]
@@ -178,7 +179,7 @@ reward = "The territory Wardill Airport. Showdown needs it"
 [[available]]
 items = ["missions/bh06"]
 after = ["missions/bh05"]
-reward = "The melee style of the Brotherhood"
+reward = "The melee style of the Brotherhood. With Gentlemen of the Row also Matt's outfit"
 
 [[available]]
 items = ["missions/bh07"]
@@ -191,6 +192,7 @@ after = ["missions/bh07"]
 [[available]]
 items = ["missions/bh09"]
 after = ["missions/bh08"]
+reward = "With Gentlemen of the Row: a helicopter and a boat of the Brotherhood"
 
 [[available]]
 items = ["missions/bh10"]
@@ -200,7 +202,7 @@ reward = "The minigun, in the weapons cache of your cribs"
 [[available]]
 items = ["missions/bh11"]
 after = ["missions/bh10", "strongholds/sh_bh_airport", "strongholds/sh_bh_apartments", "strongholds/sh_bh_chinatown", "strongholds/sh_bh_docks"]
-reward = "Pierce as a homie, Maero's monster truck, and the Brotherhood's cars for your gang"
+reward = "Pierce as a homie, Maero's monster truck, and the Brotherhood's cars for your gang. With Gentlemen of the Row also the outfits of Maero and Carlos"
 
 [[available]]
 items = ["missions/rn01"]
@@ -242,12 +244,12 @@ reward = "The territory New Hennequet. One Man's Junk needs it"
 [[available]]
 items = ["missions/rn06"]
 after = ["missions/rn05"]
-reward = "The melee style of the Ronin"
+reward = "The melee style of the Ronin. With Gentlemen of the Row also dual katanas and Jyunichi's outfit"
 
 [[available]]
 items = ["missions/rn07"]
 after = ["missions/rn06"]
-reward = "The medical helicopter"
+reward = "The medical helicopter, but not with Gentlemen of the Row"
 
 [[available]]
 items = ["missions/rn08"]
@@ -256,15 +258,17 @@ after = ["missions/rn07"]
 [[available]]
 items = ["missions/rn09"]
 after = ["missions/rn08"]
+reward = "With Gentlemen of the Row: Akuji's motorcycle and Shogo's outfit"
 
 [[available]]
 items = ["missions/rn10"]
 after = ["missions/rn09"]
+reward = "With Gentlemen of the Row: Mr. Wong's outfit"
 
 [[available]]
 items = ["missions/rn11"]
 after = ["missions/rn10", "strongholds/sh_rn_museum_pier", "strongholds/sh_rn_rec_center", "strongholds/sh_rn_sciencemuseum", "strongholds/sh_rn_stripclub"]
-reward = "Johnny Gat as a homie, Akuji's motorcycle, and the Ronin's cars for your gang"
+reward = "Johnny Gat as a homie, Akuji's motorcycle, and the Ronin's cars for your gang. With Gentlemen of the Row the motorcycle comes with \"Rest in Peace\", and here Mr. Wong as a homie and the outfits of Kazuo Akuji and Pierce"
 
 [[available]]
 items = ["missions/ss01"]
@@ -287,7 +291,7 @@ reward = "The territory Bavogian Plaza. The Shopping Maul needs it"
 [[available]]
 items = ["missions/ss03"]
 after = ["missions/ss02"]
-reward = "Tobias as a homie, and the news helicopter"
+reward = "Tobias as a homie, and the news helicopter. With Gentlemen of the Row his outfit instead of the helicopter"
 note = "Gentlemen of the Row leaves the helicopter out."
 
 [[available]]
@@ -296,9 +300,13 @@ after = ["missions/ss03"]
 reward = "The territory Stilwater University. The Shopping Maul needs it"
 
 [[available]]
-items = ["missions/ss04", "missions/ss05"]
+items = ["missions/ss04"]
 after = ["missions/ss03"]
-in_order = true
+reward = "With Gentlemen of the Row: Veteran Child's outfit"
+
+[[available]]
+items = ["missions/ss05"]
+after = ["missions/ss04"]
 
 [[available]]
 items = ["strongholds/sh_ss_fishingdock"]
@@ -321,15 +329,17 @@ after = ["missions/ss07"]
 [[available]]
 items = ["missions/ss09"]
 after = ["missions/ss08"]
+reward = "With Gentlemen of the Row: Mr. Sunshine's outfit"
 
 [[available]]
 items = ["missions/ss10"]
 after = ["missions/ss09"]
+reward = "With Gentlemen of the Row: the video repair disguise"
 
 [[available]]
 items = ["missions/ss11"]
 after = ["missions/ss10", "strongholds/sh_ss_crackhouse", "strongholds/sh_ss_fishingdock", "strongholds/sh_ss_student_union", "strongholds/sh_ss_trailerpark"]
-reward = "Shaundi as a homie, the General's Bulldog, and the Samedi's cars for your gang"
+reward = "Shaundi as a homie, the General's Bulldog, and the Samedi's cars for your gang. With Gentlemen of the Row also the outfits of the General and Shaundi"
 
 [[available]]
 items = ["missions/ep01"]
@@ -343,8 +353,7 @@ reward = "The territory Rounds Square Shopping Center. The last mission needs it
 [[available]]
 items = ["missions/ep02"]
 after = ["missions/ep01"]
-reward = "The Bear, Ultor's armored car, and the pimp cane"
-note = "The rewards can differ with Gentlemen of the Row."
+reward = "The Bear, Ultor's armored car, and the pimp cane. With Gentlemen of the Row $150,000 instead of $15,000, and the cane comes with the Escort in the Red Light District"
 
 [[available]]
 items = ["missions/ep03"]
@@ -353,23 +362,23 @@ after = ["missions/ep02"]
 [[available]]
 items = ["missions/ep04"]
 after = ["missions/ep03", "strongholds/sh_tss_ugmall"]
-reward = "The attack helicopter"
+reward = "The attack helicopter. With Gentlemen of the Row $200,000 instead of $50,000, and the outfits of Dane Vogel and Johnny Gat"
 
 [[available]]
 items = ["missions/em01"]
 after = ["missions/tss02"]
-reward = "Julius' Eiswolf"
+reward = "Julius' Eiswolf. With Gentlemen of the Row also his outfit, and $50,000 instead of $30,000"
 note = "On the upper floor of the police station in Saint's Row, listen to the three tapes and take the Julius file, then call Dex."
 
 [[available]]
 items = ["missions/dlc04"]
 after = ["missions/em01", "missions/ep04"]
-reward = "Aisha as a homie"
+reward = "$500,000, and Aisha as a homie"
 
 [[available]]
 items = ["missions/dlc05"]
 after = ["missions/dlc04"]
-reward = "Carlos as a homie"
+reward = "$750,000, and Carlos as a homie"
 
 # --- Territories: each comes with one mission or stronghold ---
 
@@ -653,14 +662,14 @@ note = "You take it by finishing \"Down Payment\"."
 items = ["activities/crowd_ht-1"]
 after = ["missions/tss02"]
 reward = "Level 3: pepper spray. Level 6: the chainsaw"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Red Cyclone outfit at level 3."
 
 [[available]]
 items = ["activities/crowd_ht-2", "activities/crowd_ht-3"]
 after = ["activities/crowd_ht-1"]
 in_order = true
 reward = "Level 3: pepper spray. Level 6: the chainsaw"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Red Cyclone outfit at level 3."
 
 [[available]]
 items = ["activities/crowd_ht-4", "activities/crowd_ht-5", "activities/crowd_ht-6"]
@@ -672,14 +681,14 @@ reward = "Level 6: the chainsaw"
 items = ["activities/crowd_su-1"]
 after = ["missions/tss02"]
 reward = "Level 3: clothes 5% cheaper. Level 6: clothes 15% cheaper"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the crowd control outfit at level 3."
 
 [[available]]
 items = ["activities/crowd_su-2", "activities/crowd_su-3"]
 after = ["activities/crowd_su-1"]
 in_order = true
 reward = "Level 3: clothes 5% cheaper. Level 6: clothes 15% cheaper"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the crowd control outfit at level 3."
 
 [[available]]
 items = ["activities/crowd_su-4", "activities/crowd_su-5", "activities/crowd_su-6"]
@@ -725,61 +734,61 @@ reward = "Level 6: unlimited ammo for shotguns from your cribs"
 items = ["activities/drug_ht-1"]
 after = ["missions/tss02"]
 reward = "Level 3: Ronin notoriety falls 5% faster. Level 6: Ronin notoriety falls 15% faster"
-note = "Gentlemen of the Row gives the 15% at level 3 already."
+note = "With Gentlemen of the Row: the 15% at level 3 already, and Luz as a homie at level 6."
 
 [[available]]
 items = ["activities/drug_ht-2", "activities/drug_ht-3"]
 after = ["activities/drug_ht-1"]
 in_order = true
 reward = "Level 3: Ronin notoriety falls 5% faster. Level 6: Ronin notoriety falls 15% faster"
-note = "Gentlemen of the Row gives the 15% at level 3 already."
+note = "With Gentlemen of the Row: the 15% at level 3 already, and Luz as a homie at level 6."
 
 [[available]]
 items = ["activities/drug_ht-4", "activities/drug_ht-5", "activities/drug_ht-6"]
 after = ["activities/drug_ht-3"]
 in_order = true
 reward = "Level 6: Ronin notoriety falls 15% faster"
-note = "Gentlemen of the Row gives the 15% at level 3 already."
+note = "With Gentlemen of the Row: Luz as a homie at level 6."
 
 [[available]]
 items = ["activities/escort_rl-1"]
 after = ["missions/tss02"]
 reward = "Level 3: a homie brings your cars for $1,000. Level 6: a homie brings your cars for free. All 12 Escort levels: the Ethel and the Socialite"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the pimp cane as well."
 
 [[available]]
 items = ["activities/escort_rl-2", "activities/escort_rl-3"]
 after = ["activities/escort_rl-1"]
 in_order = true
 reward = "Level 3: a homie brings your cars for $1,000. Level 6: a homie brings your cars for free. All 12 Escort levels: the Ethel and the Socialite"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the pimp cane as well."
 
 [[available]]
 items = ["activities/escort_rl-4", "activities/escort_rl-5", "activities/escort_rl-6"]
 after = ["activities/escort_rl-3"]
 in_order = true
 reward = "Level 6: a homie brings your cars for free. All 12 Escort levels: the Ethel and the Socialite"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the pimp cane as well."
 
 [[available]]
 items = ["activities/escort_un-1"]
 after = ["missions/tss02"]
 reward = "Level 3: Samedi notoriety falls 5% faster. Level 6: Samedi notoriety falls 15% faster. All 12 Escort levels: the Ethel and the Socialite"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the 15% at level 3 already, and the Sonic Boom outfit at level 6."
 
 [[available]]
 items = ["activities/escort_un-2", "activities/escort_un-3"]
 after = ["activities/escort_un-1"]
 in_order = true
 reward = "Level 3: Samedi notoriety falls 5% faster. Level 6: Samedi notoriety falls 15% faster. All 12 Escort levels: the Ethel and the Socialite"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the 15% at level 3 already, and the Sonic Boom outfit at level 6."
 
 [[available]]
 items = ["activities/escort_un-4", "activities/escort_un-5", "activities/escort_un-6"]
 after = ["activities/escort_un-3"]
 in_order = true
 reward = "Level 6: Samedi notoriety falls 15% faster. All 12 Escort levels: the Ethel and the Socialite"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Sonic Boom outfit at level 6."
 
 [[available]]
 items = ["activities/fuzz_pj-1"]
@@ -802,14 +811,14 @@ reward = "Level 6: unlimited ammo for pistols from your cribs"
 items = ["activities/fuzz_sx-1"]
 after = ["missions/tss02"]
 reward = "Level 3: police notoriety falls 5% faster. Level 6: police notoriety falls 15% faster"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the police outfit at level 3."
 
 [[available]]
 items = ["activities/fuzz_sx-2", "activities/fuzz_sx-3"]
 after = ["activities/fuzz_sx-1"]
 in_order = true
 reward = "Level 3: police notoriety falls 5% faster. Level 6: police notoriety falls 15% faster"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the police outfit at level 3."
 
 [[available]]
 items = ["activities/fuzz_sx-4", "activities/fuzz_sx-5", "activities/fuzz_sx-6"]
@@ -821,14 +830,14 @@ reward = "Level 6: police notoriety falls 15% faster"
 items = ["activities/fight_ar-1"]
 after = ["missions/tss02"]
 reward = "Level 3: 15% more damage in melee. Level 6: 30% more damage in melee"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Nut Punch outfit at level 3."
 
 [[available]]
 items = ["activities/fight_ar-2", "activities/fight_ar-3"]
 after = ["activities/fight_ar-1"]
 in_order = true
 reward = "Level 3: 15% more damage in melee. Level 6: 30% more damage in melee"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Nut Punch outfit at level 3."
 
 [[available]]
 items = ["activities/fight_ar-4", "activities/fight_ar-5", "activities/fight_ar-6"]
@@ -840,14 +849,14 @@ reward = "Level 6: 30% more damage in melee"
 items = ["activities/fight_pr-1"]
 after = ["missions/tss02"]
 reward = "Level 3: Legal Lee as a homie. Level 6: Troy as a homie"
-note = "With Gentlemen of the Row Legal Lee comes with \"Airborne Assault\" already."
+note = "With Gentlemen of the Row: the gold Desert Eagle at level 3. Mr. Wong takes the place of Legal Lee, and comes with \"One Man's Junk...\"."
 
 [[available]]
 items = ["activities/fight_pr-2", "activities/fight_pr-3"]
 after = ["activities/fight_pr-1"]
 in_order = true
 reward = "Level 3: Legal Lee as a homie. Level 6: Troy as a homie"
-note = "With Gentlemen of the Row Legal Lee comes with \"Airborne Assault\" already."
+note = "With Gentlemen of the Row: the gold Desert Eagle at level 3. Mr. Wong takes the place of Legal Lee, and comes with \"One Man's Junk...\"."
 
 [[available]]
 items = ["activities/fight_pr-4", "activities/fight_pr-5", "activities/fight_pr-6"]
@@ -859,14 +868,14 @@ reward = "Level 6: Troy as a homie"
 items = ["activities/heli_br-1"]
 after = ["missions/tss04"]
 reward = "Level 3: 5% less damage from bullets. Level 6: 15% less damage from bullets"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Croft Legend outfit at level 3."
 
 [[available]]
 items = ["activities/heli_br-2", "activities/heli_br-3"]
 after = ["activities/heli_br-1"]
 in_order = true
 reward = "Level 3: 5% less damage from bullets. Level 6: 15% less damage from bullets"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Croft Legend outfit at level 3."
 
 [[available]]
 items = ["activities/heli_br-4", "activities/heli_br-5", "activities/heli_br-6"]
@@ -878,14 +887,14 @@ reward = "Level 6: 15% less damage from bullets"
 items = ["activities/heli_tp-1"]
 after = ["missions/tss04"]
 reward = "Level 3: weapons 5% cheaper. Level 6: weapons 15% cheaper"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Gyro Daddy, a helicopter, at level 3."
 
 [[available]]
 items = ["activities/heli_tp-2", "activities/heli_tp-3"]
 after = ["activities/heli_tp-1"]
 in_order = true
 reward = "Level 3: weapons 5% cheaper. Level 6: weapons 15% cheaper"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Gyro Daddy, a helicopter, at level 3."
 
 [[available]]
 items = ["activities/heli_tp-4", "activities/heli_tp-5", "activities/heli_tp-6"]
@@ -914,14 +923,14 @@ reward = "Level 6: you sprint without limit"
 items = ["activities/fraud_mu-1"]
 after = ["missions/tss02"]
 reward = "Level 3: 5% less damage from vehicles. Level 6: 15% less damage from vehicles"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the outfit The Clown Prince of Crime at level 3."
 
 [[available]]
 items = ["activities/fraud_mu-2", "activities/fraud_mu-3"]
 after = ["activities/fraud_mu-1"]
 in_order = true
 reward = "Level 3: 5% less damage from vehicles. Level 6: 15% less damage from vehicles"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the outfit The Clown Prince of Crime at level 3."
 
 [[available]]
 items = ["activities/fraud_mu-4", "activities/fraud_mu-5", "activities/fraud_mu-6"]
@@ -950,41 +959,40 @@ reward = "Level 6: the Annihilator rocket launcher"
 items = ["activities/mayhem_st-1"]
 after = ["missions/tss02"]
 reward = "Level 3: furnishing cribs 5% cheaper. Level 6: furnishing cribs 15% cheaper"
-note = "Gentlemen of the Row gives the 15% at level 3 already."
+note = "With Gentlemen of the Row: the 15% at level 3 already, and the Chainsaw Launcher at level 6."
 
 [[available]]
 items = ["activities/mayhem_st-2", "activities/mayhem_st-3"]
 after = ["activities/mayhem_st-1"]
 in_order = true
 reward = "Level 3: furnishing cribs 5% cheaper. Level 6: furnishing cribs 15% cheaper"
-note = "Gentlemen of the Row gives the 15% at level 3 already."
+note = "With Gentlemen of the Row: the 15% at level 3 already, and the Chainsaw Launcher at level 6."
 
 [[available]]
 items = ["activities/mayhem_st-4", "activities/mayhem_st-5", "activities/mayhem_st-6"]
 after = ["activities/mayhem_st-3"]
 in_order = true
 reward = "Level 6: furnishing cribs 15% cheaper"
-note = "Gentlemen of the Row gives the 15% at level 3 already."
+note = "With Gentlemen of the Row: the Chainsaw Launcher at level 6."
 
 [[available]]
 items = ["activities/sewage_rl-1"]
 after = ["missions/tss02"]
 reward = "Level 3: food and liquor 5% cheaper. Level 6: food and liquor 15% cheaper. All 12 Septic Avenger levels: the septic truck"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Clockwork Alex outfit at level 3."
 
 [[available]]
 items = ["activities/sewage_rl-2", "activities/sewage_rl-3"]
 after = ["activities/sewage_rl-1"]
 in_order = true
 reward = "Level 3: food and liquor 5% cheaper. Level 6: food and liquor 15% cheaper. All 12 Septic Avenger levels: the septic truck"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Clockwork Alex outfit at level 3."
 
 [[available]]
 items = ["activities/sewage_rl-4", "activities/sewage_rl-5", "activities/sewage_rl-6"]
 after = ["activities/sewage_rl-3"]
 in_order = true
 reward = "Level 6: food and liquor 15% cheaper. All 12 Septic Avenger levels: the septic truck"
-note = "The rewards can differ with Gentlemen of the Row."
 
 [[available]]
 items = ["activities/sewage_sx-1"]
@@ -1041,14 +1049,14 @@ reward = "Level 6: unlimited ammo for submachine guns from your cribs"
 items = ["activities/torch_ap-1"]
 after = ["missions/tss02"]
 reward = "Level 3: Brotherhood notoriety falls 5% faster. Level 6: Brotherhood notoriety falls 15% faster. All 12 Trail Blazing levels: a fire suit to wear"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the SPAS-12 shotgun at level 3."
 
 [[available]]
 items = ["activities/torch_ap-2", "activities/torch_ap-3"]
 after = ["activities/torch_ap-1"]
 in_order = true
 reward = "Level 3: Brotherhood notoriety falls 5% faster. Level 6: Brotherhood notoriety falls 15% faster. All 12 Trail Blazing levels: a fire suit to wear"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the SPAS-12 shotgun at level 3."
 
 [[available]]
 items = ["activities/torch_ap-4", "activities/torch_ap-5", "activities/torch_ap-6"]
@@ -1060,14 +1068,14 @@ reward = "Level 6: Brotherhood notoriety falls 15% faster. All 12 Trail Blazing 
 items = ["activities/torch_dt-1"]
 after = ["missions/tss02"]
 reward = "Level 3: 5% less damage from explosions. Level 6: 15% less damage from explosions. All 12 Trail Blazing levels: a fire suit to wear"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Indiana outfit at level 3."
 
 [[available]]
 items = ["activities/torch_dt-2", "activities/torch_dt-3"]
 after = ["activities/torch_dt-1"]
 in_order = true
 reward = "Level 3: 5% less damage from explosions. Level 6: 15% less damage from explosions. All 12 Trail Blazing levels: a fire suit to wear"
-note = "The rewards can differ with Gentlemen of the Row."
+note = "With Gentlemen of the Row: the Indiana outfit at level 3."
 
 [[available]]
 items = ["activities/torch_dt-4", "activities/torch_dt-5", "activities/torch_dt-6"]
@@ -1283,31 +1291,31 @@ reward = "All 10 levels: the pimp outfit"
 [[available]]
 items = ["races/car_*"]
 after = ["missions/tss02"]
-reward = "All 10 car races: a racing Bezier. Every race: a cowboy hat"
+reward = "All 10 car races: a racing Bezier. Every race: a cowboy hat, or a platinum UFO with Gentlemen of the Row"
 note = "Third place is enough."
 
 [[available]]
 items = ["races/bike_*"]
 after = ["missions/tss02"]
-reward = "All 5 motorcycle races: a Sabretooth of the Saints. Every race: a cowboy hat"
+reward = "All 5 motorcycle races: a Sabretooth of the Saints. Every race: a cowboy hat, or a platinum UFO with Gentlemen of the Row"
 note = "Third place is enough."
 
 [[available]]
 items = ["races/boat_*", "races/jetski_*"]
 after = ["missions/tss02"]
-reward = "All 7 races on the water: a Skipper of the Saints. Every race: a cowboy hat"
+reward = "All 7 races on the water: a Skipper of the Saints. Every race: a cowboy hat, or a platinum UFO with Gentlemen of the Row"
 note = "Third place is enough."
 
 [[available]]
 items = ["races/heli_*"]
 after = ["missions/tss02"]
-reward = "All 3 helicopter races: an Oppressor of the Saints. Every race: a cowboy hat"
+reward = "All 3 helicopter races: an Oppressor of the Saints. Every race: a cowboy hat, or a platinum UFO with Gentlemen of the Row"
 note = "Third place is enough."
 
 [[available]]
 items = ["races/plane_*"]
 after = ["missions/tss02"]
-reward = "Both airplane races: a Wolverine of the Saints, in the Airport Hangar. Every race: a cowboy hat"
+reward = "Both airplane races: a Wolverine of the Saints, in the Airport Hangar. Every race: a cowboy hat, or a platinum UFO with Gentlemen of the Row"
 note = "Third place is enough."
 
 [[available]]
@@ -1843,7 +1851,7 @@ note = "Buy it at the marker in front of it."
 items = ["cds/*"]
 after = ["missions/tss01"]
 reward = "A free song for the radio at 10, 20, 30 and 40. All 50: every song in the shops is free"
-note = "Gentlemen of the Row gives a secret outfit for every 10 instead."
+note = "Gentlemen of the Row gives an outfit for every 10 instead: The Vercetti, The Croft Classic, The ENigma, The 47 and The Solo."
 
 [[available]]
 items = ["barnstorming/*"]
@@ -2160,15 +2168,51 @@ reward = "Cash for your crib, and its goods 15% cheaper, or 20% once the whole c
 
 # --- Tricks and trophies. The game keeps these once for all saves, as it does the diversion levels. ---
 
+# Which tricks bring something together is told by the game's diversion_unlockables.xtbl. The nine of combat
+# are Gang kill, Gang car, One-hit kill, Head shot, Nut shot, Melee kill, Throwing, Multi kill and Slice 'n dice.
 [[available]]
-items = ["tricks/*"]
+items = ["tricks/big-air", "tricks/wrong-way", "tricks/near-miss"]
+after = ["missions/tss02"]
+place = "Anywhere"
+reward = "Big air, Wrong way and Near miss together: a special Bandit"
+note = "The stars show when you do it: one to three of bronze, then silver, then gold."
+
+[[available]]
+items = ["tricks/vehicle-surfing"]
+after = ["missions/tss02"]
+place = "Anywhere"
+reward = "Together with Gang kill: a traffic cone hat"
+note = "The stars show when you do it: one to three of bronze, then silver, then gold."
+
+[[available]]
+items = ["tricks/gang-kill"]
+after = ["missions/tss02"]
+place = "Anywhere"
+reward = "Together with Vehicle surfing: a traffic cone hat. All nine tricks of combat: the AR-50 XMAC Special, or with Gentlemen of the Row the AR-50 with a grenade launcher"
+note = "The stars show when you do it: one to three of bronze, then silver, then gold."
+
+[[available]]
+items = ["tricks/gang-car", "tricks/one-hit-kill", "tricks/head-shot", "tricks/nut-shot", "tricks/melee-kill", "tricks/throwing", "tricks/multi-kill", "tricks/slice-n-dice"]
+after = ["missions/tss02"]
+place = "Anywhere"
+reward = "All nine tricks of combat: the AR-50 XMAC Special, or with Gentlemen of the Row the AR-50 with a grenade launcher"
+note = "The stars show when you do it: one to three of bronze, then silver, then gold."
+
+[[available]]
+items = ["tricks/drive-by", "tricks/barnstorming", "tricks/base-jumping", "tricks/taunting", "tricks/burnout", "tricks/two-wheels", "tricks/stoppie", "tricks/wheelie", "tricks/drifting", "tricks/driver-bailout", "tricks/hydraulics", "tricks/windshield-cannon", "tricks/roadkill"]
 after = ["missions/tss02"]
 place = "Anywhere"
 note = "The stars show when you do it: one to three of bronze, then silver, then gold."
 
 [[available]]
-items = ["trophies/*"]
+items = ["trophies/not-addicted", "trophies/nut-shots", "trophies/trash-talker", "trophies/going-the-distance", "trophies/human-shields", "trophies/still-addicted"]
 after = ["missions/tss02"]
+note = "It counts in every playthrough. The PC game gives no trophy for it."
+
+[[available]]
+items = ["trophies/welcoming-committee"]
+after = ["missions/tss02"]
+reward = "30 people: a paintball mask. 50: Jane Valderama as a homie. With Gentlemen of the Row Jane at 30, and a silenced pistol at 60"
 note = "It counts in every playthrough. The PC game gives no trophy for it."
 
 # --- Respect and style: `skills.toml` says how to raise them ---

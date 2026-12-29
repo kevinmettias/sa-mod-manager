@@ -657,7 +657,7 @@ give them the gang; that they ask for this very job is in one source or not said
 
 ## What the rewards are
 
-The `reward` texts in `story.toml` are those of the stock game.
+The `reward` texts in `story.toml` are those of the stock game, with what Gentlemen of the Row changes behind them.
 
 | What | Where it comes from |
 |---|---|
@@ -691,19 +691,24 @@ same two homies at the prison, though one puts Legal Lee at level 4.
 The territory counts agree with three saves: with 19 territories `HomieSlot2` is set
 and `HomieSlot3` is not.
 
-**Gentlemen of the Row** changes many of the activity rewards. One public guide lists
-them level by level, but it does not hold everywhere: it puts the faster fall
-of the Ronin notoriety at level 6, while three saves of the mod have the 15% with only
-four levels done. It also names "Veteran Child" for the melee style of the Samedi, where
-the stock mission table has "Bad Trip". So a card says what the mod does only where
-something else agrees:
+**Gentlemen of the Row** changes many of them. What a card says of the mod is from its own tables, `unlockables.xtbl`,
+`sr2_city_missions.xtbl` and those of the activities in its `patch.vpp_pc`, compared with the stock ones on 2026-12-28:
 
-- `Drug_2_half` gives the 15% already (the saves), and so does `Mayhem_2_half` (the table
-  of unlocks under [Stores, weapons and unlocks](#stores-weapons-and-unlocks));
-- `SS03_Heli` gives Legal Lee and not the news helicopter, so he is there before the
-  Fight Club at the prison;
-- CDs give outfits and barnstorming gives ammunition, which the mod's own list of
-  features says too.
+- 13 activities have an outfit, a weapon or a vehicle at level 3, or the 15% that the stock game gives at level 6.
+  With those the level 6 has something new too: Luz, the Sonic Boom outfit and the Chainsaw Launcher.
+- `Escort_1` has the pimp cane as a third reward, and the mission `ep02` has none.
+- 14 missions unlock an outfit or a vehicle more, and `ep02`, `ep04` and `em01` pay more cash.
+- `RNArc1`, the motorcycle, comes with `rn09` and not `rn11`.
+- `SS03_Heli` and `RO07_Heli` are other things: the homies Mr. Wong, with `rn11`, and Carlos, with `dlc05`. The record
+  of Mr. Wong has the name `Legal Lee` still, which is why that one turns on when `rn11` is done. Legal Lee himself is
+  no homie in the mod, and the level 3 of the Fight Club at the prison gives a gold Desert Eagle.
+- CDs give outfits and barnstorming gives ammunition, at 5, 10, 20, 30 and all 35.
+- `stat_unlockables.xtbl` gives Jane Valderama at 30 people mugged and a silenced pistol at 60, where the stock game
+  has a paintball mask at 30 and Jane at 50. All races give a platinum UFO.
+
+`diversion_unlockables.xtbl` has three rewards for several tricks together, the same in both: `Driving_Stunts` (big air,
+wrong way, near miss), `Vehicle_Surfing` (with gang kill) and `Combat_TricksGun` (nine tricks). *Inferred: that each of
+them has to have all of its stars.*
 
 Everywhere else that the guide reports a change, the card only says that the reward
 can differ.
