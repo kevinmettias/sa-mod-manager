@@ -38,6 +38,12 @@ impl Photo
         return self.satellite.pyramid();
     }
 
+    /// The finest level whose tiles are there already and only have to be read.
+    pub(super) fn ready_level(&self) -> usize
+    {
+        return self.satellite.whole_level();
+    }
+
     pub(super) fn finest(&self) -> usize
     {
         return if self.is_blunt.load(Ordering::Relaxed) { self.satellite.whole_level() } else { self.pyramid().finest() };

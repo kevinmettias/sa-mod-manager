@@ -5,6 +5,7 @@
 
 [image]
 source = { codec = "gta-iv.pause-map" }
+satellite = { codec = "gta-iv.world" }
 
 # The tile grid covers 12 by 12 tiles of 500 world units, north at the top.
 [transform]

@@ -3,7 +3,7 @@
 
 /// What was written last does not have the form that is read, so a list that was kept
 /// by another version of the program is not taken for one of this.
-pub(crate) const FORM: u32 = 1;
+pub(crate) const FORM: u32 = 2;
 
 pub(crate) const NUMBER_BYTES: usize = 4;
 

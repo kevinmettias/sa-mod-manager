@@ -195,7 +195,7 @@ fn geometry_shape(geometry: Section<'_>) -> Option<Shape>
         let face = Face { corners: [number(2)?, number(0)?, number(6)?], surface: number(4)? };
         return (face.surface < count && face.corners.iter().all(|corner| return *corner < corners)).then_some(face);
     });
-    return Some(Shape { places, on_texture, light, faces: faces.collect(), surfaces });
+    return Some(Shape { places, on_texture, light, faces: faces.collect(), surfaces, textures: Vec::new() });
 }
 
 fn surfaces(list: &[u8]) -> Option<Vec<Surface>>
@@ -211,7 +211,7 @@ fn surfaces(list: &[u8]) -> Option<Vec<Surface>>
             Ok(before) => surfaces.get(before).cloned(),
             Err(_) => own.next().and_then(|material| return surface(material.body)),
         };
-        surfaces.push(surface.unwrap_or(Surface { texture: String::new(), color: [u8::MAX; 4] }));
+        surfaces.push(surface.unwrap_or(Surface { color: [u8::MAX; 4], ..Surface::default() }));
     }
     return Some(surfaces);
 }
@@ -220,7 +220,7 @@ fn surface(material: &[u8]) -> Option<Surface>
 {
     let color = *first(material, STRUCT)?.body.get(4..)?.first_chunk()?;
     let texture = first(material, TEXTURE).and_then(|texture| return first(texture.body, STRING)).map_or_else(String::new, |name| return text(name.body));
-    return Some(Surface { texture: texture.to_ascii_lowercase(), color });
+    return Some(Surface { texture: texture.to_ascii_lowercase(), color, is_solid: false });
 }
 
 /// The ball around a model: its middle and its reach. `read` gives parts of the file, so

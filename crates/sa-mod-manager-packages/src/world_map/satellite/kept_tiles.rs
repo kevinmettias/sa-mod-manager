@@ -18,7 +18,7 @@ use super::{Piece, TilePlace};
 use crate::prelude::AppError;
 
 /// Another number when the same world would be painted otherwise.
-const KIND: &str = "satellite 4";
+const KIND: &str = "satellite 5";
 /// The file that says that the whole world is there.
 const WHOLE: &str = "whole";
 const WORLD: &str = "world";

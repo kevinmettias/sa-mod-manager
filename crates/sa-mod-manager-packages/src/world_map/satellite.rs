@@ -40,6 +40,9 @@ pub struct SatelliteSource
 
 /// The whole world is painted so that a point covers this much of it, or a little more.
 const WHOLE_STEP: f32 = 0.9;
+/// Where a point covers at least this much, the world is painted as it is seen from afar:
+/// nobody can tell, and it takes a tenth of the time.
+const AFAR_STEP: f32 = 0.4;
 /// It is not painted larger than this along a side, however large the world is.
 const WHOLE_SIDE: usize = 9000;
 /// The whole world is painted in squares of this many points.
@@ -60,6 +63,22 @@ pub struct Piece
     pub points: Vec<[u8; 3]>,
 }
 
+/// The world as it is seen from close by and, where that is another, from afar.
+struct Worlds
+{
+    near: SortedWorld,
+    afar: Option<SortedWorld>,
+}
+
+impl Worlds
+{
+    fn of(world: World) -> Self
+    {
+        let afar = world.from_afar().map(SortedWorld::of);
+        return Self { near: SortedWorld::of(world), afar };
+    }
+}
+
 /// The world of one game, ready to give any of its tiles.
 pub struct Satellite
 {
@@ -70,7 +89,7 @@ pub struct Satellite
     corner: [f32; 2],
     sides: [f32; 2],
     tiles: KeptTiles,
-    world: OnceLock<Result<SortedWorld, String>>,
+    worlds: OnceLock<Result<Worlds, String>>,
     shelf: Mutex<Shelf>,
     readers: Readers,
 }
@@ -97,7 +116,7 @@ impl Satellite
         let (corner, sides) = straight_over(&transform, size).ok_or_else(|| return AppError::Usage("the map's picture is turned or stretched, so the world cannot lie under it".to_string()))?;
         let pyramid = Pyramid::of(size, sides[0], CLOSEST_STEP);
         let tiles = KeptTiles::of(&source.codec, game_root, &format!("{identity} {size:?} {corner:?} {sides:?}"));
-        return Ok(Self { files, pyramid, corner, sides, tiles, world: OnceLock::new(), shelf: Mutex::default(), readers: Readers::default() });
+        return Ok(Self { files, pyramid, corner, sides, tiles, worlds: OnceLock::new(), shelf: Mutex::default(), readers: Readers::default() });
     }
 
     #[must_use]
@@ -121,7 +140,7 @@ impl Satellite
     /// When the world cannot be read, the tiles cannot be written, or `told` said no.
     pub fn make(&self, told: &(dyn Fn(f32) -> bool + Sync)) -> Result<(), AppError>
     {
-        let world = self.world()?;
+        self.worlds()?;
         let level = self.whole_level();
         let [width, height] = self.pyramid.level_size(level);
         let mut squares: Vec<[usize; 2]> = (0..height).step_by(SQUARE).flat_map(|top| return (0..width).step_by(SQUARE).map(move |left| return [left, top])).collect();
@@ -133,8 +152,8 @@ impl Satellite
         let paint_squares = || {
             while let Some([left, top]) = squares.get(next.fetch_add(1, Ordering::Relaxed)).copied()
             {
-                let area = self.area(level, [whole(left), whole(top)], [SQUARE.min(width.saturating_sub(left)), SQUARE.min(height.saturating_sub(top))]);
-                let square = self.painted(world, area, Wanted::AllOfTheWorld);
+                let size = [SQUARE.min(width.saturating_sub(left)), SQUARE.min(height.saturating_sub(top))];
+                let square = self.painted(level, ([whole(left), whole(top)], size), Wanted::AllOfTheWorld);
                 let count = done.fetch_add(1, Ordering::Relaxed).saturating_add(1);
                 let goes_on = told(share(count, squares.len()));
                 match square
@@ -211,30 +230,33 @@ impl Satellite
         {
             return Ok(Some(kept));
         }
-        let piece = self.painted(self.world()?, self.area(place.level, corner, size), Wanted::OnePlace)?;
+        let piece = self.painted(place.level, (corner, size), Wanted::OnePlace)?;
         // error: allow what is kept only saves time
         let _ = self.tiles.keep(place, &piece);
         return Ok(Some(piece));
     }
 
     /// What stands where; read once.
-    fn world(&self) -> Result<&SortedWorld, AppError>
+    fn worlds(&self) -> Result<&Worlds, AppError>
     {
         let read = || {
             if let Some(world) = self.tiles.world()
             {
-                return Ok(SortedWorld::of(world));
+                return Ok(Worlds::of(world));
             }
             let world = self.files.world().map_err(|reason| return reason.to_string())?;
             let world = world.ok_or_else(|| return "the game's files have no world".to_string())?;
             self.tiles.keep_world(&world);
-            return Ok(SortedWorld::of(world));
+            return Ok(Worlds::of(world));
         };
-        return self.world.get_or_init(read).as_ref().map_err(|reason| return AppError::Usage(reason.clone()));
+        return self.worlds.get_or_init(read).as_ref().map_err(|reason| return AppError::Usage(reason.clone()));
     }
 
-    fn painted(&self, world: &SortedWorld, area: Area, wanted: Wanted) -> Result<Piece, AppError>
+    fn painted(&self, level: usize, (corner, size): ([i32; 2], [usize; 2]), wanted: Wanted) -> Result<Piece, AppError>
     {
+        let Worlds { near, afar } = self.worlds()?;
+        let area = self.area(level, corner, size);
+        let world = afar.as_ref().filter(|_| return area.step[0].min(area.step[1]) >= AFAR_STEP).unwrap_or(near);
         let hands = shelf::Hands::new((world, wanted), (&self.shelf, &self.readers), self.files.as_ref());
         let points = paint(&world.world, &hands, area, FINER);
         return hands.failure().map_or(Ok(Piece { width: area.width, height: area.height, points }), Err);

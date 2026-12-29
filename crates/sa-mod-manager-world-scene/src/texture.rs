@@ -76,13 +76,23 @@ impl PackedTexture
         writer.count(places.len());
         for textures in places
         {
-            writer.count(textures.len());
-            for texture in textures
-            {
-                texture.write(&mut writer);
-            }
+            Self::write_list(textures, &mut writer);
         }
         return writer.bytes;
+    }
+
+    pub(crate) fn write_list(textures: &[Self], writer: &mut Writer)
+    {
+        writer.count(textures.len());
+        for texture in textures
+        {
+            texture.write(writer);
+        }
+    }
+
+    pub(crate) fn read_list(reader: &mut Reader<'_>) -> Option<Vec<Self>>
+    {
+        return (0..reader.count(LEAST_TEXTURE)?).map(|_| return Self::read(reader)).collect();
     }
 
     fn write(&self, writer: &mut Writer)
@@ -115,8 +125,7 @@ impl PackedTexture
         let mut places = Vec::new();
         for _ in 0..reader.count(NUMBER_BYTES)?
         {
-            let count = reader.count(LEAST_TEXTURE)?;
-            places.push((0..count).map(|_| return Self::read(&mut reader)).collect::<Option<_>>()?);
+            places.push(Self::read_list(&mut reader)?);
         }
         return reader.is_at_the_end().then_some(places);
     }

@@ -26,6 +26,9 @@ pub struct Texture
     /// Bytes from one pixel row to the next (uncompressed formats).
     pub stride: u32,
     pub data_offset: u64,
+    /// How many sizes it has, each half as wide and high as the one before, one after the
+    /// other in the data.
+    pub levels: u8,
 }
 
 /// Read a dictionary's textures. A texture in a format the map never uses is
@@ -45,16 +48,18 @@ pub fn read_textures<S: FileSource>(
     let length = usize::try_from(header.virtual_bytes).unwrap_or(0);
     let mut segment = vec![0u8; length];
     reader.read_exact(&mut segment)?;
-    return parse_textures(&segment, header.virtual_bytes);
+    return parse_textures(&segment, 0, header.virtual_bytes);
 }
 
-fn parse_textures(segment: &[u8], virtual_bytes: u64) -> Result<Vec<Texture>, CodecError>
+/// The textures of the dictionary that begins at `start` of a virtual segment. A model can
+/// have one of its own.
+pub(crate) fn parse_textures(segment: &[u8], start: usize, virtual_bytes: u64) -> Result<Vec<Texture>, CodecError>
 {
     let truncated = || CodecError::new("truncated texture dictionary");
-    let table = read_u32(segment, 0x18)
+    let table = read_u32(segment, start.saturating_add(0x18))
         .and_then(|pointer| segment_offset(pointer, VIRTUAL_POINTER))
         .ok_or_else(truncated)?;
-    let count = usize::from(read_u16(segment, 0x1C).ok_or_else(truncated)?);
+    let count = usize::from(read_u16(segment, start.saturating_add(0x1C)).ok_or_else(truncated)?);
     let pointers = segment
         .get(to_usize(table)?..)
         .and_then(|bytes| bytes.get(..count.saturating_mul(4)))
@@ -96,10 +101,11 @@ fn parse_texture(
         format,
         stride: u32::from(read_u16(record, 0x24)?),
         data_offset: virtual_bytes.checked_add(u64::from(data))?,
+        levels: *record.get(0x27)?,
     });
 }
 
-fn plain_name(name: &str) -> String
+pub(crate) fn plain_name(name: &str) -> String
 {
     let lower = name.to_ascii_lowercase();
     let plain = lower.strip_prefix(NAME_PREFIX).unwrap_or(&lower);

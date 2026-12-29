@@ -49,6 +49,12 @@ impl ImageArchive
             .map_err(|err| err.within(&format!("read archive `{path}`")));
     }
 
+    /// Every file of the archive with its name in lowercase.
+    pub fn entries(&self) -> impl Iterator<Item = (&str, EntryRange)>
+    {
+        return self.entries.iter().map(|(name, range)| return (name.as_str(), *range));
+    }
+
     #[must_use]
     pub fn entry(&self, name: &str) -> Option<EntryRange>
     {

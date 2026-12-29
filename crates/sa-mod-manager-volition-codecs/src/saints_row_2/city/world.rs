@@ -180,9 +180,9 @@ fn surface_of(model: &CityModel<'_>, piece: &Piece) -> Option<Surface>
     let stem = stem_of(model.textures.get(model.texture_of(piece)?)?);
     if is_of_ripples(&stem)
     {
-        return Some(Surface { texture: String::new(), color: POND });
+        return Some(Surface { color: POND, ..Surface::default() });
     }
-    return Some(Surface { texture: texture_name(model, piece, stem)?, color: [DAYLIGHT, DAYLIGHT, DAYLIGHT, u8::MAX] });
+    return Some(Surface { texture: texture_name(model, piece, stem)?, color: [DAYLIGHT, DAYLIGHT, DAYLIGHT, u8::MAX], is_solid: false });
 }
 
 /// The name of the texture of a piece as its surface has it; none for one that is not seen.

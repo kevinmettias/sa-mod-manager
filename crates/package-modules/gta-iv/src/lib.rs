@@ -7,6 +7,7 @@ mod pause_map;
 mod positions;
 mod roads;
 mod saves;
+mod world;
 
 use sa_mod_manager_game_doctors::games;
 use sa_mod_manager_wasm_codec_guest::export_plugin;
@@ -17,6 +18,7 @@ const MAP_CODEC: &str = "gta-iv.pause-map";
 const ICON_CODEC: &str = "gta-iv.map-icons";
 const AREAS_CODEC: &str = "gta-iv.areas";
 const ROADS_CODEC: &str = "gta-iv.roads";
+const WORLD_CODEC: &str = "gta-iv.world";
 
 export_plugin!(answer);
 
@@ -34,10 +36,14 @@ fn answer(request: &Value) -> Value
         "source_identity" if codec_id == ICON_CODEC => map_icons::source_identity(),
         "source_identity" if codec_id == AREAS_CODEC => areas::source_identity(),
         "source_identity" if codec_id == ROADS_CODEC => roads::source_identity(),
+        "source_identity" if codec_id == WORLD_CODEC => world::source_identity(),
         "source_identity" => positions::source_identity(codec_id),
         "marker_positions" => positions::marker_positions(codec_id),
         "areas" if codec_id == AREAS_CODEC => areas::areas(),
         "roads" if codec_id == ROADS_CODEC => roads::roads(),
+        "world" if codec_id == WORLD_CODEC => world::world(),
+        "world_shapes" if codec_id == WORLD_CODEC => world::shapes(request),
+        "world_textures" if codec_id == WORLD_CODEC => world::textures(request),
         _ => refuse_operation(request),
     };
 }

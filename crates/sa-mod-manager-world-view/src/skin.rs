@@ -1,6 +1,6 @@
 //! A texture that is unpacked in the sizes that are needed, when they are needed.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use sa_mod_manager_volition_codecs::volition_texture::{decode_dxt1, decode_dxt3, decode_dxt5};
 use sa_mod_manager_world_scene::{PackedTexture, PixelForm};
@@ -19,8 +19,11 @@ pub(crate) struct Pixels
 #[derive(Debug)]
 pub struct Skin
 {
-    packed: PackedTexture,
+    packed: Arc<PackedTexture>,
+    is_open: bool,
     sizes: Vec<OnceLock<Pixels>>,
+    /// The same texture for surfaces that nothing is seen through.
+    solid: OnceLock<Arc<Self>>,
 }
 
 impl Skin
@@ -31,16 +34,34 @@ impl Skin
         // A size without pixels says that there are no further ones.
         let there = packed.sizes.iter().take_while(|size| return !size.is_empty()).count();
         packed.sizes.truncate(there);
+        let is_open = packed.is_open;
+        return Self::of(Arc::new(packed), is_open);
+    }
+
+    fn of(packed: Arc<PackedTexture>, is_open: bool) -> Self
+    {
         let halvings = packed.width.max(packed.height).max(1).ilog2();
         let sizes = (0..=halvings).map(|_| return OnceLock::new()).collect();
-        return Self { packed, sizes };
+        return Self { packed, is_open, sizes, solid: OnceLock::new() };
+    }
+
+    /// The texture without its holes. What its pixels say about them can mean something else
+    /// on a wall, as how much it shines.
+    #[must_use]
+    pub fn without_holes(self: &Arc<Self>) -> Arc<Self>
+    {
+        if !self.is_open
+        {
+            return Arc::clone(self);
+        }
+        return Arc::clone(self.solid.get_or_init(|| return Arc::new(Self::of(Arc::clone(&self.packed), false))));
     }
 
     /// Whether some of it can be seen through.
     #[must_use]
     pub fn is_open(&self) -> bool
     {
-        return self.packed.is_open;
+        return self.is_open;
     }
 
     /// How many bytes it takes, packed and in the sizes that were unpacked.
@@ -101,7 +122,7 @@ impl Skin
         };
         let (width, height) = (usize::try_from(width).ok()?, usize::try_from(height).ok()?);
         rgba.truncate(width.checked_mul(height)?.checked_mul(4)?);
-        let is_open = self.packed.is_open;
+        let is_open = self.is_open;
         let pixels: Vec<[u8; 4]> = rgba.as_chunks::<4>().0.iter().map(|pixel| return if is_open { dimmed(*pixel) } else { solid(*pixel) }).collect();
         return (pixels.len() == width.checked_mul(height)?).then_some(Pixels { width, height, pixels });
     }

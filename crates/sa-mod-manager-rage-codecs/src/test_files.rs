@@ -113,7 +113,7 @@ fn put(bytes: &mut [u8], offset: usize, value: &[u8])
     bytes.get_mut(offset..end).expect("inside the file").copy_from_slice(value);
 }
 
-/// An IMG v3 archive. Entries named `.wtd` are stored as resources.
+/// An IMG v3 archive. Textures and models are stored as resources.
 pub(crate) fn image_archive(entries: &[(&str, Vec<u8>)], encrypted: bool) -> Vec<u8>
 {
     let sector = usize::try_from(image_archive::SECTOR_BYTES).expect("sector fits");
@@ -128,7 +128,7 @@ pub(crate) fn image_archive(entries: &[(&str, Vec<u8>)], encrypted: bool) -> Vec
     for (name, bytes) in entries
     {
         let sectors = bytes.len().div_ceil(sector);
-        let is_resource = name.ends_with(".wtd");
+        let is_resource = [".wtd", ".wdr", ".wdd"].iter().any(|ending| return name.ends_with(ending));
         let first = if is_resource
         {
             bytes.get(8..12).expect("resource flags").to_vec()
@@ -228,9 +228,17 @@ pub(crate) fn dictionary(textures: &[TestTexture]) -> Vec<u8>
         names += name.len();
         physical.extend_from_slice(&texture.data);
     }
+    return packed_resource(texture_dictionary::RESOURCE_KIND, segment, physical);
+}
+
+/// An RSC5 resource with these two parts.
+pub(crate) fn packed_resource(kind: u32, mut segment: Vec<u8>, mut physical: Vec<u8>) -> Vec<u8>
+{
+    let virtual_pages = segment.len().div_ceil(256);
+    segment.resize(virtual_pages * 256, 0);
     let physical_shift = (0..15u32)
         .find(|shift| physical.len().div_ceil(256 << shift) <= 0x7FF)
-        .expect("the test textures fit a segment");
+        .expect("the test data fits a segment");
     let physical_pages = physical.len().div_ceil(256 << physical_shift);
     physical.resize(physical_pages * (256 << physical_shift), 0);
     let flags = virtual_pages as u32
@@ -239,7 +247,7 @@ pub(crate) fn dictionary(textures: &[TestTexture]) -> Vec<u8>
         | 0xC000_0000;
     segment.extend_from_slice(&physical);
     let mut bytes = Vec::new();
-    for value in [resource::MAGIC, texture_dictionary::RESOURCE_KIND, flags]
+    for value in [resource::MAGIC, kind, flags]
     {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
@@ -247,7 +255,7 @@ pub(crate) fn dictionary(textures: &[TestTexture]) -> Vec<u8>
     return bytes;
 }
 
-fn virtual_pointer(offset: usize) -> [u8; 4]
+pub(crate) fn virtual_pointer(offset: usize) -> [u8; 4]
 {
     return (0x5000_0000 | offset as u32).to_le_bytes();
 }

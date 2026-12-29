@@ -123,7 +123,7 @@ fn joined(standing: &Standing, model: impl Fn(u32) -> Option<Model>, water: Vec<
         return known.collect();
     };
     let (near, far) = (placed(&standing.near), placed(&standing.far));
-    return World { models, placed: near, far, water };
+    return World { models, placed: near, near_only: 0, far, water };
 }
 
 fn model(listed: &Listed, archived: &BTreeMap<String, Entry>, archive: ReadArchive<'_>) -> Option<Model>

@@ -27,7 +27,7 @@ pub struct ResourceHeader
 
 impl ResourceHeader
 {
-    fn parse(bytes: &[u8]) -> Result<Self, CodecError>
+    pub(crate) fn parse(bytes: &[u8]) -> Result<Self, CodecError>
     {
         let field = |offset: usize| {
             return read_u32(bytes, offset)

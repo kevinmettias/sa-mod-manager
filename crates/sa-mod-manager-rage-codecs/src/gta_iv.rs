@@ -35,6 +35,7 @@ pub mod story_missions;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::indexing_slicing)]
 mod tests;
+mod world;
 mod world_tables;
 
 use crate::archive_cipher::ArchiveCipher;
@@ -44,6 +45,7 @@ pub use item_places::{Choice, ItemPlaces, Span};
 pub use map_icons::{MapIcon, icon_sources, map_icons};
 pub use pause_map::PauseMap;
 pub use scripts::{Edition, Scripts, position_source};
+pub use world::{WorldFiles, city_shapes, city_textures, city_world, world_files};
 
 const EXECUTABLE: &str = "GTAIV.exe";
 /// The folder whose files replace the base game's at run time.

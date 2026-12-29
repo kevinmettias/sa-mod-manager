@@ -708,6 +708,14 @@ fn each_package_with_a_module_has_its_own_crate()
 /// Bundled package plugin and codec manifests must declare checked-in WASM
 /// modules, never host-compiled native implementations, and every checked-in
 /// package module must be declared by a manifest.
+/// The oldest contract that has every call of the host the module imports. One that says less
+/// would not start with an older program, for whatever it is asked, and nobody would know why.
+fn contract_of_module(bytes: &[u8]) -> &'static str
+{
+    const SINCE_1_1: &[u8] = b"read_unpacked_range";
+    return if bytes.windows(SINCE_1_1.len()).any(|name| return name == SINCE_1_1) { "1.1" } else { "1.0" };
+}
+
 #[test]
 fn bundled_package_plugins_use_checked_in_wasm_modules()
 {
@@ -750,16 +758,16 @@ fn bundled_package_plugins_use_checked_in_wasm_modules()
                     .get("module")
                     .and_then(toml::Value::as_str)
                     .unwrap_or_else(|| panic!("{} entry has no module", manifest_path.display()));
-                assert_eq!(
-                    table.get("contract").and_then(toml::Value::as_str),
-                    Some("1.0"),
-                    "{} entry {} declares the host contract",
-                    manifest_path.display(),
-                    module
-                );
                 let module_path = directory.join(module);
                 let bytes = fs::read(&module_path)
                     .unwrap_or_else(|err| panic!("read declared module {}: {err}", module_path.display()));
+                assert_eq!(
+                    table.get("contract").and_then(toml::Value::as_str),
+                    Some(contract_of_module(&bytes)),
+                    "{} entry {} declares the host contract it needs",
+                    manifest_path.display(),
+                    module
+                );
                 assert!(
                     bytes.starts_with(b"\0asm"),
                     "declared module {} is not WebAssembly",

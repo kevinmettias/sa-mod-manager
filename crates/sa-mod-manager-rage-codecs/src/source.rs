@@ -5,7 +5,10 @@ use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
+use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_zlib_with_limit};
 use sha2::{Digest, Sha256};
+
+use crate::image_archive::EntryRange;
 
 /// Read-only access to install files by path relative to the install root, with
 /// `/` between folders. Implemented by the host file system here and by the
@@ -17,6 +20,19 @@ pub trait FileSource
 
     /// Exactly `length` bytes from `offset`.
     fn read_range(&self, path: &str, offset: u64, length: usize) -> Result<Vec<u8>, String>;
+
+    /// What comes out of the zlib stream that lies in `range`, which is `unpacked` bytes long
+    /// or longer. A source that can do it faster does it itself.
+    fn read_unpacked(&self, path: &str, range: EntryRange, unpacked: usize) -> Result<Vec<u8>, String>
+    {
+        let length = usize::try_from(range.length).map_err(|_| return format!("a part of `{path}` is too large"))?;
+        return match decompress_to_vec_zlib_with_limit(&self.read_range(path, range.offset, length)?, unpacked)
+        {
+            Ok(whole) => Ok(whole),
+            Err(stopped) if stopped.status == TINFLStatus::HasMoreOutput => Ok(stopped.output),
+            Err(reason) => Err(format!("unpack a part of `{path}`: {reason}")),
+        };
+    }
 
     /// The absolute offset of the first 32-byte window inside `range` whose
     /// SHA-256 is `fingerprint`, testing every `step` bytes.

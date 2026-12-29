@@ -4,31 +4,38 @@
 [[codec]]
 id = "gta-iv.pause-map"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["source_identity", "map_image"]
 
 # The marks the game and its episodes put on their maps: the textures of `blips.wtd`.
 [[codec]]
 id = "gta-iv.map-icons"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["source_identity", "map_icons"]
 
 [[codec]]
 id = "gta-iv.areas"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["source_identity", "areas"]
 
 [[codec]]
 id = "gta-iv.roads"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["source_identity", "roads"]
+
+# The city itself with its shapes and textures, for the satellite view.
+[[codec]]
+id = "gta-iv.world"
+module = "domain.wasm"
+contract = "1.1"
+operations = ["source_identity", "world", "world_shapes", "world_textures"]
 
 [[codec]]
 namespace = "gta-iv"
 suffix = "-positions"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["source_identity", "marker_positions"]

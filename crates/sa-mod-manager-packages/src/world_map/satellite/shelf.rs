@@ -5,7 +5,7 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use sa_mod_manager_world_scene::{Model, World};
+use sa_mod_manager_world_scene::{Model, PackedTexture, World};
 use sa_mod_manager_world_view::{Look, Skin, Solid, Solids};
 
 use super::readers::Readers;
@@ -35,7 +35,8 @@ impl SortedWorld
     pub(super) fn of(world: World) -> Self
     {
         let mut together: HashMap<String, Vec<u32>> = HashMap::new();
-        for (number, model) in (0..).zip(&world.models)
+        let seen: BTreeSet<u32> = world.placed.iter().chain(&world.far).map(|placed| return placed.model).collect();
+        for (number, model) in (0..).zip(&world.models).filter(|(number, _)| return seen.contains(number))
         {
             match together.get_mut(&model.textures)
             {
@@ -58,6 +59,17 @@ pub(super) enum Wanted
 
 /// The textures of one place, by their names.
 type Skins = HashMap<String, Arc<Skin>>;
+
+fn skins_from(textures: Vec<PackedTexture>) -> Skins
+{
+    return textures.into_iter().map(|texture| return (texture.name.clone(), Arc::new(Skin::new(texture)))).collect();
+}
+
+/// The places where a model has its textures, the one that is looked at first in front.
+fn places_of(model: &Model) -> impl Iterator<Item = &str>
+{
+    return model.textures.split(' ').filter(|place| return !place.is_empty());
+}
 
 struct Kept<T>
 {
@@ -220,7 +232,7 @@ impl<'a> Hands<'a>
     /// Put the textures of these models on the shelf that are not there yet, and give all.
     fn skins_of(&self, models: &[(u32, &'a Model)]) -> HashMap<&'a str, Arc<Skins>>
     {
-        let places: BTreeSet<&str> = models.iter().map(|(_, model)| return model.textures.as_str()).filter(|place| return !place.is_empty()).collect();
+        let places: BTreeSet<&str> = models.iter().flat_map(|(_, model)| return places_of(model)).collect();
         let mut there = HashMap::new();
         let mut missing = Vec::new();
         {
@@ -236,8 +248,7 @@ impl<'a> Hands<'a>
         }
         for (place, textures) in missing.iter().zip(self.asked(&missing, |some| return self.files.textures(some)))
         {
-            let skins: Skins = textures.into_iter().map(|texture| return (texture.name.clone(), Arc::new(Skin::new(texture)))).collect();
-            let skins = Arc::new(skins);
+            let skins = Arc::new(skins_from(textures));
             let mut shelf = self.shelf();
             let used = shelf.clock;
             shelf.skins.insert((*place).to_string(), Kept { what: Arc::clone(&skins), used });
@@ -280,8 +291,10 @@ impl Solids for Hands<'_>
             let skins = self.skins_of(&missing);
             for ((number, model), shape) in missing.iter().zip(shapes)
             {
-                let own = skins.get(model.textures.as_str());
-                let looks = shape.surfaces.iter().map(|surface| return Look { skin: own.and_then(|own| return own.get(&surface.texture).cloned()), color: surface.color });
+                let mut shape = shape;
+                let own = skins_from(std::mem::take(&mut shape.textures));
+                let skin = |name: &String| return own.get(name).or_else(|| return places_of(model).find_map(|place| return skins.get(place)?.get(name)));
+                let looks = shape.surfaces.iter().map(|surface| return Look::new(surface, skin(&surface.texture)));
                 let solid = Some(Arc::new(Solid::new(&shape, looks.collect())));
                 let mut shelf = self.shelf();
                 let used = shelf.clock;
@@ -289,7 +302,10 @@ impl Solids for Hands<'_>
                 solids.insert(*number, solid);
             }
             // One that no answer came for is not asked for again.
-            missing.iter().for_each(|(number, _)| drop(solids.entry(*number).or_default()));
+            for (number, _) in &missing
+            {
+                solids.entry(*number).or_default();
+            }
             self.shelf().make_room();
         }
         return models.iter().map(|model| return solids.get(model).cloned().flatten()).collect();

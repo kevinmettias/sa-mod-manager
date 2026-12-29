@@ -14,7 +14,8 @@ pub struct Model
 {
     /// Where its shape is, in words only the package's module has to understand.
     pub shape: String,
-    /// Where its textures are, in words of the same kind.
+    /// Where its textures are, in words of the same kind. Several places are set apart by
+    /// blanks, and the first one that has a texture is the one it is taken from.
     pub textures: String,
     /// The middle of a ball around it, from its own origin, and how far that reaches.
     pub middle: [f32; 3],
@@ -45,6 +46,9 @@ pub struct World
 {
     pub models: Vec<Model>,
     pub placed: Vec<Placed>,
+    /// So many of the first of `placed` are only seen from close by. From afar a game shows
+    /// what `far` has in their place, or nothing where they are small.
+    pub near_only: u32,
     /// Simple versions of large things, which a game shows from afar. They can have what
     /// the thing itself lacks, as a roof that nobody was meant to see.
     pub far: Vec<Placed>,
@@ -76,6 +80,22 @@ impl Placed
 
 impl World
 {
+    /// The world as it is seen from afar: the simple versions of things and what has none.
+    /// `None` when everything in it is seen from everywhere.
+    #[must_use]
+    pub fn from_afar(&self) -> Option<Self>
+    {
+        let near_only = usize::try_from(self.near_only).ok().filter(|count| return *count > 0)?;
+        let lasting = self.placed.get(near_only..).unwrap_or_default();
+        return Some(Self {
+            models: self.models.clone(),
+            placed: self.far.iter().chain(lasting).copied().collect(),
+            near_only: 0,
+            far: Vec::new(),
+            water: self.water.clone(),
+        });
+    }
+
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8>
     {
@@ -98,6 +118,7 @@ impl World
                 writer.floats(&placed.turn);
             }
         }
+        writer.number(self.near_only);
         writer.count(self.water.len());
         for face in &self.water
         {
@@ -140,6 +161,7 @@ impl World
                 list.push(Placed { model: reader.number()?, place: reader.floats()?, turn: reader.floats()? });
             }
         }
+        world.near_only = reader.number()?;
         for _ in 0..reader.count(WATER_BYTES)?
         {
             world.water.push(WaterFace { corners: [reader.floats()?, reader.floats()?, reader.floats()?] });

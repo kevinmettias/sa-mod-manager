@@ -34,6 +34,14 @@ unsafe extern "C"
         out_ptr: *mut u8,
         out_cap: i32,
     ) -> i32;
+    fn read_unpacked_range(
+        path_ptr: *const u8,
+        path_len: i32,
+        offset: i64,
+        length: i64,
+        out_ptr: *mut u8,
+        out_cap: i32,
+    ) -> i32;
     fn list_directory(
         path_ptr: *const u8,
         path_len: i32,
@@ -152,6 +160,30 @@ pub fn read_contained_range(relative: &str, offset: u64, length: usize) -> Optio
         return None;
     }
     buffer.truncate(read);
+    return Some(buffer);
+}
+
+/// What comes out of the zlib stream in these `length` bytes from `offset`, at most
+/// `unpacked` bytes of it. The host does that many times faster than a module.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read_unpacked(_relative: &str, _offset: u64, _length: u64, _unpacked: usize) -> Option<Vec<u8>>
+{
+    return None;
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn read_unpacked(relative: &str, offset: u64, length: u64, unpacked: usize) -> Option<Vec<u8>>
+{
+    let path = relative.as_bytes();
+    let path_len = i32::try_from(path.len()).ok()?;
+    let (offset, length) = (i64::try_from(offset).ok()?, i64::try_from(length).ok()?);
+    let out_cap = i32::try_from(unpacked).ok()?;
+    let mut buffer = vec![0u8; unpacked];
+    let result = unsafe
+    {
+        read_unpacked_range(path.as_ptr(), path_len, offset, length, buffer.as_mut_ptr(), out_cap)
+    };
+    buffer.truncate(usize::try_from(result).ok()?);
     return Some(buffer);
 }
 

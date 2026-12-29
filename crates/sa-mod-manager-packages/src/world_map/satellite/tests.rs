@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sa_mod_manager_foundation::test_support::test_fixture_root;
-use sa_mod_manager_world_scene::{Face, Model, PackedTexture, Placed, Shape, Surface, World};
+use sa_mod_manager_world_scene::{Face, Model, PackedTexture, PixelForm, Placed, Shape, Surface, World};
 
 use super::super::schema::parse_world_map;
 use super::*;
@@ -33,8 +33,9 @@ fn square(half: f32, color: [u8; 4]) -> Shape
         places: vec![[-half, -half, 0.0], [half, -half, 0.0], [half, half, 0.0], [-half, half, 0.0]],
         on_texture: vec![[0.0; 2]; 4],
         light: vec![[255; 4]; 4],
-        surfaces: vec![Surface { texture: String::new(), color }],
+        surfaces: vec![Surface { color, ..Surface::default() }],
         faces: vec![Face { corners: [0, 1, 2], surface: 0 }, Face { corners: [0, 2, 3], surface: 0 }],
+        textures: Vec::new(),
     };
 }
 
@@ -82,8 +83,8 @@ fn satellite(folder: &Path, identity: &str, has_shapes: bool) -> (Satellite, Arc
     return (Satellite::over(Box::new(files), identity, &source(), folder, [600, 600]).expect("it opens"), asked);
 }
 
-/// Whether the point at a place of the world is red, in the picture of one level.
-fn is_red(satellite: &Satellite, level: usize, world: [f32; 2]) -> bool
+/// Red, green and blue of the point at a place of the world, in the picture of one level.
+fn point_at(satellite: &Satellite, level: usize, world: [f32; 2]) -> [u8; 3]
 {
     let step = 1200.0 / pyramid::counted(satellite.pyramid().level_size(level)[0]);
     // cast: allow the places in here lie on the picture
@@ -92,8 +93,65 @@ fn is_red(satellite: &Satellite, level: usize, world: [f32; 2]) -> bool
     let tile = satellite.tile(place).expect("it is read").expect("it is on the picture");
     // The first point of each row and the first row are the border.
     let mut rows = tile.points.chunks(tile.width).skip(row % 510).skip(1);
-    let point = rows.next().and_then(|row| return row.iter().skip(column % 510).nth(1)).expect("it is in the tile");
-    return point[0] > point[1];
+    return *rows.next().and_then(|row| return row.iter().skip(column % 510).nth(1)).expect("it is in the tile");
+}
+
+fn is_red(satellite: &Satellite, level: usize, world: [f32; 2]) -> bool
+{
+    let [red, green, _] = point_at(satellite, level, world);
+    return red > green;
+}
+
+/// A hall of 400 by 400 metres that is only seen from close by, and a simple version of it.
+struct Hall;
+
+/// One plain colour, blue first, that says that nothing of it is there.
+fn see_through(name: &str, color: [u8; 3]) -> PackedTexture
+{
+    let [red, green, blue] = color;
+    return PackedTexture { name: name.to_string(), width: 1, height: 1, form: PixelForm::Bgra, is_open: true, sizes: vec![vec![blue, green, red, 0]] };
+}
+
+impl WorldFiles for Hall
+{
+    fn world(&self) -> Result<Option<World>, AppError>
+    {
+        let model = |shape: &str| return Model { shape: shape.to_string(), textures: "doors walls".to_string(), reach: 300.0, ..Model::default() };
+        let placed = |model: u32| return Placed { model, place: [0.0; 3], turn: [0.0, 0.0, 0.0, 1.0] };
+        return Ok(Some(World { models: vec![model("hall"), model("simple")], placed: vec![placed(0)], near_only: 1, far: vec![placed(1)], ..World::default() }));
+    }
+
+    fn shapes(&self, names: &[&str], _: f32) -> Result<Option<Vec<Shape>>, AppError>
+    {
+        let shape = |name: &&str| {
+            let mut shape = square(200.0, [255; 4]);
+            shape.surfaces = vec![Surface { texture: "wall".to_string(), color: [255; 4], is_solid: true }];
+            if *name == "simple"
+            {
+                shape.textures = vec![see_through("wall", [30, 200, 30])];
+            }
+            return shape;
+        };
+        return Ok(Some(names.iter().map(shape).collect()));
+    }
+
+    fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    {
+        let set = |name: &&str| return vec![if *name == "walls" { see_through("wall", [200, 30, 30]) } else { see_through("door", [30, 30, 200]) }];
+        return Ok(Some(names.iter().map(set).collect()));
+    }
+}
+
+#[test]
+fn from_afar_the_simple_version_is_seen_and_a_texture_comes_from_the_nearest_place()
+{
+    let folder = test_fixture_root("satellite-hall");
+    let hall = Satellite::over(Box::new(Hall), "files 1", &source(), &folder, [600, 600]).expect("it opens");
+    hall.make(&|_| return true).expect("it is painted");
+    let [red, green, blue] = point_at(&hall, hall.whole_level(), [20.0, 20.0]);
+    assert!(green > red && green > blue, "its own texture, and no hole in it: {red} {green} {blue}");
+    let [red, green, blue] = point_at(&hall, hall.pyramid().finest(), [20.0, 20.0]);
+    assert!(red > green && red > blue, "the one of the second set: {red} {green} {blue}");
 }
 
 #[test]

@@ -8,6 +8,7 @@ description = "Sandboxed WebAssembly host for package-declared executable codec 
 workspace = true
 
 [dependencies]
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
 serde = { version = "1", features = ["derive"] }

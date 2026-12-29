@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use sa_mod_manager_world_scene::Shape;
+use sa_mod_manager_world_scene::{Shape, Surface};
 
 use crate::light::painted;
 use crate::skin::Skin;
@@ -14,6 +14,17 @@ pub struct Look
 {
     pub skin: Option<Arc<Skin>>,
     pub color: [u8; 4],
+}
+
+impl Look
+{
+    /// A surface with this texture on it.
+    #[must_use]
+    pub fn new(surface: &Surface, skin: Option<&Arc<Skin>>) -> Self
+    {
+        let skin = skin.map(|skin| return if surface.is_solid { skin.without_holes() } else { Arc::clone(skin) });
+        return Self { skin, color: surface.color };
+    }
 }
 
 /// One corner of a triangle, all that is painted from it.

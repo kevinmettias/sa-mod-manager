@@ -126,6 +126,47 @@ fn sandboxed_modules_can_use_range_reads_sizes_and_directory_listing()
     std::fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// A module that unpacks what lies at byte 5 of `packed.bin` and answers with it. It fails
+/// when a stream elsewhere, a path that leaves the folder or a place outside its memory is
+/// not refused with the right number.
+fn unpacking_module(packed: usize, unpacked: usize) -> String
+{
+    let call = |path: &str, offset: i64, out: i32| return format!("(call $unpack {path} (i64.const {offset}) (i64.const {packed}) (i32.const {out}) (i32.const {unpacked}))");
+    let must_be = |call: String, wanted: i32| return format!("(if (i32.ne {call} (i32.const {wanted})) (then (unreachable)))");
+    let file = "(i32.const 256) (i32.const 10)";
+    return format!(
+        r#"(module
+            (import "host" "read_unpacked_range" (func $unpack (param i32 i32 i64 i64 i32 i32) (result i32)))
+            (memory (export "memory") 1)
+            (data (i32.const 256) "packed.bin")
+            (data (i32.const 300) "../out.bin")
+            (func (export "alloc") (param i32) (result i32) (i32.const 4096))
+            (func (export "run") (param i32 i32) (result i64)
+                {} {} {} {} {}
+                (i64.const {unpacked})))"#,
+        must_be(call(file, 0, 0), -7),
+        must_be(call(file, -1, 0), -6),
+        must_be(call("(i32.const 300) (i32.const 10)", 5, 0), -2),
+        must_be(call(file, 5, 65_530), -5),
+        must_be(call(file, 5, 0), i32::try_from(unpacked).expect("it is short")),
+    );
+}
+
+#[test]
+fn a_module_gets_a_packed_part_of_a_file_unpacked()
+{
+    let root = std::env::temp_dir().join(format!("sa-mod-manager-plugin-host-unpack-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("create fixture root");
+    let answer = format!(r#"{{"identity":"{}"}}"#, "packed ".repeat(20));
+    let packed = miniz_oxide::deflate::compress_to_vec_zlib(answer.as_bytes(), 6);
+    std::fs::write(root.join("packed.bin"), [b"front".to_vec(), packed.clone(), b"behind".to_vec()].concat()).expect("write fixture file");
+    let module_path = root.join("unpack.wasm");
+    std::fs::write(&module_path, wat::parse_str(unpacking_module(packed.len(), answer.len())).expect("compile fixture module")).expect("write fixture module");
+    let call = || return ModuleCall { label: "test codec", operation: "source_identity", folder: ReadableFolder::plain(&root), input: "{}" };
+    assert_eq!(execute_module(&module_path, "1.1", call()).expect("it unpacks").text, answer);
+    std::fs::remove_dir_all(&root).expect("remove fixture root");
+}
+
 #[test]
 fn sha256_window_scan_finds_a_step_aligned_preimage()
 {

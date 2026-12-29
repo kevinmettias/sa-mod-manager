@@ -2663,6 +2663,7 @@ the system interface WASI, cannot be started.
 | `read_file` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Reads a whole file of up to 64 MiB into `out_ptr`. Returns the number of bytes. |
 | `file_size` | `(path_ptr: i32, path_len: i32) -> i64` | The size in bytes. |
 | `read_file_range` | `(path_ptr: i32, path_len: i32, offset: i64, out_ptr: i32, out_cap: i32) -> i32` | Reads up to `out_cap` bytes from `offset` on. Returns the number of bytes, 0 after the end. |
+| `read_unpacked_range` | `(path_ptr: i32, path_len: i32, offset: i64, length: i64, out_ptr: i32, out_cap: i32) -> i32` | Unpacks the zlib stream that lies in the `length` bytes from `offset` on, some twenty times as fast as a module can. What follows the stream is ignored. Returns the number of bytes that came out, at most `out_cap`. Since contract `1.1`. |
 | `list_directory` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Writes a JSON list, sorted by name, of `{"name", "dir", "len", "modified_unix"}`. The path `"."` or an empty one is the opened folder. Returns the number of bytes. |
 | `sha256_file` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Writes `sha256:` and 64 hexadecimal digits. Returns the number of bytes. |
 | `find_sha256_window` | `(path_ptr: i32, path_len: i32, start: i64, end: i64, fingerprint_ptr: i32, step: i32) -> i64` | Looks between `start` and `end`, at most 512 MiB, in steps of `step`, for 32 bytes whose SHA-256 is the 32 bytes at `fingerprint_ptr`. Returns their offset in the file, or -1. It finds a known key without having the key in the package. |
@@ -2676,7 +2677,8 @@ A negative result is an error:
 | -3 | Too large. |
 | -4 | The buffer is too small. Nothing useful was written. |
 | -5 | Could not be read, or an address lies outside the module's memory. |
-| -6 | A negative offset, in `read_file_range`. |
+| -6 | A negative offset, in `read_file_range` and `read_unpacked_range`. |
+| -7 | The stream is damaged or ends too early, in `read_unpacked_range`. |
 
 **Paths** are relative to the one folder the host opens for the call, with `/` between folders. An absolute
 path, a `\` and `..` are refused, and so is a link that leads out of the folder. For most operations the
@@ -2694,21 +2696,29 @@ a drawing and what is painted of a world are kept by `source_identity`. You have
 For a game whose world is to be shown from above. In Rust, `world_response`, `shapes_response` and
 `textures_response` of the guest crate write them from the types of `sa-mod-manager-world-scene`. All numbers have
 four bytes, the lowest first; whole ones are `u32`, the others `f32`. A *text* is its length in bytes and then its
-UTF-8, a *list* is its length and then its items. Every answer begins with the number `1`, the form of all this.
+UTF-8, a *list* is its length and then its items. Every answer begins with the number `2`, the form of all this.
 
-- **`world`**: the list of models; the list of what stands somewhere; the list of simple versions, which are only
-  used where nothing else is; the list of water faces.
+- **`world`**: the list of models; the list of what stands somewhere; the list of simple versions; how many of the
+  first things of the list are only seen from close by; the list of water faces.
   - A model: the name of its shape and the name of its set of textures, both texts that you choose and get back;
-    the middle of a ball around it as x, y, z, and the radius of the ball.
+    the middle of a ball around it as x, y, z, and the radius of the ball. A model can have its textures in several
+    sets: set their names apart by blanks, and the first set that has a texture of the wanted name gives it. A set
+    that many models share is then read once.
   - The first number of a place grows to the right of the map and the second one to its top. If those of your game
     run the other way, turn them around.
   - What stands somewhere: the number of its model in the list, counted from 0; its place x, y, z; and how it is
     turned, as x, y, z, w. `z` is up.
+  - A game with a large world has simple versions of its things for the distance. The picture of the whole world is
+    painted from these when you say how many things are only seen from close by: put those first in the list. From
+    afar the simple versions and the rest of the list are seen, from close by the list alone. With `0` everything is
+    seen from everywhere. In both cases a simple version also fills a place where nothing else is.
   - A water face: three corners as x, y, z.
 - **`world_shapes`**: a list of shapes. A shape is the number of its corners; x, y, z of each; its place on the
   texture as two numbers of each; its light as red, green, blue and one byte more of each; the list of surfaces;
-  the list of triangles. A surface is the name of its texture, empty for none, and red, green, blue and how solid
-  it is, a byte each. A triangle is three corner numbers and the number of its surface.
+  the list of triangles; the list of textures that come with the shape itself, which go before those of its sets. A
+  surface is the name of its texture, empty for none; red, green, blue and how solid it is, a byte each; and `1` when
+  nothing is seen through it whatever its texture says, or `0`. A triangle is three corner numbers and the number of
+  its surface.
 - **`world_textures`**: a list with a list of textures for each name. A texture is its name; its width; its height;
   its form, `1`, `3` or `5` for DXT1, DXT3 and DXT5 and `32` for blue, green, red and how solid, a byte each; `1`
   when something can be seen through it, or `0`; and the list of its sizes, the largest first and each next one
@@ -2729,7 +2739,8 @@ memories, tail calls and extended constants are switched off.
 ### Contract version
 
 The `contract` of a `[[codec]]` or `[[plugin]]` entry says which version of this part the module was written
-for. At present there is one, `"1.0"`. A module works when the first number is the same as the host's and the
+for. The host has `1.1`, which added `read_unpacked_range` to `1.0`. A module that imports it says `1.1` in all of
+its entries. A module works when the first number is the same as the host's and the
 version is not newer; anything else makes the loader refuse the package. It has nothing to do with the
 `contract` of `package.toml`.
 

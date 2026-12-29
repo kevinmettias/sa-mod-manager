@@ -280,6 +280,13 @@ impl MapPicture
         return level < if self.photo.is_some() { self.coarsest() } else { ENLARGED_LEVELS };
     }
 
+    /// The finest level that is quickly there while a finer tile is painted, for a picture
+    /// whose finer ones take long.
+    pub(crate) fn ready_level(&self) -> Option<usize>
+    {
+        return self.photo.as_ref().map(Photo::ready_level);
+    }
+
     /// One tile with a one-pixel border taken from its neighbours, so linear
     /// filtering leaves no seam between two tiles. Returns the tile's own width
     /// and height, without the border, beside the pixels.

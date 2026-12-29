@@ -1,13 +1,13 @@
 [[plugin]]
 id = "gta-iv.save-recency"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["save_recency"]
 
 [[plugin]]
 id = "gta-iv.diagnose"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["diagnose"]
 
 # Reads the game's archives. Every one the game ships has an encrypted table of
@@ -15,6 +15,6 @@ operations = ["diagnose"]
 [[plugin]]
 id = "gta-iv.archive-format"
 module = "domain.wasm"
-contract = "1.0"
+contract = "1.1"
 operations = ["archive_format"]
 archive_extensions = ["rpf"]

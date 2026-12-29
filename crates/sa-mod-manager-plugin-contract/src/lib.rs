@@ -95,6 +95,10 @@ pub mod host_files
     /// `(path_ptr: i32, path_len: i32, offset: i64, out_ptr: i32, out_cap: i32)
     /// -> i32`: at most `out_cap` bytes from `offset`, and how many.
     pub const READ_FILE_RANGE: &str = "read_file_range";
+    /// `(path_ptr: i32, path_len: i32, offset: i64, length: i64, out_ptr: i32,
+    /// out_cap: i32) -> i32`: unpacks the zlib stream that lies in the `length` bytes
+    /// from `offset`; at most `out_cap` bytes of what comes out, and how many.
+    pub const READ_UNPACKED_RANGE: &str = "read_unpacked_range";
     /// `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32`: a
     /// JSON array of `{"name": string, "dir": bool}`; `"."` is the folder itself.
     pub const LIST_DIRECTORY: &str = "list_directory";
@@ -106,8 +110,8 @@ pub mod host_files
     /// window in the range whose SHA-256 is the 32-byte fingerprint.
     pub const FIND_SHA256_WINDOW: &str = "find_sha256_window";
     /// Every call, for a check of what a module imports.
-    pub const ALL: [&str; 6] =
-        [READ_FILE, FILE_SIZE, READ_FILE_RANGE, LIST_DIRECTORY, SHA256_FILE, FIND_SHA256_WINDOW];
+    pub const ALL: [&str; 7] =
+        [READ_FILE, FILE_SIZE, READ_FILE_RANGE, READ_UNPACKED_RANGE, LIST_DIRECTORY, SHA256_FILE, FIND_SHA256_WINDOW];
 
     /// There is no such file or folder.
     pub const NOT_FOUND: i32 = -1;
@@ -121,6 +125,8 @@ pub mod host_files
     pub const UNAVAILABLE: i32 = -5;
     /// The range lies outside the file.
     pub const INVALID_RANGE: i32 = -6;
+    /// What lies there is not packed as it should be.
+    pub const DAMAGED: i32 = -7;
 
     /// Largest file [`READ_FILE`] hands out; read a larger one in ranges.
     pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;

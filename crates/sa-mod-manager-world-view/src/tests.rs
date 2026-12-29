@@ -38,8 +38,9 @@ fn plate(half: f32, color: [u8; 4], skin: Option<Arc<Skin>>) -> Arc<Solid>
         places: vec![[-half, -half, 0.0], [half, -half, 0.0], [half, half, 0.0], [-half, half, 0.0]],
         on_texture: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
         light: vec![[255; 4]; 4],
-        surfaces: vec![Surface { texture: String::new(), color }],
+        surfaces: vec![Surface { color, ..Surface::default() }],
         faces: vec![Face { corners: [0, 1, 2], surface: 0 }, Face { corners: [0, 2, 3], surface: 0 }],
+        textures: Vec::new(),
     };
     return Arc::new(Solid::new(&shape, vec![Look { skin, color }]));
 }

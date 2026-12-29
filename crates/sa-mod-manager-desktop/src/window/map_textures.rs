@@ -27,7 +27,8 @@ const KEPT_UNUSED: Duration = Duration::from_secs(30);
 /// one before.
 const FADE: Duration = Duration::from_millis(400);
 
-/// How many tiles are painted at the same time, each on a thread of its own.
+/// How many tiles are painted at the same time, each on a thread of its own. As many
+/// again may be read that are there already.
 const PAINTED_AT_ONCE: usize = 6;
 
 /// One tile: the picture level, its column and its row.
@@ -68,7 +69,9 @@ impl Easel
     /// Begin a tile, unless it is begun already or enough others are.
     fn begin(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, look: MapLook, key: TileKey)
     {
-        if self.begun.len() >= PAINTED_AT_ONCE || !self.begun.insert(key)
+        let is_ready = |level: usize| return picture.ready_level().is_some_and(|ready| return level >= ready);
+        let alike = self.begun.iter().filter(|(level, ..)| return is_ready(*level) == is_ready(key.0)).count();
+        if alike >= PAINTED_AT_ONCE || !self.begun.insert(key)
         {
             return;
         }
@@ -112,6 +115,9 @@ pub(crate) struct MapTextures
     uploaded: usize,
     /// A tile in sight has to wait for the next frame.
     is_waiting: bool,
+    /// What stands in for one is coarser than it has to be: the picture before still looks
+    /// better there.
+    is_rough: bool,
     /// When the map was drawn last.
     drawn_at: Option<Instant>,
 }
@@ -120,7 +126,8 @@ pub(crate) struct MapTextures
 struct Before
 {
     tiles: BTreeMap<TileKey, UploadedTile>,
-    /// Since when the new tiles have been coming through: from when all are there.
+    /// Since when the new tiles have been coming through: from when each place has its own, or
+    /// the finest one that is quickly there.
     since: Option<Instant>,
 }
 
@@ -142,7 +149,7 @@ impl MapTextures
             self.size = picture.size();
             self.look = look;
         }
-        else if let Some(before) = &mut self.before && !self.is_waiting
+        else if let Some(before) = &mut self.before && !self.is_rough
         {
             let since = *before.since.get_or_insert_with(Instant::now);
             if since.elapsed() >= FADE
@@ -153,6 +160,7 @@ impl MapTextures
         self.frame = self.frame.wrapping_add(1);
         self.uploaded = 0;
         self.is_waiting = false;
+        self.is_rough = false;
         self.drawn_at = Some(Instant::now());
     }
 
@@ -194,15 +202,18 @@ impl MapTextures
     pub(crate) fn part(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey) -> Option<TexturePart>
     {
         self.take_painted(context);
+        // What is there already comes long before what has to be painted.
+        let ready = picture.ready_level().unwrap_or(0).max(key.0);
         for (place, square) in stand_ins(key, picture.coarsest())
         {
-            // Only the tile that is wanted is painted, not those that stand in for it.
-            let is_skipped = place != key && picture.is_made_beside(place.0) && !self.tiles.contains_key(&place);
-            if !is_skipped && let Some((texture, size)) = self.tile(context, picture, place)
+            let is_quick = self.tiles.contains_key(&place) || !picture.is_made_beside(place.0);
+            if is_worth_asking(place.0, [key.0, ready], is_quick) && let Some((texture, size)) = self.tile(context, picture, place)
             {
+                self.is_rough |= place.0 > ready;
                 return Some((texture, without_border(size, square)));
             }
         }
+        self.is_rough = true;
         return None;
     }
 
@@ -279,6 +290,14 @@ impl MapTextures
     {
         return self.is_waiting || self.before.is_some();
     }
+}
+
+/// Whether to ask for a tile of this level where `wanted` is to be shown and `ready` is the
+/// finest level that only has to be read. Of what takes long, nothing else is made: it would
+/// only stand in for the wanted one.
+fn is_worth_asking(level: usize, [wanted, ready]: [usize; 2], is_quick: bool) -> bool
+{
+    return is_quick || level == wanted || level == ready;
 }
 
 /// The tiles that show the place of a tile, from itself to the coarsest, each with the
@@ -411,6 +430,15 @@ mod tests
         let (parts, is_waiting) = draw(&mut textures);
         assert!(!is_waiting);
         assert!(parts.iter().all(|part| return part.min.x < 0.01), "all eight are there");
+    }
+
+    #[test]
+    fn while_a_fine_tile_is_painted_the_finest_one_that_is_ready_stands_in()
+    {
+        // Seen from close by, where the levels from 5 on are there and the coarsest is 9.
+        let asked = |wanted: usize| return (wanted..=9).filter(|level| return is_worth_asking(*level, [wanted, 5.max(wanted)], *level == 9)).collect::<Vec<_>>();
+        assert_eq!(asked(2), [2, 5, 9], "3 and 4 would have to be painted too");
+        assert_eq!(asked(6), [6, 9], "it is as quickly there as any other");
     }
 
     #[test]
