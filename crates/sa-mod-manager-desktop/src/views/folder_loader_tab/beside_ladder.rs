@@ -68,7 +68,7 @@ fn picked_folder(ui: &mut egui::Ui, look: &LoaderLook<'_>, asks: &mut Vec<Loader
             {
                 asks.push(LoaderAsk::Files(row.name.clone()));
             }
-            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::folder_loader::DETAILS).clicked()
+            if labeled_button(ui, Icon::Text, "Details", Weight::Plain).explained(&hints::folder_loader::DETAILS).clicked()
             {
                 asks.push(LoaderAsk::Details(row.mod_id.clone()));
             }

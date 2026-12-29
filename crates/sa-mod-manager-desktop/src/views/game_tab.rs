@@ -185,7 +185,7 @@ impl ManagerWindow
                 }
                 if !is_known || asking > 0
                 {
-                    let button = labeled_button(ui, Icon::Remove, "Turn off", Weight::Plain);
+                    let button = labeled_button(ui, Icon::Power, "Turn off", Weight::Plain);
                     if button.explained(&hints::games::ASK_OFF).clicked()
                     {
                         self.remove_steam_launch_prompt();

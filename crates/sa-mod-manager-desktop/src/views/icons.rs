@@ -103,6 +103,9 @@ pub(crate) enum Icon
     Redo,
     Lock,
     LockOpen,
+    /// Something is kept safe; a lock says that it is not open yet.
+    Shield,
+    Power,
     Dumbbell,
     Star,
     StarFilled,
@@ -403,6 +406,14 @@ impl Icon
                 Path(&[[15.5, 7.5], [15.5, 11.0]]),
                 Dot(12.0, 15.7, 1.4),
             ],
+            Icon::Shield => &[
+                Loop(&[[12.0, 2.8], [19.5, 5.5], [19.5, 11.5], [17.4, 16.6], [12.0, 21.2], [6.6, 16.6], [4.5, 11.5], [4.5, 5.5]]),
+                Path(&[[8.6, 11.8], [11.1, 14.3], [15.6, 9.2]]),
+            ],
+            Icon::Power => &[
+                Path(&[[12.0, 3.0], [12.0, 11.5]]),
+                Arc { middle: [12.0, 13.0], radius: 7.6, from: 0.86, to: 1.64 },
+            ],
             Icon::LockOpen => &[
                 Loop(&[[5.5, 11.0], [18.5, 11.0], [18.5, 20.5], [5.5, 20.5]]),
                 Path(&[[8.5, 11.0], [8.5, 6.0]]),
@@ -564,14 +575,14 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 64] = [
+    const ALL: [Icon; 66] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Globe, Icon::Block, Icon::Area, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
-        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory, Icon::Help,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Shield, Icon::Power, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory, Icon::Help,
     ];
 
     #[test]

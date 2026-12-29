@@ -166,7 +166,7 @@ impl ManagerWindow
         path_line(ui, &hints::mods::KEPT_SETTINGS, &item.path);
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(hints::mods::DETAILS.named("Details")).clicked()
+            if labeled_button(ui, Icon::Text, "Details", Weight::Plain).explained(hints::mods::DETAILS.named("Details")).clicked()
             {
                 self.open_mod_details(&entry.id);
             }

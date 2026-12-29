@@ -232,7 +232,7 @@ fn done(ui: &mut egui::Ui, package: &TrayPackage, id: &str, around: &Around, ask
         {
             asks.push(ImportAsk::SwitchOn(id.to_string()));
         }
-        if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::import::DETAILS).clicked()
+        if labeled_button(ui, Icon::Text, "Details", Weight::Plain).explained(&hints::import::DETAILS).clicked()
         {
             asks.push(ImportAsk::Details(id.to_string()));
         }

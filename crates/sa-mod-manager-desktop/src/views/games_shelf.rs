@@ -193,6 +193,19 @@ fn paint_line(ui: &egui::Ui, line: Rect, words: &Arc<Galley>, color: Color32)
     ui.painter().galley(pos2(line.left(), line.center().y - words.size().y / 2.0), words.clone(), color);
 }
 
+/// The name with its last word, which is what tells two editions of a game apart: `Saints Row:
+/// The… Remastered`. Whole where it fits.
+fn shorter_name(name: &str, fits: impl Fn(&str) -> bool) -> String
+{
+    let words: Vec<&str> = name.split(' ').collect();
+    let Some((last, before)) = words.split_last().filter(|_| return !fits(name)) else
+    {
+        return name.to_string();
+    };
+    let shorter = (1..before.len()).rev().map(|count| return format!("{}\u{2026} {last}", before.iter().take(count).copied().collect::<Vec<_>>().join(" ").trim_end_matches(':')));
+    return shorter.into_iter().find(|shorter| return fits(shorter)).unwrap_or_else(|| return name.to_string());
+}
+
 /// The mark on the cover of the game that is open.
 fn paint_open_mark(ui: &egui::Ui, cover: Rect, ink: &Colors)
 {
@@ -228,7 +241,9 @@ fn cover_card(ui: &mut egui::Ui, width: f32, game: &ShelfGame, is_open: bool) ->
     let row = |index: f32| return Rect::from_min_size(pos2(cell.left(), cover.bottom() + 8.0 + LINE * index), vec2(width, LINE));
     let small = FontId::proportional(theme::SMALL_SIZE);
     let name_ink = if game.is_there { ink.text } else { ink.muted };
-    paint_line(ui, row(0.0), &cut(ui, &game.name, theme::strong_font(ui.style(), theme::BODY_SIZE), name_ink, width), name_ink);
+    let font = theme::strong_font(ui.style(), theme::BODY_SIZE);
+    let name = shorter_name(&game.name, |name| return ui.painter().layout_no_wrap(name.to_string(), font.clone(), name_ink).size().x <= width);
+    paint_line(ui, row(0.0), &cut(ui, &name, font.clone(), name_ink, width), name_ink);
     paint_progress(ui, row(1.05), &words);
     paint_line(ui, row(2.1), &cut(ui, &words.profile, small.clone(), ink.muted, width), ink.muted);
     paint_line(ui, row(3.05), &cut(ui, &words.played, small, ink.faint, width), ink.faint);
@@ -404,6 +419,17 @@ mod tests
 {
     use super::*;
     use crate::window::GameShelf;
+
+    #[test]
+    fn a_long_name_keeps_the_word_that_tells_it_from_its_neighbour()
+    {
+        let within = |most: usize| return move |name: &str| return name.chars().count() <= most;
+        let name = "Saints Row: The Third Remastered";
+        assert_eq!(shorter_name(name, within(40)), name);
+        assert_eq!(shorter_name(name, within(27)), "Saints Row: The\u{2026} Remastered");
+        assert_eq!(shorter_name(name, within(22)), "Saints Row\u{2026} Remastered");
+        assert_eq!(shorter_name("Remastered", within(4)), "Remastered", "one word is cut elsewhere");
+    }
 
     #[test]
     fn the_covers_fill_the_row_and_are_never_too_small_or_too_large()

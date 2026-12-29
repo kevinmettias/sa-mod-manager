@@ -239,6 +239,11 @@ hints! {
         why: "You do not take them for crashes at the start.",
         when: "For instance after the computer was turned off while the game was open.",
     }
+    LEGEND_GAINED = "Done on the checklist" {
+        what: "A green figure over a bar says how many things of the checklist were done in that time, as the saves before and after it tell.",
+        why: "Hours alone do not say whether an evening brought you further.",
+        when: "When you look for the evening on which you got a lot done. The hint of a bar names what it was.",
+    }
     LEGEND_NOW = "Playing now" {
         what: "The bar of this colour is the run that goes on at this moment. It grows while you play.",
         why: "You see how long you have been playing without leaving the game for a clock.",

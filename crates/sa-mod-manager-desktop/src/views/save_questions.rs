@@ -50,7 +50,7 @@ pub(super) fn protection_chip(ui: &mut egui::Ui, is_changing: bool, has_staged: 
 {
     let (chip, said) = match (is_changing, has_staged)
     {
-        (false, _) => (Chip::new("Protected", false).icon(Icon::Lock), Said::from(&hints::saves::PROTECTED)),
+        (false, _) => (Chip::new("Protected", false).icon(Icon::Shield), Said::from(&hints::saves::PROTECTED)),
         (true, true) => (
             Chip::new("Changing", true).icon(Icon::LockOpen),
             hints::saves::CHANGING.refused("Changes wait for this save. Apply or drop them, and it can be protected again"),

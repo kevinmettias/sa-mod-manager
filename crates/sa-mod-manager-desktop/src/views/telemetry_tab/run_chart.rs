@@ -122,6 +122,15 @@ pub(in crate::views) fn run_chart<'a>(ui: &mut egui::Ui, title: impl Into<Said<'
             {
                 legend(ui, colors(ui).accent, "played", &hints::telemetry::LEGEND_PLAYED);
             }
+            // The figures over the bars, which no bar explains.
+            if runs.iter().any(|run| return brought.get(&run.created_unix).is_some_and(|session| return gained_in_figures(session).is_some()))
+            {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    let figure = ui.label(theme::strong(ui, "+3", theme::TINY_SIZE).color(colors(ui).done));
+                    figure.union(ui.label(theme::muted(ui, "done on the checklist"))).explained(&hints::telemetry::LEGEND_GAINED);
+                });
+            }
             for (_, color, words, about) in others.into_iter().filter(|(is_there, ..)| return *is_there)
             {
                 legend(ui, color, words, about);

@@ -52,7 +52,7 @@ impl ManagerWindow
                         let about = format!("{}  \u{b7}  {state}", ago(*at));
                         let line = ListLine { icon: Icon::Library, color, title: &display.title, told: &about, is_chosen: false };
                         let shown = line.show(ui, |ui| {
-                            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::import::DETAILS).clicked()
+                            if labeled_button(ui, Icon::Text, "Details", Weight::Plain).explained(&hints::import::DETAILS).clicked()
                             {
                                 opened = Some(id.clone());
                             }
