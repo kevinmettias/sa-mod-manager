@@ -55,7 +55,10 @@ impl RouteWish
 fn region_around(nearest: &[ListedItem]) -> Option<(&str, usize)>
 {
     let region_of = |item: &ListedItem| return item.place.as_ref().and_then(|place| return place.region.clone());
-    let around = nearest.first()?.place.as_ref()?.region.as_deref()?;
+    let first = nearest.first()?.place.as_ref()?;
+    // Without a distance the first one is not the nearest.
+    first.distance?;
+    let around = first.region.as_deref()?;
     let count = nearest.iter().filter(|item| return region_of(item).as_deref() == Some(around)).count();
     return (count < nearest.len()).then_some((around, count));
 }
@@ -219,5 +222,11 @@ mod tests
         assert_eq!(region_around(&in_regions(&[Some("North"), Some("North")])), None);
         assert_eq!(region_around(&in_regions(&[None, Some("North")])), None, "nobody knows where that is");
         assert_eq!(region_around(&[]), None);
+        let mut anywhere = in_regions(&[Some("North"), Some("South")]);
+        for place in anywhere.iter_mut().filter_map(|item| return item.place.as_mut())
+        {
+            place.distance = None;
+        }
+        assert_eq!(region_around(&anywhere), None, "the save does not say where the player is");
     }
 }

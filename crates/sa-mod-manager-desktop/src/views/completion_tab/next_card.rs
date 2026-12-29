@@ -6,6 +6,7 @@ use eframe::egui;
 use super::ChecklistAction;
 use super::group_cards::GroupSign;
 use super::item_row::{ItemRow, facts_of_item, sign_of_item, small_font};
+use super::region_table::WantedList;
 use super::route_card::{PlannedWay, route_card};
 use super::route_wish::route_menu;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
@@ -118,18 +119,30 @@ impl AtRisk
 }
 
 /// What the card is made of: everything with a place that can be done now, the nearest first.
+/// Where the save does not say where the player is, it is everything in the order of the
+/// checklist.
 struct Nearest
 {
     items: Vec<ListedItem>,
+    is_by_distance: bool,
     /// How much can be done now with what has no place: so much the whole list then shows.
     all: usize,
     at_risk: Option<AtRisk>,
 }
 
+/// The order the things are looked through in. Nothing before their places are read: until
+/// then nobody knows whether there will be a distance.
+fn grouping_of(knows_player: bool, knows_places: bool) -> Option<ChecklistGrouping>
+{
+    return if knows_player { Some(ChecklistGrouping::Nearest) } else { knows_places.then_some(ChecklistGrouping::Category) };
+}
+
 fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Nearest>
 {
+    let grouping = grouping_of(!checklist.players.is_empty(), !checklist.places.is_empty())?;
+    let is_by_distance = grouping == ChecklistGrouping::Nearest;
     let request = ListingRequest {
-        grouping: ChecklistGrouping::Nearest,
+        grouping,
         filter: ChecklistFilter::Now.where_told(checklist.report.story.is_some()),
         counted_only: narrowed.counted_only,
         region: narrowed.region,
@@ -139,7 +152,9 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Neares
     let groups = listed_groups(checklist, &request);
     let all = groups.iter().map(|group| return group.items.len()).sum();
     let at_risk = AtRisk::among(groups.iter().flat_map(|group| return &group.items));
-    return groups.into_iter().next().map(|group| return Nearest { items: group.items, all, at_risk });
+    let groups = groups.into_iter().take(if is_by_distance { 1 } else { usize::MAX });
+    let items: Vec<ListedItem> = groups.flat_map(|group| return group.items).collect();
+    return (!items.is_empty()).then_some(Nearest { items, is_by_distance, all, at_risk });
 }
 
 /// What the card lists with so many kinds at most, for a map to mark.
@@ -164,10 +179,10 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
     }).inner;
 }
 
-/// The card with so many kinds at most; nothing while no place of an item is known.
+/// The card with so many kinds at most; nothing while the places of the items are read.
 fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
-    let Nearest { items: nearest, all, at_risk } = nearest_first(checklist, narrowed)?;
+    let Nearest { items: nearest, is_by_distance, all, at_risk } = nearest_first(checklist, narrowed)?;
     let kinds = next_items(&nearest, narrowed.goals, checklist.report.story.as_ref());
     if kinds.is_empty()
     {
@@ -188,7 +203,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 let whole_list = ui.button(format!("All {}", thousands(all))).explained(&hints::story::ALL_NOW);
                 if whole_list.clicked()
                 {
-                    action = Some(ChecklistAction::ListNearest);
+                    action = Some(if is_by_distance { ChecklistAction::ListNearest } else { ChecklistAction::List(ChecklistFilter::Now) });
                 }
                 if let Some(wish) = route_menu(ui, checklist, (&nearest, &kinds), whole_button)
                 {
@@ -200,7 +215,14 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         {
             action = Some(ChecklistAction::List(ChecklistFilter::Ending));
         }
-        ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where()))).explained(&hints::story::NEAREST_FROM);
+        if is_by_distance
+        {
+            ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where()))).explained(&hints::story::NEAREST_FROM);
+        }
+        else
+        {
+            ui.label(theme::muted(ui, hints::story::NEXT_ANYWHERE.name)).explained(&hints::story::NEXT_ANYWHERE);
+        }
         let goals = kinds.iter().take(most).filter(|next| return next.is_goal).count();
         let others = kinds.iter().take(most).skip(goals);
         let mut words = TurnWords::of(others.map(|next| return (next.turn, next.item.standing.as_ref())));
@@ -232,7 +254,8 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
             let (category, item) = (next.item.category_id.clone(), next.item.id.clone());
             if row.clicked()
             {
-                action = Some(ChecklistAction::ShowOnMap { category, item });
+                let has_place = is_by_distance || checklist.is_on_map(&category, &item);
+                action = Some(if has_place { ChecklistAction::ShowOnMap { category, item } } else { ChecklistAction::ListRegion(WantedList { region: None, category: Some(category) }) });
             }
             else if row.hovered()
             {
@@ -383,6 +406,14 @@ mod tests
         let named = |kinds: [(&str, usize); 4]| return kinds.map(|(name, others)| return (name.to_string(), others)).to_vec();
         assert_eq!(kinds(&[]), named([("races", 0), ("tags", 0), ("gyms", 0), ("jumps", 1)]));
         assert_eq!(kinds(&["jumps", "gyms", "of another game"]), named([("gyms", 0), ("jumps", 1), ("races", 0), ("tags", 0)]));
+    }
+
+    #[test]
+    fn a_save_that_does_not_say_where_the_player_is_still_has_something_next()
+    {
+        assert_eq!(grouping_of(true, true), Some(ChecklistGrouping::Nearest));
+        assert_eq!(grouping_of(false, true), Some(ChecklistGrouping::Category));
+        assert_eq!(grouping_of(false, false), None, "the places are still read");
     }
 
     #[test]

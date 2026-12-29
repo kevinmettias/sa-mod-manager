@@ -77,6 +77,11 @@ hints! {
         why: "What is sold has no place of its own, so it would never stand among the nearest things.",
         when: "When you have money to spend and pass by anyway.",
     }
+    NEXT_ANYWHERE = "One of each kind, wherever it is" {
+        what: "The first thing of each kind that can be done now, in the order of the checklist. A save of this game does not say where you are, so nothing here is told by its distance.",
+        why: "You still see at once what this save lets you do next, and what it is worth.",
+        when: "To begin with what is close, plan a route: the map then asks where you are and leads to the nearest first.",
+    }
     NEXT_GOALS = "Your goals" {
         what: "The kinds of things that you marked with a star on the Completion page. Each stands here with the nearest one that can be done now, before everything else.",
         why: "What you decided to go for is not lost among a hundred other things.",

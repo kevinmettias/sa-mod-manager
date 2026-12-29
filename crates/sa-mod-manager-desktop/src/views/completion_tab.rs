@@ -300,7 +300,7 @@ impl ManagerWindow
     pub(super) fn knows_what_is_next(&self) -> bool
     {
         let checklist = self.completion.checklist.as_ref();
-        return checklist.map_or(self.completion.is_loading(), |checklist| return !checklist.players.is_empty());
+        return checklist.map_or(self.completion.is_loading(), |checklist| return !checklist.players.is_empty() || !checklist.places.is_empty());
     }
 
     /// What to do next in the game, for another page.
@@ -327,6 +327,18 @@ impl ManagerWindow
                 self.list_nearest();
                 self.tab = UiTab::Completion;
             }
+            Some(ChecklistAction::List(filter)) =>
+            {
+                self.list_only(filter);
+                self.completion.character = None;
+                self.tab = UiTab::Completion;
+            }
+            Some(ChecklistAction::ListRegion(wanted)) =>
+            {
+                self.list_region(wanted);
+                self.completion.character = None;
+                self.tab = UiTab::Completion;
+            }
             Some(ChecklistAction::PlanRoute(wish)) =>
             {
                 self.completion.checklist = Some(checklist);
@@ -349,6 +361,25 @@ impl ManagerWindow
         let everywhere = Narrowed { counted_only: false, region: None, character: None, goals: &self.completion.goals, way: None };
         let checklist = self.completion.checklist.as_ref();
         return checklist.map(|checklist| return nearest_of_each_kind(checklist, everywhere, most)).unwrap_or_default();
+    }
+
+    /// List by category what this filter lets through. What says so counts everything, so
+    /// nothing else may hide a part of it.
+    fn list_only(&mut self, filter: ChecklistFilter)
+    {
+        (self.completion.filter, self.completion.grouping) = (filter, ChecklistGrouping::Category);
+        self.completion.counted_only = false;
+        self.completion.region = None;
+        self.completion.search.clear();
+    }
+
+    fn list_region(&mut self, WantedList { region, category }: WantedList)
+    {
+        self.completion.region = region;
+        self.completion.grouping = ChecklistGrouping::Category;
+        self.completion.search.clear();
+        self.completion.just_opened.clone_from(&category);
+        self.completion.expanded.extend(category);
     }
 
     fn list_nearest(&mut self)
@@ -636,25 +667,11 @@ impl ManagerWindow
             Some(ChecklistAction::OpenMore { groups, regions }) => self.completion.open_more(groups, &regions),
             Some(ChecklistAction::CloseMore { groups, regions }) => self.completion.close_more(&groups, regions),
             Some(ChecklistAction::TurnRegion(region)) => self.completion.turn_region(region),
-            Some(ChecklistAction::List(filter)) =>
-            {
-                (self.completion.filter, self.completion.grouping) = (filter, ChecklistGrouping::Category);
-                // The card counts everything, so nothing else may hide a part of it.
-                self.completion.counted_only = false;
-                self.completion.region = None;
-                self.completion.search.clear();
-            }
+            Some(ChecklistAction::List(filter)) => self.list_only(filter),
             Some(ChecklistAction::NearestFirst(is_first)) => self.completion.nearest_first = is_first,
             Some(ChecklistAction::ByNumber(is_board)) => self.completion.numbers_listed = !is_board,
             Some(ChecklistAction::ListEveryHit) => self.completion.filter = ChecklistFilter::All,
-            Some(ChecklistAction::ListRegion(WantedList { region, category })) =>
-            {
-                self.completion.region = region;
-                self.completion.grouping = ChecklistGrouping::Category;
-                self.completion.search.clear();
-                self.completion.just_opened.clone_from(&category);
-                self.completion.expanded.extend(category);
-            }
+            Some(ChecklistAction::ListRegion(wanted)) => self.list_region(wanted),
             Some(ChecklistAction::ShowChangesOnMap) =>
             {
                 self.map_panel.changes_wanted = true;

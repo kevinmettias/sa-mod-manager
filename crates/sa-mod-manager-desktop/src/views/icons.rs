@@ -10,8 +10,10 @@ const GRID: f32 = 24.0;
 /// The thickness of a line on the grid.
 const LINE: f32 = 2.0;
 
-/// The straight pieces a full circle is drawn with.
-const ARC_PIECES: u8 = 24;
+/// A part of a circle is drawn with straight pieces. It has so many times the root of its
+/// radius for a whole turn, so no corner stands out by a tenth of a point at any size.
+const ARC_FINENESS: f32 = 14.0;
+const FEWEST_ARC_PIECES: f32 = 8.0;
 
 /// The side of an icon in a line of text, and of the button around one.
 pub(super) const ICON_SIDE: f32 = 16.0;
@@ -466,9 +468,11 @@ fn filled_from_its_middle(corners: &[Pos2], color: Color32) -> Shape
 /// The points of a part of a circle, from and to in turns.
 pub(super) fn arc(middle: Pos2, radius: f32, from: f32, to: f32) -> Vec<Pos2>
 {
-    return (0..=ARC_PIECES)
+    // cast: allow the number is a small whole one
+    let pieces = ((to - from).abs() * ARC_FINENESS * radius.max(1.0).sqrt()).ceil().clamp(FEWEST_ARC_PIECES, f32::from(u8::MAX)) as u8;
+    return (0..=pieces)
         .map(|piece| {
-            let turn = from + (to - from) * f32::from(piece) / f32::from(ARC_PIECES);
+            let turn = from + (to - from) * f32::from(piece) / f32::from(pieces);
             let (sine, cosine) = (turn * std::f32::consts::TAU).sin_cos();
             return pos2(middle.x + cosine * radius, middle.y + sine * radius);
         })
@@ -591,5 +595,17 @@ mod tests
         let (first, last) = (points.first().expect("a start"), points.last().expect("an end"));
         assert!(first.distance(*last) < 0.001);
         assert!(points.iter().all(|point| return (point.distance(pos2(5.0, 5.0)) - 2.0).abs() < 0.001));
+    }
+
+    #[test]
+    fn a_large_ring_is_as_round_as_a_small_one()
+    {
+        for (radius, share) in [(4.0, 1.0), (20.0, 0.5), (60.0, 0.98), (200.0, 0.98), (60.0, 0.02)]
+        {
+            let points = arc(pos2(0.0, 0.0), radius, 0.0, share);
+            // The middle of each piece lies a little within the circle.
+            let inmost = points.iter().zip(points.iter().skip(1)).map(|(one, other)| return radius - one.lerp(*other, 0.5).to_vec2().length()).fold(0.0, f32::max);
+            assert!(inmost < 0.1, "{inmost} at a radius of {radius}");
+        }
     }
 }
