@@ -22,6 +22,21 @@ pub(crate) struct ProfileRootTargetEdit<'a>
 impl ManagerWindow
 {
 
+    /// How the selected profile starts the game, as it is typed: the options, the program
+    /// and the variant.
+    pub(crate) fn saved_start(&self) -> [String; 3]
+    {
+        let Some(profile) = &self.state.selected_profile else
+        {
+            return Default::default();
+        };
+        return [
+            Executable::typed_arguments(&profile.launch_args),
+            profile.launch_executable.clone().unwrap_or_default(),
+            profile.variant.clone().unwrap_or_default(),
+        ];
+    }
+
     pub(crate) fn save_launch_args(&mut self)
     {
         // Space-separated tokens become launch arguments, matching `profile-args`;

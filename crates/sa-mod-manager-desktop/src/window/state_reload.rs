@@ -118,6 +118,7 @@ impl ManagerWindow
         self.mod_meta = read_mod_meta(&state_directory(&self.game_root()));
         self.display_records = read_display_meta(&state_directory(&self.game_root()));
         self.thumbnails.retain_existing();
+        self.profile_panel.is_active = read_active_profile(&self.game_root()) == self.selected_profile;
         if self.profile_panel.display_loaded_for != self.selected_profile
         {
             let display = self
@@ -129,6 +130,11 @@ impl ManagerWindow
             self.profile_panel.title_edit = display.title.unwrap_or_default();
             self.profile_panel.description_edit = display.description.unwrap_or_default();
             self.profile_panel.display_loaded_for = self.selected_profile.clone();
+            // The fields begin with what is kept, so that nothing is lost by keeping them again.
+            let [arguments, program, variant] = self.saved_start();
+            self.inputs.launch_args = arguments;
+            self.inputs.launch_executable = program;
+            self.inputs.profiles.variant = variant;
         }
         self.separators =
             read_separators(&state_directory(&self.game_root()), &self.selected_profile);

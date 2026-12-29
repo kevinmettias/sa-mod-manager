@@ -30,6 +30,17 @@ impl Executable
         return Self::split_arguments(&self.args);
     }
 
+    /// The other way round: these arguments as somebody would type them. One with a
+    /// space in it stands in double quotes.
+    pub fn typed_arguments(arguments: &[String]) -> String
+    {
+        let typed = |argument: &String| {
+            let needs_quotes = argument.is_empty() || argument.contains(char::is_whitespace);
+            return if needs_quotes { format!("\"{argument}\"") } else { argument.clone() };
+        };
+        return arguments.iter().map(typed).collect::<Vec<_>>().join(" ");
+    }
+
     /// Typed arguments as a launch-ready vector: split at whitespace, except
     /// inside double quotes, which group a path or name with spaces (games
     /// install under `Program Files`; `-mod "Real Skybox"`) into one argument

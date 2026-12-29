@@ -201,6 +201,8 @@ impl ManagerWindow
                 title_edit: String::new(),
                 description_edit: String::new(),
                 display_loaded_for: String::new(),
+                is_active: false,
+                switched: None,
                 compare_left: String::new(),
                 compare_right: String::new(),
                 compare_report: None,

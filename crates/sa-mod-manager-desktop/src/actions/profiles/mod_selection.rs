@@ -1,8 +1,8 @@
 //! Adding, removing, enabling and ordering the mods a profile includes.
 
 use crate::workspace::ProfileModSelection;
-use super::super::super::window::ManagerWindow;
-use super::{add_mod_to_profile_json, ProfileModActivation, set_profile_mod_activation, set_profile_mod_order_list, remove_mod_from_profile_json, set_all_profile_mods};
+use super::super::super::window::{ManagerWindow, SwitchedMods};
+use super::{add_mod_to_profile_json, ProfileModActivation, set_profile_mod_activation, set_profile_mod_order_list, remove_mod_from_profile_json, set_all_profile_mods, set_profile_mods_on};
 
 impl ManagerWindow
 {
@@ -61,12 +61,52 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
+    /// The mods of the selected profile that are on.
+    pub(crate) fn mods_on(&self) -> Vec<String>
+    {
+        let mods = self.state.selected_profile.iter().flat_map(|profile| return &profile.mods);
+        return mods.filter(|entry| return entry.enabled).map(|entry| return entry.id.clone()).collect();
+    }
+
+    /// Switch all of them, and keep in mind which were on: `put_back_mods` has them on again.
     pub(crate) fn set_all_selected_profile_mods(&mut self, activation: ProfileModActivation)
     {
         let profile = self.selected_profile.to_owned();
+        let were_on = self.mods_on();
         let label = activation.label();
         self.run_action(&format!("{label} all mods"), |game_root| {
             set_all_profile_mods(game_root, &profile, activation)
         });
+        // Off and on again right after it is still about what was there before both.
+        let is_known = self.profile_panel.switched.as_ref().is_some_and(|switched| return switched.profile == profile);
+        let is_whole = were_on.is_empty() || were_on.len() == self.state.selected_profile.as_ref().map_or(0, |profile| return profile.mods.len());
+        if self.last_error.is_none() && !(is_known && is_whole)
+        {
+            self.profile_panel.switched = Some(SwitchedMods { profile, were_on });
+        }
+    }
+
+    /// The mods that were on in the selected profile before all were switched, where that
+    /// is another choice than the one there is now.
+    pub(crate) fn mods_to_put_back(&self) -> Option<&[String]>
+    {
+        let switched = self.profile_panel.switched.as_ref().filter(|switched| return switched.profile == self.selected_profile)?;
+        return (switched.were_on != self.mods_on()).then_some(switched.were_on.as_slice());
+    }
+
+    pub(crate) fn put_back_mods(&mut self)
+    {
+        let Some(were_on) = self.mods_to_put_back().map(<[String]>::to_vec) else
+        {
+            return;
+        };
+        let profile = self.selected_profile.to_owned();
+        self.run_action("put back which mods were on", |game_root| {
+            set_profile_mods_on(game_root, &profile, &were_on)
+        });
+        if self.last_error.is_none()
+        {
+            self.profile_panel.switched = None;
+        }
     }
 }

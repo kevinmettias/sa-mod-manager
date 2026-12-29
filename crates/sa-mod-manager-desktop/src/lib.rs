@@ -127,7 +127,7 @@ mod prelude
         register_installs, unregister_instance, preflight_profile, read_active_profile, read_executables,
         read_import_manifest, read_mod_meta, read_priority_overrides, read_separators,
         remove_mod_from_profile_json, rename_profile, set_mod_config_review, resolve_save_policy, save_history,
-        SaveReconstruction, reconstruct_save, scan_saves_for_rules, set_active_profile, set_all_profile_mods,
+        SaveReconstruction, reconstruct_save, scan_saves_for_rules, set_active_profile, set_all_profile_mods, set_profile_mods_on,
         set_profile_launch_args, OnlinePolicy, online_launch_gate, profile_online_policy,
         is_profile_online_risk_acknowledged, set_profile_online_policy, set_profile_online_risk_acknowledged,
         snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary, SnapshotOrigin, list_save_snapshots,

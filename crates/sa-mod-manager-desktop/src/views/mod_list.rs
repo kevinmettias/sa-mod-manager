@@ -17,6 +17,7 @@ use super::{
 
 mod conflict_pairs;
 mod drawers;
+pub(crate) use self::drawers::open_drawer;
 mod flags;
 mod list_head;
 mod order_list;

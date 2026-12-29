@@ -143,7 +143,7 @@ pub use self::window_capture::{CaptureRequest, run_ui_capture};
 pub(crate) use self::window_capture::GAME_MENU;
 pub(super) use self::save_watch::SaveWatchState;
 pub(super) use self::steam_handoff::{PlayAsked, SteamHandoff};
-pub(super) use self::profile_panel::ProfilePanelState;
+pub(super) use self::profile_panel::{ProfilePanelState, SwitchedMods};
 pub(super) use self::panel_summaries::PanelSummaries;
 pub(super) use self::update_panel::UpdatePanelState;
 pub(super) use self::confirmation::{PendingConfirm, ConfirmAction};

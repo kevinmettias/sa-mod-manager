@@ -134,6 +134,22 @@ pub fn set_all_profile_mods(
     return Ok(());
 }
 
+/// Have just these mods of the profile on, and the others off: what was switched all at
+/// once can be put back so. A name that the profile does not have is passed over.
+pub fn set_profile_mods_on(game_root: &Path, profile_name: &str, on: &[String]) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    for entry in &mut profile.mods
+    {
+        entry.enabled = on.contains(&entry.id);
+    }
+    normalize_profile_mod_entries(&mut profile.mods);
+    write_profile_json(game_root, &profile)?;
+    let count = profile.mods.iter().filter(|entry| return entry.enabled).count();
+    println!("{count} of {} mods are on in profile `{profile_name}`", profile.mods.len());
+    return Ok(());
+}
+
 pub fn remove_mod_from_profile_json(
     game_root: &Path,
     selection: ProfileModSelection<'_>,
@@ -290,6 +306,14 @@ mod tests
         let read = load_profile_for_edit(&game_root, "vanilla")
             .expect("the test fixture is created before this assertion reads it");
         assert!(read.mods.iter().all(|entry| entry.enabled));
+
+        // What was on before comes back, and a mod that is gone is no reason to stop.
+        set_profile_mods_on(&game_root, "vanilla", &["b".to_string(), "gone".to_string()])
+            .expect("the test fixture is created before this assertion reads it");
+        let read = load_profile_for_edit(&game_root, "vanilla")
+            .expect("the test fixture is created before this assertion reads it");
+        let on: Vec<&str> = read.mods.iter().filter(|entry| entry.enabled).map(|entry| entry.id.as_str()).collect();
+        assert_eq!(on, ["b"]);
         fs::remove_dir_all(&game_root)
             .expect("the test fixture is created before this assertion reads it");
     }

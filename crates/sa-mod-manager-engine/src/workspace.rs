@@ -250,7 +250,7 @@ pub(crate) use integrity::{
 pub(crate) use inputs_revision::{is_profile_inputs_revision_current, profile_inputs_revision};
 pub use membership::ProfileModSelection;
 pub use membership::{
-    remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation, set_profile_mod_order,
+    remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation, set_profile_mods_on, set_profile_mod_order,
 };
 pub use membership::set_profile_mod_order_list;
 pub use mod_config::{set_mod_config_review, write_mod_config_json};

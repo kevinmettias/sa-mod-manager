@@ -22,11 +22,32 @@ enum Drawer
     Profile,
 }
 
+/// What tells which drawer is open.
+fn opened() -> egui::Id
+{
+    return egui::Id::new("mod_list_drawer");
+}
+
+/// Open the drawer of this name. Returns whether there is one.
+pub(crate) fn open_drawer(context: &egui::Context, name: &str) -> bool
+{
+    let drawer = match name
+    {
+        "setup" => Drawer::Setup,
+        "pairs" => Drawer::Pairs,
+        "folders" => Drawer::Folders,
+        "profile" => Drawer::Profile,
+        _ => return false,
+    };
+    context.data_mut(|data| data.insert_temp(opened(), Some(drawer)));
+    return true;
+}
+
 impl ManagerWindow
 {
     pub(super) fn mod_list_drawers(&mut self, ui: &mut egui::Ui, entries: &[ProfileModEntry])
     {
-        let id = egui::Id::new("mod_list_drawer");
+        let id = opened();
         let mut open = ui.data(|data| return data.get_temp::<Option<Drawer>>(id)).flatten();
         let most = ui.available_height() * DRAWER_SHARE;
         let frame = Frame::NONE.inner_margin(Margin { top: 8, ..Margin::ZERO });
@@ -39,12 +60,7 @@ impl ManagerWindow
                         Drawer::Setup => self.setup_state(ui),
                         Drawer::Pairs => self.conflict_pair_panel(ui),
                         Drawer::Folders => self.profile_root_overrides_panel(ui, entries),
-                        Drawer::Profile =>
-                        {
-                            self.profile_management_panel(ui);
-                            self.profile_compare_panel(ui);
-                            self.profile_launch_args_panel(ui);
-                        }
+                        Drawer::Profile => self.profile_settings(ui),
                     }
                 });
                 ui.separator();

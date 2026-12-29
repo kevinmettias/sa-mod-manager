@@ -37,9 +37,8 @@ mod found_words;
 mod switch;
 mod compact_text;
 mod crash_words;
-mod profile_lifecycle;
 mod profile_compare;
-mod profile_launch_args;
+mod profile_settings;
 mod mod_list;
 mod library_tab;
 mod content_tab;
@@ -83,6 +82,7 @@ use self::layout_metrics::{
     CARD_VERTICAL_GAP,
 };
 pub(crate) use self::completion_tab::open_route_menu;
+pub(crate) use self::mod_list::open_drawer;
 pub(crate) use self::toolbar::paint_program_mark;
 pub(crate) use self::icons::{Icon, Weight, labeled_button};
 use self::palette::{MOD_COLORS, meta_color};
