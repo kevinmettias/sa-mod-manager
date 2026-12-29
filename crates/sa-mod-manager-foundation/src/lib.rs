@@ -3,6 +3,7 @@
 //! profile.
 
 pub mod app_error;
+pub mod at_once;
 pub mod atomic;
 pub mod byte_sizes;
 pub mod datetime;

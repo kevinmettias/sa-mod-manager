@@ -5,10 +5,9 @@ use crate::cli::print_json_report;
 use crate::prelude::{AppError, Path};
 use crate::reporting::local_datetime;
 use crate::workspace::{
-    HistoryProgress, HistorySource, LeftOutSave, ProgressAtSave, SavePlace, SaveReading, ShownSave, play_history, read_active_profile,
+    HistoryProgress, HistoryReadings, HistorySource, LeftOutSave, ProgressAtSave, SavePlace, SaveReading, ShownSave, play_history, read_active_profile,
 };
 use super::OpenedChecklist;
-use std::sync::Arc;
 
 /// What `progress --history --json` prints. The oldest save comes first.
 #[derive(serde::Serialize)]
@@ -76,9 +75,9 @@ pub(super) fn print_history(
     };
     let reading = SaveReading::of_shown(&opened.checklist, &opened.checklist.report(&ManualMarks::default()));
     let shown = ShownSave { place: Some(&opened.origin), reading: &reading };
-    let progress = HistoryProgress::follow(&history, shown, |kept| {
-        return SaveReading::of(&kept.place, codec_root).map(Arc::new).map_err(|error| return error.to_string());
-    });
+    let mut readings = HistoryReadings::default();
+    readings.follow(&history, codec_root);
+    let progress = HistoryProgress::follow(&history, shown, |kept| return readings.of(kept));
     if json
     {
         return print_json_report(&PrintedHistory {

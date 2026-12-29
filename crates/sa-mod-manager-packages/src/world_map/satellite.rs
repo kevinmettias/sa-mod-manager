@@ -183,7 +183,7 @@ impl Satellite
                 picture = picture.halved(self.pyramid.level_size(level));
             }
             let places: Vec<TilePlace> = self.pyramid.tiles(level).collect();
-            let kept: Result<Vec<()>, AppError> = super::at_once::each_of(&places, |place| {
+            let kept: Result<Vec<()>, AppError> = sa_mod_manager_foundation::at_once::each_of(&places, |place| {
                 let ([left, top], size) = self.pyramid.bordered(*place)?;
                 return Some(self.tiles.keep(*place, &picture.part([left, top], size)));
             })

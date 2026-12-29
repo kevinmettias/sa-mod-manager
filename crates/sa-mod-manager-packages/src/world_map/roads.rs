@@ -1,7 +1,7 @@
 //! The roads of a game's world, and the way over them from one place to another.
 
 use super::areas::is_inside;
-use super::at_once::each_of;
+use sa_mod_manager_foundation::at_once::each_of;
 use super::route::distance;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;

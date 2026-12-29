@@ -5550,3 +5550,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The ammunition of a weapon that nobody carries was shown as -1 in GTA V, with a note that explained it. A package
   can name such a number now (`none` beside `min` and `max` in `save-editor.toml`), and the editor, the comparison,
   `saves values` and `saves diff` say "None".
+
+### 2026-12-28 — the saves of a history are read side by side
+
+- The curve, "What changed" and the sessions waited for each save of the history in turn: 3.5 seconds for the 49 of
+  Saints Row 2. Up to eight are read at once now, one of the same content once, in the window and by
+  `progress --history`. The titles and places on the Saves page are read the same way.
+- `each_of` moved from the map code to the foundation (`at_once.rs`), so that there is one such helper.

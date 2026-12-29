@@ -9,7 +9,7 @@ use crate::progress::{
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
-use super::at_once::{answer_of, each_of};
+use sa_mod_manager_foundation::at_once::{answer_of, each_of};
 use super::boundary::AreaGround;
 use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, ExploredSpec, explored_in};

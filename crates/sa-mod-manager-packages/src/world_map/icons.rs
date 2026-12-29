@@ -7,7 +7,7 @@ use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use crate::progress::{item_key, matches_pattern};
 use super::MapImage;
-use super::at_once::each_of;
+use sa_mod_manager_foundation::at_once::each_of;
 use icon_drawing::PartSchema;
 pub use icon_drawing::IconDrawing;
 

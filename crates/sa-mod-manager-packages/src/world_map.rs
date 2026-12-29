@@ -5,7 +5,6 @@
 
 pub mod calibration;
 mod areas;
-mod at_once;
 mod boundary;
 mod closed;
 pub mod drawing;

@@ -15,6 +15,7 @@ mod save_history;
 mod play_pace;
 mod session_progress;
 mod history_progress;
+mod history_readings;
 mod default_save;
 
 pub use self::policy::{SavePolicyOverrides, resolve_save_policy, set_profile_save_policy};
@@ -35,6 +36,7 @@ pub use self::run_snapshot::RunSnapshot;
 use self::snapshot_retention::{prune_snapshots, snapshot_recency};
 pub use self::journal_observation::observe_saves_for_journal;
 pub use self::set_history::{SetHistory, SetRevisionSaves, profile_set_history};
+pub use self::history_readings::HistoryReadings;
 pub use self::history_progress::{HistoryProgress, LeftOutSave, ProgressAtSave, SaveReading, ShownSave, save_before};
 pub use self::play_pace::PlayPace;
 pub use self::session_progress::{PlayTime, SessionProgress, progress_by_session};

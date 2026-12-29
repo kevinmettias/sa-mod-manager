@@ -1,5 +1,6 @@
-//! Reading several things of a game at once. A package's module gets a sandbox of
-//! its own for every call, so what does not need another's answer need not wait.
+//! Reading several things at once: what does not need another's answer need not wait for
+//! it. A package's module gets a sandbox of its own for every call, so what it reads of a
+//! game can be read side by side, and so can the saves of a long history.
 
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9,7 +10,7 @@ use std::thread::{ScopedJoinHandle, available_parallelism, scope};
 const MOST_AT_ONCE: usize = 8;
 
 /// What `read` makes of each item, in the order of the items.
-pub(super) fn each_of<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sync) -> Vec<R>
+pub fn each_of<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sync) -> Vec<R>
 {
     let workers = available_parallelism().map_or(1, usize::from).min(MOST_AT_ONCE).min(items.len());
     if workers <= 1
@@ -36,7 +37,7 @@ pub(super) fn each_of<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sy
 }
 
 /// What a thread came to. One that panicked does so here.
-pub(super) fn answer_of<R>(thread: ScopedJoinHandle<'_, R>) -> R
+pub fn answer_of<R>(thread: ScopedJoinHandle<'_, R>) -> R
 {
     return thread.join().unwrap_or_else(|panic| resume_unwind(panic));
 }

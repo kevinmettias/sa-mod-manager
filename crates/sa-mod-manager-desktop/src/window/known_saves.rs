@@ -5,10 +5,11 @@ use eframe::egui;
 use super::BTreeMap;
 use super::panel_load::PanelLoad;
 use super::save_source::SavePlace;
+use crate::workspace::each_of;
 use std::cell::RefCell;
 
-/// How many saves are read before the ones that are known show.
-const READ_AT_ONCE: usize = 4;
+/// How many saves are read, side by side, before the ones that are known show.
+const READ_AT_ONCE: usize = 8;
 
 pub(super) struct KnownSaves<T>
 {
@@ -48,7 +49,7 @@ impl<T: Default + Send + 'static> KnownSaves<T>
     }
 
     /// Read what the lists of this frame asked for.
-    pub(super) fn read_wanted(&mut self, context: &egui::Context, read: impl Fn(&SavePlace) -> T + Send + 'static)
+    pub(super) fn read_wanted(&mut self, context: &egui::Context, read: impl Fn(&SavePlace) -> T + Send + Sync + 'static)
     {
         if let Some(result) = self.load.take_finished()
         {
@@ -69,7 +70,8 @@ impl<T: Default + Send + 'static> KnownSaves<T>
         self.asked = wanted.iter().map(|(key, _)| return key.clone()).collect();
         self.load.forget();
         self.load.start_if_behind(context, 0, move || {
-            return Ok(wanted.into_iter().map(|(key, place)| return (key, read(&place))).collect());
+            let read = each_of(&wanted, |(_, place)| return read(place));
+            return Ok(wanted.into_iter().map(|(key, _)| return key).zip(read).collect());
         });
     }
 }

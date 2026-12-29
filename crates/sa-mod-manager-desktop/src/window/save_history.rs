@@ -2,15 +2,10 @@
 //! window's thread while the chart of it is open.
 
 use eframe::egui;
-use super::BTreeMap;
 use super::completion_panel::Checklist;
 use super::panel_load::PanelLoad;
 use super::save_source::{SavePlace, SaveRequest};
-use crate::workspace::{SaveReading, HistoryProgress, ShownSave, active_environment_root, play_history};
-use std::sync::Arc;
-
-/// The saves read so far, by their content: a game writes over its files.
-type Readings = BTreeMap<String, Arc<SaveReading>>;
+use crate::workspace::{HistoryProgress, HistoryReadings, ShownSave, active_environment_root, play_history};
 
 /// What a read answers: the state of the saves, and the save whose story is told.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,9 +31,10 @@ pub(crate) struct HistoryPanelState
     /// `None` while nothing was read, and for a profile without any save.
     pub(crate) shown: Option<HistoryProgress>,
     pub(crate) error: Option<String>,
-    readings: Readings,
+    /// The saves that were read so far.
+    readings: HistoryReadings,
     asked: Option<Wanted>,
-    load: PanelLoad<(Option<HistoryProgress>, Readings)>,
+    load: PanelLoad<(Option<HistoryProgress>, HistoryReadings)>,
 }
 
 impl HistoryPanelState
@@ -88,7 +84,7 @@ impl HistoryPanelState
         }
         if self.asked.as_ref().is_some_and(|asked| return asked.package != wanted.package)
         {
-            self.readings.clear();
+            self.readings = HistoryReadings::default();
         }
         let place = wanted.shown.clone();
         self.asked = Some(wanted);
@@ -105,16 +101,8 @@ impl HistoryPanelState
             };
             let codec_root = active_environment_root(&request.install_root);
             let shown = ShownSave { place: Some(&place), reading: &reading };
-            let progress = HistoryProgress::follow(&history, shown, |kept| {
-                if let Some(known) = readings.get(&kept.identity)
-                {
-                    return Ok(known.clone());
-                }
-                let read = SaveReading::of(&kept.place, &codec_root).map_err(|error| return error.to_string())?;
-                let read = Arc::new(read);
-                readings.insert(kept.identity.clone(), read.clone());
-                return Ok(read);
-            });
+            readings.follow(&history, &codec_root);
+            let progress = HistoryProgress::follow(&history, shown, |kept| return readings.of(kept));
             return Ok((Some(progress), readings));
         });
     }
