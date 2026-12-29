@@ -94,13 +94,12 @@ fn count_in_words(done: usize, total: usize) -> String
     return format!("{done} of {total} are done, {} are left.", total.saturating_sub(done));
 }
 
-/// The percentages beside the one in the ring, and the checklist they are of.
+/// The percentages beside the one in the ring.
 fn figures_of(report: &ProgressReport) -> String
 {
     let of_items = format!("{:.2}% of all items of the checklist are done", report.true_percent_by_item);
     let by_category = format!("{:.2}% as the average of its categories", report.true_percent_by_category);
-    let checklist = report.package.as_ref().map(|package| return format!(" The checklist is that of {} {}.", package.id, package.version));
-    return format!("{of_items}, {by_category}.{}", checklist.unwrap_or_default());
+    return format!("{of_items}, {by_category}");
 }
 
 /// The figures, and what a click on a step asks to be listed.

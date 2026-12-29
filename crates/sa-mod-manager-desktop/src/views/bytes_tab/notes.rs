@@ -100,7 +100,7 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
 pub(super) fn texts(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
     panel.follow_texts(ui.ctx())?;
-    search_field(ui, &mut panel.texts.search, ui.available_width(), ["Search the texts", "Search the texts of the file"]);
+    search_field(ui, &mut panel.texts.search, ui.available_width(), "Search the texts");
     let Some(found) = &panel.texts.found else
     {
         ui.horizontal(|ui| {
