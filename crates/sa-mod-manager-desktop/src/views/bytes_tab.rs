@@ -166,6 +166,7 @@ impl ManagerWindow
                 let length = open.file.document.end();
                 return match &open.from
                 {
+                    Some(from) if from.key.is_some() => format!("{} without its key  \u{b7}  {length} bytes", from.file.display()),
                     Some(from) => format!("What is packed at {:X} in {}  \u{b7}  {length} bytes", from.at, from.file.display()),
                     None => format!("{}  \u{b7}  {length} bytes", open.file.path().display()),
                 };

@@ -328,3 +328,32 @@ fn what_is_packed_in_a_file_is_opened_changed_and_goes_back()
     crate::byte_editing::inner_files::take_out(&written, found.first().expect("still packed"), true, &mut taken).expect("unpacked");
     assert!(taken.starts_with(b"money = 900; hour"));
 }
+
+#[test]
+fn a_save_is_opened_without_its_key_and_the_key_goes_over_it_again()
+{
+    let plain: Vec<u8> = (0..3000_u32).flat_map(|number| return if number % 3 == 0 { [0; 4] } else { (number.wrapping_mul(7) % 900).to_le_bytes() }).collect();
+    let key = [0x13_u8, 0x37, 0xC0, 0xDE, 0x55];
+    let hide = |bytes: &[u8]| return bytes.iter().zip(key.iter().cycle()).map(|(byte, key)| return byte ^ key).collect::<Vec<u8>>();
+    let (mut panel, path) = opened("bytes-key", &hide(&plain));
+    let context = eframe::egui::Context::default();
+    for _ in 0..4000
+    {
+        panel.follow_survey(&context).expect("followed");
+        if panel.survey.found.is_some()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(panel.survey.found.as_ref().and_then(|survey| return survey.key.as_ref()).map(|key| return key.key.clone()), Some(key.to_vec()));
+    panel.open_without_key().expect("opened");
+    assert_eq!(Some(content(&panel).as_slice()), plain.get(..1000));
+    panel.go_to(8, 1);
+    panel.type_byte(0x77).expect("typed");
+    let told = panel.write().expect("written").expect("something was");
+    assert!(told.contains("with its key over it"), "{told}");
+    let mut expected = plain;
+    expected.splice(8..9, [0x77]);
+    assert!(std::fs::read(&path).expect("read") == hide(&expected));
+}

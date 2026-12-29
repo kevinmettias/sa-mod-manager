@@ -9,6 +9,7 @@ pub mod digest;
 pub mod document;
 pub mod inner_files;
 pub mod inspector;
+pub mod laid_key;
 pub mod listing;
 pub mod patch_files;
 pub mod pixels;

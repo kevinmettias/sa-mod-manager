@@ -522,3 +522,21 @@ fn a_packed_part_is_taken_out_changed_and_put_back()
     assert_eq!((written[8..12].to_vec(), u64::from(u32::from_le_bytes(written[4..8].try_into().expect("four")))), (360_u32.to_be_bytes().to_vec(), found[0]["length"].as_u64().expect("a length")));
     assert!(refusal(&root, &["hex", "repack", file, name, "--at", "3"]).contains("no packed part"));
 }
+
+#[test]
+fn a_key_that_lies_over_a_file_is_found_and_taken_off()
+{
+    let root = temp_root("hex-key");
+    let plain: Vec<u8> = (0..3000_u32).flat_map(|number| return if number % 3 == 0 { [0; 4] } else { (number * 7 % 900).to_le_bytes() }).collect();
+    let key = [0x13, 0x37, 0xC0, 0xDE, 0x55];
+    let hidden: Vec<u8> = plain.iter().zip(key.iter().cycle()).map(|(byte, key)| return byte ^ key).collect();
+    let (path, other) = (root.join("slot.sav"), root.join("plain.sav"));
+    fs::write(&path, &hidden).expect("the save");
+    let (file, out_name) = (path.to_str().expect("a plain path"), other.to_str().expect("a plain path"));
+    let found = json(&root, &["hex", "key", file]);
+    assert_eq!((&found["key"], &found["from"]), (&"13 37 C0 DE 55".into(), &0.into()), "{found}");
+    out(&root, &["hex", "change", file, "xor", "--with", "13 37 C0 DE 55", "--at", "0", "--out", out_name]);
+    assert_eq!(fs::read(&other).expect("the plain one"), plain);
+    assert!(out(&root, &["hex", "key", out_name]).contains("no key lies over it"));
+    assert_eq!(json(&root, &["hex", "key", out_name]), serde_json::Value::Null);
+}

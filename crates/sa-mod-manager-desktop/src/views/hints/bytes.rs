@@ -290,6 +290,11 @@ hints! {
         why: "Packed or encrypted parts, tables and empty room are told apart at one glance.",
         when: "Before you search in a file: in a packed part nothing can be found or changed directly.",
     }
+    WITHOUT_KEY = "Open without the key" {
+        what: "Takes the key off and opens the file as it is below, like a file of its own. Write lays the key over it again, puts it back, and sets the checksum when you ticked one.",
+        why: "Many games hide their saves this way. Below the key, texts and values can be found and changed as in any other save.",
+        when: "When this page found a key. It was worked out from the file alone: where a save is empty, the key itself stands.",
+    }
     CHECKSUMS = "Checksums" {
         what: "Short numbers that are computed from what is marked, or from the whole file. The same bytes always give the same number.",
         why: "Two files with the same checksum are the same, wherever they came from.",

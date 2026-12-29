@@ -44,6 +44,7 @@ A place in a file is a number, `4660` or `0x1234`.
 | Keep it right while you change the file | `hex set <file> i32:99999 --at 0x40 --checksum "crc32 0x8..end at 0x4"`, also with `replace`, `change`, `take`, `patch apply` and `script` |
 | Read a file with a template | `hex template <file>` with the one that fits, or `--with <x.hexpat or x.bt>` |
 | See which parts are packed or encrypted | `hex survey <file>` |
+| Find the key that a game laid over a save | `hex key <file>`; `hex change <file> xor --with "<key>" --at <place> --out <new file>` takes it off and lays it on |
 | Copy bytes into source code | `hex copy <file> --at 0 --length 16 --as c` |
 | Read machine code, with the functions, texts and values it speaks of | `hex code <program> --address 0x53E9A0`, or `--at` for a place in the file |
 | Find the code that uses a text or a place | `hex uses <program> "models\\gta3.img" --type text`, or `--address 0x86A0C4` |
@@ -100,8 +101,11 @@ from what the game showed in two saves, also when a part before it has another l
 same is under **By value**, **Checksums** and **Values**. When the save is packed, as in zlib or gzip, **Files in it**
 lists the packed part, and **Open what is in it** opens that like a file of its own: **Write** packs it again, puts it
 back, corrects the lengths before it and sets the checksum that was ticked. `hex files --files` and `hex repack` do it
-from the command line. For a save that is encrypted there is nothing here; **Overview** and `hex survey` show whether
-it may be.
+from the command line.
+
+Many games lay a key over a save, the same few bytes again and again. **Overview** and `hex key` work that key out from
+the save alone, as it stands openly wherever the save is empty, and **Open without the key** opens what is below; **Write**
+lays it over again. A save that is encrypted well has no such key, and stays closed.
 
 **The checksum of a save.** Many games refuse a save whose checksum does not fit. For the saves that a package has a
 layout for it is set by itself. For any other file `hex checksum` tries 25 ways to compute one with all usual places,

@@ -4,6 +4,7 @@ use crate::byte_editing::digest::{DigestKind, digests};
 use crate::byte_editing::inspector::readings;
 use crate::byte_editing::listing::{CopyStyle, rows};
 use crate::byte_editing::source::ByteSource;
+use crate::byte_editing::laid_key::find_key;
 use crate::byte_editing::survey::survey;
 use crate::byte_editing::values::{Endian, hex, parse_place};
 use crate::prelude::AppError;
@@ -137,6 +138,28 @@ pub(super) fn digest(mut given: Given) -> Result<(), AppError>
 }
 
 /// How random the bytes are, block by block: packed and encrypted parts are near 8 bits a byte.
+/// The key that a game laid over a file again and again, worked out from the file alone.
+pub(super) fn key(mut given: Given) -> Result<(), AppError>
+{
+    let file = file(&mut given)?;
+    given.nothing_more()?;
+    let found = find_key(file.held_bytes()?);
+    if given.is_json()
+    {
+        return print_json_report(&found.map(|found| return serde_json::json!({ "key": hex(&found.key), "length": found.key.len(), "from": found.from, "is_text": found.is_text })));
+    }
+    let Some(found) = found else
+    {
+        println!("no key lies over it again and again: it is plain, packed, or encrypted in a way that cannot be guessed");
+        return Ok(());
+    };
+    let key = hex(&found.key);
+    println!("{key}");
+    println!("this key of {} bytes lies over {} from {:#x} on", found.key.len(), if found.is_text { "a text" } else { "the file" }, found.from);
+    println!("`hex change <file> xor --with \"{key}\" --at {:#x} --out <new file>` takes it off, and the same with that file lays it over again", found.from);
+    return Ok(());
+}
+
 pub(super) fn survey_file(mut given: Given) -> Result<(), AppError>
 {
     let file = file(&mut given)?;

@@ -6,9 +6,10 @@ use super::super::super::window::{BytesPanelState, SurveyedFile};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{thousands, told};
+use super::super::page_parts::{notice, thousands, told};
 use super::beside::mono;
 use crate::byte_editing::survey::EntropyBlock;
+use crate::byte_editing::values::hex;
 use crate::prelude::AppError;
 use crate::theme::{self, colors};
 
@@ -33,9 +34,18 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     };
     let mut goes_to = None;
     let mut is_read_again = false;
+    let mut opens = false;
     egui::ScrollArea::vertical().id_salt("bytes_overview").auto_shrink([false, false]).show(ui, |ui| {
         ui.label(theme::strong(ui, hints::HOW_FULL.name, theme::BODY_SIZE)).explained(&hints::HOW_FULL);
         told(ui, &format!("{:.1} of 8 bits in each byte. {}", survey.counts.entropy(), in_words(survey)));
+        if let Some(key) = &survey.key
+        {
+            ui.add_space(6.0);
+            let words = format!("A key of {} bytes lies over it: {}", key.key.len(), shown_key(&key.key));
+            notice(ui, Icon::Lock, colors(ui).accent, &words);
+            opens = labeled_button(ui, Icon::LockOpen, "Open without the key", Weight::Main).explained(&hints::WITHOUT_KEY).clicked();
+            ui.add_space(6.0);
+        }
         goes_to = fullness(ui, survey);
         ui.add_space(12.0);
         ui.label(theme::strong(ui, hints::MOST_BYTES.name, theme::BODY_SIZE)).explained(&hints::MOST_BYTES);
@@ -51,12 +61,24 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     {
         panel.go_to(at, 1);
     }
-    return Ok(());
+    return if opens { panel.open_without_key() } else { Ok(()) };
+}
+
+/// The key, or its beginning when it is long.
+fn shown_key(key: &[u8]) -> String
+{
+    const SHOWN: usize = 16;
+    let shown = hex(key.get(..SHOWN).unwrap_or(key));
+    return if key.len() > SHOWN { format!("{shown} \u{2026}") } else { shown };
 }
 
 /// What the graph shows, for those who do not see it or have not seen one before.
 fn in_words(survey: &SurveyedFile) -> String
 {
+    if survey.key.is_some()
+    {
+        return "It is hidden below a key that repeats".to_string();
+    }
     let packed = survey.blocks.iter().filter(|block| return block.entropy >= PACKED).count();
     return match packed
     {
