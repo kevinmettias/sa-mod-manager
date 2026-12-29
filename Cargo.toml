@@ -20,6 +20,8 @@ members = [
     "crates/sa-mod-manager-rage-codecs",
     "crates/sa-mod-manager-logo",
     "crates/sa-mod-manager-map-drawing",
+    "crates/sa-mod-manager-world-scene",
+    "crates/sa-mod-manager-world-view",
     "crates/sa-mod-manager-road-network",
     "crates/sa-mod-manager-plugin-contract",
     "crates/sa-mod-manager-plugin-host",
@@ -122,6 +124,16 @@ strip = true
 # The map is painted from its shapes while somebody looks at it.
 [profile.dev.package.sa-mod-manager-map-drawing]
 opt-level = 2
+
+[profile.dev.package.sa-mod-manager-world-scene]
+opt-level = 2
+
+[profile.dev.package.sa-mod-manager-world-view]
+opt-level = 3
+
+# Whole archives of a game are hashed, close to a gigabyte.
+[profile.dev.package.sha2]
+opt-level = 3
 
 [profile.dev.package.wasmi]
 opt-level = 2

@@ -133,6 +133,7 @@ impl SmallMap
         {
             return;
         };
+        let picture = &panel.satellite.over(picture);
         let response = ui.interact(self.plate, ui.id().with("small_map_plate"), Sense::click_and_drag());
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Other, true, "Small map: click or drag to go somewhere else"));
         self.lead(ui, panel, map, &response, (canvas, size));

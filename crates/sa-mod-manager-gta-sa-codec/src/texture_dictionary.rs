@@ -15,6 +15,9 @@ const NAME_BYTES: usize = 32;
 const FORMAT_OFFSET: usize = 76;
 const WIDTH_OFFSET: usize = 80;
 const HEIGHT_OFFSET: usize = 82;
+const SIZES_OFFSET: usize = 85;
+/// Its lowest bit says that some of the texture can be seen through.
+const FLAGS_OFFSET: usize = 87;
 const DATA_SIZE_OFFSET: usize = 88;
 const DATA_OFFSET: usize = 92;
 const PLATFORM_D3D9: u32 = 9;
@@ -32,6 +35,12 @@ pub(crate) struct Texture<'a>
     /// A four-character code or a number of Direct3D 9.
     pub(crate) format: [u8; 4],
     pub(crate) pixels: &'a [u8],
+    /// Some of it can be seen through.
+    pub(crate) is_open: bool,
+    /// How many sizes it has, its own among them.
+    sizes: u8,
+    /// What follows its own size: the length of each smaller one, and its pixels.
+    smaller: &'a [u8],
 }
 
 /// Every Direct3D 9 texture of a dictionary, in its order. `None` when the bytes
@@ -74,17 +83,39 @@ fn read_texture(texture: &[u8]) -> Option<Texture<'_>>
     let name = texture.get(NAME_OFFSET..NAME_OFFSET.checked_add(NAME_BYTES)?)?;
     let name = name.split(|byte| return *byte == 0).next()?;
     let length = usize::try_from(read_u32(texture, DATA_SIZE_OFFSET)?).ok()?;
+    let end = DATA_OFFSET.checked_add(length)?;
     return Some(Texture {
         name: std::str::from_utf8(name).ok()?,
         width: u32::from(read_u16(texture, WIDTH_OFFSET)?),
         height: u32::from(read_u16(texture, HEIGHT_OFFSET)?),
         format: *texture.get(FORMAT_OFFSET..)?.first_chunk()?,
-        pixels: texture.get(DATA_OFFSET..DATA_OFFSET.checked_add(length)?)?,
+        pixels: texture.get(DATA_OFFSET..end)?,
+        is_open: *texture.get(FLAGS_OFFSET)? & 1 == 1,
+        sizes: *texture.get(SIZES_OFFSET)?,
+        smaller: texture.get(end..)?,
     });
 }
 
-impl Texture<'_>
+impl<'a> Texture<'a>
 {
+    /// The pixels of every size it has, its own first.
+    pub(crate) fn sizes(&self) -> Vec<&'a [u8]>
+    {
+        let mut sizes = vec![self.pixels];
+        let mut rest = self.smaller;
+        for _ in 1..self.sizes
+        {
+            let next = read_u32(rest, 0).and_then(|length| return rest.get(4..)?.split_at_checked(usize::try_from(length).ok()?));
+            let Some((size, after)) = next else
+            {
+                break;
+            };
+            sizes.push(size);
+            rest = after;
+        }
+        return sizes;
+    }
+
     /// Its pixels, with straight alpha.
     pub(crate) fn picture(&self) -> Result<MapImage, CodecError>
     {

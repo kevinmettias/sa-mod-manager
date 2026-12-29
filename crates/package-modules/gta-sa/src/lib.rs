@@ -14,6 +14,7 @@ mod roads;
 mod save_codec;
 mod save_metadata;
 mod special_k;
+mod world;
 
 use archived_places::archived_places;
 use sa_mod_manager_game_doctors::games;
@@ -28,6 +29,7 @@ const AREA_CODEC: &str = "gta-sa.areas";
 const CLOSED_AREA_CODEC: &str = "gta-sa.closed-areas";
 const TERRITORY_AREA_CODEC: &str = "gta-sa.territory-areas";
 const ROAD_CODEC: &str = "gta-sa.roads";
+const WORLD_CODEC: &str = "gta-sa.world";
 
 export_plugin!(answer);
 
@@ -49,6 +51,9 @@ fn answer(request: &Value) -> Value
         "areas" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_areas(),
         "areas" if text(request, "codec_id") == TERRITORY_AREA_CODEC => areas::territories(),
         "roads" if text(request, "codec_id") == ROAD_CODEC => roads::roads(),
+        "world" if text(request, "codec_id") == WORLD_CODEC => world::world(),
+        "world_shapes" if text(request, "codec_id") == WORLD_CODEC => world::shapes(request),
+        "world_textures" if text(request, "codec_id") == WORLD_CODEC => world::textures(request),
         "marker_positions" if is_barrier_codec(text(request, "codec_id")) =>
         {
             barriers::marker_positions(text(request, "codec_id"))
@@ -67,6 +72,7 @@ fn answer(request: &Value) -> Value
         "source_identity" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_source_identity(),
         "source_identity" if text(request, "codec_id") == TERRITORY_AREA_CODEC => areas::territory_source_identity(),
         "source_identity" if text(request, "codec_id") == ROAD_CODEC => roads::source_identity(),
+        "source_identity" if text(request, "codec_id") == WORLD_CODEC => world::source_identity(),
         "source_identity" if is_barrier_codec(text(request, "codec_id")) =>
         {
             barriers::source_identity(text(request, "codec_id"))

@@ -22,6 +22,7 @@ mod record_items;
 pub mod regions;
 pub mod roads;
 pub mod route;
+pub mod satellite;
 pub mod schema;
 pub mod tally;
 mod territories;

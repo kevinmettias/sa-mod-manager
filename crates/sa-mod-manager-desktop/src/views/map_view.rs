@@ -29,6 +29,7 @@ mod floating_windows;
 mod found_places;
 mod further_places;
 mod ground_overlays;
+mod ground_switch;
 mod hidden_list;
 mod hover_card;
 mod item_ring;

@@ -10,10 +10,13 @@ use super::map_enlarged::{Patch, PixelArea};
 use super::packed_picture::PackedPicture;
 use crate::capabilities::world_map::MapImage;
 use crate::capabilities::world_map::drawing::{MapDrawing, PlacedDrawing};
+use crate::capabilities::world_map::satellite::{Satellite, TilePlace};
+use self::photo::Photo;
 use std::sync::OnceLock;
 
 mod drawn;
 mod ground_color;
+mod photo;
 mod whole_picture;
 
 /// The side of one square tile, in picture pixels. With its border it is 512, which
@@ -82,6 +85,8 @@ pub(crate) struct MapPicture
     /// The picture as it was without them. It is what is enlarged under them: their
     /// own blurred pixels would show beside their edges.
     ground: Option<PackedPicture>,
+    /// The world itself in the place of all of this, seen from above.
+    photo: Option<Photo>,
 }
 
 impl MapPicture
@@ -142,7 +147,26 @@ impl MapPicture
         }
         let edge = edge_color(&smallest);
         let rim = edge.and_then(|edge| return rim_of(&smallest, edge));
-        return Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground };
+        return Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground, photo: None };
+    }
+
+    /// The world of a game seen from above, once it is painted. It is as large as the map's
+    /// own picture, so everything on that lies in the same place on this.
+    pub(crate) fn of_satellite(satellite: Satellite) -> Result<Self, String>
+    {
+        let photo = Photo::of(satellite)?;
+        let edge = edge_color(photo.whole());
+        let rim = edge.and_then(|edge| return rim_of(photo.whole(), edge));
+        return Ok(Self { levels: Vec::new(), edge, coast: OnceLock::new(), rim, is_drawing: false, drawing: None, ground: None, photo: Some(photo) });
+    }
+
+    /// Give back the memory that is only needed while somebody looks at it closely.
+    pub(crate) fn rest(&self)
+    {
+        if let Some(photo) = &self.photo
+        {
+            photo.rest();
+        }
     }
 
     /// The colour that goes on around the picture.
@@ -171,19 +195,27 @@ impl MapPicture
     /// Width and height of the full-size picture.
     pub(crate) fn size(&self) -> [usize; 2]
     {
+        if let Some(photo) = &self.photo
+        {
+            return photo.pyramid().level_size(ENLARGED_LEVELS);
+        }
         return self.levels.first().map_or([1, 1], |level| return [level.width(), level.height()]);
     }
 
     /// The largest level this picture has something to show on.
     pub(crate) fn finest(&self) -> usize
     {
+        if let Some(photo) = &self.photo
+        {
+            return photo.finest();
+        }
         return if self.drawing.is_some() { 0 } else { ENLARGED_LEVELS.saturating_sub(ENLARGED_PIXEL_LEVELS) };
     }
 
     /// How many screen points one picture pixel may cover at the closest zoom.
     pub(crate) fn closest_pixel(&self) -> f32
     {
-        return if self.drawing.is_some() { CLOSEST_DRAWN_PIXEL } else { CLOSEST_PIXEL };
+        return if self.drawing.is_some() || self.photo.is_some() { CLOSEST_DRAWN_PIXEL } else { CLOSEST_PIXEL };
     }
 
     /// The smallest level that still has a pixel for every pixel on screen,
@@ -200,14 +232,32 @@ impl MapPicture
         return level;
     }
 
+    /// All of it in the smallest level.
+    pub(crate) fn smallest(&self) -> Option<ColorImage>
+    {
+        if let Some(photo) = &self.photo
+        {
+            return Some(photo.whole().clone());
+        }
+        return self.levels.last().map(PackedPicture::whole);
+    }
+
     /// The smallest level, which is one tile or little more.
     pub(crate) fn coarsest(&self) -> usize
     {
+        if let Some(photo) = &self.photo
+        {
+            return photo.pyramid().coarsest();
+        }
         return self.levels.len().saturating_add(ENLARGED_LEVELS).saturating_sub(1);
     }
 
     pub(crate) fn level_size(&self, level: usize) -> [usize; 2]
     {
+        if let Some(photo) = &self.photo
+        {
+            return photo.pyramid().level_size(level);
+        }
         let Some(stored) = level.checked_sub(ENLARGED_LEVELS) else
         {
             return (level..ENLARGED_LEVELS).fold(self.size(), |size, _| return size.map(|side| return side.saturating_mul(2)));
@@ -215,11 +265,11 @@ impl MapPicture
         return self.levels.get(stored).map_or([1, 1], |picture| return [picture.width(), picture.height()]);
     }
 
-    /// Whether the tiles of a level have to be painted first, which takes too
+    /// Whether the tiles of a level have to be painted or read first, which takes too
     /// long to be done between two frames.
-    pub(crate) fn is_enlarged(level: usize) -> bool
+    pub(crate) fn is_made_beside(&self, level: usize) -> bool
     {
-        return level < ENLARGED_LEVELS;
+        return level < if self.photo.is_some() { self.coarsest() } else { ENLARGED_LEVELS };
     }
 
     /// One tile with a one-pixel border taken from its neighbours, so linear
@@ -227,6 +277,10 @@ impl MapPicture
     /// and height, without the border, beside the pixels.
     pub(crate) fn tile(&self, level: usize, column: usize, row: usize) -> Option<([usize; 2], ColorImage)>
     {
+        if let Some(photo) = &self.photo
+        {
+            return photo.tile(TilePlace { level, column, row });
+        }
         if level > self.coarsest()
         {
             return None;

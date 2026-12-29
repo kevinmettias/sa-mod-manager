@@ -11,6 +11,8 @@ use super::map_overlays::{TurfShape, UnseenGround, turf_shapes, unseen_ground};
 use super::map_picture::MapPicture;
 use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
+use super::ground_thumbnails::GroundThumbnails;
+use super::map_satellite::{SatelliteView, WorldAsked};
 use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
@@ -181,6 +183,20 @@ impl ShownMap
         camera.show_part_in(room, canvas, picture, part, closest);
         // Slid over the land, a part beside other things would come to lie under them.
         return Some(if room == canvas { camera.slid_over(canvas, picture, self.land) } else { camera });
+    }
+
+    /// Whether the world itself can be shown instead of the picture.
+    pub(crate) fn has_world(&self) -> bool
+    {
+        return self.picture.is_some() && self.model.layout.satellite.is_some();
+    }
+
+    /// The world under this map; none for a game whose world cannot be painted.
+    pub(super) fn world_asked(&self) -> Option<WorldAsked>
+    {
+        let source = self.model.layout.satellite.clone()?;
+        let size = picture_size(self.picture.as_ref()?);
+        return Some(WorldAsked { package: self.model.package.id.clone(), source, files_root: self.files_root.clone(), size });
     }
 
     /// The part of the picture that has land, 0 to 1 on both axes.
@@ -603,6 +619,10 @@ pub(crate) struct MapPanelState
     pub(crate) small_map_hidden: bool,
     /// The picture is drawn dimmed, not in the game's own colours.
     pub(crate) dimmed: bool,
+    /// The world itself instead of the picture.
+    pub(crate) satellite: SatelliteView,
+    /// Both of them small, for the switch between them.
+    pub(crate) ground_thumbnails: GroundThumbnails,
     /// The symbols of the manager stand on the markers, not the icons of the game.
     pub(crate) icons_hidden: bool,
     /// Open what is drawn on the map with the next frame.
@@ -700,6 +720,7 @@ impl MapPanelState
             self.show(result);
         }
         self.follow_sharpening(context);
+        self.satellite.follow(context, self.map.as_deref(), reading.install_root);
         self.follow_player(context, Some(reading.install_root).filter(|_| return reading.is_running));
         let request = source.request(reading.install_root);
         let profile = request.profile().map(str::to_string);
@@ -942,6 +963,7 @@ impl MapPanelState
         self.last_read = None;
         self.sharpening = None;
         self.textures = super::map_textures::MapTextures::default();
+        self.satellite.forget();
         self.error = None;
         self.notice = None;
         self.search.clear();

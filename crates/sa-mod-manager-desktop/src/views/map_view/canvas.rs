@@ -33,11 +33,12 @@ use super::route_line::{along_the_route, draw_route, is_in_sight};
 use super::stop_numbers::{StopNumbers, draw_ends};
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
+use super::ground_switch::ground_switch;
 use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
 use super::super::hint::{Explained, Hint, Said};
 use super::super::hints;
 use super::super::super::theme::colors;
-use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
+use super::super::super::window::{SatelliteView, MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 
 mod place_note;
@@ -83,7 +84,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         return None;
     };
     let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);
-    panel.camera.closest_pixel = picture.closest_pixel();
+    let ground = panel.satellite.over(&picture);
+    panel.camera.closest_pixel = ground.closest_pixel();
     panel.stay_home(map, canvas, picture_size);
     let mut action = if panel.is_covered { None } else { map_keys(ui, panel, canvas, picture_size) };
     move_camera(ui, panel, &response, canvas, picture_size);
@@ -96,8 +98,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         panel.live.see_no_less_than(units);
     }
     follow_search(ui.ctx(), panel, map, (canvas, placed));
-    draw_open_sea(&painter, &picture, look, placed, colors(ui).sunken);
-    draw_tiles(&painter, panel, &picture, look, placed);
+    draw_open_sea(&painter, &ground, look, placed, colors(ui).sunken);
+    draw_tiles(&painter, panel, &ground, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
     let shares = DistrictShares::follow(ui.ctx(), panel, map, (placed, canvas));
     panel.marks_seen = opacity_behind(ui.ctx(), panel.is_about_session()).min(shares.marks_seen());
@@ -128,7 +130,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
     // Names need not go around marks that nobody sees.
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
-    let mut obstacles = Obstacles { marks: covered, plates: controls.all().to_vec(), faint: marks.below_names(canvas).collect() };
+    let mut obstacles = Obstacles { marks: covered, plates: controls.all(), faint: marks.below_names(canvas).collect() };
     let mut numbers = StopNumbers::default();
     let mut way: Vec<Rect> = Vec::new();
     if let Some(route) = &panel.route
@@ -172,7 +174,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         obstacles.marks.extend(barrier_marks(&map.closed, placed));
     }
-    let pointer = response.hover_pos();
+    // The map can be dragged from its buttons, but the pointer on one of them is not on the ground.
+    let pointer = response.hover_pos().filter(|pointer| return !controls.all().iter().any(|plate| return plate.contains(*pointer)));
     // With Ctrl held the pointer picks ground, whatever lies on it.
     let held_keys = ui.input(|input| return input.modifiers);
     let is_picking = held_keys.command && !panel.calibrating && !response.dragged();
@@ -386,6 +389,11 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
     {
         action = Some(clicked);
+    }
+    if let Some(plate) = controls.ground
+    {
+        let middle = canvas.center();
+        ground_switch(ui, panel, map, plate, [(middle.x - placed.left()) / placed.width(), (middle.y - placed.top()) / placed.height()]);
     }
     fold_button(ui, panel, &controls);
     subject_buttons(ui, panel, map, &controls);
@@ -673,6 +681,17 @@ struct TopNote
     hint: Option<&'static Hint>,
 }
 
+/// How far the satellite view is, or why there is none.
+fn satellite_note(satellite: &SatelliteView) -> Option<String>
+{
+    if let Some(reason) = satellite.failure()
+    {
+        return Some(format!("There is no satellite view: {reason}"));
+    }
+    let share = satellite.share_painted()?;
+    return Some(format!("Painting the satellite view from the game's own world, once: {:.0}%", share * 100.0));
+}
+
 impl TopNote
 {
     /// What is worth saying there, the most urgent first.
@@ -705,6 +724,10 @@ impl TopNote
         else if panel.is_sharpening()
         {
             "Drawing the map in detail…".to_string()
+        }
+        else if let Some(note) = satellite_note(&panel.satellite)
+        {
+            note
         }
         else
         {

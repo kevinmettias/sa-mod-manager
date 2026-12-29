@@ -231,6 +231,12 @@ fn apply(own: OwnMapFile, path: &Path, layout: &mut WorldMapLayout) -> Result<()
         layout.transform.calibration.clear();
         layout.transform.image_y_down = true;
         layout.transform.bounds = area.or(layout.transform.bounds);
+        // The world seen from above lies under this picture now, if it says where it is.
+        layout.satellite = layout.satellite.take().filter(|_| return layout.transform.is_calibrated());
+        if let Some(satellite) = &mut layout.satellite
+        {
+            satellite.transform = layout.transform.clone();
+        }
     }
     for own in layers
     {

@@ -77,6 +77,10 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     {
         panel.go_along(&map, !panel.live.is_followed);
     }
+    if panel.map.as_ref().is_some_and(|map| return map.has_world()) && pressed(Key::V)
+    {
+        panel.satellite.turn();
+    }
     if pressed(Key::O)
     {
         panel.small_map_hidden = !panel.small_map_hidden;

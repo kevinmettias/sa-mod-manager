@@ -1,5 +1,6 @@
 use super::*;
 use super::super::view_controls::OVERLAY_MARGIN;
+use crate::capabilities::world_map::satellite::SatelliteSource;
 use super::super::super::super::window::{DistrictLabel, SessionView, sample_map, sample_sessions};
 
 const SCREEN: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
@@ -208,6 +209,37 @@ fn the_sessions_open_with_their_button_and_go_with_the_keys()
     assert!(panel.session.is_none());
     frame(&context, &mut panel, &map, vec![key(egui::Key::S)]);
     assert!(panel.session.is_some());
+}
+
+/// The sample map of a game whose world can be shown.
+fn map_with_a_world() -> ShownMap
+{
+    let mut map = sample_map();
+    let transform = map.model.layout.transform.clone();
+    map.model.layout.satellite = Some(SatelliteSource { codec: "demo.world".to_string(), transform });
+    return map;
+}
+
+#[test]
+fn the_ground_changes_with_the_picture_in_the_corner_and_with_its_key()
+{
+    let context = egui::Context::default();
+    assert!(ControlPlates::on(SCREEN, &sample_map()).ground.is_none(), "this game has no world to show");
+    let map = map_with_a_world();
+    let mut panel = MapPanelState::default();
+    panel.map = Some(std::sync::Arc::new(map_with_a_world()));
+    let plate = ControlPlates::on(SCREEN, &map).ground.expect("this one has");
+    for is_wanted in [true, false]
+    {
+        assert!(click(&context, &mut panel, &map, plate.center()).is_none(), "the button takes the click");
+        assert_eq!(panel.satellite.is_wanted, is_wanted);
+    }
+    frame(&context, &mut panel, &map, vec![key(egui::Key::V)]);
+    assert!(panel.satellite.is_wanted);
+    let mut without = MapPanelState::default();
+    without.map = Some(std::sync::Arc::new(sample_map()));
+    frame(&context, &mut without, &sample_map(), vec![key(egui::Key::V)]);
+    assert!(!without.satellite.is_wanted);
 }
 
 #[test]

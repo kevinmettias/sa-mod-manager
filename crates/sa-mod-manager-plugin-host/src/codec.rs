@@ -3,8 +3,9 @@
 
 use crate::map_drawing::DrawingPart;
 use crate::kept_answers::{Answer, Place, is_kept};
-use crate::{ModuleCall, PluginError, ReadableFolder, execute_module, map_drawing, map_icons, map_image, module_error};
+use crate::{ModuleCall, PluginError, ReadableFolder, execute_module, map_drawing, map_icons, map_image, module_error, world_scene};
 use sa_mod_manager_map_drawing::MapDrawing;
+use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
 use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -258,6 +259,39 @@ impl Codec<'_>
     {
         let run = self.ask(CodecOperation::MapDrawing, Fields { part, ..Fields::default() })?;
         return map_drawing::decode_response(run.text(), run.memory()).map_err(|reason| return self.invalid(CodecOperation::MapDrawing, reason));
+    }
+
+    /// What stands where in the game's world.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn world(&self) -> Result<Option<World>, PluginError>
+    {
+        let run = self.ask(CodecOperation::World, Fields::default())?;
+        return world_scene::decode_world(run.text(), run.memory()).map_err(|reason| return self.invalid(CodecOperation::World, reason));
+    }
+
+    /// The shapes of the world that these texts of its models name, in their order.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn world_shapes(&self, names: &[&str]) -> Result<Option<Vec<Shape>>, PluginError>
+    {
+        let run = self.ask(CodecOperation::WorldShapes, Fields { names: Some(names), ..Fields::default() })?;
+        return world_scene::decode_shapes(run.text(), run.memory(), names.len()).map_err(|reason| return self.invalid(CodecOperation::WorldShapes, reason));
+    }
+
+    /// The textures of the world that these texts of its models name, in their order.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn world_textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, PluginError>
+    {
+        let run = self.ask(CodecOperation::WorldTextures, Fields { names: Some(names), ..Fields::default() })?;
+        return world_scene::decode_textures(run.text(), run.memory(), names.len()).map_err(|reason| return self.invalid(CodecOperation::WorldTextures, reason));
     }
 
     /// The marks the game puts on its map, by the names of their textures: those

@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.3`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.4`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -148,6 +148,7 @@ do without:
 | `1.1` | `run_in_window` in the `[game]` table of [`game.toml`](#gametoml); `packed` of an `[[format.array]]` in `save-layout.toml` |
 | `1.2` | `drawings` in the `[icons]` table of [`world-map.toml`](#world-maptoml) |
 | `1.3` | the files [`memory.toml`](#memorytoml) and [`byte-tools.toml`](#byte-toolstoml) |
+| `1.4` | `satellite` in the `[image]` table of [`world-map.toml`](#world-maptoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2347,6 +2348,7 @@ An unknown field is an error in this file.
 |---|---|---|---|
 | `[image] source` | table | **required** | `{ codec = "skylark.map", name = "worldmap" }` asks a codec for the picture. Instead of `name`, `grid = [8, 8]` asks for a picture of 8 by 8 tiles. `{ owner_file = true }`: the user supplies one. |
 | `[image] drawing` | table | none | `{ codec = "skylark.shapes" }` names a codec that gives the same map as coloured triangles with [`map_drawing`](#codec-operations), for a game that draws its map from shapes. They are painted over the picture and are sharp at every zoom. It needs a `[transform]`. With `keep = true` the triangles are kept in the manager's folder of the game until `source_identity` of the codec changes or the module does: for shapes that take seconds to make. The window shows the picture until they are there. When they cannot be read, the picture is shown alone and the map says why. |
+| `[image] satellite` | table | none | `{ codec = "skylark.world" }` names a codec that gives the world of the game itself: what stands where, and its shapes and textures, with [`world`, `world_shapes` and `world_textures`](#codec-operations). The map then has a button that shows this world from above instead of the picture, with all markers in their places. It needs a `[transform]` that lies straight over the world. The manager paints the whole world once, about a metre to a point, and keeps it in its folder of the game until `source_identity` of the codec changes or the module does; what is looked at from closer by is painted then. The user's own picture of the map takes it over when it says which part of the world it shows. |
 | `[transform] image_y_down` | true/false | **required** | The second axis of the picture runs down. |
 | `[transform] world_min`, `world_max` | `[x, y]` | – | The corners of the picture in the game world. Both or neither. |
 | `[transform] calibration` | list of `{ world = [x, y], pixel = [x, y] }` | – | At least two points that are known in both, instead of the corners. |
@@ -2675,12 +2677,35 @@ a file, start a program, open a network connection or ask the time.
 **Answers are kept.** The host notes every path that a codec asks for and every folder that it lists. It
 gives the same answer again without running the module, also after a restart, until the module, the request
 or one of those files and folders is another one. A file counts as another one when its place, its size or
-its times change. Saves and `map_drawing` are left out: a save is never kept, and a drawing is kept by its
-`source_identity`. You have nothing to do for this, and an error is never kept.
+its times change. Saves, `map_drawing` and the operations of a world are left out: a save is never kept, and
+a drawing and what is painted of a world are kept by `source_identity`. You have nothing to do for this, and an error is never kept.
+
+#### The bytes of a world
+
+For a game whose world is to be shown from above. In Rust, `world_response`, `shapes_response` and
+`textures_response` of the guest crate write them from the types of `sa-mod-manager-world-scene`. All numbers have
+four bytes, the lowest first; whole ones are `u32`, the others `f32`. A *text* is its length in bytes and then its
+UTF-8, a *list* is its length and then its items. Every answer begins with the number `1`, the form of all this.
+
+- **`world`**: the list of models; the list of what stands somewhere; the list of simple versions, which are only
+  used where nothing else is; the list of water faces.
+  - A model: the name of its shape and the name of its set of textures, both texts that you choose and get back;
+    the middle of a ball around it as x, y, z, and the radius of the ball.
+  - What stands somewhere: the number of its model in the list, counted from 0; its place x, y, z; and how it is
+    turned, as x, y, z, w. `z` is up.
+  - A water face: three corners as x, y, z.
+- **`world_shapes`**: a list of shapes. A shape is the number of its corners; x, y, z of each; its place on the
+  texture as two numbers of each; its light as red, green, blue and one byte more of each; the list of surfaces;
+  the list of triangles. A surface is the name of its texture, empty for none, and red, green, blue and how solid
+  it is, a byte each. A triangle is three corner numbers and the number of its surface.
+- **`world_textures`**: a list with a list of textures for each name. A texture is its name; its width; its height;
+  its form, `1`, `3` or `5` for DXT1, DXT3 and DXT5 and `32` for blue, green, red and how solid, a byte each; `1`
+  when something can be seen through it, or `0`; and the list of its sizes, the largest first and each next one
+  half as large. A size is the number of its bytes and then the bytes.
 
 ### Limits
 
-| | Most operations | `map_image` | `map_icons` | `source_identity` |
+| | Most operations | `map_image` | `map_icons`, `map_drawing` and the operations of a world | `source_identity` |
 |---|---|---|---|---|
 | Memory | 64 MiB | 384 MiB | 128 MiB | 64 MiB |
 | Fuel | 5,000,000,000 | 20,000,000,000 | 20,000,000,000 | 20,000,000,000 |
@@ -2707,6 +2732,9 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 | `source_identity` | whether the picture of the map has to be read again | `grid?`: `[columns, rows]`, `name?` | `{"identity": string or null}`. Any text that changes when the source files do. |
 | `map_image` | the picture in `world-map.toml` | `grid?`, `name?` | `{"image": {"width", "height", "rgba_ptr", "rgba_len"}}` or `{"image": null}`. The two last fields say where in the module's memory the pixels are, 4 bytes each: red, green, blue, alpha. For a small picture `rgba_hex`, the pixels in hexadecimal, can stand in their place. |
 | `map_drawing` | `[image] drawing` in `world-map.toml` | `part` | `{"drawing": {"ptr", "len"}, "parts"?, "finest"?}` or `{"drawing": null}`: the map as coloured triangles in the coordinates of the positions, as `len` bytes at `ptr` in the module's memory. First the number of corners; then for each corner its x and y as `f32` and its red, green and blue with one byte to fill up; then three corner numbers for each triangle, up to the end. All numbers have four bytes, the lowest first. A later triangle lies over an earlier one. When the highest bit of the number of corners is set, a height as `f32` for each corner follows the corners, and the higher triangle lies over the lower one. A large map can come in up to 4,096 parts: `parts` says how many there are, and the other ones are asked for with `part`, counted from 0, several at a time by different instances of the module. With `finest`, triangles that are hidden below others are left out, looked at that many units of the coordinates apart. In Rust, `drawing_response` and `drawing_part_response` of the guest crate write it. |
+| `world` | `[image] satellite` in `world-map.toml` | – | `{"world": {"ptr", "len"}}` or `{"world": null}`: what stands where in the open, as [bytes](#the-bytes-of-a-world) in the module's memory. |
+| `world_shapes` | the same | `names`: the shapes that are wanted, as `world` calls them | `{"shapes": {"ptr", "len"}}`: their [bytes](#the-bytes-of-a-world), one for each name and in the same order. One that cannot be read is empty. |
+| `world_textures` | the same | `names`: the sets of textures that are wanted | `{"textures": {"ptr", "len"}}`: the [bytes](#the-bytes-of-a-world) of each set, in the same order. |
 | `map_icons` | `[icons]` in `world-map.toml` | `names?`: the ones that are wanted | `{"icons": [{"name", "width", "height", "rgba_ptr", "rgba_len"}, …]}` or `{"icons": null}`. The pixels are handed over as in `map_image`, with an alpha that the colours are not multiplied by. A name is in lower case and comes once. Give each picture as large as the game has it, cut to its own box when it lies on a sheet. Without `names`, give all marks of the map; a wanted name that the game does not have is left out. At most 2,048 icons of up to 512 pixels a side, together 64 MiB of pixels. |
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |

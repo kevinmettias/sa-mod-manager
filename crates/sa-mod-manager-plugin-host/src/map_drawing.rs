@@ -5,22 +5,17 @@
 use sa_mod_manager_map_drawing::MapDrawing;
 use serde::Deserialize;
 
+use crate::memory_place::MemoryPlace;
+
 #[derive(Deserialize)]
 struct MapDrawingResponse
 {
     #[serde(default)]
-    drawing: Option<DrawingPlace>,
+    drawing: Option<MemoryPlace>,
     #[serde(default)]
     parts: Option<usize>,
     #[serde(default)]
     finest: Option<f32>,
-}
-
-#[derive(Deserialize)]
-struct DrawingPlace
-{
-    ptr: u32,
-    len: u32,
 }
 
 /// The most parts a map may come in.
@@ -57,15 +52,11 @@ pub(crate) fn decode_response(text: &str, memory: &[u8]) -> Result<DrawingPart, 
 
 fn decode_drawing(response: MapDrawingResponse, memory: &[u8]) -> Result<Option<MapDrawing>, String>
 {
-    let Some(DrawingPlace { ptr, len }) = response.drawing else
+    let Some(place) = response.drawing else
     {
         return Ok(None);
     };
-    let place = usize::try_from(ptr).ok().zip(usize::try_from(len).ok());
-    let bytes = place
-        .and_then(|(start, length)| return memory.get(start..start.checked_add(length)?))
-        .ok_or_else(|| return format!("the drawing at {ptr} with {len} bytes lies outside the module's {} bytes of memory", memory.len()))?;
-    return MapDrawing::from_bytes(bytes).map(Some);
+    return MapDrawing::from_bytes(place.bytes("the drawing", memory)?).map(Some);
 }
 
 #[cfg(test)]

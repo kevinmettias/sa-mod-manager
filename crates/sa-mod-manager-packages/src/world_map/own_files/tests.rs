@@ -199,6 +199,19 @@ fn an_own_picture_replaces_the_games_and_drops_its_pixel_pairs()
 }
 
 #[test]
+fn the_world_seen_from_above_lies_under_an_own_picture_too()
+{
+    let root = game_with_picture("above");
+    let map = PACKAGE_MAP.replace("codec = \"demo.map\" }", "codec = \"demo.map\" }\nsatellite = { codec = \"demo.world\" }");
+    let mut layout = parse_world_map(&map).expect("the package map parses");
+    apply_own_files(&root, &no_other_install, &mut layout);
+    let satellite = layout.satellite.expect("the game's world is as it was");
+    assert_eq!((satellite.codec.as_str(), satellite.transform.bounds), ("demo.world", Some(([-10.0, -20.0], [10.0, 20.0]))));
+    assert!(satellite.transform.calibration.is_empty());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn an_own_picture_that_does_not_load_leaves_the_games_and_the_places_of_the_file()
 {
     let package = parse_world_map(PACKAGE_MAP).expect("the package map parses");

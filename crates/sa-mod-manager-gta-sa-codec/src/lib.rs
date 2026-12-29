@@ -5,18 +5,20 @@
 //!
 //! The readers take their file access as a function, so the sandboxed guest and
 //! the tests share them. The format facts are in `docs/formats/`:
-//! `gta-sa-radar-map.md` and `gta-sa-progress.md`.
+//! `gta-sa-radar-map.md`, `gta-sa-progress.md` and `gta-sa-world.md`.
 
 mod archive;
 mod areas;
 mod barriers;
 mod closed_areas;
 mod map_icons;
+mod model_file;
 mod positions;
 mod radar;
 mod roads;
 mod text_file;
 mod texture_dictionary;
+mod world;
 
 use std::fmt;
 
@@ -31,6 +33,7 @@ pub use positions::{
 };
 pub use radar::RadarMap;
 pub use roads::{road_sources, roads};
+pub use world::{WORLD_LISTS, model_shapes, model_textures, world, world_sources};
 
 /// A decoded RGBA picture with straight alpha.
 #[derive(Clone, Debug, PartialEq, Eq)]

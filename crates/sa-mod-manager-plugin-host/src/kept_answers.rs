@@ -73,12 +73,14 @@ struct Told
 }
 
 /// Whether answers to this are worth keeping. A save is another one each time, and
-/// nobody wants copies of it; the shapes of a map are kept once they are put together.
+/// nobody wants copies of it; the shapes of a map are kept once they are put together, and
+/// of the world what was painted from it.
 pub(crate) fn is_kept(operation: CodecOperation) -> bool
 {
     return match operation
     {
         CodecOperation::DecryptSave | CodecOperation::EncryptSave | CodecOperation::MapDrawing => false,
+        CodecOperation::World | CodecOperation::WorldShapes | CodecOperation::WorldTextures => false,
         _ => true,
     };
 }

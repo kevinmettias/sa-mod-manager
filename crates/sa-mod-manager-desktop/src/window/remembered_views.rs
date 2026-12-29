@@ -39,6 +39,9 @@ pub(crate) struct GameView
     /// The picture is dimmed, not in the game's own colours.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     dimmed: bool,
+    /// The world itself is shown in the place of the picture.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    satellite: bool,
     /// The symbols of the manager stand on the markers, not the icons of the game.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     icons_hidden: bool,
@@ -260,6 +263,7 @@ impl ManagerWindow
             names_hidden: map.names_hidden,
             small_map_hidden: map.small_map_hidden,
             dimmed: map.dimmed,
+            satellite: map.satellite.is_wanted,
             icons_hidden: map.icons_hidden,
             closed_hidden: map.closed_hidden,
             turf_hidden: map.turf_hidden,
@@ -297,6 +301,7 @@ impl ManagerWindow
         self.map_panel.names_hidden = view.names_hidden;
         self.map_panel.small_map_hidden = view.small_map_hidden;
         self.map_panel.dimmed = view.dimmed;
+        self.map_panel.satellite.is_wanted = view.satellite;
         self.map_panel.icons_hidden = view.icons_hidden;
         self.map_panel.closed_hidden = view.closed_hidden;
         self.map_panel.turf_hidden = view.turf_hidden;

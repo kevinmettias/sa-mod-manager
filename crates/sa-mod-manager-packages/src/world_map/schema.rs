@@ -2,6 +2,7 @@
 
 use crate::prelude::*;
 use super::drawing::DrawingSource;
+use super::satellite::SatelliteSource;
 use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
 use super::live::{LiveProgram, LiveSchema};
 use super::icons::{IconsSchema, IconsSpec, parse_icons};
@@ -197,6 +198,8 @@ pub struct WorldMapLayout
     pub image: ImageSource,
     /// The same map as shapes, for a game that has it so.
     pub drawing: Option<DrawingSource>,
+    /// The world itself, for a game whose world can be painted from above.
+    pub satellite: Option<SatelliteSource>,
     pub transform: TransformSpec,
     pub layers: Vec<LayerSpec>,
     /// Places that are no items but serve some.
@@ -361,6 +364,7 @@ struct ImageSchema
 {
     source: ImageSourceSchema,
     drawing: Option<DrawingSchema>,
+    satellite: Option<CodecSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -445,6 +449,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
     let image = parse_image_source(&parsed.image.source)?;
     let transform = parse_transform(&parsed.transform)?;
     let drawing = parsed.image.drawing.map(|drawing| return parse_drawing(drawing, &transform)).transpose()?;
+    let satellite = parsed.image.satellite.map(|satellite| return parse_satellite(satellite, &transform)).transpose()?;
     let mut layers = Vec::with_capacity(parsed.layers.len());
     let mut categories = BTreeSet::new();
     for schema in &parsed.layers
@@ -490,6 +495,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
     return Ok(WorldMapLayout {
         image,
         drawing,
+        satellite,
         transform,
         layers,
         useful_places: parsed.places.into_iter().map(parse_useful_places).collect::<Result<_, _>>()?,
@@ -736,6 +742,20 @@ fn parse_drawing(schema: DrawingSchema, transform: &TransformSpec) -> Result<Dra
         return Err(AppError::Usage("world-map.toml has a `drawing`, which needs the bounds or the pairs of `[transform]`".to_string()));
     }
     return Ok(DrawingSource { codec: schema.codec, transform: transform.clone(), is_kept: schema.keep });
+}
+
+/// The world lies under the picture as the package says, so it has to say it.
+fn parse_satellite(schema: CodecSchema, transform: &TransformSpec) -> Result<SatelliteSource, AppError>
+{
+    if schema.codec.is_empty()
+    {
+        return Err(AppError::Usage("world-map.toml satellite codec is empty".to_string()));
+    }
+    if !transform.is_calibrated()
+    {
+        return Err(AppError::Usage("world-map.toml has a `satellite`, which needs the bounds or the pairs of `[transform]`".to_string()));
+    }
+    return Ok(SatelliteSource { codec: schema.codec, transform: transform.clone() });
 }
 
 fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppError>

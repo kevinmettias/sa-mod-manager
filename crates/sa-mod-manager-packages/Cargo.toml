@@ -24,6 +24,8 @@ sa-mod-manager-live-memory = { path = "../sa-mod-manager-live-memory" }
 sa-mod-manager-map-drawing = { path = "../sa-mod-manager-map-drawing" }
 sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
 sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }
+sa-mod-manager-world-scene = { path = "../sa-mod-manager-world-scene" }
+sa-mod-manager-world-view = { path = "../sa-mod-manager-world-view" }
 
 [dev-dependencies]
 sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation", features = ["test-support"] }

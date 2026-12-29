@@ -8,6 +8,7 @@ use super::canvas::player_text;
 use super::mark_legend::mark_legend;
 use super::closed_areas::{can_hold_up_a_route, closed_legend, turn_through_closed};
 use super::ground_overlays::UNSEEN;
+use super::ground_switch;
 use super::super::compact_text::as_sentence;
 use super::super::hint::{Explained, Said};
 use super::super::hints;
@@ -66,6 +67,8 @@ pub(super) struct ControlPlates
     subjects: Rect,
     places: Rect,
     zoom: Rect,
+    /// Where the ground is changed, for a game whose world can be shown.
+    pub(super) ground: Option<Rect>,
 }
 
 impl ControlPlates
@@ -81,12 +84,13 @@ impl ControlPlates
         let count: f32 = if map.model.players.is_empty() { 2.0 } else { 3.0 };
         let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
         let places = Rect::from_min_size(pos2(right, zoom.top() - PLATE_GAP - height), vec2(PLATE_SIDE, height));
-        return Self { fold, subjects, places, zoom };
+        let ground = Rect::from_min_size(pos2(places.right() - ground_switch::SIDE, places.top() - PLATE_GAP - ground_switch::SIDE), Vec2::splat(ground_switch::SIDE));
+        return Self { fold, subjects, places, zoom, ground: map.has_world().then_some(ground) };
     }
 
-    pub(super) fn all(&self) -> [Rect; 4]
+    pub(super) fn all(&self) -> Vec<Rect>
     {
-        return [self.fold, self.subjects, self.places, self.zoom];
+        return [self.fold, self.subjects, self.places, self.zoom].into_iter().chain(self.ground).collect();
     }
 
     /// Where something may stand beside the buttons in the upper left corner.

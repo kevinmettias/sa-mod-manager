@@ -1,0 +1,184 @@
+use std::sync::Arc;
+
+use sa_mod_manager_foundation::test_support::test_fixture_root;
+use sa_mod_manager_world_scene::{Face, Model, PackedTexture, Placed, Shape, Surface, World};
+
+use super::super::schema::parse_world_map;
+use super::*;
+
+const MAP: &str = r#"
+no_markers = "a sample"
+
+[image]
+source = { owner_file = true }
+satellite = { codec = "demo.world" }
+
+[transform]
+world_min = [-600.0, -600.0]
+world_max = [600.0, 600.0]
+image_y_down = true
+"#;
+
+/// A red square of 200 by 200 metres, a hundred metres to the right of the middle and
+/// two hundred above it, on a green plain.
+struct Plain
+{
+    asked: Arc<AtomicUsize>,
+    has_shapes: bool,
+}
+
+fn square(half: f32, color: [u8; 4]) -> Shape
+{
+    return Shape {
+        places: vec![[-half, -half, 0.0], [half, -half, 0.0], [half, half, 0.0], [-half, half, 0.0]],
+        on_texture: vec![[0.0; 2]; 4],
+        light: vec![[255; 4]; 4],
+        surfaces: vec![Surface { texture: String::new(), color }],
+        faces: vec![Face { corners: [0, 1, 2], surface: 0 }, Face { corners: [0, 2, 3], surface: 0 }],
+    };
+}
+
+impl WorldFiles for Plain
+{
+    fn world(&self) -> Result<Option<World>, AppError>
+    {
+        let model = |shape: &str, reach: f32| return Model { shape: shape.to_string(), reach, ..Model::default() };
+        let placed = |model: u32, place: [f32; 3]| return Placed { model, place, turn: [0.0, 0.0, 0.0, 1.0] };
+        let world = World {
+            models: vec![model("plain", 1000.0), model("square", 150.0)],
+            placed: vec![placed(0, [0.0; 3]), placed(1, [100.0, 200.0, 1.0])],
+            ..World::default()
+        };
+        return Ok(Some(world));
+    }
+
+    fn shapes(&self, names: &[&str]) -> Result<Option<Vec<Shape>>, AppError>
+    {
+        self.asked.fetch_add(names.len(), Ordering::Relaxed);
+        if !self.has_shapes
+        {
+            return Err(AppError::Usage("the archive is torn".to_string()));
+        }
+        let shape = |name: &&str| return if *name == "plain" { square(700.0, [30, 200, 30, 255]) } else { square(100.0, [200, 30, 30, 255]) };
+        return Ok(Some(names.iter().map(shape).collect()));
+    }
+
+    fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    {
+        return Ok(Some(names.iter().map(|_| return Vec::new()).collect()));
+    }
+}
+
+fn source() -> SatelliteSource
+{
+    return parse_world_map(MAP).expect("the map parses").satellite.expect("it has a satellite view");
+}
+
+/// The plain under a picture of 600 by 600 points, two metres each.
+fn satellite(folder: &Path, identity: &str, has_shapes: bool) -> (Satellite, Arc<AtomicUsize>)
+{
+    let asked = Arc::new(AtomicUsize::new(0));
+    let files = Plain { asked: Arc::clone(&asked), has_shapes };
+    return (Satellite::over(Box::new(files), identity, &source(), folder, [600, 600]).expect("it opens"), asked);
+}
+
+/// Whether the point at a place of the world is red, in the picture of one level.
+fn is_red(satellite: &Satellite, level: usize, world: [f32; 2]) -> bool
+{
+    let step = 1200.0 / pyramid::counted(satellite.pyramid().level_size(level)[0]);
+    // cast: allow the places in here lie on the picture
+    let [column, row] = [(world[0] + 600.0) / step, (600.0 - world[1]) / step].map(|at| return at as usize);
+    let place = TilePlace { level, column: column / 510, row: row / 510 };
+    let tile = satellite.tile(place).expect("it is read").expect("it is on the picture");
+    // The first point of each row and the first row are the border.
+    let mut rows = tile.points.chunks(tile.width).skip(row % 510).skip(1);
+    let point = rows.next().and_then(|row| return row.iter().skip(column % 510).nth(1)).expect("it is in the tile");
+    return point[0] > point[1];
+}
+
+#[test]
+fn the_world_lies_under_the_map_in_every_size_and_is_painted_once()
+{
+    let folder = test_fixture_root("satellite-whole");
+    let (first, asked) = satellite(&folder, "files 1", true);
+    assert!(!first.is_made());
+    let furthest = Mutex::new(0.0_f32);
+    let told = |share: f32| {
+        let mut furthest = furthest.lock().expect("nobody failed");
+        *furthest = furthest.max(share);
+        return true;
+    };
+    first.make(&told).expect("it is painted");
+    assert!((*furthest.lock().expect("nobody failed") - 1.0).abs() < 0.001);
+    assert!(first.is_made() && asked.load(Ordering::Relaxed) >= 2);
+    let (again, asked) = satellite(&folder, "files 1", true);
+    assert!(again.is_made());
+    for level in again.whole_level()..=again.pyramid().coarsest()
+    {
+        assert!(is_red(&again, level, [100.0, 200.0]), "level {level}");
+        assert!(!is_red(&again, level, [100.0, -200.0]) && !is_red(&again, level, [-100.0, 200.0]), "level {level}");
+    }
+    assert_eq!(asked.load(Ordering::Relaxed), 0, "all of it was kept");
+}
+
+#[test]
+fn what_is_seen_from_close_by_is_painted_when_it_is_asked_for()
+{
+    let folder = test_fixture_root("satellite-close");
+    let (first, asked) = satellite(&folder, "files 1", true);
+    let finest = first.pyramid().finest();
+    assert!(finest < first.whole_level());
+    assert!(is_red(&first, finest, [20.0, 120.0]) && !is_red(&first, finest, [-10.0, 90.0]));
+    assert!(asked.load(Ordering::Relaxed) > 0 && !first.is_made());
+    let (again, asked) = satellite(&folder, "files 1", true);
+    assert!(is_red(&again, finest, [20.0, 120.0]));
+    assert_eq!(asked.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn other_files_of_the_game_are_painted_anew_and_only_two_worlds_are_kept()
+{
+    let folder = test_fixture_root("satellite-others");
+    for identity in ["files 1", "files 2", "files 3"]
+    {
+        let (world, _) = satellite(&folder, identity, true);
+        assert!(!world.is_made(), "{identity}");
+        world.make(&|_| return true).expect("it is painted");
+    }
+    assert!(satellite(&folder, "files 3", true).0.is_made());
+    assert!(!satellite(&folder, "files 1", true).0.is_made());
+}
+
+#[test]
+fn a_world_that_nobody_waits_for_or_that_cannot_be_read_is_not_made()
+{
+    let folder = test_fixture_root("satellite-torn");
+    let (stopped, _) = satellite(&folder, "files 1", true);
+    assert!(stopped.make(&|_| return false).is_err());
+    assert!(!stopped.is_made());
+    let (torn, _) = satellite(&folder, "files 2", false);
+    let reason = torn.make(&|_| return true).expect_err("its shapes cannot be read").to_string();
+    assert!(reason.contains("the archive is torn"), "{reason}");
+    assert!(!torn.is_made());
+}
+
+#[test]
+fn a_map_that_is_not_straight_has_no_satellite_view()
+{
+    let files = Plain { asked: Arc::default(), has_shapes: true };
+    let failed = Satellite::over(Box::new(files), "files", &source(), Path::new("nowhere"), [900, 600]);
+    assert!(failed.is_err_and(|reason| return reason.to_string().contains("turned or stretched")));
+}
+
+#[test]
+fn a_place_beside_the_picture_has_no_tile()
+{
+    let folder = test_fixture_root("satellite-beside");
+    let (world, _) = satellite(&folder, "files 1", true);
+    let coarsest = world.pyramid().coarsest();
+    let beside = [TilePlace { level: coarsest, column: 1, row: 0 }, TilePlace { level: coarsest.saturating_add(1), column: 0, row: 0 }];
+    for place in beside
+    {
+        assert_eq!(world.tile(place).expect("nothing failed"), None);
+    }
+}

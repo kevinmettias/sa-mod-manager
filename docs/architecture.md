@@ -33,6 +33,11 @@ Crates for one format or one game (`sa-mod-manager-gta-sa-save`,
 part of it at any size. The modules, the sandbox, the packages and the window all
 speak of the same drawing, so it depends on nothing.
 
+`sa-mod-manager-world-scene` is the same for the world of a game: what stands where, and
+the shapes and textures of it, as bytes that a module hands over. `sa-mod-manager-world-view`
+paints any part of such a world from above, with the light of the sun, shadows and water.
+Only the packages crate uses it, which keeps what is painted. Neither knows a game.
+
 Four crates read and change bytes, whatever they belong to, and none of them knows a
 game, a package or a window. The engine hands them to the command line and the window
 under their own names (`byte_editing`, `byte_templates`, `machine_code`, `live_memory`):

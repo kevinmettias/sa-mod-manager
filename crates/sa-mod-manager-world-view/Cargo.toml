@@ -1,0 +1,12 @@
+[package]
+name = "sa-mod-manager-world-view"
+version = "0.1.0"
+edition = "2024"
+description = "The world of a game seen from straight above in sunlight: painted from its shapes and textures, any part of it at any size"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
+sa-mod-manager-world-scene = { path = "../sa-mod-manager-world-scene" }

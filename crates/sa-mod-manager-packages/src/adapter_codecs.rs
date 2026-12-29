@@ -17,6 +17,7 @@ use crate::prelude::{AppError, CodecId, Path, PathBuf};
 use sa_mod_manager_foundation::state::state_directory;
 use sa_mod_manager_plugin_contract::{CodecOperation, decode_hex, encode_hex};
 use sa_mod_manager_plugin_host::Codec;
+use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
 pub use sa_mod_manager_plugin_host::{LaidOver, ReadableFolder};
 
 /// The folder inside a game's state folder where the answers of codecs are kept.
@@ -131,6 +132,24 @@ impl CodecSet
     {
         let codec = self.require(codec_id, CodecOperation::MapDrawing, install_root)?;
         return codec.map_drawing().map_err(sandbox::failure);
+    }
+
+    /// What stands where in the game's world.
+    pub fn world(&self, codec_id: &str, install_root: &Path) -> Result<Option<World>, AppError>
+    {
+        return self.require(codec_id, CodecOperation::World, install_root)?.world().map_err(sandbox::failure);
+    }
+
+    /// The shapes of the world with these names, in their order.
+    pub fn world_shapes(&self, codec_id: &str, install_root: &Path, names: &[&str]) -> Result<Option<Vec<Shape>>, AppError>
+    {
+        return self.require(codec_id, CodecOperation::WorldShapes, install_root)?.world_shapes(names).map_err(sandbox::failure);
+    }
+
+    /// The textures of the world with these names, in their order.
+    pub fn world_textures(&self, codec_id: &str, install_root: &Path, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    {
+        return self.require(codec_id, CodecOperation::WorldTextures, install_root)?.world_textures(names).map_err(sandbox::failure);
     }
 
     /// The marks the game puts on its own map: those of `names` that it has, or

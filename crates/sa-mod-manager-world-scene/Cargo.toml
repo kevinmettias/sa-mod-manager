@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-world-scene"
+version = "0.1.0"
+edition = "2024"
+description = "The world of a game in a form of its own: what stands where, the shapes of it and their textures, and the bytes a package's module hands them over in"
+
+[lints]
+workspace = true

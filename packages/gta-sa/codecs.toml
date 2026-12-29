@@ -6,6 +6,13 @@ module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_image"]
 
+# What stands where in the state, with its shapes and textures, for the satellite view.
+[[codec]]
+id = "gta-sa.world"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "world", "world_shapes", "world_textures"]
+
 # The marks the game puts on its own map: the `radar_*` textures of `models/hud.txd`.
 [[codec]]
 id = "gta-sa.map-icons"

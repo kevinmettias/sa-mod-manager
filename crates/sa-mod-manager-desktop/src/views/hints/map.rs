@@ -53,6 +53,12 @@ hints! {
         why: "You see what is left near each of them before you switch in the game.",
         when: "When you want to know who is closest to what you are after.",
     }
+    SATELLITE = "Satellite view" {
+        what: "Shows the world of the game itself from above, with its houses, roads and trees, instead of the drawn map. Your markers, routes and areas stay where they are. The first time it is painted from the files of your game, which takes a little while.",
+        why: "You recognise a place by what stands there: the roof with the ramp, the alley behind the shop.",
+        when: "When you look for the way to something, or want to see how a part of the city is built.",
+        keys: "V",
+    }
     WHOLE_MAP = "Show the whole map" {
         what: "Moves the map back until all of the land is in view. To move it yourself, drag it with the mouse or use the arrow keys. A right click on the map sets a pin there or starts a route.",
         why: "It is the quickest way out of a place you zoomed into.",

@@ -2886,6 +2886,7 @@ version = "0.1.0"
 dependencies = [
  "sa-mod-manager-road-network",
  "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-world-scene",
 ]
 
 [[package]]
@@ -3087,6 +3088,8 @@ dependencies = [
  "sa-mod-manager-plugin-contract",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-world-scene",
+ "sa-mod-manager-world-view",
  "serde",
  "serde_json",
  "toml",
@@ -3105,6 +3108,7 @@ dependencies = [
  "sa-mod-manager-file-system",
  "sa-mod-manager-map-drawing",
  "sa-mod-manager-plugin-contract",
+ "sa-mod-manager-world-scene",
  "serde",
  "serde_json",
  "sha2",
@@ -3192,7 +3196,20 @@ dependencies = [
  "sa-mod-manager-rage-codecs",
  "sa-mod-manager-road-network",
  "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-world-scene",
  "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-world-scene"
+version = "0.1.0"
+
+[[package]]
+name = "sa-mod-manager-world-view"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-world-scene",
 ]
 
 [[package]]

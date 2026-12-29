@@ -44,6 +44,8 @@ mod map_look;
 mod map_picture;
 mod map_pins;
 mod map_route;
+mod ground_thumbnails;
+mod map_satellite;
 mod remembered_views;
 mod map_textures;
 mod packed_picture;
@@ -128,6 +130,7 @@ pub(super) use self::map_panel::{
 pub(super) use self::map_panel::{sample_sessions, tests::sample_map};
 pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
+pub(super) use self::map_satellite::SatelliteView;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
 pub(super) use self::map_textures::MapTextures;
 pub(super) use self::map_pins::PinBoard;

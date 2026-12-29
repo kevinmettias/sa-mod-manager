@@ -35,6 +35,18 @@ pub enum CodecOperation
     /// small a thing is still made out, in the same coordinates: the host then leaves
     /// out the triangles that others cover.
     MapDrawing,
+    /// `{"world": {"ptr", "len"} | null}`: what stands where in the game's world, as
+    /// `World::to_bytes` of `sa-mod-manager-world-scene` writes it: the models, each with
+    /// two texts of the module's own that say where its shape and its textures are, the
+    /// things with the number of their model, their place and their turn, and the water.
+    /// The program paints the world from above with it.
+    World,
+    /// `names` -> `{"shapes": {"ptr", "len"} | null}`: the shapes that these texts of the
+    /// world name, in their order, as `Shape::all_to_bytes` writes them.
+    WorldShapes,
+    /// `names` -> `{"textures": {"ptr", "len"} | null}`: the textures that these texts of
+    /// the world name, in their order, as `PackedTexture::all_to_bytes` writes them.
+    WorldTextures,
     /// `names?` -> `{"icons": [{"name", "width", "height", "rgba_ptr",
     /// "rgba_len"}, ...] | null}`: the marks the game puts on its own map, by
     /// the names it gives their textures, in lower case. The pixels are as
@@ -68,11 +80,14 @@ pub enum CodecOperation
 impl CodecOperation
 {
     /// Every operation.
-    pub const ALL: [CodecOperation; 10] = [
+    pub const ALL: [CodecOperation; 13] = [
         CodecOperation::ItemNames,
         CodecOperation::SourceIdentity,
         CodecOperation::MapImage,
         CodecOperation::MapDrawing,
+        CodecOperation::World,
+        CodecOperation::WorldShapes,
+        CodecOperation::WorldTextures,
         CodecOperation::MapIcons,
         CodecOperation::DecryptSave,
         CodecOperation::EncryptSave,
@@ -91,6 +106,9 @@ impl CodecOperation
             CodecOperation::SourceIdentity => "source_identity",
             CodecOperation::MapImage => "map_image",
             CodecOperation::MapDrawing => "map_drawing",
+            CodecOperation::World => "world",
+            CodecOperation::WorldShapes => "world_shapes",
+            CodecOperation::WorldTextures => "world_textures",
             CodecOperation::MapIcons => "map_icons",
             CodecOperation::DecryptSave => "decrypt_save",
             CodecOperation::EncryptSave => "encrypt_save",

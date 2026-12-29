@@ -232,6 +232,7 @@ fn apply_view(
             ui.map_panel.pins.hide_unkept(&game_root, category, item, hiding);
         }
         "dimmed" => ui.map_panel.dimmed = value == "true",
+        "satellite" => ui.map_panel.satellite.is_wanted = value == "true",
         "icons" => ui.map_panel.icons_hidden = value != "true",
         "turf" => ui.map_panel.turf_hidden = value != "true",
         // The player of a running game at `x,y`, facing so many degrees clockwise from north.
@@ -531,6 +532,7 @@ impl ManagerWindow
             || self.art.is_loading()
             || self.shelf.is_loading()
             || self.map_panel.is_sharpening()
+            || (self.tab == UiTab::Map && self.map_panel.satellite.is_coming())
             || self.map_panel.changes_wanted
             || (self.tab == UiTab::Map && self.map_panel.is_waiting_for_session())
             || (self.map_panel.shares_shown && self.map_panel.map.as_ref().is_some_and(|map| return !map.has_all_boundaries()))

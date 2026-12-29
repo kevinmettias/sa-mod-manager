@@ -31,6 +31,8 @@ const LAYERS: [Layer; 6] = [
             "sa-mod-manager-map-drawing",
             "sa-mod-manager-plugin-contract",
             "sa-mod-manager-plugin-host",
+            "sa-mod-manager-world-scene",
+            "sa-mod-manager-world-view",
         ],
     },
     Layer {

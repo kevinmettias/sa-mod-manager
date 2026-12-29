@@ -168,6 +168,10 @@ impl MapTextures
     {
         if self.drawn_at.is_some_and(|drawn| return drawn.elapsed() > KEPT_UNUSED)
         {
+            if let Some(picture) = self.picture.upgrade()
+            {
+                picture.rest();
+            }
             *self = Self::default();
         }
     }
@@ -193,7 +197,7 @@ impl MapTextures
         for (place, square) in stand_ins(key, picture.coarsest())
         {
             // Only the tile that is wanted is painted, not those that stand in for it.
-            let is_skipped = place != key && MapPicture::is_enlarged(place.0) && !self.tiles.contains_key(&place);
+            let is_skipped = place != key && picture.is_made_beside(place.0) && !self.tiles.contains_key(&place);
             if !is_skipped && let Some((texture, size)) = self.tile(context, picture, place)
             {
                 return Some((texture, without_border(size, square)));
@@ -231,7 +235,7 @@ impl MapTextures
             tile.last_drawn = frame;
             return Some((tile.texture.id(), tile.size));
         }
-        if MapPicture::is_enlarged(key.0)
+        if picture.is_made_beside(key.0)
         {
             self.is_waiting = true;
             self.easel.begin(context, picture, self.look, key);

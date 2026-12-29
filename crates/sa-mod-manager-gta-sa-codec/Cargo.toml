@@ -10,3 +10,4 @@ workspace = true
 [dependencies]
 sa-mod-manager-road-network = { path = "../sa-mod-manager-road-network" }
 sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
+sa-mod-manager-world-scene = { path = "../sa-mod-manager-world-scene" }

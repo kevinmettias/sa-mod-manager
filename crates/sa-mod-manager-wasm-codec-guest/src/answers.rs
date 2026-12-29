@@ -4,6 +4,7 @@
 use crate::failure::refuse;
 use crate::host_files::contained_file_sha256;
 use sa_mod_manager_map_drawing::MapDrawing;
+use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
 use sa_mod_manager_road_network::Road;
 use serde_json::{Value, json};
 
@@ -67,8 +68,32 @@ pub fn icons_response(icons: Vec<MapIcon>) -> Value
 /// picture do.
 pub fn drawing_response(drawing: &MapDrawing) -> Value
 {
-    let packed = u64::from_ne_bytes(leak_to_host(drawing.to_bytes()).to_ne_bytes());
-    return json!({ "drawing": { "ptr": packed >> 32, "len": packed & u64::from(u32::MAX) } });
+    return json!({ "drawing": left_for_host(drawing.to_bytes()) });
+}
+
+/// Leave bytes in this module's memory, and say where they are.
+fn left_for_host(bytes: Vec<u8>) -> Value
+{
+    let packed = u64::from_ne_bytes(leak_to_host(bytes).to_ne_bytes());
+    return json!({ "ptr": packed >> 32, "len": packed & u64::from(u32::MAX) });
+}
+
+/// Answer `world`.
+pub fn world_response(world: &World) -> Value
+{
+    return json!({ "world": left_for_host(world.to_bytes()) });
+}
+
+/// Answer `world_shapes`, with one for each name that was asked for.
+pub fn shapes_response(shapes: &[Shape]) -> Value
+{
+    return json!({ "shapes": left_for_host(Shape::all_to_bytes(shapes)) });
+}
+
+/// Answer `world_textures`, with those of each name that was asked for.
+pub fn textures_response(textures: &[Vec<PackedTexture>]) -> Value
+{
+    return json!({ "textures": left_for_host(PackedTexture::all_to_bytes(textures)) });
 }
 
 /// Answer `map_drawing` with one of `parts` parts. The host asks for each of them, and

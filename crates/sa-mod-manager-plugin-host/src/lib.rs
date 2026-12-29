@@ -22,6 +22,8 @@ mod kept_answers;
 mod limits;
 mod looks;
 mod map_drawing;
+mod memory_place;
+mod world_scene;
 mod map_icons;
 mod map_image;
 mod module_check;
@@ -30,6 +32,7 @@ mod pixel_runs;
 
 pub use codec::{Codec, MapImage, MarkerPosition, NamedArea, Road, RoadKind};
 pub use sa_mod_manager_map_drawing::MapDrawing;
+pub use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
 pub use module_check::check_module;
 pub use open_folder::{LaidOver, ReadableFolder};
 

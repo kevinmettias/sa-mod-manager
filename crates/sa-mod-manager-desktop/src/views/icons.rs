@@ -63,6 +63,7 @@ pub(crate) enum Icon
     Plus,
     Minus,
     WholeMap,
+    Globe,
     Sun,
     Moon,
     Reload,
@@ -195,6 +196,15 @@ impl Icon
                 Path(&[[15.0, 4.0], [20.0, 4.0], [20.0, 9.0]]),
                 Path(&[[20.0, 15.0], [20.0, 20.0], [15.0, 20.0]]),
                 Path(&[[9.0, 20.0], [4.0, 20.0], [4.0, 15.0]]),
+            ],
+            Icon::Globe => &[
+                Ring(12.0, 12.0, 9.0),
+                Path(&[[3.4, 9.0], [20.6, 9.0]]),
+                Path(&[[3.4, 15.0], [20.6, 15.0]]),
+                Loop(&[
+                    [12.0, 3.0], [14.2, 5.2], [15.6, 8.4], [16.0, 12.0], [15.6, 15.6], [14.2, 18.8], [12.0, 21.0],
+                    [9.8, 18.8], [8.4, 15.6], [8.0, 12.0], [8.4, 8.4], [9.8, 5.2],
+                ]),
             ],
             Icon::Sun => &[
                 Ring(12.0, 12.0, 4.0),
@@ -536,10 +546,10 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 61] = [
+    const ALL: [Icon; 62] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
-        Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
+        Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Globe, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,

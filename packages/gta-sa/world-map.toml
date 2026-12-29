@@ -7,6 +7,7 @@
 
 [image]
 source = { codec = "gta-sa.radar-tiles", grid = [12, 12] }
+satellite = { codec = "gta-sa.world" }
 
 [transform]
 world_min = [-3000.0, -3000.0]
