@@ -32,7 +32,7 @@ hints! {
         why: "A profile with many mods and one without any cannot spoil each other's saves.",
         when: "When you want to know from which save the next launch goes on.",
     }
-    OF_PROFILE_BEFORE = "Saves of this profile from before" {
+    OF_PROFILE_BEFORE = "Earlier saves of this profile" {
         what: "Older states of this profile's saves, the newest first. Each one is whole and can be looked at or gone back to. Looking changes nothing.",
         why: "A session in which you saved leaves such a state, so a bad evening is not the end of a playthrough.",
         when: "When a mission is stuck, a save got damaged, or you want to undo what you did in the last session.",

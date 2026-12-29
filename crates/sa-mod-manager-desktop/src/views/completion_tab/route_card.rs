@@ -9,11 +9,11 @@ use super::super::cards::{card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
 use super::super::fact_table::{row, value};
 use super::super::hint::{Explained, hint_below, title_of_card};
-use super::super::map_view::stop_list::{RouteTime, time_choice};
+use super::super::map_view::stop_list::{RouteTime, rough_time, time_choice};
 use super::super::map_view::venue_list::to_buy;
 use super::super::hints;
 use super::super::icons::{Icon, icon_button};
-use super::super::map_view::route_line::{LINE_COLOR, NUMBER_COLOR, way_left};
+use super::super::map_view::route_line::{LINE_COLOR, NUMBER_COLOR, way_in_brief};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ManagerWindow, MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding};
 use crate::capabilities::world_map::MapMarker;
@@ -61,7 +61,7 @@ impl<'a> PlannedWay<'a>
         return self.route.way_ahead().take(STOPS).count().saturating_add(1);
     }
 
-    /// `8 stops, 14.2 km, about 22 min`.
+    /// `15 stops, about 30 min: 9.2 km, 8 min driving`.
     fn in_words(&self, left: usize) -> String
     {
         let stops = match left
@@ -70,7 +70,8 @@ impl<'a> PlannedWay<'a>
             1 => "1 stop".to_string(),
             _ => format!("{left} stops"),
         };
-        return way_left(self.map, self.route).map_or(stops.clone(), |way| return format!("{stops}, {way}"));
+        let stops = format!("{stops}, about {}", rough_time(self.time.ahead(self.route)));
+        return way_in_brief(self.map, self.route).map_or(stops.clone(), |way| return format!("{stops}: {way}"));
     }
 }
 

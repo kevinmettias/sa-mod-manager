@@ -52,6 +52,9 @@ pub(in crate::views) struct Headline
     pub(in crate::views) title: &'static Hint,
     pub(in crate::views) done: usize,
     pub(in crate::views) total: usize,
+    /// How much of the game's percentage is missing. Not everything adds alike to it, so
+    /// this says what the count does not.
+    missing: Option<String>,
 }
 
 impl Headline
@@ -65,14 +68,16 @@ impl Headline
         {
             let figure = format!("{:.1}%", report.true_percent_by_item);
             let title = &hints::story::WHOLE_CHECKLIST;
-            return Self { figure, word: "complete", share: share_of(done, total), about: &hints::story::ITEMS_PERCENT, title, done, total };
+            return Self { figure, word: "complete", share: share_of(done, total), about: &hints::story::ITEMS_PERCENT, title, done, total, missing: None };
         };
         let whole = (&hints::story::WHOLE_CHECKLIST, done, total);
         let needed = checklist.data.progress.needed_in_all(report);
+        let decimals = figure.split_once('.').map_or(0, |(_, decimals)| return decimals.len());
+        let missing = needed.as_ref().map(|_| return format!("{:.*}%", decimals, (100.0 - percent).max(0.0)));
         let (title, done, total) = needed.map_or(whole, |needed| return (&hints::story::COUNTED_BY_GAME, needed.done, needed.total));
         // cast: allow a share needs no more precision than f32
         let share = (percent / 100.0) as f32;
-        return Self { figure: format!("{figure}%"), word: "of the game", share, about: &hints::story::GAME_PERCENT, title, done, total };
+        return Self { figure: format!("{figure}%"), word: "of the game", share, about: &hints::story::GAME_PERCENT, title, done, total, missing };
     }
 
     /// The ring with its figure, and in its hint what that is worked out from.
@@ -122,7 +127,12 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[Sess
                     ui.label(egui::RichText::new(format!("of {}", thousands(headline.total))).color(colors(ui).muted)).explained(headline.count());
                 });
                 let left = headline.total.saturating_sub(headline.done);
-                let words = if left == 0 { "Everything is done".to_string() } else { format!("{} left to do", thousands(left)) };
+                let words = match (left, &headline.missing)
+                {
+                    (0, _) => "Everything is done".to_string(),
+                    (_, Some(missing)) => format!("{} left, worth {missing}", thousands(left)),
+                    (_, None) => format!("{} left to do", thousands(left)),
+                };
                 ui.label(theme::muted(ui, words)).explained(headline.count());
                 super::since::gained_line(ui, since);
             });

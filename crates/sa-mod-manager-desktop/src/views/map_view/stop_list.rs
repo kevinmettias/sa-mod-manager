@@ -10,7 +10,7 @@ use super::hover_card::{click_line, marker_facts};
 use super::markers::look_of_marker;
 use super::pointed::light_row;
 use super::venue_list::{share_done, to_buy};
-use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, how_long, length_in_words, time_in_words, way_in_words, way_left};
+use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, how_long, length_in_words, time_in_words, way_in_brief, way_in_words};
 use super::super::chips::{Chip, toggle};
 use super::super::hint::{Explained, Said};
 use super::super::compact_text::as_sentence;
@@ -51,11 +51,13 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     ui.horizontal(|ui| {
         let left = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished).count();
         let count = if left == stops.len() { counted(left, "stop", "stops") } else { format!("{left} of {} stops left", stops.len()) };
-        ui.label(theme::muted(ui, count)).explained(&hints::STOPS_COUNT);
+        let long = rough_time(route.time_ahead(panel.seconds_for_one()));
+        let words = if left == 0 { count } else { format!("{count}, about {long}") };
+        ui.label(theme::muted(ui, words)).explained(hints::STOPS_COUNT.now(RouteTime::of(panel).pace_in_words()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The rows end before the scroll bar.
             ui.add_space(10.0 + ui.spacing().scroll.allocated_width());
-            if let Some(way) = way_left(map, route)
+            if let Some(way) = way_in_brief(map, route)
             {
                 ui.label(theme::muted(ui, way)).explained(hints::WAY_LEFT.now(how_long(map, route.travel())));
             }
@@ -129,6 +131,21 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     return time.map(MapAction::TakeTime).or(clicked);
 }
 
+/// A guess is told in steps: `35 min`, `1 h 30 min`, `8 h`.
+pub(in crate::views) fn rough_time(seconds: f64) -> String
+{
+    let minutes = seconds / 60.0;
+    let step = match minutes
+    {
+        few if few < 60.0 => 5.0,
+        some if some < 180.0 => 30.0,
+        _ => 60.0,
+    };
+    // cast: allow the minutes of a route are far below the limit of u64
+    let rounded = ((minutes / step).round() * step).max(5.0) as u64;
+    return lasting(rounded.saturating_mul(60));
+}
+
 fn minutes_in_words(minutes: u16) -> String
 {
     return lasting(u64::from(minutes).saturating_mul(60));
@@ -148,6 +165,12 @@ impl RouteTime
     pub(in crate::views) fn of(panel: &MapPanelState) -> Self
     {
         return Self { minutes: panel.route_minutes, each: panel.seconds_for_one(), is_pace_known: panel.pace.is_some() };
+    }
+
+    /// How many seconds all that is ahead of this route takes.
+    pub(in crate::views) fn ahead(self, route: &MapRoute) -> f64
+    {
+        return route.time_ahead(self.each);
     }
 
     /// `In your last hours one thing took you about 2 min, with the way to it.`
@@ -421,6 +444,13 @@ mod tests
     use crate::capabilities::world_map::MarkerState;
 
     const ROOM: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 600.0) };
+
+    #[test]
+    fn a_guess_is_told_in_steps()
+    {
+        let told = [40.0, 33.0 * 60.0, 58.0 * 60.0, 95.0 * 60.0, 470.0 * 60.0].map(rough_time);
+        assert_eq!(told, ["5 min", "35 min", "1 h", "1 h 30 min", "8 h"]);
+    }
 
     /// What a click at a place of the list does, and what the list points to
     /// before it.

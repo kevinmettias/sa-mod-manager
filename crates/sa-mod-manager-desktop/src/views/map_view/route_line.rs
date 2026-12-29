@@ -44,7 +44,7 @@ const BAR_MARGIN: f32 = 12.0;
 const BAR_SIDE_ROOM: f32 = 56.0;
 
 /// From this width on, the length of the route and every choice stand on one line.
-const WIDE_BAR: f32 = 745.0;
+const WIDE_BAR: f32 = 800.0;
 
 /// A leg that takes less than this has no time beside its length.
 pub(super) const TOLD_SECONDS: f64 = 10.0;
@@ -329,8 +329,9 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
 /// of its own, and the one that takes the route away.
 fn bar_buttons(ui: &mut egui::Ui, is_wide: bool, open_id: egui::Id, is_open: &mut bool) -> Option<MapAction>
 {
-    // The words stand on the button beside the filters.
-    let remove = |ui: &mut egui::Ui| return icon_button(ui, Icon::Remove, &hints::REMOVE_ROUTE).clicked().then_some(MapAction::EndRoute);
+    // The words stand on the button beside the filters. A bin here would seem to be for the
+    // stop that the bar names.
+    let remove = |ui: &mut egui::Ui| return icon_button(ui, Icon::Close, &hints::REMOVE_ROUTE).clicked().then_some(MapAction::EndRoute);
     if is_wide
     {
         return remove(ui);
@@ -369,6 +370,15 @@ pub(in super::super) fn way_left(map: &ShownMap, route: &MapRoute) -> Option<Str
 {
     let (by, doing) = if route.travel() == Travel::Air { (" by air", " of flying") } else { ("", " of driving") };
     return way_told(map, route.left(), [by, doing]);
+}
+
+/// The same for a line with other words on it: `14.0 km, 14 min driving`.
+pub(in super::super) fn way_in_brief(map: &ShownMap, route: &MapRoute) -> Option<String>
+{
+    let (length, seconds) = route.left();
+    let doing = if route.travel() == Travel::Air { "flying" } else { "driving" };
+    let time = seconds.map_or_else(String::new, |seconds| return format!(", {} {doing}", time_in_words(seconds)));
+    return length_in_words(map, length).map(|length| return format!("{length}{time}"));
 }
 
 fn way_told(map: &ShownMap, (length, seconds): (f64, Option<f64>), [by, doing]: [&str; 2]) -> Option<String>

@@ -340,7 +340,7 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
     let mut action = None;
     let id = ui.id().with("map_draw_options");
     let is_open = ui.memory(|memory| return memory.is_popup_open(id));
-    let button = icon_toggle(ui, Icon::Eye, &hints::map::DRAWN, is_open);
+    let button = icon_toggle(ui, Icon::Content, &hints::map::DRAWN, is_open);
     if button.clicked()
     {
         ui.memory_mut(|memory| memory.toggle_popup(id));

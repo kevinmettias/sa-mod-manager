@@ -5818,3 +5818,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   says "3 items to mark in this save", and the chart of the history and "since which save" go by the time. The name of the
   file stood there, which is thirty digits in Saints Row 2; one that says something stays.
 - What a part of the story adds is written like the rest, "+0.8%" and not "+0.80%".
+
+### 2026-12-29 — what somebody new to the window stumbled over
+
+- The Overview stands at the top of the bar at the left, above the groups, and the percentage beside "Completion" is
+  there on every page from the start.
+- The Saves page has the earlier saves of a profile in the column at the right, where only "Snapshots" stood, mostly
+  empty. Two saves of one minute are told apart by their seconds.
+- A list by numbers under "To do" leaves out the districts where all is done; the figures over a city count them.
+- The bar of a route takes one line unless there is room for all of its choices, and is closed with a cross: the bin
+  seemed to be for the stop. The stops say how long all of it takes, and how much of that is driving.
+- A filter that is off no longer looks as if it could not be switched on. "286 left, worth 78.61%" says why the count
+  and the percentage of a game differ.

@@ -1,6 +1,7 @@
 //! The Saves tab: the save the other panels follow, the discovered saves,
 //! snapshots, the backup policy and what is known about older saves.
 
+use std::cell::RefCell;
 use eframe::egui;
 use crate::views::switch::switch_line;
 use super::cards::{CARD_GAP, fold};
@@ -10,7 +11,7 @@ use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::moments::ago;
 use super::map_view::saved_spot::SpotPictures;
-use self::save_card::{KnownOfSaves, SaveAction, SaveLine};
+use self::save_card::{KnownOfSaves, SaveAction, SaveLine, has_twin};
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{ListLine, LongList, card_group, counted, left_label, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
 use super::super::window::{
@@ -27,6 +28,10 @@ mod save_card;
 
 /// How many lines a list shows before somebody asks for all of them.
 const FIRST_SAVES: usize = 8;
+/// Why the state after a session is kept, as the records say it.
+const AFTER_A_GAME: &str = "managed session end";
+/// So many earlier states in a column of their own.
+const FIRST_BESIDE: usize = 5;
 const FIRST_DAYS: usize = 5;
 const FIRST_RECORDS: usize = 10;
 
@@ -80,16 +85,19 @@ fn are_the_saves_of(revision: &SetRevisionSaves, files: &[SaveFile]) -> bool
 fn revision_lines(ui: &mut egui::Ui, revision: &SetRevisionSaves, known: KnownOfSaves<'_>, pictures: &mut Option<SpotPictures<'_>>) -> Option<SaveAction>
 {
     let mut action = None;
+    let written: Vec<u64> = revision.saves.iter().map(|save| return save.written_unix).collect();
     for save in &revision.saves
     {
         let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
         // All saves of the active revision came with it, for one reason.
-        let reason = (!revision.is_active).then(|| return revision.reason.clone());
+        // That it was kept after a game is as usual, and not worth a word.
+        let reason = (!revision.is_active && revision.reason != AFTER_A_GAME).then(|| return revision.reason.clone());
         let place = SavePlace::InSet(save.save.clone());
         let path = place.path();
         let line = SaveLine {
             name: save.save.file_name(),
             written_unix: when,
+            has_twin: has_twin(when, &written),
             told: [Some(ago(when)), reason].into_iter().flatten().collect::<Vec<_>>().join("  ·  "),
             hint: format!(
                 "Saved {}\n{}, {}\nRevision {}, stored {}: {}",
@@ -121,13 +129,31 @@ impl ManagerWindow
         {
             return;
         }
-        page_columns(ui, self, [
-            PageColumn::new(1.0, |window, ui| {
-                window.lists_of_saves(ui);
-                window.more_about_saves(ui);
-            }),
-            PageColumn::new(1.0, |window, ui| window.save_snapshots(ui)),
-        ]);
+        self.follow_map(ui.ctx());
+        let page = ui.available_width();
+        self.with_spot_pictures(ui, |window, ui, pictures| {
+            let pictures = RefCell::new(pictures);
+            let is_beside = |ui: &egui::Ui| return ui.available_width() < page - CARD_GAP;
+            page_columns(ui, window, [
+                PageColumn::new(1.0, |window, ui| {
+                    window.set_saves_list(ui, &mut pictures.borrow_mut());
+                    if !is_beside(ui)
+                    {
+                        window.earlier_saves(ui, &mut pictures.borrow_mut(), false);
+                    }
+                    window.save_slots(ui, &mut pictures.borrow_mut());
+                    window.more_about_saves(ui);
+                }),
+                // What there is to go back to, all of it in one place.
+                PageColumn::new(1.0, |window, ui| {
+                    if is_beside(ui)
+                    {
+                        window.earlier_saves(ui, &mut pictures.borrow_mut(), true);
+                    }
+                    window.save_snapshots(ui);
+                }),
+            ]);
+        });
         let root = self.game_root();
         self.save_titles.read_wanted(ui.ctx(), &root);
         if let Some(map) = &self.map_panel.map
@@ -136,18 +162,16 @@ impl ManagerWindow
         }
     }
 
-    /// The saves, each with the land around the place where it was made.
-    fn lists_of_saves(&mut self, ui: &mut egui::Ui)
+    /// Draw something with the land around the places where saves were made.
+    fn with_spot_pictures(&mut self, ui: &mut egui::Ui, draw: impl FnOnce(&mut Self, &mut egui::Ui, &mut Option<SpotPictures<'_>>))
     {
-        self.follow_map(ui.ctx());
         let map = self.map_panel.map.clone();
         // The picture borrows the whole panel, so its tiles are out of it meanwhile.
         let mut textures = std::mem::take(&mut self.map_panel.textures);
         let is_dimmed = self.map_panel.dimmed;
         let has_land = self.has_land_to_show();
         let mut pictures = has_land.then(|| return SpotPictures::begin(ui, is_dimmed, map.as_deref(), &mut textures));
-        self.set_saves_list(ui, &mut pictures);
-        self.save_slots(ui, &mut pictures);
+        draw(self, ui, &mut pictures);
         drop(pictures);
         textures.finish();
         self.map_panel.textures = textures;
@@ -234,22 +258,47 @@ impl ManagerWindow
                         None => told(ui, "Nothing was saved in it yet."),
                     }
                 });
-                let earlier = history.others().count();
-                if earlier > 0
-                {
-                    let count = format!("{earlier} kept; any of them can be gone back to");
-                    fold_card(Icon::Clock, &hints::saves::OF_PROFILE_BEFORE, &count).show(ui, |ui| {
-                        let list = LongList::new(ui, "set_history", [earlier, FIRST_SAVES]);
-                        for revision in history.others().take(list.shown(ui))
-                        {
-                            action = revision_lines(ui, revision, known, pictures).or(action.take());
-                        }
-                        list.more_button(ui);
-                    });
-                }
                 action
             }
         };
+        self.apply_save_action(action);
+    }
+
+    /// The states that the saves of this profile had, open where there is room for them.
+    fn earlier_saves(&mut self, ui: &mut egui::Ui, pictures: &mut Option<SpotPictures<'_>>, is_open: bool)
+    {
+        let Some(Ok(Some(history))) = &self.save_panel.set else
+        {
+            return;
+        };
+        let earlier = history.others().count();
+        if earlier == 0
+        {
+            return;
+        }
+        let followed = self.followed_save();
+        let known = KnownOfSaves { titles: &self.save_titles, spots: &self.saved_spots, followed: followed.as_ref() };
+        let mut action = None;
+        let count = format!("{earlier} kept; any of them can be gone back to");
+        let mut lines = |ui: &mut egui::Ui| {
+            let list = LongList::new(ui, "set_history", [earlier, if is_open { FIRST_BESIDE } else { FIRST_SAVES }]);
+            for revision in history.others().take(list.shown(ui))
+            {
+                action = revision_lines(ui, revision, known, pictures).or(action.take());
+            }
+            list.more_button(ui);
+        };
+        if is_open
+        {
+            titled_card(ui, Icon::Clock, &hints::saves::OF_PROFILE_BEFORE, |ui| {
+                told(ui, &count);
+                lines(ui);
+            });
+        }
+        else
+        {
+            fold_card(Icon::Clock, &hints::saves::OF_PROFILE_BEFORE, &count).show(ui, lines);
+        }
         self.apply_save_action(action);
     }
 
@@ -307,6 +356,7 @@ impl ManagerWindow
             return None;
         }
         let list = LongList::new(ui, "save_slots", [self.save_panel.files.len(), FIRST_SAVES]);
+        let written: Vec<u64> = self.save_panel.files.iter().map(|save| return save.mtime_unix).collect();
         list_lines(ui, |ui| {
             for save in self.save_panel.files.iter().take(list.shown(ui))
             {
@@ -315,6 +365,7 @@ impl ManagerWindow
                 let line = SaveLine {
                     name: &save.name,
                     written_unix: save.mtime_unix,
+                    has_twin: has_twin(save.mtime_unix, &written),
                     told: ago(save.mtime_unix),
                     hint: format!("Saved {}\n{}, {}", local_datetime(save.mtime_unix), save.path, human_bytes(save.size)),
                     can_edit: true,

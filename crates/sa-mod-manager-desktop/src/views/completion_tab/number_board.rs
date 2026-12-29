@@ -59,6 +59,9 @@ const SAMPLE: Vec2 = vec2(17.0, 13.0);
 pub(super) struct NumberBoard
 {
     blocks: Vec<Block>,
+    /// The same with the lines on which the filter leaves nothing: they are in the figures
+    /// over a city, and not on the board.
+    whole: Vec<Block>,
     is_nearest_first: bool,
     /// What the filter hides is here too, so that it can be said how much is done.
     is_whole: bool,
@@ -95,7 +98,12 @@ impl NumberBoard
             return None;
         }
         let items: Vec<&ListedItem> = on_the_board(group).collect();
-        return Some(Self { blocks: blocks_of(&items, is_nearest_first), is_nearest_first, is_whole: group.beside.is_some() });
+        let whole = blocks_of(&items, is_nearest_first);
+        let is_meant = |line: &Line| return line.items.iter().any(|index| return *index < group.items.len());
+        let whole: Vec<Block> = whole.into_iter().filter(|block| return block.lines.iter().any(is_meant)).collect();
+        let mut blocks = whole.clone();
+        blocks.iter_mut().for_each(|block| return block.lines.retain(is_meant));
+        return Some(Self { blocks, whole, is_nearest_first, is_whole: group.beside.is_some() });
     }
 
     /// Whether each line has an icon: a series has its own, and districts have none.
@@ -153,11 +161,11 @@ impl NumberBoard
         let before = self.before_the_tiles(ui, cells);
         let shape = self.shape(ui.available_width(), before);
         let district = self.shape_of_districts(ui.available_width());
-        for block in &self.blocks
+        for (block, whole) in self.blocks.iter().zip(&self.whole)
         {
             if let Some(region) = &block.region
             {
-                self.block_head(ui, region, block, cells);
+                self.block_head(ui, region, whole, cells);
                 action = self.districts(ui, block, district, (cells, &mut seen)).or(action.take());
                 continue;
             }
@@ -561,7 +569,7 @@ mod tests
     use super::*;
     use super::super::card_sections::tests::{group, item};
     use super::super::item_cell::Marking;
-    use crate::capabilities::progress::Availability;
+    use crate::capabilities::progress::{Availability, KnownPlace};
     use crate::capabilities::world_map::MarkerState;
 
     fn tags() -> ItemGroup
@@ -627,6 +635,23 @@ mod tests
         assert_eq!(asked(0), Some(("tag_1".to_string(), true, false)));
         assert_eq!(asked(1), Some(("tag_2".to_string(), false, true)), "what is done stands between the others");
         assert_eq!(asked(2), Some(("tag_3".to_string(), true, false)));
+    }
+
+    #[test]
+    fn a_district_where_nothing_is_left_is_counted_and_not_listed()
+    {
+        let mut group = tags();
+        let done = [7, 8].map(|number| {
+            let mut tag = item(None, Availability::Now { ends: None });
+            (tag.id, tag.name) = (format!("tag_{number}"), format!("Tag {number}"));
+            (tag.state, tag.standing) = (MarkerState::Done, None);
+            tag.place = Some(KnownPlace { area: Some("Done there".to_string()), region: None, distance: None, near: None });
+            return tag;
+        });
+        group.beside.as_mut().expect("what is done").extend(done);
+        let board = NumberBoard::of(&group, false).expect("numbers");
+        let count = |blocks: &[Block]| return blocks.iter().flat_map(|block| return block.items()).count();
+        assert_eq!((count(&board.blocks), count(&board.whole)), (6, 8), "the one that is done beside the others stays");
     }
 
     #[test]

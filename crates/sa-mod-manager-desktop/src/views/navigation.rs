@@ -21,11 +21,13 @@ const LEAST_FOR_WORDS: f32 = 1200.0;
 const ITEM_HEIGHT: f32 = 34.0;
 const ICON_SIDE: f32 = 18.0;
 
-/// The pages that belong together, under the word over them.
-const GROUPS: [(&Hint, &[UiTab]); 3] = [
-    (&hints::window::GROUP_MODS, &[UiTab::Content, UiTab::Mods, UiTab::Import, UiTab::Loader]),
-    (&hints::window::GROUP_PLAY, &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map, UiTab::Steam]),
-    (&hints::window::GROUP_MANAGE, &[UiTab::Home, UiTab::Health, UiTab::Telemetry, UiTab::Bytes, UiTab::Memory, UiTab::Game]),
+/// The pages that belong together, under the word over them. What everybody begins with
+/// stands above them all and needs none.
+const GROUPS: [(Option<&Hint>, &[UiTab]); 4] = [
+    (None, &[UiTab::Home]),
+    (Some(&hints::window::GROUP_MODS), &[UiTab::Content, UiTab::Mods, UiTab::Import, UiTab::Loader]),
+    (Some(&hints::window::GROUP_PLAY), &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map, UiTab::Steam]),
+    (Some(&hints::window::GROUP_MANAGE), &[UiTab::Health, UiTab::Telemetry, UiTab::Bytes, UiTab::Memory, UiTab::Game]),
 ];
 
 /// The icon and the name of a page.
@@ -90,6 +92,10 @@ impl ManagerWindow
         let fill = theme::Colors::of(&context.style().visuals).surface;
         let frame = egui::Frame::new().fill(fill).inner_margin(Margin::symmetric(8, 10));
         let facts = GameFacts::of(context, &self.inputs.game_root);
+        // How far the game is stands beside its page on every page, so the save is read
+        // from the beginning.
+        let root = self.game_root();
+        self.completion.follow(context, &self.save_source, &root);
         egui::SidePanel::left("navigation").frame(frame).resizable(false).exact_width(width).show(context, |ui| {
             egui::ScrollArea::vertical().id_salt("navigation_items").auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -99,7 +105,7 @@ impl ManagerWindow
                     {
                         ui.add_space(12.0);
                     }
-                    if is_wide
+                    if let Some(group) = group.filter(|_| return is_wide)
                     {
                         ui.horizontal(|ui| {
                             ui.add_space(9.0);

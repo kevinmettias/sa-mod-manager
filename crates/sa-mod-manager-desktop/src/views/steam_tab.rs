@@ -74,10 +74,6 @@ impl ManagerWindow
             notice(ui, Icon::Warning, colors(ui).warning, problem).explained(&hints::steam::STEAM_PROBLEM);
         }
         figure_tiles(ui, &figures(&game, unix_now()));
-        if let Some(text) = counted_besides(&game)
-        {
-            play_record::note(ui, &text).explained(&hints::steam::STEAM_COUNTS);
-        }
         let (awards, beside) = (&game, &game);
         if game.app.achievements.is_empty()
         {
@@ -227,7 +223,7 @@ fn figures(game: &SteamGame, now: u64) -> Vec<Figure<'static>>
         let length = |minutes: u64| return lasting(minutes.saturating_mul(SECONDS_PER_MINUTE));
         if let Some(minutes) = played.minutes
         {
-            figures.push(Figure::new(&hints::steam::PLAYED, length(minutes.saturating_sub(game.manager_minutes))));
+            figures.push(Figure::new(Said::from(&hints::steam::PLAYED).about(counted_besides(game).unwrap_or_default()), length(minutes.saturating_sub(game.manager_minutes))));
         }
         let since = now.saturating_sub(TWO_WEEKS);
         let of_the_manager = game.history.sessions.iter().filter(|session| return !session.is_play() && session.started_unix >= since);

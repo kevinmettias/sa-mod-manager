@@ -42,11 +42,6 @@ hints! {
         why: "It tells how fresh your playthrough still is.",
         when: "Before you go on, to judge whether a look at your save and the checklist is worth it.",
     }
-    STEAM_COUNTS = "Why Steam counts more" {
-        what: "Steam also counts the time in which it started this manager and no game ran. The figure “Played” above leaves that time out, and this line says how much it was.",
-        why: "You need not wonder why your library in Steam names more hours than this page.",
-        when: "When you compare your hours with those that friends see at Steam.",
-    }
     ACHIEVED = "Achievements" {
         what: "How many of the achievements of the game you have unlocked at Steam, and how many there are. An achievement is an award that stays with your account.",
         why: "It is a second measure of how far you are, beside the percentage of the game.",

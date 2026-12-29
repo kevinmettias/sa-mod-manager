@@ -65,6 +65,8 @@ pub(super) struct SaveLine<'a>
     pub(super) shown: &'a Path,
     /// The name of its file.
     pub(super) name: &'a str,
+    /// Another one of the list was written in the same minute, so the seconds tell them apart.
+    pub(super) has_twin: bool,
     /// When it was saved, and for an old one why it was kept.
     pub(super) told: String,
     pub(super) hint: String,
@@ -79,6 +81,21 @@ struct CardParts
 {
     picture: Rect,
     words: Rect,
+}
+
+/// `29 Dec 2026, 01:37`, and `29 Dec 2026, 01:37:52` where that is not enough.
+fn moment(unix: u64, with_seconds: bool) -> String
+{
+    let written = local_datetime(unix);
+    // No time zone is some seconds off from another.
+    return if with_seconds { format!("{written}:{:02}", unix % 60) } else { written };
+}
+
+/// Whether two of these moments are told alike.
+pub(super) fn has_twin(unix: u64, all: &[u64]) -> bool
+{
+    let written = local_datetime(unix);
+    return all.iter().filter(|other| return local_datetime(**other) == written).count() > 1;
 }
 
 impl SaveLine<'_>
@@ -131,7 +148,7 @@ impl SaveLine<'_>
             Icon::Saves.paint(ui.painter(), pos2(area.left() + ICON_SIDE / 2.0, area.center().y), ICON_SIDE, color);
         }
         let district = known.spots.of(&self.place, self.written_unix).flatten().and_then(|spot| return spot.area.as_deref());
-        let words = SaveWords::of((self.name, &local_datetime(self.written_unix)), title, &self.told, district);
+        let words = SaveWords::of((self.name, &moment(self.written_unix, self.has_twin)), title, &self.told, district);
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &words.title));
         let is_on_sign = words.show(ui, parts.words, title, is_followed);
         // A sign has something of its own to say, and one card at a time is enough.
@@ -272,6 +289,15 @@ impl SaveWords
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn two_saves_of_one_minute_are_told_apart_by_their_seconds()
+    {
+        let all = [1_798_536_050, 1_798_536_052, 1_798_530_000];
+        assert_eq!(all.map(|unix| return has_twin(unix, &all)), [true, true, false]);
+        let [first, second, alone] = all.map(|unix| return moment(unix, has_twin(unix, &all)));
+        assert!(first.ends_with(":50") && second.ends_with(":52") && alone == local_datetime(1_798_530_000), "{first} {second} {alone}");
+    }
 
     #[test]
     fn a_save_goes_by_what_the_game_calls_it()

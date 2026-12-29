@@ -106,7 +106,8 @@ impl<'a> Chip<'a>
         {
             (true, _) => (colors.chosen, colors.accent, colors.text, colors.text),
             (false, true) => (colors.hovered, colors.faint, colors.text, colors.muted),
-            (false, false) => (colors.raised, colors.line, colors.muted, colors.faint),
+            // One that is off can be switched on, and does not look as if it could not.
+            (false, false) => (colors.raised, colors.line, theme::mixed(colors.muted, colors.text, 0.55), colors.muted),
         };
         let painter = ui.painter();
         let corner = CornerRadius::same(theme::CONTROL_CORNER);
