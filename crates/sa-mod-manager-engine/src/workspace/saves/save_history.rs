@@ -99,7 +99,7 @@ pub struct SaveHistory
 
 impl SaveHistory
 {
-    /// The saves of a save set.
+    /// The saves of a save set, and those of a session with it that did not end yet.
     pub fn of_set(history: &SetHistory, game_root: &Path) -> Self
     {
         let listed = history.revisions.iter().rev().flat_map(|revision| return revision.saves.iter());
@@ -113,8 +113,18 @@ impl SaveHistory
                 is_taken_back: history.taken_back.contains(&save.content),
             };
         });
+        let in_play = history.in_play.iter().map(|save| {
+            return KeptSave {
+                place: SavePlace::File(save.path.clone()),
+                written_unix: save.written_unix,
+                content: save.path.clone(),
+                identity: save.sha256.clone(),
+                is_edited: save.is_edited,
+                is_taken_back: false,
+            };
+        });
         let source = HistorySource::Set(history.set.clone());
-        return Self { went_back: history.went_back.clone(), ..Self::new(source, found.collect(), game_root) };
+        return Self { went_back: history.went_back.clone(), ..Self::new(source, found.chain(in_play).collect(), game_root) };
     }
 
     /// The saves in the folder the game writes to and in the backups of it;
@@ -251,7 +261,7 @@ pub fn play_history_with(set: Option<&SetHistory>, game_root: &Path, profile: &s
 }
 
 /// The contents that an edit made: those that no earlier edit started from.
-fn made_by_edits(edits: &[KeptEdit]) -> BTreeSet<&str>
+pub(super) fn made_by_edits(edits: &[KeptEdit]) -> BTreeSet<&str>
 {
     let (mut known, mut edited) = (BTreeSet::new(), BTreeSet::new());
     for KeptEdit { record, .. } in edits

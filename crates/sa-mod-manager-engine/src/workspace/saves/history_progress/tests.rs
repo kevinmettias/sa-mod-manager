@@ -78,6 +78,7 @@ fn history_with(saves: &[(&str, u64)], edited: &str, taken_back: &[&str], went_b
         edited: BTreeSet::from([PathBuf::from(edited)]),
         taken_back: taken_back.iter().map(PathBuf::from).collect(),
         went_back,
+        in_play: Vec::new(),
     };
     return SaveHistory::of_set(&set, Path::new("X:/no-such-game"));
 }

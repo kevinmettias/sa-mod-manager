@@ -5645,3 +5645,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   has the rifle with two stars in some of its tricks says so. The hat, the jacket, the falls and the Bandit name their tricks.
 - Carlos of Gentlemen of the Row waits for "Corporate Meltdown" only. A save with "Visiting Hours" done does not have him.
 - The third set of gang cars came between 29 and 31 territories in the saves of an evening, as the table says (30).
+
+### 2026-12-29 — the history has what is saved while the game runs
+
+- With a save set, the saves of a session that did not end yet are read from the folder of the game, those that the set
+  does not have. "Your sessions", the chart over the saves and `progress --history` show an evening while it is played,
+  and one that was cut off before the next launch keeps it.

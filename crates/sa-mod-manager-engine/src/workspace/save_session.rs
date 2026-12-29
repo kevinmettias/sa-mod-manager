@@ -36,6 +36,7 @@ pub use self::recovery::{SaveSessionRecovery, recover_abandoned_sessions};
 use self::recovery::session_folders;
 #[cfg(test)]
 use self::recovery::is_session_abandoned;
+pub(crate) use self::unended::unended_session_of;
 pub use self::unended::{CutOffPlay, cut_off_session, finish_cut_off_play, session_in_play};
 pub use self::managed_run::{
     record_session_game_exit, record_session_game_pid, run_managed_save_session,

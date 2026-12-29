@@ -2,14 +2,16 @@
 //! session begins from, and what was kept before them.
 
 use crate::capabilities::SaveMatcher;
-use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf};
+use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf, SaveRules, log_warn, sha256_file};
 use crate::workspace::save_editing::taking_back::is_taking_back;
+use crate::workspace::save_session::unended_session_of;
 use crate::workspace::save_sets::{
     DatedSave, EDITED_REVISION, ListedSetSave, SaveRecency, SaveSetIndex, SaveSetRevision, profile_save_set,
     read_save_set_index, saves_of_revision,
 };
-use super::save_history::WentBack;
-use super::{SavePolicyOverrides, resolve_save_policy};
+use crate::workspace::save_write::edit_log::edits_in;
+use super::save_history::{WentBack, made_by_edits};
+use super::{SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
 
 /// One revision with saves in it.
 #[derive(Clone, Debug)]
@@ -36,6 +38,18 @@ pub struct SetHistory
     /// Those of them whose edit was taken back.
     pub(super) taken_back: BTreeSet<PathBuf>,
     pub(super) went_back: Vec<WentBack>,
+    /// What was saved in a session that did not end yet. No revision has it before then.
+    pub(super) in_play: Vec<SaveInPlay>,
+}
+
+/// A save in the folder of the game that its save set does not have yet.
+#[derive(Clone, Debug)]
+pub(super) struct SaveInPlay
+{
+    pub(super) path: PathBuf,
+    pub(super) sha256: String,
+    pub(super) written_unix: u64,
+    pub(super) is_edited: bool,
 }
 
 impl SetHistory
@@ -124,7 +138,37 @@ pub fn profile_set_history(game_root: &Path, profile: &str) -> Result<Option<Set
         });
     }
     let went_back = went_back(&index.revisions);
-    return Ok(Some(SetHistory { set, revisions, edited, taken_back, went_back }));
+    let in_play = saves_in_play(game_root, &index, policy.save_rules().as_ref())?;
+    return Ok(Some(SetHistory { set, revisions, edited, taken_back, went_back, in_play }));
+}
+
+/// The saves of the session that did not end yet and that no revision has.
+fn saves_in_play(game_root: &Path, index: &SaveSetIndex, rules: Option<&SaveRules>) -> Result<Vec<SaveInPlay>, AppError>
+{
+    let Some(session) = unended_session_of(game_root, &index.name) else
+    {
+        return Ok(Vec::new());
+    };
+    let kept: BTreeSet<&str> = index.revisions.iter().flat_map(contents_of).collect();
+    let mut found = Vec::new();
+    for folder in session.roots.iter().map(|root| return Path::new(&root.path)).filter(|folder| return folder.is_dir())
+    {
+        let edits = edits_in(folder);
+        let edited = made_by_edits(&edits);
+        for file in scan_saves_for_rules(folder, rules)?
+        {
+            let path = PathBuf::from(file.path);
+            match sha256_file(&path)
+            {
+                Ok(sha256) if kept.contains(sha256.as_str()) =>
+                {}
+                Ok(sha256) => found.push(SaveInPlay { is_edited: edited.contains(sha256.as_str()), path, sha256, written_unix: file.mtime_unix }),
+                // The game may be writing it right now.
+                Err(error) => log_warn!("the save {} is left out of the history: {error}", path.display()),
+            }
+        }
+    }
+    return Ok(found);
 }
 
 /// The contents that edits made which were taken back. One the set goes on from

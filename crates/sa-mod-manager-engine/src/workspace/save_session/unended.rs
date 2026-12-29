@@ -1,7 +1,7 @@
 //! The sessions that did not end yet: one that is played at this moment, and one
 //! that was cut off, which the next launch brings to its end.
 
-use super::{AppError, Path, SaveSession, SaveSessionRecovery, list_sessions};
+use super::{AppError, Path, SaveSession, SaveSessionRecovery, SessionState, list_sessions};
 use super::recovery::{is_session_abandoned, recover_abandoned_session};
 use crate::game_launch::running_install_programs;
 use crate::planning::{acquire_run_lock, is_run_in_progress};
@@ -19,6 +19,14 @@ impl SaveSession
     {
         return self.is_unended() && !is_session_abandoned(self);
     }
+}
+
+/// The session that plays this set and did not end yet, played on or cut off, once its
+/// saves are in the folder of the game: what was saved in it is in that folder alone.
+pub(crate) fn unended_session_of(game_root: &Path, set: &str) -> Option<SaveSession>
+{
+    let has_its_saves = |session: &SaveSession| return session.session_state() == Some(SessionState::Materialized);
+    return list_sessions(game_root).into_iter().find(|session| return session.save_set == set && session.is_unended() && has_its_saves(session));
 }
 
 /// The session whose game, or the launch that began it, still runs.

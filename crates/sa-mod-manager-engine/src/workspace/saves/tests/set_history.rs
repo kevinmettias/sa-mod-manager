@@ -6,6 +6,7 @@ use crate::workspace::save_sets::{
     CaptureOptions, CaptureRequest, NewSaveSetSource, SaveRootSource, capture_save_set, create_save_set,
     read_save_set_index, write_save_set_index,
 };
+use crate::workspace::save_session::{BeginSaveSession, LiveSaves, begin_save_session, end_save_session};
 use super::super::save_history::{HistorySource, SaveHistory, play_history};
 use super::super::set_history::{SetHistory, profile_set_history};
 use super::*;
@@ -228,5 +229,39 @@ fn saves_with_one_time_come_in_the_games_own_order()
     }
     write_save_set_index(&root, &index).fixture("write the index");
     assert_eq!(names(&root), [FIRST, SECOND, THIRD].map(|name| return (name.to_string(), false)));
+    fs::remove_dir_all(&root).fixture("remove the fixture");
+}
+
+/// The game runs, and what is saved in it is only in its own folder until it ends.
+#[test]
+fn what_is_saved_while_the_game_runs_is_there_at_once_and_once_only()
+{
+    const NOW: &str = "_1000000000000000000000121426130000.bbsave";
+    let root = played_game("set-history-in-play");
+    forget_times(&root);
+    let live = root.join("live");
+    let roots = [SaveRootSource { label: "saves", path: &live }];
+    let session = begin_save_session(BeginSaveSession {
+        game_root: &root,
+        save_set: "main",
+        revision: None,
+        profile: "played",
+        adapter: None,
+        backend: "environment",
+        roots: &roots,
+        accept_external: true,
+        allow_cloud: true,
+    })
+    .fixture("the game starts");
+    let told = || return names(&root).into_iter().map(|(name, _)| return name).collect::<Vec<_>>();
+    assert_eq!(told(), [FIRST, SECOND, THIRD], "the saves that were put into the folder are those of the set");
+    fs::write(live.join(NOW), b"played on").fixture("the game saves");
+    assert_eq!(told(), [FIRST, SECOND, THIRD, NOW]);
+    let now = timeline(&root);
+    assert_eq!(now.saves().last().map(|kept| return kept.place.clone()), Some(SavePlace::File(live.join(NOW))));
+    assert_eq!(history(&root).revisions.len(), 3, "the set itself has it once the game has ended");
+    end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("the game ends");
+    assert_eq!(told(), [FIRST, SECOND, THIRD, NOW]);
+    assert!(matches!(timeline(&root).saves().last().map(|kept| return &kept.place), Some(SavePlace::InSet(_))));
     fs::remove_dir_all(&root).fixture("remove the fixture");
 }
