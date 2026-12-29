@@ -2758,7 +2758,7 @@ UTF-8, a *list* is its length and then its items. Every answer begins with the n
 | | Most operations | `map_image` | `map_icons`, `map_drawing` and the operations of a world | `source_identity` |
 |---|---|---|---|---|
 | Memory | 64 MiB | 384 MiB | 128 MiB | 64 MiB |
-| Fuel | 5,000,000,000 | 20,000,000,000 | 20,000,000,000 | 20,000,000,000 |
+| Fuel | 10,000,000,000 | 20,000,000,000 | 20,000,000,000 | 20,000,000,000 |
 
 **Fuel** is a budget of work: each instruction uses some of it, and the module is stopped when it runs out.
 There is no limit on the time by the clock. The module file may have 32 MiB, the answer 64 MiB. A module has

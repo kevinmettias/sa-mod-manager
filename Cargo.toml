@@ -130,6 +130,10 @@ opt-level = 2
 [profile.dev.package.sa-mod-manager-world-scene]
 opt-level = 2
 
+# Its textures are unpacked by the thousand for that.
+[profile.dev.package.sa-mod-manager-volition-codecs]
+opt-level = 3
+
 [profile.dev.package.sa-mod-manager-world-view]
 opt-level = 3
 
@@ -157,11 +161,27 @@ opt-level = 3
 [profile.dev.package.sa-mod-manager-lz4-block]
 opt-level = 3
 
-[profile.dev.package.wasmi]
+# The modules of the packages become machine code whenever a program starts.
+[profile.dev.package.wasmtime]
 opt-level = 2
 
-[profile.dev.package.wasmi_ir]
+[profile.dev.package.wasmtime-environ]
 opt-level = 2
 
-[profile.dev.package.wasmi_core]
+[profile.dev.package.wasmtime-internal-winch]
+opt-level = 2
+
+[profile.dev.package.winch-codegen]
+opt-level = 2
+
+[profile.dev.package.wasmtime-internal-cranelift]
+opt-level = 2
+
+[profile.dev.package.cranelift-codegen]
+opt-level = 2
+
+[profile.dev.package.cranelift-entity]
+opt-level = 2
+
+[profile.dev.package.wasmparser]
 opt-level = 2

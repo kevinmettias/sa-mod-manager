@@ -49,6 +49,8 @@ const WHOLE_SIDE: usize = 9000;
 const SQUARE: usize = 512;
 /// Each square that is painted at the same time takes some memory.
 const MOST_THREADS: usize = 6;
+/// Whoever reads shapes and textures takes less, and somebody waits for them.
+const MOST_READERS: usize = 12;
 /// How many samples a point is made of, along each side.
 const FINER: usize = 2;
 /// Closer than this there is nothing more to see: the textures end there.
@@ -255,6 +257,13 @@ impl Satellite
     pub fn threads() -> usize
     {
         return std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(MOST_THREADS);
+    }
+
+    /// How many read the world at the same time at most, for somebody who waits for it.
+    #[must_use]
+    pub fn readers() -> usize
+    {
+        return std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(MOST_READERS);
     }
 
     /// The world itself, for whoever draws it in another way than from above.

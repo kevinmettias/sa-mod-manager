@@ -18,13 +18,18 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use wasmi::{Config, CustomFuelCosts, Engine, Module};
+use std::sync::OnceLock;
+use wasmtime::{Config, Engine, Module, Strategy};
 
 /// Room for the modules of a large package set.
 const MAX_KEPT_MODULES: usize = 16;
 /// Room for two modules of the largest size a package may ship. A compiled
 /// module takes a small multiple of its file.
 const MAX_KEPT_BYTES: usize = 64 * 1024 * 1024;
+
+/// How deep the functions of a module can call each other. It has a stack of its own in its
+/// memory for everything large.
+const MODULE_STACK_BYTES: usize = 1024 * 1024;
 
 static KEPT: ModuleCache = ModuleCache::new(MAX_KEPT_MODULES, MAX_KEPT_BYTES);
 
@@ -124,27 +129,32 @@ pub(crate) fn module_of(wasm: &[u8], label: &str) -> Result<Module, PluginError>
 
 /// Validate and compile module bytes with the sandbox's restrictions.
 ///
-/// Functions are translated when they are first called. By default that work is
-/// charged to the call that happens to need it, so with a kept module the same
-/// request would cost the first call more fuel than the next. It is not charged
-/// here: every call has all its fuel for running the module, and translation
-/// stays bounded because it happens once per function of a module whose size is
-/// limited.
+/// It becomes machine code in one pass (Winch), some hundredths of a second for the largest
+/// one. The code of the optimizing compiler runs hardly faster where a world is read, and takes
+/// six times as long to make at every start of the program. Compiling costs a call no fuel, and
+/// is bounded because the size of a module is limited.
 fn compile(wasm: &[u8], label: &str) -> Result<Module, PluginError>
 {
-    let mut config = Config::default();
-    config.consume_fuel(true);
-    config.fuel_cost(CustomFuelCosts {
-        // wasmi's own cost
-        bytes_copied_per_fuel: 64,
-        fuel_per_bytes_translated: 0,
-        fuel_per_bytes_validated: 0,
-    });
-    config.wasm_multi_memory(false);
-    config.wasm_tail_call(false);
-    config.wasm_extended_const(false);
-    return Module::new(&Engine::new(&config), wasm)
+    let engine = engine().map_err(|reason| return module_error(label, reason))?;
+    return Module::new(engine, wasm)
         .map_err(|err| return module_error(label, format!("module failed validation: {err}")));
+}
+
+/// The one engine of the program: every module is compiled with the same settings.
+pub(crate) fn engine() -> Result<&'static Engine, &'static str>
+{
+    static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
+    let started = ENGINE.get_or_init(|| {
+        let mut config = Config::new();
+        config.consume_fuel(true);
+        config.strategy(Strategy::Winch);
+        config.max_wasm_stack(MODULE_STACK_BYTES);
+        config.wasm_multi_memory(false);
+        config.wasm_tail_call(false);
+        config.wasm_extended_const(false);
+        return Engine::new(&config).map_err(|err| return format!("the sandbox cannot start: {err}"));
+    });
+    return started.as_ref().map_err(String::as_str);
 }
 
 #[cfg(test)]

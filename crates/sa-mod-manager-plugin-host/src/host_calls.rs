@@ -4,12 +4,13 @@ mod unpacked_range;
 
 use crate::SandboxHost;
 use crate::limits::MAX_MEMORY_BYTES;
-use crate::open_folder::{LaidEntry, OpenFolder};
+use crate::open_folder::{LaidEntry, OpenFolder, OpenedFile};
 use sa_mod_manager_plugin_contract::host_files;
 use sha2::Digest as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use wasmi::{Caller, Extern, FuncType, Linker, ValType};
+use std::sync::Arc;
+use wasmtime::{Caller, Engine, Extern, FuncType, Linker, ValType};
 
 /// Offer every file call to a module.
 pub(crate) fn define(linker: &mut Linker<SandboxHost>) -> Result<(), String>
@@ -31,18 +32,18 @@ pub(crate) fn define(linker: &mut Linker<SandboxHost>) -> Result<(), String>
 }
 
 /// What [`define`] offers: each call with its parameters and result.
-pub(crate) fn offered() -> [(&'static str, FuncType); 8]
+pub(crate) fn offered(engine: &Engine) -> [(&'static str, FuncType); 8]
 {
     use ValType::{I32, I64};
     return [
-        (host_files::READ_FILE, FuncType::new([I32; 4], [I32])),
-        (host_files::FILE_SIZE, FuncType::new([I32; 2], [I64])),
-        (host_files::READ_FILE_RANGE, FuncType::new([I32, I32, I64, I32, I32], [I32])),
-        (host_files::READ_UNPACKED_RANGE, FuncType::new([I32, I32, I64, I64, I32, I32], [I32])),
-        (host_files::READ_LZ4_RANGE, FuncType::new([I32, I32, I64, I64, I64, I32, I32], [I32])),
-        (host_files::LIST_DIRECTORY, FuncType::new([I32; 4], [I32])),
-        (host_files::SHA256_FILE, FuncType::new([I32; 4], [I32])),
-        (host_files::FIND_SHA256_WINDOW, FuncType::new([I32, I32, I64, I64, I32, I32], [I64])),
+        (host_files::READ_FILE, FuncType::new(engine, [I32, I32, I32, I32], [I32])),
+        (host_files::FILE_SIZE, FuncType::new(engine, [I32, I32], [I64])),
+        (host_files::READ_FILE_RANGE, FuncType::new(engine, [I32, I32, I64, I32, I32], [I32])),
+        (host_files::READ_UNPACKED_RANGE, FuncType::new(engine, [I32, I32, I64, I64, I32, I32], [I32])),
+        (host_files::READ_LZ4_RANGE, FuncType::new(engine, [I32, I32, I64, I64, I64, I32, I32], [I32])),
+        (host_files::LIST_DIRECTORY, FuncType::new(engine, [I32, I32, I32, I32], [I32])),
+        (host_files::SHA256_FILE, FuncType::new(engine, [I32, I32, I32, I32], [I32])),
+        (host_files::FIND_SHA256_WINDOW, FuncType::new(engine, [I32, I32, I64, I64, I32, I32], [I64])),
     ];
 }
 
@@ -218,6 +219,17 @@ fn find_contained_sha256_window(
     return Ok(None);
 }
 
+/// A file of the folder that is read in parts. It stays open until the module has answered.
+pub(super) fn opened_file(folder: &OpenFolder, relative: &str) -> Result<Arc<OpenedFile>, ReadFileError>
+{
+    return folder.opened(relative, || {
+        let canonical = contained_entry_path(folder, relative)?;
+        let file = fs::File::open(canonical).map_err(|_| return ReadFileError::NotFound)?;
+        let metadata = file.metadata().map_err(|_| return ReadFileError::NotFound)?;
+        return if metadata.is_file() { Ok(OpenedFile { file, length: metadata.len() }) } else { Err(ReadFileError::NotFound) };
+    });
+}
+
 fn read_contained_range(
     folder: &OpenFolder,
     relative: &str,
@@ -229,21 +241,16 @@ fn read_contained_range(
     {
         return Err(ReadFileError::Denied);
     }
-    let canonical = contained_entry_path(folder, relative)?;
-    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
-    if !metadata.is_file()
-    {
-        return Err(ReadFileError::NotFound);
-    }
+    let opened = opened_file(folder, relative)?;
     let offset = u64::try_from(offset).map_err(|_| ReadFileError::Denied)?;
-    if offset >= metadata.len() || capacity == 0
+    if offset >= opened.length || capacity == 0
     {
         return Ok(Vec::new());
     }
-    let remaining = metadata.len().saturating_sub(offset);
+    let remaining = opened.length.saturating_sub(offset);
     let wanted = remaining.min(u64::try_from(capacity).unwrap_or(u64::MAX));
     let wanted = usize::try_from(wanted).map_err(|_| ReadFileError::Denied)?;
-    let mut file = fs::File::open(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    let mut file = &opened.file;
     {
         use std::io::{Seek, SeekFrom};
         file.seek(SeekFrom::Start(offset))
@@ -406,7 +413,7 @@ fn read_file_error_code(error: ReadFileError) -> i32
 }
 
 fn host_file_size(
-    caller: Caller<'_, SandboxHost>,
+    mut caller: Caller<'_, SandboxHost>,
     path_ptr: i32,
     path_len: i32,
 ) -> i64
@@ -646,7 +653,7 @@ fn host_sha256_file(
 }
 
 fn host_find_sha256_window(
-    caller: Caller<'_, SandboxHost>,
+    mut caller: Caller<'_, SandboxHost>,
     path_ptr: i32,
     path_len: i32,
     start: i64,

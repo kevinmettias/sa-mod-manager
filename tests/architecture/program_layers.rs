@@ -74,7 +74,7 @@ const ONE_CRATES_LIBRARIES: [(&str, &str); 4] = [
     ("eframe", "sa-mod-manager-desktop"),
     ("rfd", "sa-mod-manager-desktop"),
     ("ureq", "sa-mod-manager-engine"),
-    ("wasmi", "sa-mod-manager-plugin-host"),
+    ("wasmtime", "sa-mod-manager-plugin-host"),
 ];
 
 fn manifest(path: &Path) -> toml::Table

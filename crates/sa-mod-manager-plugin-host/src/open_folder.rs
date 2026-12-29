@@ -2,10 +2,12 @@
 //! module then sees a game folder as a run leaves it, and nobody has to copy
 //! the files first.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use crate::looks::Looks;
 use std::cell::RefCell;
+use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Files that a module finds in its folder although they lie elsewhere. The
 /// host chooses them, so they need not be inside the folder.
@@ -92,7 +94,7 @@ impl<'a> ReadableFolder<'a>
     pub(crate) fn opened(self) -> OpenFolder
     {
         let laid_over = self.laid_over.cloned().unwrap_or_default();
-        return OpenFolder { root: self.root.canonicalize().ok(), laid_over, looks: RefCell::default() };
+        return OpenFolder { root: self.root.canonicalize().ok(), laid_over, looks: RefCell::default(), files: RefCell::default() };
     }
 }
 
@@ -104,12 +106,77 @@ pub(crate) struct OpenFolder
     pub(crate) laid_over: LaidOver,
     /// What the module looked at so far.
     pub(crate) looks: RefCell<Looks>,
+    files: RefCell<OpenFiles>,
+}
+
+/// So many files stay open while a module runs. It reads one shape after the other out of an
+/// archive, and to look for that and open it again takes longer than to read them.
+const MOST_OPEN: usize = 8;
+
+/// A file that a module reads, and how long it was when it was opened.
+pub(crate) struct OpenedFile
+{
+    pub(crate) file: File,
+    pub(crate) length: u64,
+}
+
+/// The files that are open, by the names the module has for them. The one that was opened
+/// first makes room.
+#[derive(Default)]
+struct OpenFiles
+{
+    files: VecDeque<(String, Arc<OpenedFile>)>,
+}
+
+impl OpenFolder
+{
+    /// The file with this name, opened by `open` when it is not open yet.
+    pub(crate) fn opened<E>(&self, name: &str, open: impl FnOnce() -> Result<OpenedFile, E>) -> Result<Arc<OpenedFile>, E>
+    {
+        let known = self.files.borrow().files.iter().find(|(known, _)| return known == name).map(|(_, file)| return Arc::clone(file));
+        if let Some(known) = known
+        {
+            return Ok(known);
+        }
+        let file = Arc::new(open()?);
+        let files = &mut self.files.borrow_mut().files;
+        if files.len() >= MOST_OPEN
+        {
+            files.pop_front();
+        }
+        files.push_back((name.to_string(), Arc::clone(&file)));
+        return Ok(file);
+    }
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_file_is_opened_once_and_only_a_few_stay_open()
+    {
+        let folder = ReadableFolder::plain(Path::new(".")).opened();
+        let mut times = 0;
+        let mut ask = |name: &str| {
+            let opened = folder.opened(name, || {
+                times += 1;
+                return Ok::<_, std::io::Error>(OpenedFile { file: File::open(std::env::current_exe()?)?, length: 7 });
+            });
+            assert_eq!(opened.expect("it can be opened").length, 7);
+            return times;
+        };
+        assert_eq!([ask("one"), ask("one"), ask("two"), ask("one")], [1, 1, 2, 2]);
+        for number in 0..MOST_OPEN
+        {
+            ask(&format!("other {number}"));
+        }
+        assert_eq!(ask("one"), 3 + MOST_OPEN, "it had to make room");
+        assert_eq!(folder.files.borrow().files.len(), MOST_OPEN);
+        let missing = folder.opened("missing", || return Err::<OpenedFile, _>("nowhere"));
+        assert_eq!(missing.err(), Some("nowhere"));
+    }
 
     #[test]
     fn what_is_laid_into_a_folder_is_listed_once_by_the_name_it_has()

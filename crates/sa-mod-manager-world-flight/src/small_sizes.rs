@@ -68,7 +68,7 @@ impl Pixels
         {
             return self.pixels.iter().flat_map(|[red, green, blue, solid]| return [*blue, *green, *red, *solid]).collect();
         }
-        let mut bytes = Vec::new();
+        let mut bytes = Vec::with_capacity(self.pixels.len());
         for top in (0..self.height).step_by(4)
         {
             for left in (0..self.width).step_by(4)
@@ -133,11 +133,12 @@ fn colors(block: &Block, can_have_holes: bool) -> [u8; 8]
     let ([a, b, c], [x, y, z]) = (long(first), long(second));
     let between = |one: i32, two: i32, times: i32, parts: i32| return parts.saturating_sub(times).saturating_mul(one).saturating_add(times.saturating_mul(two)).checked_div(parts).unwrap_or(one);
     let step = |times: i32, parts: i32| return [between(a, x, times, parts), between(b, y, times, parts), between(c, z, times, parts)];
-    let steps: Vec<[i32; 3]> = if has_holes { vec![[a, b, c], [x, y, z], step(1, 2)] } else { vec![[a, b, c], [x, y, z], step(1, 3), step(2, 3)] };
+    let four = if has_holes { [[a, b, c], [x, y, z], step(1, 2), [a, b, c]] } else { [[a, b, c], [x, y, z], step(1, 3), step(2, 3)] };
+    let steps = if has_holes { &four[..3] } else { &four[..] };
     let mut choices: u32 = 0;
     for (number, pixel) in (0_u32..).zip(block)
     {
-        let choice = if has_holes && pixel[3] < HOLE { 3 } else { nearest(&steps, *pixel) };
+        let choice = if has_holes && pixel[3] < HOLE { 3 } else { nearest(steps, *pixel) };
         choices |= choice << number.saturating_mul(2);
     }
     let ([p, q], [r, s], [t, u, v, w]) = (first.to_le_bytes(), second.to_le_bytes(), choices.to_le_bytes());

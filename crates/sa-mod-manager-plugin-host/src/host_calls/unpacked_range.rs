@@ -9,9 +9,9 @@ use miniz_oxide::inflate::core::inflate_flags::{TINFL_FLAG_IGNORE_ADLER32, TINFL
 use miniz_oxide::inflate::core::{DecompressorOxide, decompress};
 use sa_mod_manager_lz4_block::unpack_part;
 use sa_mod_manager_plugin_contract::host_files;
-use wasmi::{Caller, Extern};
+use wasmtime::{Caller, Extern};
 
-use super::{contained_entry_path, read_contained_range, read_file_error_code};
+use super::{opened_file, read_contained_range, read_file_error_code};
 use crate::SandboxHost;
 
 /// How much of a large block is read at once.
@@ -72,8 +72,8 @@ pub(super) fn host_read_lz4_range(mut caller: Caller<'_, SandboxHost>, path_ptr:
     let packed = path_at(memory.data(&caller), path_ptr, path_len).and_then(|path| {
         let [offset, length, skip] = [offset, length, skip].map(|number| return u64::try_from(number).map_err(|_| return host_files::INVALID_RANGE));
         let (offset, length, skip) = (offset?, length?, skip?);
-        let path = contained_entry_path(&caller.data().folder, &path).map_err(read_file_error_code)?;
-        let mut file = std::fs::File::open(path).map_err(|_| return host_files::NOT_FOUND)?;
+        let opened = opened_file(&caller.data().folder, &path).map_err(read_file_error_code)?;
+        let mut file = opened.file.try_clone().map_err(|_| return host_files::UNAVAILABLE)?;
         file.seek(SeekFrom::Start(offset)).map_err(|_| return host_files::UNAVAILABLE)?;
         // A block can have hundreds of megabytes, so it is not read at once.
         return Ok((BufReader::with_capacity(READ_AHEAD, file.take(length)), skip));

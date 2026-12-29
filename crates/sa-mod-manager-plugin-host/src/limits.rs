@@ -1,7 +1,6 @@
 //! Memory and fuel one sandboxed operation may use.
 
-use wasmi::errors::LimiterError;
-use wasmi::{ResourceLimiter, StoreLimits, StoreLimitsBuilder};
+use wasmtime::{ResourceLimiter, StoreLimits, StoreLimitsBuilder};
 
 const MEBIBYTE: usize = 1024 * 1024;
 
@@ -30,11 +29,12 @@ const MAX_ICONS_MEMORY_BYTES: usize = MAX_ICONS_BYTES + MAX_MEMORY_BYTES;
 /// made of: the files a part of the world is kept in, of up to 40 MB, and the shapes made
 /// of them.
 const MAX_DRAWING_MEMORY_BYTES: usize = 2 * MAX_MEMORY_BYTES;
-/// Fuel granted to one module invocation.
-const SANDBOX_FUEL: u64 = 5_000_000_000;
-/// Fuel granted to an operation that reads a whole map texture. Measured with
-/// DXT1 textures: decoding one of 6144x6144 takes 2.5 billion and one of
-/// 8192x8192 takes 4.4 billion, so slower pixel formats fit too.
+/// Fuel granted to one module invocation. About one instruction takes one, and the most that
+/// any shipped module takes is 2.2 billion, to find the places of a game in its scripts.
+const SANDBOX_FUEL: u64 = 10_000_000_000;
+/// Fuel granted to an operation that reads a whole map texture. The largest one of a game,
+/// 6144x6144 points in DXT1, takes about 2.5 billion, so larger ones and slower pixel
+/// formats fit too.
 const IMAGE_FUEL: u64 = 20_000_000_000;
 
 /// What one operation may use.
@@ -121,7 +121,7 @@ impl ResourceLimiter for SandboxLimiter
         current: usize,
         desired: usize,
         maximum: Option<usize>,
-    ) -> Result<bool, LimiterError>
+    ) -> wasmtime::Result<bool>
     {
         let allowed = self.limits.memory_growing(current, desired, maximum)?;
         self.refused_memory_bytes = if allowed { None } else { Some(desired) };
@@ -133,7 +133,7 @@ impl ResourceLimiter for SandboxLimiter
         current: usize,
         desired: usize,
         maximum: Option<usize>,
-    ) -> Result<bool, LimiterError>
+    ) -> wasmtime::Result<bool>
     {
         return self.limits.table_growing(current, desired, maximum);
     }

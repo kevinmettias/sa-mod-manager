@@ -429,7 +429,7 @@ impl Flown
             move || context.request_repaint()
         };
         let is_short = Arc::new(AtomicBool::new(false));
-        let loading = scene.read(Arc::new(Parts { satellite, is_short: Arc::clone(&is_short) }), &heights, (middle, Satellite::threads()), tell);
+        let loading = scene.read(Arc::new(Parts { satellite, is_short: Arc::clone(&is_short) }), &heights, (middle, Satellite::readers()), tell);
         return Ok(Self { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner, sides, refusal: OnceLock::new(), is_short });
     }
 

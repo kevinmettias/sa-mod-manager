@@ -13,7 +13,7 @@ use sa_mod_manager_plugin_contract::{
     MAX_FAILURE_BYTES, MAX_MODULE_BYTES, MODULE_CONTRACT, module_exports, request, unpack_range,
 };
 use std::path::Path;
-use wasmi::{Instance, Linker, Memory, Module, Store, TrapCode, TypedFunc};
+use wasmtime::{Instance, Linker, Memory, Module, Store, Trap, TypedFunc};
 
 mod codec;
 mod compiled_modules;
@@ -66,10 +66,9 @@ impl PluginError
     }
 }
 
-/// Host stack given to one sandboxed module execution. Rust guests compiled to
-/// WebAssembly can call deeply through JSON/formatting helpers; wasmi executes
-/// those calls on the host stack.
-const WASM_SANDBOX_STACK_BYTES: usize = 64 * 1024 * 1024;
+/// Host stack given to one sandboxed module execution: the calls of a module run on it, up to
+/// the limit of the engine, and so does the compiler.
+const WASM_SANDBOX_STACK_BYTES: usize = 8 * 1024 * 1024;
 /// Fuel for the `failure` export after a module trapped.
 const FAILURE_FUEL: u64 = 10_000_000;
 
@@ -226,7 +225,7 @@ fn module_failure(
     memory: Memory,
 ) -> Option<String>
 {
-    let failure: TypedFunc<(), i64> = instance.get_typed_func(&*store, module_exports::FAILURE).ok()?;
+    let failure: TypedFunc<(), i64> = instance.get_typed_func(&mut *store, module_exports::FAILURE).ok()?;
     store.set_fuel(FAILURE_FUEL).ok()?;
     let packed = failure.call(&mut *store, ()).ok()?;
     let (start, len) = place(packed)?;
@@ -248,7 +247,7 @@ fn trap_reason(
     instance: &Instance,
     memory: Memory,
     operation: &str,
-    error: &wasmi::Error,
+    error: &wasmtime::Error,
 ) -> String
 {
     let limits = OperationLimits::for_operation(operation);
@@ -261,7 +260,7 @@ fn trap_reason(
             megabytes(limits.memory_bytes)
         ));
     }
-    if error.as_trap_code() == Some(TrapCode::OutOfFuel)
+    if error.downcast_ref::<Trap>() == Some(&Trap::OutOfFuel)
     {
         reasons.push(format!(
             "the module did more work than `{operation}` allows ({} fuel)",
@@ -274,7 +273,7 @@ fn trap_reason(
     }
     if reasons.is_empty()
     {
-        reasons.push(format!("the module stopped in its sandbox and gave no reason ({error})"));
+        reasons.push(format!("the module stopped in its sandbox and gave no reason ({})", error.root_cause()));
     }
     return reasons.join("; ");
 }
@@ -300,15 +299,15 @@ fn execute_wasm_module_on_stack(
     let mut linker = Linker::new(module.engine());
     host_calls::define(&mut linker).map_err(|reason| return module_error(label, reason))?;
     let instance = linker
-        .instantiate_and_start(&mut store, module)
+        .instantiate(&mut store, module)
         .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;
     let input_len = i32::try_from(input.len())
         .map_err(|_| module_error(label, "request is too large"))?;
     let alloc: TypedFunc<i32, i32> = instance
-        .get_typed_func(&store, module_exports::ALLOCATE)
+        .get_typed_func(&mut store, module_exports::ALLOCATE)
         .map_err(|err| module_error(label, format!("module has no `alloc` export: {err}")))?;
     let memory = instance
-        .get_memory(&store, module_exports::MEMORY)
+        .get_memory(&mut store, module_exports::MEMORY)
         .ok_or_else(|| module_error(label, "module has no `memory` export"))?;
     let input_ptr = alloc.call(&mut store, input_len).map_err(|err| {
         let reason = trap_reason(&mut store, &instance, memory, operation, &err);
@@ -329,7 +328,7 @@ fn execute_wasm_module_on_stack(
     };
     target.copy_from_slice(input.as_bytes());
     let run: TypedFunc<(i32, i32), i64> = instance
-        .get_typed_func(&store, module_exports::RUN)
+        .get_typed_func(&mut store, module_exports::RUN)
         .map_err(|err| module_error(label, format!("module has no `run` export: {err}")))?;
     let packed = run.call(&mut store, (input_ptr, input_len)).map_err(|err| {
         let reason = trap_reason(&mut store, &instance, memory, operation, &err);

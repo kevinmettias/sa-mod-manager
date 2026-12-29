@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use wasmi::{Engine, Module};
+use wasmtime::Module;
 
 struct Folder(PathBuf);
 
@@ -92,7 +92,7 @@ fn is_compiled(cache: &ModuleCache, wasm: &[u8]) -> bool
 
 fn is_same_compilation(left: &Module, right: &Module) -> bool
 {
-    return Engine::same(left.engine(), right.engine());
+    return Module::same(left, right);
 }
 
 /// Asks a cache of its own: the tests that run beside this one could push the module out of the
@@ -196,13 +196,13 @@ fn a_kept_module_costs_a_call_the_same_fuel_as_a_new_one()
     let wasm = counting_module(6, "");
     let module = compile(&wasm, "test").expect("module");
     let spent = |module: &Module| {
-        let mut store = wasmi::Store::new(module.engine(), ());
+        let mut store = wasmtime::Store::new(module.engine(), ());
         store.set_fuel(1_000_000).expect("fuel");
-        let instance = wasmi::Linker::new(module.engine())
-            .instantiate_and_start(&mut store, module)
+        let instance = wasmtime::Linker::new(module.engine())
+            .instantiate(&mut store, module)
             .expect("instance");
         instance
-            .get_typed_func::<(i32, i32), i64>(&store, "run")
+            .get_typed_func::<(i32, i32), i64>(&mut store, "run")
             .expect("export")
             .call(&mut store, (0, 0))
             .expect("call");

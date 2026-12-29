@@ -3,7 +3,7 @@
 use crate::{compiled_modules, host_calls};
 use sa_mod_manager_plugin_contract::{host_files, module_exports};
 use std::path::Path;
-use wasmi::{ExternType, FuncType, Module, ValType};
+use wasmtime::{ExternType, FuncType, Module, ValType};
 
 /// Everything that keeps the sandbox from running the module at `path`: a file
 /// it cannot load, a function it calls and does not find, and a function the
@@ -29,13 +29,13 @@ fn missing_exports(module: &Module) -> Vec<String>
         problems.push(format!("the module does not export its memory as `{}`", module_exports::MEMORY));
     }
     for (name, signature) in [
-        (module_exports::ALLOCATE, FuncType::new([ValType::I32], [ValType::I32])),
-        (module_exports::RUN, FuncType::new([ValType::I32, ValType::I32], [ValType::I64])),
+        (module_exports::ALLOCATE, FuncType::new(module.engine(), [ValType::I32], [ValType::I32])),
+        (module_exports::RUN, FuncType::new(module.engine(), [ValType::I32, ValType::I32], [ValType::I64])),
     ]
     {
         match module.get_export(name)
         {
-            Some(ExternType::Func(function)) if function == signature => {}
+            Some(ExternType::Func(function)) if FuncType::eq(&function, &signature) => {}
             Some(ExternType::Func(_)) => problems.push(format!(
                 "the module's function `{name}` does not take and return what the contract says"
             )),
@@ -48,7 +48,7 @@ fn missing_exports(module: &Module) -> Vec<String>
 /// The imports the sandbox has nothing for.
 fn foreign_imports(module: &Module) -> Vec<String>
 {
-    let offered = host_calls::offered();
+    let offered = host_calls::offered(module.engine());
     return module
         .imports()
         .filter(|import| {
@@ -57,7 +57,7 @@ fn foreign_imports(module: &Module) -> Vec<String>
                 return true;
             };
             return import.module() != host_files::MODULE
-                || !offered.iter().any(|(name, signature)| return *name == import.name() && signature == wanted);
+                || !offered.iter().any(|(name, signature)| return *name == import.name() && FuncType::eq(signature, &wanted));
         })
         .map(|import| {
             return format!(

@@ -5928,3 +5928,17 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The filters of the checklist leave out "Soon missed" and "Missed" while there is none of it in the save, so that they
   take one line less on a narrow page. A search does not make a button come or go.
 - "Next up" keeps clear of the button for a route, which has only its icon where there is no room for the word.
+
+### 2026-12-29 — the modules of the packages run as machine code
+
+- The sandbox runs a module with wasmtime and its one-pass compiler Winch, no longer with the interpreter wasmi. What a
+  module may do is the same: it reads files of the folder that is opened for it, and has a limit on its memory and its work.
+  Compiling the largest module, 1.3 MB, took 41 ms. The optimizing compiler took 246 ms for hardly faster worlds, and
+  would have needed a cache of machine code on the disk.
+- The limit on the work of most operations is 10 billion instead of 5: the new engine counts it differently, and the most
+  that a shipped module was seen to take is 2.2 billion.
+- A file that a module reads in parts stays open until it has answered. Reading a world opened an archive some ten
+  thousand times.
+- The 3D view reads with up to 12 threads instead of 6. Measured with a development build while other work ran on the same
+  PC, from the beginning of reading to the first view and to the end: San Andreas 2.7 and 19 s before, 1.2 and 9.5 s now;
+  Saints Row 2 48 and 87 s before, 7 and 11 s now. The figures of a release build on a quiet PC are still to be taken.

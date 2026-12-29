@@ -61,20 +61,16 @@ fn a_file_that_is_no_module_is_said_to_be_none()
 #[test]
 fn every_call_that_is_listed_is_offered_when_a_module_runs()
 {
-    let imports: String = crate::host_calls::offered()
+    let imports: String = crate::host_calls::offered(crate::compiled_modules::engine().expect("the engine"))
         .iter()
         .map(|(name, signature)| {
-            let named = |types: &[wasmi::ValType]| {
-                return types
-                    .iter()
-                    .map(|value| return if *value == wasmi::ValType::I64 { "i64" } else { "i32" })
-                    .collect::<Vec<_>>()
-                    .join(" ");
+            let named = |types: &mut dyn Iterator<Item = wasmtime::ValType>| {
+                return types.map(|value| return if value.is_i64() { "i64" } else { "i32" }).collect::<Vec<_>>().join(" ");
             };
             return format!(
                 "(import \"host\" \"{name}\" (func (param {}) (result {})))\n",
-                named(signature.params()),
-                named(signature.results())
+                named(&mut signature.params()),
+                named(&mut signature.results())
             );
         })
         .collect();
