@@ -17,6 +17,7 @@ use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
 use crate::capabilities::progress::ItemStanding;
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MarkerState;
 
 pub(super) const ITEM_ROW_HEIGHT: f32 = 25.0;
@@ -56,17 +57,24 @@ pub(super) enum Marking<'a>
 /// list say of all that is below them.
 pub(super) fn is_found_by_a_heading(item: &ListedItem, search: &str) -> bool
 {
+    let words = SearchWords::new(search);
+    return !words.is_empty() && words.left_by(&headings(item)).is_empty();
+}
+
+/// What stands above the items of a list: their category and their district.
+fn headings(item: &ListedItem) -> Vec<&str>
+{
     let area = item.place.as_ref().and_then(|place| return place.area.as_deref());
-    return [Some(item.category.as_str()), area].into_iter().flatten().any(|text| return is_found_in(search, text));
+    return std::iter::once(item.category.as_str()).chain(area).collect();
 }
 
 /// What is said of the item that has the words of the search, where nothing else of it has
 /// them to say why it is listed.
 pub(super) fn found_fact<'i>(item: &'i ListedItem, search: &str) -> Option<&'i str>
 {
-    let own = [Some(item.name.as_str()), item.person.as_deref()];
-    let is_told = is_found_by_a_heading(item, search) || own.into_iter().flatten().any(|text| return is_found_in(search, text));
-    return item.standing.as_ref().filter(|_| return !is_told)?.facts.with_words(search);
+    let mut told = headings(item);
+    told.extend([Some(item.name.as_str()), item.person.as_deref()].into_iter().flatten());
+    return item.standing.as_ref()?.facts.with_words(&SearchWords::new(search).left_by(&told));
 }
 
 /// The items a click on "Mark all" changes: those of the listed ones that can

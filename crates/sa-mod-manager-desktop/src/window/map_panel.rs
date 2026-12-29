@@ -20,6 +20,7 @@ use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
 use crate::capabilities::progress::{ManualMarks, ProgressLayout, SaveToCheck};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_calibration};
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
@@ -1290,12 +1291,9 @@ impl MapPanelState
         {
             return false;
         }
-        let words = self.search.trim();
-        return map.model.fits_search(marker, words)
-            || self
-                .pins
-                .note(&marker.category, &marker.item_id)
-                .is_some_and(|note| return note.to_lowercase().contains(&words.to_lowercase()));
+        let words = SearchWords::new(&self.search);
+        return map.model.fits_search(marker, &words)
+            || self.pins.note(&marker.category, &marker.item_id).is_some_and(|note| return words.are_in(note));
     }
 
     pub(crate) fn selected_marker<'a>(&self, map: &'a ShownMap) -> Option<&'a MapMarker>

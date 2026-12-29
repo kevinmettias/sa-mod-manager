@@ -2,6 +2,7 @@
 //! at what hour, who calls, what it needs. What fits none of these is its note.
 
 use crate::prelude::*;
+use crate::search_words::{SearchWords, has_word};
 use super::super::prices::Price;
 use super::super::skills::time_in_words;
 use super::super::steps::ItemSteps;
@@ -125,11 +126,19 @@ impl Facts
         return before.chain(&self.needs).chain(behind).map(String::as_str);
     }
 
-    /// The first of them that has these words, in whatever case. Without words there is none.
-    pub fn with_words(&self, words: &str) -> Option<&str>
+    /// The one of them that has the most of these words, the first where several have as
+    /// many. Without words there is none.
+    pub fn with_words(&self, words: &SearchWords) -> Option<&str>
     {
-        let wanted = words.trim().to_lowercase();
-        return self.searched().find(|text| return !wanted.is_empty() && text.to_lowercase().contains(&wanted));
+        let found = |text: &str| return words.iter().filter(|word| return has_word(text, word)).count();
+        let most = self.searched().map(found).max().filter(|most| return *most > 0)?;
+        return self.searched().find(|text| return found(text) == most);
+    }
+
+    /// Whether one of them has a word, which is given in small letters.
+    pub fn have_word(&self, word: &str) -> bool
+    {
+        return self.searched().any(|text| return has_word(text, word));
     }
 
     /// What the package says of every one of these alike, for a line above all of them.
@@ -219,9 +228,12 @@ mod tests
             note: text("Guarded by bikers."),
             ..Facts::default()
         };
-        assert_eq!(facts.with_words(" barrio "), Some("Drives about in the Barrio District"));
-        assert_eq!((facts.with_words("35%"), facts.with_words("BIKERS")), (Some("35% muscle"), Some("Guarded by bikers.")));
-        assert_eq!((facts.with_words("police"), facts.with_words("  "), facts.with_words("yacht")), (None, None, None));
+        let found = |words: &str| return facts.with_words(&SearchWords::new(words)).map(str::to_string);
+        assert_eq!(found(" barrio "), text("Drives about in the Barrio District"));
+        assert_eq!((found("35%"), found("BIKERS")), (text("35% muscle"), text("Guarded by bikers.")));
+        assert_eq!((found("police"), found("  "), found("yacht")), (None, None, None));
+        assert_eq!(found("a bikers guarded"), text("Guarded by bikers."), "the one with the most of them");
+        assert!(facts.have_word("buggy") && !facts.have_word("police"));
     }
 
     #[test]

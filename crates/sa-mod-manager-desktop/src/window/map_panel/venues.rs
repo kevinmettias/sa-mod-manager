@@ -3,6 +3,7 @@
 //! they lie.
 
 use super::{MapPanelState, MarkerKey, ShownMap};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 use crate::capabilities::world_map::route::distance;
 use crate::capabilities::world_map::useful_places::{Venue, UsefulPlaces};
@@ -76,11 +77,12 @@ impl<'m> VenueKind<'m>
         return self.worlds().enumerate().filter(move |(other, world)| return *other != index && is_near(*world)).map(|(other, _)| return other);
     }
 
-    /// Whether something about this one fits a search, given in small letters.
-    fn is_told_of(self, index: usize, words: &str) -> bool
+    /// Whether what is said of this one and the name of its kind have every word.
+    fn is_told_of(self, index: usize, words: &SearchWords) -> bool
     {
         let (name, note) = self.told_of(index);
-        return [name, note].into_iter().flatten().any(|text| return text.to_lowercase().contains(words));
+        let told: Vec<&str> = [name, note, Some(self.name())].into_iter().flatten().collect();
+        return words.left_by(&told).is_empty();
     }
 
     /// What is not done yet of what is sold there.
@@ -297,8 +299,8 @@ impl MapPanelState
         {
             return false;
         }
-        let words = self.search.trim();
-        let is_named = !words.is_empty() && chain.name().to_lowercase().contains(&words.to_lowercase());
+        let words = SearchWords::new(&self.search);
+        let is_named = !words.is_empty() && words.are_in(chain.name());
         if chain.venue.goods.is_empty()
         {
             return words.is_empty() || is_named || self.fitting_spots(chain).next().is_some();
@@ -307,14 +309,14 @@ impl MapPanelState
             return !(self.only_missing && !item.is_open())
                 && !(self.only_now && !item.can_be_done_now())
                 && self.character.as_ref().is_none_or(|character| return item.can_be_done_by(character))
-                && (words.is_empty() || is_named || map.model.fits_search(item, words));
+                && (words.is_empty() || is_named || map.model.fits_search(item, &words));
         });
     }
 
     /// The places of a kind that the search finds by what is said of each alone.
     pub(crate) fn fitting_spots<'m>(&self, chain: VenueKind<'m>) -> impl Iterator<Item = usize> + use<'m>
     {
-        let words = self.search.trim().to_lowercase();
+        let words = SearchWords::new(&self.search);
         return (0..chain.places.places.len()).filter(move |index| return !words.is_empty() && chain.is_told_of(*index, &words));
     }
 
@@ -322,10 +324,10 @@ impl MapPanelState
     /// county, and by a search that finds single ones of it and not all.
     pub(crate) fn is_spot_shown(&self, map: &ShownMap, chain: VenueKind<'_>, (index, world): (usize, [f64; 2])) -> bool
     {
-        let words = self.search.trim().to_lowercase();
+        let words = SearchWords::new(&self.search);
         let is_found = words.is_empty()
             || !chain.venue.goods.is_empty()
-            || chain.name().to_lowercase().contains(&words)
+            || words.are_in(chain.name())
             || chain.is_told_of(index, &words);
         return is_found && self.is_region_shown(map, world);
     }

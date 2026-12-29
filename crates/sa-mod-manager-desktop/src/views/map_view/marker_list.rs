@@ -20,6 +20,7 @@ use super::super::state_marks::{Standing, availability_color, ending_ring, state
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
 use crate::capabilities::progress::ItemStanding;
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 pub(super) const ROW_HEIGHT: f32 = 42.0;
@@ -221,8 +222,8 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
     let near = near.map(|name| return format!("Near {name}"));
     let told = [marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
-    let is_told = told.iter().flatten().chain([&marker.item_name.as_str()]).any(|text| return is_found_in(search, text));
-    let fact = map.model.fact_with(marker, search).filter(|_| return !is_told).map(|fact| return from_what_was_found(fact, search));
+    let names: Vec<&str> = told.iter().flatten().copied().chain([marker.item_name.as_str()]).collect();
+    let fact = map.model.fact_with(marker, &SearchWords::new(search).left_by(&names)).map(|fact| return from_what_was_found(fact, search));
     let words = [fact.as_deref(), near.as_deref()].into_iter().chain(told);
     let place: Vec<&str> = words.flatten().collect();
     let below = row.center().y + 2.0;

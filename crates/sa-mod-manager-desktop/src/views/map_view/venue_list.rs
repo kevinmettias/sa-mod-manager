@@ -16,6 +16,7 @@ use super::super::page_parts::thousands;
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, VenueKind, ShownMap};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::progress::ShoppingList;
 use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::tally::Tally;
@@ -216,7 +217,7 @@ fn count_in_words(panel: &MapPanelState, chain: VenueKind<'_>) -> String
 {
     let all = chain.places.places.len();
     let fitting = panel.fitting_spots(chain).count();
-    let is_named = chain.name().to_lowercase().contains(&panel.search.trim().to_lowercase());
+    let is_named = SearchWords::new(&panel.search).are_in(chain.name());
     return if fitting == 0 || is_named { format!("{all} on the map") } else { format!("{fitting} of {all} fit") };
 }
 

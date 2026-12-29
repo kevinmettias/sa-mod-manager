@@ -296,9 +296,10 @@ fn a_marker_is_found_by_the_name_of_its_category_or_district()
         home.area = Some("Harbour".to_string());
     }
     let map = model(report, markers);
-    let found = |words: &str| return map.markers.iter().filter(|marker| return map.fits_search(marker, words)).count();
+    let found = |words: &str| return map.markers.iter().filter(|marker| return map.fits_search(marker, &crate::search_words::SearchWords::new(words))).count();
     assert_eq!(found("safe HOUSES"), 3, "the name people see, not only the id `homes`");
     assert_eq!((found("homes"), found("car-2"), found("harbour"), found("  "), found("yacht")), (3, 1, 1, 6, 0));
+    assert_eq!((found("harbour safe"), found("harbour car")), (1, 0), "each word somewhere on the same marker");
 }
 
 #[test]

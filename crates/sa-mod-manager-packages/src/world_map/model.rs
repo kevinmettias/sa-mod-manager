@@ -7,6 +7,8 @@ use crate::progress::{
     unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
+use crate::progress::Facts;
+use crate::search_words::SearchWords;
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
 use sa_mod_manager_foundation::at_once::{answer_of, each_of};
@@ -532,26 +534,25 @@ impl WorldMapModel
     }
 
     /// What the package says of the marker's item that has these words in it.
-    pub fn fact_with(&self, marker: &MapMarker, words: &str) -> Option<&str>
+    pub fn fact_with(&self, marker: &MapMarker, words: &SearchWords) -> Option<&str>
     {
-        return self.progress.story.as_ref()?.of(&marker.category, &marker.item_id)?.facts.with_words(words);
+        return self.facts_of(marker)?.with_words(words);
     }
 
-    /// Whether the words are in the marker's own name, or that of its category, its
+    fn facts_of(&self, marker: &MapMarker) -> Option<&Facts>
+    {
+        return Some(&self.progress.story.as_ref()?.of(&marker.category, &marker.item_id)?.facts);
+    }
+
+    /// Whether each of the words is in the marker's own name, or that of its category, its
     /// district or who gives it, or in what the package says of it while it is open.
     /// Without words every marker fits.
-    pub fn fits_search(&self, marker: &MapMarker, words: &str) -> bool
+    pub fn fits_search(&self, marker: &MapMarker, words: &SearchWords) -> bool
     {
-        let wanted = words.trim().to_lowercase();
-        let has_words = |text: &str| return text.to_lowercase().contains(&wanted);
-        return wanted.is_empty()
-            || has_words(&marker.item_name)
-            || has_words(&marker.item_id)
-            || has_words(self.category_name(&marker.category))
-            || has_words(&marker.category)
-            || marker.area.as_deref().is_some_and(has_words)
-            || marker.person.as_deref().is_some_and(has_words)
-            || self.fact_with(marker, words).is_some();
+        let names = [&marker.item_name, &marker.item_id, &marker.category].map(String::as_str);
+        let others = [Some(self.category_name(&marker.category)), marker.area.as_deref(), marker.person.as_deref()];
+        let told: Vec<&str> = names.into_iter().chain(others.into_iter().flatten()).collect();
+        return words.left_by(&told).iter().all(|word| return self.facts_of(marker).is_some_and(|facts| return facts.have_word(word)));
     }
 
     /// Marker counts (total, done and missing) of every category on the map.

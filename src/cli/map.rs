@@ -5,6 +5,7 @@ use crate::capabilities::progress::{ItemStanding, ManualMarks, SaveToCheck};
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::other_installs_with;
@@ -493,12 +494,12 @@ fn filtered_markers<'a>(
     only_missing: bool,
 ) -> Vec<&'a MapMarker>
 {
-    let words = search.unwrap_or_default();
+    let words = SearchWords::new(search.unwrap_or_default());
     return model
         .markers
         .iter()
         .filter(|marker| {
-            return !marker.is_left_out && (marker.is_open() || !only_missing) && model.fits_search(marker, words);
+            return !marker.is_left_out && (marker.is_open() || !only_missing) && model.fits_search(marker, &words);
         })
         .collect();
 }

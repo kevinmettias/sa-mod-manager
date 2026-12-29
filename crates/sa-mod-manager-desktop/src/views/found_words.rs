@@ -2,39 +2,62 @@
 //! each of them is there.
 
 use eframe::egui::{Color32, text::{LayoutJob, LayoutSection, TextFormat}};
+use crate::capabilities::search_words::{SearchWords, is_a_beginning};
 use std::ops::Range;
 
-/// Whether a search finds something in this text.
+/// Whether every word of a search is in this text.
 pub(super) fn is_found_in(search: &str, text: &str) -> bool
 {
-    let search = search.trim().to_lowercase();
-    return !search.is_empty() && !places_of(&search, text).is_empty();
+    let words = SearchWords::new(search);
+    return !words.is_empty() && words.are_in(text);
 }
 
-/// The line with what `search` found in this ink. The first piece of the line that has
-/// it says why the line is there, so what comes behind that stays as it is. The line
-/// keeps its width.
+/// The line with what `search` found in this ink: the words as they were typed where a
+/// piece has them so, or else each by itself. The first piece of the line that has one
+/// says why the line is there, so where it comes again it stays as it is. The line keeps
+/// its width.
 pub(super) fn with_found(mut line: LayoutJob, search: &str, ink: Color32) -> LayoutJob
 {
-    let search = search.trim().to_lowercase();
-    if search.is_empty()
+    let typed = search.trim().to_lowercase();
+    if typed.is_empty()
     {
         return line;
     }
-    let mut is_told = false;
-    for section in std::mem::take(&mut line.sections)
+    let sections = std::mem::take(&mut line.sections);
+    let in_section = |section: &LayoutSection, words: &str| return places_of(words, line.text.get(section.byte_range.clone()).unwrap_or_default());
+    let is_whole = sections.iter().any(|section| return !in_section(section, &typed).is_empty());
+    let mut left: Vec<String> = if is_whole { vec![typed] } else { SearchWords::new(&typed).iter().map(str::to_string).collect() };
+    for section in sections
     {
-        match parted(&line.text, &section, &search, ink).filter(|_| return !is_told)
+        let mut places = Vec::new();
+        left.retain(|word| {
+            let found = in_section(&section, word);
+            places.extend(found.iter().cloned());
+            return found.is_empty();
+        });
+        if places.is_empty()
         {
-            Some(parts) =>
-            {
-                is_told = true;
-                line.sections.extend(parts);
-            }
-            None => line.sections.push(section),
+            line.sections.push(section);
+        }
+        else
+        {
+            line.sections.extend(parted(&section, apart(places), ink));
         }
     }
     return line;
+}
+
+/// The places from left to right, without those that lie over the one before them.
+fn apart(mut places: Vec<Range<usize>>) -> Vec<Range<usize>>
+{
+    places.sort_by_key(|place| return (place.start, std::cmp::Reverse(place.end)));
+    let mut end = 0;
+    places.retain(|place| {
+        let is_free = place.start >= end;
+        end = if is_free { place.end } else { end };
+        return is_free;
+    });
+    return places;
 }
 
 /// A text for a line that may not have the room for all of it: from a few words before the
@@ -42,7 +65,10 @@ pub(super) fn with_found(mut line: LayoutJob, search: &str, ink: Color32) -> Lay
 pub(super) fn from_what_was_found(text: &str, search: &str) -> String
 {
     const NEAR: usize = 24;
-    let found = places_of(&search.trim().to_lowercase(), text).first().map_or(0, |place| return place.start);
+    let typed = search.trim().to_lowercase();
+    let words = SearchWords::new(search);
+    let of_words = || return words.iter().filter_map(|word| return Some(places_of(word, text).first()?.start)).min();
+    let found = places_of(&typed, text).first().map(|place| return place.start).or_else(of_words).unwrap_or(0);
     let before = text.get(..found).unwrap_or_default();
     let few = before.char_indices().rev().nth(NEAR).map(|(place, _)| return place);
     let word = few.map(|few| {
@@ -56,14 +82,9 @@ pub(super) fn from_what_was_found(text: &str, search: &str) -> String
     };
 }
 
-/// One piece of a line, parted where something was found. None where nothing was.
-fn parted(text: &str, section: &LayoutSection, search: &str, ink: Color32) -> Option<Vec<LayoutSection>>
+/// One piece of a line, parted at the places where something was found.
+fn parted(section: &LayoutSection, found: Vec<Range<usize>>, ink: Color32) -> Vec<LayoutSection>
 {
-    let found = places_of(search, text.get(section.byte_range.clone()).unwrap_or_default());
-    if found.is_empty()
-    {
-        return None;
-    }
     let LayoutSection { leading_space, byte_range, format } = section;
     let marked = TextFormat { color: ink, ..format.clone() };
     let mut parts = Vec::new();
@@ -82,10 +103,11 @@ fn parted(text: &str, section: &LayoutSection, search: &str, ink: Color32) -> Op
         add(byte_range.start.saturating_add(place.end), &marked);
     }
     add(byte_range.end, format);
-    return Some(parts);
+    return parts;
 }
 
-/// Where these small letters stand in a text, whatever its capitals.
+/// Where these small letters stand in a text, whatever its capitals, and a number only
+/// where one begins.
 fn places_of(search: &str, text: &str) -> Vec<Range<usize>>
 {
     let mut places: Vec<Range<usize>> = Vec::new();
@@ -96,6 +118,7 @@ fn places_of(search: &str, text: &str) -> Vec<Range<usize>>
             continue;
         }
         let length = text.get(start..).and_then(|rest| return length_at_the_start(search, rest));
+        let length = length.filter(|_| return is_a_beginning(text, start, search));
         places.extend(length.map(|length| return start..start.saturating_add(length)));
     }
     return places;
@@ -162,6 +185,16 @@ mod tests
         assert_eq!(spaces, [true, false, false, false, false, true], "the gap stands before a piece once");
         assert_eq!(shown(&with_found(line_of(&["8-Track", "Races", "Race"]), "races", Color32::RED)), ["8-Track", "[Races]", "Race"]);
         assert!(is_found_in(" RACE", "Embrace") && !is_found_in(" ", "Embrace"));
+    }
+
+    #[test]
+    fn several_words_are_marked_each_where_it_stands()
+    {
+        assert_eq!(shown(&with_found(line_of(&["Tag 36", "Ganton", "Tags"]), "ganton tag", Color32::RED)), ["[Tag]", " 36", "[Ganton]", "Tags"]);
+        assert_eq!(shown(&with_found(line_of(&["Stunt jump 3", "Jump 13"]), "3 jump", Color32::RED)), ["Stunt ", "[jump]", " ", "[3]", "Jump 13"]);
+        assert_eq!(shown(&with_found(line_of(&["Race of races"]), "race races", Color32::RED)), ["[Race]", " of ", "[races]"]);
+        assert!(is_found_in("ganton tag", "Tag 36 in Ganton") && !is_found_in("ganton tag", "Tag 36"));
+        assert_eq!(from_what_was_found("Get the list of its chop shop first, then look in the pre-Barrio streets.", "streets barrio"), "\u{2026}then look in the pre-Barrio streets.");
     }
 
     #[test]

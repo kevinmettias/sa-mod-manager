@@ -1,6 +1,7 @@
 //! `--places`: the places of the map that are no items of the checklist, such as shops,
 //! pool tables, doors and weapons that lie there again and again.
 
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::WorldMapModel;
 use crate::capabilities::world_map::useful_places::{UsefulPlace, UsefulPlaces};
 use crate::prelude::AppError;
@@ -60,9 +61,7 @@ pub(super) fn print_places(model: &WorldMapModel, asked: &PlacesAsked<'_>, is_js
 
 fn fitting<'m>(model: &WorldMapModel, kind: &'m UsefulPlaces, search: Option<&str>, part: Option<&MapPart>) -> Vec<&'m UsefulPlace>
 {
-    let words = search.map(|words| return words.trim().to_lowercase()).unwrap_or_default();
-    let has_words = |text: Option<&String>| return text.is_some_and(|text| return text.to_lowercase().contains(&words));
-    let is_meant = has_words(Some(&kind.spec.name));
+    let words = SearchWords::new(search.unwrap_or_default());
     let is_there = |place: &UsefulPlace| {
         return match part
         {
@@ -71,7 +70,11 @@ fn fitting<'m>(model: &WorldMapModel, kind: &'m UsefulPlaces, search: Option<&st
             Some(MapPart::District(district)) => model.district_at(place.world) == Some(district.as_str()),
         };
     };
-    let fits = |place: &&UsefulPlace| return is_there(place) && (is_meant || has_words(place.name.as_ref()) || has_words(place.note.as_ref()));
+    let is_meant = |place: &UsefulPlace| {
+        let told: Vec<&str> = [Some(&kind.spec.name), place.name.as_ref(), place.note.as_ref()].into_iter().flatten().map(String::as_str).collect();
+        return words.left_by(&told).is_empty();
+    };
+    let fits = |place: &&UsefulPlace| return is_there(place) && is_meant(place);
     return kind.places.iter().filter(fits).collect();
 }
 

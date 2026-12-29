@@ -8,6 +8,7 @@ use super::sections::{When, when_of};
 use super::story_card;
 use super::super::page_parts::{counted, thousands};
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, region_name, tallies};
 
@@ -340,13 +341,10 @@ impl ListingRequest<'_>
 
     fn finds(&self, item: &Seen<'_>) -> bool
     {
-        let is_in = |text: &str| return text.to_lowercase().contains(self.search);
-        return self.search.is_empty()
-            || is_in(item.name)
-            || is_in(item.category)
-            || item.person.is_some_and(is_in)
-            || item.place.and_then(|place| return place.area.as_deref()).is_some_and(is_in)
-            || item.standing.is_some_and(|standing| return standing.facts.with_words(self.search).is_some());
+        let area = item.place.and_then(|place| return place.area.as_deref());
+        let told: Vec<&str> = [Some(item.name), Some(item.category), item.person, area].into_iter().flatten().collect();
+        let left = SearchWords::new(self.search).left_by(&told);
+        return left.iter().all(|word| return item.standing.is_some_and(|standing| return standing.facts.have_word(word)));
     }
 }
 
