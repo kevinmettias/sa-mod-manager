@@ -6141,3 +6141,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - A search does not ask for accents ("cafe" finds "Internet café") nor for the hyphen between a letter and a number ("ak47"
   finds "AK-47"). It holds for every list, the commands and the search of the whole window, which marks what it found.
+
+### 2026-12-29 — a path may be pasted in quotes
+
+- The save editor, the save folder, the folder of backups, tools and recipes take a path as the Explorer copies it.

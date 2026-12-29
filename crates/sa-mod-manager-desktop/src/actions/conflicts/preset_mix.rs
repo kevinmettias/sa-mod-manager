@@ -1,6 +1,7 @@
 //! Mixing settings from a losing provider into the deployed config: the remix form, its preview and recorded recipes.
 
 use super::super::super::window::ManagerWindow;
+use crate::typed_path::typed_path;
 use super::{list_profile_configs, ConfigFilter, diff_profile_preset, PresetProfileDiffRequest, PresetProfileDifference, mix_profile_preset, MixProfilePresetRequest, read_preset_mix_plan, Path, MixProfilePresetPlanRequest, mix_profile_preset_plan, PresetProfileMixPlan};
 
 impl ManagerWindow
@@ -155,7 +156,7 @@ impl ManagerWindow
     pub(crate) fn mix_preset_from_recipe(&mut self)
     {
         let target = self.inputs.preset.target.trim().to_string();
-        let plan_path = self.inputs.preset.plan.trim().to_string();
+        let plan_path = typed_path(&self.inputs.preset.plan).to_string();
         if target.is_empty() || plan_path.is_empty()
         {
             self.status = "preset recipe needs a target and a recipe file".to_string();

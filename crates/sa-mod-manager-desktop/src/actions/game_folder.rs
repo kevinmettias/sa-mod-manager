@@ -1,6 +1,7 @@
 //! Choosing, initializing and registering the game install folder.
 
 use super::super::window::ManagerWindow;
+use crate::typed_path::typed_path;
 use super::{load_instances, mark_instance_used, init_state, register_installs, unregister_instance};
 
 impl ManagerWindow
@@ -28,8 +29,7 @@ impl ManagerWindow
     pub(crate) fn open_typed_folder(&mut self) -> bool
     {
         let typed = self.inputs.typed_folder.text.clone().unwrap_or_default();
-        // The Explorer copies a path in quotes.
-        let folder = typed.trim().trim_matches('"').trim().to_string();
+        let folder = typed_path(&typed).to_string();
         let path = std::path::Path::new(&folder);
         if !path.is_absolute() || !path.is_dir()
         {

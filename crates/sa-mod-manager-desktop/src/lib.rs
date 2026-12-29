@@ -11,6 +11,7 @@ mod state;
 mod animations_setting;
 mod taskbar_identity;
 mod theme;
+mod typed_path;
 mod views;
 mod widgets;
 

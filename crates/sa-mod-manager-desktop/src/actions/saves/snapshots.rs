@@ -4,6 +4,7 @@ use super::super::super::window::{
     ConfirmAction, PendingConfirm, ManagerWindow,
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
+use crate::typed_path::typed_path;
 use crate::prelude::{ResolvedSavePolicy, SnapshotOrigin, local_datetime, log_warn, scan_saves_for_rules};
 use crate::workspace::{newest_saves_in_snapshots, order_newest_first, play_history_with, profile_set_history};
 
@@ -137,8 +138,8 @@ impl ManagerWindow
                 }
             }
         };
-        let root = self.inputs.save.root_input.trim();
-        let backup = self.inputs.save.backup_dir_input.trim();
+        let root = typed_path(&self.inputs.save.root_input);
+        let backup = typed_path(&self.inputs.save.backup_dir_input);
         let overrides = SavePolicyOverrides {
             mode: Some(mode),
             save_root: (!root.is_empty()).then(|| PathBuf::from(root)),

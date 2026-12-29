@@ -20,6 +20,7 @@ use super::{
     SaveEditorAction, save_editor_controls, save_editor_new_address, save_editor_preset, save_editor_raw_tab, save_editor_rows,
 };
 use crate::theme::{self, colors};
+use crate::typed_path::typed_path;
 use std::path::{Path, PathBuf};
 
 /// How large the window opens: this share of the screen, but no smaller than the first size
@@ -175,7 +176,7 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, saves: &[SaveTo
                 let field = ui.add(text_field(&mut editor.path_input).hint_text("The path of a save").desired_width(PATH_WIDTH));
                 let field = field.explained(&hints::save_editor::PATH);
                 let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
-                let typed = editor.path_input.trim();
+                let typed = typed_path(&editor.path_input);
                 let open = ui.add_enabled_ui(!typed.is_empty(), |ui| return labeled_button(ui, Icon::ChevronRight, "Open", Weight::Plain)).inner;
                 let why_not = if typed.is_empty() { "No path is typed in yet" } else { "" };
                 if (open.explained(hints::save_editor::OPEN.refused(why_not)).clicked() || is_entered) && !typed.is_empty()

@@ -1,6 +1,7 @@
 //! Adding, removing and browsing for the external tools the Play target list launches.
 
 use super::super::super::window::ManagerWindow;
+use crate::typed_path::typed_path;
 use super::{AppError, Executable, state_directory, write_executables};
 
 impl ManagerWindow
@@ -8,7 +9,7 @@ impl ManagerWindow
     pub(crate) fn add_executable(&mut self)
     {
         let name = self.new_tool_name.trim().to_string();
-        let path = self.new_tool_path.trim().to_string();
+        let path = typed_path(&self.new_tool_path).to_string();
         if name.is_empty() || path.is_empty()
         {
             self.record_error(AppError::Usage(
