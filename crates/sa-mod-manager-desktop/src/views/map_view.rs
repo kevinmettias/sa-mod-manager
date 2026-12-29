@@ -69,6 +69,7 @@ mod stop_numbers;
 mod useful_spots;
 mod view_controls;
 mod way_sign;
+mod what_follows;
 
 pub(super) use self::pointed::light_row;
 

@@ -420,6 +420,12 @@ impl StoryStanding
         return self.parts.iter().zip(self.road.iter().map(Vec::as_slice));
     }
 
+    /// What a mission of the story brings and takes; nothing for any other item.
+    pub fn milestone(&self, category: &str, item: &str) -> Option<&Milestone>
+    {
+        return self.road.iter().flatten().find(|milestone| return milestone.mission.category_id == category && milestone.mission.id == item);
+    }
+
     /// Whether an item is a mission that can be played now, with which the story goes on.
     pub fn goes_on_with(&self, category: &str, item: &str) -> bool
     {

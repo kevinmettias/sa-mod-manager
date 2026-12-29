@@ -805,6 +805,20 @@ fn each_mission_on_the_road_tells_what_it_opens_and_what_it_ends()
 }
 
 #[test]
+fn a_mission_names_the_missions_that_open_with_it()
+{
+    let leads_to = |standing: &StoryStanding, mission: &str| {
+        let milestone = standing.milestone("missions", mission).expect("it is on the road");
+        return milestone.leads_to.iter().map(|next| return next.name.clone()).collect::<Vec<String>>();
+    };
+    let fresh = standing_of(STORY, &[], Some(false));
+    assert_eq!(leads_to(&fresh, "first"), ["Second"]);
+    let later = standing_of(STORY, &["missions/first"], Some(false));
+    assert!(leads_to(&later, "first").is_empty(), "what it opened can be played now");
+    assert!(fresh.milestone("dates", "ann").is_none(), "only the missions of the story are milestones");
+}
+
+#[test]
 fn what_waits_for_more_than_missions_is_not_told_at_a_mission()
 {
     let both = format!("{STORY}\n[[available]]\nitems = [\"tags/tag-3\"]\nafter = [\"missions/first\", \"tags/tag-1\"]\n").replace("\"tags/*\"]\n\n[[available]]\nitems = [\"missions/second\"]", "\"tags/tag-1\"]\n\n[[available]]\nitems = [\"missions/second\"]");

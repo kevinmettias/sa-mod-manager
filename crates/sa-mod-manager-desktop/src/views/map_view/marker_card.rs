@@ -9,6 +9,7 @@ use super::hover_card::closed_unsaid;
 use super::markers::look_of_marker;
 use super::place::Place;
 use super::useful_spots::{count_in_words, serving};
+use super::what_follows::following;
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
 use super::super::compact_text::distance_in_words;
@@ -234,6 +235,7 @@ fn card_rows(
             action = Some(MapAction::GoToName(name));
         }
     }
+    action = following(ui, map, marker).or(action.take());
     let quiet = colors(ui).muted;
     if let Some(worth) = map.model.gains.of_item(&marker.category, &marker.item_id)
     {

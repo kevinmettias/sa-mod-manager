@@ -12,6 +12,8 @@ use super::standing::{Availability, Ending, ItemStanding, StoryItem};
 pub struct Milestone
 {
     pub mission: StoryItem,
+    /// The missions that open with it.
+    pub leads_to: Vec<StoryItem>,
     /// What opens with it and is no mission itself.
     pub opens: Vec<StoryItem>,
     /// Who gives missions from then on, and none before.
@@ -36,7 +38,7 @@ pub(super) fn missions_of(part: &StoryPart, reading: &StoryReading<'_>) -> Vec<M
     return known
         .map(|(key, item)| {
             let mission = StoryItem::new(key, item.name, item.category);
-            return Milestone { mission, opens: Vec::new(), people: Vec::new(), ends: Vec::new() };
+            return Milestone { mission, leads_to: Vec::new(), opens: Vec::new(), people: Vec::new(), ends: Vec::new() };
         })
         .collect();
 }
@@ -51,9 +53,10 @@ pub(super) fn mark_road<'a>(road: &mut [Vec<Milestone>], story: &'a Story, readi
     for (key, standing) in story.windows_of.keys().filter_map(|key| return standings.get_key_value(key).map(|(_, standing)| return (key, standing)))
     {
         let item = StoryItem::of(key, standing);
-        if !places.contains_key(key) && let Some(place) = opener(key, standing, reading, &places)
+        if let Some(place) = opener(key, standing, reading, &places)
         {
-            marks.opens.entry(place).or_default().push(item.clone());
+            let opened = if places.contains_key(key) { &mut marks.leads_to } else { &mut marks.opens };
+            opened.entry(place).or_default().push(item.clone());
         }
         if let Some(place) = closer(standing, story, reading, &places)
         {
@@ -63,6 +66,7 @@ pub(super) fn mark_road<'a>(road: &mut [Vec<Milestone>], story: &'a Story, readi
     marks.people = people(story, reading, standings, &places);
     for (place, milestone) in road.iter_mut().flatten().enumerate()
     {
+        milestone.leads_to = marks.leads_to.remove(&place).unwrap_or_default();
         milestone.opens = marks.opens.remove(&place).unwrap_or_default();
         milestone.ends = marks.ends.remove(&place).unwrap_or_default();
         milestone.people = marks.people.remove(&place).unwrap_or_default();
@@ -73,6 +77,7 @@ pub(super) fn mark_road<'a>(road: &mut [Vec<Milestone>], story: &'a Story, readi
 #[derive(Default)]
 struct Marks
 {
+    leads_to: BTreeMap<usize, Vec<StoryItem>>,
     opens: BTreeMap<usize, Vec<StoryItem>>,
     ends: BTreeMap<usize, Vec<StoryItem>>,
     people: BTreeMap<usize, Vec<String>>,

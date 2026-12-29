@@ -114,6 +114,26 @@ hints! {
         why: "It shows the shortest way to it: do these first.",
         when: "When you want this one soon and look for what stands in its way.",
     }
+    THEN_COMES = "Leads to" {
+        what: "The missions that open once this one is done. A mission that waits for several others stands on the last of them.",
+        why: "You see how the story goes on from here.",
+        when: "When you can play several missions and choose which one to take first.",
+    }
+    THEN_COMES_LINK = "Go to this mission" {
+        what: "A click opens the card of that mission, and moves the map to where it starts.",
+        why: "You can follow the story step by step without searching for the names.",
+        when: "When you want to know what the next mission needs or brings.",
+    }
+    ALSO_OPENS = "Also opens" {
+        what: "What else can be done once this mission is over: things to collect, jobs, races and shops, by their kind, and people who give missions from then on.",
+        why: "Some missions open a whole part of the map, and others nothing.",
+        when: "When you look for the mission that gives you the most to do.",
+    }
+    TAKES_AWAY = "Takes away" {
+        what: "What can no longer be done once this mission is over, for good.",
+        why: "No later mission brings it back, only an earlier save.",
+        when: "Before you start this mission.",
+    }
     NEVER_IF = "Never if" {
         what: "If this happens first, the item never opens in the save, and is missed for good.",
         why: "It names the one thing to hold back until you have what you want.",

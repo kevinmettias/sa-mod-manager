@@ -5476,3 +5476,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Their number in the card is a link that brings all of them into view, beside the card where they fit and on the whole
   map where they do not. The way to the next stop of a route now does the same: one end of a long one was out of view.
 - A handful of such places are larger and lie on the other marks. The 569 houses for the burglary stay under them.
+
+### 2026-12-28 — the card of a mission says what it opens in turn
+
+- On the map, a mission of the story names the missions it leads to, each a link to its own card, and what else it opens:
+  who gives missions from then on, and the things to do by their kind, the largest first. What can no longer be done
+  after it stands there as a warning. It is what the story card of the checklist knew, and the next missions besides.
+- A mission that waits for several others is named by the last of them on the way through the story.

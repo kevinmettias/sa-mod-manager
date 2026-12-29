@@ -737,7 +737,7 @@ mod tests
 
     fn mission(id: &str, opens: Vec<StoryItem>) -> Milestone
     {
-        return Milestone { mission: item("missions", id), opens, people: Vec::new(), ends: Vec::new() };
+        return Milestone { mission: item("missions", id), leads_to: Vec::new(), opens, people: Vec::new(), ends: Vec::new() };
     }
 
     /// `d` is done, `n` can be played now, and everything else comes later.
