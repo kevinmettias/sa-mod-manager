@@ -5622,3 +5622,19 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   place it stands beside the others, and a full garage refuses it.
 - A menu with more than 24 names has a search field.
 - Not tried in the game yet: how it takes a vehicle that the editor put there.
+
+### 2026-12-29 — the map shows what no checklist has: things to do, every door and the pickups that come back
+
+- Owner: "make sure to include areas not usually included on game maps, for example the pool minigame [...] the arcade
+  game, strip clubs, places you can dance or do low ride [...] also all interior entrances and exits", and "for games
+  like SA where there are places with pickups that always swap, show those too".
+- San Andreas: 14 kinds of things to do (arcade machines with the game that each plays, pool, dance floors, strip clubs,
+  the lowrider meet, casinos, betting, basketball, weights, cranes, flights, trains, food), 220 doors with the name of
+  what they lead into, their hours and what opens only on a date or in a mission, and 374 pickups.
+- GTA IV and its two stories: 217, 217 and 216 weapons, first aid packs and body armours. Saints Row 2: the three pimp
+  canes in the Ultor base. Saints Row: The Third has none in its city.
+- GTA V keeps its places in compiled scripts, so they go into the user's own `map.toml`, which can have `[[places]]` now.
+- `[[places]]` needs neither `items` nor `position`, and has `symbol`, `hidden_at_first` and `only_with`; a codec gives
+  each place a name and a note (package contract 1.8). The list "Places" has an eye for each heading, and the search
+  finds a single place by its name or note: "duality" finds the arcade machines that play it.
+- `map --places [--search] [--region] [--json]` lists them.

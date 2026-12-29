@@ -84,6 +84,10 @@ compares (`where` in `progress.toml`), and an activity by the hash of its name a
 `ids = "records"` in `world-map.toml` joins the two. Four pairs among the 24,701 objects
 share these 32 bits; none of them is something the save counts.
 
+The city has no pickup that comes back. Of the 90 `script_item` objects 60 are the collectibles, and the other 30
+(ropes, clapboards, a sword, the weapons of an expansion) stand in rooms of missions outside of the city. *Observed*,
+in all zones and the expansions.
+
 ## What the phone lists
 
 The tables of the wanted vehicles and the targets (`sr3_city_chop_shop.xtbl` and

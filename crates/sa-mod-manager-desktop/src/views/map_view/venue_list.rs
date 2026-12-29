@@ -5,9 +5,8 @@ use eframe::egui::{self, Rect, Vec2, pos2, vec2};
 use super::MapAction;
 use super::card_beside::said_beside;
 use super::category_list::{Beside, NOW, only_button, shortened_line, tally_line};
-use super::markers::look_of;
-use super::venue_marks::standing_of;
-use super::super::hint::Explained;
+use super::venue_marks::{look_of_places, standing_of};
+use super::super::hint::{Explained, Hint};
 use super::super::hints::venues as hints;
 use super::super::icons::{Icon, icon_toggle};
 use super::pointed::light_row;
@@ -55,8 +54,11 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         {
             if let Some(heading) = of_one.first().and_then(heading)
             {
-                let words = theme::strong(ui, heading, theme::SMALL_SIZE).color(colors(ui).muted);
-                ui.label(words).explained(&hints::VENUE_HEADING);
+                ui.horizontal(|ui| {
+                    let words = theme::strong(ui, heading, theme::SMALL_SIZE).color(colors(ui).muted);
+                    ui.label(words).explained(&hints::VENUE_HEADING);
+                    eye_for(ui, panel, of_one, [&hints::SHOW_HEADING, &hints::HIDE_HEADING]);
+                });
             }
             for chain in of_one
             {
@@ -73,28 +75,25 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
 fn head(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &[VenueKind<'_>])
 {
     let places: usize = listed.iter().map(|chain| return chain.worlds().count()).sum();
-    let every: Vec<String> = map.venues().map(VenueKind::id).collect();
     ui.horizontal(|ui| {
         let names = if listed.len() == 1 { "1 name".to_string() } else { format!("{} names", listed.len()) };
         ui.label(theme::muted(ui, format!("{names}, {places} on the map"))).explained(&hints::VENUE_COUNT);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let is_any_hidden = every.iter().any(|id| return panel.hidden_categories.contains(id));
-            let (icon, hint) = if is_any_hidden { (Icon::EyeOff, &hints::SHOW_VENUES) } else { (Icon::Eye, &hints::HIDE_VENUES) };
-            if icon_toggle(ui, icon, hint, is_any_hidden).clicked()
-            {
-                for id in &every
-                {
-                    if is_any_hidden
-                    {
-                        panel.hidden_categories.remove(id);
-                    }
-                    else
-                    {
-                        panel.hidden_categories.insert(id.clone());
-                    }
-                }
-            }
-        });
+        let every: Vec<VenueKind<'_>> = map.venues().collect();
+        eye_for(ui, panel, &every, [&hints::SHOW_VENUES, &hints::HIDE_VENUES]);
+    });
+}
+
+/// The eye at the end of a line that switches all of these kinds: on while one of them is
+/// off.
+fn eye_for(ui: &mut egui::Ui, panel: &mut MapPanelState, kinds: &[VenueKind<'_>], [show, hide]: [&'static Hint; 2])
+{
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let is_any_off = kinds.iter().any(|kind| return panel.is_venue_off(*kind));
+        let (icon, hint) = if is_any_off { (Icon::EyeOff, show) } else { (Icon::Eye, hide) };
+        if icon_toggle(ui, icon, hint, is_any_off).clicked()
+        {
+            kinds.iter().for_each(|kind| panel.switch_venue(*kind, is_any_off));
+        }
     });
 }
 
@@ -114,7 +113,7 @@ fn beside(chain: VenueKind<'_>) -> Beside<'static>
 pub(super) fn venue_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, chain: VenueKind<'_>) -> Option<MapAction>
 {
     let id = chain.id();
-    let is_shown = !panel.hidden_categories.contains(&id);
+    let is_shown = !panel.is_venue_off(chain);
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, chain.name()));
     if !ui.is_rect_visible(row)
@@ -141,7 +140,7 @@ pub(super) fn venue_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     }
     let (done, total) = (chain.venue.done(), chain.venue.goods.len());
     let tile = Rect::from_center_size(pos2(inner.left() + TILE_SIDE / 2.0, row.center().y), Vec2::splat(TILE_SIDE));
-    let look = look_of(map, chain.category());
+    let look = look_of_places(map, chain);
     match standing_of(chain)
     {
         Standing::Done => look.paint_done_tile(ui, tile),
@@ -167,7 +166,10 @@ pub(super) fn venue_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     if total == 0
     {
         let words = shortened_line(ui, chain.name(), room.width(), colors.text);
-        painter.galley(pos2(room.left(), row.center().y - words.size().y / 2.0), words, colors.text);
+        let count = shortened_line(ui, &count_in_words(panel, chain), room.width(), colors.muted);
+        let top = row.center().y - (words.size().y + count.size().y) / 2.0;
+        painter.galley(pos2(room.left(), top + words.size().y), count, colors.muted);
+        painter.galley(pos2(room.left(), top), words, colors.text);
     }
     else
     {
@@ -176,19 +178,25 @@ pub(super) fn venue_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     }
     if is_near && only_button(ui, only, &hints::VENUE_ONLY).clicked()
     {
-        panel.hidden_categories = map.categories_but(&[id]);
+        panel.show_venue_alone(map, chain);
         return None;
     }
     said_beside(&response, None, hints::VENUE_ROW.named(chain.name()).now(in_words(map, chain, is_shown)));
     if response.clicked() && is_on_eye
     {
-        if !panel.hidden_categories.remove(&id)
-        {
-            panel.hidden_categories.insert(id);
-        }
+        panel.switch_venue(chain, !is_shown);
         return None;
     }
     return response.clicked().then(|| return MapAction::ShowVenues(chain.name().to_string()));
+}
+
+/// `22 on the map`, or of a search that finds single ones `3 of 22 fit`.
+fn count_in_words(panel: &MapPanelState, chain: VenueKind<'_>) -> String
+{
+    let all = chain.places.places.len();
+    let fitting = panel.fitting_spots(chain).count();
+    let is_named = chain.name().to_lowercase().contains(&panel.search.trim().to_lowercase());
+    return if fitting == 0 || is_named { format!("{all} on the map") } else { format!("{fitting} of {all} fit") };
 }
 
 /// What there is to say of a shop at this moment.
@@ -228,7 +236,7 @@ pub(super) fn found_venues(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &S
     let mut action = None;
     if !found.is_empty()
     {
-        ui.label(theme::muted(ui, "To be had here")).explained(&hints::VENUE_FOUND);
+        ui.label(theme::muted(ui, "Places that fit")).explained(&hints::VENUE_FOUND);
     }
     for chain in found.iter().take(MOST_FOUND)
     {
@@ -251,7 +259,7 @@ pub(super) fn share_done(chain: VenueKind<'_>) -> f32
 mod tests
 {
     use super::*;
-    use super::super::super::super::window::sample_venues;
+    use super::super::super::super::window::{sample_doors, sample_venues};
     use crate::capabilities::world_map::MarkerState;
 
     #[test]
@@ -266,6 +274,17 @@ mod tests
             shop.goods.iter_mut().for_each(|item| item.state = MarkerState::Done);
         }
         assert!(said(&map, true).starts_with("Everything"));
+    }
+
+    #[test]
+    fn a_kind_that_serves_nothing_says_how_many_there_are_or_fit()
+    {
+        let map = sample_doors(false);
+        let said = |search: &str| {
+            let panel = MapPanelState { search: search.to_string(), ..MapPanelState::default() };
+            return count_in_words(&panel, map.venues().next().expect("the doors"));
+        };
+        assert_eq!([said(""), said("entrances"), said("track")], ["2 on the map", "2 on the map", "1 of 2 fit"]);
     }
 
     #[test]

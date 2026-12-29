@@ -8,6 +8,7 @@ use std::sync::Arc;
 use super::category_spotlight::Spotlight;
 use super::lettering::{PLATE, PLATE_TEXT};
 use super::markers::{at_opacity, draw_count, look_of};
+use super::super::state_marks::CategoryLook;
 use super::name_room::{Obstacles, covered_share};
 use super::person_names::name_places;
 use super::super::progress_marks::share_of;
@@ -33,6 +34,10 @@ const MERGED: f32 = 0.6;
 const STEPS: usize = 12;
 const GAP: f32 = 2.0;
 
+/// Of marks with the same name that are nearer to each other than this many of their sides
+/// one has it: the door of a shop, the machine in it and the weapon beside it.
+const SAME_NAME: f32 = 5.0;
+
 /// The part of a name that may lie over the marks.
 const MOST_UNDER_MARKS: f32 = 0.12;
 
@@ -48,6 +53,21 @@ pub(super) fn standing_of(chain: VenueKind<'_>) -> Standing
     let has = |standing: Standing| return left.contains(&standing);
     let best = [Standing::Open, Standing::Unknown, Standing::InVain, Standing::Later, Standing::Missed];
     return best.into_iter().find(|standing| return has(*standing)).unwrap_or(Standing::Done);
+}
+
+/// The colours of those that serve nothing begin this far from the first category, which
+/// is about where a long checklist ends.
+const FIRST_COLOR: usize = 24;
+
+/// What they look like: the sign that the package gives them, or the look of the category
+/// of what they serve.
+pub(super) fn look_of_places<'m>(map: &'m ShownMap, chain: VenueKind<'m>) -> CategoryLook<'m>
+{
+    return match chain.places.spec.symbol.as_deref()
+    {
+        Some(symbol) => CategoryLook::new(FIRST_COLOR.saturating_add(chain.venue.kind), Some(symbol)),
+        None => look_of(map, chain.category()),
+    };
 }
 
 /// One shop on the screen.
@@ -107,7 +127,7 @@ impl<'m> VenueMarks<'m>
             {
                 continue;
             }
-            for (index, world) in chain.worlds().enumerate().filter(|(_, world)| return is_asked || panel.is_region_shown(map, *world))
+            for (index, world) in chain.worlds().enumerate().filter(|spot| return chosen == Some(spot.0) || panel.is_spot_shown(map, chain, *spot))
             {
                 let at = map.place_of(world).map(|place| return placed.lerp_inside(place.to_vec2()));
                 let Some(at) = at.filter(|at| return room.contains(*at)) else
@@ -158,8 +178,18 @@ impl<'m> VenueMarks<'m>
         let is_named = |spot: &VenueSpot<'_>| return spot.is_asked || (self.are_named && standing_of(spot.chain) != Standing::Done);
         for (index, spot) in self.spots.iter().enumerate().rev().filter(|(_, spot)| return is_named(spot))
         {
-            let letters = painter.layout_no_wrap(spot.chain.name().to_string(), font.clone(), PLATE_TEXT);
+            // One of several at a spot has the name of them all.
+            let own_name = spot.chain.told_of(spot.index).0.filter(|_| return spot.count == 1);
+            let letters = painter.layout_no_wrap(own_name.unwrap_or(spot.chain.name()).to_string(), font.clone(), PLATE_TEXT);
             let size = vec2(letters.size().x + 10.0, letters.size().y + 3.0);
+            let is_said = names.iter().any(|name: &VenueName| {
+                let is_near = self.spots.get(name.spot).is_some_and(|other| return apart(other.at, spot.at) < self.side * SAME_NAME);
+                return is_near && name.letters.text() == letters.text();
+            });
+            if is_said && !spot.is_asked
+            {
+                continue;
+            }
             let is_free = |plate: &Rect| {
                 let is_seen = canvas.contains_rect(*plate) && !taken.iter().any(|other| return other.intersects(*plate));
                 return is_seen && covered_share(*plate, &obstacles.marks) <= MOST_UNDER_MARKS;
@@ -208,7 +238,7 @@ impl<'m> VenueMarks<'m>
             let share = share_of(spot.chain.venue.done(), goods.len());
             let grown = if pointed == Some(index) { 1.14 } else { 1.0 };
             let side = self.side_of(spot) * grown;
-            look_of(map, spot.chain.category()).paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
+            look_of_places(map, spot.chain).paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
             if spot.count > 1
             {
                 draw_count(&painter, pos2(spot.at.x + side * 0.5, spot.at.y - side * 0.5), spot.count);
@@ -275,7 +305,7 @@ fn give_way(spots: &mut [VenueSpot<'_>], side: f32)
 mod tests
 {
     use super::*;
-    use super::super::super::super::window::sample_venues;
+    use super::super::super::super::window::{sample_doors, sample_venues};
     use crate::capabilities::world_map::MarkerState;
 
     const CANVAS: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
@@ -338,6 +368,30 @@ mod tests
             let nearest = marks.spots.iter().skip(index + 1).map(|other| return apart(spot.at, other.at)).fold(f32::INFINITY, f32::min);
             assert!(nearest >= marks.side, "{nearest} from the next one");
         }
+    }
+
+    #[test]
+    fn a_name_that_stands_beside_already_is_not_written_again()
+    {
+        let mut map = sample_doors(false);
+        let kinds = &mut Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places;
+        for (place, x) in kinds.iter_mut().flat_map(|kind| return &mut kind.places).zip([40.0, 48.0])
+        {
+            (place.world, place.name) = ([x, 50.0], Some("24-7".to_string()));
+        }
+        let context = egui::Context::default();
+        let names = |zoom: f32| {
+            let placed = Rect::from_min_size(Pos2::ZERO, CANVAS.size() * zoom);
+            let mut count = 0;
+            let _ = context.run(egui::RawInput::default(), |context| {
+                let painter = context.debug_painter().with_clip_rect(placed);
+                let mut marks = VenueMarks::lay_out(placed, &MapPanelState::default(), &map, (placed, NAMED_ZOOM), 10.0);
+                marks.name_them(&painter, &Obstacles::default());
+                count = marks.names.len();
+            });
+            return count;
+        };
+        assert_eq!([names(1.0), names(4.0)], [1, 2], "far apart each has its own");
     }
 
     #[test]

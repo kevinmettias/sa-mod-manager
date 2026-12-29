@@ -328,7 +328,7 @@ fn shown_with_what_serves(near: &[Pos2], card: Rect) -> Vec<Pos2>
     let mut places: Vec<UsefulPlace> = near.iter().map(|at| return place(*at, &its_own)).collect();
     // What serves another item is not asked for.
     places.push(place(pos2(0.01, 0.99), "other/item"));
-    let spec = UsefulPlacesSpec { name: "Cars".to_string(), items: vec!["*".to_string()], codec: "demo.cars".to_string(), named: Vec::new(), listed_under: None, note: None };
+    let spec = UsefulPlacesSpec { name: "Cars".to_string(), items: vec!["*".to_string()], codec: Some("demo.cars".to_string()), own: Vec::new(), named: Vec::new(), listed_under: None, symbol: None, is_hidden_at_first: false, only_with: None, note: None };
     Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places = vec![UsefulPlaces { spec, places }];
     let mut panel = MapPanelState::default();
     frame(&context, &mut panel, &map, Vec::new());

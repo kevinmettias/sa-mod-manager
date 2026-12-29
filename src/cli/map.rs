@@ -13,6 +13,7 @@ use super::progress::story_of;
 use super::{GAME_FLAG, default_game_root_path, game_flag_value, print_json_report, usage_error};
 
 mod picture;
+mod places;
 mod regions;
 mod route;
 
@@ -35,6 +36,8 @@ struct MapArguments
     region: Option<String>,
     /// Say how much is done in each region.
     regions: bool,
+    /// List the places that are no items of the checklist.
+    places: bool,
     /// List the missing markers as a way to go.
     route: bool,
     /// Where the way starts instead of where the player saved.
@@ -97,6 +100,11 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         let folders = self::picture::GameFolders { game_root: &install_root, files_root: &codec_root };
         return self::picture::write_picture(&model, &folders, picture, arguments.json);
+    }
+    if arguments.places
+    {
+        let asked = self::places::PlacesAsked { search: arguments.search.as_deref(), region: arguments.region.as_deref() };
+        return self::places::print_places(&model, &asked, arguments.json);
     }
     if arguments.open
     {
@@ -300,6 +308,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut categories: Vec<String> = Vec::new();
     let mut region = None;
     let mut regions = false;
+    let mut places = false;
     let mut route = false;
     let mut from: Option<[f64; 2]> = None;
     let mut travel = None;
@@ -331,6 +340,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                 region = Some(iter.next().ok_or_else(|| return usage_error("--region requires the name of a city, region or district"))?);
             }
             "--regions" => regions = true,
+            "--places" => places = true,
             "--route" => route = true,
             "--through-closed" => through_closed = true,
             "--by" =>
@@ -428,11 +438,15 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     {
         return Err(usage_error("--regions counts every marker of the save; it goes with --json alone"));
     }
+    if places && (only_missing || now || !categories.is_empty() || regions || route || open || marker.is_some())
+    {
+        return Err(usage_error("--places lists what is no item of the checklist; it goes with --search, --region and --json alone"));
+    }
     if side.is_some() && picture.is_none()
     {
         return Err(usage_error("--side belongs to --picture"));
     }
-    if picture.is_some() && (is_filtered || regions || route || open || marker.is_some())
+    if picture.is_some() && (is_filtered || regions || places || route || open || marker.is_some())
     {
         return Err(usage_error("--picture writes the map as the game has it, without markers; it goes with --side, --save and --json alone"));
     }
@@ -452,6 +466,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         categories,
         region,
         regions,
+        places,
         route,
         from,
         travel,
@@ -625,6 +640,8 @@ mod tests
             &["--region"],
             &["--regions", "--region", "Harbour"],
             &["--regions", "--route"],
+            &["--places", "--only-missing"],
+            &["--places", "--regions"],
             &["--route", "--order", "random"],
             &["--through-closed"],
             &["--route", "--open"],

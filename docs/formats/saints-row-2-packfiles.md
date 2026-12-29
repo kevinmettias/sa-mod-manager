@@ -303,6 +303,12 @@ checklist id. *Observed.*
 | Stunt jumps | `saints-row-2.stunt-jump-positions` | `stunt_jumps.cts` | `$Navpoint:` | 80 |
 | Secret areas | `saints-row-2.secret-area-positions` | `exploration.cts` | `$Navpoint:` | 32 |
 | Barnstorming | `saints-row-2.barnstorming-positions` | `barnstorming.cts` | `$Navpoint:` | 35 |
+| Items that come back | `saints-row-2.pickup-positions` | `ultor_base.cts` | `$Navpoint:` | 3 |
+
+An `$Item:` in these files has an `$Item type:`, and `$Respawn: true` with a delay in milliseconds when it comes back.
+Of the files that `sr2_city.cts` includes only `ultor_base.cts` has such items: three pimp canes, with delays of
+211,800 to 243,900. The others with items belong to missions, strongholds and the zombie game. *Observed: all 168
+items of the owner's `common.vpp_pc`.*
 
 The codecs answer with the entry names, and the map matches them to the checklist
 ids. An entry a mod adds or leaves out therefore does not move the others.

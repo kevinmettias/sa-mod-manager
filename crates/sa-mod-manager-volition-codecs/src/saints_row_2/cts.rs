@@ -32,7 +32,7 @@ pub struct PlacementFile
 }
 
 /// Every placement file a position codec reads.
-pub const PLACEMENT_FILES: [PlacementFile; 5] = [
+pub const PLACEMENT_FILES: [PlacementFile; 6] = [
     PlacementFile {
         codec_id: "saints-row-2.cds-positions",
         file: CD_FILE,
@@ -62,6 +62,14 @@ pub const PLACEMENT_FILES: [PlacementFile; 5] = [
         file: "barnstorming.cts",
         entry: NAVPOINT,
         prefix: "barnstorming_",
+    },
+    // Of all files that the city includes, this one alone has items with `$Respawn: true`.
+    // Its points `$i…` are where they lie.
+    PlacementFile {
+        codec_id: "saints-row-2.pickup-positions",
+        file: "ultor_base.cts",
+        entry: NAVPOINT,
+        prefix: "ultor_base_$i",
     },
 ];
 

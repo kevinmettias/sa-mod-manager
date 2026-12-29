@@ -11,6 +11,9 @@ use crate::capabilities::world_map::useful_places::{Venue, UsefulPlaces};
 /// category has a slash.
 const PLACE: &str = "place/";
 
+/// Two places nearer to each other than this many units of the game are one stop.
+const BESIDE: f64 = 12.0;
+
 /// The places of one name as the map shows them, such as the shops of a chain.
 #[derive(Clone, Copy)]
 pub(crate) struct VenueKind<'m>
@@ -63,6 +66,21 @@ impl<'m> VenueKind<'m>
     {
         let place = self.places.places.get(index);
         return place.map(|place| return (place.name.as_deref(), place.note.as_deref())).unwrap_or_default();
+    }
+
+    /// The others of its kind that lie so near that the player finds them as well.
+    pub(crate) fn beside(self, index: usize) -> impl Iterator<Item = usize>
+    {
+        let here = self.worlds().nth(index);
+        let is_near = move |world: [f64; 2]| return here.is_some_and(|here| return distance(here, world) < BESIDE);
+        return self.worlds().enumerate().filter(move |(other, world)| return *other != index && is_near(*world)).map(|(other, _)| return other);
+    }
+
+    /// Whether something about this one fits a search, given in small letters.
+    fn is_told_of(self, index: usize, words: &str) -> bool
+    {
+        let (name, note) = self.told_of(index);
+        return [name, note].into_iter().flatten().any(|text| return text.to_lowercase().contains(words));
     }
 
     /// What is not done yet of what is sold there.
@@ -119,6 +137,22 @@ impl MapPanelState
         self.notice = None;
     }
 
+    /// Open the card of the place with this key and look at it. False when the map has none.
+    pub(crate) fn go_to_venue(&mut self, map: &ShownMap, key: MarkerKey) -> bool
+    {
+        let Some((chain, index)) = map.venue_of(&key) else
+        {
+            return false;
+        };
+        self.switch_venue(chain, true);
+        self.select_venue(key);
+        if let Some(world) = chain.worlds().nth(index)
+        {
+            self.look_at_place(map, world);
+        }
+        return true;
+    }
+
     /// Open the card of the nearest shop of this chain, with all of them in view.
     pub(crate) fn look_at_venues(&mut self, map: &ShownMap, name: &str)
     {
@@ -126,20 +160,57 @@ impl MapPanelState
         {
             return;
         };
-        let Some((nearest, _, _)) = map.by_distance(chain).first().copied() else
+        let by_distance = map.by_distance(chain);
+        let fitting = by_distance.iter().find(|(index, world, _)| return self.is_spot_shown(map, chain, (*index, *world)));
+        let Some((nearest, _, _)) = fitting.or(by_distance.first()).copied() else
         {
             return;
         };
-        self.hidden_categories.remove(&chain.id());
+        self.switch_venue(chain, true);
         self.select_venue(chain.key(nearest));
         self.venues_wanted = true;
+    }
+
+    /// Whether the user has these places off the map, or has not asked yet for some that
+    /// are off at first.
+    pub(crate) fn is_venue_off(&self, chain: VenueKind<'_>) -> bool
+    {
+        let id = chain.id();
+        return self.hidden_categories.contains(&id) || (chain.places.spec.is_hidden_at_first && !self.opened_places.contains(&id));
+    }
+
+    pub(crate) fn switch_venue(&mut self, chain: VenueKind<'_>, is_on: bool)
+    {
+        let id = chain.id();
+        if !is_on
+        {
+            self.opened_places.remove(&id);
+            // Those that are off at first need nothing more, and no filter is on.
+            if !chain.places.spec.is_hidden_at_first
+            {
+                self.hidden_categories.insert(id);
+            }
+            return;
+        }
+        self.hidden_categories.remove(&id);
+        if chain.places.spec.is_hidden_at_first
+        {
+            self.opened_places.insert(id);
+        }
+    }
+
+    /// Leave these places alone on the map.
+    pub(crate) fn show_venue_alone(&mut self, map: &ShownMap, chain: VenueKind<'_>)
+    {
+        self.hidden_categories = map.categories_but(&[chain.id()]);
+        self.switch_venue(chain, true);
     }
 
     /// Whether the shops of a chain are seen with the filters as they are: something is
     /// sold there that the filters let through.
     pub(crate) fn shows_venue(&self, map: &ShownMap, chain: VenueKind<'_>) -> bool
     {
-        return !self.hidden_categories.contains(&chain.id()) && self.lets_venue_through(map, chain);
+        return !self.is_venue_off(chain) && self.lets_venue_through(map, chain);
     }
 
     /// The same for one that may be switched off.
@@ -154,7 +225,7 @@ impl MapPanelState
         let is_named = !words.is_empty() && chain.name().to_lowercase().contains(&words.to_lowercase());
         if chain.venue.goods.is_empty()
         {
-            return words.is_empty() || is_named;
+            return words.is_empty() || is_named || self.fitting_spots(chain).next().is_some();
         }
         return chain.venue.goods.iter().any(|item| {
             return !(self.only_missing && !item.is_open())
@@ -162,6 +233,25 @@ impl MapPanelState
                 && self.character.as_ref().is_none_or(|character| return item.can_be_done_by(character))
                 && (words.is_empty() || is_named || map.model.fits_search(item, words));
         });
+    }
+
+    /// The places of a kind that the search finds by what is said of each alone.
+    pub(crate) fn fitting_spots<'m>(&self, chain: VenueKind<'m>) -> impl Iterator<Item = usize> + use<'m>
+    {
+        let words = self.search.trim().to_lowercase();
+        return (0..chain.places.places.len()).filter(move |index| return !words.is_empty() && chain.is_told_of(*index, &words));
+    }
+
+    /// Whether this one of a kind that is shown is let through: by the choice of a city or
+    /// county, and by a search that finds single ones of it and not all.
+    pub(crate) fn is_spot_shown(&self, map: &ShownMap, chain: VenueKind<'_>, (index, world): (usize, [f64; 2])) -> bool
+    {
+        let words = self.search.trim().to_lowercase();
+        let is_found = words.is_empty()
+            || !chain.venue.goods.is_empty()
+            || chain.name().to_lowercase().contains(&words)
+            || chain.is_told_of(index, &words);
+        return is_found && self.is_region_shown(map, world);
     }
 
     /// Whether a shop there is let through by the choice of a city or county.
@@ -189,7 +279,9 @@ impl MapPanelState
     {
         let are_meant = self.are_venues_asked_for(map);
         let shown = map.venues().filter(move |chain| return are_meant && self.shows_venue(map, *chain));
-        return shown.flat_map(VenueKind::worlds).filter(|world| return self.is_region_shown(map, *world));
+        return shown.flat_map(move |chain| {
+            return chain.worlds().enumerate().filter(move |spot| return self.is_spot_shown(map, chain, *spot)).map(|(_, world)| return world);
+        });
     }
 }
 
@@ -209,9 +301,13 @@ pub(crate) mod tests
         let spec = UsefulPlacesSpec {
             name: "Hats".to_string(),
             items: vec!["clothes/*".to_string()],
-            codec: "demo.shops".to_string(),
+            codec: Some("demo.shops".to_string()),
+            own: Vec::new(),
             named: Vec::new(),
             listed_under: Some("Shops".to_string()),
+            symbol: None,
+            is_hidden_at_first: false,
+            only_with: None,
             note: None,
         };
         let places = [[10.0, 10.0], [80.0, 80.0]].map(|world| return UsefulPlace::at(world, None)).into();
@@ -240,6 +336,63 @@ pub(crate) mod tests
         assert!(panel.shows_venue(&map, chain), "by its own name");
         panel.hidden_categories.insert(chain.id());
         assert!(!panel.shows_venue(&map, chain) && panel.lets_venue_through(&map, chain));
+    }
+
+    /// The sample map with two doors in the place of the shops. They serve nothing, and one
+    /// has a name of its own.
+    pub(crate) fn sample_doors(is_hidden_at_first: bool) -> ShownMap
+    {
+        let mut map = sample_venues();
+        let landmarks = Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map");
+        for kind in &mut landmarks.useful_places
+        {
+            kind.spec.name = "Entrances".to_string();
+            kind.spec.items.clear();
+            kind.spec.symbol = Some("D".to_string());
+            kind.spec.is_hidden_at_first = is_hidden_at_first;
+            if let Some(door) = kind.places.last_mut()
+            {
+                (door.name, door.note) = (Some("Inside Track".to_string()), Some("Open 8:00 to 22:00".to_string()));
+            }
+        }
+        map.model.venues.iter_mut().for_each(|venue| return venue.goods.clear());
+        return map;
+    }
+
+    #[test]
+    fn what_is_off_at_first_is_no_filter_and_stays_on_once_it_was_asked_for()
+    {
+        let map = sample_doors(true);
+        let chain = map.venues().next().expect("the doors");
+        let mut panel = MapPanelState::default();
+        assert!(!panel.shows_venue(&map, chain) && !panel.is_filtered());
+        panel.switch_venue(chain, true);
+        panel.clear_filters();
+        assert!(panel.shows_venue(&map, chain), "clearing the filters leaves them on");
+        panel.switch_venue(chain, false);
+        assert!(!panel.shows_venue(&map, chain) && !panel.is_filtered());
+        panel.show_venue_alone(&map, chain);
+        assert!(panel.shows_venue(&map, chain));
+        panel.look_at_venues(&map, "Entrances");
+        assert_eq!(panel.selected_venue(&map).map(|(chain, _)| return chain.name()), Some("Entrances"));
+    }
+
+    #[test]
+    fn a_search_finds_a_single_place_by_its_own_name_or_note()
+    {
+        let map = sample_doors(false);
+        let chain = map.venues().next().expect("the doors");
+        for (words, shown) in [("", 2), ("entr", 2), ("inside TRACK", 1), ("22:00", 1)]
+        {
+            let panel = MapPanelState { search: words.to_string(), hidden_categories: map.categories_but(&[chain.id()]), ..MapPanelState::default() };
+            assert!(panel.lets_venue_through(&map, chain), "{words}");
+            assert_eq!(panel.shown_venues(&map).count(), shown, "{words}");
+        }
+        let mut panel = MapPanelState { search: "nothing".to_string(), ..MapPanelState::default() };
+        assert!(!panel.lets_venue_through(&map, chain));
+        panel.search = "track".to_string();
+        panel.look_at_venues(&map, "Entrances");
+        assert_eq!(panel.selected_venue(&map).map(|(_, index)| return index), Some(1), "the one that was searched for");
     }
 
     #[test]
@@ -278,5 +431,9 @@ pub(crate) mod tests
         panel.open_link();
         let chain = panel.selected_venue(&map).map(|(chain, _)| return chain.name());
         assert_eq!((chain, panel.notice.as_deref()), (Some("Hats"), None));
+        // The same for a single place, which is told by its number.
+        panel.follow_link("demo:place/Hats:1".to_string());
+        panel.open_link();
+        assert_eq!(panel.selected_venue(&map).map(|(_, index)| return index), Some(1));
     }
 }

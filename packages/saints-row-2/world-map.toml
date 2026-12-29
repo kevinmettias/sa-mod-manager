@@ -337,6 +337,13 @@ items = [
 ]
 
 # The character that stands for each category on a marker that is large enough.
+[[places]]
+name = "Pimp canes"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+position = { codec = "saints-row-2.pickup-positions" }
+note = "They lie in the Ultor base under the city and are back about four minutes after you took them."
+
 [symbols]
 cds = "💿"
 stunt_jumps = "🚗"

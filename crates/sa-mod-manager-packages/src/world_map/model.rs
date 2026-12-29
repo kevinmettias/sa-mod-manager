@@ -996,23 +996,26 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
 /// out with a note.
 fn read_useful_places(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<UsefulPlaces>
 {
-    let is_wanted = |spec: &&UsefulPlacesSpec| {
-        let categories = &context.progress.categories;
-        return categories.iter().any(|category| return category.items.iter().any(|item| return spec.serves(&category.id, &item.id)));
-    };
-    let wanted: Vec<&UsefulPlacesSpec> = context.layout.useful_places.iter().filter(is_wanted).collect();
-    let read = each_of(&wanted, |spec| return read_positions(context, &PositionSource::Codec(spec.codec.clone())));
+    let wanted: Vec<&UsefulPlacesSpec> = context.layout.useful_places.iter().filter(|spec| return spec.belongs_to(context.progress)).collect();
+    // One codec gives the places of many kinds, and is asked once.
+    let asked = |spec: &UsefulPlacesSpec| return spec.own.is_empty();
+    let codecs: BTreeSet<&str> = wanted.iter().filter(|spec| return asked(spec)).filter_map(|spec| return spec.codec.as_deref()).collect();
+    let codecs: Vec<&str> = codecs.into_iter().collect();
+    let read = each_of(&codecs, |codec| return read_positions(context, &PositionSource::Codec((*codec).to_string())));
+    let read: BTreeMap<&str, Result<Vec<MarkerPosition>, AppError>> = codecs.iter().copied().zip(read).collect();
     let mut found = Vec::new();
-    for (spec, positions) in wanted.into_iter().zip(read)
+    for spec in wanted
     {
-        match positions
+        if !asked(spec)
         {
-            Ok(positions) =>
-            {
-                let places = spec.places(positions.into_iter().map(|position| return (position.world, position.id)));
-                found.push(UsefulPlaces { spec: spec.clone(), places });
-            }
-            Err(reason) => notes.push(format!("{}: {}", spec.name, own_words(&reason))),
+            found.push(UsefulPlaces { spec: spec.clone(), places: spec.own.clone() });
+            continue;
+        }
+        match spec.codec.as_deref().and_then(|codec| return read.get(codec))
+        {
+            Some(Ok(positions)) => found.push(UsefulPlaces { spec: spec.clone(), places: spec.places(positions) }),
+            Some(Err(reason)) => notes.push(format!("{}: {}", spec.name, own_words(reason))),
+            None => {}
         }
     }
     return found;

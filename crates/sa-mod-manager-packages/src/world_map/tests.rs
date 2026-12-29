@@ -862,11 +862,11 @@ fn places_that_serve_an_item_name_the_items_and_what_they_are()
 {
     let places = |rest: &str| return with_table(&format!("[[places]]\nposition = {{ codec = \"demo.houses\" }}\n{rest}"));
     let spec = places("name = \"Houses to rob\"\nitems = [\"jobs/burglar-*\"]\nnote = \"At night only\"").expect("it parses").useful_places.remove(0);
-    assert_eq!((spec.name.as_str(), spec.codec.as_str(), spec.note.as_deref()), ("Houses to rob", "demo.houses", Some("At night only")));
+    assert_eq!((spec.name.as_str(), spec.codec.as_deref(), spec.note.as_deref()), ("Houses to rob", Some("demo.houses"), Some("At night only")));
     assert!(spec.serves("jobs", "burglar-1") && !spec.serves("jobs", "taxi"));
     let items = ["jobs/taxi".to_string()];
     assert_eq!(spec.unknown_items(&items).collect::<Vec<_>>(), ["jobs/burglar-*"]);
-    for (rest, word) in [("name = \" \"\nitems = [\"a/b\"]", "empty name"), ("name = \"Houses\"\nitems = []", "`items`")]
+    for (rest, word) in [("name = \" \"\nitems = [\"a/b\"]", "empty name"), ("name = \"Houses\"\nitems = []", "`items`"), ("name = \"Houses\"", "`listed_under`"), ("name = \"Houses\"\nitems = [\"a/b\"]\nsymbol = \"H\"", "need `listed_under`"), ("name = \"Houses\"\nlisted_under = \"Doors\"\nsymbol = \"HH\"", "one character")]
     {
         let reason = places(rest).expect_err("refused").to_string();
         assert!(reason.contains(word), "{reason}");

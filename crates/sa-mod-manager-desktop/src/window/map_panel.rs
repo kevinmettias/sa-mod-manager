@@ -45,7 +45,7 @@ use self::live_player::LiveState;
 pub(crate) use self::live_player::LiveMark;
 pub(crate) use self::venues::VenueKind;
 #[cfg(test)]
-pub(crate) use self::venues::tests::sample_venues;
+pub(crate) use self::venues::tests::{sample_doors, sample_venues};
 use self::sharpening::{LateShapes, Shapes, Sharpening};
 
 /// How close a marker opened from a link or the list is shown.
@@ -607,6 +607,8 @@ pub(crate) struct MapPanelState
     /// List the markers from where the player saved outwards.
     pub(crate) nearest_first: bool,
     pub(crate) hidden_categories: BTreeSet<String>,
+    /// The places that are off at first and that the user asked for, by the same ids.
+    pub(crate) opened_places: BTreeSet<String>,
     /// Only what this person gives.
     pub(crate) person: Option<String>,
     /// Only what this one of the characters can do.
@@ -954,6 +956,7 @@ impl MapPanelState
         self.notice = None;
         self.search.clear();
         self.hidden_categories.clear();
+        self.opened_places.clear();
         self.alone_wanted = None;
         (self.person, self.region, self.character) = (None, None, None);
         self.selected = None;
@@ -1577,6 +1580,13 @@ impl MapPanelState
             && let Some(chain) = map.venues().find(|chain| return chain.venue.has(category, item))
         {
             self.look_at_venues(&map, chain.name());
+            return;
+        }
+        // A place that is no item: the id of its kind, and which of them it is.
+        if marker.is_none()
+            && let [_, category, item] = parts.as_slice()
+            && self.go_to_venue(&map, MarkerKey { category: (*category).to_string(), item: (*item).to_string() })
+        {
             return;
         }
         let Some(marker) = marker else

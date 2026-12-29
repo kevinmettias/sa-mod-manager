@@ -1196,6 +1196,9 @@ in no file either; the package lists them by name, with its source (`packages/gt
 
 | Places of | Script |
 | --- | --- |
+| weapons, health packs, body armour and parachutes that come back | `pickup_controller.c`: 129 weapons, 76 health packs, 46 armours and 2 parachutes; each is created with `SET_PICKUP_REGENERATION_TIME(…, 600000)`, ten minutes |
+| the same and money in the 12 wrecks under water | `underwaterpickups.c`: created again when the player returns to the wreck; the money and the heavy weapons once a game day |
+| health packs in the homes | `savegame_bed.c` |
 | start of each mission | `standard_global_init.c`: the mission table names a blip, and the blip table gives its place; some blips have one place for each character |
 | which entry of the completion list is which mission | `standard_global_reg.c` |
 | strangers and freaks | `randomchar_controller.c`; three missions have no place there |

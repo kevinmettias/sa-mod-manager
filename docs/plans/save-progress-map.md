@@ -119,6 +119,7 @@ On the command line:
 | `progress [<save>] --export <file.md, .csv or .html> [--counted] [--now]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
 | `map [<save>] [--category <id>]… [--region <name>] [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
 | `map [<save>] --regions [--json]` | how much of each category is done in each region of the map |
+| `map [<save>] --places [--search <text>] [--region <name>] [--json]` | the places that are no items: shops, things to do, doors and pickups that come back |
 | `map [<save>] --route [--by fastest\|shortest\|air] [--order mixed\|by-kind] [--through-closed] [--from X,Y] [--category <id>]… [--region <name>] [--json]` | a way through the missing markers, stop by stop |
 | `ui [game-root] --screenshot <file.png> --tab <name> [--view <key>=<value>]…` | draws a tab without a window, to check the interface; `--view route=true` plans a route on the map first, and `--view unexplained=true` writes a list beside the picture of what has no explanation yet |
 

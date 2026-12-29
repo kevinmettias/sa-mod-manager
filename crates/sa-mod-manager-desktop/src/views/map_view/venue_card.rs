@@ -5,9 +5,8 @@ use eframe::egui::{self, Rect, pos2, vec2};
 use super::MapAction;
 use super::floating_windows::VENUE_CARD;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH, card_head};
-use super::markers::look_of;
 use super::venue_list::share_done;
-use super::venue_marks::{VenueSpot, standing_of};
+use super::venue_marks::{VenueSpot, look_of_places, standing_of};
 use super::hover_card::click_line;
 use super::super::cards::floating_frame;
 use super::super::chips::badge;
@@ -59,15 +58,20 @@ fn card_rows(ui: &mut egui::Ui, map: &ShownMap, chain: VenueKind<'_>, index: usi
     let mut action = None;
     let world = chain.worlds().nth(index)?;
     let tile = |ui: &mut egui::Ui| {
-        look_of(map, chain.category()).tile(ui, TILE_SIDE).explained(&hints::VENUE_CARD);
+        look_of_places(map, chain).tile(ui, TILE_SIDE).explained(&hints::VENUE_CARD);
     };
-    if card_head(ui, tile, hints::VENUE_CARD.named(chain.name()), hints::VENUE_PLACE.named(spot_in_words(map, chain, index)))
+    let (title, place) = titles(map, chain, index);
+    if card_head(ui, tile, hints::VENUE_CARD.named(title), hints::VENUE_PLACE.named(place))
     {
         action = Some(MapAction::Deselect);
     }
     ui.add_space(4.0);
     let left: Vec<&MapMarker> = chain.left().collect();
-    if !chain.venue.goods.is_empty()
+    if chain.venue.goods.is_empty()
+    {
+        what_is_there(ui, chain, index);
+    }
+    else
     {
         how_far(ui, chain, left.len());
     }
@@ -80,7 +84,8 @@ fn card_rows(ui: &mut egui::Ui, map: &ShownMap, chain: VenueKind<'_>, index: usi
     }
     goods(ui, chain, &left);
     action = others(ui, map, chain, index).or(action.take());
-    for note in chain.told_of(index).1.into_iter().chain(chain.places.spec.note.as_deref())
+    let own_note = chain.told_of(index).1.filter(|_| return !chain.venue.goods.is_empty());
+    for note in own_note.into_iter().chain(chain.places.spec.note.as_deref())
     {
         ui.add_space(4.0);
         ui.add(egui::Label::new(theme::muted(ui, note)).wrap());
@@ -110,12 +115,46 @@ fn place_in_words(map: &ShownMap, world: [f64; 2]) -> String
     return if names.is_empty() { format!("{x:.0}, {y:.0}") } else { names.join(", ") };
 }
 
+/// What stands large on the card, and below it. A shop has the name of its chain. Of a door
+/// or a pickup its own name says more than what kind of place it is.
+fn titles(map: &ShownMap, chain: VenueKind<'_>, index: usize) -> (String, String)
+{
+    let own_name = chain.told_of(index).0.filter(|_| return chain.venue.goods.is_empty());
+    let Some(name) = own_name else
+    {
+        return (chain.name().to_string(), spot_in_words(map, chain, index));
+    };
+    let place = chain.worlds().nth(index).map(|world| return place_in_words(map, world)).unwrap_or_default();
+    return (name.to_string(), format!("{} \u{b7} {place}", chain.name()));
+}
+
 /// The same behind the name of this one, where it has one.
 fn spot_in_words(map: &ShownMap, chain: VenueKind<'_>, index: usize) -> String
 {
     let place = chain.worlds().nth(index).map(|world| return place_in_words(map, world));
     let name = chain.told_of(index).0.map(str::to_string);
     return [name, place].into_iter().flatten().collect::<Vec<String>>().join(" \u{b7} ");
+}
+
+/// What is said of this door or pickup alone, and what else of its kind lies beside it.
+fn what_is_there(ui: &mut egui::Ui, chain: VenueKind<'_>, index: usize)
+{
+    if let Some(note) = chain.told_of(index).1
+    {
+        ui.add(egui::Label::new(note).wrap());
+    }
+    if let Some(beside) = beside_in_words(chain, index)
+    {
+        ui.add(egui::Label::new(beside).wrap()).explained(&hints::VENUE_BESIDE);
+    }
+}
+
+/// `Also here: Sniper rifle, Grenades`.
+fn beside_in_words(chain: VenueKind<'_>, index: usize) -> Option<String>
+{
+    let mut names: Vec<&str> = chain.beside(index).filter_map(|other| return chain.told_of(other).0).collect();
+    names.dedup();
+    return (!names.is_empty()).then(|| return format!("Also here: {}", names.join(", ")));
 }
 
 /// How much of what it sells is done: in words, and as a bar.
@@ -278,10 +317,18 @@ pub(super) fn venue_hint(ui: &mut egui::Ui, map: &ShownMap, spot: &VenueSpot<'_>
 {
     let chain = spot.chain;
     let standing = standing_of(chain);
+    let (title, place) = titles(map, chain, spot.index);
     ui.horizontal(|ui| {
-        look_of(map, chain.category()).tile(ui, 24.0);
-        ui.label(theme::strong(ui, chain.name(), theme::SUBTITLE_SIZE));
+        look_of_places(map, chain).tile(ui, 24.0);
+        ui.label(theme::strong(ui, title, theme::SUBTITLE_SIZE));
     });
+    if chain.venue.goods.is_empty()
+    {
+        ui.label(theme::muted(ui, place));
+        what_is_there(ui, chain, spot.index);
+        click_line(ui, "A click opens its card, with the others of its kind.");
+        return;
+    }
     let left: Vec<&MapMarker> = chain.left().collect();
     ui.horizontal(|ui| {
         let word = match standing
@@ -309,7 +356,35 @@ pub(super) fn venue_hint(ui: &mut egui::Ui, map: &ShownMap, spot: &VenueSpot<'_>
 mod tests
 {
     use super::*;
-    use super::super::super::super::window::sample_venues;
+    use super::super::super::super::window::{sample_doors, sample_venues};
+    use crate::capabilities::world_map::useful_places::UsefulPlace;
+
+    #[test]
+    fn a_door_with_a_name_has_it_before_its_kind_and_a_shop_the_name_of_its_chain()
+    {
+        let title = |map: &ShownMap, index: usize| return titles(map, map.venues().next().expect("a kind"), index).0;
+        let doors = sample_doors(false);
+        assert_eq!([title(&doors, 0), title(&doors, 1)], ["Entrances", "Inside Track"]);
+        assert!(titles(&doors, doors.venues().next().expect("the doors"), 1).1.starts_with("Entrances \u{b7} "));
+        assert_eq!(title(&sample_venues(), 0), "Hats");
+    }
+
+    #[test]
+    fn what_lies_beside_it_is_named_and_what_is_far_away_is_not()
+    {
+        let mut map = sample_doors(false);
+        let kinds = &mut std::sync::Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places;
+        let places = &mut kinds.first_mut().expect("the doors").places;
+        let first = places.first().expect("a door").clone();
+        let [x, y] = first.world;
+        for (away, name) in [(3.0, "Grenades"), (4.0, "Knife"), (60.0, "Shovel")]
+        {
+            places.push(UsefulPlace { name: Some(name.to_string()), ..UsefulPlace::at([x + away, y], None) });
+        }
+        let chain = map.venues().next().expect("the doors");
+        assert_eq!(beside_in_words(chain, 0).as_deref(), Some("Also here: Grenades, Knife"));
+        assert_eq!(beside_in_words(chain, 4), None);
+    }
 
     #[test]
     fn in_a_shop_its_goods_have_no_need_of_its_name()

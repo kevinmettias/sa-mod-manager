@@ -3,9 +3,9 @@
 
 hints! {
     LIST_VENUES = "Places" {
-        what: "Lists the places that many things share, such as the shops, with how much of what they have is done. The number says how many of them the filters let through.",
-        why: "Clothes, haircuts, tattoos and car parts have no mark of their own. This says where to get them.",
-        when: "When you want to buy the rest of a list, or look for the nearest barber.",
+        what: "Lists the places that are no item of the checklist: the shops with how much of what they have is done, things to do such as pool or an arcade machine, doors, and weapons that lie there again and again. The number says how many of them the filters let through.",
+        why: "The map of the game shows few of them, and what is sold has no mark of its own.",
+        when: "When you want to buy the rest of a list, look for the nearest barber, or want to do something else.",
     }
     VENUE_HEADING = "One kind of place" {
         what: "What the places below this line have in common.",
@@ -26,6 +26,16 @@ hints! {
         what: "Takes the square marks of all these places off the map. This list keeps them, and a click on one still shows where it is.",
         why: "The marks of missions and collectibles have more room.",
         when: "When you do not want to buy anything for now.",
+    }
+    SHOW_HEADING = "Show all of these" {
+        what: "Some of the places below this heading are off the map. A click brings all of them on it.",
+        why: "It is one click for all of them, and leaves the other headings as they are.",
+        when: "When you want to see every pickup or every door around you.",
+    }
+    HIDE_HEADING = "Hide all of these" {
+        what: "Takes the places below this heading off the map. This list keeps them.",
+        why: "The other marks have more room.",
+        when: "When you are done with these for now.",
     }
     VENUE_ROW = "A place to go to" {
         what: "One name, with how much of what is to be had there is done. A click shows all places of this name on the map and opens the card of the nearest one. The eye at the end hides its marks or shows them again.",
@@ -50,14 +60,19 @@ hints! {
 
     // The card.
     VENUE_CARD = "This place" {
-        what: "What this card is about. Every place of this name has the same, so it does not matter which one you go to.",
-        why: "You see in one place what is left to buy and which door is the nearest.",
+        what: "What this card is about. Every shop of one name has the same, so it does not matter which one you go to.",
+        why: "You see in one place what is there, what is left to buy and which one is the nearest.",
         when: "When you stand in front of it, or plan what to buy next.",
     }
     VENUE_PLACE = "Where this one is" {
         what: "The district of the place that is selected on the map.",
         why: "You find it by name, in the game as well.",
         when: "When several places have the same name.",
+    }
+    VENUE_BESIDE = "What else is here" {
+        what: "The others of this kind that lie a few steps away.",
+        why: "On the map they share one mark, with a figure for how many they are.",
+        when: "When you pick a place to arm yourself.",
     }
     VENUE_LEFT = "Still to get here" {
         what: "What is to be had here and your save does not have yet. A lock marks what is not sold at this point of the story.",

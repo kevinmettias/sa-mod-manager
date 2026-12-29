@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.7`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.8`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -152,6 +152,7 @@ do without:
 | `1.5` | `taken_back` in an `[[available]]` table of [`story.toml`](#storytoml) |
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
+| `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol`, `hidden_at_first` and `only_with`. A codec can give each place a name and a note |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2506,6 +2507,9 @@ there have to be as many places as items.
 job. While the marker of the item is pointed at or selected, they are small dots on the map, and its card says how
 many there are.
 
+Without a `position` the places come from the `map.toml` of the user alone, below the same `name`; so a game whose files
+do not say where they are can have them too. Where nobody gives any, the map does not list the kind.
+
 With `listed_under` they are places of their own on the map: the shops, which have what no item has a place for. The
 map lists them below that heading with how much of their items is done, draws them as squares, and has a card for each
 with what is left there. The checklist leads to them from the items and from the heading of a shop. A list whose names
@@ -2514,9 +2518,12 @@ begin with `Binco: ` has such a heading, so give the places the same name.
 | Key of `[[places]]` | Default | Meaning |
 |---|---|---|
 | `name` | **required** | What they are, as the card has it: `Houses to rob`. |
-| `items` | **required** | The items they serve, as `category/item`. |
-| `position` | **required** | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). Where it names ids, each is `category/item`, with `*` for any characters, and the place is shown with these items only. With `named = ["…"]` only the places are meant to which the codec gives one of these names, and each serves all `items`: so one codec can give the shops of every name. |
+| `items` | **required** without `listed_under` | The items they serve, as `category/item`. Without any they are only listed for themselves: a pool table, a door, a weapon that lies there again and again. |
+| `position` | – | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). Where it names ids, each is `category/item`, with `*` for any characters, and the place is shown with these items only. With `named = ["…"]` only the places are meant to which the codec gives one of these names, and each serves all `items`: so one codec can give the shops of every name. |
 | `listed_under` | – | The heading under which the map lists them for themselves: `Shops`. Those with the same heading stand below each other in the file. |
+| `symbol` | – | One character that the map draws for them. Without it they look like the category of what they serve. Needs `listed_under`. |
+| `hidden_at_first` | `false` | The map leaves them out until the user asks for them in its list of places. Needs `listed_under`. |
+| `only_with` | – | Only a save whose checklist has this category has them, such as those of one story of a game. |
 | `note` | – | One or two sentences, shown at each dot, or on the card. |
 
 **Do not put pictures, icons or coordinates out of the game into the package.** They belong to the game's maker.
@@ -2534,6 +2541,14 @@ positions = [[120.0, -45.5], [310.0, 22.0]]
 name = "Harbour"
 region = "Lark City"
 outline = [[0.0, 0.0], [100.0, 0.0], [100.0, 80.0]]
+```
+
+Places that are no items go to those that the package has under the same name, and stand in for what its codec gives:
+
+```toml
+[[places]]
+name = "Weapons"
+spots = [{ at = [120.0, -45.5], name = "Pistol", note = "On the roof" }, { at = [310.0, 22.0] }]
 ```
 
 A layer there can have `places` instead of `positions`, a table from item id to place, and `shared`.

@@ -13,9 +13,10 @@ pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 1);
 /// the `[icons]` of `world-map.toml`, 1.3 the files `memory.toml` and `byte-tools.toml`,
 /// 1.4 `satellite` to the `[image]` of `world-map.toml`, 1.5 `taken_back` to the
 /// `[[available]]` of `story.toml`, 1.6 `sum`, `any_of` and `at_most` to a state of
-/// `progress.toml`, and 1.7 `listed_under` and `named` to the `[[places]]` of
-/// `world-map.toml`.
-pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 7);
+/// `progress.toml`, 1.7 `listed_under` and `named` to the `[[places]]` of
+/// `world-map.toml`, and 1.8 places there without `items` or `position`, with `symbol`,
+/// `hidden_at_first` and `only_with`.
+pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Stage

@@ -491,6 +491,70 @@ icon = "tbogt/territory_1"
 items = ["tbogt_minigames/tbogt-cage_fighting"]
 
 # The character that stands for each category on a marker that is large enough.
+# What lies there again after it was taken. The script that starts a story creates it.
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+only_with = "pigeons"
+position = { codec = "gta-iv.pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "First aid"
+listed_under = "Pickups that come back"
+symbol = "➕"
+only_with = "pigeons"
+position = { codec = "gta-iv.pickup-positions", named = ["first-aid"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+only_with = "pigeons"
+position = { codec = "gta-iv.pickup-positions", named = ["armour"] }
+
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "First aid"
+listed_under = "Pickups that come back"
+symbol = "➕"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-pickup-positions", named = ["first-aid"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-pickup-positions", named = ["armour"] }
+
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "First aid"
+listed_under = "Pickups that come back"
+symbol = "➕"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-pickup-positions", named = ["first-aid"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-pickup-positions", named = ["armour"] }
+
 [symbols]
 girlfriends = "❤"
 story_missions = "🎬"

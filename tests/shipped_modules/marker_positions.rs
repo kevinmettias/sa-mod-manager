@@ -22,7 +22,7 @@ fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
 {
     return worlds
         .iter()
-        .map(|world| return MarkerPosition { id: None, world: *world, end: None, choice: None })
+        .map(|world| return MarkerPosition { id: None, world: *world, ..MarkerPosition::default() })
         .collect();
 }
 
@@ -85,6 +85,41 @@ fn gta_sa_positions_come_from_the_script_and_the_level_files()
     );
 }
 
+/// A door and a weapon as the game's files hold them, in the map files and in the script.
+#[test]
+fn gta_sa_doors_and_pickups_have_a_name_and_a_note()
+{
+    let install = Install::new("sa-places");
+    install.write("data/gta.dat", b"IPL DATA\\MAPS\\city.ipl\r\n");
+    install.write(
+        "data/maps/city.ipl",
+        b"enex\r\n5.5, -6.5, 1, 0, 1, 1, 8, 5, -7, 1, 0, 0, 0, \"\", 0, 2, 0, 24\r\n\
+          7, 8, 1, 0, 1, 1, 8, 7, 9, 301, 0, 0, 0, \"\", 0, 2, 0, 24\r\nend\r\n",
+    );
+    // A text file without a text.
+    let texts = [[4, 0, 8, 0].as_slice(), b"TABL", &[12, 0, 0, 0], b"MAIN\0\0\0\0", &[24, 0, 0, 0], b"TKEY", &[0; 4], b"TDAT", &[0; 4]].concat();
+    install.write("text/american.gxt", &texts);
+    let mut script = vec![0xA4, 0x03, 9];
+    script.extend_from_slice(b"INITIAL\0");
+    script.extend_from_slice(&[0x2B, 0x03, 5, 0x63, 0x01, 4, 15, 4, 60]);
+    for value in [1.5_f32, -2.5, 12.0]
+    {
+        script.push(6);
+        script.extend_from_slice(&value.to_le_bytes());
+    }
+    script.extend_from_slice(&[2, 0xd0, 0x2d]);
+    install.write("data/script/main.scm", &script);
+    let told = |id: &str, name: Option<&str>, note: &str, world: [f64; 2]| {
+        return MarkerPosition { id: Some(id.to_string()), world, name: name.map(str::to_string), note: Some(note.to_string()), ..MarkerPosition::default() };
+    };
+    assert_eq!(positions(&install, "gta-sa.pickup-positions"), Ok(vec![told("weapon", Some("AK-47"), "60 rounds", [1.5, -2.5])]));
+    let lift = MarkerPosition { end: Some([7.0, 9.0]), ..told("passage", Some("Way up"), "Comes out 300 m further up", [7.0, 8.0]) };
+    let door = MarkerPosition { id: Some("building".to_string()), world: [5.5, -6.5], ..MarkerPosition::default() };
+    assert_eq!(positions(&install, "gta-sa.entrance-positions"), Ok(vec![door, lift]));
+    let error = positions(&install, "gta-sa.activity-positions").expect_err("no archive").to_string();
+    assert!(error.contains("`models/gta3.img`"), "{error}");
+}
+
 #[test]
 fn saints_row_2_positions_carry_the_checklist_ids()
 {
@@ -100,7 +135,7 @@ $Tagging Spot:\t\"tagging_spots_spot00\"\r\n$Pos:\t<1.0 9.0 2.0>\r\n";
             ("exploration.cts", b"#Navpoints\r\n"),
         ]),
     );
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None, choice: None };
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
     assert_eq!(
         positions(&install, "saints-row-2.tag-positions"),
         Ok(vec![at("tagging_spots_spot00", [1.0, 2.0]), at("tagging_spots_spot01", [4.0, -6.0])])
@@ -145,7 +180,7 @@ fn saints_row_2_places_what_the_tables_and_the_city_file_say()
             ("sr2_city.city_pc", &city),
         ]),
     );
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None, choice: None };
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
     assert_eq!(
         positions(&install, "saints-row-2.race-positions"),
         Ok(vec![at("bike", [3.0, 4.0]), at("gold-bike", [3.0, 4.0])])
@@ -179,7 +214,7 @@ fn gta_iv_and_gta_v_say_what_the_install_lacks()
 #[test]
 fn city_places_are_read_from_a_loose_file_and_from_an_archive()
 {
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, end: None, choice: None };
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
     let loose = Install::new("sr2-city-loose");
     loose.write(
         "Mods/cds_sr2_city.cts",

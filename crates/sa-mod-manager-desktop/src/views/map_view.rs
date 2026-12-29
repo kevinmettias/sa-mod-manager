@@ -434,12 +434,7 @@ impl ManagerWindow
             MapAction::SelectVenue(key) => self.map_panel.select_venue(key),
             MapAction::GoToVenue(key) =>
             {
-                let world = map.venue_of(&key).and_then(|(chain, index)| return chain.worlds().nth(index));
-                self.map_panel.select_venue(key);
-                if let Some(world) = world
-                {
-                    self.map_panel.look_at_place(map, world);
-                }
+                self.map_panel.go_to_venue(map, key);
             }
             MapAction::ShowVenues(name) => self.map_panel.look_at_venues(map, &name),
             MapAction::ListCategory(category) =>

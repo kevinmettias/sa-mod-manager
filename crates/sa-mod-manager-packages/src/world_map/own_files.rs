@@ -10,6 +10,7 @@ use crate::prelude::*;
 use super::{MapImage, MarkerPosition, NamedArea};
 use super::record_items::IdsOf;
 use super::schema::{AreaSource, ImageSource, LayerSpec, PositionSource, WorldMapLayout};
+use super::useful_places::UsefulPlace;
 
 /// The longest side of a picture that is loaded: 256 MiB of pixels when square.
 const LONGEST_SIDE: u32 = 8192;
@@ -26,6 +27,45 @@ struct OwnMapFile
     layers: Vec<OwnLayer>,
     #[serde(default, rename = "area")]
     areas: Vec<OwnArea>,
+    #[serde(default)]
+    places: Vec<OwnPlaces>,
+}
+
+/// Places that are no items of the checklist, such as weapons that lie there again and
+/// again: those that the package has under this name.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnPlaces
+{
+    name: String,
+    spots: Vec<OwnSpot>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnSpot
+{
+    at: [f64; 2],
+    name: Option<String>,
+    note: Option<String>,
+}
+
+impl OwnPlaces
+{
+    fn checked(self) -> Result<(String, Vec<UsefulPlace>), String>
+    {
+        if self.spots.is_empty() || self.spots.iter().flat_map(|spot| return spot.at).any(|number| return !number.is_finite())
+        {
+            return Err(format!("places `{}` need `spots`, each with two numbers in `at`", self.name));
+        }
+        let is_blank = |text: &String| return text.trim().is_empty();
+        if self.spots.iter().any(|spot| return spot.name.as_ref().is_some_and(is_blank) || spot.note.as_ref().is_some_and(is_blank))
+        {
+            return Err(format!("places `{}` have a spot with an empty name or note", self.name));
+        }
+        let spots = self.spots.into_iter().map(|spot| return UsefulPlace { name: spot.name, note: spot.note, ..UsefulPlace::at(spot.at, None) });
+        return Ok((self.name, spots.collect()));
+    }
 }
 
 /// A named district, for a game whose files do not give them.
@@ -167,7 +207,7 @@ fn borrow_places(other_installs: OtherInstalls<'_>, layout: &mut WorldMapLayout)
     let borrowed = read_file(&path).and_then(|other| {
         let has_places = !other.layers.is_empty();
         let areas = if matches!(layout.areas, Some(AreaSource::Own(_))) { Vec::new() } else { other.areas };
-        return apply(OwnMapFile { picture: None, layers: other.layers, areas }, &path, layout).map(|()| return has_places);
+        return apply(OwnMapFile { picture: None, layers: other.layers, areas, places: other.places }, &path, layout).map(|()| return has_places);
     });
     match borrowed
     {
@@ -196,6 +236,7 @@ fn apply(own: OwnMapFile, path: &Path, layout: &mut WorldMapLayout) -> Result<()
         }
         layers.push(layer);
     }
+    let places: Vec<(String, Vec<UsefulPlace>)> = own.places.into_iter().map(OwnPlaces::checked).collect::<Result<_, _>>()?;
     let areas: Vec<NamedArea> = own.areas.into_iter().map(OwnArea::checked).collect::<Result<_, _>>()?;
     let picture = own.picture.map(|picture| return checked_picture(picture, path)).transpose()?;
 
@@ -244,6 +285,14 @@ fn apply(own: OwnMapFile, path: &Path, layout: &mut WorldMapLayout) -> Result<()
         {
             Some(layer) => *layer = own,
             None => layout.layers.push(own),
+        }
+    }
+    for (name, spots) in places
+    {
+        match layout.useful_places.iter_mut().find(|places| return places.name == name)
+        {
+            Some(places) => places.own = spots,
+            None => layout.notes.push(format!("Your own map file gives places called `{name}`, but the package of this game has none with that name.")),
         }
     }
     return Ok(());

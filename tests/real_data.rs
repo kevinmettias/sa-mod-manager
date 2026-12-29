@@ -359,6 +359,21 @@ impl Checked<'_>
         return true;
     }
 
+    /// Check the places that are no items: how many of each kind there are, by the names
+    /// that the package gives them.
+    fn assert_places(&self, expected: &[(&str, usize)])
+    {
+        let save = self.save.display().to_string();
+        let found = self.scratch.command(self.game_root, &["map", &save, "--places"]);
+        let kinds = found["kinds"].as_array().expect("kinds of places");
+        for (name, count) in expected
+        {
+            let kind = kinds.iter().find(|kind| return kind["name"] == *name);
+            let places = kind.and_then(|kind| return kind["places"].as_array()).map_or(0, Vec::len);
+            assert_eq!(places, *count, "{save}: {name}");
+        }
+    }
+
     /// Read the map and check its picture, that at least `placed` items have a
     /// place, and that no more than `unplaced` of the mapped ones have none.
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -486,6 +501,7 @@ fn saints_row_2_checklists_agree_with_the_games_own_figures()
         // What Gentlemen of the Row adds has a place while the mod is deployed.
         // Seven diversions of four levels each and an activity belong to no place.
         save.assert_map(2048, 810, 29);
+        save.assert_places(&[("Pimp canes", 3)]);
     });
 }
 
@@ -514,6 +530,7 @@ fn gta_san_andreas_awards_add_up_to_the_games_own_progress()
             false => assert_eq!(save.count("territories", "done"), 0, "{}", save.save.display()),
         }
         save.assert_map(1536, 556, 0);
+        save.assert_places(&[("Pool tables", 5), ("Arcade machines", 22), ("Lowrider meet", 1), ("Buildings to enter", 177), ("Lifts and ways to a roof", 7), ("Weapons", 184), ("Parachutes", 8)]);
     });
 }
 
@@ -571,6 +588,7 @@ fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
             save.assert_done_equals("bridges", "stats.bridges_flown_under");
             // A date that ends at her door has no place of its own.
             save.assert_map(1024, 536, 1);
+            save.assert_places(&[("Weapons", 120), ("First aid", 57), ("Body armour", 40)]);
             return;
         }
         let episode = if is_from(LOST_AND_DAMNED) { "tlad" } else { "tbogt" };

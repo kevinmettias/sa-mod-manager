@@ -30,8 +30,8 @@ pub struct Codec<'a>
     pub kept_in: Option<PathBuf>,
 }
 
-/// Where one checklist item is in the game world.
-#[derive(Clone, Debug, PartialEq)]
+/// Where one checklist item, or one place that is no item, is in the game world.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MarkerPosition
 {
     /// The checklist item's id, when the game files name the item. Without it

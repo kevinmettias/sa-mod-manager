@@ -203,6 +203,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  map [<save-file>] [--marker <package>:<category>:<item>] [--category ID]... [--region NAME] [--search TEXT] [--only-missing] [--now] [--save FILE] [--open] [--json] [--game FOLDER]   World-map markers with progress state, counts and deep links",
     "  map --picture <file.png> [--side 4k|8k|16k|PIXELS] [--save FILE] [--json] [--game FOLDER]   Write the game's map to a picture file, drawn sharp at every size (8k unless --side says otherwise)",
     "  map [<save-file>] --regions [--save FILE] [--json] [--game FOLDER]   How much of each category is done in each city or region of the map",
+    "  map [<save-file>] --places [--search TEXT] [--region NAME] [--json] [--game FOLDER]   The places that are no items of the checklist: shops, things to do, doors and pickups that come back, as far as the game has them",
     "  map [<save-file>] --route [--by fastest|shortest|air] [--order mixed|by-kind] [--from X,Y] [--through-closed] [--category ID]... [--region NAME] [--search TEXT] [--save FILE] [--json] [--game FOLDER]   A way through the missing markers, over the roads or straight through the air, from where the player saved or from a place",
     "  storefront browse <dir> [--query TEXT] [--json]   Discover packages in a local source directory using import analysis; shows installable, needs-review and refused entries without installing",
     "  storefront install <dir> <package-id> [--profile name|--no-profile] [--json]   Import a discovered package and optionally add it to a profile",

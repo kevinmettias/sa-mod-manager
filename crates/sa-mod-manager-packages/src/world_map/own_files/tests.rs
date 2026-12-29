@@ -327,3 +327,36 @@ fn a_broken_file_of_another_install_is_named()
     assert!(layout.notes.iter().any(|note| return note.contains("your other install") && note.contains("was not used")), "{:?}", layout.notes);
     fs::remove_dir_all(&other).expect("clean up");
 }
+
+const PLACES: &str = "\n[[places]]\nname = \"Weapons\"\nlisted_under = \"Pickups\"\n";
+
+#[test]
+fn places_that_are_no_items_go_to_those_of_the_package_with_their_name()
+{
+    let root = game_with(
+        "spots",
+        "[[places]]\nname = \"Weapons\"\nspots = [{ at = [1.0, 2.0], name = \"Pistol\", note = \"On the roof\" }, { at = [3.0, 4.0] }]\n\
+         [[places]]\nname = \"Hats\"\nspots = [{ at = [5.0, 6.0] }]\n",
+    );
+    let mut layout = parse_world_map(&format!("{PACKAGE_MAP}{PLACES}")).expect("a kind without a codec parses");
+    assert!(layout.useful_places.iter().all(|places| return places.own.is_empty() && places.codec.is_none()));
+    apply_own_files(&root, &no_other_install, &mut layout);
+    let pistol = UsefulPlace { name: Some("Pistol".to_string()), note: Some("On the roof".to_string()), ..UsefulPlace::at([1.0, 2.0], None) };
+    let own: Vec<&[UsefulPlace]> = layout.useful_places.iter().map(|places| return places.own.as_slice()).collect();
+    assert_eq!(own, [[pistol, UsefulPlace::at([3.0, 4.0], None)].as_slice()]);
+    assert!(layout.notes.iter().any(|note| return note.contains("called `Hats`")), "{:?}", layout.notes);
+    fs::remove_dir_all(&root).expect("clean up");
+}
+
+#[test]
+fn a_spot_without_a_place_or_with_an_empty_name_leaves_the_whole_file_out()
+{
+    for (name, spots, word) in [("none", "[]", "need `spots`"), ("blank", "[{ at = [1.0, 2.0], name = \" \" }]", "empty name")]
+    {
+        let root = game_with(name, &format!("[[places]]\nname = \"Weapons\"\nspots = {spots}\n"));
+        let mut layout = parse_world_map(&format!("{PACKAGE_MAP}{PLACES}")).expect("parses");
+        apply_own_files(&root, &no_other_install, &mut layout);
+        assert!(layout.notes.iter().any(|note| return note.contains("was not used") && note.contains(word)), "{:?}", layout.notes);
+        fs::remove_dir_all(&root).expect("clean up");
+    }
+}

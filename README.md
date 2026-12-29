@@ -308,6 +308,7 @@ cargo run -- map --install <game> --route --by air        # in straight lines; a
 cargo run -- map --install <game> --route --order by-kind # all of one category before the next, and how much longer that is
 cargo run -- map --install <game> --now --region Harbour  # what can be done now in one city, region or district of the map
 cargo run -- map --install <game> --regions               # how much of each category is done in each city or region
+cargo run -- map --install <game> --places --search duality # what is no item of the checklist: shops, things to do, doors, pickups
 cargo run -- map --install <game> --picture map.png       # the game's map as a picture in 8K, drawn sharp; --side 4k, 16k or a number
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves values --game <game>                   # money, skills, weapons and more by name, with their addresses

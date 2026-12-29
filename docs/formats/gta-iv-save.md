@@ -976,7 +976,16 @@ its own `script.img`; the cipher and its key are the base game's.
 | Vigilante | the placements of the map | police stations where cars are parked, see below |
 | 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump, with a line to the middle of the landing zone, whose corners are the next two. The fifth is where the camera stands |
 | 200 pigeons | `initial.sco` | the pickups created with model hash `0x98952AEB` (`cj_pigeon_1`), in creation order |
+| Pickups that come back: 120 weapons, 57 first aid, 40 body armour | `initial.sco` | see "Pickups that come back" below |
 | 30 most wanted | `main.sco` | the address given with police records 1 to 30, the record's number being the first argument |
+
+**Pickups that come back.** `initial.sco` of each story creates every pickup with the same command (hash `0x675E5940`:
+model, how it comes back, rounds, place, turn, handle). `0x3FC62578` is `cj_first_aid_pickup` and `0x972DAA10`
+`ec_bpjacket`, the body armour (the name is in `minigame.ide`). The model of a weapon is worked out by a function of
+the script, which is called right before with the weapon's number in the game's list (block 1 has the same numbers).
+All 217 of the base game and of The Lost and Damned and the 216 of The Ballad of Gay Tony are on drawn land.
+*Verified by the test `real_data.rs` on the owner's install.* The pigeons are created by the same command and come back
+never: their second argument is 3, that of a weapon 15 and that of first aid and armour 2.
 
 **The episodes**
 

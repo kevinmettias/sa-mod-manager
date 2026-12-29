@@ -131,7 +131,7 @@ pub(super) use self::map_panel::{
     CardMenu, DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, SessionView, ShownMap, VenueKind,
 };
 #[cfg(test)]
-pub(super) use self::map_panel::{sample_sessions, sample_venues, tests::sample_map};
+pub(super) use self::map_panel::{sample_doors, sample_sessions, sample_venues, tests::sample_map};
 pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
 pub(super) use self::land_area::LandArea;

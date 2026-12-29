@@ -299,6 +299,160 @@ listed_under = "Shops"
 items = ["ammu_nation/*"]
 position = { codec = "gta-sa.shop-positions", named = ["ammun1", "ammun2", "ammun3", "ammun4", "ammun5"] }
 
+# What there is to do that no checklist counts and that the map of the game does not show.
+# Most of it is an object that a script waits beside: one in an interior is at every door
+# that leads there.
+[[places]]
+name = "Arcade machines"
+listed_under = "Things to do"
+symbol = "🎮"
+position = { codec = "gta-sa.activity-positions", named = ["arcade-machine"] }
+note = "Each game keeps its own best scores."
+
+[[places]]
+name = "Pool tables"
+listed_under = "Things to do"
+symbol = "🎱"
+position = { codec = "gta-sa.activity-positions", named = ["pool-table"] }
+note = "Somebody waits at a table to play you for money."
+
+[[places]]
+name = "Dance floors"
+listed_under = "Things to do"
+symbol = "🎵"
+position = { codec = "gta-sa.activity-positions", named = ["dance-floor"] }
+
+[[places]]
+name = "Strip clubs"
+listed_under = "Things to do"
+symbol = "💋"
+position = { codec = "gta-sa.activity-positions", named = ["strip-club"] }
+
+[[places]]
+name = "Lowrider meet"
+listed_under = "Things to do"
+symbol = "🚘"
+position = { codec = "gta-sa.activity-positions", named = ["lowrider-meet"] }
+note = "The contest is open once the mission Cesar Vialpando is done."
+
+[[places]]
+name = "Casinos"
+listed_under = "Things to do"
+symbol = "🎲"
+position = { codec = "gta-sa.activity-positions", named = ["casino"] }
+note = "The highest stakes ask for a high gambling skill."
+
+[[places]]
+name = "Betting shops"
+listed_under = "Things to do"
+symbol = "🐎"
+position = { codec = "gta-sa.activity-positions", named = ["betting-shop"] }
+
+[[places]]
+name = "Basketball courts"
+listed_under = "Things to do"
+symbol = "🏀"
+position = { codec = "gta-sa.activity-positions", named = ["basketball-court"] }
+note = "A ball lies there at most times."
+
+[[places]]
+name = "Weights and exercise bikes"
+listed_under = "Things to do"
+symbol = "💪"
+position = { codec = "gta-sa.activity-positions", named = ["exercise"] }
+
+[[places]]
+name = "Cranes to work"
+listed_under = "Things to do"
+symbol = "🔧"
+position = { codec = "gta-sa.activity-positions", named = ["crane"] }
+
+[[places]]
+name = "Airports with flights"
+listed_under = "Things to do"
+symbol = "✈"
+position = { codec = "gta-sa.activity-positions", named = ["flight"] }
+
+[[places]]
+name = "Train stations"
+listed_under = "Things to do"
+symbol = "🚉"
+position = { codec = "gta-sa.activity-positions", named = ["train-station"] }
+
+[[places]]
+name = "Food stands"
+listed_under = "Things to do"
+symbol = "🍴"
+position = { codec = "gta-sa.activity-positions", named = ["food-stand"] }
+note = "A bite gives health back."
+
+[[places]]
+name = "Vending machines"
+listed_under = "Things to do"
+symbol = "🍫"
+position = { codec = "gta-sa.activity-positions", named = ["vending-machine"] }
+note = "A can or a bar costs a dollar and gives health back."
+
+# Every way in and out. The name of each is the one that the game shows when you go in.
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+position = { codec = "gta-sa.entrance-positions", named = ["building"] }
+note = "Doors that belong to the story open with it."
+
+[[places]]
+name = "Lifts and ways to a roof"
+listed_under = "Doors"
+symbol = "⬆"
+position = { codec = "gta-sa.entrance-positions", named = ["passage"] }
+
+[[places]]
+name = "Doors for burglars"
+listed_under = "Doors"
+symbol = "🔑"
+position = { codec = "gta-sa.entrance-positions", named = ["house"] }
+note = "They open while the job of a burglar runs. The game puts more houses to rob where no door is on its map."
+
+# What lies there again some minutes after it was taken.
+[[places]]
+name = "Weapons"
+listed_under = "Pickups that come back"
+symbol = "🔫"
+position = { codec = "gta-sa.pickup-positions", named = ["weapon"] }
+
+[[places]]
+name = "Body armour"
+listed_under = "Pickups that come back"
+symbol = "⛨"
+position = { codec = "gta-sa.pickup-positions", named = ["armour"] }
+
+[[places]]
+name = "Police bribes"
+listed_under = "Pickups that come back"
+symbol = "⭐"
+position = { codec = "gta-sa.pickup-positions", named = ["bribe"] }
+note = "Each takes one star of the wanted level away."
+
+[[places]]
+name = "Parachutes"
+listed_under = "Pickups that come back"
+symbol = "☂"
+position = { codec = "gta-sa.pickup-positions", named = ["parachute"] }
+
+[[places]]
+name = "Presents for girlfriends"
+listed_under = "Pickups that come back"
+symbol = "🌹"
+position = { codec = "gta-sa.pickup-positions", named = ["present"] }
+note = "Flowers, canes and toys. Hand one over on a date."
+
+[[places]]
+name = "Cameras and tools"
+listed_under = "Pickups that come back"
+symbol = "📷"
+position = { codec = "gta-sa.pickup-positions", named = ["tool"] }
+
 [[layer]]
 category = "assets"
 position = { codec = "gta-sa.asset-positions" }

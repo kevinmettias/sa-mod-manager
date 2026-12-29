@@ -753,6 +753,69 @@ table with made-up scores when the machine is played for the first time, and a s
 *Confidence: documented by the scripts; verified for Duality, whose two tables stand in a save in which it was
 played once.*
 
+## Doors
+
+Codec `gta-sa.entrance-positions` (`positions/entrances.rs`): every way in and out that the player finds in the
+open. The rows of the sections `enex` in the text map files have all of it: entrance (3), angle, size (2), 8, exit
+(3), angle, interior, flags, name, sky, people, and the hours at which it opens and shuts.
+
+- A row with interior 0 is a door outside, one with another number the door inside. Doors with the same name belong
+  together, and the name is the text key of what the game writes when the player goes in: `BAR1` is "Club".
+- 376 rows on the owner's install: 222 outside. On the map are 220 of them: 177 doors of buildings, 36 of houses that
+  only a burglar gets through (flag 0x1000), 7 lifts and ways to a roof. *Verified: counted by the test
+  `real_places.rs`.*
+- Left out are a door of no size, which nobody can touch, the back door of a club that stands in its interior, and the
+  way out of the generator hall, which is under the ground. The way in is the one door of its interior and has that
+  interior's number, so a door that has no partner outside counts as one outside.
+- A lift is a door without a door inside. It comes out at the exit of its own row, or at the other door of its name.
+- **Hours** are the two last columns: 8 to 22 for one 24-7, 6 to 24 for one Cluckin' Bell, 20 or 23 to 6 for burglars.
+- **Only on a date**: `INITIAL` shuts `FDREST1`, `REST2`, `DINER1`, `DINER2` and `TSDINER` with 0864
+  (`SWITCH_ENTRY_EXIT`), and only `GF_DATE` opens them. **Only in a mission**: `PDOMES`, `PDOMES2`, `GANG`, `PAPER`,
+  `LACRAK` and `ABATOIR` are shut by the first mission, opened by one mission each, and shut again when that is passed.
+  *Verified: every call of the command in `main.scm` and `script.img`.*
+
+## Things to do
+
+Codec `gta-sa.activity-positions` (`positions/activities.rs`): what no checklist counts and the game's own map does not
+show. The main script ties a script to a model with `ALLOCATE_STREAMED_SCRIPT_TO_OBJECT`, so wherever the map has such
+an object there is something to do. The objects are in the text map files and in the binary ones of `models/gta3.img`
+and `models/gta_int.img`, which has the interiors.
+
+| What | From | On the owner's install |
+|---|---|---|
+| Arcade machines | `cj_coin_op*`, `swank_console`, `snesish`, `low_console`; the script starts a game by the model | 22 doors |
+| Pool tables | `k_pooltablesm` | 5 doors |
+| Dance floors | the doors `BAR1`, whose interior `BAR_AMBIENCE` fills | 3 |
+| Strip clubs | the doors `LASTRIP`, `STRIP2`, `PDOMES`, `PDOMES2` | 6 |
+| Lowrider meet | the place that `LOWRCON` asks for first. The main script starts it when global 195 is 1, which "Cesar Vialpando" sets | 1 |
+| Casinos | the doors `TRICAS`, `MAFCAS`, `CASINO2`, with the tables and machines in their interiors | 3 |
+| Betting shops | the doors `GENOTB` | 2 |
+| Basketball | `bskball_lax`, `bskballhub_lax01`, `vgsxrefbballnet`, `vgsxrefbballnet2`; hoops within 40 units are one court | 10 |
+| Weights, bikes | `gym_bench1`, `gym_mat1`, `gym_bike`, `gym_treadmill` | 5 |
+| Food stands, vending machines | `chillidogcart`, `noodlecart_prop`, `icescart_prop`; `cj_ext_sprunk`, `cj_ext_candy` and those inside | 22, 54 |
+| Cranes | the places and the object that `CRANES` waits at; the object of the docks is placed by `INITIAL` | 4 |
+| Flights | the markers of `ADPLANE` | 3 |
+| Train stations | the stops in `data/paths/tracks.dat` | 6 |
+
+An object in an interior is shown at every door outside with the name of the nearest door inside, when that is within
+75 units. One machine is in a room without a door and one in the service rooms of a casino; both are left out. *Verified: counted by the same test; the
+models by the calls in `main.scm`.*
+
+## Pickups that come back
+
+Codec `gta-sa.pickup-positions` (`positions/pickups.rs`). 0213 (`CREATE_PICKUP`: model, type, place, handle) and 032B
+(the same with the rounds before the place) create them. Type 15 lies there again some minutes after it was taken;
+type 3 does so once, and 2 is used in missions alone.
+
+- `INITIAL` and `INITIL2` create those that are there from the start. `COLLS` adds four weapons for each complete
+  collection, `GFAGNT` four at Helena's farm, and `MANSIO2` four when "Vertical Bird" is passed. What other missions
+  create ends with the mission.
+- A positive model is a number of `data/default.ide`. A negative one counts in the list of names at the start of the
+  script: -93 is `BODYARMOUR` and -94 `BRIBE`.
+- On the owner's install: 184 weapons, 59 presents, 49 bribes, 47 armours, 27 cameras and tools and 8 parachutes, where
+  one inside a police station counts for each of its doors.
+- A place 900 units up is in an interior, and is shown at the doors that lead there.
+
 ## Not in the checklist
 
 - **Burger Shot deliveries** are the Las Venturas courier missions, which count and
