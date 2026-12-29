@@ -38,8 +38,21 @@ pub(crate) struct Program
     /// The entries of enumerations that may be named without their enumeration.
     pub entries: HashMap<Name, (TypeId, usize)>,
     pub body: Vec<Statement>,
+    /// The templates that a script can run over the file.
+    pub templates: Vec<OtherTemplate>,
+    /// The first of them runs before the script.
+    pub begins_with_template: bool,
     /// The function that runs after everything else.
     pub main: Option<usize>,
+}
+
+/// A template that a script uses. Its types and variables are known in the script.
+#[derive(Debug)]
+pub(crate) struct OtherTemplate
+{
+    /// The name of its file, without a folder.
+    pub name: String,
+    pub body: Vec<Statement>,
 }
 
 #[derive(Clone, Debug)]

@@ -205,7 +205,8 @@ impl<'t> Machine<'t>
     pub fn run(mut self) -> (Outcome, bool)
     {
         let program = self.program;
-        let mut stopped = self.run_all(&program.body).map(drop);
+        let begun = if program.begins_with_template { self.run_template(0) } else { Ok(()) };
+        let mut stopped = begun.and_then(|()| return self.run_all(&program.body).map(drop));
         if let (Ok(()), Some(main)) = (&stopped, program.main)
         {
             stopped = self.call_function(main, Vec::new()).map(drop);

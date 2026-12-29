@@ -46,6 +46,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         choice(ui, &mut panel.side, BytesSide::Notes, "Notes", noted).explained(&hints::NOTES);
         choice(ui, &mut panel.side, BytesSide::Texts, "Texts", None).explained(&hints::TEXTS);
         choice(ui, &mut panel.side, BytesSide::Overview, "Overview", None).explained(&hints::OVERVIEW);
+        choice(ui, &mut panel.side, BytesSide::Picture, "Picture", None).explained(&hints::PICTURE);
         choice(ui, &mut panel.side, BytesSide::Checksums, "Checksums", None).explained(&hints::CHECKSUMS);
     });
     ui.add_space(4.0);
@@ -73,6 +74,10 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             BytesSide::Notes => super::notes::notes(ui, panel),
             BytesSide::Texts => super::notes::texts(ui, panel),
             BytesSide::Overview => super::overview::show(ui, panel),
+            BytesSide::Picture => {
+                super::picture_side::show(ui, panel);
+                Ok(())
+            }
         };
     });
 }

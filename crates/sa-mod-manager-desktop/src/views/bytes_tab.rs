@@ -19,6 +19,7 @@ mod hex_view;
 mod many_list;
 mod notes;
 mod overview;
+mod picture_side;
 mod script_side;
 mod template_tree;
 mod typing;

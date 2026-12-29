@@ -18,7 +18,7 @@ use crate::dialect::{Dialect, Includes};
 use crate::fault::{Fault, Place, Refusal, STACK_BYTES, stack_place};
 use crate::names::Name;
 use crate::preparation::Preparation;
-use crate::syntax::{Function, Program, Statement, TypeBase, TypeDeclaration, TypeId, TypeKind};
+use crate::syntax::{OtherTemplate, Function, Program, Statement, TypeBase, TypeDeclaration, TypeId, TypeKind};
 use crate::words::{Token, Word};
 use std::collections::{HashMap, HashSet};
 
@@ -77,6 +77,27 @@ struct Parser<'i>
     variables: HashSet<String>,
     entries: HashMap<Name, (TypeId, usize)>,
     body: Vec<Statement>,
+    templates: Vec<OtherTemplate>,
+    begins_with_template: bool,
+}
+
+/// Reads a script. `first` is a template, its name and its text, that is run before it. The ones that the script
+/// runs itself are asked for by their names.
+pub(crate) fn parse_script(text: &str, first: Option<(&str, &str)>, includes: &dyn Includes) -> Result<Program, Fault>
+{
+    let mut parser = Parser::new(Preparation::new(Dialect::Script, includes));
+    let read = parser.script(text, first);
+    return match read
+    {
+        Ok(()) => Ok(parser.link()),
+        Err(refusal) => Err(refusal.into_fault(&parser.preparation.files)),
+    };
+}
+
+/// The name of a file without the folders before it.
+pub(crate) fn last_part(path: &str) -> &str
+{
+    return path.rsplit(['/', '\\']).next().unwrap_or(path);
 }
 
 /// Reads a whole template, with every file it asks for.
@@ -121,7 +142,64 @@ impl<'i> Parser<'i>
             variables: HashSet::new(),
             entries: HashMap::new(),
             body: Vec::new(),
+            templates: Vec::new(),
+            begins_with_template: false,
         };
+    }
+
+    fn script(&mut self, text: &str, first: Option<(&str, &str)>) -> Result<(), Refusal>
+    {
+        let words = self.preparation.text(text, 0)?;
+        if let Some((name, text)) = first
+        {
+            let number = u32::try_from(self.preparation.files.len()).unwrap_or(u32::MAX);
+            self.preparation.files.push(name.to_string());
+            self.other_template(name, |preparation| return preparation.text(text, number).map(Some))?;
+            self.begins_with_template = true;
+        }
+        for name in self.templates_run_by(&words)
+        {
+            if !self.templates.iter().any(|known| return known.name.eq_ignore_ascii_case(&name))
+            {
+                self.other_template(&name, |preparation| return preparation.file(&name, Place::default()))?;
+            }
+        }
+        return self.read(words);
+    }
+
+    /// The names in `RunTemplate("BMP.bt")`. Only a name that is written there is known before the script runs.
+    fn templates_run_by(&self, words: &[Token]) -> Vec<String>
+    {
+        let named = words.windows(3).filter_map(|words| {
+            let [Token { word: Word::Name(called), .. }, Token { word: Word::Mark("("), .. }, Token { word: Word::Text(name), .. }] = words else
+            {
+                return None;
+            };
+            let name = String::from_utf8_lossy(name);
+            return (self.preparation.names.text(*called) == "RunTemplate").then(|| return last_part(name.trim_end_matches('\0')).to_string());
+        });
+        return named.filter(|name| return !name.is_empty()).collect();
+    }
+
+    /// Reads a template that the script uses. One that nobody has is left out, and missed when it is run.
+    fn other_template(&mut self, name: &str, words: impl FnOnce(&mut Preparation<'i>) -> Result<Option<Vec<Token>>, Refusal>) -> Result<(), Refusal>
+    {
+        // Its variables are placed in the file, and those of the script are not.
+        self.preparation.dialect = Dialect::Template;
+        let around = std::mem::take(&mut self.body);
+        let read = match words(&mut self.preparation)
+        {
+            Ok(Some(words)) => self.read(words).map(|()| return true),
+            Ok(None) => Ok(false),
+            Err(refusal) => Err(refusal),
+        };
+        let body = std::mem::replace(&mut self.body, around);
+        self.preparation.dialect = Dialect::Script;
+        if read?
+        {
+            self.templates.push(OtherTemplate { name: last_part(name).to_string(), body });
+        }
+        return Ok(());
     }
 
     fn whole(&mut self, text: &str) -> Result<(), Refusal>

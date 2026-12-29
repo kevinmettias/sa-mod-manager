@@ -175,12 +175,34 @@ pub fn read_template(path: &Path) -> Result<Template, AppError>
     };
 }
 
-/// Read a script. A template of the same editor is one as well, when it is to change what it finds.
-pub fn read_script(path: &Path) -> Result<Template, AppError>
+/// The files beside a script, and every template that is known by its name.
+struct SharedWithScripts(Shared);
+
+impl Includes for SharedWithScripts
 {
+    fn text_of(&self, path: &str) -> Option<String>
+    {
+        let known = || return find_template(Path::new(path).file_name()?.to_str()?).ok().and_then(|path| return text_of(&path).ok());
+        return self.0.text_of(path).or_else(known);
+    }
+}
+
+/// Read a script. A template of the same editor is one as well, when it is to change what it finds. `first` is a
+/// template that runs before the script, and whose fields the script uses.
+pub fn read_script(path: &Path, first: Option<&Path>) -> Result<Template, AppError>
+{
+    if let Some(first) = first.filter(|first| return dialect_of(first) != Some(Dialect::Template))
+    {
+        return Err(AppError::Usage(format!("{} cannot run before a script: its name does not end in .bt", first.display())));
+    }
     return match dialect_of(path)
     {
-        Some(dialect @ (Dialect::Script | Dialect::Template)) => read(path, dialect),
+        Some(Dialect::Script) => {
+            let before = first.map(|first| return text_of(first).map(|text| return (first.file_name().unwrap_or_default().to_string_lossy().into_owned(), text))).transpose()?;
+            let before = before.as_ref().map(|(name, text)| return (name.as_str(), text.as_str()));
+            Template::parse_script(&text_of(path)?, before, &SharedWithScripts(shared_with(path))).map_err(|fault| return AppError::Usage(format!("{}: {fault}", path.display())))
+        }
+        Some(Dialect::Template) => read(path, Dialect::Template),
         _ => Err(AppError::Usage(format!("{} is no script: its name ends in neither .1sc nor .bt", path.display()))),
     };
 }
@@ -190,11 +212,16 @@ fn dialect_of(path: &Path) -> Option<Dialect>
     return Dialect::of_file_name(&path.file_name()?.to_string_lossy());
 }
 
-fn read(path: &Path, dialect: Dialect) -> Result<Template, AppError>
+fn shared_with(path: &Path) -> Shared
 {
     let beside = path.parent().map(Path::to_path_buf);
     let folders = beside.into_iter().chain(own_template_folder()).chain(folders_of_tools(|tool| return tool.include_folders));
-    return Template::parse(&text_of(path)?, dialect, &Shared { folders: folders.collect() })
+    return Shared { folders: folders.collect() };
+}
+
+fn read(path: &Path, dialect: Dialect) -> Result<Template, AppError>
+{
+    return Template::parse(&text_of(path)?, dialect, &shared_with(path))
         .map_err(|fault| return AppError::Usage(format!("{}: {fault}", path.display())));
 }
 

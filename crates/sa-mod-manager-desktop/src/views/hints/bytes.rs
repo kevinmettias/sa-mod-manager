@@ -290,6 +290,46 @@ hints! {
         why: "There are hundreds of them on the internet for all kinds of formats.",
         when: "When you downloaded a template or wrote one yourself.",
     }
+    PICTURE = "Picture" {
+        what: "Draws the bytes as dots, line below line. Every byte, or every few of them, is one dot.",
+        why: "A texture, a height map or a table without a header is seen at once, and you can tell where one part of a file ends and the next begins.",
+        when: "When you do not know what a part of a file is, or look for pictures in it.",
+    }
+    PICTURE_KIND = "What a dot is" {
+        what: "How many bytes make one dot, and which colours they are.",
+        why: "With the wrong kind a picture has stripes or strange colours, and with the right one it looks as it does in the game.",
+        when: "Begin with one byte, find the width, and then try the kinds with colours.",
+    }
+    PICTURE_WIDTH = "Width" {
+        what: "How many dots stand in one line. Pull it to the side or type a number.",
+        why: "Only with the right width do the lines fit together. One dot too many makes the picture lean.",
+        when: "When what you see leans or repeats itself. Textures are mostly 64, 128, 256 or 512 wide.",
+    }
+    PICTURE_FIND_WIDTH = "Find the width" {
+        what: "Tries every width up to 2048 and takes the one at which each line is most like the one above it. When the bytes come in groups of two, three or four, it also takes a kind with so many.",
+        why: "It spares you trying them by hand.",
+        when: "When a part of the file looks like a picture that leans. Mark that part first, when there is more in the file.",
+    }
+    PICTURE_FROM = "Where it begins" {
+        what: "The place in the file of the first dot, in hex. Pull it to the side to go byte by byte.",
+        why: "Most pictures stand behind a head of some bytes. Begun one byte too early, all colours are wrong.",
+        when: "When the shapes are right and the colours are not, or the picture is cut in two.",
+    }
+    PICTURE_SIZE = "Size of a dot" {
+        what: "How large each dot is drawn, from one point to sixteen.",
+        why: "Small pictures can be looked at closely.",
+        when: "When the picture is small, or you want to hit one dot.",
+    }
+    PICTURE_PART = "Which part is drawn" {
+        what: "Draws only the bytes that you marked, or the whole file again when nothing is marked.",
+        why: "A picture that begins in the middle of a file has its lines right only when it is drawn from its first byte.",
+        when: "After you marked the part, or typed where it begins.",
+    }
+    A_DOT = "A dot of the picture" {
+        what: "The column, the row and the byte it is made of. Click it to go to that byte.",
+        why: "You find the place in the file that belongs to what you see.",
+        when: "When you see where something begins or ends.",
+    }
     SCRIPT = "Script" {
         what: "Changes the file with a script written for 010 Editor: it computes over many bytes, repairs a header, or takes a part out into a file of its own.",
         why: "What takes hundreds of clicks by hand is done in one, the same way every time.",

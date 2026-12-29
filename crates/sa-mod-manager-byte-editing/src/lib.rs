@@ -8,6 +8,7 @@ pub mod document;
 pub mod inspector;
 pub mod listing;
 pub mod patch_files;
+pub mod pixels;
 pub mod search;
 pub mod source;
 pub mod survey;

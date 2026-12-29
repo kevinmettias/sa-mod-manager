@@ -42,6 +42,8 @@ impl Parser<'_>
             paths,
             entries: self.entries,
             body: self.body,
+            templates: self.templates,
+            begins_with_template: self.begins_with_template,
             main,
         };
     }

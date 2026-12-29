@@ -16,6 +16,7 @@ pub(super) const TEMPLATES: Table = &[
     ("FileNew", new),
     ("FileOpen", open),
     ("FPrintf", print_into),
+    ("RunTemplate", run_template),
     ("GetScriptName", script_name),
     ("GetScriptNameW", script_name),
     ("GetScriptFileName", script_file_name),
@@ -91,6 +92,20 @@ fn print_into(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
     machine.move_to(at.saturating_add(u64::try_from(text.len()).unwrap_or(u64::MAX)));
     machine.select_file(before);
     return Ok(whole(text.len()));
+}
+
+/// `RunTemplate(name)`, or without a name the one that ran first. Says 0, or -1 when there is none.
+fn run_template(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
+{
+    let name = if given.is_empty() { String::new() } else { given_name(machine, given)? };
+    let index = if name.is_empty() { Some(0).filter(|_| return machine.has_templates()) } else { machine.template_named(&name) };
+    let Some(index) = index else
+    {
+        machine.say(Level::Warning, format!("it wants to run the template `{name}`, which is not on this computer"));
+        return Ok(Value::Whole(-1));
+    };
+    machine.run_template(index)?;
+    return Ok(Value::Whole(0));
 }
 
 fn script_file_name(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>

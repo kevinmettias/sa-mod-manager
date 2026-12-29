@@ -251,6 +251,14 @@ fn a_script_changes_a_file_and_makes_others()
     out(&root, &["hex", "undo", &file]);
     assert_eq!(fs::read(&file).expect("the file"), [1, 2, 3, 4]);
 
+    // With a template that runs first the script knows its fields.
+    let template = root.join("parts.bt");
+    fs::write(&template, "ushort first; ushort second;").expect("a template");
+    fs::write(&script, "second = first;").expect("a script that needs it");
+    out(&root, &["hex", "script", &file, &script, "--with", template.to_str().expect("a plain path")]);
+    assert_eq!(fs::read(&file).expect("the file"), [1, 2, 1, 2]);
+    out(&root, &["hex", "undo", &file]);
+
     fs::write(&script, "WriteByte(0, 9); ReadByte(100);").expect("a script with a fault");
     assert!(refusal(&root, &["hex", "script", &file, &script]).contains("nothing was changed"));
     assert_eq!(fs::read(&file).expect("the file"), [1, 2, 3, 4]);

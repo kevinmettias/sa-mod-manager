@@ -92,7 +92,9 @@ impl BytesPanelState
         self.scripts.ran_over = (self.cursor, self.anchor);
         self.scripts.left_at = (self.cursor, self.anchor);
         self.scripts.result = None;
-        let job = Job::begin(context, move |_| return Ok(read_script(&path)?.run(&source, &options)));
+        // A script that uses the fields of a template needs one that ran, and that is the one the person ran last.
+        let first = self.templates.last.clone().filter(|last| return last.extension().is_some_and(|ending| return ending.eq_ignore_ascii_case("bt")));
+        let job = Job::begin(context, move |_| return Ok(read_script(&path, first.as_deref())?.run(&source, &options)));
         self.scripts.running = Some(Running { job, changes: self.count_of_changes() });
         return Ok(());
     }

@@ -14,6 +14,7 @@ use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, take
 mod many_files;
 mod notes;
 mod overview;
+mod picture;
 mod script_run;
 mod template_run;
 #[cfg(test)]
@@ -23,6 +24,7 @@ mod tests;
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
+pub(crate) use self::picture::{PictureOfFile, WIDEST_PICTURE};
 pub(crate) use self::script_run::{ScriptResult, ScriptsOfFile};
 pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};
 
@@ -56,6 +58,8 @@ pub(crate) enum BytesSide
     Texts,
     /// How full it is.
     Overview,
+    /// The bytes as dots of a picture.
+    Picture,
 }
 
 /// Which of the two halves of a line is typed into.
@@ -115,6 +119,7 @@ pub(crate) struct BytesPanelState
     pub(crate) templates: TemplatesOfFile,
     pub(crate) scripts: ScriptsOfFile,
     pub(crate) many: SearchOfMany,
+    pub(crate) picture: PictureOfFile,
     /// A file that a line of the page leads to, to be opened when the page is drawn.
     pub(crate) wants_open: Option<PathBuf>,
     /// The note that is being typed.
@@ -468,6 +473,11 @@ impl BytesPanelState
                     "notes" => BytesSide::Notes,
                     "texts" => BytesSide::Texts,
                     "overview" => BytesSide::Overview,
+                    "picture" =>
+                    {
+                        self.find_picture_width();
+                        BytesSide::Picture
+                    }
                     _ => BytesSide::Values,
                 };
             }

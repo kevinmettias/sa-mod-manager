@@ -31,7 +31,6 @@ pub(super) const TEMPLATES: Table = &[
     ("DeleteFile", refused),
     ("RenameFile", refused),
     ("Exec", refused),
-    ("RunTemplate", refused),
     ("FindFiles", |machine, _| return machine.made_group(vec![("filecount", Value::Whole(0)), ("dircount", Value::Whole(0))])),
 ];
 

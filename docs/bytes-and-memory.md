@@ -61,8 +61,9 @@ What it makes of the copy is one change, with everything that belongs to a chang
 `--answer`, in the order in which the script asks; without an answer the one that it suggests is taken and shown.
 `FileNew` and `FileSave` with a name make new files, which are only written with `--files`, under the last part of
 their name and never over another. `hex scripts` lists the scripts that lie in the folders of the templates. A template
-(`.bt`) run with `hex script` may change the fields it finds: `head.version = 3;`. Not there: `RunTemplate`, and
-scripts that need a template to have been run before.
+(`.bt`) run with `hex script` may change the fields it finds: `head.version = 3;`. A script that uses the fields of a
+template finds it by the name it gives in `RunTemplate`, or gets it with `--with <template>`; on the Bytes page that
+is the template you ran last.
 
 A command that writes shows each place with what was there and what is there now. `--dry-run` stops there, and
 `--out <new file>` leaves the file as it is. Otherwise the file from before is kept and named, and
@@ -146,7 +147,7 @@ and redo, `Ctrl+C` and `Ctrl+V` copy and paste, `Ctrl+F` goes to the search and 
 found. **Find in all mods** looks through every file of every mod, also while no file is open, and a click opens the
 file at the place. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
 found, the machine code, the fields a template finds as a tree, a script to change the file with, your notes, the texts in the file, how full
-each part of it is, the differences to another file, and checksums. To note something, mark it, name it and say what it is; it is there again whenever
+each part of it is, the bytes as a picture, the differences to another file, and checksums. To note something, mark it, name it and say what it is; it is there again whenever
 you open the file, and **Write out** turns the notes into a template or into fields for a package.
 Nothing is written before **Write**; **Keep in the profile** keeps the changes for a profile instead.
 

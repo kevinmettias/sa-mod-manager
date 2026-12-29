@@ -317,6 +317,34 @@ impl Machine<'_>
         return Ok(answer);
     }
 
+    pub(crate) fn has_templates(&self) -> bool
+    {
+        return !self.program.templates.is_empty();
+    }
+
+    /// The number of a template that the script can run.
+    pub(crate) fn template_named(&self, name: &str) -> Option<usize>
+    {
+        return self.program.templates.iter().position(|known| return known.name.eq_ignore_ascii_case(crate::parsing::last_part(name)));
+    }
+
+    /// Runs a template from the beginning of the file, as if it stood in no function. The fields it finds are there
+    /// for the script from then on.
+    pub(crate) fn run_template(&mut self, index: usize) -> Result<(), Stop>
+    {
+        let Some(template) = self.program.templates.get(index) else
+        {
+            return Ok(());
+        };
+        let inner = self.frames.split_off(self.frames.len().min(1));
+        let around = (self.position, self.endian, self.bits.take());
+        (self.position, self.endian) = (0, self.view.endian);
+        let done = self.run_all(&template.body).map(drop);
+        (self.position, self.endian, self.bits) = around;
+        self.frames.extend(inner);
+        return done;
+    }
+
     /// Goes back to the file that the script runs over, which its fields are in.
     pub(super) fn end_script(&mut self)
     {

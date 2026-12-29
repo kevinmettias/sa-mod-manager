@@ -30,6 +30,16 @@ impl Template
         return Ok(Self { program: parsing::parse(text, dialect, includes)? });
     }
 
+    /// Reads a script. `first` is the name and the text of a template that runs before it, and whose variables the
+    /// script can use. Those that the script runs itself are looked for in `includes`.
+    ///
+    /// # Errors
+    /// When one of them is not written the way its language is.
+    pub fn parse_script(text: &str, first: Option<(&str, &str)>, includes: &dyn Includes) -> Result<Self, Fault>
+    {
+        return Ok(Self { program: parsing::parse_script(text, first, includes)? });
+    }
+
     /// Runs it over `source`. It always comes to an end: what it may use is limited, and a
     /// fault, also one of a limit, leaves what was found before it.
     #[must_use]

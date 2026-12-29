@@ -4,7 +4,7 @@ use crate::byte_templates::Outcome;
 use crate::byte_editing::values::hex;
 use crate::prelude::{AppError, Path};
 use crate::workspace::byte_files::{ByteFile, keep_made_files, name_of_made, script_options};
-use crate::workspace::file_templates::{find_script, known_scripts, own_template_folder, read_script};
+use crate::workspace::file_templates::{find_script, find_template, known_scripts, own_template_folder, read_script};
 use std::ops::Range;
 use super::templates::level;
 use super::{Given, file, finish, print_json_report, stretch, told};
@@ -31,7 +31,8 @@ pub(super) fn run(mut given: Given) -> Result<(), AppError>
     given.nothing_more()?;
     let path = find_script(&asked)?;
     let options = script_options(&path, file.path(), marked(&given, &file)?, given.all_of("--answer").to_vec());
-    let outcome = read_script(&path)?.run(&file.document, &options);
+    let first = given.value("--with").map(find_template).transpose()?;
+    let outcome = read_script(&path, first.as_deref())?.run(&file.document, &options);
     tell(&outcome);
     if let Some(fault) = &outcome.fault
     {

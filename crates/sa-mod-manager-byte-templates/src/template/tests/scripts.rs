@@ -164,6 +164,52 @@ fn a_script_that_asks_without_end_is_stopped()
     assert_eq!(notes(&run("if (InputNumber(\"a\", \"b\", \"x\") == BAD_VALUE) Printf(\"bad\");", &[], &options())), ["bad"]);
 }
 
+/// A template that a script finds by its name, as one that lies on the computer.
+struct OneTemplate;
+
+impl crate::Includes for OneTemplate
+{
+    fn text_of(&self, path: &str) -> Option<String>
+    {
+        return (path == "Heads.bt").then(|| return HEADS.to_string());
+    }
+}
+
+const HEADS: &str = "typedef struct { ushort size; uchar data[size]; } Head; BigEndian(); Head first; LittleEndian(); local int count = 1; Head second;";
+
+fn with_template(text: &str, first: Option<(&str, &str)>, bytes: &[u8]) -> Outcome
+{
+    let script = Template::parse_script(text, first, &OneTemplate).unwrap_or_else(|fault| panic!("{fault}\n{text}"));
+    return script.run(&bytes, &options());
+}
+
+#[test]
+fn a_script_uses_the_fields_that_a_template_found()
+{
+    let bytes = [0, 1, 0xAA, 2, 0, 0xBB, 0xCC];
+    let use_it = "int i; for (i = 0; i < second.size; i++) second.data[i] = second.data[i] + 1; first.size = 0x0102; Printf(\"%d at %d of %d\", sizeof(second), startof(second), count);";
+    for (script, first) in [
+        (format!("RunTemplate(\"C:\\\\010 Templates\\\\Heads.bt\"); {use_it}"), None),
+        (format!("void find() {{ RunTemplate(\"Heads.bt\", true); }} find(); {use_it}"), None),
+        (use_it.to_string(), Some(("Heads.bt", HEADS))),
+    ]
+    {
+        let outcome = with_template(&script, first, &bytes);
+        assert_eq!((outcome.fault.clone(), notes(&outcome)), (None, vec!["4 at 3 of 1"]), "{script}");
+        assert_eq!(outcome.written.as_deref(), Some(&[1, 2, 0xAA, 2, 0, 0xBC, 0xCD][..]), "{script}");
+    }
+}
+
+#[test]
+fn a_template_that_is_not_there_is_named()
+{
+    let outcome = with_template("if (RunTemplate(\"None.bt\") < 0) Printf(\"none\");", None, &[1]);
+    assert_eq!(notes(&outcome), ["none"]);
+    assert!(outcome.messages.iter().any(|message| return message.text.contains("None.bt")), "{:?}", outcome.messages);
+    let wrong = Template::parse_script("Printf(\"x\");", Some(("Broken.bt", "struct {")), &OneTemplate).expect_err("it cannot be read");
+    assert!(wrong.to_string().contains("Broken.bt"), "{wrong}");
+}
+
 #[test]
 fn what_is_found_is_replaced_everywhere()
 {

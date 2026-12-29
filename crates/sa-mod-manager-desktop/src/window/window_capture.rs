@@ -347,6 +347,13 @@ fn apply_view(
             _ => ui.open_save_editor_for(&PathBuf::from(value).into(), Path::new(value)),
         },
         "bytes" => ui.bytes.open(Path::new(value))?,
+        "bytes-picture-from" =>
+        {
+            let from = u64::from_str_radix(value, 16).map_err(|err| return AppError::Usage(err.to_string()))?;
+            ui.bytes.look("bytes-side", "picture")?;
+            ui.bytes.begin_picture_at(from);
+            ui.bytes.picture.zoom = 3.0;
+        }
         "bytes-script" =>
         {
             ui.bytes.look("bytes-side", "script")?;
