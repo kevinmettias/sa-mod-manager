@@ -2,6 +2,7 @@
 //! manager finds a value in it, changes and holds it, keeps it in a table and leaves it alone when it must.
 
 #![cfg(windows)]
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
 mod harness;
 

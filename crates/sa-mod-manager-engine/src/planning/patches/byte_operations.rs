@@ -9,6 +9,7 @@ use sa_mod_manager_byte_editing::search::BytePattern;
 use sa_mod_manager_byte_editing::values::hex;
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
 /// An edit names at least so many bytes, to be told from others in another version of the file.

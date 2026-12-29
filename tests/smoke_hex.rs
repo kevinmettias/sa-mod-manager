@@ -1,5 +1,7 @@
 //! Smoke tests for `hex`: a file is looked at, changed, patched and put back by the real program.
 
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+
 mod harness;
 
 use harness::*;

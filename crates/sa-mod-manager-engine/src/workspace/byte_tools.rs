@@ -10,6 +10,7 @@ use crate::settings::manager_config_directory;
 
 mod exported_template;
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
 pub use self::exported_template::exported_template;

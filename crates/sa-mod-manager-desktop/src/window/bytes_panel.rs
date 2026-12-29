@@ -13,6 +13,7 @@ use crate::workspace::byte_files::{ByteFile, KeptEdits, WrittenBytes, take_back_
 
 mod template_run;
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
 pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};

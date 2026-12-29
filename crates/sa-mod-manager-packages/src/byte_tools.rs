@@ -2,6 +2,7 @@
 //! it says to it to open a file at a place, with a template, or a memory table.
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
 use crate::package_store::{PackageOutcome, platform_packages};

@@ -10,6 +10,7 @@ use harness::*;
 // names its file under `smoke_runs/` so cargo does not build it as a test crate
 // of its own.
 #[path = "smoke_runs/byte_patches.rs"]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod byte_patches;
 #[path = "smoke_runs/cleanup_run.rs"]
 mod cleanup_run;
