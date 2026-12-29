@@ -1529,6 +1529,14 @@ count = 128
 stride = 16
 element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" }, { path = "status_low", at = 0x8, type = "u32" }, { path = "status_high", at = 0xc, type = "u32" } ] }
 
+# Bit 4 of the same status, which the program counts for "coop - missions and strongholds completed".
+[[format.array]]
+path = "mission_together"
+at = 14328
+count = 128
+stride = 16
+element = { type = "bits", bit_offset = 4, bit_count = 1, description = "The mission was finished together with somebody else." }
+
 [[format.array]]
 path = "homie"
 at = 17204

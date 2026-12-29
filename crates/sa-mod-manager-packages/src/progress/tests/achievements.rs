@@ -45,6 +45,11 @@ fields = [{ of = ["counters.marbles", "counters.snapshots"], each = 5 }]
 what = "figures at 5"
 
 [[achievement]]
+id = "NOT_TOO_MANY"
+fields = [{ of = "counters.snapshots", at_most = 3 }, { of = "progress.percent_complete", at_most = 9 }]
+what = "conditions"
+
+[[achievement]]
 id = "ANOTHER_STORY"
 fields = [{ of = "episode.*", each = 5 }]
 what = "figures at 5"
@@ -78,6 +83,7 @@ fn a_save_says_how_far_it_is_with_each_achievement()
         ("THIRTEEN", 13, 13, 0, "points"),
         ("EACH_FIVE", 1, 2, 0, "figures at 5"),
         ("WRITTEN_OUT", 0, 1, 0, "figures at 5"),
+        ("NOT_TOO_MANY", 1, 2, 0, "conditions"),
     ]
     .map(|(id, done, needed, unknown, what)| return (id.to_string(), done, needed, unknown, what.to_string()));
     assert_eq!(told, expected, "the achievement of a story that the save does not have is left out");
@@ -99,6 +105,9 @@ fn what_is_left_is_named_where_the_save_says_it()
         assert_eq!(named.first().map(|left| return left.name.as_str()), Some("Snapshots"), "{id}");
         assert_eq!(named.first().map(LeftForAchievement::in_words).as_deref(), Some("Snapshots (3 of 5)"), "{id}");
     }
+    let over = standings().into_iter().find(|one| return one.id == "NOT_TOO_MANY").expect("the save tells of it").left;
+    let words: Vec<String> = over.iter().map(LeftForAchievement::in_words).collect();
+    assert_eq!(words, ["progress.percent_complete (10, and it may be 9 at most)"], "nothing can be done to get there");
     let both = standings().into_iter().find(|one| return one.id == "SOME_OF_BOTH").expect("the save tells of it");
     assert_eq!(both.also.as_deref(), Some("a dance"));
     assert!(!both.is_met());
@@ -111,7 +120,7 @@ fn an_achievement_that_no_save_can_tell_says_why()
     let ties = parse_achievements(ACHIEVEMENTS, &progress).expect("the achievements parse");
     assert_eq!(ties.reason_untied("SONG"), Some("the save has no music"));
     assert_eq!(ties.reason_untied("ALL_JUMPS"), None);
-    assert_eq!((ties.ids().count(), ties.tied_ids().count()), (11, 9));
+    assert_eq!((ties.ids().count(), ties.tied_ids().count()), (12, 10));
 }
 
 #[test]
@@ -141,14 +150,18 @@ fn what_the_bundled_packages_ask_of_a_save_is_in_its_layout()
 }
 
 /// The paths a layout gives to what it reads, where the first element of an
-/// array of records stands for them all.
+/// array stands for them all.
 fn paths_of(layout: &toml::Value) -> Vec<String>
 {
     let of_table = |table: &toml::value::Table| -> Vec<String> {
         let own = table.get("path").and_then(toml::Value::as_str);
-        let record = table.get("element").and_then(|element| return element.get("fields")).map(paths_of).unwrap_or_default();
-        if let Some(own) = own.filter(|_| return !record.is_empty())
+        if let Some((own, element)) = own.zip(table.get("element"))
         {
+            let record = element.get("fields").map(paths_of).unwrap_or_default();
+            if record.is_empty()
+            {
+                return vec![format!("{own}[0]")];
+            }
             return record.into_iter().map(|field| return format!("{own}[0].{field}")).collect();
         }
         let below = table.values().flat_map(paths_of);
@@ -176,7 +189,8 @@ fn data_that_cannot_be_meant_is_refused()
         ("[[achievement]]\nid = \"A\"\nitems = [\"jumps/*\", \"tags/*\"]\n", "needs `what`"),
         ("[[achievement]]\nid = \"A\"\ngame_percent = 100\n", "needs `what`"),
         ("[[achievement]]\nid = \"A\"\ngame_percent = 101\nwhat = \"percent\"\n", "from 1 to 100"),
-        ("[[achievement]]\nid = \"A\"\nfields = [{ of = \"a\", each = 1, sum = 2 }]\nwhat = \"a\"\n", "either `each`"),
+        ("[[achievement]]\nid = \"A\"\nfields = [{ of = \"a\", each = 1, sum = 2 }]\nwhat = \"a\"\n", "one of `each`"),
+        ("[[achievement]]\nid = \"A\"\nfields = [{ of = \"a\", each = 1, at_most = 2 }]\nwhat = \"a\"\n", "one of `each`"),
         ("[[achievement]]\nid = \"A\"\nitems = [\"jumps/*\"]\n[[untied]]\nids = [\"A\"]\nwhy = \"no\"\n", "twice"),
         ("[[untied]]\nids = [\"A\"]\nwhy = \" \"\n", "`why`"),
     ]

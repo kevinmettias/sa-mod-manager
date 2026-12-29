@@ -356,8 +356,20 @@ change it, nor put it into a save set: restoring an older one would take the cou
 `m17`, "My Name Is Cyrus Temple". "Love/Hate Relationship" counts gang members only, so compliments to
 others do not help.
 
-"Partners in Crime", which only the original has, asks for all missions together with somebody else. The
-save marks them, but how many of them it takes is in no table.
+The feats of the expansions are not in the save. The scripts of Gangstas in Space and The Trouble with
+Clones keep their counts with `dlc_achievement_counter_set`, which writes one of three numbers at
+`0x141fcc080`; only it and `dlc_achievement_counter_get` use them, so they carry a count over a checkpoint
+and nothing else. The scripts set them to 0 when the mission starts, and give the achievement at the
+goal: 15 cameramen, 20 alien ships and so on. For Genki Bowl VII the save has the nine records above and no
+counter; of the 149 statistics, "mascots killed" is the only one near, and it counts all over the city.
+*Confidence: verified in the scripts and the program.*
+
+"Partners in Crime", "Crew of Two" and "Bromance in the Row" are in `achievements.xtbl` of the original only: 46
+of "coop - missions and strongholds completed", 56 activities and 18,000 seconds. The first counts bit 4 of
+the status (above) over the missions and strongholds without `does_not_count` in their `mission_flags`
+(`0x14027fb42`). In `sr3_city_0.vpp_pc` that is 47 of the 53: `mm_m1_5`, `mm_m16_5`, `mm_p_07`, `mm_a_05`,
+`mm_k_06` and `mm_z_05` have it. *Confidence: verified in the tables and the program; no save with such a
+mission was at hand.*
 
 ## Checksum
 

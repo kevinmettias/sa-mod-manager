@@ -2307,7 +2307,7 @@ stories has one list of achievements: what a save of another story asks for is l
 |---|---|---|---|
 | `[[achievement]] id` | string | **required** | The achievement's id at the store, which `steam achievements --json` shows. |
 | `[[achievement]] items` | list | – | What has to be done: `category/item` with `*` for any characters, as in `story.toml`. Every item that a name matches is needed. `{ of = "jumps/*", needed = 40 }` needs only so many; `of` can be a list of names that count together. |
-| `[[achievement]] fields` | list | – | Values of the save. `{ of = "money", sum = 500000 }` needs the values that match to be that high together, and `{ of = "score.*", each = 80 }` needs each of them to be that high. `of` can be a list here too. |
+| `[[achievement]] fields` | list | – | Values of the save. `{ of = "money", sum = 500000 }` needs the values that match to be that high together, `{ of = "score.*", each = 80 }` needs each of them to be that high, and `{ of = "hours", at_most = 30 }` needs each of them to be no higher. `of` can be a list here too. |
 | `[[achievement]] game_percent` | number, 1 to 100 | – | How high the game's own figure of `progress.toml` has to be. |
 | `[[achievement]] what` | string | the name of the category | What is counted, as it stands after the numbers: `stunt jumps`. Needed for `fields`, `game_percent`, and items of several categories. |
 | `[[achievement]] also` | string | – | What the achievement asks for besides, which the save does not show. The user reads it, and is not told that the save has all of it. |
@@ -2315,6 +2315,8 @@ stories has one list of achievements: what a save of another story asks for is l
 | `[[untied]] why` | string | **required** | Why, for the user to read. |
 
 An achievement needs at least one of `items`, `fields` and `game_percent`; with several, they are added up.
+An item that has an [`amount`](#progresstoml) shows it here as well, so "taunt 50 people" stands at 3 of 50
+and not at 0 of 1. That is also the way to a figure in a file beside the save, which `fields` does not read.
 
 ```toml
 # achievements.toml

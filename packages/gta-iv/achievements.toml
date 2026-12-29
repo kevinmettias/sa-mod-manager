@@ -222,17 +222,43 @@ what = "clubs with a perfect dance"
 id = "E2GOLF"
 items = ["tbogt_feats/tbogt-golf-flags"]
 
+# The rules of the next seven are those of `GTAIV.exe` and the scripts. Each count is kept in memory only;
+# the statistics beside it add up over the whole game, so they cannot say whether it was once enough.
+
 [[untied]]
-ids = [
-    "TURKEY", "CARROLLS", "CHAINREACTION", "MELEECOUNTER", "WANTEDLEVEL6STARSURVIVAL", "LOSERATING",
-    "TAXIPASSANGER",
-]
-why = "it is one feat, and the game gives it at that moment without a note in the save"
+ids = ["TURKEY"]
+why = "it takes three strikes in a row, and the save counts strikes only all together"
+
+[[untied]]
+ids = ["CARROLLS"]
+why = "it takes five rolls of a vehicle within a minute, and the save counts rolls only all together"
+
+[[untied]]
+ids = ["CHAINREACTION"]
+why = "it takes ten vehicles blown up within ten seconds, and the save counts them only all together"
+
+[[untied]]
+ids = ["MELEECOUNTER"]
+why = "it takes ten counters in a fight within four minutes, and the save counts them only all together"
+
+[[untied]]
+ids = ["WANTEDLEVEL6STARSURVIVAL"]
+why = "it takes five minutes at six stars in one go, and the save has only the time at six stars all together"
+
+[[untied]]
+ids = ["LOSERATING"]
+why = "it takes an escape from four stars or more, and the save counts the stars that were lost only all together"
+
+[[untied]]
+ids = ["TAXIPASSANGER"]
+why = "it takes one ride in a taxi from one island to another without skipping it, and the save has only the miles of all rides together"
 
 [[untied]]
 ids = ["E2FREEFALL"]
 why = "it takes more than 760 metres of free fall before the parachute opens, in one jump. The game measures that fall at that moment and does not keep it in the save"
 
-[[untied]]
-ids = ["STREETLIGHTSDOWN"]
-why = "it is a race against the clock: the save has the hours the story took, but the checklist cannot ask for so few"
+# The script stops its clock after the credits, or above 31 hours, so the time of the story stays in the save.
+[[achievement]]
+id = "STREETLIGHTSDOWN"
+fields = [{ of = "story.credits_seen", each = 1 }, { of = "story.timed_hours", at_most = 30 }]
+what = "conditions"

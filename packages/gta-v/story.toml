@@ -2547,6 +2547,229 @@ items = ["feats/money-spent"]
 note = "What the three spend together, on anything. The golf club alone costs $150 million."
 
 # -------------
+# Director Mode
+# -------------
+
+# It opens on the phone once the Prologue is over. Who the story leaves behind is unlocked by its ending,
+# so no actor can be missed.
+
+[[available]]
+items = ["director-story/actor-michael"]
+after = ["missions/m_arm3"]
+
+[[available]]
+items = ["director-story/actor-franklin"]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["director-story/actor-trevor", "director-story/actor-wade"]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["director-story/actor-amanda"]
+after = ["missions/m_fam3"]
+
+[[available]]
+items = ["director-story/actor-beverly"]
+after = ["strangers/sc_rc_pa1"]
+
+[[available]]
+items = ["director-story/actor-brad"]
+after = ["missions/m_pro1"]
+
+[[available]]
+items = ["director-story/actor-cris-formage"]
+after = ["optional-strangers/sc_rc_eps8"]
+
+[[available]]
+items = ["director-story/actor-dave-norton"]
+after = ["missions/m_fib1"]
+
+[[available]]
+items = ["director-story/actor-devin-weston"]
+after = ["missions/m_fib3"]
+
+[[available]]
+items = ["director-story/actor-fabien", "director-story/actor-lazlow"]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = ["director-story/actor-floyd"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["director-story/actor-jimmy"]
+after = ["missions/m_fam1"]
+
+[[available]]
+items = ["director-story/actor-lamar", "director-story/actor-stretch"]
+after = ["missions/m_lm1"]
+
+[[available]]
+items = ["director-story/actor-maude"]
+after = ["optional-strangers/sc_rc_mau1"]
+
+[[available]]
+items = ["director-story/actor-mrs-thornhill"]
+after = ["optional-strangers/sc_rc_ni1"]
+
+[[available]]
+items = ["director-story/actor-nervous-ron"]
+after = ["missions/m_trv2"]
+
+[[available]]
+items = ["director-story/actor-patricia"]
+after = ["missions/m_mar1"]
+
+[[available]]
+items = ["director-story/actor-simeon"]
+after = ["missions/m_arm2"]
+
+[[available]]
+items = ["director-story/actor-solomon"]
+after = ["missions/m_sol1"]
+
+[[available]]
+items = ["director-story/actor-steve-haines"]
+after = ["missions/m_fib2"]
+
+[[available]]
+items = ["director-story/actor-tanisha"]
+after = ["missions/m_fra2"]
+
+[[available]]
+items = ["director-story/actor-tao-cheng"]
+after = ["missions/m_chn1"]
+
+[[available]]
+items = ["director-story/actor-tracey"]
+after = ["missions/m_fam2"]
+
+[[available]]
+items = ["director-crew/crew-chef", "director-crew/crew-daryl"]
+after = ["missions/m_rh1"]
+
+[[available]]
+items = [
+    "director-crew/crew-christian", "director-crew/crew-eddie", "director-crew/crew-gustavo",
+    "director-crew/crew-karim", "director-crew/crew-norm", "director-crew/crew-paige",
+]
+after = ["missions/m_jh1"]
+
+[[available]]
+items = ["director-crew/crew-hugh"]
+after = ["missions/m_ah2"]
+
+[[available]]
+items = ["director-crew/crew-karl"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["director-crew/crew-packie"]
+after = ["random-events/re29"]
+note = "He asks for a getaway car outside a shop he has robbed."
+
+[[available]]
+items = ["director-crew/crew-rickie"]
+after = ["missions/m_ls1"]
+
+[[available]]
+items = ["director-crew/crew-taliana"]
+after = ["random-events/re18"]
+note = "She is the woman who has crashed and wants to be driven home."
+
+[[available]]
+items = ["director-story/actor-dr-friedlander"]
+after = ["missions/m_arm3"]
+note = "Any session with him as Michael. The ending in which Michael dies unlocks him too."
+
+[[available]]
+items = ["director-special/special-andy-moon"]
+place = "Magellan Avenue, Vespucci, near the Nut Buster"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-baygor"]
+place = "Portola Drive, Rockford Hills, by the Vangelico jewelry store"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-bill-binder"]
+place = "Outside Willie's Supermarket, Paleto Bay"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-clinton"]
+place = "Marina Drive and Armadillo Avenue, Sandy Shores"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-griff"]
+place = "Larry's RV Sales, Route 68, Harmony"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-jane"]
+place = "The fountain in front of the city hall, Rockford Hills"
+note = "Walk up to her in the street and let her talk."
+
+[[available]]
+items = ["director-special/special-jerome"]
+place = "South LS Liquor, Carson Avenue and Dutch London Street, Rancho"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-jesse"]
+place = "Del Perro"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-mani"]
+place = "The Mexican market, Elgin Avenue and Hawick Avenue"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-pamela-drake"]
+place = "Vinewood Boulevard, outside the Von Crastenburg Hotel"
+note = "Walk up to her in the street and let her talk."
+
+[[available]]
+items = ["director-special/special-impotent-rage"]
+place = "The Hardcore Comic Store, Eclipse Boulevard, West Vinewood"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-special/special-zombie"]
+place = "Vinewood Boulevard and Alta Street"
+note = "Walk up to him in the street and let him talk."
+
+[[available]]
+items = ["director-animals/*"]
+note = "Eating a peyote plant makes you an animal and unlocks it. Which one it is comes by chance, and the animals of the sea are no actors."
+
+[[available]]
+items = ["director-places/*"]
+note = "In the Director Mode, choose it as the place to travel to."
+
+[[available]]
+items = ["feats/director-wild-animal"]
+after = ["peyote-plants/*"]
+note = "The golden peyote plants, which come when all others are eaten, unlock it."
+
+[[available]]
+items = ["feats/director-*-scene*", "feats/director-online-actor"]
+note = "Choose the Director Mode on the phone or in the menu of the Rockstar Editor, and an actor in the trailer."
+
+[[available]]
+items = ["feats/first-person"]
+note = "The game adds up the time in this view by itself, all three characters together."
+
+[[available]]
+items = ["feats/complete-weapon"]
+place = "Any gun shop"
+note = "It needs the largest magazine and scope, every other part, and a colour or a finish. It counts when the last thing is bought."
+
+# -------------
 # Random events
 # -------------
 

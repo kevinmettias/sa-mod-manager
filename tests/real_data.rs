@@ -600,7 +600,9 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
             ("optional-strangers", 38), ("gold-strangers", 41), ("gold-rampages", 5),
             ("gold-flight-school", 12), ("first-places", 9), ("properties", 16),
             ("peyote-plants", 27), ("murder-mystery", 7), ("sale-signs", 15), ("parachute-jumps", 13),
-            ("stock-car-races", 5), ("plane-trials", 5), ("gold-plane-trials", 5), ("feats", 4),
+            ("stock-car-races", 5), ("plane-trials", 5), ("gold-plane-trials", 5), ("feats", 11),
+            ("director-story", 27), ("director-crew", 13), ("director-special", 12), ("director-animals", 21),
+            ("director-places", 27),
         ]
         {
             assert_eq!(save.count(category, "total"), total, "{category}");

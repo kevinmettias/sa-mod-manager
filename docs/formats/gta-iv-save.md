@@ -383,8 +383,24 @@ taken back when one likes Niko less than 60, so the checklist asks for the stati
 Hi-lo cards (statistic 179) can only be played in the clubhouse, which is gone after Get Lost
 (gta.wiki, "Hi-Lo"). Bowling and QUB3D can be played in both episodes and count for nothing there.
 
-Not in the save: three strikes in a row, five rolls, ten explosions, ten counters, five minutes at six stars,
-an outrun wanted level of four stars and a taxi ride between islands.
+Liberty City Minute goes by the clock of `storytimer.sco` and not by the playing time: global 9072 has the
+hours, and the script leaves it alone once the credits were seen or it is above 31. SGTA400 has both words at 1
+and 20.99 hours, though it was played for 37.7; SGTA404 and SGTA412 have 0 and 4.24 and 6.69 hours, their
+playing time. *Confidence: verified.*
+
+Seven feats are not in the save. The program counts most of them in memory, beside a statistic that only adds up:
+
+| Achievement | What it takes | Where | What the save has |
+|---|---|---|---|
+| Turkey | three strikes in a row | the bowling script, in a variable of its own | strikes (330) |
+| Rolled Over | five rolls of a vehicle within 60 seconds | `0x5CF3B0` | rolls (264) |
+| Chain Reaction | ten vehicles blown up within 10 seconds | `0x5CF0F4` | chain reactions (263) |
+| Finish Him | ten counters within 4 minutes | `0x5CF450` | counters (292) |
+| One Man Army | five minutes at six stars in one go | `0x5CF94C` | time at six stars (46) |
+| Walk Free | an escape from four stars or more | `0x5CF7D7` | stars evaded (279) |
+| It'll Cost Ya | a taxi ride from one island to another that was not skipped | `taxi.sco`, in variables of its own | miles in taxis |
+
+*Confidence: verified in `GTAIV.exe` (Complete Edition) and the scripts.*
 
 Statistic 84 is the longest wheelie in metres: `GTAIV.exe` (Complete Edition, at `0x5CF034`) gives "Wheelie
 Rider", which asks for 500 feet, once it is at least 152.0.

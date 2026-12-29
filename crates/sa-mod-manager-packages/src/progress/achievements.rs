@@ -49,11 +49,11 @@ enum Ask
         patterns: Patterns,
         needed: Option<u64>,
     },
-    /// Every value of the save that the patterns name has to be this high.
+    /// Every value of the save that the patterns name has to be within the bound.
     Each
     {
         patterns: Patterns,
-        at_least: f64,
+        bound: Bound,
     },
     /// The values of the save that the patterns name have to be this high together.
     Sum
@@ -66,6 +66,27 @@ enum Ask
     {
         needed: u64,
     },
+}
+
+/// What a value of the save has to be.
+#[derive(Clone, Copy, Debug)]
+enum Bound
+{
+    AtLeast(f64),
+    /// What only gets higher, such as a time, is out of reach once it is above this.
+    AtMost(f64),
+}
+
+impl Bound
+{
+    fn holds(self, value: f64) -> bool
+    {
+        return match self
+        {
+            Self::AtLeast(least) => value >= least,
+            Self::AtMost(most) => value <= most,
+        };
+    }
 }
 
 /// The names of items or values, in which a `*` stands for any characters.
@@ -314,7 +335,7 @@ impl Ask
         return match self
         {
             Self::Items { patterns, needed } => items_in_save(patterns, *needed, &save.lists),
-            Self::Each { patterns, at_least } => values_in_save(patterns, *at_least, save.fields),
+            Self::Each { patterns, bound } => values_in_save(patterns, *bound, save.fields),
             Self::Sum { patterns, needed } => sum_in_save(patterns, *needed, save.fields),
             Self::GamePercent { needed } => save.game_percent.map(|percent| {
                 return Reached { done: percent.min(*needed), needed: *needed, unknown: 0, left: Vec::new() };
@@ -399,7 +420,7 @@ fn add_category(reached: &mut Reached, category: &ProgressCategory, shown: &Cate
     }
 }
 
-fn values_in_save(patterns: &Patterns, at_least: f64, fields: &[AnnotatedField]) -> Option<Reached>
+fn values_in_save(patterns: &Patterns, bound: Bound, fields: &[AnnotatedField]) -> Option<Reached>
 {
     let mut reached = Reached::default();
     for field in fields.iter().filter(|field| return patterns.name(&field.path))
@@ -407,11 +428,19 @@ fn values_in_save(patterns: &Patterns, at_least: f64, fields: &[AnnotatedField])
         reached.needed = reached.needed.saturating_add(1);
         match field.value.as_f64()
         {
-            Some(value) if value >= at_least => reached.done = reached.done.saturating_add(1),
+            Some(value) if bound.holds(value) => reached.done = reached.done.saturating_add(1),
             Some(value) =>
             {
                 let name = name_of_value(patterns, field);
-                reached.left.push(LeftForAchievement { key: field.path.clone(), name, steps: steps_of_value(value, at_least) });
+                let (name, steps) = match bound
+                {
+                    Bound::AtLeast(least) => (name, steps_of_value(value, least)),
+                    Bound::AtMost(most) =>
+                    {
+                        (format!("{name} ({}, and it may be {} at most)", whole(value.ceil()), whole(most)), None)
+                    }
+                };
+                reached.left.push(LeftForAchievement { key: field.path.clone(), name, steps });
             }
             None => reached.unknown = reached.unknown.saturating_add(1),
         }

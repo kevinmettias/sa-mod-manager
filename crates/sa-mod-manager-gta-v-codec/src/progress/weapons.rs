@@ -133,6 +133,31 @@ const WEAPONS: [Weapon; 34] = [
     weapon("weapon_pistol50", 38, Shared(Pistol), 0b1),
 ];
 
+/// A weapon the gun shops fit parts to: its name, the parts it has when nothing is
+/// left to buy, and the finishes that stand for a colour, a bit each. Of the
+/// magazines and scopes only the largest is asked for.
+const FITTED: [(&str, u32, u32); 19] = [
+    ("weapon_pistol", 0b1_1100, 0b10_0000),
+    ("weapon_combatpistol", 0b1110, 0b1_0000),
+    ("weapon_appistol", 0b1110, 0b11_0000),
+    ("weapon_pistol50", 0b1110, 0b1_0000),
+    ("weapon_microsmg", 0b1_1110, 0b110_0000),
+    ("weapon_smg", 0b111_1000, 0b1_0000_0000),
+    ("weapon_assaultsmg", 0b1_1110, 0b10_0000),
+    ("weapon_assaultrifle", 0b1111_1000, 0b1_0000_0000),
+    ("weapon_carbinerifle", 0b1_1110_1000, 0b10_0000_0000),
+    ("weapon_advancedrifle", 0b1_1110, 0b10_0000),
+    ("weapon_mg", 0b110, 0b1_0000),
+    ("weapon_combatmg", 0b1_1100, 0b10_0000),
+    ("weapon_pumpshotgun", 0b11, 0b1_1100),
+    ("weapon_sawnoffshotgun", 0, 0b1),
+    ("weapon_assaultshotgun", 0b1_1110, 0),
+    ("weapon_bullpupshotgun", 0b111, 0),
+    ("weapon_sniperrifle", 0b1101, 0b1_0000),
+    ("weapon_heavysniper", 0b1010, 0),
+    ("weapon_grenadelauncher", 0b111, 0),
+];
+
 /// Weapons of later updates that take the ammunition of the first ones. They
 /// stand in a list of their own, in no fixed slot.
 const LATER_WEAPONS: [(&str, Ammunition); 12] = [
@@ -232,6 +257,19 @@ impl Loadout
         return first.chain(later).collect();
     }
 
+    /// How many of his weapons have every part and a colour or a finish, which is
+    /// what the game asks for when something was bought in a gun shop.
+    fn complete(&self, word: impl Fn(usize) -> Option<u32>) -> usize
+    {
+        let is_complete = |slot: &Slot| {
+            let held = word(slot.weapon)?;
+            let (_, needed, finishes) = *FITTED.iter().find(|(name, _, _)| return stat_hash(name) == held)?;
+            let (parts, tint) = (word(slot.parts?)?, word(slot.tint?)?);
+            return Some(parts & needed == needed && (tint != 0 || parts & finishes != 0));
+        };
+        return self.slots.iter().filter(|slot| return is_complete(slot) == Some(true)).count();
+    }
+
     /// How much he has, or `None` when he carries nothing that takes it.
     fn held(&self, ammunition: Ammunition, word: impl Fn(usize) -> Option<u32>) -> Option<i32>
     {
@@ -247,6 +285,8 @@ pub(crate) struct Carried
     /// `None` for a kind that none of his weapons takes.
     pub(super) ammunition: Vec<Option<i32>>,
     pub(super) weapons: Vec<Option<bool>>,
+    /// How many of the weapons have every part and a colour.
+    pub(super) complete: i32,
 }
 
 impl Carried
@@ -255,7 +295,7 @@ impl Carried
     pub(super) fn read(script: &Instance<'_, '_>) -> Option<Self>
     {
         let word = |at: usize| return read_u32_be(script.container.body(), at);
-        let mut carried = Self { ammunition: Vec::new(), weapons: Vec::new() };
+        let mut carried = Self { ammunition: Vec::new(), weapons: Vec::new(), complete: 0 };
         for character in 0..CHARACTERS
         {
             let loadout = Loadout::find(script, character)?;
@@ -263,6 +303,8 @@ impl Carried
             carried.weapons.extend(WEAPONS.map(|weapon| {
                 return Some(word(loadout.slots.get(weapon.slot)?.weapon)? == stat_hash(weapon.name));
             }));
+            let complete = i32::try_from(loadout.complete(word)).unwrap_or(i32::MAX);
+            carried.complete = carried.complete.saturating_add(complete);
         }
         return Some(carried);
     }

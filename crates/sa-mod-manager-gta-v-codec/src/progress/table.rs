@@ -11,6 +11,7 @@
 //! encoded again.
 
 use super::characters::{CHARACTERS, VALUE_COUNT};
+use super::director::{ANIMALS, CREW, Director, PLACES as DIRECTOR_PLACES, SPECIAL_ACTORS, STORY_ACTORS};
 use super::feats::{Feats, PARACHUTE_JUMPS, PLANE_TRIALS, STOCK_CAR_RACES};
 use super::homes::Homes;
 use super::items;
@@ -22,7 +23,7 @@ use crate::HEADER_SIZE;
 use crate::pso::Container;
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-6";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-7";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
@@ -107,6 +108,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
         write_carried(&mut characters, progress.carried.as_ref());
         write_homes(&mut characters, &progress.homes);
         write_feats(&mut characters, &progress.feats);
+        write_director(&mut characters, &progress);
         put_u32(&mut numbers, STATUS_READ);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, container.checksum.stored);
@@ -120,6 +122,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
         write_carried(&mut characters, None);
         write_homes(&mut characters, &Homes::default());
         write_feats(&mut characters, &Feats::default());
+        write_director(&mut characters, &Progress::unrecorded());
         put_u32(&mut numbers, STATUS_UNREADABLE);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, 0);
@@ -272,7 +275,7 @@ fn write_homes(table: &mut Vec<u8>, homes: &Homes)
     }
 }
 
-/// The last part, what the game's own list has no entry for: how many figures,
+/// The part before the last, what the game's own list has no entry for: how many figures,
 /// parachute jumps, stock car races and stunt plane trials follow, then these.
 fn write_feats(table: &mut Vec<u8>, feats: &Feats)
 {
@@ -281,6 +284,32 @@ fn write_feats(table: &mut Vec<u8>, feats: &Feats)
     parts.flags(PARACHUTE_JUMPS, |jump| return word_bit(&[feats.jumps?], jump));
     parts.values(feats.stock_cars.as_deref(), STOCK_CAR_RACES);
     parts.values(feats.plane_trials.as_deref(), PLANE_TRIALS);
+    for count in &parts.counts
+    {
+        put_u32(table, *count);
+    }
+    parts.bytes.resize(parts.bytes.len().next_multiple_of(WORD), 0);
+    table.extend_from_slice(&parts.bytes);
+}
+
+/// The last part, what achievements ask for beside the story: the counts of the
+/// nine lists after them, then how often a scene of the Director Mode was started,
+/// the seconds in first person and how many weapons have every part, then a byte
+/// for each actor of the story, of the crews and of the special ones, for each
+/// animal and place, and for the Online character.
+fn write_director(table: &mut Vec<u8>, progress: &Progress)
+{
+    let director = &progress.director;
+    let mut parts = Sections::default();
+    parts.numbers(&[director.scenes]);
+    parts.numbers(&[progress.first_person]);
+    parts.numbers(&[progress.carried.as_ref().map(|carried| return carried.complete)]);
+    parts.listed_flags(&STORY_ACTORS, |bit| return word_bit(&[director.story_actors?], bit));
+    parts.listed_flags(&CREW, |bit| return word_bit(&[director.crew?], bit));
+    parts.listed_flags(&SPECIAL_ACTORS, |bit| return word_bit(&[director.special_actors?], bit));
+    parts.listed_flags(&ANIMALS, |bit| return word_bit(&[director.animals?], bit));
+    parts.listed_flags(&DIRECTOR_PLACES, |bit| return word_bit(&[director.places?], bit));
+    parts.values(director.online_actor.map(|played| return [u8::from(played)]).as_ref().map(<[u8; 1]>::as_slice), 1);
     for count in &parts.counts
     {
         put_u32(table, *count);
@@ -421,6 +450,8 @@ impl Progress
             homes: Homes::default(),
             uncovered: None,
             feats: Feats::default(),
+            director: Director::default(),
+            first_person: None,
         };
     }
 

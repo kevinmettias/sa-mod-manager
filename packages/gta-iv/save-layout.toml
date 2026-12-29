@@ -1495,6 +1495,28 @@ count = 26
 stride = 4
 element = { type = "i32", category = "completion", description = "Best score of the mission, 0 to 100; 0 before it is scored. The Ballad of Gay Tony only.", confidence = "verified", source = "main.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }
 
+# What `storytimer.sco` looks at for the achievement "Liberty City Minute": that the credits were shown
+# (globals 9068 and 9069), and the playing time in hours (9072), which it stops writing above 31.
+[[format.field]]
+path = "story.credits_seen"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 56352 }
+type = "i32"
+category = "completion"
+description = "The story was finished and its credits were seen."
+confidence = "verified"
+source = "endcreditroll.sco, storytimer.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-28"
+
+[[format.field]]
+path = "story.timed_hours"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 56364 }
+type = "f32"
+category = "completion"
+description = "Hours the story took, or has taken so far. It stands still after the credits and above 31."
+confidence = "verified"
+source = "storytimer.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-28"
+
 # The five helicopter tours, and the fourteen bridges a helicopter was flown under. Every story has its own.
 [[format.array]]
 path = "completion.helicopter_tours"

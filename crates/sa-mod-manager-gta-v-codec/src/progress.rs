@@ -19,6 +19,7 @@ mod body_edit;
 mod characters;
 mod collection_edits;
 mod decoded;
+mod director;
 mod edits;
 mod explored;
 mod feats;
@@ -39,6 +40,7 @@ pub(crate) use self::edits::writes_for;
 pub(crate) use self::table::append_progress_table;
 
 use self::explored::UncoveredSquares;
+use self::director::Director;
 use self::feats::Feats;
 use self::homes::Homes;
 use self::player_place::Whereabouts;
@@ -112,6 +114,9 @@ pub(crate) struct Progress
     pub(crate) homes: Homes,
     pub(crate) uncovered: Option<UncoveredSquares>,
     pub(crate) feats: Feats,
+    pub(crate) director: Director,
+    /// How long it was played in first person, in seconds.
+    pub(crate) first_person: Option<i32>,
 }
 
 impl Progress
@@ -123,6 +128,7 @@ impl Progress
             .as_ref()
             .and_then(|script| return script.structure("COMP_PERCENT_SAVED_ARRAY"));
         let wide = |name: &str| return wide_stat(container, name);
+        let seconds = |name: &str| return i32::try_from(wide(name)?.checked_div(1000)?).ok();
         let word = |name: &str| return script.as_ref()?.int(name).map(i32::cast_unsigned);
         return Self {
             percentage: list
@@ -150,7 +156,9 @@ impl Progress
                 .iter()
                 .map(|name| return int_stat(container, name))
                 .collect(),
-            played: wide("PLAYING_TIME").and_then(|milliseconds| return i32::try_from(milliseconds.checked_div(1000)?).ok()),
+            played: seconds("PLAYING_TIME"),
+            first_person: seconds("FIRST_PERSON_CAM_TIME"),
+            director: script.as_ref().map(Director::read).unwrap_or_default(),
             results: script.as_ref().map(Results::read).unwrap_or_default(),
             characters: Characters::find(container).map_or_else(
                 || return vec![None; characters::VALUE_COUNT],

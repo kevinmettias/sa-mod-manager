@@ -47,7 +47,7 @@ endian = "big"
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-6"
+marker = "GTA-V-PROGRESS-7"
 position = "after"
 
 [[format.field]]
@@ -2452,6 +2452,87 @@ confidence = "verified"
 source = "progress table written by the gta-v.save codec"
 
 [[format.field]]
+path = "table.director_scenes_started_count"
+at = { anchor = "table", plus = 0x3010 }
+type = "u32"
+category = "table"
+description = "Items recorded in the scenes started section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_first_person_time_count"
+at = { anchor = "table", plus = 0x3014 }
+type = "u32"
+category = "table"
+description = "Items recorded in the time in first person section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_complete_weapons_count"
+at = { anchor = "table", plus = 0x3018 }
+type = "u32"
+category = "table"
+description = "Items recorded in the complete weapons section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_story_actors_count"
+at = { anchor = "table", plus = 0x301c }
+type = "u32"
+category = "table"
+description = "Items recorded in the story actors section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_crew_count"
+at = { anchor = "table", plus = 0x3020 }
+type = "u32"
+category = "table"
+description = "Items recorded in the heist crews section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_special_actors_count"
+at = { anchor = "table", plus = 0x3024 }
+type = "u32"
+category = "table"
+description = "Items recorded in the special actors section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_animals_count"
+at = { anchor = "table", plus = 0x3028 }
+type = "u32"
+category = "table"
+description = "Items recorded in the animals section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_places_count"
+at = { anchor = "table", plus = 0x302c }
+type = "u32"
+category = "table"
+description = "Items recorded in the places of the Director Mode section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.director_online_actor_count"
+at = { anchor = "table", plus = 0x3030 }
+type = "u32"
+category = "table"
+description = "Items recorded in the Online character section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
 path = "table.characters_count"
 at = { anchor = "table", plus = 0xfc }
 type = "u32"
@@ -3085,6 +3166,114 @@ type = "u8"
 category = "results"
 description = "Medal of the best time in the stunt plane time trial: 3 gold, 2 silver, 1 bronze, 0 none."
 confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.scenes_started"
+at = { anchor = "table", plus = 0x3034 }
+count = { field = "table.director_scenes_started_count" }
+
+[format.array.element]
+type = "i32"
+category = "results"
+description = "How often a scene of the Director Mode was started."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "feats.first_person_seconds"
+at = { anchor = "table", plus = 0x3038 }
+count = { field = "table.director_first_person_time_count" }
+
+[format.array.element]
+type = "i32"
+category = "results"
+description = "How long it was played in first person, in seconds."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "feats.complete_weapons"
+at = { anchor = "table", plus = 0x303c }
+count = { field = "table.director_complete_weapons_count" }
+
+[format.array.element]
+type = "i32"
+category = "results"
+description = "How many weapons that the three carry have the largest magazine and scope, every other part, and a colour or a finish."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.story_actors"
+at = { anchor = "table", plus = 0x3040 }
+count = { field = "table.director_story_actors_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Actor from the story unlocked for the Director Mode."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.crew"
+at = { anchor = "table", plus = 0x305b }
+count = { field = "table.director_crew_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Member of a heist crew unlocked for the Director Mode."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.special_actors"
+at = { anchor = "table", plus = 0x3068 }
+count = { field = "table.director_special_actors_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Special actor unlocked for the Director Mode."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.animals"
+at = { anchor = "table", plus = 0x3074 }
+count = { field = "table.director_animals_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Animal unlocked for the Director Mode."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.places"
+at = { anchor = "table", plus = 0x308a }
+count = { field = "table.director_places_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "Place that was travelled to in the Director Mode."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "director.online_actor"
+at = { anchor = "table", plus = 0x30a5 }
+count = { field = "table.director_online_actor_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "One of the player's own characters of GTA Online was played in the Director Mode. Not recorded once ten other actors were played after it."
+confidence = "documented"
 source = "docs/formats/gta-v-save.md"
 
 [[format.region]]

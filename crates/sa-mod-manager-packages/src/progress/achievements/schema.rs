@@ -2,7 +2,7 @@
 //! item of the checklist, and every achievement stands in it once.
 
 use crate::prelude::*;
-use super::{AchievementTie, AchievementTies, Ask, Patterns};
+use super::{AchievementTie, AchievementTies, Ask, Bound, Patterns};
 use super::super::schema::ProgressLayout;
 use super::super::story::item_key;
 
@@ -78,6 +78,7 @@ struct FieldsSchema
 {
     of: PatternsSchema,
     each: Option<f64>,
+    at_most: Option<f64>,
     sum: Option<u64>,
 }
 
@@ -178,7 +179,7 @@ fn read_tie(achievement: AchievementSchema, progress: &ProgressLayout) -> Result
     for schema in fields
     {
         asks.push(read_values(schema).ok_or_else(|| {
-            return refuse("needs `of` in each of its `fields`, and either `each` or a `sum` above 0");
+            return refuse("needs `of` in each of its `fields`, and one of `each`, `at_most` and a `sum` above 0");
         })?);
     }
     if let Some(needed) = game_percent
@@ -199,10 +200,11 @@ fn read_tie(achievement: AchievementSchema, progress: &ProgressLayout) -> Result
 fn read_values(schema: FieldsSchema) -> Option<Ask>
 {
     let patterns = schema.of.read()?;
-    return match (schema.each, schema.sum)
+    return match (schema.each, schema.at_most, schema.sum)
     {
-        (Some(at_least), None) if at_least.is_finite() => Some(Ask::Each { patterns, at_least }),
-        (None, Some(needed)) if needed > 0 => Some(Ask::Sum { patterns, needed }),
+        (Some(least), None, None) if least.is_finite() => Some(Ask::Each { patterns, bound: Bound::AtLeast(least) }),
+        (None, Some(most), None) if most.is_finite() => Some(Ask::Each { patterns, bound: Bound::AtMost(most) }),
+        (None, None, Some(needed)) if needed > 0 => Some(Ask::Sum { patterns, needed }),
         _ => None,
     };
 }

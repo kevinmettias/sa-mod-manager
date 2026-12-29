@@ -66,6 +66,8 @@ pub(super) struct SavedResults
     pub(super) carried: Option<Carried>,
     /// The states of the first houses the player can save in.
     pub(super) houses: Vec<i32>,
+    /// The noted actors of the Director Mode: place, number and model.
+    pub(super) actors: Vec<(usize, i32, i32)>,
     /// A top-level member this save does not hold.
     pub(super) without: Option<&'static str>,
 }
@@ -169,6 +171,7 @@ impl SavedResults
             ),
             ("SEA_RACE_SAVED_STRUCT", self.numbers(&["iSeaRaceWon"])),
             ("TENNIS_SAVE_DATA", self.numbers(&["TENNIS_iSavedFlags"])),
+            ("DIRECTOR_SAVED_STRUCT", self.director()),
             ("BASEJUMP_SAVED_STRUCT", self.numbers(&["BJ_iCompletedFlags"])),
             (
                 "RANDOM_EVENTS_SAVED",
@@ -303,6 +306,33 @@ impl SavedResults
                 ]),
             ),
         ]);
+    }
+
+    /// What was unlocked in the Director Mode, and the noted actors: ten of the
+    /// player's own choice, the ten that were played last, and one place more.
+    fn director(&self) -> Saved
+    {
+        let noted = |list: &str| {
+            let actors = (0..21usize).map(|place| {
+                let noted = self.actors.iter().find(|(at, ..)| return *at == place);
+                let (actor, model) = noted.map_or((0, 0), |(_, actor, model)| return (*actor, *model));
+                return (format!("{list}{place}"), Saved::Int(if list.ends_with("model") { model } else { actor }));
+            });
+            return group(actors);
+        };
+        return group(
+            [
+                "BitsetCharacterStoryUnlock",
+                "BitsetCharacterHeistUnlock",
+                "BitsetCharacterSpecialUnlock",
+                "BitsetCharacterAnimalUnlock",
+                "BitsetTravelLocationRevealed",
+                "DirMode_LaunchCount",
+            ]
+            .map(|name| return (name, self.number(name)))
+            .into_iter()
+            .chain(["DirMode_bookmarkcat", "DirMode_bookmarkmodel"].map(|list| return (list, noted(list)))),
+        );
     }
 
     fn strangers(&self) -> Saved

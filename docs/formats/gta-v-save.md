@@ -280,7 +280,34 @@ say so. "Owner's save" here is the Enhanced save at 50.8%, 2026-12-26.
 - **Money spent:** the integer stats `SP0_MONEY_TOTAL_SPENT`, `SP1_` and `SP2_`, added up.
   *Confidence: documented. Source: `achievement_controller.c`.*
 
-**What the achievements for this ask:** one person brought to the Altruists, stocks above
+- **Director Mode:** `DIRECTOR_SAVED_STRUCT`. `BitsetCharacterStoryUnlock`,
+  `BitsetCharacterHeistUnlock`, `BitsetCharacterSpecialUnlock` and
+  `BitsetCharacterAnimalUnlock` have a bit for each actor, `BitsetTravelLocationRevealed` one
+  for each place, and `DirMode_LaunchCount` is how often a scene was started. The order of the
+  bits is in `progress/director.rs`; story bit 15 (Lester) and special bit 9 (the mime) are
+  never set, and the game's own count leaves them out. Of the places, bits 0, 1 and 29 are not
+  places to find. `DirMode_bookmarkcat10` to `19` are the ten actors that were played last,
+  where 328 and 329 are the Online characters. *Confidence: the actors are verified (24 from
+  the story, 8 of the crews and 2 special ones in an owner's save, which fit its missions),
+  the rest documented; 0 in the owner's saves. Source: `director_mode.c`, and the scripts of
+  the heist boards and random events that set the bits
+  ([decompiled scripts](https://github.com/calamity-inc/GTA-V-Decompiled-Scripts)).*
+- **Time in first person:** the 64-bit stat `FIRST_PERSON_CAM_TIME`, in milliseconds.
+  *Confidence: verified — with the time in third person it makes up `PLAYING_TIME` within
+  0.1 seconds. Source: `achievement_controller.c`.*
+- **A weapon with every part:** the parts and the colour of each weapon, which are in the
+  record of the weapons ("Weapons and ammunition"). The gun shop asks for each part it sells
+  for the weapon, of the magazines and scopes only for the largest, and for a colour or a
+  special finish. *Confidence: documented; none in the owner's saves. Source:
+  `gunclub_shop.c`.*
+
+**What the achievements for these ask:** 15 hours in first person, Online included; one weapon
+with every part; for the Director Mode 1, 5 and 10 started scenes, where 5 and 10 videos from
+the Rockstar Editor do as well, every actor of a kind unlocked and then a scene as one of them,
+every place travelled to, and a scene as an Online character. *Source:
+`achievement_controller.c`, `gunclub_shop.c`, `director_mode.c`.*
+
+**What the achievements for the rest ask:** one person brought to the Altruists, stocks above
 0, 200 million spent, and one gold medal or first place in each of six kinds of hobby
 (flight school, shooting range, sea, street and off-road race, triathlon). *Source:
 `achievement_controller.c`.*
@@ -291,6 +318,10 @@ say so. "Owner's save" here is the Enhanced save at 50.8%, 2026-12-26.
   set when one was offered, and all of them are cleared when none is left (`main.c`).
 - The seven secret peyote plants. The game stops writing the flags after the 27th
   plant, and the secret ones come after it (`animal_controller.c`).
+- Three stars for three minutes with all three characters together (`ACH21`), and to be eaten by
+  a shark (`ACH22`). `achievement_controller.c` gives both and keeps nothing.
+- A vehicle with every part (`ACH28`). The save has the parts of the vehicles in a garage, but
+  how many there are for a model is in the archives of the game.
 - The seventh off-road slot in `OFFROAD_RANKS`: no race of the game's list uses it.
 
 ### The stats
@@ -347,7 +378,7 @@ flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-6`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-7`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -408,7 +439,12 @@ flying, shooting, stealth and armour.
 | 0x2fec | figures (i32): people brought to the Altruists, what was made with stocks, what the three spent, at most 2,147,483,647 |
 | 0x2ff8, 0x3005, 0x300a | one byte an item: jumps landed, stock car races won, and the medal in each trial (3 gold, 2 silver, 1 bronze, 0 none) |
 
-The table ends at 0x3010.
+| 0x3010 | 9 item counts for what follows, in its order, each 0 when not recorded |
+| 0x3034, 0x3038, 0x303c | i32 each: scenes started in the Director Mode, seconds in first person, weapons with every part |
+| 0x3040, 0x305b, 0x3068, 0x3074, 0x308a | one byte an item, 1 when unlocked: 27 actors from the story, 13 of the heist crews, 12 special ones, 22 animals (the last is the wild animal), 27 places |
+| 0x30a5 | 1 byte, whether an Online character was among the last actors |
+
+The table ends at 0x30a8.
 
 **Unrecorded is never "not done".** A section the save does not hold has the item
 count 0, and a number it does not hold is -1 (or not a number).

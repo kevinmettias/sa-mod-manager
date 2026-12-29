@@ -897,6 +897,148 @@ item = [
     { id = "gold-trial-altitude", name = "Altitude" },
 ]
 
+# The Director Mode keeps what it unlocked in the save of the story. The order of each list is
+# that of the game's bits; the mime and Lester have one too, which nothing ever sets.
+[[category]]
+id = "director-story"
+name = "Director Mode: actors from the story"
+state = { array = "director.story_actors" }
+mark = { never = "the game unlocks it by itself when the story or the scene gets there" }
+item = [
+    { id = "actor-michael", name = "Michael De Santa" },
+    { id = "actor-franklin", name = "Franklin Clinton" },
+    { id = "actor-trevor", name = "Trevor Philips" },
+    { id = "actor-amanda", name = "Amanda De Santa" },
+    { id = "actor-beverly", name = "Beverly Felton" },
+    { id = "actor-brad", name = "Brad Snider" },
+    { id = "actor-cris-formage", name = "Cris Formage" },
+    { id = "actor-dave-norton", name = "Dave Norton" },
+    { id = "actor-devin-weston", name = "Devin Weston" },
+    { id = "actor-dr-friedlander", name = "Dr. Friedlander" },
+    { id = "actor-fabien", name = "Fabien LaRouche" },
+    { id = "actor-floyd", name = "Floyd Hebert" },
+    { id = "actor-jimmy", name = "Jimmy De Santa" },
+    { id = "actor-lamar", name = "Lamar Davis" },
+    { id = "actor-lazlow", name = "Lazlow Jones" },
+    { id = "actor-maude", name = "Maude Eccles" },
+    { id = "actor-mrs-thornhill", name = "Mrs. Thornhill" },
+    { id = "actor-nervous-ron", name = "Nervous Ron" },
+    { id = "actor-patricia", name = "Patricia Madrazo" },
+    { id = "actor-simeon", name = "Simeon Yetarian" },
+    { id = "actor-solomon", name = "Solomon Richards" },
+    { id = "actor-steve-haines", name = "Steve Haines" },
+    { id = "actor-stretch", name = "Stretch" },
+    { id = "actor-tanisha", name = "Tanisha Jackson" },
+    { id = "actor-tao-cheng", name = "Tao Cheng" },
+    { id = "actor-tracey", name = "Tracey De Santa" },
+    { id = "actor-wade", name = "Wade Hebert" },
+]
+
+[[category]]
+id = "director-crew"
+name = "Director Mode: heist crews"
+state = { array = "director.crew" }
+mark = { never = "the game unlocks it by itself when the story or the scene gets there" }
+item = [
+    { id = "crew-chef", name = "Chef" },
+    { id = "crew-christian", name = "Christian Feltz" },
+    { id = "crew-daryl", name = "Daryl Johns" },
+    { id = "crew-eddie", name = "Eddie Toh" },
+    { id = "crew-gustavo", name = "Gustavo Mota" },
+    { id = "crew-hugh", name = "Hugh Welsh" },
+    { id = "crew-karim", name = "Karim Denz" },
+    { id = "crew-karl", name = "Karl Abolaji" },
+    { id = "crew-norm", name = "Norm Richards" },
+    { id = "crew-packie", name = "Packie McReary" },
+    { id = "crew-paige", name = "Paige Harris" },
+    { id = "crew-rickie", name = "Rickie Lukens" },
+    { id = "crew-taliana", name = "Taliana Martinez" },
+]
+
+[[category]]
+id = "director-special"
+name = "Director Mode: special actors"
+state = { array = "director.special_actors" }
+mark = { never = "the game unlocks it by itself when the story or the scene gets there" }
+item = [
+    { id = "special-andy-moon", name = "Andy Moon" },
+    { id = "special-baygor", name = "Baygor" },
+    { id = "special-bill-binder", name = "Bill Binder" },
+    { id = "special-clinton", name = "Clinton" },
+    { id = "special-griff", name = "Griff" },
+    { id = "special-jane", name = "Jane" },
+    { id = "special-jerome", name = "Jerome" },
+    { id = "special-jesse", name = "Jesse" },
+    { id = "special-mani", name = "Mani" },
+    { id = "special-pamela-drake", name = "Pamela Drake" },
+    { id = "special-impotent-rage", name = "Impotent Rage" },
+    { id = "special-zombie", name = "Zombie" },
+]
+
+[[category]]
+id = "director-animals"
+name = "Director Mode: animals"
+state = { array = "director.animals" }
+mark = { never = "the game unlocks it by itself when the story or the scene gets there" }
+item = [
+    { id = "animal-boar", name = "Boar" },
+    { id = "animal-cat", name = "Cat" },
+    { id = "animal-cow", name = "Cow" },
+    { id = "animal-coyote", name = "Coyote" },
+    { id = "animal-deer", name = "Deer" },
+    { id = "animal-husky", name = "Husky" },
+    { id = "animal-mountain-lion", name = "Mountain lion" },
+    { id = "animal-pig", name = "Pig" },
+    { id = "animal-poodle", name = "Poodle" },
+    { id = "animal-pug", name = "Pug" },
+    { id = "animal-rabbit", name = "Rabbit" },
+    { id = "animal-retriever", name = "Retriever" },
+    { id = "animal-rottweiler", name = "Rottweiler" },
+    { id = "animal-shepherd", name = "Shepherd" },
+    { id = "animal-westy", name = "Westy" },
+    { id = "animal-chickenhawk", name = "Chickenhawk" },
+    { id = "animal-cormorant", name = "Cormorant" },
+    { id = "animal-crow", name = "Crow" },
+    { id = "animal-hen", name = "Hen" },
+    { id = "animal-pigeon", name = "Pigeon" },
+    { id = "animal-seagull", name = "Seagull" },
+]
+
+[[category]]
+id = "director-places"
+name = "Director Mode: places"
+state = { array = "director.places" }
+mark = { never = "the game unlocks it by itself when the story or the scene gets there" }
+item = [
+    { id = "place-ls-international-airport", name = "LS International Airport" },
+    { id = "place-docks", name = "Docks" },
+    { id = "place-ls-downtown", name = "LS Downtown" },
+    { id = "place-del-perro-pier", name = "Del Perro Pier" },
+    { id = "place-vinewood-hills", name = "Vinewood Hills" },
+    { id = "place-wind-farm", name = "Wind Farm" },
+    { id = "place-sandy-shores", name = "Sandy Shores" },
+    { id = "place-stab-city", name = "Stab City" },
+    { id = "place-fort-zancudo", name = "Fort Zancudo" },
+    { id = "place-canyon", name = "Canyon" },
+    { id = "place-cable-car", name = "Cable Car" },
+    { id = "place-paleto-bay", name = "Paleto Bay" },
+    { id = "place-lighthouse", name = "Lighthouse" },
+    { id = "place-vineyard", name = "Vineyard" },
+    { id = "place-richards-majestic", name = "Richards Majestic" },
+    { id = "place-golf-club", name = "Golf Club" },
+    { id = "place-altruist-camp", name = "Altruist Camp" },
+    { id = "place-power-station", name = "Power Station" },
+    { id = "place-sawmill", name = "Sawmill" },
+    { id = "place-quarry-pit", name = "Quarry Pit" },
+    { id = "place-land-act-dam", name = "Land Act Dam" },
+    { id = "place-storm-drain", name = "Storm Drain" },
+    { id = "place-observatory", name = "Observatory" },
+    { id = "place-radio-telescope-array", name = "Radio Telescope Array" },
+    { id = "place-lsu", name = "LSU" },
+    { id = "place-cove", name = "Cove" },
+    { id = "place-mount-gordo", name = "Mount Gordo" },
+]
+
 # What an achievement asks for and no other category shows. The camp of the Altruists
 # opens its gate for a fight with the fourth person, and the game writes 1000 when it is won.
 [[category]]
@@ -908,6 +1050,13 @@ item = [
     { id = "altruist-camp", name = "Win the fight in the Altruist camp", state = { field = "feats.figures[0]", at_least = 1000 } },
     { id = "stock-profit", name = "Make a profit with stocks over all", state = { field = "feats.figures[1]", at_least = 1 } },
     { id = "money-spent", name = "Spend $200 million", state = { field = "feats.figures[2]", at_least = 200000000 }, amount = { called = "dollars" } },
+    { id = "first-person", name = "Play for 15 hours in first person", state = { field = "feats.first_person_seconds[0]", at_least = 54000 }, amount = { called = "seconds" } },
+    { id = "complete-weapon", name = "Fit every part and a colour to a weapon", state = { field = "feats.complete_weapons[0]", at_least = 1 } },
+    { id = "director-first-scene", name = "Start a scene in the Director Mode", state = { field = "director.scenes_started[0]", at_least = 1 } },
+    { id = "director-5-scenes", name = "Start 5 scenes in the Director Mode", state = { field = "director.scenes_started[0]", at_least = 5 }, amount = { called = "scenes" } },
+    { id = "director-10-scenes", name = "Start 10 scenes in the Director Mode", state = { field = "director.scenes_started[0]", at_least = 10 }, amount = { called = "scenes" } },
+    { id = "director-wild-animal", name = "Unlock the wild animal for the Director Mode", state = { field = "director.animals[21]", equals = 1 } },
+    { id = "director-online-actor", name = "Play your Online character in the Director Mode", state = { field = "director.online_actor[0]", equals = 1 } },
 ]
 
 # Who died in the ending is never played again, so what is changed on him does nothing.

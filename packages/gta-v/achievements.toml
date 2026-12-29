@@ -145,9 +145,22 @@ id = "ACH29"
 items = ["knife-flights/*", { of = "under-the-bridge/*", needed = 50 }]
 what = "flights"
 
+# Pimp My Sidearm: the gun shop looks at one weapon after each purchase.
+[[achievement]]
+id = "ACH26"
+items = ["feats/complete-weapon"]
+
 [[untied]]
-ids = ["ACH21", "ACH22", "ACH26", "ACH28"]
-why = "the game gives it the moment it happens and notes nothing in the save"
+ids = ["ACH21"]
+why = "it asks for 3 minutes with three stars while all three stand together, and the script that times them notes nothing in the save"
+
+[[untied]]
+ids = ["ACH22"]
+why = "it asks to be eaten by a shark, and the script that sees it notes nothing in the save; its statistics know no sharks"
+
+[[untied]]
+ids = ["ACH28"]
+why = "it asks for a vehicle with every part there is for its model. The save knows the parts of a vehicle in a garage, but how many there are for a model is in the game's own archives"
 
 # San Andreas Sightseer. Its script asks for GET_MINIMAP_FOW_DISCOVERY_RATIO of at least 0.975: 97.5 %
 # of the 128 by 128 squares are 15975. That the ratio is taken over all of them, the sea with them, is
@@ -158,13 +171,65 @@ fields = [{ of = "map.uncovered_whole_squares", sum = 15975 }]
 what = "squares of the map uncovered"
 also = "97.5 % of the map, the sea with it. The game measures it by itself, so its figure can differ a little"
 
-[[untied]]
-ids = ["ACH51"]
-why = "the game asks for 15 hours, and the time in first person is not in the save"
+[[achievement]]
+id = "ACH51"
+items = ["feats/first-person"]
+also = "the time in first person in GTA Online counts too, and is not in this save"
 
-[[untied]]
-ids = ["ACHH11", "ACHR2", "ACHR3", "ACHR4", "ACHR5", "ACHR6", "ACHR7", "ACHR8", "ACHR9", "ACHR10"]
-why = "it belongs to the editor and the director mode, of which the save of the story says nothing"
+# The Director Mode, as `director_mode.c` gives them.
+
+[[achievement]]
+id = "ACHH11"
+items = ["feats/director-5-scenes"]
+also = "five videos that were rendered in the Rockstar Editor do as well, and the save does not know them"
+
+[[achievement]]
+id = "ACHR2"
+items = ["feats/director-10-scenes"]
+also = "ten videos that were rendered in the Rockstar Editor do as well, and the save does not know them"
+
+[[achievement]]
+id = "ACHR3"
+items = ["director-special/*"]
+what = "special actors unlocked"
+also = "then start a scene as one of them"
+
+[[achievement]]
+id = "ACHR4"
+items = ["feats/director-first-scene"]
+
+[[achievement]]
+id = "ACHR5"
+items = [{ of = ["director-animals/*", "feats/director-wild-animal"], needed = 1 }]
+what = "animals unlocked"
+also = "then start a scene as that animal"
+
+[[achievement]]
+id = "ACHR6"
+items = ["director-story/*"]
+what = "actors from the story unlocked"
+also = "then start a scene as one of them"
+
+[[achievement]]
+id = "ACHR7"
+items = ["director-story/actor-cris-formage"]
+also = "then start a scene as him"
+
+[[achievement]]
+id = "ACHR8"
+items = ["director-places/*"]
+what = "places travelled to in the Director Mode"
+
+[[achievement]]
+id = "ACHR9"
+items = ["feats/director-online-actor"]
+also = "the save remembers only the last ten actors"
+
+[[achievement]]
+id = "ACHR10"
+items = ["director-animals/*"]
+what = "animals unlocked"
+also = "then start a scene as one of them"
 
 [[untied]]
 ids = [

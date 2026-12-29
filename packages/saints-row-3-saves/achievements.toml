@@ -122,6 +122,14 @@ id = "Crew of Two"
 fields = [{ of = "activity[*].coop", sum = 56 }]
 what = "activities played together"
 
+# The table of the original asks for 46. The game leaves out the six missions that it marks `does_not_count`:
+# one for each of the four who give missions, and `mm_m1_5` and `mm_m16_5`.
+[[achievement]]
+id = "Partners in Crime"
+fields = [{ of = "mission_together[*]", sum = 46 }]
+what = "missions played together"
+also = "the game does not count \"Pub Crawl\", \"There is no Try\", \"The Morning After\", \"High Times\" and \"Stilwater Blues\", which are in this number"
+
 # Figures that the game counts.
 
 [[achievement]]
@@ -329,6 +337,13 @@ ids = [
     "Feeding Time",
     "Storm the Yarn",
     "C-C-C-Combo breaker",
+]
+why = "it takes one round of a Genki Bowl activity, of which the save keeps only that it was finished"
+
+# The scripts `dlc2_m01` to `dlc3_m03` count these with `dlc_achievement_counter_set`: three numbers in
+# memory that carry a count over a checkpoint, start at 0 with the mission, and go into no save.
+[[untied]]
+ids = [
     "No Stuntman Required",
     "Blowing the Budget",
     "Cameramen Down",
@@ -346,10 +361,4 @@ ids = [
     "Send in the Clones",
     "The Johnnyguard",
 ]
-why = "it is done in one go in a mission or activity of an expansion, and the save does not tell"
-
-[[untied]]
-ids = [
-    "Partners in Crime",
-]
-why = "the save marks each mission that was finished with somebody else, but how many of them it takes is in no table of the game"
+why = "it takes one run of a mission: its script counts from 0 at each start, and the count does not go into the save"
