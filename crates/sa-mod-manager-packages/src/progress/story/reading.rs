@@ -247,6 +247,7 @@ impl<'a> StoryReading<'a>
         let risk = window.risk.as_ref().filter(|risk| {
             return risk.until.as_deref().is_none_or(|end| return self.is_listed(end) && self.is_done(end) != Some(true));
         });
+        let risk_passes = risk.is_some_and(|risk| return risk.until.is_some());
         let risk = risk.map(|risk| {
             return match &risk.until
             {
@@ -254,7 +255,7 @@ impl<'a> StoryReading<'a>
                 Some(end) => format!("{}, until {}", risk.text, quote(&self.name(end))),
             };
         });
-        return Facts { risk, ..window.facts.clone() };
+        return Facts { risk, risk_passes, ..window.facts.clone() };
     }
 
     /// What closes a window, and when the item can be done again after it:

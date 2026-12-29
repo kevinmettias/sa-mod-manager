@@ -2127,7 +2127,7 @@ any characters: `missions/*` is the whole category.
 | `[[available]] place` | string | – | Where it starts, in words. |
 | `[[available]] needs` | list of strings | – | What the player has to have, each by itself: "20% driving skill". |
 | `[[available]] reward` | string | – | What it brings. |
-| `[[available]] risk` | string, or `{ text = "…", until = "category/item" }` | – | What to beware of. With `until` it is no longer shown once that item is done. |
+| `[[available]] risk` | string, or `{ text = "…", until = "category/item" }` | – | What to beware of. With `until` it is no longer shown once that item is done, and before that the item gives way to others in what is named as the next thing to do. |
 | `[[available]] note` | string | – | What fits none of these. The user sees all of them as a table, so keep each short. |
 | `[clock] hour`, `minute` | field paths | both **required** in the table | Where a save has the time of the day in the game. With it, what can be done now but not at the hour at which the save goes on says when it opens. |
 | `[[person]] name` | string | **required** | Somebody who gives the player missions. The map and the checklist show, find and group them by this name. |

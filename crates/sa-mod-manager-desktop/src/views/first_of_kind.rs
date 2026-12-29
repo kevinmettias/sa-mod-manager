@@ -6,7 +6,8 @@ use crate::capabilities::progress::{ItemStanding, StoryStanding};
 /// When it is the turn of a thing that can be done now. The game's own 100% comes before
 /// what it does not need, and in both what lacks nothing before what needs more money or
 /// skill than the save has. Of what is left the story comes first, because it opens the rest.
-/// What the story takes back again comes last of all.
+/// What the package advises to wait with gives way to all that is needed, and what the story
+/// takes back again comes last of all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Turn
 {
@@ -14,6 +15,8 @@ pub(super) struct Turn
     pub(super) is_in_vain: bool,
     /// Known not to count for the game's own 100%.
     pub(super) is_extra: bool,
+    /// What speaks against it now ends with something that is still to come.
+    pub(super) is_better_later: bool,
     /// Money or skill is missing for it.
     pub(super) is_short: bool,
     /// The story does not go on with it.
@@ -27,6 +30,7 @@ impl Turn
         return Self {
             is_in_vain: standing.is_some_and(ItemStanding::is_in_vain),
             is_extra: is_needed == Some(false),
+            is_better_later: standing.is_some_and(ItemStanding::is_better_later),
             is_short: !standing.is_none_or(ItemStanding::is_within_reach),
             is_beside_story: true,
         };
@@ -77,6 +81,9 @@ pub(super) fn first_of_each_kind<'l>(things: impl Iterator<Item = (&'l str, Turn
 /// The words over what the game's own 100% does not need.
 const EXTRA_WORDS: &str = "Extra content, not needed for 100%";
 
+/// The words over what the package advises to wait with. Each of them says why.
+const LATER_WORDS: &str = "Better later";
+
 /// The words over what is of no use yet.
 const VAIN_WORDS: &str = "The story takes these back again";
 
@@ -84,6 +91,7 @@ const VAIN_WORDS: &str = "The story takes these back again";
 pub(super) struct TurnWords
 {
     short: Option<&'static str>,
+    later: Option<&'static str>,
     extra: Option<&'static str>,
     in_vain: Option<&'static str>,
 }
@@ -93,8 +101,9 @@ impl TurnWords
     /// For a list of these things.
     pub(super) fn of<'s>(listed: impl Iterator<Item = (Turn, Option<&'s ItemStanding>)>) -> Self
     {
-        let needed = listed.filter(|(turn, _)| return !turn.is_extra && !turn.is_in_vain);
-        return Self { short: what_is_short(needed.filter_map(|(_, standing)| return standing)), extra: Some(EXTRA_WORDS), in_vain: Some(VAIN_WORDS) };
+        let needed = listed.filter(|(turn, _)| return !turn.is_extra && !turn.is_in_vain && !turn.is_better_later);
+        let short = what_is_short(needed.filter_map(|(_, standing)| return standing));
+        return Self { short, later: Some(LATER_WORDS), extra: Some(EXTRA_WORDS), in_vain: Some(VAIN_WORDS) };
     }
 
     /// What has to be said before a thing with this turn.
@@ -104,6 +113,7 @@ impl TurnWords
         {
             (true, _) => self.in_vain.take(),
             (false, true) => self.extra.take(),
+            (false, false) if turn.is_better_later => self.later.take(),
             (false, false) => self.short.take_if(|_| return turn.is_short),
         };
     }
@@ -168,6 +178,20 @@ pub(super) mod tests
         assert_eq!(told, [2, 1, 0]);
         let mut words = TurnWords::of(std::iter::empty());
         assert_eq!((words.before(vain), words.before(vain)), (Some(VAIN_WORDS), None), "it is said once");
+    }
+
+    #[test]
+    fn what_is_better_later_gives_way_to_the_story_and_to_what_is_needed()
+    {
+        let hard = too_hard();
+        let wait = ItemStanding { facts: Facts { risk_passes: true, ..Facts::default() }, ..too_hard() };
+        let later = Turn { is_beside_story: false, ..Turn::of(Some(&wait), Some(true)) };
+        let mission = Turn { is_beside_story: false, ..Turn::of(None, Some(true)) };
+        let told = |things: [(&str, Turn); 3]| return first_of_each_kind(things.into_iter()).iter().map(|first| return first.at).collect::<Vec<usize>>();
+        assert_eq!(told([("missions", later), ("missions", mission), ("jumps", Turn::of(None, Some(true)))]), [1, 2], "the mission that is farther stands for the missions");
+        assert_eq!(told([("missions", later), ("races", Turn::of(Some(&hard), Some(true))), ("extra", Turn::of(None, Some(false)))]), [1, 0, 2]);
+        let mut words = TurnWords::of([(later, Some(&wait))].into_iter());
+        assert_eq!((words.before(later), words.before(later)), (Some(LATER_WORDS), None), "it is said once");
     }
 
     #[test]

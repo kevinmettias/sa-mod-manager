@@ -87,6 +87,16 @@ hints! {
         why: "It keeps you from driving to a place where you cannot do anything yet.",
         when: "When you have done what is above it, or want to know what to save and train for.",
     }
+    NEXT_LATER = "Better later" {
+        what: "What stands below this line can be done now, but something speaks against it that a later mission puts an end to. Rest the pointer on a row to see what.",
+        why: "You would get less out of it now, or have a harder time.",
+        when: "When you have done what is above it, or do not mind what is said there.",
+    }
+    NEXT_IN_VAIN = "The story takes these back again" {
+        what: "What stands below this line can be done now, but a later mission undoes it, and then it has to be done once more.",
+        why: "Nothing of it is left for the checklist after that mission.",
+        when: "When you want the money or the fun of it until then.",
+    }
     NEXT_EXTRA = "Extra content, not needed for 100%" {
         what: "What stands below this line can be done now, but the game's own 100% does not ask for it.",
         why: "You can leave all of this out and still reach 100%.",

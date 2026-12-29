@@ -125,6 +125,7 @@ impl WindowSchema
             training: Vec::new(),
             reward: self.reward.clone(),
             risk: None,
+            risk_passes: false,
             note: self.note.clone(),
         };
     }

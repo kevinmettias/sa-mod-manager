@@ -719,12 +719,14 @@ fn facts_are_told_apart_and_a_risk_only_while_it_lasts()
     let ann = early.of("dates", "ann").expect("she is not met yet");
     assert_eq!(ann.facts.hours.as_ref().map(|hours| return hours.is_closed()), Some(false), "nobody asked for the time yet");
     assert_eq!(ann.facts.risk.as_deref(), Some("Police, until “Second”"));
+    assert!(ann.is_better_later(), "the police are gone after the second mission");
     assert_eq!(ann.advice().as_deref(), Some("Time: 20:00 to 6:00. Needs: a car. Careful: Police, until “Second”. She moves away."));
     let rows = ann.when_rows();
     assert_eq!(rows.iter().map(|row| return (row.label, row.names.join(", "))).collect::<Vec<_>>(), [("Ends with", "The Bridge".to_string())]);
 
     let later = standing_of(&story, &["missions/first", "missions/second"], Some(false));
     assert_eq!(later.of("dates", "ann").expect("she is not met yet").facts.risk, None, "the police is gone");
+    assert!(!later.of("dates", "ann").expect("she is not met yet").is_better_later(), "nothing speaks against it any more");
 
     let first = standing_of(&story, &[], Some(false));
     let rows = first.of("missions", "bridge").expect("not done").when_rows();

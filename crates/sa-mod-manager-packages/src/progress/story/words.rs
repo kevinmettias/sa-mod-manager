@@ -202,6 +202,13 @@ impl ItemStanding
         return matches!(&self.availability, Availability::Now { ends: Some(ending) } if ending.takes_back);
     }
 
+    /// Whether it is better to wait with it: what speaks against it now ends with something
+    /// that is still to come.
+    pub fn is_better_later(&self) -> bool
+    {
+        return self.facts.risk_passes;
+    }
+
     /// Whether nothing has to be earned for it first: neither money nor a skill.
     pub fn is_within_reach(&self) -> bool
     {

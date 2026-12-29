@@ -5503,3 +5503,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "Shared files" looks by itself, beside the window, and names the mods by their titles: who wins over whom, with a
   button that turns it round, and a chip for each mod that has a file which no order can decide.
 - "Folders" is a card for each mod that says where its files go, and opens to leave a folder out or send it elsewhere.
+
+### 2026-12-28 — what is better done later is not named next
+
+- "Next up" and the tag on the map named an assassination of GTA V whose own note says to wait until the ending, because
+  it was nearer than the main mission. A risk with an `until` that is still to come now puts an item behind everything
+  else that the game's 100% needs, and where only such items are left they stand under "Better later".

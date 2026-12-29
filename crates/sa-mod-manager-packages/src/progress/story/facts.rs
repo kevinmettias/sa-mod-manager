@@ -73,6 +73,9 @@ pub struct Facts
     pub reward: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub risk: Option<String>,
+    /// The risk ends with something that is still to come. Its text says with what.
+    #[serde(skip)]
+    pub risk_passes: bool,
     /// Anything else, in sentences.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,

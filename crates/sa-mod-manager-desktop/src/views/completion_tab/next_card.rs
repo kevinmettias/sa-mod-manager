@@ -206,7 +206,13 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 _ if at < goals => None,
                 _ =>
                 {
-                    let of_turn = if next.turn.is_extra { &hints::story::NEXT_EXTRA } else { &hints::story::NEXT_SHORT };
+                    let of_turn = match next.turn
+                    {
+                        Turn { is_in_vain: true, .. } => &hints::story::NEXT_IN_VAIN,
+                        Turn { is_extra: true, .. } => &hints::story::NEXT_EXTRA,
+                        Turn { is_better_later: true, .. } => &hints::story::NEXT_LATER,
+                        _ => &hints::story::NEXT_SHORT,
+                    };
                     let is_after_goals = goals > 0 && at == goals;
                     words.before(next.turn).map(|words| return of_turn.named(words)).or(is_after_goals.then_some(Said::from(&hints::story::NEXT_OTHERS)))
                 }
