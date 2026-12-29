@@ -13,13 +13,14 @@ use super::{print_json_report, usage_error};
 mod changes;
 mod following;
 mod lists;
+mod loaded;
 mod looking;
 mod remembering;
 mod searching;
 mod standing;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, do, undo, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, rows, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, do, undo, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, rows, pointers, template, copy, watch, trace, script, changes, loaded, speed, pause, resume, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
@@ -73,6 +74,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "pause" => standing::stand(given, true),
         "resume" => standing::stand(given, false),
         "changes" => changes::changes(given),
+        "loaded" => loaded::loaded(given),
         "speed" => speed(given),
         "key" => table::key(given),
         other => Err(usage_error(&format!("unknown memory subcommand `{other}`; expected {SUBCOMMANDS}"))),

@@ -65,6 +65,58 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
     }
 }
 
+/// The plugins that a loader should load when the game starts, each with what the packages know against it: those that
+/// a run of the profile puts there, and those that the folders of the loaders have besides. They are relative to the
+/// folder of the game and lowercased. Scripts are not among them, as they are no files that a program loads.
+pub(in crate::workspace) fn plugins_to_load(game_root: &Path, deployed: &BTreeMap<String, String>) -> BTreeMap<String, Option<String>>
+{
+    const UNREAD: &str = "no loader reads the folder that it is in";
+    let context = crate::game::GameContext::resolve(game_root);
+    let is_plugin = |target: &str| return crate::parsing::component_rule_matches_role(target, "plugin");
+    let Some((spec, loader)) = context.infrastructure_spec().and_then(|spec| return Some((spec, spec.loader.as_ref()?))) else
+    {
+        // Nobody wrote down which folders are read, so nothing can be said against any of them.
+        return deployed.keys().filter(|target| return is_plugin(target)).map(|target| return (target.clone(), None)).collect();
+    };
+    let loader_folders = LoaderFolders::of_context(game_root, &context);
+    let is_read = |target: &str| return plugin_load_location(target, &loader.search_folders, &spec.runtimes, &loader_folders).is_some();
+    // Nothing when it is no plugin at all.
+    let judged = |target: &str| -> Option<Option<String>> {
+        let (folder, name) = target.rsplit_once('/').unwrap_or(("", target));
+        let has_its_extension = |runtime: &&InfrastructureRuntimeSpec| return runtime.plugin_extension.as_ref().is_some_and(|extension| return name.ends_with(&format!(".{}", extension.trim_start_matches('.').to_lowercase())));
+        if let Some(runtime) = spec.runtimes.iter().find(has_its_extension)
+        {
+            if runtime.blacklisted_plugins.iter().any(|refused| return refused.eq_ignore_ascii_case(name))
+            {
+                return Some(Some(format!("new versions of {} refuse to load this old plugin", runtime.name)));
+            }
+            return Some((!plugin_folders_of(runtime).iter().any(|read| return read == folder)).then(|| return UNREAD.to_string()));
+        }
+        return is_plugin(target).then(|| return (!is_read(target)).then(|| return UNREAD.to_string()));
+    };
+    let mut plugins: BTreeMap<String, Option<String>> = deployed.keys().filter_map(|target| return Some((target.clone(), judged(target)?))).collect();
+    for folder in loader.search_folders.iter().cloned().chain(spec.runtimes.iter().flat_map(plugin_folders_of)).collect::<BTreeSet<String>>()
+    {
+        let Ok(files) = crate::prelude::fs::read_dir(game_root.join(&folder)) else
+        {
+            continue;
+        };
+        let names = files.filter_map(Result::ok).filter(|file| return file.path().is_file()).map(|file| return file.file_name().to_string_lossy().to_lowercase());
+        let there = names.map(|name| return if folder.is_empty() { name } else { format!("{folder}/{name}") });
+        plugins.extend(there.filter_map(|target| return judged(&target).map(|against| return (target, against))));
+    }
+    return plugins;
+}
+
+/// Where a runtime reads its own plugins: in its folder, and in the one for plugins when it has one.
+fn plugin_folders_of(runtime: &InfrastructureRuntimeSpec) -> Vec<String>
+{
+    let lower = |folder: &str| return folder.replace('\\', "/").to_ascii_lowercase();
+    let folder = lower(&runtime.folder);
+    let inner = runtime.plugins_folder.as_ref().map(|inner| return format!("{folder}/{}", lower(inner)));
+    return [Some(folder), inner].into_iter().flatten().collect();
+}
+
 /// Where one plugin will be: the folders its loader reads on disk, and the
 /// folders the run and the game put copies in.
 pub(super) struct PluginCopies

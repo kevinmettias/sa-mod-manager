@@ -222,7 +222,7 @@ fn numbers(before: &[u8], now: &[u8]) -> Option<(String, String)>
 }
 
 /// Whose file it is. `homes` are the folders the game may run from, the innermost first.
-fn author_of(module: &Module, homes: &[PathBuf], mods: &BTreeMap<String, String>) -> Author
+pub(super) fn author_of(module: &Module, homes: &[PathBuf], mods: &BTreeMap<String, String>) -> Author
 {
     let path = PathBuf::from(&module.path);
     let Some(home) = homes.iter().find(|home| return is_in_folder(&path, home)) else

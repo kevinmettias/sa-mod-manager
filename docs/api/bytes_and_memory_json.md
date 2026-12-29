@@ -46,6 +46,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory rows` | without a word a list of `id`, `name`, `note`, `columns`; of a known list `list`, `count`, and `rows` with `row`, `at`, `away` (metres), `values` (`id`, `value`, `choice`); around a place as `hex rows` of one list, where `from` and `at` are addresses |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers`; with `--places` an `instruction`, its `offset` from the beginning of a thing, and `places` with `at`, `place`, `count`, `value`, `begins`, `registers` |
 | `memory trace` | `steps` with `at`, `place`, `text`, `depth`, `registers` (before the instruction); `end`: `never-there`, `returned`, `enough` or `stopped` |
+| `memory loaded` | `loaded` and `count` of the plugins; `is_loader_missing`; `plugins` with `file`, `mod`, `is_loaded`, `reasons`, those that are missing first; `others`, the loaded files that are neither a plugin nor of Windows, with `path`, `mod`, `is_of_game` |
 | `memory changes` | `program`; `count` and `places` with `at`, `place`, `is_code`, `before`, `now`, `text_before`, `text_now`, `leads_to`, `author`; `authors` with `author`, `count`; `side_by_side` with `place`, `first`, `second`; `packed`. An author has `kind` (`game`, `outside`, `memory`, `unknown`), `file`, `mod` |
 | `memory speed` | `speed`, where 1 is as usual |
 

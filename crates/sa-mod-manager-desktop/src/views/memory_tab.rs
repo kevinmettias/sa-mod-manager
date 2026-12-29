@@ -19,6 +19,7 @@ mod changed_code;
 mod keys;
 mod known;
 mod listed_rows;
+mod loaded_mods;
 mod many_things;
 mod one_place;
 mod remembered;
@@ -139,6 +140,7 @@ impl ManagerWindow
                 self::searching::card(ui, &mut window.memory, &shown, is_open, can_change);
                 self::one_place::card(ui, &mut window.memory, is_open, can_change);
                 let mut memory = std::mem::take(&mut window.memory);
+                self::loaded_mods::card(ui, &mut memory, is_open, &|id| return window.title_of_mod(id));
                 self::changed_code::card(ui, &mut memory, is_open, &|id| return window.title_of_mod(id));
                 window.memory = memory;
             }),

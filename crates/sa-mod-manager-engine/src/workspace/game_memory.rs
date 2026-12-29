@@ -22,6 +22,7 @@ use std::time::Duration;
 pub mod changed_code;
 pub mod kept;
 pub mod key_actions;
+pub mod loaded_mods;
 pub mod named_code;
 mod permission;
 pub mod remembered;

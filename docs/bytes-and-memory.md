@@ -189,6 +189,7 @@ the table stands for its place too.
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
 | See what an instruction works on: everybody whom it hurts, every car that it moves | `memory watch <instruction> --places`; then `memory structure <one> --against <another>` tells them apart |
 | Follow the game from a place in its code | `memory trace <place> --limit 200`, with the registers that each instruction changed; `--calls` goes into the functions that it calls |
+| See which plugins of your mods are really loaded, and why one is not | `memory loaded`, and `memory loaded --all` for every file |
 | See which mods changed the program | `memory changes`, and `memory changes --by <mod or file>` for the places of one |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
 | Switch an entry while playing | `memory key money Num1`, `memory key money none`; `memory key` lists your keys |
@@ -200,6 +201,14 @@ the table stands for its place too.
 Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISABLE]`, `aobscan`, `alloc`,
 `label`, `registersymbol`, `assert`, `db` and x86 instructions of 32 and 64 bits. Lua, `createthread` and
 `loadlibrary` are refused with their name.
+
+**Which mods are loaded.** A plugin (`.asi`, or `.cleo` for CLEO) can lie in its place and still not be loaded, and the game says nothing
+about it. `memory loaded` compares what the active profile and the folders of the loaders have with what is in the
+memory of the running game. For a plugin that is missing it says what its file tells: the file is not there, it is
+damaged, it is made for programs of 64 bits while the game has 32, no loader reads its folder, new
+versions of CLEO refuse it, or it needs a library that is not on this computer. When not one plugin is loaded, it is the loader that is missing. It also names files
+that other programs put into the game, such as overlays. Scripts are read by CLEO itself
+and are not listed.
 
 **Which mods changed the program.** A mod that comes as a library (`.asi`, `.dll`) changes the code of the game while
 it runs. `memory changes` compares the running program with its file, follows every jump that is new to the file it

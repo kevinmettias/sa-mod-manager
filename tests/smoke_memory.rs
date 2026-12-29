@@ -45,6 +45,11 @@ fn plays_the_game()
     println!("gold {:x}", (&raw const GOLD).addr());
     for line in std::io::stdin().lines().map_while(Result::ok)
     {
+        if let Some(file) = line.trim().strip_prefix(LOAD)
+        {
+            println!("has {}", i32::from(is_loaded_now(file)));
+            continue;
+        }
         if line.trim() == NAP
         {
             let begun = std::time::Instant::now();
@@ -72,6 +77,28 @@ fn plays_the_game()
 }
 
 const NAP: &str = "nap";
+const LOAD: &str = "load ";
+
+/// Load a library, as a loader of plugins does.
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "only Windows can load a library")]
+fn is_loaded_now(file: &str) -> bool
+{
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn LoadLibraryW(name: *const u16) -> isize;
+    }
+    let name: Vec<u16> = file.encode_utf16().chain([0]).collect();
+    // SAFETY: the name ends with a zero and lives longer than the call.
+    return unsafe { LoadLibraryW(name.as_ptr()) } != 0;
+}
+
+#[cfg(not(windows))]
+fn is_loaded_now(_file: &str) -> bool
+{
+    return false;
+}
 
 /// A number that little else in the program has.
 const FIRST_GOLD: i32 = 73_519_287;
@@ -421,6 +448,32 @@ fn a_mod_that_changed_the_running_program_is_named()
     let of_one = game.out(&["memory", "changes", "--by", "userenv"]);
     assert!(of_one.contains("jmp USERENV.dll+0x1000") && of_one.contains("1 places"), "{of_one}");
     assert!(refusal(&game.root, &["memory", "changes", "--in", "none.dll"]).contains("loaded no `none.dll`"));
+}
+
+#[test]
+fn a_plugin_that_the_game_did_not_load_is_told_with_the_reason()
+{
+    let root = temp_root("memory-loaded");
+    let system = std::env::var_os("SystemRoot").map(PathBuf::from).expect("Windows").join("System32");
+    fs::create_dir_all(root.join("scripts")).expect("the folder of a loader");
+    fs::copy(system.join("userenv.dll"), root.join("scripts").join("Good.asi")).expect("a plugin");
+    fs::copy(system.join("userenv.dll"), root.join("scripts").join("late.asi")).expect("a plugin");
+    fs::write(root.join("broken.asi"), b"MZ and nothing more").expect("a plugin");
+    fs::write(root.join("readme.txt"), b"no plugin").expect("a text");
+    let mut game = Game::begin_in(root);
+    let before = game.json(&["memory", "loaded"]);
+    assert_eq!((&before["loaded"], &before["count"], &before["is_loader_missing"]), (&0.into(), &3.into(), &true.into()), "{before}");
+
+    let plugin = game.root.join("scripts").join("Good.asi");
+    assert_eq!(game.tell(&format!("{LOAD}{}", plugin.display())), 1);
+    let after = game.json(&["memory", "loaded"]);
+    assert_eq!((&after["loaded"], &after["is_loader_missing"]), (&1.into(), &false.into()), "{after}");
+    let told = game.out(&["memory", "loaded"]);
+    assert!(told.contains("1 of 3 plugins are loaded") && !told.contains("good.asi"), "{told}");
+    assert!(told.contains("not loaded: broken.asi  of no mod") && told.contains("the file is damaged"), "{told}");
+    assert!(told.contains("not loaded: scripts/late.asi") && told.contains("its loader left it out"), "{told}");
+    assert!(!told.contains("gta_sa.exe"), "the game itself is not from another program: {told}");
+    assert!(game.out(&["memory", "loaded", "--all"]).contains("loaded: scripts/good.asi"));
 }
 
 /// Run a command while the game is told a number again and again, so that it comes by the place that is watched.

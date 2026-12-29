@@ -67,6 +67,35 @@ fn an_asi_the_loader_would_load_twice_is_reported()
 }
 
 #[test]
+fn the_plugins_that_should_be_loaded_are_listed_with_what_is_against_them()
+{
+    let root = crate::test_support::test_fixture_root("plugins-to-load");
+    for folder in ["scripts", "cleo/cleo_plugins", "elsewhere"]
+    {
+        fs::create_dir_all(root.join(folder)).fixture("create fixture");
+    }
+    for file in ["gta_sa.exe", "own.asi", "notes.txt", "scripts/Second.asi", "elsewhere/forgotten.asi", "cleo/IniFiles.cleo", "cleo/cleo_plugins/SA.Text.cleo", "cleo/speed.cs"]
+    {
+        fs::write(root.join(file), b"file").fixture("write fixture");
+    }
+    let deployed: BTreeMap<String, String> = ["modloader/a mod/inner.asi", "elsewhere/of-mod.asi", "models/car.dff", "cleo/deep/lost.cleo"].map(|file| return (file.to_string(), "a-mod".to_string())).into();
+    let plugins = super::super::duplicate_plugins::plugins_to_load(&root, &deployed);
+    let told: Vec<(&str, bool)> = plugins.iter().map(|(file, against)| return (file.as_str(), against.is_some())).collect();
+    // Of what lies in a folder that nobody reads, only the files of mods are told: they were meant to be loaded.
+    assert_eq!(told, [
+        ("cleo/cleo_plugins/sa.text.cleo", false),
+        ("cleo/deep/lost.cleo", true),
+        ("cleo/inifiles.cleo", true),
+        ("elsewhere/of-mod.asi", true),
+        ("modloader/a mod/inner.asi", false),
+        ("own.asi", false),
+        ("scripts/second.asi", false),
+    ]);
+    assert!(plugins.get("cleo/inifiles.cleo").and_then(Option::as_ref).is_some_and(|against| return against.contains("CLEO")), "{plugins:?}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn a_cleo_script_two_loaders_would_run_is_reported()
 {
     // CLEO runs the scripts in CLEO/, and ModLoader's CLEO support runs a

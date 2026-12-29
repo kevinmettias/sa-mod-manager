@@ -26,6 +26,7 @@ use self::deployable_content::{
 };
 use self::runtime_requirements::push_missing_runtime_warnings;
 use self::duplicate_plugins::push_duplicate_plugin_warnings;
+pub(super) use self::duplicate_plugins::plugins_to_load;
 use self::game_folder_mods::{push_applied_run_warning, push_disabled_in_place_warning};
 
 /// How many sample entries a preflight finding lists.

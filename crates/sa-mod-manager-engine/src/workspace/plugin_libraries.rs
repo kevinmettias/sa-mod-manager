@@ -54,10 +54,10 @@ impl SilentPlugin
 
 /// What a program file asks Windows for before it runs.
 #[derive(Debug, PartialEq, Eq)]
-struct Needs
+pub(crate) struct Needs
 {
-    is_64_bit: bool,
-    libraries: Vec<String>,
+    pub(crate) is_64_bit: bool,
+    pub(crate) libraries: Vec<String>,
 }
 
 /// The plugins of a run that need a library which is neither in the game folder
@@ -106,7 +106,7 @@ fn plugins_missing(game_root: &Path, placements: &[RunPlanPlacement], is_in_wind
 }
 
 /// Where Windows looks for a library besides the folder of the game.
-struct WindowsFolders
+pub(crate) struct WindowsFolders
 {
     root: PathBuf,
     /// The folders that programs added to the search.
@@ -116,11 +116,18 @@ struct WindowsFolders
 impl WindowsFolders
 {
     /// Nothing on another system, where this cannot be told.
-    fn of_this_computer() -> Option<Self>
+    pub(crate) fn of_this_computer() -> Option<Self>
     {
         let root = PathBuf::from(env::var_os("SystemRoot")?);
         let searched = env::var_os("PATH").map(|path| return env::split_paths(&path).collect()).unwrap_or_default();
         return root.join("System32").is_dir().then_some(Self { root, searched });
+    }
+
+    /// Whether a file belongs to Windows itself.
+    pub(crate) fn is_of_windows(&self, file: &Path) -> bool
+    {
+        let lower = |path: &Path| return path.to_string_lossy().to_lowercase();
+        return Path::new(&lower(file)).starts_with(lower(&self.root));
     }
 
     /// Whether a side-by-side folder has the library. A program asks for these in a note of its own, and Windows then
@@ -142,7 +149,7 @@ impl WindowsFolders
         return folders.filter_map(Result::ok).any(|entry| return entry.file_name().to_string_lossy().to_lowercase().starts_with(&begins) && entry.path().join(lower).is_file());
     }
 
-    fn has(&self, library: &str, is_64_bit: bool) -> bool
+    pub(crate) fn has(&self, library: &str, is_64_bit: bool) -> bool
     {
         let lower = library.to_lowercase();
         if INTERFACE_PREFIXES.iter().any(|prefix| return lower.starts_with(prefix))
@@ -164,7 +171,7 @@ fn needs_of(plugin: &Path) -> Option<Needs>
 }
 
 /// Read the import table of a program file; nothing for any other file.
-fn needs_in(bytes: &[u8]) -> Option<Needs>
+pub(crate) fn needs_in(bytes: &[u8]) -> Option<Needs>
 {
     let header = offset_at(bytes, PE_HEADER_OFFSET_AT)?;
     if bytes.get(header..header.checked_add(4)?)? != b"PE\0\0"
@@ -216,13 +223,13 @@ fn offset_at(bytes: &[u8], at: usize) -> Option<usize>
 }
 
 #[cfg(test)]
-mod tests
+pub(crate) mod tests
 {
     use super::*;
     use crate::prelude::FixtureValue;
 
     /// A 32-bit library with one section, which asks for up to two libraries.
-    fn program_that_needs(libraries: &[&str]) -> Vec<u8>
+    pub(crate) fn program_that_needs(libraries: &[&str]) -> Vec<u8>
     {
         const HEADER: usize = 0x40;
         const SECTION: usize = HEADER + OPTIONAL_AT + 224;
@@ -276,6 +283,7 @@ mod tests
         assert!(windows.has("MSVCR90.dll", false));
         assert!(!windows.has("MSVCR90.dll", true), "it is there for programs of 32 bits only");
         assert!(!windows.has("MSVCP90.dll", false) && !windows.has("MSVCR80.dll", false) && !windows.has("bass.dll", false));
+        assert!(windows.is_of_windows(&root.join("system32").join("KERNEL32.DLL")) && !windows.is_of_windows(Path::new("game/bass.dll")));
         fs::remove_dir_all(&root).fixture("remove the folders");
     }
 

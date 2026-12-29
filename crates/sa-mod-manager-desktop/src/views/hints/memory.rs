@@ -211,6 +211,36 @@ hints! {
         why: "You see which way the game took and with which numbers, and not only what could happen.",
         when: "When you found the instruction that changes a value and want to know where its number comes from.",
     }
+    LOADED_MODS = "Which mods are loaded" {
+        what: "Compares the plugins of your active profile with the files that the running game really has in its memory.",
+        why: "A plugin that Windows or its loader refuses leaves no message, so its mod is on and does nothing.",
+        when: "When a mod seems to do nothing, or after you installed one with a plugin.",
+    }
+    LOOK_LOADED = "Look" {
+        what: "Asks Windows which files the game has loaded, and looks into the files of those that are missing. Nothing in the game is changed.",
+        why: "Only the running game can tell what was loaded.",
+        when: "After the menu of the game has appeared, as the loaders have done their work by then.",
+    }
+    A_MISSING_PLUGIN = "Not loaded" {
+        what: "A plugin that the game should have loaded and has not, with what its file tells about the reason.",
+        why: "Until it is loaded, nothing of its mod that needs it works.",
+        when: "Install the library that it needs, get the version for your game, or switch its mod off.",
+    }
+    LOADED_PLUGINS = "Loaded plugins" {
+        what: "The plugins that are in the memory of the game, with their mods.",
+        why: "Of these you know that they run, so a fault has to be in how they are set up.",
+        when: "When you want to be sure that a certain mod is there.",
+    }
+    FOREIGN_FILES = "From other programs" {
+        what: "Files that lie outside of the folder of the game and are not a part of Windows. Most are overlays, recorders, or drivers.",
+        why: "They run inside of the game as well, and some games crash with them.",
+        when: "When the game crashes and no mod seems to be the cause: close the program that one is from and try again.",
+    }
+    FILES_OF_THE_GAME = "Other files of the game" {
+        what: "The other libraries that are loaded from the folder of the game: its own, and those that mods bring.",
+        why: "A mod can replace one of them, and here you see whose file is used.",
+        when: "When a mod replaces a library, such as one for sound or graphics.",
+    }
     CHANGED_CODE = "What mods changed" {
         what: "Compares the program of the running game with its file, and follows every jump that is new to the mod it leads to.",
         why: "It tells which mod really works in the game, and where two of them are in each other's way.",

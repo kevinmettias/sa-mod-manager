@@ -22,6 +22,7 @@ use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::changed_code::{Author, ChangedCode};
+use crate::workspace::game_memory::loaded_mods::LoadedMods;
 use crate::workspace::game_memory::key_actions::{How, KeyAction};
 use crate::workspace::game_memory::kept::{keep_ways, kept_ways, own_table};
 use crate::workspace::game_memory::{GameMemory, Purpose, Run};
@@ -165,12 +166,17 @@ pub(crate) struct MemoryPanelState
     pub(crate) things: WatchedThings,
     /// The place is asked about as soon as the game is known, for a picture, which cannot click.
     pub(crate) asks_at_once: bool,
+    /// The same for the plugins that are loaded.
+    pub(crate) looks_loaded_at_once: bool,
     /// Why something could not be done that was asked for on the page.
     pub(crate) refused: Option<AppError>,
     /// What mods changed in the program of the game, and whose changes are listed.
     pub(crate) comparing: Option<Job<ChangedCode>>,
     pub(crate) changed_code: Option<ChangedCode>,
     pub(crate) chosen_author: Option<Author>,
+    /// Which plugins of the mods the game has loaded.
+    pub(crate) asking_loaded: Option<Job<LoadedMods>>,
+    pub(crate) loaded_mods: Option<LoadedMods>,
     /// The name for values that are to be remembered, and the group they are of.
     pub(crate) remember_as: String,
     pub(crate) remember_what: String,
@@ -278,6 +284,7 @@ impl MemoryPanelState
             keeper: Some(Keeper::begin(context, root)),
             search_kind: if self.search_kind.is_empty() { "i32".to_string() } else { std::mem::take(&mut self.search_kind) },
             asks_at_once: self.asks_at_once,
+            looks_loaded_at_once: self.looks_loaded_at_once,
             place: if self.asks_at_once { std::mem::take(&mut self.place) } else { String::new() },
             place_side: if self.asks_at_once { self.place_side } else { PlaceSide::default() },
             things: WatchedThings::of(self.things.list.take()),
@@ -326,6 +333,10 @@ impl MemoryPanelState
         self.follow_list();
         let shown = self.shown();
         self.follow_things(&shown);
+        if std::mem::take(&mut self.looks_loaded_at_once)
+        {
+            self.look_loaded(context);
+        }
         if std::mem::take(&mut self.asks_at_once)
         {
             self.ask_about_place(context, false);
@@ -357,13 +368,22 @@ impl MemoryPanelState
                 Err(why) => problem = Some(why),
             }
         }
+        if let Some(done) = self.asking_loaded.as_ref().and_then(Job::take)
+        {
+            self.asking_loaded = None;
+            match done
+            {
+                Ok(found) => self.loaded_mods = Some(found),
+                Err(why) => problem = Some(why),
+            }
+        }
         return problem;
     }
 
     /// Whether it is not known yet how the game stands, or something is still looked for.
     pub(crate) fn is_loading(&self) -> bool
     {
-        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some() || self.comparing.is_some() || self.is_grouping();
+        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some() || self.comparing.is_some() || self.asking_loaded.is_some() || self.is_grouping();
     }
 
     pub(crate) fn is_grouping(&self) -> bool
@@ -463,6 +483,14 @@ impl MemoryPanelState
             let memory = GameMemory::open(&root, None, Purpose::Look)?;
             return memory.starting_script(memory.place(&place)?, wish);
         }));
+    }
+
+    /// Look which plugins of the mods the game has loaded.
+    pub(crate) fn look_loaded(&mut self, context: &egui::Context)
+    {
+        let root = self.game_root();
+        self.loaded_mods = None;
+        self.asking_loaded = Some(Job::begin(context, move |_| return Ok(GameMemory::open(&root, None, Purpose::Look)?.loaded_mods())));
     }
 
     /// Compare the running program with its file.

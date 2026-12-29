@@ -47,7 +47,7 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
 }
 
 /// Who it was, for a person: the title of the mod before the name of its file.
-fn who(author: &Author, title_of: &dyn Fn(&str) -> String) -> String
+pub(super) fn who(author: &Author, title_of: &dyn Fn(&str) -> String) -> String
 {
     return match author
     {
