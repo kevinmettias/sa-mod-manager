@@ -36,6 +36,17 @@ pub struct NamedDifference
 
 impl NamedDifference
 {
+    /// One save has no such value and the other has nothing in it: an empty place in the
+    /// garage of a house that was just bought.
+    fn is_about_nothing(&self) -> bool
+    {
+        return match (&self.ours, &self.theirs)
+        {
+            (Some(only), None) | (None, Some(only)) => only.value == "false" || only.value.parse().is_ok_and(|number: f64| return number.abs() < f64::EPSILON),
+            _ => false,
+        };
+    }
+
     /// The value of either save, for what is the same in both: its group and name.
     pub fn either(&self) -> Option<&ToldValue>
     {
@@ -98,7 +109,8 @@ impl SaveSheet
 
 /// How two saves of a game differ, group by group: the values of the first save in
 /// its order, and then those that only the second has. Several of one name, such as two pistols,
-/// are matched in their order. What reads the same is no difference to a player.
+/// are matched in their order. What reads the same is no difference to a player, and neither
+/// is nothing in a place that the other save does not have.
 #[must_use]
 pub fn named_differences(ours: Vec<ToldValue>, theirs: Vec<ToldValue>) -> Vec<NamedDifference>
 {
@@ -127,6 +139,7 @@ pub fn named_differences(ours: Vec<ToldValue>, theirs: Vec<ToldValue>) -> Vec<Na
         }
     }
     found.extend(theirs.into_iter().flatten().map(|value| return NamedDifference { ours: None, theirs: Some(value) }));
+    found.retain(|change| return !change.is_about_nothing());
     found.sort_by_key(|change| {
         return change.either().and_then(|value| return groups.iter().position(|group| return *group == value.group));
     });

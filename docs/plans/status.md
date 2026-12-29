@@ -5677,3 +5677,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   and music, 1,262 things with those of Gentlemen of the Row, with prices and the way to the nearest. It is data only: the
   codec of the stores names each, and the checklist names the chain of each thing.
 - A square mark steps aside for the round one of an item at the same place, such as the store that can be bought.
+
+### 2026-12-29 — comparing two saves leaves out what is about nothing
+
+- A value that one save does not have and that is 0 or "no" in the other is no difference: the four empty places in the
+  garage of a house bought since, or the ammunition of a slot that is not there.

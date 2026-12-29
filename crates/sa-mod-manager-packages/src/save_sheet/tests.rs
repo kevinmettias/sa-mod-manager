@@ -208,6 +208,18 @@ fn two_saves_are_compared_by_what_a_value_is_and_not_by_its_place()
 }
 
 #[test]
+fn an_empty_place_that_only_one_save_has_is_no_difference()
+{
+    let text = "[[group]]\nname = \"Garage\"\n[[group.value]]\nname = \"First\"\nfield = \"first\"\n[[group.value]]\nname = \"Second\"\nfield = \"second\"\n";
+    let sheet = parse_save_sheet(text).expect("the sheet");
+    let told = |first: Option<&'static str>, second: Option<&'static str>| return sheet.told(|address| return if address == "first" { first } else { second });
+    let names = |found: Vec<NamedDifference>| return found.iter().filter_map(|one| return Some(one.either()?.name.clone())).collect::<Vec<_>>();
+    assert_eq!(names(named_differences(told(None, None), told(Some("0"), Some("411")))), ["Second"]);
+    assert_eq!(names(named_differences(told(Some("false"), Some("0.0")), told(None, None))), Vec::<String>::new());
+    assert_eq!(names(named_differences(told(Some("411"), None), told(Some("0"), None))), ["First"], "both have it, and one is empty now");
+}
+
+#[test]
 fn what_only_one_save_has_stands_in_its_group()
 {
     let sheet = parse_save_sheet(SHEET).expect("the sheet");
