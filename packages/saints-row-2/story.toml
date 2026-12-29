@@ -3156,6 +3156,7 @@ items = [
     "clothes/sloppy-seconds-sports-shorts",
 ]
 after = ["missions/tss02"]
+place = "Sloppy Seconds: Encanto, Cecil Park and Sunnyvale Gardens"
 
 [[available]]
 items = [
@@ -3183,6 +3184,7 @@ items = [
     "clothes/branded-womens-banded-stockings", "clothes/branded-womens-one-piece-swimsuit-3",
 ]
 after = ["missions/tss02"]
+place = "Branded: Stilwater Boardwalk, Filmore and Wardill Airport"
 
 [[available]]
 items = [
@@ -3200,6 +3202,7 @@ items = [
     "clothes/lets-pretend-ninja-suit",
 ]
 after = ["missions/tss02"]
+place = "Let's Pretend: Rounds Square Shopping Center"
 
 [[available]]
 items = [
@@ -3230,6 +3233,7 @@ items = [
     "clothes/impressions-pimp-coat", "clothes/impressions-top-hat", "clothes/impressions-cocktail-dress",
 ]
 after = ["missions/tss02"]
+place = "Impressions: Nob Hill"
 
 [[available]]
 items = [
@@ -3280,6 +3284,7 @@ items = [
     "clothes/on-thin-ice-oval-ring-right-index-finger", "clothes/on-thin-ice-oval-ring-right-ring-finger",
 ]
 after = ["missions/tss02"]
+place = "On Thin Ice: Imperial Square, Tidal Spring, Nob Hill and Huntersfield"
 
 [[available]]
 items = [
@@ -3299,6 +3304,7 @@ items = [
     "clothes/on-the-rag-womens-denim-vest",
 ]
 after = ["missions/tss02"]
+place = "On the Rag: Misty Lane, Quinbecca, Prawn Court and Sunsinger"
 
 [[available]]
 items = [
@@ -3327,10 +3333,12 @@ items = [
     "clothes/bling-bling-skull-short-medallion",
 ]
 after = ["missions/tss02"]
+place = "Bling Bling: Shivington"
 
 [[available]]
 items = ["clothes/spelunkers-miner-helmet", "clothes/spelunkers-stalagmite"]
 after = ["missions/tss02"]
+place = "Spelunkers: Black Bottom"
 
 [[available]]
 items = [
@@ -3340,10 +3348,12 @@ items = [
     "clothes/stilwater-u-gift-shop-cheerleader-skirt",
 ]
 after = ["missions/tss02"]
+place = "Stilwater U Gift Shop: Stilwater University"
 
 [[available]]
 items = ["clothes/buy-jove-gladiator-helmet", "clothes/buy-jove-gladiator-sandals"]
 after = ["missions/tss02"]
+place = "Buy Jove: Amberbrook"
 
 [[available]]
 items = [
@@ -3384,6 +3394,7 @@ items = [
     "clothes/nobody-loves-me-tribal-3-right-brow-piercing",
 ]
 after = ["missions/tss02"]
+place = "Nobody Loves Me: Rounds Square Shopping Center"
 
 [[available]]
 items = [
@@ -3410,6 +3421,7 @@ items = [
     "clothes/leather-lace-womens-g-string-1", "clothes/leather-lace-womens-g-string-2",
 ]
 after = ["missions/tss02"]
+place = "Leather & Lace: Rounds Square Shopping Center"
 
 [[available]]
 items = [
@@ -3501,6 +3513,7 @@ items = [
     "tattoos/tribal-11-entire-right-arm",
 ]
 after = ["missions/tss02"]
+place = "Rusty's Needle: Little Shanghai, Bavogian Plaza, Stoughton and Filmore"
 
 [[available]]
 items = [
@@ -3508,6 +3521,7 @@ items = [
     "mod_clothes/sloppy-seconds-crazy-salesman-s-jacket",
 ]
 after = ["missions/tss02"]
+place = "Sloppy Seconds: Encanto, Cecil Park and Sunnyvale Gardens"
 
 [[available]]
 items = [
@@ -3517,6 +3531,7 @@ items = [
     "mod_clothes/branded-human-eyes",
 ]
 after = ["missions/tss02"]
+place = "Branded: Stilwater Boardwalk, Filmore and Wardill Airport"
 
 [[available]]
 items = [
@@ -3532,6 +3547,7 @@ items = [
     "mod_clothes/impressions-danes-accessories",
 ]
 after = ["missions/tss02"]
+place = "Impressions: Nob Hill"
 
 [[available]]
 items = [
@@ -3543,6 +3559,7 @@ items = [
     "mod_clothes/on-the-rag-tobias-pants",
 ]
 after = ["missions/tss02"]
+place = "On the Rag: Misty Lane, Quinbecca, Prawn Court and Sunsinger"
 
 [[available]]
 items = [
@@ -3550,6 +3567,7 @@ items = [
     "mod_clothes/rustys-needle-angel",
 ]
 after = ["missions/tss02"]
+place = "Rusty's Needle: Little Shanghai, Bavogian Plaza, Stoughton and Filmore"
 
 [[available]]
 items = [
@@ -3560,6 +3578,7 @@ items = [
     "mod_clothes/on-thin-ice-j", "mod_clothes/on-thin-ice-s-pendant", "mod_clothes/on-thin-ice-flat-chain-2",
 ]
 after = ["missions/tss02"]
+place = "On Thin Ice: Imperial Square, Tidal Spring, Nob Hill and Huntersfield"
 
 [[available]]
 items = [
@@ -3575,6 +3594,7 @@ items = [
     "mod_clothes/bling-bling-saints-oval",
 ]
 after = ["missions/tss02"]
+place = "Bling Bling: Shivington"
 
 [[available]]
 items = [
@@ -3582,6 +3602,7 @@ items = [
     "mod_clothes/stilwater-u-gift-shop-skeeter-wings",
 ]
 after = ["missions/tss02"]
+place = "Stilwater U Gift Shop: Stilwater University"
 
 [[available]]
 items = [
@@ -3596,6 +3617,7 @@ items = [
     "mod_clothes/nobody-loves-me-tribal-15", "mod_clothes/nobody-loves-me-tribal-17",
 ]
 after = ["missions/tss02"]
+place = "Nobody Loves Me: Rounds Square Shopping Center"
 
 [[available]]
 items = [
@@ -3628,6 +3650,7 @@ items = [
     "mod_clothes/lets-pretend-sunshines-bullet-holes-1", "mod_clothes/lets-pretend-sunshines-bullet-holes-2",
 ]
 after = ["missions/tss02"]
+place = "Let's Pretend: Rounds Square Shopping Center"
 
 [[available]]
 items = [
@@ -3635,16 +3658,17 @@ items = [
     "mod_clothes/leather-lace-womens-ankle-warmer-boots",
 ]
 after = ["missions/tss02"]
+place = "Leather & Lace: Rounds Square Shopping Center"
 
 [[available]]
 items = ["music/*"]
 after = ["missions/tss02"]
-place = "Scratch That"
+place = "Scratch That: Southern Cross, Frat Row, Quinbecca and Sommerset"
 
 [[available]]
 items = ["mod_music/*"]
 after = ["missions/tss02"]
-place = "Scratch That"
+place = "Scratch That: Southern Cross, Frat Row, Quinbecca and Sommerset"
 
 [[available]]
 items = ["fuzz_crimes/*"]

@@ -331,6 +331,11 @@ hints! {
         why: "You see at once whether the thing is done, missed or still ahead.",
         when: "When a search says that it found something and lists nothing.",
     }
+    SHARED = "What holds for all of these" {
+        what: "What is true of everything listed below that is still missing: where you get it, what it takes or what it brings. It stands here once and not on each line.",
+        why: "You know where to go without opening the card of each thing.",
+        when: "When you want to get several of them in one go.",
+    }
     ALIKE_NAMES = "What these belong to" {
         what: "The words that all names below it begin with: the shop, the garage or the place. They stand here once and not before each name. The figure is how many of them are listed.",
         why: "You see at a glance what one trip can bring.",

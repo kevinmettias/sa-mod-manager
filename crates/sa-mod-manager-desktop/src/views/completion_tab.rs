@@ -27,6 +27,7 @@ use self::route_wish::RouteWish;
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{Section, SectionHead, When, sections_by_distance, sections_of};
+use self::shared_facts::shared_facts;
 use super::super::state::UiTab;
 use super::super::theme;
 use super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
@@ -38,6 +39,7 @@ use super::icons::{Icon, Weight, labeled_button};
 use super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::map_view::rows_in_sight::RowsInSight;
 use super::page_outline::come_out_of_outline;
+use super::page_parts::{counted, thousands};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
@@ -75,6 +77,7 @@ mod sections;
 mod since;
 mod skills_card;
 pub(super) mod session_list;
+mod shared_facts;
 mod story_card;
 mod story_road;
 mod summary;
@@ -934,7 +937,8 @@ impl ManagerWindow
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-            let line = HeadOf { checklist, group, listed: &drawn, is_nearest_first: self.completion.nearest_first, has_numbers, search };
+            let shared = shared_facts(&group.items);
+            let line = HeadOf { checklist, group, listed: &drawn, shared: &shared, is_nearest_first: self.completion.nearest_first, has_numbers, search };
             action = line.show(ui, head);
             if let Some(note) = &group.note
             {
@@ -971,7 +975,7 @@ impl ManagerWindow
                         let rows = if is_bunched { bunched(cells, &self.completion.expanded) } else { cells.into_iter().map(ListRow::Item).collect() };
                         return (section, rows);
                     });
-                    Shown::Names(NamedList::of(ui, sections.collect()))
+                    Shown::Names(NamedList::of(ui, sections.collect(), &shared))
                 }
             };
             let names = match &shown
@@ -1041,6 +1045,7 @@ impl ManagerWindow
         // Missions are told apart by who gives them; a hundred pigeons all look the same.
         let look_alike = group.category.as_ref().is_some_and(|category| return !checklist.has_icons_by_item(*category));
         let shared = shared_beginnings(drawn.iter().map(|(item, _)| return item.name.as_str()));
+        let is_note_told = shared_facts(&group.items).note.is_some();
         let cells = drawn.iter().map(|(item, marking)| {
             // What has no place keeps the column free, so that the names stand below each other.
             let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
@@ -1056,6 +1061,7 @@ impl ManagerWindow
                 marking: *marking,
                 has_boxes,
                 is_reason_told: false,
+                tells_how: item.place.is_none() && !is_note_told,
                 distance: tells_distance.then(|| return distance.unwrap_or_default()),
                 is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
                 below: None,
@@ -1124,7 +1130,7 @@ fn figure_of(checklist: &Checklist, group: &ItemGroup, order: CardOrder) -> Opti
 fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
 {
     let sign = sign_of_standing(ui, head.when);
-    let items = if count == 1 { "1 item".to_string() } else { format!("{count} items") };
+    let items = counted(count, "item", "items");
     head_line(ui, sign, head.hint().named(head.text.as_str()).now(items), count, |_| {});
 }
 
@@ -1381,7 +1387,7 @@ fn nothing_found(filter: ChecklistFilter, found: usize) -> String
     {
         0 => "Nothing is found.".to_string(),
         1 => format!("1 item is found, and it is not {kind}."),
-        found => format!("{found} items are found, and none of them is {kind}."),
+        found => format!("{} items are found, and none of them is {kind}.", thousands(found)),
     };
 }
 

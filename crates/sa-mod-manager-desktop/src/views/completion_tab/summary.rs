@@ -92,7 +92,7 @@ impl Headline
 /// `147 of 437 are done, 290 are left.`
 fn count_in_words(done: usize, total: usize) -> String
 {
-    return format!("{done} of {total} are done, {} are left.", total.saturating_sub(done));
+    return format!("{} of {} are done, {} are left.", thousands(done), thousands(total), thousands(total.saturating_sub(done)));
 }
 
 /// The percentages beside the one in the ring.
@@ -118,11 +118,11 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[Sess
                 ui.label(theme::muted(ui, headline.title.name)).explained(headline.count());
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
-                    ui.label(theme::strong(ui, headline.done.to_string(), theme::DISPLAY_SIZE)).explained(headline.count());
-                    ui.label(egui::RichText::new(format!("of {}", headline.total)).color(colors(ui).muted)).explained(headline.count());
+                    ui.label(theme::strong(ui, thousands(headline.done), theme::DISPLAY_SIZE)).explained(headline.count());
+                    ui.label(egui::RichText::new(format!("of {}", thousands(headline.total))).color(colors(ui).muted)).explained(headline.count());
                 });
                 let left = headline.total.saturating_sub(headline.done);
-                let words = if left == 0 { "Everything is done".to_string() } else { format!("{left} left to do") };
+                let words = if left == 0 { "Everything is done".to_string() } else { format!("{} left to do", thousands(left)) };
                 ui.label(theme::muted(ui, words)).explained(headline.count());
                 super::since::gained_line(ui, since);
             });

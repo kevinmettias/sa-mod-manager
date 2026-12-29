@@ -6,6 +6,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping,
 use super::super::progress_marks::share_of;
 use super::sections::{When, when_of};
 use super::story_card;
+use super::super::page_parts::{counted, thousands};
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, region_name, tallies};
@@ -971,9 +972,8 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         percent: f64::from(share_of(done, total)) * 100.0,
         left: match total
         {
-            1 => "1 item".to_string(),
-            total if total > NEAREST_DRAWN => format!("{NEAREST_DRAWN} of {total} listed"),
-            total => format!("{total} items"),
+            total if total > NEAREST_DRAWN => format!("{} of {} listed", thousands(NEAREST_DRAWN), thousands(total)),
+            total => counted(total, "item", "items"),
         },
         open: OpenNow::default(),
         is_extra: false,

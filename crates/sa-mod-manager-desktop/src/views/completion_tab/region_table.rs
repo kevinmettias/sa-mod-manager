@@ -14,6 +14,7 @@ use super::super::state_marks::CategoryLook;
 use super::look_of;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter};
+use super::super::page_parts::thousands;
 use crate::capabilities::world_map::regions::Tally;
 
 /// With more regions than this, a table is a wall of figures.
@@ -106,7 +107,7 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
             let note = match placeless
             {
                 1 => "1 item has no known place, so it counts in no region.".to_string(),
-                count => format!("{count} items have no known place, so they count in no region."),
+                count => format!("{} items have no known place, so they count in no region.", thousands(count)),
             };
             ui.label(theme::muted(ui, note)).explained(&hints::completion::REGION_PLACELESS);
         }

@@ -20,6 +20,7 @@ use super::super::state_marks::availability_color;
 use super::sections::When;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
+use super::super::page_parts::thousands;
 use crate::capabilities::progress::{Availability, Ending, ItemStanding, StoryStanding, Urgency};
 use std::collections::BTreeSet;
 
@@ -179,7 +180,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         ui.horizontal(|ui| {
             heading(ui, Icon::Locate, &hints::story::NEXT_UP);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let whole_list = ui.button(format!("All {all}")).explained(&hints::story::ALL_NOW);
+                let whole_list = ui.button(format!("All {}", thousands(all))).explained(&hints::story::ALL_NOW);
                 if whole_list.clicked()
                 {
                     action = Some(ChecklistAction::ListNearest);

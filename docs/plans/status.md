@@ -5575,3 +5575,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - With the better order a route through 390 places takes about 0.4 seconds, and the window stood still for it. More than
   60 places are planned on a thread of their own now, also when the way to travel is changed; "Planning..." stands where
   the button was. A save that comes meanwhile gets a route of its own.
+
+### 2026-12-28 — an opened list says where to go for what is missing
+
+- What everything missing in a list shares stands once below its name: "Where: Vipluxuryringtones.com, in any internet
+  café" for the ringtones of GTA IV, the reward for all 200 pigeons. The command `progress` did so
+  already, the window did not.
+- The heading of a shop within a list says where the shop is: "Binco 50, Ganton, Las Venturas and San Fierro".
+- A line that has no place on the map and no price says how the thing is got: "Combine, two full lists of the chop shops".
+- The clothes, tattoos and music of Saints Row 2 name the districts of their stores.
+- "of 1272" and "All 1522" were the last counts without a comma.

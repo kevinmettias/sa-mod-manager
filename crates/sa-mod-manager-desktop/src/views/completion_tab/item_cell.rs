@@ -105,6 +105,8 @@ pub(super) struct ItemCell<'a>
     pub(super) has_boxes: bool,
     /// The heading above says already what the item waits for.
     pub(super) is_reason_told: bool,
+    /// It has no place on a map to go to, so the line says how it is got.
+    pub(super) tells_how: bool,
     /// How far it is, in a list that stands by the distance.
     pub(super) distance: Option<String>,
     /// The pointer is on its place, on the map beside the list.
@@ -430,7 +432,9 @@ impl ItemCell<'_>
             return Some(Piece::new(standing.hint_to_the_end()?, &quiet, ink).or_shorter(standing.hint()?));
         });
         let found = found_fact(self.item, self.search).map(|fact| return Piece::new(fact, &quiet, colors.muted).or_shorter(from_what_was_found(fact, self.search)));
-        let when = found.or(when);
+        let how = standing.filter(|standing| return self.tells_how && standing.cost().is_none()).and_then(|standing| return standing.facts.note.as_deref());
+        let how = how.map(|how| return Piece::new(how.trim_end_matches('.'), &quiet, colors.faint));
+        let when = found.or(when).or(how);
         let numbers = [so_far, worth, cost];
         if let Some(title) = self.below
         {
@@ -620,7 +624,7 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, tells_how: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");

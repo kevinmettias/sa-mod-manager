@@ -19,6 +19,7 @@ use super::super::scroll_fade::{FadedEnds, show_faded_at};
 use super::super::super::state::UiTab;
 use super::super::super::theme;
 use super::super::super::window::{Checklist, ChecklistGrouping, ManagerWindow, MarkerKey};
+use super::super::page_parts::thousands;
 
 const EDGE: i8 = 12;
 
@@ -136,7 +137,7 @@ impl ManagerWindow
         let of_checklist = || return format!("{:.1}%", report.true_percent_by_item);
         let percent = report.game_percent_text().map_or_else(of_checklist, |text| return format!("{text}%"));
         let (done, total) = item_totals(report);
-        let of_all = format!("{done} of {total} things on the checklist are done.");
+        let of_all = format!("{} of {} things on the checklist are done.", thousands(done), thousands(total));
         ui.label(theme::strong(ui, percent, theme::TITLE_SIZE)).explained(hints::map::HOW_FAR.now(of_all));
         let save = self.name_of_shown(&checklist.save);
         let whole = format!("{save}, of {game}.");

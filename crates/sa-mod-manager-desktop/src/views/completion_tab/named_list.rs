@@ -3,12 +3,14 @@
 
 use eframe::egui::{self, vec2};
 use std::collections::HashSet;
+use crate::capabilities::progress::Facts;
 use super::{ChecklistAction, section_head};
 use super::bunch::ListRow;
 use super::group_cards::columns_in;
 use super::item_cell::PART_GAP;
 use super::item_table::{ItemTable, RowWidths, ample_width, enough_width, whole_width};
 use super::sections::Section;
+use super::shared_facts::{beside_heading, shared_facts};
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::super::theme;
@@ -49,6 +51,8 @@ struct Family<'c>
 {
     /// None where the rows have only the heading of their section.
     title: Option<&'c str>,
+    /// Where to go for all of them.
+    told: Option<String>,
     rows: Vec<ListRow<'c>>,
 }
 
@@ -56,7 +60,7 @@ struct Family<'c>
 /// first, for below a heading they would seem to belong to it. A list whose names go back
 /// and forth, like that of the missions of several people, has an order that says more, and
 /// stays as it is.
-fn families(rows: Vec<ListRow<'_>>) -> Vec<Family<'_>>
+fn families<'c>(rows: Vec<ListRow<'c>>, of_list: &Facts) -> Vec<Family<'c>>
 {
     let titles: HashSet<&str> = rows.iter().filter_map(ListRow::beginning).collect();
     let titled = rows.iter().filter(|row| return row.beginning().is_some()).count();
@@ -68,9 +72,9 @@ fn families(rows: Vec<ListRow<'_>>) -> Vec<Family<'_>>
         && runs <= titles.len().saturating_mul(2);
     if !is_parted
     {
-        return vec![Family { title: None, rows }];
+        return vec![Family { title: None, told: None, rows }];
     }
-    let mut families = vec![Family { title: None, rows: Vec::new() }];
+    let mut families = vec![Family { title: None, told: None, rows: Vec::new() }];
     for row in rows
     {
         let title = row.beginning();
@@ -78,10 +82,15 @@ fn families(rows: Vec<ListRow<'_>>) -> Vec<Family<'_>>
         match families.iter_mut().find(|family| return family.title == title)
         {
             Some(family) => family.rows.push(row),
-            None => families.push(Family { title, rows: vec![row] }),
+            None => families.push(Family { title, told: None, rows: vec![row] }),
         }
     }
     families.retain(|family| return !family.rows.is_empty());
+    for family in &mut families
+    {
+        let below = shared_facts(family.rows.iter().flat_map(ListRow::items));
+        family.told = family.title.and_then(|title| return beside_heading(title, &below, of_list));
+    }
     return families;
 }
 
@@ -126,9 +135,9 @@ impl Needs
     }
 }
 
-/// What the names of the rows below begin with, and how many they are. It is quieter than
-/// the heading of a section, for it says where and not when.
-fn family_head(ui: &mut egui::Ui, title: &str, count: usize)
+/// What the names of the rows below begin with, how many they are, and where to go for them.
+/// It is quieter than the heading of a section, for it says where and not when.
+fn family_head(ui: &mut egui::Ui, title: &str, count: usize, told: Option<&str>)
 {
     ui.add_space(8.0);
     let color = theme::colors(ui).muted;
@@ -137,15 +146,21 @@ fn family_head(ui: &mut egui::Ui, title: &str, count: usize)
         let words = ui.label(theme::strong(ui, title, theme::SMALL_SIZE).color(color));
         let count = ui.label(egui::RichText::new(count.to_string()).size(theme::TINY_SIZE).color(theme::colors(ui).faint));
         words.union(count).explained(hints::completion::ALIKE_NAMES.named(title));
+        if let Some(told) = told
+        {
+            let words = egui::RichText::new(told).size(theme::SMALL_SIZE).color(theme::colors(ui).faint);
+            ui.add(egui::Label::new(words).truncate()).explained(hints::completion::SHARED.now(told));
+        }
     });
     ui.add_space(2.0);
 }
 
 impl<'c> NamedList<'c>
 {
-    pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>) -> Self
+    /// `of_list` holds for all of it, and is told above.
+    pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>, of_list: &Facts) -> Self
     {
-        let sections: Vec<(Section, Vec<Family<'c>>)> = sections.into_iter().map(|(section, rows)| return (section, families(rows))).collect();
+        let sections: Vec<(Section, Vec<Family<'c>>)> = sections.into_iter().map(|(section, rows)| return (section, families(rows, of_list))).collect();
         let parts = || return sections.iter().flat_map(|(_, families)| return families);
         let rows = || return parts().flat_map(|family| return &family.rows);
         let head = |section: &Section| {
@@ -194,11 +209,11 @@ impl<'c> NamedList<'c>
             {
                 ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.").explained(&hints::completion::NOT_DRAWN);
             }
-            for Family { title, mut rows } in families
+            for Family { title, told, mut rows } in families
             {
                 if let Some(title) = title
                 {
-                    family_head(ui, title, rows.len());
+                    family_head(ui, title, rows.len(), told.as_deref());
                 }
                 rows.iter_mut().for_each(|row| row.set_width(width));
                 // Down each column, as a list is read.
@@ -257,7 +272,7 @@ mod tests
             let names = shops.iter().flat_map(|(shop, count)| return (0..*count).map(move |number| return format!("{shop}Shirt {number}")));
             let items: Vec<_> = names.map(|name| return item("clothes", &name, None)).collect();
             let rows = cells(&items).into_iter().map(|cell| return ListRow::Item(ItemCell { shares_its_beginning: cell.item.name.contains(": "), ..cell }));
-            let families = families(rows.collect()).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
+            let families = families(rows.collect(), &Facts::default()).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
             return families.collect::<Vec<_>>();
         };
         let named = |title: &str, count: usize| return (Some(title.to_string()), count);

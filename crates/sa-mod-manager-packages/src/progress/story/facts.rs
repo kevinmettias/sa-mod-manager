@@ -132,6 +132,39 @@ impl Facts
         return self.searched().find(|text| return !wanted.is_empty() && text.to_lowercase().contains(&wanted));
     }
 
+    /// What the package says of every one of these alike, for a line above all of them.
+    /// Nothing when they are fewer than two. What hangs on the save is left out, and so is
+    /// the risk, which holds for a part of the map.
+    pub fn shared_by<'f>(all: impl IntoIterator<Item = &'f Self>) -> Self
+    {
+        let mut all = all.into_iter().peekable();
+        let Some(first) = all.next().filter(|_| return all.peek().is_some()) else
+        {
+            return Self::default();
+        };
+        let (when, call, place) = (first.when.clone(), first.call.clone(), first.place.clone());
+        let mut shared = Self { when, call, place, needs: first.needs.clone(), reward: first.reward.clone(), note: first.note.clone(), ..Self::default() };
+        for facts in all
+        {
+            let told = [
+                (&mut shared.when, &facts.when),
+                (&mut shared.call, &facts.call),
+                (&mut shared.place, &facts.place),
+                (&mut shared.reward, &facts.reward),
+                (&mut shared.note, &facts.note),
+            ];
+            for (one, other) in told
+            {
+                one.take_if(|one| return Some(&*one) != other.as_ref());
+            }
+            if shared.needs != facts.needs
+            {
+                shared.needs.clear();
+            }
+        }
+        return shared;
+    }
+
     /// Every fact but the note, in the order to tell them.
     pub fn rows(&self) -> Vec<(FactKind, String)>
     {
@@ -189,6 +222,21 @@ mod tests
         assert_eq!(facts.with_words(" barrio "), Some("Drives about in the Barrio District"));
         assert_eq!((facts.with_words("35%"), facts.with_words("BIKERS")), (Some("35% muscle"), Some("Guarded by bikers.")));
         assert_eq!((facts.with_words("police"), facts.with_words("  "), facts.with_words("yacht")), (None, None, None));
+    }
+
+    #[test]
+    fn what_all_of_them_have_is_told_once()
+    {
+        let text = |text: &str| return Some(text.to_string());
+        let shirt = |reward: &str| {
+            return Facts { place: text("Binco: Ganton"), needs: vec!["a wardrobe".to_string()], reward: text(reward), risk: text("Police"), ..Facts::default() };
+        };
+        let (red, blue) = (shirt("Red"), shirt("Blue"));
+        let shared = Facts::shared_by([&red, &blue]);
+        assert_eq!(shared, Facts { place: red.place.clone(), needs: red.needs.clone(), ..Facts::default() });
+        let elsewhere = Facts { place: text("Zip"), ..Facts::default() };
+        assert_eq!(Facts::shared_by([&red, &blue, &elsewhere]), Facts::default());
+        assert_eq!((Facts::shared_by([&red]), Facts::shared_by([])), (Facts::default(), Facts::default()), "one alone shares nothing");
     }
 
     #[test]

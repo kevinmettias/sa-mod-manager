@@ -2,6 +2,7 @@
 //! them, and what is to be known of their category.
 
 use eframe::egui::{self, text::LayoutJob};
+use crate::capabilities::progress::Facts;
 use super::{ChecklistAction, Checklist, sign_of_list};
 use super::group_cards::list_tile;
 use super::item_cell::{Marking, items_to_mark};
@@ -12,6 +13,7 @@ use super::super::chips::Chip;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::compact_text::as_sentence;
 use super::super::found_words::with_found;
+use super::super::page_parts::thousands;
 use super::super::hint::{Explained, Hint};
 use super::super::hints;
 
@@ -38,6 +40,8 @@ pub(super) struct HeadOf<'a>
     pub(super) checklist: &'a Checklist,
     pub(super) group: &'a ItemGroup,
     pub(super) listed: &'a [(&'a ListedItem, Marking<'a>)],
+    /// What holds for all that is still to be done in it.
+    pub(super) shared: &'a Facts,
     /// Every list begins with what lies nearest.
     pub(super) is_nearest_first: bool,
     /// Whether they stand on a board; none for a list whose items have names.
@@ -62,7 +66,7 @@ impl HeadOf<'_>
             let shown = ui.label(with_found(name, self.search, theme::ink(ui, colors.accent)));
             shown.explained(hints::completion::LIST_NAME.named(group.name.as_str()).now(as_sentence(&group.left_in_words())));
             let count = group.items.len();
-            let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
+            let listed = if count > group.drawn { format!("{} of {} listed", thousands(group.drawn), thousands(count)) } else { format!("{} listed", thousands(count)) };
             let shown = ui.label(theme::muted(ui, listed.as_str()));
             shown.explained(hints::completion::LISTED.named(listed));
             let can_choose = !group.is_by_distance() && group.can_stand_by_distance();
@@ -109,6 +113,10 @@ impl HeadOf<'_>
             });
         });
         self.about_the_category(ui);
+        if let Some(words) = self.shared.in_words()
+        {
+            ui.label(theme::muted(ui, words)).explained(&hints::completion::SHARED);
+        }
         return action;
     }
 
@@ -166,7 +174,7 @@ impl HeadOf<'_>
             let said = hint.now(match items.len()
             {
                 1 => "1 item listed here would change".to_string(),
-                count => format!("{count} items listed here would change"),
+                count => format!("{} items listed here would change", thousands(count)),
             });
             let button = if is_wide { labeled_button(ui, icon, hint.name, Weight::Plain).explained(said) } else { icon_button(ui, icon, said) };
             if button.clicked()

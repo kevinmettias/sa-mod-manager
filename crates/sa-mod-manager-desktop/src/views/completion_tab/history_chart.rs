@@ -10,6 +10,7 @@ use super::super::local_datetime;
 use super::super::icons::{Icon, icon_button};
 use super::super::moments::{AxisDays, day_of};
 use super::super::super::window::{Checklist, HistoryPanelState, SavePlace, SincePanelState};
+use super::super::page_parts::thousands;
 use crate::workspace::{HistoryProgress, ProgressAtSave, SaveHistory};
 
 const CHART_HEIGHT: f32 = 170.0;
@@ -501,7 +502,7 @@ fn point_hint(ui: &mut egui::Ui, save: &ProgressAtSave, is_shown: Option<bool>)
     {
         ui.label(format!("{}: {percent}%", Line::Game.name()));
     }
-    ui.label(format!("{}: {} of {}", Line::Checklist.name(), save.done, save.total));
+    ui.label(format!("{}: {} of {}", Line::Checklist.name(), thousands(save.done), thousands(save.total)));
     if let Some(needed) = &save.needed
     {
         ui.label(format!("What the game counts: {} of {}", needed.done, needed.total));
@@ -593,7 +594,7 @@ fn spoken(progress: &HistoryProgress) -> String
     let end = |save: Option<&ProgressAtSave>| {
         return save.map_or_else(String::new, |save| {
             let percent = save.game_percent.as_ref().map(|(_, text)| return format!("{text}%, ")).unwrap_or_default();
-            return format!("{percent}{} of {} items on {}", save.done, save.total, day_of(save.kept.written_unix));
+            return format!("{percent}{} of {} items on {}", thousands(save.done), thousands(save.total), day_of(save.kept.written_unix));
         });
     };
     return format!(
