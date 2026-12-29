@@ -5448,3 +5448,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A gang district says what it earns: about $95 a day, and $190 once the other two cities are open. The hours, days,
   skills and prices of the whole package were compared with the script; only the lung capacity for Amphibious Assault
   was vague.
+
+### 2026-12-28 — GTA IV says what its missions pay
+
+- 107 story missions of GTA IV and its two episodes name their money, where the checklist gave it for three. It is read
+  from the table in the mission scripts; how, stands in `docs/formats/gta-iv-save.md`, "What a mission pays".
+- Amounts are written with the sign of the money, as in the other packages.

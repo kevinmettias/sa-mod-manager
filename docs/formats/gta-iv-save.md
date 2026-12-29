@@ -579,6 +579,22 @@ written down only where two sources agree, or one of them with the scripts or a 
 *Confidence: community sources, checked against each other.* The prizes and hours were not tried in the game. All
 nine races, all exports, all of the Fixer's jobs and all stunt jumps have no prize of their own.
 
+### What a mission pays
+
+The money of a story mission stands in one table that the compiler put into every mission script of the three games: a
+function for each strand of the story, with a case for each mission of it, hands the amount to a helper that calls
+`ADD_SCORE` (0x537379A8). The strand and the place in it are the first two numbers of the mission's row in `main.sco`,
+which also names its number and its script. An amount of 0 is none, and 10 is what the table gives for a place that it
+does not know. *Confidence: script; not checked in the game. The one amount of the table that was known before agrees:
+250,000 for Three Leaf Clover.*
+
+| Mission | What the table does not say |
+|---|---|
+| The Holland Play (`playboy4.sco`) | the table has 0; the script pays 25,000 of its own for Dwayne's death |
+| Blood Brothers (`francis5.sco`) | the table has 0; the script pays 10,000, or 20,000 after the call from the roof |
+| If the Price is Right (`finale1a.sco`), A Dish Served Cold (`finale1b.sco`) | 250,000 and 0 |
+| Blog This! (`tony4a.sco`, `tony4b.sco`) | 500 and 2,000: it counts as its second part and starts with the first |
+
 ### How friendships rise
 
 The checklist has a category for the five friends of Niko, with the liking of each, and

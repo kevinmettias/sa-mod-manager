@@ -516,17 +516,22 @@ state = { field = "completion.tbogt.missions[4].flags", bit = 3 }
 # Each table names the missions that must be done first; the ones before those are not repeated.
 
 [[available]]
-items = [
-    "story_missions/mission-1",
-    "story_missions/mission-2",
-    "story_missions/mission-3",
-]
-in_order = true
+items = ["story_missions/mission-1"]
+reward = "$25"
+
+[[available]]
+items = ["story_missions/mission-2"]
+after = ["story_missions/mission-1"]
+reward = "$30"
+
+[[available]]
+items = ["story_missions/mission-3"]
+after = ["story_missions/mission-2"]
 
 [[available]]
 items = ["story_missions/mission-4"]
 after = ["story_missions/mission-3"]
-reward = "Roman as a friend. He sends free taxis once he likes you enough"
+reward = "$50. Roman as a friend. He sends free taxis once he likes you enough"
 
 [[available]]
 items = ["story_missions/mission-96"]
@@ -535,22 +540,32 @@ after = ["story_missions/mission-3"]
 [[available]]
 items = ["story_missions/mission-5"]
 after = ["story_missions/mission-4", "story_missions/mission-96"]
+reward = "$100"
 
 [[available]]
-items = ["story_missions/mission-6", "story_missions/mission-15"]
+items = ["story_missions/mission-6"]
 after = ["story_missions/mission-5"]
+reward = "$150"
+
+[[available]]
+items = ["story_missions/mission-15"]
+after = ["story_missions/mission-5"]
+reward = "$50"
 
 [[available]]
 items = ["story_missions/mission-16"]
 after = ["story_missions/mission-15"]
+reward = "$100"
 
 [[available]]
 items = ["story_missions/mission-17"]
 after = ["story_missions/mission-16"]
+reward = "$150"
 
 [[available]]
 items = ["story_missions/mission-18"]
 after = ["story_missions/mission-17"]
+reward = "$200"
 risk = "Help Ivan up at the end instead of letting him fall, or he can never be met again. He does not count for 100%"
 
 [[available]]
@@ -560,23 +575,27 @@ after = ["story_missions/mission-6", "story_missions/mission-18"]
 [[available]]
 items = ["story_missions/mission-19"]
 after = ["story_missions/mission-6"]
+reward = "$200"
 
 [[available]]
 items = ["story_missions/mission-22"]
 after = ["story_missions/mission-7"]
+reward = "$200"
 
 [[available]]
 items = ["story_missions/mission-23"]
 after = ["story_missions/mission-22"]
+reward = "$400"
 
 [[available]]
 items = ["story_missions/mission-20"]
 after = ["story_missions/mission-19", "story_missions/mission-23"]
-reward = "Little Jacob as a friend, with his drug deliveries"
+reward = "$250. Little Jacob as a friend, with his drug deliveries"
 
 [[available]]
 items = ["story_missions/mission-24"]
 after = ["story_missions/mission-23"]
+reward = "$500"
 
 [[available]]
 items = ["story_missions/mission-9"]
@@ -586,10 +605,12 @@ reward = "Brucie's lists of cars to steal by email, the Exotic Exports"
 [[available]]
 items = ["story_missions/mission-25"]
 after = ["story_missions/mission-24"]
+reward = "$600"
 
 [[available]]
 items = ["story_missions/mission-26"]
 after = ["story_missions/mission-25", "story_missions/mission-9"]
+reward = "$700"
 
 [[available]]
 items = ["story_missions/mission-27"]
@@ -609,28 +630,37 @@ risk = "The first safehouse and the cab depot are gone afterwards. Neither count
 [[available]]
 items = ["story_missions/mission-38"]
 after = ["story_missions/mission-26"]
+reward = "$3,500"
 
 [[available]]
 items = ["story_missions/mission-39"]
 after = ["story_missions/mission-38"]
+reward = "$3,500"
 
 [[available]]
-items = [
-    "story_missions/mission-29",
-    "story_missions/mission-30",
-    "story_missions/mission-32",
-]
+items = ["story_missions/mission-29"]
 after = ["story_missions/mission-11"]
-in_order = true
+reward = "$1,000"
+
+[[available]]
+items = ["story_missions/mission-30"]
+after = ["story_missions/mission-29"]
+reward = "$1,100"
+
+[[available]]
+items = ["story_missions/mission-32"]
+after = ["story_missions/mission-30"]
+reward = "$1,500"
 
 [[available]]
 items = ["story_missions/mission-33"]
 after = ["story_missions/mission-32"]
-reward = "The bridges to Algonquin open"
+reward = "$2,000. The bridges to Algonquin open"
 
 [[available]]
 items = ["story_missions/mission-41"]
 after = ["story_missions/mission-39", "story_missions/mission-11"]
+reward = "$6,750"
 note = "Brucie sends you to an internet cafe to arrange a date; the mission goes on when the evening has come."
 
 [[available]]
@@ -642,24 +672,28 @@ note = "Optional for the story, but Brucie's activities, the races and the car t
 [[available]]
 items = ["story_missions/mission-45"]
 after = ["story_missions/mission-33"]
+reward = "$6,500"
 
 [[available]]
 items = ["story_missions/mission-36"]
 after = ["story_missions/mission-45"]
+reward = "$6,000"
 risk = "Let Cherise go at the end, or she can never be met again. She does not count for 100%"
 
 [[available]]
 items = ["story_missions/mission-37"]
 after = ["story_missions/mission-36"]
+reward = "$6,250"
 
 [[available]]
 items = ["story_missions/mission-44"]
 after = ["story_missions/mission-45"]
+reward = "$6,750"
 
 [[available]]
 items = ["story_missions/mission-46"]
 after = ["story_missions/mission-44", "story_missions/mission-37"]
-reward = "Playboy X's loft and Dwayne as a friend, or 25,000 dollars"
+reward = "Playboy X's loft and Dwayne as a friend, or $25,000"
 risk = "Go for Playboy X to get the loft and Dwayne. The other way brings only the money"
 note = "Optional for the story. Answer Dwayne's email kindly afterwards, or he does not become a friend."
 
@@ -668,11 +702,13 @@ note = "Optional for the story. Answer Dwayne's email kindly afterwards, or he d
 items = ["story_missions/mission-31"]
 after = ["story_missions/mission-30", "story_missions/mission-33"]
 after_any = ["event/closet-begun", "story_missions/mission-41"]
+reward = "$1,500"
 risk = "Little Jacob is away afterwards until The Snow Storm is done"
 
 [[available]]
 items = ["story_missions/mission-34"]
 after = ["story_missions/mission-31"]
+reward = "$2,500"
 risk = "Michelle can no longer be dated afterwards"
 
 [[available]]
@@ -688,94 +724,122 @@ reward = "The safehouse in Middle Park East, Algonquin"
 [[available]]
 items = ["story_missions/mission-47"]
 after = ["story_missions/mission-31"]
+reward = "$1,000"
 
 [[available]]
 items = ["story_missions/mission-49"]
 after = ["story_missions/mission-47"]
 needs = ["A suit and smart shoes from Perseus"]
+reward = "$1,000"
 note = "First apply for the job on the website of the law firm, then wait for the answer by email."
 
 [[available]]
 items = ["story_missions/mission-50"]
 after = ["story_missions/mission-49"]
+reward = "$5,000"
 risk = "Let Clarence go at the end, or he can never be met again. He does not count for 100%"
 
 [[available]]
 items = ["story_missions/mission-51"]
 after = ["story_missions/mission-50"]
+reward = "$5,000"
 
 [[available]]
 items = ["story_missions/mission-54"]
 after = ["story_missions/mission-34", "story_missions/mission-44"]
+reward = "$6,500"
 
 [[available]]
 items = ["story_missions/mission-55"]
 after = ["story_missions/mission-54"]
+reward = "$6,750"
 
 [[available]]
 items = ["story_missions/mission-56"]
 after = ["story_missions/mission-55", "story_missions/mission-35"]
+reward = "$7,000"
 
 [[available]]
 items = ["story_missions/mission-57"]
 after = ["story_missions/mission-56"]
+reward = "$7,500"
 
 [[available]]
 items = ["story_missions/mission-58"]
 after = ["story_missions/mission-35", "story_missions/mission-47"]
+reward = "$7,500"
 
 [[available]]
 items = ["story_missions/mission-59"]
 after = ["story_missions/mission-58"]
+reward = "$8,000"
 
 [[available]]
 items = ["story_missions/mission-60"]
 after = ["story_missions/mission-59"]
 hours = ["6:00", "19:00"]
 needs = ["A suit and smart shoes from Perseus"]
-reward = "250,000 dollars, Packie as a friend, and the bridges to Alderney open"
+reward = "$250,000, Packie as a friend, and the bridges to Alderney open"
 
 [[available]]
 items = ["story_missions/mission-61"]
 after = ["story_missions/mission-59"]
-reward = "The safehouse in Alderney, once Smackdown is done too"
+reward = "$8,500. The safehouse in Alderney, once Smackdown is done too"
 
 [[available]]
-items = [
-    "story_missions/mission-62",
-    "story_missions/mission-63",
-    "story_missions/mission-64",
-    "story_missions/mission-65",
-    "story_missions/mission-66",
-]
+items = ["story_missions/mission-62"]
 after = ["story_missions/mission-61", "story_missions/mission-60"]
-in_order = true
+reward = "$9,000"
+
+[[available]]
+items = ["story_missions/mission-63"]
+after = ["story_missions/mission-62"]
+reward = "$9,500"
+
+[[available]]
+items = ["story_missions/mission-64"]
+after = ["story_missions/mission-63"]
+reward = "$9,500"
+
+[[available]]
+items = ["story_missions/mission-65"]
+after = ["story_missions/mission-64"]
+reward = "$9,500"
+
+[[available]]
+items = ["story_missions/mission-66"]
+after = ["story_missions/mission-65"]
+reward = "$11,000"
 
 [[available]]
 items = ["story_missions/mission-67"]
 after = ["story_missions/mission-60"]
+reward = "$9,000"
 
 [[available]]
 items = ["story_missions/mission-73"]
 after = ["story_missions/mission-60"]
-reward = "The safehouse in Alderney, once A Long Way to Fall is done too"
+reward = "$6,500. The safehouse in Alderney, once A Long Way to Fall is done too"
 
 [[available]]
 items = ["story_missions/mission-68"]
 after = ["story_missions/mission-67"]
+reward = "$9,250"
 
 [[available]]
 items = ["story_missions/mission-74"]
 after = ["story_missions/mission-73", "story_missions/mission-61"]
+reward = "$7,000"
 
 [[available]]
 items = ["story_missions/mission-75"]
 after = ["story_missions/mission-74"]
+reward = "$7,500"
 
 [[available]]
 items = ["story_missions/mission-52"]
 after = ["story_missions/mission-51", "story_missions/mission-68", "story_missions/mission-75"]
-reward = "Shoot Derrick: 10,000 dollars, or 20,000 if you ring Francis from the roof first"
+reward = "Shoot Derrick: $10,000, or $20,000 if you ring Francis from the roof first"
 risk = "Shoot Francis, and there is no money and nobody to call off the police. Nothing in the checklist depends on it"
 note = "With Derrick dead, a call to Francis later clears up to three wanted stars."
 
@@ -789,10 +853,12 @@ needs = ["A suit"]
 [[available]]
 items = ["story_missions/mission-70"]
 after = ["story_missions/mission-68", "story_missions/mission-53"]
+reward = "$9,500"
 
 [[available]]
 items = ["story_missions/mission-71"]
 after = ["story_missions/mission-70", "story_missions/mission-66", "story_missions/mission-44"]
+reward = "$9,750"
 risk = "Packie is away afterwards until Diamonds are a Girl's Best Friend is done"
 
 [[available]]
@@ -809,25 +875,29 @@ call = "Ray rings"
 items = ["story_missions/mission-76"]
 after = ["story_missions/mission-13"]
 hours = ["4:00", "22:00"]
+reward = "$6,000"
 
 [[available]]
 items = ["story_missions/mission-77"]
 after = ["story_missions/mission-76"]
+reward = "$6,250"
 
 [[available]]
 items = ["story_missions/mission-78"]
 after = ["story_missions/mission-77"]
 hours = ["5:45", "18:45"]
-reward = "An Infernus to keep"
+reward = "$6,500. An Infernus to keep"
 
 [[available]]
 items = ["story_missions/mission-82"]
 after = ["story_missions/mission-66"]
+reward = "$11,000"
 
 [[available]]
 items = ["story_missions/mission-84"]
 after = ["story_missions/mission-82"]
 needs = ["Smart clothes and smart shoes"]
+reward = "$10,500"
 
 [[available]]
 items = ["story_missions/mission-85"]
@@ -836,34 +906,42 @@ after = ["story_missions/mission-84"]
 [[available]]
 items = ["story_missions/mission-79"]
 after = ["story_missions/mission-82", "story_missions/mission-85"]
+reward = "$7,500"
 
 [[available]]
 items = ["story_missions/mission-81"]
 after = ["story_missions/mission-79"]
+reward = "$10,500"
 
 [[available]]
 items = ["story_missions/mission-86"]
 after = ["story_missions/mission-85", "story_missions/mission-79"]
+reward = "$13,000"
 
 [[available]]
 items = ["story_missions/mission-83"]
 after = ["story_missions/mission-81"]
+reward = "$12,000"
 
 [[available]]
 items = ["story_missions/mission-88"]
 after = ["story_missions/mission-85", "story_missions/mission-13", "story_missions/mission-55"]
+reward = "$12,000"
 
 [[available]]
 items = ["story_missions/mission-89"]
 after = ["story_missions/mission-88", "story_missions/mission-74"]
+reward = "$13,250"
 
 [[available]]
 items = ["story_missions/mission-90"]
 after = ["story_missions/mission-89"]
+reward = "$14,500"
 
 [[available]]
 items = ["story_missions/mission-87"]
 after = ["story_missions/mission-86", "story_missions/mission-83", "story_missions/mission-13"]
+reward = "$14,500"
 
 [[available]]
 items = ["story_missions/mission-14"]
@@ -876,6 +954,7 @@ risk = "Kate can no longer be dated afterwards, unless you choose the deal. Once
 [[available]]
 items = ["story_missions/mission-91"]
 after = ["story_missions/mission-14", "story_missions/mission-72"]
+reward = "$250,000 for If the Price is Right, nothing for A Dish Served Cold"
 risk = "Each way costs Niko somebody close to him. Choose freely: both keep everything for 100%"
 
 [[available]]
@@ -1269,7 +1348,7 @@ after = ["story_missions/mission-42"]
 until = ["story_missions/mission-14"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 [[available]]
@@ -1278,7 +1357,7 @@ after = ["story_missions/mission-42"]
 until = ["story_missions/mission-72"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 [[available]]
@@ -1287,7 +1366,7 @@ after = ["story_missions/mission-42", "story_missions/mission-33"]
 until = ["story_missions/mission-14"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 [[available]]
@@ -1296,7 +1375,7 @@ after = ["story_missions/mission-42", "story_missions/mission-33"]
 until = ["story_missions/mission-72"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 [[available]]
@@ -1305,7 +1384,7 @@ after = ["story_missions/mission-42", "story_missions/mission-60"]
 until = ["story_missions/mission-14"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 [[available]]
@@ -1314,7 +1393,7 @@ after = ["story_missions/mission-42", "story_missions/mission-60"]
 until = ["story_missions/mission-72"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 [[available]]
@@ -1322,7 +1401,7 @@ items = ["races/*"]
 after = ["story_missions/mission-42", "story_missions/mission-50094"]
 call = "Ring Brucie and choose Race"
 needs = ["A car of your own"]
-reward = "500 dollars for each win"
+reward = "$500 for each win"
 note = "He offers the races of the island you are on."
 
 # ------------------------
@@ -1333,7 +1412,7 @@ note = "He offers the races of the island you are on."
 items = ["exotic_exports/*"]
 after = ["story_missions/mission-9"]
 place = "Bring them to his lockup in East Hook, Broker"
-reward = "Up to 1,000 dollars a car, less when it is damaged"
+reward = "Up to $1,000 a car, less when it is damaged"
 note = "Brucie sends a list of cars by email: read it at an internet cafe."
 
 [[available]]
@@ -1359,7 +1438,7 @@ items = ["assassinations/assassination-6"]
 after = ["story_missions/mission-82"]
 call = "Phil Bell rings when they open"
 place = "The payphone in Port Tudor, Alderney, marked on the map"
-reward = "Pick up 10,000 dollars in a bag on the walkway between the towers"
+reward = "Pick up $10,000 in a bag on the walkway between the towers"
 
 [[available]]
 items = ["taxi_jobs/*"]
@@ -1367,7 +1446,7 @@ after = ["story_missions/mission-6"]
 until = ["story_missions/mission-28"]
 call = "Ring Roman and choose Job"
 place = "Fetch one of his taxis at the cab depot in Broker, then drive to the passenger, whom the map shows once the first job has begun"
-reward = "19 to 63 dollars for each fare"
+reward = "$19 to $63 for each fare"
 note = "Roman says where the passenger waits and where to go. In each playthrough they come in another order. Too slow a drive fails the fare, though no time is shown; it can be tried again. They do not count for 100%."
 
 [[available]]
@@ -1419,25 +1498,25 @@ note = "Score more than 10,950 points, then end the game."
 [[available]]
 items = ["random_characters/character-brian", "random_characters_met/character_met-brian"]
 after = ["story_missions/mission-2"]
-reward = "100, 200 and 500 dollars"
+reward = "$100, $200 and $500"
 note = "Three meetings: the second 2 days after the first, the third a week after the second."
 
 [[available]]
 items = ["random_characters/character-badman", "random_characters_met/character_met-badman"]
 after = ["story_missions/mission-20"]
-reward = "500 dollars"
+reward = "$500"
 note = "One meeting."
 
 [[available]]
 items = ["random_characters/character-mel", "random_characters_met/character_met-mel"]
 after = ["story_missions/mission-29"]
-reward = "500 dollars"
+reward = "$500"
 note = "One meeting."
 
 [[available]]
 items = ["random_characters/character-hossan", "random_characters_met/character_met-hossan"]
 after = ["story_missions/mission-31"]
-reward = "500 dollars"
+reward = "$500"
 note = "One meeting."
 
 [[available]]
@@ -1453,20 +1532,20 @@ note = "Two meetings, the second a day after the first."
 [[available]]
 items = ["random_characters/character-sara", "random_characters_met/character_met-sara"]
 after = ["story_missions/mission-31"]
-needs = ["500 dollars for the second meeting"]
-reward = "1,000 dollars for the second meeting"
+needs = ["$500 for the second meeting"]
+reward = "$1,000 for the second meeting"
 note = "Two meetings, the second a day after the first."
 
 [[available]]
 items = ["random_characters_met/character_met-jeff"]
 after = ["story_missions/mission-31", "story_missions/mission-44"]
-reward = "1,000 dollars, then 5,000 dollars"
+reward = "$1,000, then $5,000"
 note = "Three meetings: he rings for the second, and the third comes 4 days after it. Do not hurt the woman in the first if you want to see how it goes on. He does not count for 100%."
 
 [[available]]
 items = ["random_characters/character-marnie", "random_characters_met/character_met-marnie"]
 after = ["story_missions/mission-60"]
-needs = ["500 dollars for each meeting"]
+needs = ["$500 for each meeting"]
 note = "Two meetings, the second 2 days after the first."
 
 [[available]]
@@ -1486,7 +1565,7 @@ items = ["random_characters_met/character_met-ivan"]
 after = ["story_missions/mission-60"]
 until = ["event/ivan-gone"]
 needs = ["Ivan helped up in Ivan the Not So Terrible"]
-reward = "1,000 dollars"
+reward = "$1,000"
 note = "One meeting."
 
 [[available]]
@@ -1621,28 +1700,45 @@ risk = { text = "Police hunt you here with six stars", until = "story_missions/m
 items = ["tlad_story_missions/tlad-mission-97"]
 
 [[available]]
-items = ["tlad_story_missions/tlad-mission-98", "tlad_story_missions/tlad-mission-103"]
+items = ["tlad_story_missions/tlad-mission-98"]
 after = ["tlad_story_missions/tlad-mission-97"]
+reward = "$750"
 
 [[available]]
-items = [
-    "tlad_story_missions/tlad-mission-99",
-    "tlad_story_missions/tlad-mission-100",
-    "tlad_story_missions/tlad-mission-101",
-]
+items = ["tlad_story_missions/tlad-mission-103"]
+after = ["tlad_story_missions/tlad-mission-97"]
+reward = "$1,000"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-99"]
 after = ["tlad_story_missions/tlad-mission-98"]
-in_order = true
+reward = "$750"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-100"]
+after = ["tlad_story_missions/tlad-mission-99"]
+reward = "$1,000"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-101"]
+after = ["tlad_story_missions/tlad-mission-100"]
 
 [[available]]
 items = ["tlad_story_missions/tlad-mission-104"]
 after = ["tlad_story_missions/tlad-mission-103"]
+reward = "$2,000"
 
 [[available]]
 items = ["tlad_story_missions/tlad-mission-109"]
 after = ["tlad_story_missions/tlad-mission-101"]
 
 [[available]]
-items = ["tlad_story_missions/tlad-mission-110", "tlad_story_missions/tlad-mission-113"]
+items = ["tlad_story_missions/tlad-mission-110"]
+after = ["tlad_story_missions/tlad-mission-109"]
+reward = "$5,000"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-113"]
 after = ["tlad_story_missions/tlad-mission-109"]
 
 [[available]]
@@ -1655,25 +1751,33 @@ after = [
 [[available]]
 items = ["tlad_story_missions/tlad-mission-106"]
 after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-102"]
+reward = "$2,000"
 
 [[available]]
 items = ["tlad_story_missions/tlad-mission-107"]
 after = ["tlad_story_missions/tlad-mission-106"]
+reward = "$2,000"
 
 [[available]]
 items = ["tlad_story_missions/tlad-mission-108"]
 after = ["tlad_story_missions/tlad-mission-107"]
-reward = "Brian's house in Tudor as a second safehouse"
+reward = "$2,000. Brian's house in Tudor as a second safehouse"
 risk = "Let Brian go at the end if you want to meet him again. He is not part of the checklist"
 
 [[available]]
-items = [
-    "tlad_story_missions/tlad-mission-115",
-    "tlad_story_missions/tlad-mission-116",
-    "tlad_story_missions/tlad-mission-117",
-]
+items = ["tlad_story_missions/tlad-mission-115"]
 after = ["tlad_story_missions/tlad-mission-101", "tlad_story_missions/tlad-mission-106"]
-in_order = true
+reward = "$1,000"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-116"]
+after = ["tlad_story_missions/tlad-mission-115"]
+reward = "$2,000"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-117"]
+after = ["tlad_story_missions/tlad-mission-116"]
+reward = "$3,000"
 
 [[available]]
 items = ["tlad_story_missions/tlad-mission-118"]
@@ -1688,13 +1792,18 @@ after = [
 ]
 
 [[available]]
-items = ["tlad_story_missions/tlad-mission-119", "tlad_story_missions/tlad-mission-120"]
+items = ["tlad_story_missions/tlad-mission-119"]
 after = ["tlad_story_missions/tlad-mission-118", "tlad_story_missions/tlad-mission-114"]
-in_order = true
+reward = "$10,000"
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-120"]
+after = ["tlad_story_missions/tlad-mission-119"]
 
 [[available]]
 items = ["tlad_story_missions/tlad-mission-112"]
 after = ["tlad_story_missions/tlad-mission-120"]
+reward = "$7,000"
 risk = "The clubhouse is gone afterwards. Brian's house stays as a safehouse"
 
 [[available]]
@@ -1739,14 +1848,14 @@ call = "Ring Stubbs and choose Job"
 [[available]]
 items = ["tlad_random_characters/tlad-character-dave"]
 after = ["tlad_story_missions/tlad-mission-102"]
-reward = "500 dollars"
+reward = "$500"
 note = "One meeting."
 
 [[available]]
 items = ["tlad_random_characters/tlad-character-malc"]
 after = ["tlad_story_missions/tlad-mission-117"]
 needs = ["Some cash"]
-reward = "500 dollars for the first meeting"
+reward = "$500 for the first meeting"
 note = "Two meetings: the second, a race, comes 2 days after the first."
 
 [[available]]
@@ -1795,65 +1904,80 @@ items = ["tbogt_story_missions/tbogt-mission-121"]
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-122"]
 after = ["tbogt_story_missions/tbogt-mission-121"]
+reward = "$1,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-123"]
 after = ["tbogt_story_missions/tbogt-mission-121"]
+reward = "$1,500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-143"]
 after = ["tbogt_story_missions/tbogt-mission-121"]
+reward = "$1,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-133"]
 after = ["tbogt_story_missions/tbogt-mission-123"]
+reward = "$500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-137"]
 after = ["tbogt_story_missions/tbogt-mission-122"]
+reward = "$10,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-127"]
 after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+reward = "$2,500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-126"]
 after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+reward = "$500 after its first part and $2,000 after the second"
 note = "Two parts, with some time between them."
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-128"]
 after = ["tbogt_story_missions/tbogt-mission-127"]
 after_any = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+reward = "$3,500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-125"]
 after = ["tbogt_story_missions/tbogt-mission-127"]
 after_any = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+reward = "$3,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-141"]
 after = ["tbogt_story_missions/tbogt-mission-143"]
+reward = "$2,500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-142"]
 after = ["tbogt_story_missions/tbogt-mission-141"]
+reward = "$5,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-138"]
 after = ["tbogt_story_missions/tbogt-mission-137", "tbogt_story_missions/tbogt-mission-141"]
+reward = "$15,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-139"]
 after = ["tbogt_story_missions/tbogt-mission-138"]
+reward = "$20,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-134"]
 after = ["tbogt_story_missions/tbogt-mission-133", "tbogt_story_missions/tbogt-mission-138"]
+reward = "$1,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-135"]
 after = ["tbogt_story_missions/tbogt-mission-134"]
+reward = "$1,500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-144"]
@@ -1861,18 +1985,22 @@ after = [
     "tbogt_story_missions/tbogt-mission-142", "tbogt_story_missions/tbogt-mission-125",
     "tbogt_story_missions/tbogt-mission-126",
 ]
+reward = "$2,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-145"]
 after = ["tbogt_story_missions/tbogt-mission-144"]
+reward = "$4,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-146"]
 after = ["tbogt_story_missions/tbogt-mission-145"]
+reward = "$6,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-140"]
 after = ["tbogt_story_missions/tbogt-mission-139", "tbogt_story_missions/tbogt-mission-145"]
+reward = "$25,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-129"]
@@ -1880,10 +2008,12 @@ after = [
     "tbogt_story_missions/tbogt-mission-125", "tbogt_story_missions/tbogt-mission-126",
     "tbogt_story_missions/tbogt-mission-137",
 ]
+reward = "$4,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-130"]
 after = ["tbogt_story_missions/tbogt-mission-129"]
+reward = "$4,500"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-131"]
@@ -1891,6 +2021,7 @@ after = [
     "tbogt_story_missions/tbogt-mission-130", "tbogt_story_missions/tbogt-mission-135",
     "tbogt_story_missions/tbogt-mission-146",
 ]
+reward = "$5,000"
 risk = "Both clubs close afterwards until the story has ended: dance, drink and manage before it or after the end"
 
 [[available]]
@@ -1899,11 +2030,12 @@ after = [
     "tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-140",
     "tbogt_story_missions/tbogt-mission-142",
 ]
+reward = "$5,000"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-132"]
 after = ["tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-147"]
-reward = "A Buzzard helicopter at the helipad on the West River, and every mission can be played again"
+reward = "$10,000. A Buzzard helicopter at the helipad on the West River, and every mission can be played again"
 
 # The two clubs are closed from Ladies Half Price until the story has ended.
 
@@ -1980,7 +2112,7 @@ call = "Ring Armando or Henrique and choose Activity"
 [[available]]
 items = ["tbogt_random_characters/tbogt-character-arnaud"]
 after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
-reward = "500 dollars for the second meeting"
+reward = "$500 for the second meeting"
 note = "Two meetings, the second 2 days after the first."
 
 [[available]]
@@ -1993,7 +2125,7 @@ items = ["tbogt_random_characters/tbogt-character-daisie"]
 after = ["tbogt_story_missions/tbogt-mission-142"]
 when = "At night"
 place = "Maisonette 9, by the bar"
-reward = "500 dollars"
+reward = "$500"
 note = "One meeting. She does not turn up every night."
 
 [[available]]
