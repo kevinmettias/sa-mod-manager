@@ -466,3 +466,59 @@ fn a_checksum_is_found_and_kept_right_and_a_part_of_another_file_is_taken_over()
     assert_eq!(fs::read(&one).expect("read"), there);
     assert!(refusal(&root, &["hex", "take", &one, &other, "--search", "money"]).contains("no place of this file"));
 }
+
+#[test]
+fn a_value_is_followed_through_two_saves()
+{
+    let root = temp_root("hex-follow");
+    let save = |name: &str, money: i32, east: f32| {
+        let mut bytes = vec![7; 300];
+        bytes.splice(0x40..0x44, money.to_le_bytes());
+        bytes.splice(0x80..0x84, east.to_le_bytes());
+        let path = root.join(name);
+        fs::write(&path, bytes).expect("the save");
+        return path.to_str().expect("a plain path").to_string();
+    };
+    let (one, other) = (save("one.sav", 48_594, 12.5), save("other.sav", 1_200, -1687.25));
+    let found = json(&root, &["hex", "follow", &one, "48594", &other, "1200"]);
+    assert_eq!((found.as_array().map(Vec::len), &found[0]["at"], &found[0]["type"]), (Some(1), &0x40.into(), &"i32".into()), "{found}");
+    let found = json(&root, &["hex", "follow", &one, "12.5", &other, "-1687.25"]);
+    assert_eq!((&found[0]["at"], &found[0]["type"]), (&0x80.into(), &"f32".into()), "{found}");
+    assert!(out(&root, &["hex", "follow", &one, "485.94", &other, "12"]).contains("kept 100 times as large"));
+    assert!(out(&root, &["hex", "follow", &one, "48594", &other, "1201"]).contains("no place"));
+    assert!(refusal(&root, &["hex", "follow", &one, "48594", &other]).contains("say what the value is in"));
+    assert!(refusal(&root, &["hex", "follow", &one, "5", &other, "6", "--type", "text"]).contains("kind of number"));
+}
+
+#[test]
+fn a_packed_part_is_taken_out_changed_and_put_back()
+{
+    let root = temp_root("hex-repack");
+    // Packed without any gain: two marks, one block that is kept as it is, and Adler's sum.
+    let packed = |content: &[u8]| {
+        let length = u16::try_from(content.len()).expect("small");
+        let (low, high) = content.iter().fold((1_u32, 0_u32), |(low, high), byte| {
+            let low = (low + u32::from(*byte)) % 65_521;
+            return (low, (high + low) % 65_521);
+        });
+        return [&[0x78, 0x01, 1], length.to_le_bytes().as_slice(), &(!length).to_le_bytes(), content, &((high << 16) | low).to_be_bytes()].concat();
+    };
+    let part = packed(&b"money=500;".repeat(30));
+    let save = [&b"SAVE"[..], &u32::try_from(part.len()).expect("small").to_le_bytes(), &300_u32.to_be_bytes(), &part].concat();
+    let path = root.join("slot.sav");
+    fs::write(&path, &save).expect("the save");
+    let file = path.to_str().expect("a plain path");
+    let folder = root.join("out");
+    out(&root, &["hex", "files", file, "--files", folder.to_str().expect("a plain path")]);
+    let content = folder.join("slot-0000000C.txt");
+    assert_eq!(fs::read(&content).expect("unpacked").len(), 300);
+    fs::write(&content, b"money=99999;".repeat(30)).expect("changed");
+    let name = content.to_str().expect("a plain path");
+    let told = out(&root, &["hex", "repack", file, name, "--at", "0xC"]);
+    assert!(told.contains("4 (packed), 8 (unpacked)"), "{told}");
+    let found = json(&root, &["hex", "files", file]);
+    assert_eq!((&found[0]["at"], &found[0]["unpacked_length"]), (&12.into(), &360.into()), "{found}");
+    let written = fs::read(&path).expect("read");
+    assert_eq!((written[8..12].to_vec(), u64::from(u32::from_le_bytes(written[4..8].try_into().expect("four")))), (360_u32.to_be_bytes().to_vec(), found[0]["length"].as_u64().expect("a length")));
+    assert!(refusal(&root, &["hex", "repack", file, name, "--at", "3"]).contains("no packed part"));
+}

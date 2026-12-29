@@ -1,0 +1,327 @@
+# What the running game keeps where. Every address was read off the code of the program itself, at the
+# functions that are named beside it: those that load a save (docs/formats/saints-row-2-save.md says
+# what stands where in one) and those that scripts of the game call by name.
+
+[[version]]
+name = "Steam"
+base = 0x400000
+# The same mark as [[live]] of world-map.toml: the number its maker gave this build.
+known_by = { at = [0xE66944], is = 0x0A2DDA9A }
+
+# Set by 0x968540 through 0x4B26E0, which cuts it to these limits.
+[[version.value]]
+id = "cash"
+name = "Cash, in cents"
+group = "Player"
+note = "100 is one dollar. The game keeps it between -2,000,000,000 and 2,000,000,000."
+at = [0x21703D4, 0x1114]
+type = "i32"
+min = -2000000000
+max = 2000000000
+
+# get_player_respect, 0xA41850.
+[[version.value]]
+id = "respect-to-spend"
+name = "Respect to spend on missions"
+group = "Player"
+note = "A mission costs 8,000. The game stops adding at 792,000."
+at = [0x21703D4, 0x1200]
+type = "i32"
+min = 0
+max = 792000
+
+# Loaded from 0x9C of the save at 0x69410E.
+[[version.value]]
+id = "respect-in-all"
+name = "Respect earned in all"
+group = "Player"
+note = "Never below the respect to spend. From 792,000 on missions are free."
+at = [0x21703D4, 0x11FC]
+type = "i32"
+min = 0
+
+# 0x9E1BE0, which works the level out from them.
+[[version.value]]
+id = "style"
+name = "Style points"
+group = "Player"
+note = "The last level of style begins at 50,000. The level itself changes the next time the game adds some."
+at = [0x21703D4, 0x1208]
+type = "i32"
+min = 0
+
+# get_current_hit_points, 0xA303A0.
+[[version.value]]
+id = "hit-points"
+name = "Health"
+group = "Player"
+note = "What he has now. The game keeps it at or below the most he can have."
+at = [0x21703D4, 0x1124]
+type = "f32"
+min = 0
+
+# get_max_hit_points, 0xA308C0.
+[[version.value]]
+id = "most-hit-points"
+name = "Most health he can have"
+group = "Player"
+at = [0x21703D4, 0x1120]
+type = "i32"
+min = 1
+
+# turn_invulnerable, 0xA48040, sets this bit at 0x965FC1, and 0x977FE0 takes no health away while it is set.
+[[version.value]]
+id = "invulnerable"
+name = "Nothing hurts him"
+group = "Player"
+note = "The switch that the game uses in some scenes. Bullets, fire and falls take nothing away while it is on; the game may switch it off again after a scene."
+at = [0x21703D4, 0x110C]
+type = "u32"
+bits = [6, 1]
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+# notoriety_get, 0xA3B840: 60 bytes for each, in the order of the names at 0xE98658.
+[[version.value]]
+id = "notoriety-brotherhood"
+name = "The Brotherhood"
+group = "Notoriety"
+note = "From 0 to 5. The way to the next level is counted apart, so it can rise again right after a change."
+at = [0x279AA60]
+type = "i32"
+min = 0
+max = 5
+
+[[version.value]]
+id = "notoriety-ronin"
+name = "The Ronin"
+group = "Notoriety"
+at = [0x279AA9C]
+type = "i32"
+min = 0
+max = 5
+
+[[version.value]]
+id = "notoriety-samedi"
+name = "The Sons of Samedi"
+group = "Notoriety"
+at = [0x279AAD8]
+type = "i32"
+min = 0
+max = 5
+
+[[version.value]]
+id = "notoriety-police"
+name = "The police"
+group = "Notoriety"
+at = [0x279AB14]
+type = "i32"
+min = 0
+max = 5
+
+# notoriety_set_max, 0xA3BBE0, writes it at 0x55FC7E; 0x55F870 cuts each new level to it.
+[[version.value]]
+id = "most-brotherhood"
+name = "Most of the Brotherhood"
+group = "Notoriety"
+note = "The highest level it can reach. 0 keeps them away for good, -1 is no limit. Set the level itself to 0 as well when they are after him already."
+at = [0x279AA84]
+type = "i32"
+min = -1
+max = 5
+
+[[version.value]]
+id = "most-ronin"
+name = "Most of the Ronin"
+group = "Notoriety"
+at = [0x279AAC0]
+type = "i32"
+min = -1
+max = 5
+
+[[version.value]]
+id = "most-samedi"
+name = "Most of the Sons of Samedi"
+group = "Notoriety"
+at = [0x279AAFC]
+type = "i32"
+min = -1
+max = 5
+
+[[version.value]]
+id = "most-police"
+name = "Most of the police"
+group = "Notoriety"
+at = [0x279AB38]
+type = "i32"
+min = -1
+max = 5
+
+# Used at 0x97851D. The abilities are what rewards of the game change, and are saved with it (0x694BF0).
+[[version.value]]
+id = "damage-from-bullets"
+name = "Damage from bullets"
+group = "Player/Abilities"
+note = "1 takes all of it, 0.5 half, 0 nothing."
+at = [0x21703D4, 0x188C]
+type = "f32"
+min = 0
+max = 100
+
+# Used at 0x97DDCC.
+[[version.value]]
+id = "damage-from-explosions"
+name = "Damage from explosions"
+group = "Player/Abilities"
+note = "1 takes all of it, 0.5 half, 0 nothing."
+at = [0x21703D4, 0x1890]
+type = "f32"
+min = 0
+max = 100
+
+# Used at 0x9724D1.
+[[version.value]]
+id = "damage-from-vehicles"
+name = "Damage from vehicles"
+group = "Player/Abilities"
+note = "1 takes all of it, 0.5 half, 0 nothing."
+at = [0x21703D4, 0x1894]
+type = "f32"
+min = 0
+max = 100
+
+# Used at 0x97DBD9.
+[[version.value]]
+id = "damage-from-fire"
+name = "Damage from fire"
+group = "Player/Abilities"
+note = "1 takes all of it, 0.5 half, 0 nothing."
+at = [0x21703D4, 0x1898]
+type = "f32"
+min = 0
+max = 100
+
+# Used at 0x9990AC.
+[[version.value]]
+id = "damage-from-falls"
+name = "Damage from falls"
+group = "Player/Abilities"
+note = "1 takes all of it, 0.5 half, 0 nothing."
+at = [0x21703D4, 0x18B4]
+type = "f32"
+min = 0
+max = 100
+
+# Used at 0x9806D0.
+[[version.value]]
+id = "melee-damage"
+name = "Damage of his blows"
+group = "Player/Abilities"
+note = "1 is as usual, 2 twice as much."
+at = [0x21703D4, 0x10C0]
+type = "f32"
+min = 0
+max = 1000
+
+# Used at 0x9BC9EE.
+[[version.value]]
+id = "firearm-spread"
+name = "Spread of his guns"
+group = "Player/Abilities"
+note = "1 is as usual, 0 shoots where he aims."
+at = [0x21703D4, 0x18B8]
+type = "f32"
+min = 0
+max = 100
+
+# Used at 0x985158.
+[[version.value]]
+id = "health-sooner"
+name = "Health returns sooner by"
+group = "Player/Abilities"
+note = "In thousandths of a second. The rewards of the game give 1000 and 2000."
+at = [0x21703D4, 0x189C]
+type = "i32"
+min = 0
+
+# Used at 0x9F1A89.
+[[version.value]]
+id = "sprint-length"
+name = "How long he can sprint"
+group = "Player/Abilities"
+note = "1 is as usual, 3 three times as long."
+at = [0x21F2A90]
+type = "f32"
+min = 0
+max = 1000
+
+# Set at 0x694CBD, to 3 when the reward was won.
+[[version.value]]
+id = "sprint-without-limit"
+name = "Sprint without limit"
+group = "Player/Abilities"
+at = [0x25297E4]
+type = "u32"
+choices = [{ value = "0", name = "off" }, { value = "3", name = "on" }]
+
+# The same place that the map goes along with, see [[live]] of world-map.toml.
+[[version.value]]
+id = "position-x"
+name = "Place, east"
+group = "Player/Place"
+note = "Where he stands, in metres. In a car it goes along. Nobody has tried yet whether the game takes a place that is written here."
+at = [0x21703D4, 0x14]
+type = "f32"
+
+[[version.value]]
+id = "position-y"
+name = "Place, height"
+group = "Player/Place"
+at = [0x21703D4, 0x18]
+type = "f32"
+
+[[version.value]]
+id = "position-z"
+name = "Place, north"
+group = "Player/Place"
+at = [0x21703D4, 0x1C]
+type = "f32"
+
+# The date and the time stand here as they do from 0x7C of the save on; 0x691F08 copies them there.
+[[version.value]]
+id = "hour"
+name = "Hour"
+group = "World"
+at = [0x140E72C]
+type = "u8"
+min = 0
+max = 23
+
+[[version.value]]
+id = "minute"
+name = "Minute"
+group = "World"
+at = [0x140E72D]
+type = "u8"
+min = 0
+max = 59
+
+[[version.value]]
+id = "weekday"
+name = "Day of the week"
+group = "World"
+note = "From 0 to 6. The game works it out from the day of the month."
+at = [0x140E72F]
+type = "u8"
+min = 0
+max = 6
+
+# set_time_of_day_scale, 0xA455F0.
+[[version.value]]
+id = "time-scale"
+name = "How fast the time of day goes"
+group = "World"
+note = "40 is what a script of the game sets when it says nothing else."
+at = [0x140E73C]
+type = "f32"
+min = 0
+max = 100000

@@ -3,11 +3,11 @@
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
-use crate::byte_editing::inner_files::{InnerFile, InnerSearch, inner_files, plain_texture, take_out};
+use crate::byte_editing::inner_files::{InnerFile, InnerSearch, inner_files, take_out, texture};
 use crate::byte_editing::source::ByteSource;
 use crate::live_memory::scan::Progress;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::take_out_files;
+use crate::workspace::byte_files::{take_out_files, unpack_part};
 use crate::workspace::decode_image_bytes;
 use super::BytesPanelState;
 use super::template_run::content;
@@ -74,9 +74,13 @@ fn is_picture(file: &InnerFile) -> bool
 
 fn picture_of(bytes: &[u8]) -> Result<ColorImage, AppError>
 {
-    if let Some((width, height, dots)) = plain_texture(bytes)
+    if let Some((width, height, dots)) = texture(bytes)
     {
         return Ok(ColorImage::from_rgba_unmultiplied([width, height], dots.as_flattened()));
+    }
+    if bytes.starts_with(b"DDS ")
+    {
+        return Err(AppError::Usage("this kind of texture has colours that a screen cannot show, or is not known".to_string()));
     }
     let picture = decode_image_bytes(bytes)?;
     let size = [picture.width, picture.height].map(|side| return usize::try_from(side).unwrap_or(0));
@@ -158,6 +162,42 @@ impl BytesPanelState
             self.inner.seen = Some((file.clone(), preview));
         }
         return Ok(self.inner.seen.as_ref().filter(|(own, _)| return *own == file).map(|(_, preview)| return preview));
+    }
+
+    /// Open what is in the marked packed file. When it is written, it goes back into the file that is open now.
+    pub(crate) fn open_packed(&mut self) -> Result<(), AppError>
+    {
+        if self.has_unwritten()
+        {
+            return Err(AppError::Usage("write or undo the changes of this file first: the packed part is read from it as it is written".to_string()));
+        }
+        let Some((open, part)) = self.open.as_ref().zip(self.marked_inner_file()) else
+        {
+            return Ok(());
+        };
+        let (path, from) = unpack_part(&open.file, part)?;
+        self.open(&path)?;
+        if let Some(open) = &mut self.open
+        {
+            open.from = Some(from);
+        }
+        return Ok(());
+    }
+
+    /// Go back to the file that the open part is from.
+    pub(crate) fn back_to_whole(&mut self) -> Result<(), AppError>
+    {
+        if self.has_unwritten()
+        {
+            return Err(AppError::Usage("write or undo the changes of this part first".to_string()));
+        }
+        let Some(from) = self.open.as_ref().and_then(|open| return open.from.clone()) else
+        {
+            return Ok(());
+        };
+        self.open(&from.file)?;
+        self.go_to(from.at, 1);
+        return self.keep_checksum(from.rule);
     }
 
     /// The file that is marked, when the marked part is just one of them.

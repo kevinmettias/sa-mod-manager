@@ -79,10 +79,63 @@ impl Condition
         };
     }
 
+    /// The same for numbers that are kept `factor` times as large, as money is that is kept in cents. This one has to
+    /// be read as `f64`, and `kind` is what the numbers are kept as.
+    #[must_use]
+    pub fn times(&self, kind: NumberKind, factor: u32) -> Self
+    {
+        let larger = |wanted: &Wanted| {
+            let number = wanted.number.as_f64() * f64::from(factor);
+            if kind.is_real()
+            {
+                return Wanted { number: Number::Double(number), within: wanted.within * f64::from(factor) };
+            }
+            #[expect(clippy::cast_possible_truncation, reason = "what is too large for the kind is refused later")]
+            return Wanted { number: Number::Whole(number.round() as i128), within: 0.0 };
+        };
+        return match self
+        {
+            Self::Is(wanted) => Self::Is(larger(wanted)),
+            Self::IsNot(wanted) => Self::IsNot(larger(wanted)),
+            Self::Above(wanted) => Self::Above(larger(wanted)),
+            Self::Below(wanted) => Self::Below(larger(wanted)),
+            Self::Between(least, most) => Self::Between(larger(least), larger(most)),
+            Self::IncreasedBy(wanted) => Self::IncreasedBy(larger(wanted)),
+            Self::DecreasedBy(wanted) => Self::DecreasedBy(larger(wanted)),
+            other => other.clone(),
+        };
+    }
+
     #[must_use]
     pub fn needs_earlier(&self) -> bool
     {
         return matches!(self, Self::Changed | Self::Unchanged | Self::Increased | Self::Decreased | Self::IncreasedBy(_) | Self::DecreasedBy(_));
+    }
+}
+
+/// A condition for one kind of number, to be asked for one value after the other.
+#[derive(Clone, Copy, Debug)]
+pub struct Check
+{
+    /// Nothing when every value will do.
+    test: Option<Test>,
+}
+
+impl Check
+{
+    /// # Errors
+    /// When the number that is asked for does not fit into the kind.
+    pub fn new(kind: NumberKind, condition: &Condition) -> Result<Self, String>
+    {
+        let test = if *condition == Condition::Unknown { None } else { Some(Test::of(kind, condition)?) };
+        return Ok(Self { test });
+    }
+
+    /// Whether it holds. Both values begin with their lowest byte, and zeros stand behind a shorter one.
+    #[must_use]
+    pub fn holds(&self, now: [u8; 8], before: [u8; 8]) -> bool
+    {
+        return self.test.is_none_or(|test| return test.holds(now, before));
     }
 }
 

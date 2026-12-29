@@ -33,8 +33,10 @@ A place in a file is a number, `4660` or `0x1234`.
 | See which files stand inside of a file: pictures, textures, sounds, films, fonts, programs, archives, packed parts | `hex files <file>`, `--search dds` for one kind, `--inside` to look into those too |
 | See them in every file of a folder, or of all mods | `hex files <folder> --name "*.pak"`, `hex files --mods --search dds` |
 | Take them out | `hex files <file> --files <folder>`; what is packed is unpacked, unless `--packed` is given |
+| Put a packed part back after you changed it | `hex repack <file> <changed content> --at <place>`; it is packed again, and the lengths that the file keeps of it are corrected |
 | Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
+| Find where a save keeps a value that you know in two saves | `hex follow one.sav 48594 two.sav 1200`; also `up`, `down`, `changed`, `up:5`, `10..20` and `unknown`, with as many saves as you like |
 | Take over what another file has | `hex take <file> <other>`; `--at` and `--length` for one part, `--search money` for the places with that name in a save |
 | List texts | `hex strings <file> --search weapon` |
 | Compute checksums | `hex digest <file>`, or of a stretch with `--at` and `--length` |
@@ -91,6 +93,15 @@ running game plays from is not written, as with the save editor.
 same value is somewhere else in the next file: a save of GTA San Andreas has parts of different length before it. The
 places that `hex fields` lists follow such parts; for a template or a package, begin at a mark in the file, as `at`
 with an `anchor` does in a save layout.
+
+**A save that nobody has described.** Three commands are enough to change a value in it. `hex follow` finds the place
+from what the game showed in two saves, also when a part before it has another length in each, `hex checksum` finds out how the save keeps its checksum, and
+`hex set <file> i32:99999 --at <place> --checksum "<rule>"` writes the value and a checksum that fits. In the window the
+same is under **By value**, **Checksums** and **Values**. When the save is packed, as in zlib or gzip, **Files in it**
+lists the packed part, and **Open what is in it** opens that like a file of its own: **Write** packs it again, puts it
+back, corrects the lengths before it and sets the checksum that was ticked. `hex files --files` and `hex repack` do it
+from the command line. For a save that is encrypted there is nothing here; **Overview** and `hex survey` show whether
+it may be.
 
 **The checksum of a save.** Many games refuse a save whose checksum does not fit. For the saves that a package has a
 layout for it is set by itself. For any other file `hex checksum` tries 25 ways to compute one with all usual places,
@@ -189,6 +200,11 @@ the profile is said to be for one player: `profile-online <profile> single-playe
 anti-cheat program here, and none is planned.
 
 What each command prints with `--json` is in `docs/api/bytes_and_memory_json.md`.
+
+Tables of values come with the packages, in `memory.toml`, for GTA San Andreas 1.0 US and for Saints Row 2 as it is on
+Steam: money, health, what takes health away, how much the police and the gangs are after you, the time of day and
+more. Those of Saints Row 2 were read off the code of the game, and the file names the place in it for each. For any other
+game you find the values yourself and keep them in a table of your own.
 
 ## In the window
 

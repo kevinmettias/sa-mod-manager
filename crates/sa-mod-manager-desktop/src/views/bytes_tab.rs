@@ -18,6 +18,7 @@ mod beside;
 mod change_side;
 mod checksum_side;
 mod compared_side;
+mod following_side;
 mod hex_view;
 mod inside_side;
 mod many_list;
@@ -52,6 +53,7 @@ enum Wish
     Compare,
     TextTable,
     InTool(String),
+    BackToWhole,
     Close,
 }
 
@@ -161,7 +163,12 @@ impl ManagerWindow
             || return "Look into any file, and change it byte by byte".to_string(),
             |open| {
                 use crate::byte_editing::source::ByteSource;
-                return format!("{}  \u{b7}  {} bytes", open.file.path().display(), open.file.document.end());
+                let length = open.file.document.end();
+                return match &open.from
+                {
+                    Some(from) => format!("What is packed at {:X} in {}  \u{b7}  {length} bytes", from.at, from.file.display()),
+                    None => format!("{}  \u{b7}  {length} bytes", open.file.path().display()),
+                };
             },
         );
         let is_open = open.is_some();
@@ -169,6 +176,10 @@ impl ManagerWindow
         let root = self.game_root();
         let is_of_game = open.is_some_and(|open| return open.file.path().starts_with(&root));
         page_head(ui, &window::PAGE_BYTES, &told, |ui| {
+            if open.is_some_and(|open| return open.from.is_some()) && labeled_button(ui, Icon::Undo, "Back to the whole file", Weight::Plain).explained(&hints::BACK_TO_WHOLE).clicked()
+            {
+                *wish = Some(Wish::BackToWhole);
+            }
             if is_open && labeled_button(ui, Icon::Close, "Close", Weight::Plain).explained(&hints::CLOSE).clicked()
             {
                 *wish = Some(Wish::Close);
@@ -421,6 +432,10 @@ impl ManagerWindow
                     let done = self.bytes.use_table(&path);
                     self.tell_bytes(done.map(|()| return format!("texts are read with {}", path.display())));
                 }
+            }
+            Wish::BackToWhole => {
+                let done = self.bytes.back_to_whole();
+                self.tell_bytes(done.map(|()| return "the whole file is open again".to_string()));
             }
             Wish::TakeBack => {
                 let done = self.bytes.take_back();

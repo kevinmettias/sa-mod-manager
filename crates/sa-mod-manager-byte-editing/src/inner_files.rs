@@ -3,6 +3,7 @@
 //! with the marks of its kind and says how long it is.
 
 mod kinds;
+mod packing;
 mod pictures;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -10,7 +11,8 @@ mod tests;
 mod unpacking;
 
 use self::kinds::{KINDS, Kind, Look};
-pub use self::pictures::plain_texture;
+pub use self::packing::{LengthField, LengthOf, Repacked, repack};
+pub use self::pictures::texture;
 use self::unpacking::{Unpacked, unpack};
 use crate::source::ByteSource;
 use std::io::Write;
@@ -114,7 +116,8 @@ pub fn inner_files(source: &dyn ByteSource, search: &InnerSearch, goes_on: &dyn 
             {
                 into = into.saturating_add(usize::try_from(file.length.saturating_sub(1)).unwrap_or(usize::MAX));
             }
-            if !is_itself || file.length < end
+            // A file that is packed as a whole is listed all the same, as there is something in it.
+            if !is_itself || file.length < end || file.packed.is_some()
             {
                 found.push(file);
             }

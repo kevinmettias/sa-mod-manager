@@ -6,6 +6,7 @@
 //! part, who knows what a game is and whether it is being played online.
 
 pub mod code_changes;
+pub mod follow;
 pub mod hotkey;
 pub mod place;
 pub mod pointer_search;

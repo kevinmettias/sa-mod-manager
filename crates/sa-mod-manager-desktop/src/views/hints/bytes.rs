@@ -205,6 +205,41 @@ hints! {
         why: "Names of files, error messages and hidden options show what a file has to do with.",
         when: "As a first look at a file you know nothing about.",
     }
+    FOLLOWING = "By value" {
+        what: "Finds where a save keeps something, from what it was in two saves or more. Every usual kind of number is tried, also money that is kept in cents.",
+        why: "You can change the money, the time or the ammunition in a save of a game that nobody has described yet.",
+        when: "Make two saves between which only a few things change, and write down the value you see in the game each time.",
+    }
+    FOLLOW_HERE = "The value in this save" {
+        what: "What the game showed when this save was made: 48594, 12.5, or a stretch such as 10..20. Write unknown when you do not know it.",
+        why: "It is the first thing that a place has to have.",
+        when: "Before you look, once for each file.",
+    }
+    FOLLOW_THERE = "The value in that save" {
+        what: "What it was there, or how it went since the file above: up, down, same, changed, up:5, down:5.",
+        why: "A value that the game only shows as a bar can still be found by whether it rose or fell.",
+        when: "Before you look, once for each file.",
+    }
+    ADD_SAVE = "Another save" {
+        what: "Chooses one or more saves of the same game, to be looked at together with the open one. They are only read.",
+        why: "Each save with another value leaves fewer places.",
+        when: "At least once, and again when many places are left.",
+    }
+    LEAVE_SAVE_OUT = "Leave this save out" {
+        what: "Takes the file out of the list. The file itself stays as it is.",
+        why: "One save in which the value was noted wrong leaves nothing at all.",
+        when: "When nothing is found and you are not sure of one of them.",
+    }
+    FIND_PLACE = "Find its place" {
+        what: "Goes through all files at once and lists the places that have in each what you wrote.",
+        why: "Two saves with different values are often enough for just one place.",
+        when: "When a value stands beside each file.",
+    }
+    A_FOLLOWED = "A place that fits" {
+        what: "Where it is, what stands there in each file, and what kind of number it is. Click it to mark it at the left.",
+        why: "Under Values you can type another number there, and Checksums keeps the save valid.",
+        when: "When only one place or a few are left. Change one and see in the game whether it was the right one.",
+    }
     INSIDE = "Files in it" {
         what: "Looks for whole files inside of this one: pictures, textures, sounds, films, fonts, programs, archives, and parts that are packed as in zlib or gzip.",
         why: "Many games put hundreds of files into one of their own. Here you see what is in it and take it out, also without a tool for that game.",
@@ -229,6 +264,16 @@ hints! {
         what: "Writes the marked file into a folder that you choose. Its name says where it came from. No file there is replaced.",
         why: "Other programs can open it then.",
         when: "After a click in the list marked the file that you want.",
+    }
+    OPEN_PACKED = "Open what is in it" {
+        what: "Unpacks this part and opens it here like a file of its own. Write packs it again, puts it back in its place, corrects the lengths that the file keeps of it, and sets the checksum when you ticked one.",
+        why: "Many saves are packed, and a value in them can only be found and changed in what is unpacked.",
+        when: "When a save shows as one packed part. Find its checksum first, then open what is in it.",
+    }
+    BACK_TO_WHOLE = "Back to the whole file" {
+        what: "Opens the file again that this part was unpacked from.",
+        why: "You see the part in its place, and can go on with what stands around it.",
+        when: "After Write, or when you only wanted to look inside.",
     }
     TAKE_ALL_OUT = "Take all out" {
         what: "Writes every file of the list into a folder that you choose, each with its place in its name. No file there is replaced.",

@@ -9,7 +9,7 @@ mod storage;
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
-pub use self::comparison::{Condition, Wanted};
+pub use self::comparison::{Check, Condition, Wanted};
 
 use self::comparison::{Test, with_test};
 use self::storage::{Block, Found};

@@ -38,6 +38,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         }
         choice(ui, &mut panel.side, BytesSide::Change, "Change", None).explained(&hints::CHANGE);
         choice(ui, &mut panel.side, BytesSide::Found, "Found", Some(panel.found.len()).filter(|count| return *count > 0)).explained(&hints::FOUND);
+        choice(ui, &mut panel.side, BytesSide::Following, "By value", None).explained(&hints::FOLLOWING);
         choice(ui, &mut panel.side, BytesSide::Code, "Code", None).explained(&hints::CODE);
         if has_compared
         {
@@ -74,6 +75,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             BytesSide::Notes => super::notes::notes(ui, panel),
             BytesSide::Texts => super::notes::texts(ui, panel),
             BytesSide::Inside => super::inside_side::show(ui, panel),
+            BytesSide::Following => super::following_side::show(ui, panel),
             BytesSide::Overview => super::overview::show(ui, panel),
             BytesSide::Picture => {
                 super::picture_side::show(ui, panel);

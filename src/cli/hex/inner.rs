@@ -2,8 +2,9 @@
 
 use crate::byte_editing::inner_files::{InnerFile, InnerSearch, inner_files};
 use crate::prelude::{AppError, Path, PathBuf, human_bytes};
-use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, take_out_files};
-use super::{Given, limit, print_json_report, stretch};
+use crate::byte_editing::values::parse_place;
+use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, repack_part, take_out_files, told_lengths};
+use super::{Given, finish, limit, print_json_report, stretch, usage_error};
 
 const USUAL_FILES: usize = 10_000;
 
@@ -112,6 +113,18 @@ fn files_of_many(given: &Given, folder: Option<&Path>) -> Result<(), AppError>
         None => println!("{} inside of the {looked_at} that were looked at", counted(count)),
     }
     return Ok(());
+}
+
+/// Give a packed part the content of another file, which it mostly is itself after somebody changed it.
+pub(super) fn repack(mut given: Given) -> Result<(), AppError>
+{
+    let mut open = super::file(&mut given)?;
+    let content = PathBuf::from(given.word("the file with the new content")?);
+    given.nothing_more()?;
+    let at = given.parsed("--at", parse_place)?.ok_or_else(|| return usage_error("--at says where the packed part begins; `hex files` lists them"))?;
+    let lengths = repack_part(&mut open, at, ByteFile::open(&content)?.held_bytes()?)?;
+    println!("{}", told_lengths(&lengths));
+    return finish(&given, open, &format!("hex repack {at:#x} from {}", content.display()));
 }
 
 pub(super) fn files(mut given: Given) -> Result<(), AppError>

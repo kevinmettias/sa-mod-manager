@@ -37,6 +37,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     let wanted: Vec<InnerFile> = panel.inner.wanted().into_iter().cloned().collect();
     let marked = panel.marked_inner_file().cloned();
     let mut taken = None;
+    let mut opens = false;
     ui.horizontal_wrapped(|ui| {
         ui.label(theme::muted(ui, format!("{} files", thousands(wanted.len()))));
         let is_free = panel.inner.writing.is_none();
@@ -47,6 +48,11 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
                 taken = marked.clone().map(|file| return vec![file]);
             }
         });
+        if marked.as_ref().is_some_and(|file| return file.packed.is_some())
+            && labeled_button(ui, Icon::Folder, "Open what is in it", Weight::Plain).explained(&hints::OPEN_PACKED).clicked()
+        {
+            opens = true;
+        }
         ui.add_enabled_ui(is_free && !wanted.is_empty(), |ui| {
             let why_not = if wanted.is_empty() { "There is nothing in the list." } else { "" };
             if labeled_button(ui, Icon::Export, "Take all out", Weight::Plain).explained(hints::TAKE_ALL_OUT.refused(why_not)).clicked()
@@ -97,6 +103,10 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     if let Some((at, length)) = goes_to
     {
         panel.go_to(at, length);
+    }
+    if opens
+    {
+        return panel.open_packed();
     }
     if let Some(files) = taken
         && let Some(folder) = rfd::FileDialog::new().set_title("A folder for the files").pick_folder()

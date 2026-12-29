@@ -70,7 +70,7 @@ pub(super) fn unpack(source: &dyn ByteSource, at: u64, has_file_header: bool, ta
 }
 
 /// How long the header of a gzip file is, and the name of the file in it.
-fn gzip_header(look: &Look<'_>) -> Option<(u64, String)>
+pub(super) fn gzip_header(look: &Look<'_>) -> Option<(u64, String)>
 {
     let flags = look.byte(3)?;
     if flags > 0x1F

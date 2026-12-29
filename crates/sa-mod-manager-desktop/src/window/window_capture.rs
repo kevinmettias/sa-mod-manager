@@ -377,7 +377,7 @@ fn apply_view(
             (ui.bytes.search_kind, ui.bytes.search) = ("text".to_string(), sought.to_string());
             ui.bytes.find_in_many(&egui::Context::default(), Path::new(folder), Some(PathBuf::from(folder)))?;
         }
-        "bytes-at" | "bytes-mark" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" => ui.bytes.look(key, value)?,
+        "bytes-at" | "bytes-mark" | "bytes-follow" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" => ui.bytes.look(key, value)?,
         "bytes-template" =>
         {
             ui.bytes.look("bytes-side", "template")?;
@@ -604,7 +604,7 @@ impl ManagerWindow
             || self.map_panel.glide.is_moving(self.map_panel.camera)
             || self.save_editor.comparison.is_loading()
             || (self.tab == UiTab::Memory && self.memory.is_loading())
-            || (self.tab == UiTab::Bytes && (self.bytes.templates.is_busy() || self.bytes.texts.is_busy() || self.bytes.survey.is_busy() || self.bytes.inner.is_busy()));
+            || (self.tab == UiTab::Bytes && (self.bytes.templates.is_busy() || self.bytes.texts.is_busy() || self.bytes.survey.is_busy() || self.bytes.inner.is_busy() || self.bytes.following.is_busy()));
         let Some(capture) = &mut self.capture else
         {
             return;

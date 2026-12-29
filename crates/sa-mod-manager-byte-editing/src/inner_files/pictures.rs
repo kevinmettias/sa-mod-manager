@@ -1,6 +1,7 @@
 //! How long a picture is, and how large.
 
 use super::kinds::{Look, Measured};
+use crate::block_textures::BlockKind;
 use crate::pixels::PixelKind;
 
 /// No picture of a game is wider or higher.
@@ -205,13 +206,54 @@ pub(super) fn dds(look: &Look<'_>) -> Option<Measured>
     return Some(Measured::new(one.saturating_mul(pictures).saturating_add(header), format!("{}, {name}", size_note(width, height)?)));
 }
 
-/// The dots of a texture that keeps them as they are, its upper picture only: how wide and high it is, and the red,
-/// green, blue and cover of each. Nothing for a packed one.
+/// How wide and high a picture is, and the red, green, blue and cover of each of its dots, row by row.
+pub type DotsOfPicture = (usize, usize, Vec<[u8; 4]>);
+
+/// The dots of a texture, those of its largest picture only. Nothing for a kind that is not known, such as one whose
+/// colours go beyond what a screen shows.
 #[must_use]
-pub fn plain_texture(bytes: &[u8]) -> Option<(usize, usize, Vec<[u8; 4]>)>
+pub fn texture(bytes: &[u8]) -> Option<DotsOfPicture>
 {
+    const HEADER: usize = 128;
+    const LONG_HEADER: usize = 148;
     let look = Look { source: &bytes, at: 0 };
-    let is_plain = bytes.starts_with(b"DDS ") && look.number(80)? & 4 == 0;
+    if !bytes.starts_with(b"DDS ")
+    {
+        return None;
+    }
+    if look.number(80)? & 4 == 0
+    {
+        return plain_texture(&look, bytes);
+    }
+    let (height, width) = (usize::try_from(look.number(12)?).ok()?, usize::try_from(look.number(16)?).ok()?);
+    let name = look.bytes::<4>(84)?;
+    let is_long = &name == b"DX10";
+    let content = bytes.get(if is_long { LONG_HEADER } else { HEADER }..)?;
+    let kind = match (&name, if is_long { look.number(128)? } else { 0 })
+    {
+        (b"DXT1", _) | (_, 70..=72) => BlockKind::Bc1,
+        (b"DXT2" | b"DXT3", _) | (_, 73..=75) => BlockKind::Bc2,
+        (b"DXT4" | b"DXT5", _) | (_, 76..=78) => BlockKind::Bc3,
+        (b"ATI1" | b"BC4U", _) | (_, 79 | 80) => BlockKind::Bc4,
+        (b"ATI2" | b"BC5U", _) | (_, 82 | 83) => BlockKind::Bc5,
+        (_, 97..=99) => BlockKind::Bc7,
+        (_, 27..=29) => return Some((width, height, dots_of_rows(content, PixelKind::Rgba, width, height)?)),
+        (_, 87 | 90 | 91) => return Some((width, height, dots_of_rows(content, PixelKind::Bgra, width, height)?)),
+        _ => return None,
+    };
+    return Some((width, height, kind.dots(content, width, height)?)).filter(|_| return width > 0 && height > 0);
+}
+
+fn dots_of_rows(content: &[u8], kind: PixelKind, width: usize, height: usize) -> Option<Vec<[u8; 4]>>
+{
+    let length = width.checked_mul(height)?.checked_mul(kind.bits())?.checked_div(8)?;
+    let dots = kind.dots(content.get(..length)?, width);
+    return (dots.len() == width.checked_mul(height)?).then_some(dots);
+}
+
+/// A texture that keeps its dots as they are.
+fn plain_texture(look: &Look<'_>, bytes: &[u8]) -> Option<DotsOfPicture>
+{
     let (height, width) = (usize::try_from(look.number(12)?).ok()?, usize::try_from(look.number(16)?).ok()?);
     // The bits that are red tell in which order the colours stand.
     let kind = match (look.number(88)?, look.number(92)?)
@@ -225,14 +267,13 @@ pub fn plain_texture(bytes: &[u8]) -> Option<(usize, usize, Vec<[u8; 4]>)>
         (8, _) => PixelKind::Grey,
         _ => return None,
     };
-    let length = width.checked_mul(height)?.checked_mul(kind.bits())?.checked_div(8)?;
-    let mut dots = kind.dots(bytes.get(128..length.checked_add(128)?)?, width);
+    let mut dots = dots_of_rows(bytes.get(128..)?, kind, width, height)?;
     if look.number(104)? == 0
     {
         // Nothing says how much a dot covers, so the bits for that mean nothing.
         dots.iter_mut().for_each(|dot| dot[3] = u8::MAX);
     }
-    return (is_plain && width > 0 && dots.len() == width.checked_mul(height)?).then_some((width, height, dots));
+    return (width > 0 && height > 0).then_some((width, height, dots));
 }
 
 /// The kinds of newer textures, by their number.

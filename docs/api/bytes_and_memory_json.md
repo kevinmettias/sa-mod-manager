@@ -17,6 +17,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex find` | a list of `at`, `length` |
 | `hex find <folder>`, `hex find --mods` | `searched`; `files` with `mod`, `file`, `places` (`at`, `length`, `inside`: the `file` in an archive and the place `at` in it), `has_more`; `not_read` with `file`, `why` |
 | `hex checksum` | a list of `rule`, `way`, `at`, `length` |
+| `hex follow` | a list of `at` (in the first file), `places` (one for each file), `from_end`, `type`, `times` (kept so many times as large), `values` (one for each file), `name` |
 | `hex strings` | a list of `at`, `kind`, `text` |
 | `hex files` | a list of `at`, `length`, `kind`, `name`, `note`, `unpacked_length`, `unpacked_kind`; `written` is the path with `--files`. For a folder or `--mods`: `searched`, `in` with `mod`, `file`, `files`, and `not_read` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |

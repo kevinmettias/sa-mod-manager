@@ -10,11 +10,12 @@ use crate::byte_editing::text_table::TextTable;
 use crate::byte_editing::values::{ValueKind, parse_place};
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, read_text_table, take_back_edit};
+use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, UnpackedFrom, notes_of, put_part_back, read_text_table, take_back_edit};
 
 mod checksum_search;
 mod code_names;
 mod comparing;
+mod following;
 mod inner_files;
 mod many_files;
 mod marked_part;
@@ -31,6 +32,7 @@ mod tests;
 pub(crate) use self::checksum_search::ChecksumSearch;
 pub(crate) use self::code_names::CodeOfFile;
 pub(crate) use self::comparing::ComparedFile;
+pub(crate) use self::following::ValueFollowing;
 pub(crate) use self::inner_files::{InnerFilesOfFile, Preview};
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::marked_part::MarkedPart;
@@ -71,6 +73,8 @@ pub(crate) enum BytesSide
     Texts,
     /// The files that stand inside of it.
     Inside,
+    /// Where a value is kept that is known in several files.
+    Following,
     /// How full it is.
     Overview,
     /// The bytes as dots of a picture.
@@ -98,6 +102,8 @@ pub(crate) struct OpenBytes
     pub(crate) notes: Vec<ByteNote>,
     pub(crate) compared: Option<ComparedFile>,
     pub(crate) checksums: Vec<(DigestKind, String)>,
+    /// It is a part of another file, unpacked, and goes back into it when it is written.
+    pub(crate) from: Option<UnpackedFrom>,
 }
 
 /// The state of the page.
@@ -141,6 +147,7 @@ pub(crate) struct BytesPanelState
     pub(crate) texts: TextsOfFile,
     pub(crate) inner: InnerFilesOfFile,
     pub(crate) checksum: ChecksumSearch,
+    pub(crate) following: ValueFollowing,
     /// Bytes that were put in or taken out are looked for when another file is compared.
     pub(crate) finds_moves: bool,
     pub(crate) survey: SurveyOfFile,
@@ -163,7 +170,7 @@ impl BytesPanelState
         let notes = notes_of(path)?;
         let side = if fields.is_empty() && self.side == BytesSide::Fields { BytesSide::Values } else { self.side };
         *self = Self {
-            open: Some(OpenBytes { file, fields, notes, compared: None, checksums: Vec::new() }),
+            open: Some(OpenBytes { file, fields, notes, compared: None, checksums: Vec::new(), from: None }),
             side,
             is_big_endian: self.is_big_endian,
             search_kind: std::mem::take(&mut self.search_kind),
@@ -422,6 +429,12 @@ impl BytesPanelState
         let checksum = if open.file.mend_checksum()? { ", with the checksum that the save needs" } else { "" };
         let written = open.file.write("bytes edited by hand")?;
         open.fields = named_places(&open.file);
+        if let Some(from) = &open.from
+        {
+            use crate::byte_editing::source::ByteSource;
+            let length = usize::try_from(open.file.document.end()).map_err(|why| return AppError::Usage(why.to_string()))?;
+            return put_part_back(from, &open.file.document.bytes_up_to(0, length)).map(Some);
+        }
         return Ok(Some(format!("written{checksum}; the file from before is {}", written.backup)));
     }
 
@@ -466,6 +479,14 @@ impl BytesPanelState
                 let (at, length) = value.split_once(',').unwrap_or((value, "1"));
                 self.go_to(place(at)?, place(length)?);
             }
+            "bytes-follow" =>
+            {
+                let (here, others) = value.split_once(';').unwrap_or((value, ""));
+                self.following.here = here.to_string();
+                self.following.others = others.split(';').filter_map(|other| return other.split_once('=')).map(|(path, wish)| return (PathBuf::from(path), wish.to_string())).collect();
+                self.side = BytesSide::Following;
+                self.follow_value(&eframe::egui::Context::default())?;
+            }
             "bytes-find" =>
             {
                 let (kind, sought) = value.split_once(':').unwrap_or(("hex", value));
@@ -496,6 +517,7 @@ impl BytesPanelState
                     "notes" => BytesSide::Notes,
                     "texts" => BytesSide::Texts,
                     "inside" => BytesSide::Inside,
+                    "follow" => BytesSide::Following,
                     "overview" => BytesSide::Overview,
                     "picture" =>
                     {

@@ -14,6 +14,7 @@ mod changing;
 mod checksum;
 mod code;
 mod finding;
+mod following;
 mod inner;
 mod notes;
 mod patching;
@@ -27,7 +28,7 @@ pub(super) use self::code::print_code;
 pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, take, strings, digest, checksum, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, split, join, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, take, follow, strings, digest, checksum, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, repack, split, join, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
@@ -60,6 +61,7 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "survey" => showing::survey_file(given),
         "find" => finding::find(given),
         "strings" => finding::strings(given),
+        "follow" => following::follow_value(given),
         "compare" => finding::compare(given),
         "set" => changing::set(given),
         "replace" => changing::replace(given),
@@ -78,6 +80,7 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "notes" => notes::notes(given),
         "table" => texts::table(given),
         "files" => inner::files(given),
+        "repack" => inner::repack(given),
         "split" => texts::split(given),
         "join" => texts::join(given),
         "open" => tools::open(given),

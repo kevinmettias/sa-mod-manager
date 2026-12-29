@@ -249,3 +249,82 @@ fn the_checksum_of_a_file_is_found_and_kept_right()
     let written = std::fs::read(&path).expect("read");
     assert!(written.get(100) == Some(&0x77) && rule.fits(&written));
 }
+
+#[test]
+fn a_value_is_followed_through_the_open_save_and_another()
+{
+    let save = |money: i32| {
+        let mut save = vec![9; 300];
+        save.splice(64..68, money.to_le_bytes());
+        return save;
+    };
+    let (mut panel, path) = opened("bytes-following", &save(48_594));
+    let other = path.with_file_name("other.bin");
+    std::fs::write(&other, save(1200)).expect("the other save");
+    assert!(panel.following.why_not().contains("another save"));
+    panel.following.here = "48594".to_string();
+    panel.following.others.push((other, String::new()));
+    assert!(panel.following.why_not().contains("in each file"));
+    panel.following.others.iter_mut().for_each(|(_, wish)| *wish = " 1200 ".to_string());
+    assert_eq!(panel.following.why_not(), "");
+    panel.follow_value(&eframe::egui::Context::default()).expect("begun");
+    for _ in 0..2000
+    {
+        panel.follow_following().expect("followed");
+        if panel.following.found.is_some()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let found = panel.following.found.as_ref().expect("an answer");
+    assert_eq!(found.iter().map(|one| return (one.at, one.values.clone())).collect::<Vec<_>>(), [(64, vec!["48594".to_string(), "1200".to_string()])]);
+}
+
+#[test]
+fn what_is_packed_in_a_file_is_opened_changed_and_goes_back()
+{
+    use crate::byte_editing::checksum_rule::ChecksumRule;
+    let rule = ChecksumRule::parse("sum32 0x4..end at 0x0").expect("a rule");
+    // Packed without any gain, as a part is that begins with 01 after its two marks.
+    let content = b"money = 500; hour = 12; a save of a made-up game".as_slice();
+    let length = u16::try_from(content.len()).expect("small");
+    let (low, high) = content.iter().fold((1_u32, 0_u32), |(low, high), byte| {
+        let low = low.saturating_add(u32::from(*byte)) % 65_521;
+        return (low, high.saturating_add(low) % 65_521);
+    });
+    let packed = [&[0x78, 0x01, 1], length.to_le_bytes().as_slice(), &(!length).to_le_bytes(), content, &(high << 16 | low).to_be_bytes()].concat();
+    let mut whole = [&[0; 4], b"HEAD".as_slice(), &packed].concat();
+    let sum = rule.compute(&whole).expect("computed");
+    whole.splice(0..4, sum);
+    let (mut panel, path) = opened("bytes-packed", &whole);
+    panel.keep_checksum(Some(rule)).expect("it fits");
+    let context = eframe::egui::Context::default();
+    for _ in 0..2000
+    {
+        panel.follow_inner_files(&context).expect("followed");
+        if panel.inner.found.is_some()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panel.go_to(8, u64::try_from(packed.len()).expect("small"));
+    panel.open_packed().expect("opened");
+    assert_eq!(self::content(&panel), content);
+    panel.go_to(8, 1);
+    panel.type_byte(b'9').expect("typed");
+    assert!(panel.back_to_whole().expect_err("not written").to_string().contains("first"));
+    let told = panel.write().expect("written").expect("something was");
+    assert!(told.contains("packed again into") && told.contains("the checksum fits"), "{told}");
+    panel.back_to_whole().expect("back");
+    let open = panel.open.as_ref().expect("the whole file");
+    assert_eq!((open.file.path(), open.file.checksum_rule(), panel.cursor), (path.as_path(), Some(&rule), 8));
+    // And what is packed there now is what was typed.
+    let written = std::fs::read(&path).expect("read");
+    let search = crate::byte_editing::inner_files::InnerSearch { range: 0..u64::MAX, goes_inside: false, limit: 5 };
+    let found = crate::byte_editing::inner_files::inner_files(&written, &search, &|_| return true);
+    let mut taken = Vec::new();
+    crate::byte_editing::inner_files::take_out(&written, found.first().expect("still packed"), true, &mut taken).expect("unpacked");
+    assert!(taken.starts_with(b"money = 900; hour"));
+}
