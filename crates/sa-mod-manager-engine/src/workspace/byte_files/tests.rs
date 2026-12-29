@@ -83,7 +83,7 @@ fn a_file_with_a_known_rule_keeps_a_checksum_that_fits()
     let rule = ChecksumRule::parse("crc32 0x8..end at 0x4").expect("a rule");
     let mut bytes: Vec<u8> = (0..400u32).map(|index| return u8::try_from(index * index % 251).expect("small")).collect();
     let value = rule.compute(&bytes).expect("computed");
-    bytes[4..8].copy_from_slice(&value);
+    bytes.get_mut(4..8).expect("the bytes of the sum").copy_from_slice(&value);
     let path = root.join("slot.dat");
     fs::write(&path, &bytes).expect("a file");
     let mut file = ByteFile::open(&path).expect("opened");
