@@ -42,10 +42,30 @@ pub fn figure(value: &str) -> String
     return format!("{sign}{grouped}{}", decimals.map_or_else(String::new, |decimals| return format!(".{decimals}")));
 }
 
+/// A figure with what it counts: `$1,938,525`, as the checklist writes money, or `466,231.38 m`.
+pub(super) fn with_unit(value: &str, unit: &str) -> String
+{
+    let figure = figure(value);
+    return match (unit, figure.strip_prefix('-'))
+    {
+        ("", _) => figure,
+        ("$", Some(owed)) => format!("-${owed}"),
+        ("$", None) => format!("${figure}"),
+        _ => format!("{figure} {unit}"),
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
-    use super::figure;
+    use super::{figure, with_unit};
+
+    #[test]
+    fn a_figure_stands_with_what_it_counts()
+    {
+        let told = [("162574.75", "$"), ("-45.25", "$"), ("466231.38", "m"), ("22232", ""), ("8-Track", "")].map(|(value, unit)| return with_unit(value, unit));
+        assert_eq!(told, ["$162,574.75", "-$45.25", "466,231.38 m", "22,232", "8-Track"]);
+    }
 
     #[test]
     fn a_figure_has_no_more_decimals_than_a_player_reads_and_its_thousands_apart()

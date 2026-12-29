@@ -225,7 +225,7 @@ fn two_saves_are_compared_by_what_a_value_is_and_not_by_its_place()
     ];
     assert_eq!(lines, expected, "a weapon without a name goes by its place, and the money reads the same");
     assert_eq!(found.get(1).and_then(|one| return one.theirs.as_ref()).map(|value| return value.address.as_str()), Some("weapon.3.ammo"));
-    assert_eq!(told(&[("player.money", "350.0004")]).first().map(|value| return value.told.as_str()), Some("350 $"));
+    assert_eq!(told(&[("player.money", "350.0004")]).first().map(|value| return value.told.as_str()), Some("$350"));
 }
 
 #[test]
@@ -267,8 +267,8 @@ fn what_only_the_reader_of_a_game_knows_is_named_without_a_value()
         return layout.match_file("demo.sav", 4).expect("the format fits").interpret(&[7, 0, 0, 0]).expect("the save reads");
     };
     let told = |route: &str| return sheet.told_in(&layout(route)).into_iter().map(|value| return (value.name, value.told)).collect::<Vec<_>>();
-    assert_eq!(told("route = true"), [("Money".to_string(), "7 $".to_string())]);
+    assert_eq!(told("route = true"), [("Money".to_string(), "$7".to_string())]);
     let with_the_rest = told("");
-    assert!(with_the_rest.contains(&("Money".to_string(), "7 $".to_string())));
+    assert!(with_the_rest.contains(&("Money".to_string(), "$7".to_string())));
     assert!(with_the_rest.contains(&("Pistols, Ammo".to_string(), String::new())), "{with_the_rest:?}");
 }

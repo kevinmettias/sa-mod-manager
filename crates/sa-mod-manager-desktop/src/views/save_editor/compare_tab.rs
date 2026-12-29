@@ -369,7 +369,7 @@ mod tests
         let named = ui.save_editor.comparison.compared().to_vec();
         let [by_name] = named.as_slice() else { panic!("the money and the money on the screen are one to a player: {named:?}") };
         let told = by_name.named.as_ref().expect("a name");
-        assert_eq!((told.group.as_str(), told.name.as_str(), told.ours.as_deref()), ("Player", "Money", Some("7654321 $")));
+        assert_eq!((told.group.as_str(), told.name.as_str(), told.ours.as_deref()), ("Player", "Money", Some("$7,654,321")));
         assert_eq!((&by_name.address, &by_name.theirs, by_name.refusal), (&found.address, &found.theirs, None));
         ui.save_editor.comparison.every_field = true;
         assert_eq!(ui.save_editor.comparison.compared(), differences.as_slice());

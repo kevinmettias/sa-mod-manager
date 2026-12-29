@@ -6,6 +6,7 @@ use super::{ManagerWindow, SaveEditorLoaded};
 use super::save_marks::WrittenMarks;
 use super::save_source::{SaveLabel, SavePlace};
 use crate::capabilities::progress::{ChangeFinding, ChangedItem, FindingLevel, ItemMark, ProgressLayout};
+use crate::capabilities::save_sheet::SheetField;
 use crate::prelude::{AppError, SaveCodec};
 use crate::workspace::save_editing::change_plan::{ChangePlan, ChangeRequest, Consent};
 use crate::workspace::save_editing::edit::{LayoutEditReport, LayoutPatchOptions};
@@ -653,10 +654,14 @@ fn group_of(loaded: &SaveEditorLoaded, address: &str) -> String
 /// A value as its field tells it: a name, yes or no, or the number itself.
 fn value_in_words(loaded: &SaveEditorLoaded, address: &str, value: &str) -> String
 {
-    let fields = loaded.sheet.groups.iter().flat_map(|group| return &group.values).flat_map(|value| return value.present());
-    let field = fields.into_iter().find(|field| return field.address == address || field.also.iter().any(|also| return also == address));
-    let named = field.and_then(|field| return field.called(value));
-    return named.unwrap_or_else(|| return if value.is_empty() { "(empty)".to_string() } else { value.to_string() });
+    if value.is_empty()
+    {
+        return "(empty)".to_string();
+    }
+    let is_it = |field: &&SheetField| return field.address == address || field.also.iter().any(|also| return also == address);
+    let mut named = loaded.sheet.groups.iter().flat_map(|group| return &group.values);
+    let told = named.find_map(|known| return Some(known.in_words(known.present().find(is_it)?, value)));
+    return told.unwrap_or_else(|| return value.to_string());
 }
 
 fn marked_row(mark: &ItemMark, progress: Option<&ProgressLayout>) -> ReviewRow

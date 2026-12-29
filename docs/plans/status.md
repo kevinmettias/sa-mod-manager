@@ -5806,3 +5806,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "fishers lagoon" finds "Fisher's Lagoon" on the checklist, the map and in the save editor, as the search of the whole
   window did already. In Saints Row 2 one name in eight has such a sign. The search of the save editor goes by the same
   rule as the others now.
+
+### 2026-12-29 — money and large numbers in the save editor
+
+- The comparison of two saves, the list of changes, `saves values`, `saves diff` and the search write money as the
+  checklist does, "$162,574.75" and not "162574.75 $", and set the thousands of other numbers apart.

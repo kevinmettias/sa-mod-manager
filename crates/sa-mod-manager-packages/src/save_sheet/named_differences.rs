@@ -2,7 +2,6 @@
 //! uses. A record in no fixed place, such as a weapon carried, is told by what it
 //! is, and found in the other save by that as well.
 
-use super::figures::short;
 use super::{SaveSheet, SheetCondition, other_spelling};
 use crate::save_layout::annotated::AnnotatedLayout;
 use std::collections::{BTreeMap, VecDeque};
@@ -81,7 +80,7 @@ impl SaveSheet
                         also_called: value.also_called.clone(),
                         address: field.address.clone(),
                         value: holds.to_string(),
-                        told: field.called(holds).unwrap_or_else(|| return format!("{} {}", short(holds), value.unit).trim_end().to_string()),
+                        told: value.in_words(field, holds),
                     });
                 }
             }

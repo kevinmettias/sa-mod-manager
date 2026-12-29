@@ -168,10 +168,10 @@ mod tests
         assert_eq!(ui.save_editor.edits.len(), staged);
         let review = ui.apply_review.as_ref().expect("the review stays open");
         let shown: Vec<_> = review.rows.iter().map(|row| return (row.old.as_str(), row.new.as_str())).collect();
-        assert_eq!(shown, [("500", "7")]);
+        assert_eq!(shown, [("$500", "$7")]);
         assert!(review.refusal.is_none(), "{:?}", review.refusal);
         let notes = ui.save_editor.write_report.as_ref().map(|report| return report.notes.join("\n")).unwrap_or_default();
-        assert!(notes.contains("is 500 now; your change makes it 7"), "{notes}");
+        assert!(notes.contains("is $500 now; your change makes it $7"), "{notes}");
 
         ui.save_editor_apply(None);
         assert_eq!(money(&ui).as_deref(), Some("7"), "{:?}", ui.save_editor.error);

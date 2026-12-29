@@ -175,6 +175,14 @@ impl SheetValue
         return called.unwrap_or(&self.name);
     }
 
+    /// What one of its fields holds, as a player reads it: a name, or a figure with what
+    /// it counts.
+    #[must_use]
+    pub fn in_words(&self, field: &SheetField, holds: &str) -> String
+    {
+        return field.called(holds).unwrap_or_else(|| return self::figures::with_unit(holds, &self.unit));
+    }
+
     /// The fields it has, without the empty places.
     pub fn present(&self) -> impl Iterator<Item = &SheetField>
     {

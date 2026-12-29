@@ -94,12 +94,12 @@ fn saves_commands_route_bbsave_through_layout_and_keep_gta_sa_on_the_package_rea
     let cash = rows.iter().find(|row| return row["address"] == "player.cash").expect("the cash differs");
     assert_eq!(cash["right"], "61791.00");
     assert!(rows.len() < 5, "one edit changes the field and what hangs on it: {rows:?}");
-    assert_eq!((&differing["named"][0]["name"], &differing["named"][0]["right"]["told"]), (&"Cash".into(), &"61791.00 $".into()));
+    assert_eq!((&differing["named"][0]["name"], &differing["named"][0]["right"]["told"]), (&"Cash".into(), &"$61,791.00".into()));
     let told = |arguments: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, arguments, &env).stdout).into_owned();
     let by_name = told(&["saves", "diff", &sample_text, &patched_text]);
-    assert!(by_name.contains("-> 61791.00 $") && by_name.contains("--all lists them") && !by_name.contains("player.cash:"), "{by_name}");
+    assert!(by_name.contains("-> $61,791.00") && by_name.contains("--all lists them") && !by_name.contains("player.cash:"), "{by_name}");
     let every_field = told(&["saves", "diff", &sample_text, &patched_text, "--all"]);
-    assert!(every_field.contains("-> 61791.00 $") && every_field.contains("player.cash:"), "{every_field}");
+    assert!(every_field.contains("-> $61,791.00") && every_field.contains("player.cash:"), "{every_field}");
     let gta_text = gta_save.display().to_string();
     for command in [["saves", "diff", &sample_text, &gta_text].as_slice(), &["saves", "raw", &sample_text, "--diff", &gta_text]]
     {
@@ -632,7 +632,7 @@ fn what_a_player_looks_for_is_told_by_name_with_the_address_to_change_it()
     run(&["saves", "patch", &sample, "--set", &format!("{address}=5120.00"), "--output", &changed]);
     let told = run(&["saves", "values", &changed]);
     let line = told.lines().find(|line| return line.ends_with(address)).unwrap_or_else(|| panic!("no cash in {told}"));
-    assert!(line.trim_start().starts_with("Cash") && line.contains("5120.00 $"), "{line}");
+    assert!(line.trim_start().starts_with("Cash") && line.contains("$5120.00"), "{line}");
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 
