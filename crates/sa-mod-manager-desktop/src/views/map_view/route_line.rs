@@ -12,9 +12,10 @@ use super::super::compact_text::{distance_in_words, with_its_end};
 use super::super::hint::{Explained, Hint};
 use super::super::hints::map_lists as hints;
 pub(super) use crate::capabilities::world_map::measures::travel_time_in_words as time_in_words;
-use super::super::icons::{Icon, icon_button, icon_toggle};
+use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
+use super::super::progress_marks::progress_bar;
 use super::super::super::theme;
-use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
+use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap, ShownWay};
 use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::roads::{Aim, Leg};
 use crate::capabilities::world_map::route::{OrderFigures, StopOrder, Travel};
@@ -71,6 +72,8 @@ const DASH_GAP: f32 = 5.0;
 /// How far apart the arrows on the way to the next stop are.
 const ARROW_EVERY: f32 = 90.0;
 const ARROW_SIDE: f32 = 5.0;
+/// How wide the bar is that says how much of a shown way lies behind.
+const RIDE_BAR: f32 = 90.0;
 
 /// Draw the way that is left; the part behind the user is only hinted at.
 pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, asked: AskedLeg)
@@ -314,7 +317,7 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                             ui.label(words).explained(hint);
                         }
                     }
-                    action = bar_buttons(ui, is_wide, open_id, &mut is_open).or(action.take());
+                    action = bar_buttons(ui, (is_wide, panel.can_ride_along()), open_id, &mut is_open).or(action.take());
                 });
             }
             else if let Some(stop) = next
@@ -322,19 +325,27 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                 let at_the_end = egui::Layout::right_to_left(egui::Align::Center);
                 ui.horizontal(|ui| {
                     ui.set_width(ui.available_width());
-                    action = step_controls(ui, map, route);
+                    action = match &panel.shown_way
+                    {
+                        Some(way) => ride_buttons(ui, way),
+                        None => step_controls(ui, map, route),
+                    };
                     ui.with_layout(at_the_end, |ui| {
-                        action = bar_buttons(ui, is_wide, open_id, &mut is_open).or(action.take());
+                        action = match &panel.shown_way
+                        {
+                            Some(_) => icon_button(ui, Icon::Close, &hints::END_RIDE).clicked().then_some(MapAction::EndRide),
+                            None => bar_buttons(ui, (is_wide, panel.can_ride_along()), open_id, &mut is_open),
+                        }.or(action.take());
                         if layout == BarLayout::OneLine
                         {
-                            action = way_and_name(ui, map, route, stop).or(action.take());
+                            action = way_and_name(ui, map, panel, stop).or(action.take());
                         }
                     });
                 });
                 if layout == BarLayout::NameBelow
                 {
                     let line = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-                    let below = ui.allocate_ui_with_layout(line, at_the_end, |ui| return way_and_name(ui, map, route, stop));
+                    let below = ui.allocate_ui_with_layout(line, at_the_end, |ui| return way_and_name(ui, map, panel, stop));
                     action = below.inner.or(action.take());
                 }
             }
@@ -368,9 +379,11 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
 
 /// The end of a line, from its right edge: the button that leaves the stop out, how far it
 /// is, and its name in what is left.
-fn way_and_name(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>
+fn way_and_name(ui: &mut egui::Ui, map: &ShownMap, panel: &MapPanelState, stop: &RouteStop) -> Option<MapAction>
 {
-    let action = skip_button(ui, route);
+    let route = panel.route.as_ref()?;
+    // Whoever is only shown the way leaves nothing out of it.
+    let action = if panel.shown_way.is_some() { None } else { skip_button(ui, route) };
     way_to_next(ui, map, route);
     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
         if let Some(marker) = marker_of(map, stop)
@@ -384,22 +397,43 @@ fn way_and_name(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rout
 
 /// The buttons at the end of the bar: how to travel, where that is not on a line
 /// of its own, and the one that takes the route away.
-fn bar_buttons(ui: &mut egui::Ui, is_wide: bool, open_id: egui::Id, is_open: &mut bool) -> Option<MapAction>
+fn bar_buttons(ui: &mut egui::Ui, (is_wide, can_ride): (bool, bool), open_id: egui::Id, is_open: &mut bool) -> Option<MapAction>
 {
     // The words stand on the button beside the filters. A bin here would seem to be for the
     // stop that the bar names.
     let remove = |ui: &mut egui::Ui| return icon_button(ui, Icon::Close, &hints::REMOVE_ROUTE).clicked().then_some(MapAction::EndRoute);
+    let ride = |ui: &mut egui::Ui| return can_ride && icon_button(ui, Icon::Play, &hints::RIDE_ALONG).clicked();
     if is_wide
     {
-        return remove(ui);
+        let is_ride = can_ride && labeled_button(ui, Icon::Play, hints::RIDE_ALONG.name, Weight::Plain).explained(&hints::RIDE_ALONG).clicked();
+        return remove(ui).or(is_ride.then_some(MapAction::RideAlong));
     }
     // From right to left, the last one comes first.
     let action = remove(ui);
+    let action = if ride(ui) { Some(MapAction::RideAlong) } else { action };
     if icon_toggle(ui, Icon::Sliders, &hints::HOW_TRAVELLED, *is_open).clicked()
     {
         *is_open = !*is_open;
         ui.data_mut(|data| data.insert_temp(open_id, *is_open));
     }
+    return action;
+}
+
+/// While somebody is shown the way: stand still or go on, go faster, and how much of the way
+/// lies behind.
+fn ride_buttons(ui: &mut egui::Ui, way: &ShownWay) -> Option<MapAction>
+{
+    let mut action = None;
+    let hold = if way.ride.is_held { Icon::Play } else { Icon::Pause };
+    if icon_button(ui, hold, &hints::HOLD_RIDE).clicked()
+    {
+        action = Some(MapAction::HoldRide);
+    }
+    if icon_toggle(ui, Icon::Forward, &hints::HURRY_RIDE, way.ride.is_hurried).clicked()
+    {
+        action = Some(MapAction::HurryRide);
+    }
+    progress_bar(ui, RIDE_BAR, way.ride.share()).explained(&hints::RIDE_ALONG);
     return action;
 }
 

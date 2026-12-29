@@ -49,6 +49,8 @@ pub(crate) enum Icon
     Sliders,
     Import,
     Play,
+    Pause,
+    Forward,
     Library,
     Telemetry,
     Health,
@@ -158,6 +160,8 @@ impl Icon
                 Path(&[[4.0, 16.0], [4.0, 20.5], [20.0, 20.5], [20.0, 16.0]]),
             ],
             Icon::Play => &[Filled(&[[7.0, 4.0], [20.0, 12.0], [7.0, 20.0]])],
+            Icon::Pause => &[Filled(&[[6.5, 4.5], [10.0, 4.5], [10.0, 19.5], [6.5, 19.5]]), Filled(&[[14.0, 4.5], [17.5, 4.5], [17.5, 19.5], [14.0, 19.5]])],
+            Icon::Forward => &[Filled(&[[4.0, 5.5], [12.5, 12.0], [4.0, 18.5]]), Filled(&[[12.5, 5.5], [21.0, 12.0], [12.5, 18.5]])],
             Icon::Library => &[
                 Loop(&[[4.0, 4.0], [10.0, 4.0], [10.0, 10.0], [4.0, 10.0]]),
                 Loop(&[[14.0, 4.0], [20.0, 4.0], [20.0, 10.0], [14.0, 10.0]]),
@@ -592,7 +596,9 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 68] = [
+    const ALL: [Icon; 70] = [
+        Icon::Pause,
+        Icon::Forward,
         Icon::Advice,
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,

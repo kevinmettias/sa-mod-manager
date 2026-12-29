@@ -134,7 +134,7 @@ pub(super) use self::outlined_area::OutlinedArea;
 pub(super) use self::map_closed::ClosedShape;
 pub(super) use self::map_overlays::{TurfShape, UnseenGround, turf_color};
 pub(super) use self::map_panel::{
-    CardMenu, DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, SessionView, ShownMap, VenueKind,
+    CardMenu, DistrictLabel, LiveMark, MapChanges, MapListing, MapPanelState, MapReading, MarkerKey, News, SessionView, ShownMap, ShownWay, VenueKind,
 };
 #[cfg(test)]
 pub(super) use self::map_panel::{sample_doors, sample_sessions, sample_venues, tests::sample_map};

@@ -41,7 +41,7 @@ use super::venue_marks::VenueMarks;
 use super::view_controls::{ControlPlates, OVERLAY_MARGIN, corner_buttons, fold_button, subject_buttons};
 use super::super::hints;
 use super::super::super::theme::colors;
-use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, MarkerKey, SAME_PLACE, ShownMap, VISIT_HIGH};
+use super::super::super::window::{DistrictLabel, Flown, LiveMark, MapCamera, MapLook, MapPanelState, MarkerKey, SAME_PLACE, ShownMap, VISIT_HIGH};
 use crate::capabilities::world_map::ClosedArea;
 use crate::capabilities::world_map::pins::MapPin;
 use self::by_hand::{fly_by_hand, menu};
@@ -75,6 +75,8 @@ const LONGEST_STEP: f32 = 0.05;
 const STEM_COLOR: Color32 = Color32::from_rgba_premultiplied(10, 12, 16, 170);
 /// Behind the player so many metres are seen from the lower to the upper edge at first.
 const BEHIND_HIGH: f32 = 100.0;
+/// So high above their feet is the middle of somebody, in metres.
+const TO_THE_MIDDLE: f32 = 1.0;
 /// From low above the street the numbers of all stops would stand on the horizon like a wall.
 const STOPS_WHILE_DRIVING: usize = 4;
 /// A click on several marks comes so much closer.
@@ -164,7 +166,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let barriers: Vec<(Pos2, &ClosedArea)> = closed
         .iter()
         .flat_map(|shape| return shape.barriers.iter().map(move |barrier| return (*barrier, &*shape.area)))
-        .filter_map(|(barrier, area)| return Some((sight.on_screen(flown.on_top(barrier))?, area)))
+        .filter_map(|(barrier, area)| return Some((sight.on_screen(flown.on_ground(barrier))?, area)))
         .collect();
     for (point, area) in &barriers
     {
@@ -189,8 +191,17 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let plates: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small_plate).chain(legend_plate).chain(top_note.iter().map(|note| return note.plate(&painter))).chain([needle]).chain(turn_sign.iter().map(|sign| return sign.plate)).collect();
 
     let live = panel.live.mark();
-    let on_ground = |world: [f64; 2]| return sight.on_screen(flown.on_top(map.place_of(world)?));
-    let dots: Vec<Pos2> = map.model.players.iter().filter_map(|player| return on_ground(live.map_or(player.world, |live| return live.world))).collect();
+    let on_ground = |world: [f64; 2]| return sight.on_screen(flown.on_ground(map.place_of(world)?));
+    let height_of_player = live.and_then(height_of_feet).or(panel.flight.height_of_player());
+    let at_player = |world: [f64; 2]| {
+        let Some(height) = height_of_player else
+        {
+            return on_ground(world);
+        };
+        let [x, y] = flown.in_world(map.place_of(world)?);
+        return sight.on_screen([x, y, height]);
+    };
+    let dots: Vec<Pos2> = map.model.players.iter().filter_map(|player| return at_player(live.map_or(player.world, |live| return live.world))).collect();
     let visited = panel.flight.visited();
     // The foot and the head of what stands at a place of the map, and how far away that is.
     let standing = |at: Pos2| {
@@ -263,10 +274,10 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         venues.name_them(&painter, &obstacles);
         obstacles.marks.extend(venues.covered());
     }
-    let players = PlayerMarks::lay_out_where(&painter, (map, live), on_ground, (&obstacles.marks, &[], &obstacles.plates));
+    let players = PlayerMarks::lay_out_where(&painter, (map, live), at_player, (&obstacles.marks, &[], &obstacles.plates));
     obstacles.plates.extend(players.covered());
     let numbers = panel.route.as_ref().map(|route| {
-        return StopNumbers::lay_out_where(&painter, route, (marks.radius(), stops_shown), |world| return sight.on_screen(flown.on_top(map.place_of(world)?)));
+        return StopNumbers::lay_out_where(&painter, route, (marks.radius(), stops_shown), on_ground);
     });
     obstacles.marks.extend(numbers.iter().flat_map(StopNumbers::covered));
     let notices = closed_labels_where(&painter, if is_driving { &[] } else { closed }, |place| return sight.on_screen(flown.on_street(place)), &obstacles);
@@ -281,7 +292,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let shaded = place.filter(|_| return !are_marks_seen && !is_picking && !panel.takes_a_place()).and_then(|place| return shaded_ground(map, &shares, place));
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || panel.boundaries_shown).or(shaded);
     draw_pointed_on_ground(&painter, map, pointed_ground, &sight);
-    let pin_place = |pin: &MapPin| return sight.on_screen(flown.on_top(map.place_of(pin.world)?));
+    let pin_place = |pin: &MapPin| return sight.on_screen(flown.on_ground(map.place_of(pin.world)?));
     let under = pointer.filter(|_| return !is_picking).and_then(|pointer| {
         if let Some(pin) = pin_at_where(&panel.pins, pointer, pin_place)
         {
@@ -462,11 +473,20 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     };
 }
 
+/// Where the feet of a player of the running game are. The game tells the height of their
+/// middle, and nothing in a house.
+fn height_of_feet(live: LiveMark) -> Option<f32>
+{
+    // cast: allow a height is some hundred metres
+    return live.height.filter(|_| return !live.is_inside).map(|height| return height as f32 - TO_THE_MIDDLE);
+}
+
 /// While the view goes along with the player of the running game it stays behind them, looks
 /// where they look, and shows more of what is ahead than of what is behind.
 fn go_behind_the_player(panel: &mut MapPanelState, map: &ShownMap, flown: &Flown, (canvas, picture, high): (Rect, Vec2, f32))
 {
     let live = panel.live.mark().filter(|_| return panel.live.is_followed);
+    panel.flight.hear_height(live.and_then(height_of_feet));
     let is_beginning = panel.flight.go_behind(live.is_some());
     if is_beginning && high > BEHIND_HIGH
     {

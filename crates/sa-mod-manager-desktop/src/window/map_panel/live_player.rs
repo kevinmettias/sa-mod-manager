@@ -53,6 +53,7 @@ struct Watched
 pub(crate) struct LiveMark
 {
     pub(crate) world: [f64; 2],
+    pub(crate) height: Option<f64>,
     pub(crate) forward: Option<[f64; 2]>,
     /// In a house, whose place on the map is that of its door.
     pub(crate) is_inside: bool,
@@ -195,6 +196,13 @@ impl LiveState
         *self = Self::default();
     }
 
+    /// The player who was only made up is gone.
+    pub(super) fn stand_nowhere(&mut self)
+    {
+        (self.posed, self.seen, self.mark, self.stand) = (None, None, None, None);
+        (self.is_followed, self.began_at) = (false, None);
+    }
+
     /// Bring the mark nearer to where the player was seen. Returns whether it is still
     /// on the way.
     fn go_on(&mut self, seconds: f64) -> bool
@@ -213,7 +221,7 @@ impl LiveState
             }
             return false;
         }
-        let wanted = LiveMark { world: seen.world, forward: seen.forward, is_inside: false };
+        let wanted = LiveMark { world: seen.world, height: seen.height, forward: seen.forward, is_inside: false };
         let Some(mark) = self.mark.filter(|mark| return !mark.is_inside && way(mark.world, seen.world) < JUMP) else
         {
             self.mark = Some(wanted);
@@ -225,6 +233,7 @@ impl LiveState
         };
         let next = LiveMark {
             world: nearer(mark.world, wanted.world),
+            height: mark.height.zip(wanted.height).map(|(from, to)| return from + (to - from) * part).or(wanted.height),
             forward: mark.forward.zip(wanted.forward).map(|(from, to)| return nearer(from, to)).or(wanted.forward),
             is_inside: false,
         };
@@ -306,9 +315,11 @@ impl MapPanelState
         };
         let is_minimized = context.input(|input| return input.viewport().minimized == Some(true));
         let root = root.filter(|_| return !self.live_hidden && !is_minimized);
+        self.go_on_riding(context, &map);
         let before = self.live.mark().and_then(|mark| return map.place_of(mark.world));
         self.live.follow(context, root, &map.model.layout.live);
-        let stand = self.live.stand();
+        // Somebody who only shows a way is no place that lists count from, but for its beginning.
+        let stand = self.shown_way.as_ref().map_or_else(|| return self.live.stand(), |way| return way.ride.start());
         let stands = map.model.players.first().filter(|player| return player.is_live).map(|player| return player.world);
         if stands != stand
         {
@@ -371,7 +382,7 @@ impl MapPanelState
     /// Show the player at this place, as in a running game.
     pub(crate) fn pose_player(&mut self, world: [f64; 2], forward: Option<[f64; 2]>)
     {
-        self.live.posed = Some(LivePlayer { world, forward, is_outdoors: true });
+        self.live.posed = Some(LivePlayer { world, height: None, forward, is_outdoors: true });
     }
 }
 
@@ -383,7 +394,7 @@ mod tests
 
     fn seen(world: [f64; 2]) -> Option<LivePlayer>
     {
-        return Some(LivePlayer { world, forward: Some([1.0, 0.0]), is_outdoors: true });
+        return Some(LivePlayer { world, height: Some(world[0] * 2.0), forward: Some([1.0, 0.0]), is_outdoors: true });
     }
 
     #[test]
@@ -395,6 +406,7 @@ mod tests
         assert!(live.go_on(0.03), "it is on the way");
         let [x, _] = live.mark().expect("a mark").world;
         assert!(x > 1.0 && x < 5.0, "{x}");
+        assert!(live.mark().and_then(|mark| return mark.height).is_some_and(|height| return (height - x * 2.0).abs() < 1e-9), "it goes up with the player");
         for _ in 0..60
         {
             live.go_on(0.03);
@@ -410,9 +422,9 @@ mod tests
     {
         let mut live = LiveState { seen: seen([5.0, 5.0]), ..LiveState::default() };
         live.go_on(0.03);
-        live.seen = Some(LivePlayer { world: [4000.0, -900.0], forward: None, is_outdoors: false });
+        live.seen = Some(LivePlayer { world: [4000.0, -900.0], height: Some(1000.0), forward: None, is_outdoors: false });
         live.go_on(0.03);
-        assert_eq!(live.mark(), Some(LiveMark { world: [5.0, 5.0], forward: None, is_inside: true }));
+        assert_eq!(live.mark(), Some(LiveMark { world: [5.0, 5.0], height: Some(10.0), forward: None, is_inside: true }));
         live.seen = None;
         live.go_on(0.03);
         assert!(live.mark().is_some(), "nor does a loading screen take it away");
@@ -550,7 +562,7 @@ mod tests
     #[test]
     fn only_what_can_be_seen_is_another_place()
     {
-        let turned = Some(LivePlayer { world: [0.0, 0.0], forward: Some([0.0, 1.0]), is_outdoors: true });
+        let turned = Some(LivePlayer { world: [0.0, 0.0], height: None, forward: Some([0.0, 1.0]), is_outdoors: true });
         assert!(!is_other(seen([0.0, 0.0]), seen([3.0, 0.0]), 6.0));
         assert!(is_other(seen([0.0, 0.0]), seen([7.0, 0.0]), 6.0));
         assert!(is_other(seen([0.0, 0.0]), turned, 6.0));

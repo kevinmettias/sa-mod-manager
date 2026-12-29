@@ -56,6 +56,8 @@ const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
 /// the roofs beside it.
 const STREET: f32 = 24.0;
+/// Nobody goes so many metres from one picture to the next: they are somewhere else now.
+const FAR_IN_A_PICTURE: f32 = 40.0;
 /// Two points of the map that are closer together are the same place.
 pub(crate) const SAME_PLACE: f32 = 1e-5;
 
@@ -87,6 +89,10 @@ pub(crate) struct Flight
     still: Option<StillView>,
     /// The view goes along with the player of the running game, and whether it turns with them.
     is_along: bool,
+    /// Where they were in the last picture, and how high.
+    under_way: Option<(Pos2, f32)>,
+    /// How high the running game says they are.
+    told_height: Option<f32>,
     is_behind: bool,
     visit: Option<Visit>,
 }
@@ -508,6 +514,37 @@ impl Flight
         self.level = None;
     }
 
+    /// How high the player is who goes along: on a bridge they stay on that, and between houses
+    /// on the street.
+    fn height_under_way(&mut self, flown: &Flown, place: Pos2) -> f32
+    {
+        if let Some(height) = self.told_height
+        {
+            self.under_way = Some((place, height));
+            return height;
+        }
+        let near = |before: &(Pos2, f32)| {
+            let ([x, y], [was_x, was_y]) = (flown.in_world(place), flown.in_world(before.0));
+            return (x - was_x).hypot(y - was_y) < FAR_IN_A_PICTURE;
+        };
+        let before = self.under_way.filter(near).map(|(_, height)| return height);
+        let [_, _, height] = before.map_or_else(|| return flown.on_ground(place), |before| return flown.under_way(place, before));
+        self.under_way = Some((place, height));
+        return height;
+    }
+
+    /// The running game says how high the player is, or it does not.
+    pub(crate) fn hear_height(&mut self, height: Option<f32>)
+    {
+        self.told_height = height;
+    }
+
+    /// How high the player is whom the view goes along with.
+    pub(crate) fn height_of_player(&self) -> Option<f32>
+    {
+        return self.under_way.filter(|_| return self.is_along).map(|(_, height)| return height);
+    }
+
     /// The camera over this place of the map that shows so many metres from its lower to its
     /// upper edge. The flag says whether it still moves by itself.
     pub(crate) fn camera(&mut self, middle: Pos2, high: f32, seconds: f32) -> Option<(Camera, bool)>
@@ -519,7 +556,7 @@ impl Flight
         let ahead = if self.is_behind { high * AHEAD } else { 0.0 };
         let place = [x + side * ahead, y + front * ahead];
         // The street is that of the player: a hill ahead would lift the view.
-        let street = flown.street([x, y]);
+        let street = if self.is_along { self.height_under_way(&flown, middle) } else { flown.street([x, y]) };
         let visited = self.visit.filter(|_| return !self.is_along).map(|visit| return (visit.place, flown.foot(visit.place, visit.height, true)));
         // What is up on a roof is looked at there, and not at the street below it.
         let street = visited.filter(|(place, _)| return place.distance(middle) < SAME_PLACE).map_or(street, |(_, [_, _, height])| return height);
@@ -831,6 +868,21 @@ mod tests
         flight.turn_compass(false);
         flight.turn_along(1.0);
         assert!(flight.wanted.heading.abs() < 1e-4, "nobody is followed");
+    }
+
+    #[test]
+    fn the_view_is_as_high_as_the_game_says_the_player_is()
+    {
+        let mut flight = Flight::over_a_plain(1000.0);
+        flight.go_behind(true);
+        let mut level = |told: Option<f32>| {
+            flight.hear_height(told);
+            flight.arrive();
+            return flight.camera(pos2(0.5, 0.5), 200.0, 0.1).expect("a camera").0.target[2];
+        };
+        assert!((level(None) - 10.0).abs() < 0.1, "on the ground, when nothing is said");
+        assert!((level(Some(42.0)) - 42.0).abs() < 0.1, "on a bridge that the map does not know");
+        assert!((level(None) - 10.0).abs() < 0.1);
     }
 
     #[test]

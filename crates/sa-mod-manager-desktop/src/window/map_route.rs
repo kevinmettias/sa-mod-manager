@@ -10,9 +10,12 @@ use std::sync::Arc;
 use self::guidance::Guidance;
 
 pub(crate) use self::next_turn::{NextTurn, next_turn};
+pub(crate) use self::ride::Ride;
 
 mod guidance;
+mod measured;
 mod next_turn;
+mod ride;
 
 /// A place to go to, with everything there that the route is for.
 #[derive(Clone, Debug, PartialEq)]

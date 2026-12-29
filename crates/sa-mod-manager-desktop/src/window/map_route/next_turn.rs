@@ -1,9 +1,10 @@
 //! The next turn on the way that leads on from the player, for somebody who drives and has no
 //! time to look for their own place on a map.
 
-/// All places here are in metres, the first number growing to the right of the map and the
-/// second downwards.
-type Place = [f64; 2];
+use super::measured::{Measured, Place};
+
+// All places here are in metres, the first number growing to the right of the map and the
+// second downwards.
 
 /// The way is looked at in steps of so many metres, and no farther than this.
 const STEP: f64 = 5.0;
@@ -28,68 +29,17 @@ pub(crate) struct NextTurn
     pub(crate) angle: f64,
 }
 
-/// A way with the length up to each of its places.
-struct Measured<'a>
+/// How much a way turns after so many metres. At its beginning it is told from where the player
+/// looks.
+fn turn_at(way: &Measured<&[Place]>, length: f64, facing: Option<Place>) -> Option<f64>
 {
-    line: &'a [Place],
-    lengths: Vec<f64>,
-}
-
-impl<'a> Measured<'a>
-{
-    fn of(line: &'a [Place]) -> Self
+    let before = match facing
     {
-        let mut length = 0.0;
-        let mut lengths = Vec::with_capacity(line.len());
-        let mut before = line.first().copied().unwrap_or_default();
-        for place in line
-        {
-            length += (place[0] - before[0]).hypot(place[1] - before[1]);
-            lengths.push(length);
-            before = *place;
-        }
-        return Self { line, lengths };
-    }
-
-    fn whole(&self) -> f64
-    {
-        return self.lengths.last().copied().unwrap_or(0.0);
-    }
-
-    /// The place after so many metres.
-    fn at(&self, length: f64) -> Option<Place>
-    {
-        let after = self.lengths.partition_point(|reached| return *reached < length);
-        let to = self.line.get(after).or(self.line.last())?;
-        let Some(before) = after.checked_sub(1) else
-        {
-            return Some(*to);
-        };
-        let (from, start) = (self.line.get(before)?, self.lengths.get(before)?);
-        let long = self.lengths.get(after).map_or(0.0, |end| return end - start);
-        let share = if long > 0.0 { ((length - start) / long).clamp(0.0, 1.0) } else { 0.0 };
-        return Some([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]);
-    }
-
-    fn direction(&self, from: f64, to: f64) -> Option<Place>
-    {
-        let (from, to) = (self.at(from)?, self.at(to)?);
-        let way = [to[0] - from[0], to[1] - from[1]];
-        return (way[0].hypot(way[1]) > 0.5).then_some(way);
-    }
-
-    /// How much the way turns after so many metres. At its beginning it is told from where the
-    /// player looks.
-    fn turn_at(&self, length: f64, facing: Option<Place>) -> Option<f64>
-    {
-        let before = match facing
-        {
-            Some(facing) if length < ARM + TO_ROAD => facing,
-            _ => self.direction((length - ARM).max(0.0), length)?,
-        };
-        let from = length.max(TO_ROAD);
-        return Some(angle_between(before, self.direction(from, from + ARM)?));
-    }
+        Some(facing) if length < ARM + TO_ROAD => facing,
+        _ => way.direction((length - ARM).max(0.0), length)?,
+    };
+    let from = length.max(TO_ROAD);
+    return Some(angle_between(before, way.direction(from, from + ARM)?));
 }
 
 /// From one direction to another in degrees, growing to the right.
@@ -111,7 +61,7 @@ pub(crate) fn next_turn(line: &[Place], facing: Option<Place>) -> Option<NextTur
     let mut length = STEP;
     while length < way.whole().min(FARTHEST)
     {
-        let angle = way.turn_at(length, facing).unwrap_or(0.0);
+        let angle = turn_at(&way, length, facing).unwrap_or(0.0);
         match sharpest
         {
             // The turn is where it is the sharpest.

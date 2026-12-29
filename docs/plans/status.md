@@ -6176,3 +6176,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - "Back to the game" stands where "Play" is while the game runs, and brings its window to the front, minimized or not;
   `Ctrl+G` too. Only a click or the key does it. The line about a minimized game opens the small window and is shorter.
+
+### 2026-12-29 — a planned route shows its way
+
+- "Show me the way" on the bar of a route, or the key R, goes along the route from stop to stop as if somebody drove it,
+  and stays a moment at each. In a game with a 3D view the camera is behind them there, and the sign of the next turn
+  and the bar go on with it. Space holds it, a button makes it faster, and Esc goes back.
+- It takes about twelve seconds from one stop to the next, however far that is. Afterwards the route, the part of the map
+  and which map it is are as before. Whoever moves the map ends it and stays there.
+- In 3D a mark without a height stands on the street before a house and not on its roof: missions, shops, the player and
+  the stops of a route. On a bridge it stays on that. The camera behind the player follows a bridge as well.
+- While a game runs, its own number says how high the player is, so the camera behind them is on the bridge or below it as
+  they are. It was the third of the numbers that were read already.

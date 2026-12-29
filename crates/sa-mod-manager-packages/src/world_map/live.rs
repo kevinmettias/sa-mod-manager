@@ -89,6 +89,8 @@ pub struct LiveProgram
 pub struct LivePlayer
 {
     pub world: [f64; 2],
+    /// How high they are, in the heights of the world.
+    pub height: Option<f64>,
     /// The direction they face, one unit long.
     pub forward: Option<[f64; 2]>,
     /// Else they are in a house, and `world` is no place of the map.
@@ -218,7 +220,9 @@ impl LiveProgram
             return (length > f64::EPSILON).then(|| return [across / length, along / length]);
         });
         let is_outdoors = self.outdoors.as_ref().is_none_or(|outdoors| return outdoors.holds(memory));
-        return Some(LivePlayer { world, forward, is_outdoors });
+        // Of the three numbers it is the one that no axis of the map takes.
+        let height = (0..).zip(place).find(|(number, _)| return self.axes.iter().all(|axis| return axis.number != *number)).map(|(_, height)| return height);
+        return Some(LivePlayer { world, height, forward, is_outdoors });
     }
 }
 
@@ -297,7 +301,7 @@ forward = [0x404000, 0x14, 0x10]
         let program = program("").expect("the addresses are valid");
         let memory = running(9, 0, [2571.0, -2117.5, 13.75]);
         assert!(program.is_it(&memory));
-        let player = LivePlayer { world: [2571.0, -2117.5], forward: Some([0.0, -1.0]), is_outdoors: true };
+        let player = LivePlayer { world: [2571.0, -2117.5], height: Some(13.75), forward: Some([0.0, -1.0]), is_outdoors: true };
         assert_eq!(program.player(&memory), Some(player));
         let inside = program.player(&running(9, 3, [2571.0, -2117.5, 1013.0]));
         assert_eq!(inside.map(|player| return player.is_outdoors), Some(false));
@@ -324,6 +328,7 @@ forward = [0x404000, 0x14, 0x10]
         let program = program("axes = [\"-x\", \"z\"]").expect("the axes are valid");
         let player = program.player(&running(9, 0, [10.0, 50.0, 30.0])).expect("a player");
         assert_eq!((player.world, player.forward), ([-10.0, 30.0], Some([0.0, 1.0])));
+        assert_eq!(player.height, Some(50.0));
     }
 
     #[test]

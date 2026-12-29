@@ -29,7 +29,10 @@ const STEP: f32 = 4.0;
 const WIDE: f32 = 40.0;
 /// A bridge and a long roof go on to two sides, and a hill to more.
 const SIDES_OF_A_HILL: usize = 3;
-/// Around a place, each as far as one step ahead.
+/// So far beside the edge of a house is the street. The door of a shop lies where the top is
+/// that of its roof.
+const BESIDE_A_WALL: f32 = 6.0;
+/// Around a place, each as far as one step ahead. The one across is four further on.
 const AROUND: [[f32; 2]; 8] = [[1.0, 0.0], [0.7, 0.7], [0.0, 1.0], [-0.7, 0.7], [-1.0, 0.0], [-0.7, -0.7], [0.0, -1.0], [0.7, -0.7]];
 
 /// How something lies.
@@ -58,8 +61,42 @@ impl Flown
         {
             Some(height) if height > self.sea - DIPPED => [x, y, height],
             _ if is_open => self.on_street(point),
-            _ => self.on_top(point),
+            _ => self.on_ground(point),
         };
+    }
+
+    /// Where somebody stands at a point of the map: on the street before a house and not on its
+    /// roof, but on a bridge and not below it.
+    pub(crate) fn on_ground(&self, point: Pos2) -> [f32; 3]
+    {
+        let [x, y] = self.in_world(point);
+        let (top, around) = self.tops_around([x, y]);
+        let is_low = |way: usize| return way.checked_rem(AROUND.len()).and_then(|way| return around.get(way)).is_some_and(|height| return *height < top - EDGE);
+        // It goes on to two sides across from each other, and down between them on both.
+        let is_bridge = (0..4_usize).any(|way| {
+            let is_down_from = |first: usize| return (1..4_usize).any(|more| return is_low(first.saturating_add(more)));
+            let across = way.saturating_add(4);
+            return !is_low(way) && !is_low(across) && is_down_from(way) && is_down_from(across);
+        });
+        let lowest = around.into_iter().fold(top, f32::min);
+        return [x, y, if is_bridge || lowest >= top - EDGE { top } else { lowest }];
+    }
+
+    /// The top of a place, and those of eight others a few metres away from it.
+    fn tops_around(&self, [x, y]: [f32; 2]) -> (f32, [f32; 8])
+    {
+        return (self.top_at([x, y]), AROUND.map(|[aside, ahead]| return self.top_at([x + aside * BESIDE_A_WALL, y + ahead * BESIDE_A_WALL])));
+    }
+
+    /// Where somebody is who was so high a moment ago: still on the bridge, or still on the
+    /// street that runs along the houses.
+    pub(crate) fn under_way(&self, point: Pos2, before: f32) -> [f32; 3]
+    {
+        let place = self.in_world(point);
+        let (top, around) = self.tops_around(place);
+        let lowest = around.into_iter().fold(top, f32::min);
+        let away = |height: f32| return (height - before).abs();
+        return [place[0], place[1], if away(lowest) < away(top) { lowest } else { top }];
     }
 
     /// How something lies there; `None` when it simply is on the ground.
@@ -130,7 +167,7 @@ mod tests
         slab([484.0, 484.0], [516.0, 516.0], [30.0; 2]);
         slab([700.0, 480.0], [702.0, 520.0], [30.0; 2]);
         slab([100.0, 700.0], [200.0, 800.0], [10.0, 50.0]);
-        slab([600.0, 200.0], [900.0, 212.0], [30.0; 2]);
+        slab([600.0, 200.0], [900.0, 207.0], [30.0; 2]);
         return flight;
     }
 
@@ -157,7 +194,7 @@ mod tests
         assert_eq!(how_high(roof, 60.0), "up 50");
         assert_eq!(how_high(roof, 18.0), "covered 8");
         assert_eq!(how_high(roof, 11.0), "covered");
-        assert_eq!(how_high([750.0, 206.0], 31.0), "up 21", "on a bridge");
+        assert_eq!(how_high([750.0, 204.0], 31.0), "up 21", "on a bridge");
         assert_eq!(how_high([300.0, 300.0], 11.0), "there");
         assert_eq!(how_high([300.0, 300.0], 40.0), "up 30");
         assert_eq!(how_high([300.0, 300.0], -4.0), "below");
@@ -169,6 +206,29 @@ mod tests
         assert_eq!(how_high([701.0, 500.0], 12.0), "there", "something is painted on the wall");
         assert_eq!(how_high([701.0, 500.0], 20.0), "up 10");
         assert_eq!(how_high([170.0, 750.0], 39.0), "there", "halfway up the slope");
+    }
+
+    #[test]
+    fn who_is_at_a_door_stands_on_the_street_and_who_is_on_a_bridge_on_that()
+    {
+        let flight = town();
+        let flown = flight.world().expect("it is there");
+        let height = |x: f32, y: f32| return format!("{:.0}", flown.on_ground(pos2(x / 1000.0, 1.0 - y / 1000.0))[2]);
+        assert_eq!(height(500.0, 500.0), "30", "in the middle of a roof");
+        assert_eq!(height(485.0, 500.0), "10", "at the wall of the house");
+        assert_eq!(height(485.0, 485.0), "10", "at its corner");
+        assert_eq!(height(750.0, 204.0), "30", "on the bridge");
+        assert_eq!(height(300.0, 300.0), "10");
+    }
+
+    #[test]
+    fn who_drives_stays_on_the_bridge_and_on_the_street_beside_a_house()
+    {
+        let flight = town();
+        let flown = flight.world().expect("it is there");
+        let height = |x: f32, y: f32, before: f32| return format!("{:.0}", flown.under_way(pos2(x / 1000.0, 1.0 - y / 1000.0), before)[2]);
+        assert_eq!([height(750.0, 201.0, 29.0), height(750.0, 201.0, 11.0)], ["30", "10"], "at the edge of the bridge, and coming out below it");
+        assert_eq!([height(485.0, 500.0, 10.0), height(300.0, 300.0, 30.0)], ["10", "10"]);
     }
 
     #[test]

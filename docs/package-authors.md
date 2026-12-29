@@ -2452,7 +2452,7 @@ An unknown field is an error in this file.
 | `[[live]] version` | string | **required** in the table | One version of the game's program (32-bit), and where it keeps the player while it runs. The map then goes along with them. It only ever reads. |
 | `[[live]] base` | number | **required** in the table | The address the program was built for, which the addresses below count with. Where the system really put it is found by itself. |
 | `[[live]] known_by` | `{ at = […], is = … }` | **required** in the table | An address, and the whole number of four bytes that only this version has there. In any other nothing is read. |
-| `[[live]] position` | list of numbers | **required** in the table | The way to the three numbers (`f32`) of the player's place: a fixed address, and for each further number the pointer that stands there, that many bytes on. |
+| `[[live]] position` | list of numbers | **required** in the table | The way to the three numbers (`f32`) of the player's place: a fixed address, and for each further number the pointer that stands there, that many bytes on. The number that is in none of the `axes` is the height, in the heights of [`world`](#codec-operations). |
 | `[[live]] forward` | list of numbers | – | The way to the three numbers of the direction they face. |
 | `[[live]] axes` | two of `x`, `y`, `z`, with `-` when turned | `["x", "y"]` | Which of the three go across the map and up it, in the units of `[transform]`. |
 | `[[live]] playing` | `{ at = […], is = … }` | – | Holds while the player is in the game, and not in its main menu. |

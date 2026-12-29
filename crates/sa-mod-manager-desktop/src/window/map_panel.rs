@@ -37,10 +37,12 @@ mod changes;
 mod live_player;
 mod planning;
 mod session_view;
+mod shown_way;
 mod sharpening;
 mod venues;
 
 pub(crate) use self::changes::{MapChanges, News};
+pub(crate) use self::shown_way::ShownWay;
 #[cfg(test)]
 pub(crate) use self::session_view::sample_sessions;
 pub(crate) use self::session_view::SessionView;
@@ -703,6 +705,10 @@ pub(crate) struct MapPanelState
     pub(crate) pins: PinBoard,
     /// The way through what is still missing, while the user follows one.
     pub(crate) route: Option<MapRoute>,
+    /// Somebody goes along it, to show where it leads.
+    pub(crate) shown_way: Option<ShownWay>,
+    /// A picture of the window shows somebody on it who has passed so many stops, such as 2.5.
+    pub(crate) ride_wanted: Option<f32>,
     /// How routes are travelled.
     pub(crate) travel: Travel,
     /// Which stop comes after which.
@@ -1039,7 +1045,7 @@ impl MapPanelState
         self.alone_wanted = None;
         (self.person, self.region, self.character) = (None, None, None);
         self.selected = None;
-        self.route = None;
+        (self.route, self.shown_way) = (None, None);
         self.menu_place = None;
         self.menu_marker = None;
         self.link = None;

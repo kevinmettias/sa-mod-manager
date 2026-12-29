@@ -144,6 +144,18 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
         }
         return None;
     }
+    if panel.shown_way.is_some() && pressed(Key::Escape)
+    {
+        return Some(MapAction::EndRide);
+    }
+    if panel.shown_way.is_some() && pressed(Key::Space)
+    {
+        return Some(MapAction::HoldRide);
+    }
+    if pressed(Key::R) && (panel.can_ride_along() || panel.shown_way.is_some())
+    {
+        return Some(if panel.shown_way.is_some() { MapAction::EndRide } else { MapAction::RideAlong });
+    }
     let has_route = panel.route.is_some();
     return if pressed(Key::Escape) { Some(MapAction::Deselect) }
         else if has_route && pressed(Key::N) { Some(MapAction::StepRoute(true)) }

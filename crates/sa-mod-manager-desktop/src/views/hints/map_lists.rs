@@ -86,6 +86,29 @@ hints! {
         why: "The map is free again for looking around.",
         when: "When you are done with the trip, or want to plan it anew.",
     }
+    RIDE_ALONG = "Show me the way" {
+        what: "Goes along the route from stop to stop, as if you drove it, and stays a moment at each. In a game with a 3D view the camera is behind you there. Nothing happens in the game, and afterwards the map is as it was.",
+        why: "You know the turns and what the stops look like before you set out.",
+        when: "Before a trip through streets you do not know.",
+        keys: "R",
+    }
+    HOLD_RIDE = "Hold and go on" {
+        what: "Stands still on the way, so that you can look around, and goes on with the next click.",
+        why: "A turn or a hidden door can be looked at in peace.",
+        when: "When something beside the way catches your eye.",
+        keys: "Space",
+    }
+    HURRY_RIDE = "Faster" {
+        what: "Goes along the way more than twice as fast, and stays at the stops for a shorter time. The same click again takes it back.",
+        why: "A long route is through in a minute or two.",
+        when: "When you only want to see where the way leads.",
+    }
+    END_RIDE = "Back to the map" {
+        what: "Ends the look along the way. The map shows again what it did before, and the route stays planned. Moving the map ends it as well, and then it stays where you moved it.",
+        why: "You have seen enough and want to plan or play.",
+        when: "At any moment. At the last stop it happens by itself.",
+        keys: "Esc",
+    }
     HOW_TRAVELLED = "How the route is travelled" {
         what: "Opens and closes the lines with the length of the whole way, the choice between land and air, and the order of the stops.",
         why: "Closed, they leave the small map free for the way itself.",

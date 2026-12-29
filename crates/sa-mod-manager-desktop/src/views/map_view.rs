@@ -183,6 +183,13 @@ enum MapAction
     /// Leave this stop out of the route.
     LeaveOut(usize),
     EndRoute,
+    /// Go along the route to show where it leads.
+    RideAlong,
+    /// Stand still on that way, or go on.
+    HoldRide,
+    /// Go along it faster, or no longer.
+    HurryRide,
+    EndRide,
     /// Travel routes by land or by air from now on, and in this order.
     TravelBy(Travel, StopOrder),
     /// Lead the route through what fits into so many minutes, or through all.
@@ -416,6 +423,16 @@ impl ManagerWindow
 
     fn apply_map_action(&mut self, map: &ShownMap, action: MapAction, context: &egui::Context)
     {
+        // Whoever changes the route no longer wants to be shown the one before.
+        let is_about_route = matches!(
+            action,
+            MapAction::StepRoute(_) | MapAction::ShowStop | MapAction::GoToStop(_) | MapAction::LeaveOut(_) | MapAction::EndRoute | MapAction::TravelBy(..)
+                | MapAction::TakeTime(_) | MapAction::PlanRoute(_) | MapAction::StartRouteAt(_) | MapAction::GoThere(_) | MapAction::PlanShopping
+        );
+        if is_about_route
+        {
+            self.map_panel.end_ride(false);
+        }
         match action
         {
             MapAction::PointAt(key) =>
@@ -535,6 +552,17 @@ impl ManagerWindow
             }
             MapAction::DropAskedRoute => self.map_panel.drop_asked_route(),
             MapAction::GoThere(key) => self.map_panel.go_there(map, &key),
+            MapAction::RideAlong => self.map_panel.ride_along(map),
+            MapAction::EndRide => self.map_panel.end_ride(true),
+            MapAction::HoldRide | MapAction::HurryRide =>
+            {
+                if let Some(way) = &mut self.map_panel.shown_way
+                {
+                    let turned = if matches!(action, MapAction::HoldRide) { &mut way.ride.is_held } else { &mut way.ride.is_hurried };
+                    *turned = !*turned;
+                }
+                context.request_repaint();
+            }
             MapAction::StepRoute(forward) =>
             {
                 if let Some(route) = &mut self.map_panel.route
