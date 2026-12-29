@@ -35,6 +35,7 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         world,
         area: None,
         region: None,
+        beside: None,
         standing: None,
         person: None,
         icon: None,

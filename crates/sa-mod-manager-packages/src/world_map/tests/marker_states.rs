@@ -2,7 +2,7 @@
 
 use crate::progress::{Availability, Ending, Facts, ItemStanding, LowSkill, PlacedItems, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
-use crate::world_map::model::{ChecklistPlaces, Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, StartPlace, WorldMapModel, player_places};
+use crate::world_map::model::{ChecklistPlaces, Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, StartPlace, WorldMapModel, player_places, says_where_it_is};
 use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
@@ -84,6 +84,7 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
                 world: Some([f64::from(u32::try_from(markers.len()).expect("a few")), 0.0]),
                 area: None,
                 region: None,
+                beside: None,
                 standing: None,
                 person: None,
                 icon: None,
@@ -359,6 +360,23 @@ fn an_area_is_closed_until_the_save_has_done_what_opens_it()
     let closed: Vec<String> = closed_in(&areas, &progress, &report).iter().map(|area| return area.name.clone()).collect();
     // What stays closed for good comes last and so is drawn on top.
     assert_eq!(closed, ["unknown", "closed by now", "shut", "guarded"]);
+}
+
+#[test]
+fn what_lies_outside_every_district_is_told_and_found_by_the_one_beside_it()
+{
+    let (_, progress, report) = read(&[0, 0, 0, 0]);
+    let placed = markers(&progress, &report);
+    let mut model = model(report, placed);
+    let mut marker = model.markers.pop().expect("there is a marker");
+    let told = |marker: &MapMarker| return marker.district_in_words().map(std::borrow::Cow::into_owned);
+    marker.beside = Some("Harbour".to_string());
+    assert_eq!((told(&marker).as_deref(), marker.district()), (Some("near Harbour"), Some("Harbour")));
+    assert!(model.fits_search(&marker, &crate::search_words::SearchWords::new("harbour")));
+    marker.area = Some("Airport".to_string());
+    assert_eq!(told(&marker).as_deref(), Some("Airport"), "the one it is in goes first");
+    let said = ["Jump (water off the pier) 2", "The Pier (oyster 4)", "CD 12"].map(says_where_it_is);
+    assert_eq!(said, [true, false, false]);
 }
 
 #[test]

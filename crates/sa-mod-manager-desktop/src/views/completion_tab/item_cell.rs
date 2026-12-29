@@ -16,6 +16,7 @@ use super::super::hints;
 use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
+use super::super::super::window::KnownPlace;
 use crate::capabilities::progress::ItemStanding;
 use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MarkerState;
@@ -309,7 +310,8 @@ impl ItemCell<'_>
     fn place_in_words(&self) -> String
     {
         let place = self.item.place.as_ref();
-        let area = place.and_then(|place| return place.area.as_deref());
+        let area = place.and_then(KnownPlace::district_in_words);
+        let area = area.as_deref();
         let region = place.and_then(|place| return place.region.as_deref()).filter(|region| return Some(*region) != area);
         let away = self.distance.as_ref().filter(|distance| return !distance.is_empty()).map(|distance| return format!("{distance} away"));
         return [area, region, away.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");

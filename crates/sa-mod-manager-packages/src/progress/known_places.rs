@@ -1,8 +1,9 @@
 //! Where the checklist's items are in the game's world, by the game's own files.
 
 use crate::save_layout::AnnotatedLayout;
-use crate::world_map::{ChecklistPlaces, PlaceNumbers, PlayerPlace, nearest_player};
+use crate::world_map::{ChecklistPlaces, PlaceNumbers, PlayerPlace, district_in_words, nearest_player};
 use super::schema::ProgressLayout;
+use std::borrow::Cow;
 
 /// Where an item is in the game's world.
 #[derive(Clone, Debug, PartialEq)]
@@ -12,10 +13,29 @@ pub struct KnownPlace
     pub area: Option<String>,
     /// The city or county that the district is a part of.
     pub region: Option<String>,
+    /// The district beside it, where it lies outside every one.
+    pub beside: Option<String>,
     /// How far it is from where the player is, or the nearest of those who can do it.
     pub distance: Option<f64>,
     /// Who that is, when it is not the one the game was saved with.
     pub near: Option<String>,
+}
+
+impl KnownPlace
+{
+    /// The district it is in, or the one beside it.
+    #[must_use]
+    pub fn district(&self) -> Option<&str>
+    {
+        return self.area.as_deref().or(self.beside.as_deref());
+    }
+
+    /// The same as it reads behind a name: `near Union Square` for what lies beside it.
+    #[must_use]
+    pub fn district_in_words(&self) -> Option<Cow<'_, str>>
+    {
+        return district_in_words(self.area.as_deref(), self.beside.as_deref());
+    }
 }
 
 /// The items of a checklist where the game's files put them.
@@ -54,7 +74,7 @@ impl PlacedItems
                     marker.begin_near(&players);
                     let (nearest, distance) = nearest_player(&players, &marker.characters, marker.world?).unzip();
                     let near = nearest.and_then(PlayerPlace::name_of_other).map(str::to_string);
-                    return Some(KnownPlace { area: marker.area, region: marker.region, distance, near });
+                    return Some(KnownPlace { area: marker.area, region: marker.region, beside: marker.beside, distance, near });
                 })
                 .collect();
         };

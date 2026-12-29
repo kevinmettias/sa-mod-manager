@@ -5991,3 +5991,12 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 ### 2026-12-29 — a save has its name at once
 
 - The picker of the save shows "…" until the save has told its name. It had the name of the file for the blink of an eye.
+
+### 2026-12-29 — a place outside every district names the one beside it
+
+- What lies on a bridge or in the water off a shore is told as "near Brighton" on its card, in the lists of the checklist,
+  in the stops of a route, in `map` and in the export, and a search for the district finds it. The card gave its
+  coordinates, and the lists nothing.
+- A district counts as beside a place when it is no farther away than half its own width, so that an island far out has
+  none. A place whose name says where it is, as "Stunt jump (water off Sunset Park) 1", keeps to that.
+- "Outside every district" stays the heading of such places in the checklist by district, and no count changes.

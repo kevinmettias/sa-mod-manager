@@ -1,6 +1,6 @@
 //! `map --route`: a way through the missing markers, over the roads or by air.
 
-use super::{MapArguments, in_area};
+use super::{MapArguments, in_district};
 use crate::capabilities::world_map::measures::{distance_in_words, travel_time_in_words};
 use crate::capabilities::world_map::roads::{Aim, Leg};
 use crate::capabilities::world_map::route::{Itinerary, OrderFigures, Stop, StopOrder, Travel, RouteChoice, open_stops};
@@ -186,12 +186,12 @@ pub(super) fn print_route(
             .iter()
             .map(|marker| return format!("{} ({}:{})", marker.item_name, marker.category, marker.item_id))
             .collect();
-        let area = stop.markers.first().and_then(|marker| return marker.area.as_deref());
+        let district = stop.markers.first().map(|marker| return in_district(marker)).unwrap_or_default();
         println!(
             "{:>4}. {:>7}  [{x:.1}, {y:.1}]{}  {}",
             index.saturating_add(1),
             length_in_words(leg.length),
-            in_area(area),
+            district,
             names.join(", ")
         );
     }

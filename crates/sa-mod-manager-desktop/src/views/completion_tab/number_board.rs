@@ -645,7 +645,7 @@ mod tests
             let mut tag = item(None, Availability::Now { ends: None });
             (tag.id, tag.name) = (format!("tag_{number}"), format!("Tag {number}"));
             (tag.state, tag.standing) = (MarkerState::Done, None);
-            tag.place = Some(KnownPlace { area: Some("Done there".to_string()), region: None, distance: None, near: None });
+            tag.place = Some(KnownPlace { area: Some("Done there".to_string()), region: None, beside: None, distance: None, near: None });
             return tag;
         });
         group.beside.as_mut().expect("what is done").extend(done);

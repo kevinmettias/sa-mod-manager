@@ -1,6 +1,7 @@
 //! Which items the checklist lists, and how they are put together: by category,
 //! by region or district, or by how far they are from where the player is.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace, MarkerKey};
 use super::super::progress_marks::share_of;
@@ -342,7 +343,7 @@ impl ListingRequest<'_>
 
     fn finds(&self, item: &Seen<'_>) -> bool
     {
-        let area = item.place.and_then(|place| return place.area.as_deref());
+        let area = item.place.and_then(KnownPlace::district);
         let told: Vec<&str> = [Some(item.name), Some(item.category), item.person, area].into_iter().flatten().collect();
         let left = SearchWords::new(self.search).left_by(&told);
         return left.iter().all(|word| return item.standing.is_some_and(|standing| return standing.facts.have_word(word)));
@@ -715,9 +716,10 @@ fn left_out(request: &ListingRequest<'_>, items: &[&Seen<'_>]) -> Option<Vec<Lis
 
 fn listed_with_its_area(item: &Seen<'_>) -> ListedItem
 {
-    let area = item.place.and_then(|place| return place.area.clone()).unwrap_or_default();
     // A shop called after its district needs no second mention of it.
-    return item.listed(if item.name.contains(&area) { String::new() } else { area });
+    let is_named = item.place.and_then(KnownPlace::district).is_some_and(|district| return item.name.contains(district));
+    let area = item.place.filter(|_| return !is_named).and_then(KnownPlace::district_in_words);
+    return item.listed(area.map(Cow::into_owned).unwrap_or_default());
 }
 
 /// An item without what the heading of its list says of all of them.
@@ -1116,7 +1118,7 @@ mod tests
 
     fn known(area: Option<&str>, distance: f64) -> KnownPlace
     {
-        return KnownPlace { area: area.map(str::to_string), region: None, distance: Some(distance), near: None };
+        return KnownPlace { area: area.map(str::to_string), region: None, beside: None, distance: Some(distance), near: None };
     }
 
     #[test]

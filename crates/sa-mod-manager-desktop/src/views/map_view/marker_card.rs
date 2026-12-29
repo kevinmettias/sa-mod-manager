@@ -253,7 +253,17 @@ fn card_rows(
                 action = Some(MapAction::Outline(area.clone()));
             }
         }),
-        (Some([x, y]), None) => explained_value(ui, &hints::POSITION, &format!("{x:.0}, {y:.0}"), quiet),
+        (Some([x, y]), None) => match &marker.beside
+        {
+            Some(beside) => explained_row(ui, &hints::DISTRICT, |ui| {
+                let now = format!("The place itself is at {x:.0}, {y:.0}, outside every district");
+                if ui.link(format!("near {beside}")).explained(hints::DISTRICT_LINK.now(now)).clicked()
+                {
+                    action = Some(MapAction::Outline(beside.clone()));
+                }
+            }),
+            None => explained_value(ui, &hints::POSITION, &format!("{x:.0}, {y:.0}"), quiet),
+        },
         (None, _) => explained_value(ui, &hints::POSITION, "The game's files give none.", quiet),
     }
     action = other_starts(ui, marker).or(action.take());

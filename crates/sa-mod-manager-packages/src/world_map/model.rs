@@ -30,6 +30,7 @@ use super::route::distance;
 use super::transform::MapTransform;
 use super::useful_places::{Venue, UsefulPlaces, UsefulPlacesSpec};
 use super::{MapImage, MarkerPosition, NamedArea, NumberedPlaces, PlaceNumbers};
+use std::borrow::Cow;
 use std::sync::Arc;
 
 /// The marker's state from the progress engine.
@@ -73,6 +74,9 @@ pub struct MapMarker
     /// The city or county that the district is a part of.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
+    /// The district beside it, where it lies outside every one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beside: Option<String>,
     /// When it can be done, unless it is done or the package does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<ItemStanding>,
@@ -107,8 +111,34 @@ pub struct MapMarker
     pub is_needed: Option<bool>,
 }
 
+/// Whether a name has its place in brackets, as `Jump (water off the pier) 2` does. A number
+/// in them, as in `The Pier (oyster 4)`, says which one it is and not where.
+pub(super) fn says_where_it_is(name: &str) -> bool
+{
+    let inside = name.split_once('(').and_then(|(_, behind)| return Some(behind.split_once(')')?.0));
+    return inside.is_some_and(|inside| return !inside.chars().any(|letter| return letter.is_ascii_digit()));
+}
+
+/// `Union Square`, or `near Union Square` for what lies beside it.
+pub(crate) fn district_in_words<'d>(area: Option<&'d str>, beside: Option<&str>) -> Option<Cow<'d, str>>
+{
+    return area.map(Cow::Borrowed).or_else(|| return beside.map(|name| return Cow::Owned(format!("near {name}"))));
+}
+
 impl MapMarker
 {
+    /// The district it is in, or the one beside it.
+    pub fn district(&self) -> Option<&str>
+    {
+        return self.area.as_deref().or(self.beside.as_deref());
+    }
+
+    /// The same as it reads behind a name.
+    pub fn district_in_words(&self) -> Option<Cow<'_, str>>
+    {
+        return district_in_words(self.area.as_deref(), self.beside.as_deref());
+    }
+
     /// An item without a place, of which no report has said anything yet.
     pub(super) fn of_item(package: &str, category: &str, item: &ProgressItem) -> Self
     {
@@ -121,6 +151,7 @@ impl MapMarker
             world: None,
             area: None,
             region: None,
+            beside: None,
             standing: None,
             person: None,
             icon: None,
@@ -550,7 +581,7 @@ impl WorldMapModel
     pub fn fits_search(&self, marker: &MapMarker, words: &SearchWords) -> bool
     {
         let names = [&marker.item_name, &marker.item_id, &marker.category].map(String::as_str);
-        let others = [Some(self.category_name(&marker.category)), marker.area.as_deref(), marker.person.as_deref()];
+        let others = [Some(self.category_name(&marker.category)), marker.district(), marker.person.as_deref()];
         let told: Vec<&str> = names.into_iter().chain(others.into_iter().flatten()).collect();
         return words.left_by(&told).iter().all(|word| return self.facts_of(marker).is_some_and(|facts| return facts.have_word(word)));
     }
@@ -934,6 +965,8 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
     {
         let around = |world: [f64; 2]| return (districts.name_at(world).map(str::to_string), districts.region_at(world).map(str::to_string));
         (marker.area, marker.region) = marker.world.map(around).unwrap_or_default();
+        let is_outside = marker.area.is_none();
+        marker.beside = marker.world.filter(|_| return is_outside && !says_where_it_is(&marker.item_name)).and_then(|world| return districts.beside(world)).map(str::to_string);
         for other in &mut marker.others
         {
             (other.area, other.region) = around(other.world);

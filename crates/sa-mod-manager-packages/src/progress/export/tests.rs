@@ -14,7 +14,7 @@ fn item(id: &str, name: &str, is_done: Option<bool>) -> ExportedItem
         id: id.to_string(),
         name: name.to_string(),
         is_done,
-        place: Some(KnownPlace { area: Some("Harbour".to_string()), region: Some("Old Town".to_string()), distance: Some(12.6), near: None }),
+        place: Some(KnownPlace { area: Some("Harbour".to_string()), region: Some("Old Town".to_string()), beside: None, distance: Some(12.6), near: None }),
         is_needed: Some(true),
         standing: None,
     };

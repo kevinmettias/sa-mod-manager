@@ -24,6 +24,7 @@ use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding, VenueKind};
 use crate::capabilities::progress::ShoppingList;
 use crate::capabilities::world_map::MapMarker;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 const ROW_HEIGHT: f32 = 44.0;
@@ -396,16 +397,17 @@ fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> Ve
 {
     if let Some((marker, chain)) = marker.and_then(|marker| return Some((marker, map.venue_by_id(&marker.category)?)))
     {
-        return to_buy(chain).into_iter().chain(marker.area.clone()).collect();
+        return to_buy(chain).into_iter().chain(marker.district_in_words().map(Cow::into_owned)).collect();
     }
     let others = stop.stop.missing.len().saturating_sub(1);
     let others = (others > 0).then(|| return format!("{others} more here"));
     let words = marker.map(|marker| {
-        let area = marker.area.as_deref().filter(|area| return !marker.item_name.contains(area));
-        return [marker.giver(), area, Some(map.category_name(&marker.category))];
+        let is_named = marker.district().is_some_and(|district| return marker.item_name.contains(district));
+        let area = marker.district_in_words().filter(|_| return !is_named);
+        return [marker.giver().map(Cow::Borrowed), area, Some(Cow::Borrowed(map.category_name(&marker.category)))];
     });
     let words = words.into_iter().flatten().flatten();
-    return others.into_iter().chain(words.map(str::to_string)).collect();
+    return others.into_iter().chain(words.map(Cow::into_owned)).collect();
 }
 
 /// The number of a stop on the line that leads from one to the next.

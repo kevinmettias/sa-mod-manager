@@ -126,7 +126,8 @@ fn place_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, (place, is_
         let given = marker.person.as_deref().filter(|person| return *person != name);
         let players = marker.characters.join(", ");
         let players = Some(players.as_str()).filter(|players| return !players.is_empty() && Some(*players) != given);
-        let words = [given, players, Some(category), marker.area.as_deref()];
+        let district = marker.district_in_words();
+        let words = [given, players, Some(category), district.as_deref()];
         ui.label(theme::muted(ui, words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")));
     });
     if place.is_shared() && is_listed

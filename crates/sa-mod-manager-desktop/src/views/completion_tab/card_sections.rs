@@ -401,7 +401,7 @@ pub(super) mod tests
             id: String::new(),
             name: String::new(),
             state: MarkerState::Missing,
-            place: Some(KnownPlace { area: None, region: None, distance, near: None }),
+            place: Some(KnownPlace { area: None, region: None, beside: None, distance, near: None }),
             is_needed: None,
             worth: None,
             hint: String::new(),

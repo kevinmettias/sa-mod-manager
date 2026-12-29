@@ -9,6 +9,7 @@ use crate::package_store::{PackageOutcome, platform_packages};
 use crate::prelude::*;
 use sa_mod_manager_foundation::atomic::write_text_atomic;
 use super::known_places::KnownPlace;
+use std::borrow::Cow;
 use super::report::ProgressReport;
 use super::schema::ProgressLayout;
 use super::story::ItemStanding;
@@ -71,6 +72,14 @@ impl ExportedItem
         return self.place.as_ref()?.area.as_deref();
     }
 
+    /// The district that stands beside a name which does not have it: `near Union Square`
+    /// for what lies outside every one.
+    fn district_beside_name(&self) -> Option<String>
+    {
+        let place = self.place.as_ref()?;
+        return place.district_in_words().filter(|_| return !place.district().is_some_and(|district| return self.name.contains(district))).map(Cow::into_owned);
+    }
+
     fn distance(&self) -> Option<f64>
     {
         return self.place.as_ref()?.distance;
@@ -90,10 +99,7 @@ impl ExportedItem
         {
             remarks.push(self.category.clone());
         }
-        if let Some(district) = self.district().filter(|district| return *district != heading && !self.name.contains(*district))
-        {
-            remarks.push(district.to_string());
-        }
+        remarks.extend(self.district_beside_name().filter(|district| return district != heading));
         if let Some(distance) = self.distance()
         {
             let whom = self.place.as_ref().and_then(|place| return place.near.as_ref()).map(|name| return format!(" from {name}"));

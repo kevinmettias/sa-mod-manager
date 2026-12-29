@@ -137,6 +137,18 @@ impl Districts
         return Some(said.unwrap_or(&largest.name));
     }
 
+    /// The district beside a place that lies outside all, such as one on a bridge or in the
+    /// water off the shore. It is no farther away than half its own width: from there on
+    /// nobody would look for the place by its name.
+    pub(super) fn beside(&self, place: [f64; 2]) -> Option<&str>
+    {
+        let outlines = self.outlines.iter().filter(|outline| return !outline.corners.is_empty());
+        let away = outlines.map(|outline| return (outline, way_to_outline(&outline.corners, place)));
+        let (nearest, away) = away.min_by(|(_, one), (_, other)| return one.total_cmp(other))?;
+        let [width, height] = nearest.around.sides();
+        return (away <= width.max(height) / 2.0).then_some(nearest.name.as_str());
+    }
+
     /// The outline of the district a place is in, and the largest around it.
     fn found_at(&self, place: [f64; 2]) -> Option<(&Outline, &Outline)>
     {
@@ -276,6 +288,18 @@ pub(super) fn is_inside(corners: &[[f64; 2]], [x, y]: [f64; 2]) -> bool
     return crossed % 2 == 1;
 }
 
+/// How far it is from a place to the nearest point of an outline.
+fn way_to_outline(corners: &[[f64; 2]], [x, y]: [f64; 2]) -> f64
+{
+    let ways = sides(corners).map(|([from_x, from_y], [to_x, to_y])| {
+        let (along_x, along_y) = (to_x - from_x, to_y - from_y);
+        let square = along_x * along_x + along_y * along_y;
+        let part = if square > 0.0 { (((x - from_x) * along_x + (y - from_y) * along_y) / square).clamp(0.0, 1.0) } else { 0.0 };
+        return (from_x + part * along_x - x).hypot(from_y + part * along_y - y);
+    });
+    return ways.fold(f64::INFINITY, f64::min);
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -340,6 +364,19 @@ mod tests
         assert_eq!(districts.name_at([20.0, 20.0]), Some("Harbour"));
         assert_eq!(districts.name_at([50.0, 50.0]), Some("City"));
         assert_eq!(districts.name_at([-1.0, 50.0]), None, "outside every district");
+    }
+
+    #[test]
+    fn a_place_outside_every_district_is_beside_the_nearest_one()
+    {
+        let districts = Districts::new(vec![
+            area("Harbour", &[[0.0, 0.0], [40.0, 0.0], [40.0, 20.0], [0.0, 20.0]]),
+            area("Hill", &[[100.0, 0.0], [130.0, 0.0], [130.0, 30.0], [100.0, 30.0]]),
+        ]);
+        assert_eq!([[55.0, 10.0], [90.0, 10.0], [20.0, 25.0]].map(|place| return districts.beside(place)), [Some("Harbour"), Some("Hill"), Some("Harbour")]);
+        assert_eq!(districts.beside([70.0, 10.0]), None, "in the middle between both");
+        assert_eq!(districts.beside([20.0, 300.0]), None, "an island far out is beside nothing");
+        assert_eq!(Districts::default().beside([0.0, 0.0]), None);
     }
 
     #[test]

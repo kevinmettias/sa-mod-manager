@@ -252,7 +252,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         let position = match marker.world
         {
-            Some([x, y]) => format!(" [{x:.1}, {y:.1}]{}", in_area(marker.area.as_deref())),
+            Some([x, y]) => format!(" [{x:.1}, {y:.1}]{}", in_district(marker)),
             None => String::new(),
         };
         println!(
@@ -483,6 +483,13 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     });
 }
 
+/// ` in Union Square`, or ` near Union Square` for what lies beside it.
+fn in_district(marker: &MapMarker) -> String
+{
+    let beside = marker.beside.as_ref().map(|name| return format!(" near {name}"));
+    return beside.unwrap_or_else(|| return in_area(marker.area.as_deref()));
+}
+
 fn in_area(area: Option<&str>) -> String
 {
     return area.map_or_else(String::new, |area| return format!(" in {area}"));
@@ -547,7 +554,7 @@ fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<()
     println!("state: {}", marker_state_name(marker.state));
     match marker.world
     {
-        Some([x, y]) => println!("world: {x:.3}, {y:.3}{}", in_area(marker.area.as_deref())),
+        Some([x, y]) => println!("world: {x:.3}, {y:.3}{}", in_district(marker)),
         None => println!("world: (position unavailable)"),
     }
     for other in &marker.others
@@ -729,6 +736,7 @@ position = { codec = "demo.positions" }
                 world: Some([10.0, 20.0]),
                 area: Some("Harbour".to_string()),
                 region: Some("Harbour".to_string()),
+                beside: None,
                 standing: None,
                 person: None,
                 icon: None,
