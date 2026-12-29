@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.5`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.6`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -150,6 +150,7 @@ do without:
 | `1.3` | the files [`memory.toml`](#memorytoml) and [`byte-tools.toml`](#byte-toolstoml) |
 | `1.4` | `satellite` in the `[image]` table of [`world-map.toml`](#world-maptoml) |
 | `1.5` | `taken_back` in an `[[available]]` table of [`story.toml`](#storytoml) |
+| `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
