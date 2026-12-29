@@ -7,7 +7,7 @@ use crate::byte_editing::survey::{FoundText, texts};
 use crate::prelude::{AppError, write_text_atomic};
 use crate::workspace::byte_files::{ByteNote, put_note, remove_note};
 use crate::workspace::byte_tools::exported_notes;
-use super::BytesPanelState;
+use super::{BytesPanelState, places_and_lists};
 use super::template_run::content;
 use super::super::own_thread::Job;
 
@@ -76,7 +76,8 @@ impl BytesPanelState
     {
         if let Some(open) = &mut self.open
         {
-            open.notes = remove_note(open.file.path(), name)?;
+            (open.notes, open.noted) = remove_note(open.file.path(), name)?;
+            (open.fields, open.lists) = places_and_lists(&open.file);
         }
         return Ok(());
     }
@@ -84,8 +85,11 @@ impl BytesPanelState
     /// Write the notes to a file, in the language that its ending names.
     pub(crate) fn write_notes_out(&self, path: &Path, format: &str) -> Result<(), AppError>
     {
-        let notes = self.open.as_ref().map(|open| return open.notes.as_slice()).unwrap_or_default();
-        return write_text_atomic(path, &exported_notes(notes, format)?);
+        let Some(open) = &self.open else
+        {
+            return Ok(());
+        };
+        return write_text_atomic(path, &exported_notes(&open.notes, &open.noted, format, &open.file.document)?);
     }
 
     /// Take in the texts that a thread found, and look for them when nobody did yet.

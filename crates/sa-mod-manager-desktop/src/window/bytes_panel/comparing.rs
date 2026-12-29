@@ -69,10 +69,11 @@ impl BytesPanelState
             open.compared = Some(ComparedFile { path: path.to_path_buf(), other, other_fields, differences: Vec::new(), is_cut: false, changes: 0 });
             self.side = BytesSide::Compared;
         }
+        self.named.renew();
         return self.compare_again();
     }
 
-    fn changes(&self) -> usize
+    pub(super) fn changes(&self) -> usize
     {
         return self.open.as_ref().map_or(0, |open| return open.file.document.undo_labels().count());
     }

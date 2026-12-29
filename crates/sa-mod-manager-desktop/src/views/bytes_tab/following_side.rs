@@ -5,8 +5,8 @@ use super::super::super::window::BytesPanelState;
 use super::super::hint::{Explained, Hint};
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::super::page_parts::{text_field, thousands, told};
-use super::beside::{LINE_HEIGHT, leading_line, mono};
+use super::super::page_parts::{code_line_height, text_field, thousands, told};
+use super::beside::{leading_line, mono};
 use crate::byte_editing::values::{Endian, NumberKind};
 use crate::live_memory::follow::Followed;
 use crate::prelude::AppError;
@@ -109,7 +109,8 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     }
     ui.label(theme::muted(ui, format!("{} {}", thousands(found.len()), if found.len() == 1 { "place" } else { "places. A save can keep a value more than once; one more save with another value leaves fewer" })));
     let mut goes_to = None;
-    egui::ScrollArea::vertical().id_salt("bytes_following").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, found.len(), |ui, shown| {
+    let height = code_line_height(ui);
+    egui::ScrollArea::vertical().id_salt("bytes_following").auto_shrink([false, false]).show_rows(ui, height, found.len(), |ui, shown| {
         for one in found.get(shown).unwrap_or_default()
         {
             let name = panel.field_at(one.at).map(|field| return format!("{}  ", field.path)).unwrap_or_default();

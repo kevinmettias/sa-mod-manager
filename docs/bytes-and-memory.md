@@ -36,10 +36,12 @@ A place in a file is a number, `4660` or `0x1234`.
 | Put a packed part back after you changed it | `hex repack <file> <changed content> --at <place>`; it is packed again, and the lengths that the file keeps of it are corrected |
 | Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
+| Compare them by the names that a template gives | `hex compare <a> <b> --with <x.hexpat or x.bt>`, `--search money` for some of them; what stands behind a list that has grown is not taken for different |
 | Find where a save keeps a value that you know in two saves | `hex follow one.sav 48594 two.sav 1200`; also `up`, `down`, `changed`, `up:5`, `10..20` and `unknown`, with as many saves as you like |
 | See which lists of a save have names | `hex rows <save>`, and one of them with `--search stored_car` |
 | See any list of equal records as a table: vehicles, weapons, people | `hex rows <file> --at <any place in it>`; `--every <bytes>` when you know how long a record is, with `--at` where the first begins; `--as +8=u16` when a column holds another kind of value than was guessed |
 | Change a value in such a list | `hex rows <file> --search gang --set weapon_a=30 --row 3`, or `--at <place> --set +8=1000`; `--row 2..5` for several, and without `--row` for every record that is not empty |
+| Say what stands in such a list, and keep it | `hex rows <file> --at <place> --name +0=model,+4=health --note cars`; from then on `--search cars` finds it, and `hex notes <file> --export hexpat` writes it out for other saves |
 | Change the list in a spreadsheet | `hex rows <file> --at <place> --export csv --out list.csv`, and after the change there `hex rows <file> --import list.csv` |
 | See what changes in the saves each time the game writes one | `hex watch <a save>`; with `--idle 1` what changes in the next save without anything being done is left out afterwards |
 | Take over what another file has | `hex take <file> <other>`; `--at` and `--length` for one part, `--search money` for the places with that name in a save |
@@ -99,14 +101,17 @@ set to what its bytes need, on the Bytes page as well; `--exact` leaves it, and 
 running game plays from is not written, as with the save editor.
 
 **Notes and other files.** A note is about one place, counted from the beginning of the file. In some formats the
-same value is somewhere else in the next file: a save of GTA San Andreas has parts of different length before it. The
-places that `hex fields` lists follow such parts; for a template or a package, begin at a mark in the file, as `at`
-with an `anchor` does in a save layout.
+same value is somewhere else in the next file: a save of GTA San Andreas has parts of different length before it. Such a
+file mostly has a word before each part, `BLOCK` there. When it has one, notes, lists and the named places of a save go
+out as templates and layouts that count from it, and so they read the next save as well. When it has none, the places
+are numbers, and are right as long as nothing before them grows.
 
 **Do one thing, save, and see where it is kept.** `hex watch`, or **Follow the game's saves** under **More** on the Bytes
 page, waits for the next save of the game, whether it writes the same file again or a new one beside it, and shows what
 is different from the one before. Clocks and counters change in every save: save once without doing anything, choose
-**These change anyway**, and from then on only what you did is shown.
+**These change anyway**, and from then on only what you did is shown. With `--with <template>`, or **By the names of a
+template** on the page, the values are told by their names: that is worth it as soon as you have described a part of the save,
+because lists in it grow and move everything behind them.
 
 **Lists in a save.** Of the saves that a package describes the lists have names, and so have their columns: a save of GTA
 San Andreas has some thirty, from pickups and garages to gangs. Nothing is guessed there. For any other file `hex rows` and **Table** find the list of equal records around a place: how long a record is, where
@@ -114,7 +119,10 @@ the list begins and ends, and what each column most likely holds. That is a good
 lists of real saves whose layout is known, about two of three lengths were right at once; the page has the other lengths
 that fit beside it, and buttons to move the beginning. Click a value there to type another one, **Same in all records**
 puts it into every record that is not empty, and **To a spreadsheet** and back changes many at once: only the values that
-are different come back. The lines may be sorted or taken out, as each says where its record is.
+are different come back. The lines may be sorted or taken out, as each says where its record is. Once you know what a column
+holds, name it, name the list, and choose **Keep the list**. That is how a save which nobody has described gets a
+description: it goes out as a template from **Notes**, and with the template two saves are compared by your names. For a
+package it goes out as a `[[format.array]]` of a save layout.
 
 **A save that nobody has described.** Three commands are enough to change a value in it. `hex follow` finds the place
 from what the game showed in two saves, also when a part before it has another length in each, `hex checksum` finds out how the save keeps its checksum, and

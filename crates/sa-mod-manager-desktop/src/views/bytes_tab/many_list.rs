@@ -6,8 +6,8 @@ use super::super::super::window::{BytesPanelState, ManyRow};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::thousands;
-use super::beside::{LINE_HEIGHT, leading_line, mono};
+use super::super::page_parts::{code_line_height, thousands};
+use super::beside::{leading_line, mono};
 use crate::byte_editing::listing::readable;
 use crate::byte_editing::values::hex;
 use crate::prelude::AppError;
@@ -60,7 +60,8 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<Opt
     ui.label(theme::muted(ui, format!("In {} of {} files{not_read}", thousands(found.files.len()), thousands(found.searched))));
     let mut chosen = None;
     let area = egui::ScrollArea::vertical().id_salt("bytes_many").auto_shrink([false, false]);
-    area.show_rows(ui, LINE_HEIGHT, panel.many.rows.len(), |ui, shown| {
+    let height = code_line_height(ui);
+    area.show_rows(ui, height, panel.many.rows.len(), |ui, shown| {
         for row in panel.many.rows.get(shown).unwrap_or_default()
         {
             let is_clicked = match *row

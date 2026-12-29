@@ -145,7 +145,7 @@ fn tell(outcome: &Outcome) -> Result<(), AppError>
 fn export(given: &Given, file: &ByteFile, format: &str) -> Result<(), AppError>
 {
     let fields = file.save_fields().ok_or_else(|| return told(format!("no package has names for the places of {}", file.path().display())))?;
-    let text = exported_template(&fields, format)?;
+    let text = exported_template(&fields, format, &file.document)?;
     let Some(path) = given.value("--out") else
     {
         print!("{text}");

@@ -5,8 +5,10 @@ use crate::byte_editing::search::{Expression, Query, SearchOptions, find_all};
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::survey::texts;
 use crate::byte_editing::values::{ValueKind, hex, parse_place};
+use crate::byte_templates::{NamedDifference, NamedValue, RunOptions, ValueDifferences, compared};
 use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, find_in_files, name_insides};
+use crate::workspace::file_templates::{find_template, read_template};
 use std::sync::atomic::AtomicBool;
 use super::texts::given_table;
 use super::{Given, count, file, held, limit, print_json_report, stretch, told, usage_error};
@@ -171,6 +173,24 @@ pub(super) fn compare(mut given: Given) -> Result<(), AppError>
     let first = file(&mut given)?;
     let second = file(&mut given)?;
     given.nothing_more()?;
+    if let Some(template) = given.value("--with")
+    {
+        let mut found = by_names(&find_template(template)?, &first.document, &second.document, usize::MAX)?;
+        if let Some(sought) = given.value("--search")
+        {
+            found.listed.retain(|one| return one.name.to_lowercase().contains(&sought.to_lowercase()));
+        }
+        found.count = found.listed.len();
+        found.listed.truncate(limit(&given, USUAL_MATCHES)?);
+        if given.is_json()
+        {
+            let side = |value: &Option<NamedValue>| return value.as_ref().map(|value| return serde_json::json!({ "at": value.at, "length": value.length, "value": value.shown }));
+            let listed: Vec<_> = found.listed.iter().map(|one| return serde_json::json!({ "name": one.name, "first": side(&one.first), "second": side(&one.second) })).collect();
+            return print_json_report(&serde_json::json!({ "count": found.count, "differences": listed }));
+        }
+        print_named(&found);
+        return Ok(());
+    }
     let found = if given.has("--moves")
     {
         if first.document.end().max(second.document.end()) > MOST_FOR_MOVES
@@ -192,6 +212,45 @@ pub(super) fn compare(mut given: Given) -> Result<(), AppError>
     }
     print_differences(&first, &second, &found, limit(&given, USUAL_MATCHES)?);
     return Ok(());
+}
+
+/// What is different between two files in the fields that a template finds in them.
+pub(super) fn by_names(template: &Path, first: &dyn ByteSource, second: &dyn ByteSource, most: usize) -> Result<ValueDifferences, AppError>
+{
+    let template = read_template(template)?;
+    let run = |source: &dyn ByteSource| {
+        let outcome = template.run(source, &RunOptions::default());
+        return match &outcome.fault
+        {
+            Some(fault) if outcome.fields.is_empty() => Err(told(format!("the template stopped at {fault}"))),
+            _ => Ok(outcome),
+        };
+    };
+    return Ok(compared((&run(first)?, first), (&run(second)?, second), most));
+}
+
+/// Each value that is not the same, by its name.
+pub(super) fn print_named(found: &ValueDifferences)
+{
+    for NamedDifference { name, first, second } in &found.listed
+    {
+        // A structure has no value to be shown, only a place.
+        let told = |value: &NamedValue| return if value.shown.is_empty() { format!("{} bytes", value.length) } else { value.shown.clone() };
+        match (first, second)
+        {
+            (Some(first), Some(second)) => println!("{:08X}  {name}  {} -> {}", second.at, told(first), told(second)),
+            (Some(first), None) => println!("{:08X}  {name}  {} -> gone", first.at, told(first)),
+            (None, Some(second)) => println!("{:08X}  {name}  new -> {}", second.at, told(second)),
+            (None, None) => {}
+        }
+    }
+    if found.count == 0
+    {
+        println!("the values are the same");
+        return;
+    }
+    let more = if found.count > found.listed.len() { format!(", {} shown", found.listed.len()) } else { String::new() };
+    println!("{} values differ{more}", found.count);
 }
 
 /// Each place with what stands there in both files, and its name in a save that is known.

@@ -1,5 +1,6 @@
 //! Following the saves that the game writes: the next one is opened by itself, beside what it was before.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -20,6 +21,8 @@ pub(crate) struct FollowedSaves
     pub(crate) count: usize,
     /// The places that change in every save, whatever is done in the game.
     pub(crate) ignored: Vec<Range<u64>>,
+    /// The same by the names of a template, as such a place can move.
+    pub(crate) ignored_names: BTreeSet<String>,
     /// The copy of the save before the newest one.
     before: Option<PathBuf>,
 }
@@ -40,7 +43,7 @@ impl BytesPanelState
         let path = self.open.as_ref().map(|open| return open.file.path().to_path_buf());
         self.saves = match path.filter(|_| return is_wanted)
         {
-            Some(path) => Some(FollowedSaves { follower: SaveFollower::of(&path)?, looked: Instant::now(), count: 0, ignored: Vec::new(), before: None }),
+            Some(path) => Some(FollowedSaves { follower: SaveFollower::of(&path)?, looked: Instant::now(), count: 0, ignored: Vec::new(), ignored_names: BTreeSet::new(), before: None }),
             None => None,
         };
         if is_wanted
@@ -72,8 +75,11 @@ impl BytesPanelState
         saves.before = Some(new.before.clone());
         let (saves, side, place) = (self.saves.take(), self.side, (self.cursor, self.anchor, self.first_row));
         let rule = self.open.as_ref().and_then(|open| return open.file.checksum_rule().copied());
+        let (template, mut named) = (self.templates.last.take(), std::mem::take(&mut self.named));
+        named.renew();
         self.open(&new.path)?;
         self.saves = saves;
+        (self.templates.last, self.named) = (template, named);
         // It is the same save further on, so one looks at the same place in it.
         (self.cursor, self.anchor, self.first_row) = place;
         if rule.is_some()
@@ -102,7 +108,9 @@ impl BytesPanelState
         if let Some(saves) = &mut self.saves
         {
             saves.ignored = joined(saves.ignored.drain(..).chain(places).collect());
+            saves.ignored_names.extend(self.named.found.iter().flat_map(|found| return &found.listed).map(|one| return one.name.clone()));
         }
+        self.leave_names_out();
         return self.compare_again();
     }
 
@@ -112,7 +120,9 @@ impl BytesPanelState
         if let Some(saves) = &mut self.saves
         {
             saves.ignored.clear();
+            saves.ignored_names.clear();
         }
+        self.named.renew();
         return self.compare_again();
     }
 

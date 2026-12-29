@@ -413,7 +413,7 @@ fn the_values_of_a_table_are_changed_one_by_one_in_all_records_and_in_a_spreadsh
     let (mut panel, path) = opened("bytes-rows-changed", &save);
     let document = |panel: &BytesPanelState| return panel.open.as_ref().map(|open| return open.file.document.bytes_up_to(0, 1000)).unwrap_or_default();
     let list = panel.open.as_ref().map(|open| return crate::byte_editing::records::Records::given(&open.file.document, 200, 16, Some(12))).expect("a list");
-    panel.rows.found = Some(super::rows::FoundRows { at: 200, list: Some(list.clone()), lengths: vec![16] });
+    panel.rows.found = Some(super::rows::FoundRows { at: 200, list: Some(list.clone()), lengths: vec![16], known: None });
     let column = list.columns.iter().find(|column| return column.offset == 8).copied().expect("a column");
     // The cursor in the third record.
     panel.go_to(200 + 2 * 16 + 9, 1);
@@ -442,6 +442,44 @@ fn the_values_of_a_table_are_changed_one_by_one_in_all_records_and_in_a_spreadsh
     assert_eq!(panel.chosen_cell().map(|(row, column)| return (row, column.offset, column.length)), Some((2, 8, 2)));
     panel.go_to(10, 1);
     assert_eq!(panel.chosen_cell(), None);
+}
+
+#[test]
+fn a_list_that_was_described_is_there_when_the_file_is_opened_again()
+{
+    let mut save = vec![0xEE_u8; 20];
+    for index in 1..6_u8
+    {
+        save.extend([index, 0, 100, 0]);
+    }
+    let (mut panel, path) = opened("bytes-described", &save);
+    let list = panel.open.as_ref().map(|open| return crate::byte_editing::records::Records::given(&open.file.document, 20, 4, Some(5))).expect("a list");
+    panel.rows.found = Some(super::rows::FoundRows { at: 20, list: Some(list), lengths: vec![4], known: None });
+    panel.go_to(20, 1);
+    panel.read_column_as("u16").expect("it fits");
+    panel.name_column("model");
+    panel.go_to(22, 1);
+    panel.name_column("health");
+    assert!(panel.keep_list().is_err(), "it has no name yet");
+    panel.rows.name = "cars".to_string();
+    panel.keep_list().expect("kept");
+    // Another name for a column, kept once more under the same name.
+    panel.name_column("strength");
+    panel.keep_list().expect("kept");
+    panel.open(&path).expect("opened again");
+    let names = |panel: &BytesPanelState| return panel.open.iter().flat_map(|open| return &open.lists).map(|list| return list.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&panel), ["cars"]);
+    panel.find_rows(&eframe::egui::Context::default(), 30, None).expect("found");
+    let found = panel.rows.found.as_ref().expect("found");
+    let list = found.list.as_ref().expect("a list");
+    assert_eq!((found.known.as_deref(), panel.rows.name.as_str(), list.count), (Some("cars"), "cars", 5));
+    assert_eq!(list.names, [(0, "model".to_string()), (2, "strength".to_string())]);
+    // Written out, it is a template that finds them.
+    let template = path.with_file_name("cars.hexpat");
+    panel.write_notes_out(&template, "hexpat").expect("written");
+    assert!(std::fs::read_to_string(&template).expect("the template").contains("[5] @ 0x14 [[name(\"cars\")]]"));
+    panel.forget_note("cars").expect("forgotten");
+    assert_eq!(names(&panel), [] as [&str; 0]);
 }
 
 #[test]
@@ -505,6 +543,53 @@ fn a_field_of_a_template_is_typed_over_and_the_template_reads_the_file_again()
     panel.is_inserting = true;
     panel.type_byte(9).expect("typed");
     assert!(panel.write_field(&context, "Grove").is_err());
+}
+
+#[test]
+fn followed_saves_are_told_by_the_names_of_a_template()
+{
+    let save = |clock: u8, men: &[u8], money: u8| return [vec![clock, u8::try_from(men.len()).expect("few")], men.to_vec(), vec![money]].concat();
+    let (mut panel, path) = opened("bytes-names", &save(1, &[100], 50));
+    let template = path.with_file_name("made.hexpat");
+    std::fs::write(&template, "struct Man { u8 health; };\nstruct All { u8 clock; u8 count; Man men[count]; u8 money; };\nAll all @ 0;").expect("the template");
+    let context = eframe::egui::Context::default();
+    panel.follow_saves(true).expect("followed");
+    panel.compare_by_names(&template);
+    let next = |panel: &mut BytesPanelState, bytes: Vec<u8>| {
+        std::fs::write(&path, bytes).expect("the save");
+        let begun = std::time::Instant::now();
+        while !panel.look_for_save(&context).expect("looked")
+        {
+            assert!(begun.elapsed() < std::time::Duration::from_secs(30), "no save was noticed");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let names = |panel: &mut BytesPanelState| {
+        let begun = std::time::Instant::now();
+        while panel.named.found.is_none() || panel.named.is_busy()
+        {
+            panel.follow_names(&context).expect("compared");
+            assert!(begun.elapsed() < std::time::Duration::from_secs(30), "it takes too long");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let found = panel.named.found.as_ref().expect("found");
+        assert_eq!(found.count, found.listed.len());
+        return found.listed.iter().map(|one| return one.name.clone()).collect::<Vec<_>>();
+    };
+    next(&mut panel, save(2, &[100], 50));
+    assert_eq!(names(&mut panel), ["all.clock"], "it goes on by names with the next save");
+    panel.ignore_differences().expect("left out");
+    assert_eq!(names(&mut panel), [] as [&str; 0]);
+    // Someone has come, so the money stands elsewhere, and it is not what changed.
+    next(&mut panel, save(3, &[100, 80], 50));
+    assert_eq!(names(&mut panel), ["all.count", "all.men[1]"]);
+    panel.ignore_nothing().expect("shown");
+    assert_eq!(names(&mut panel), ["all.clock", "all.count", "all.men[1]"]);
+    // A change here is seen as well.
+    panel.go_to(4, 1);
+    panel.type_byte(7).expect("typed");
+    panel.follow_names(&context).expect("compared");
+    assert_eq!(names(&mut panel), ["all.clock", "all.count", "all.men[1]", "all.money"]);
 }
 
 #[test]

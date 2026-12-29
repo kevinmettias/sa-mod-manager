@@ -16,7 +16,7 @@ mod tests;
 /// How deep templates are looked for in a folder of them.
 const DEEPEST_FOLDER: usize = 4;
 /// A template is text that somebody wrote; more than this is something else.
-const MOST_TEXT: u64 = 4 * 1024 * 1024;
+const MOST_TEXT: u64 = 8 * 1024 * 1024;
 
 /// A template that lies on this computer.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

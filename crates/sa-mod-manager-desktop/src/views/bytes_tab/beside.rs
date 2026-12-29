@@ -8,7 +8,7 @@ use super::super::chips::choice;
 use super::super::hint::{Explained, Said};
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{counted, nothing_here, thousands, told};
+use super::super::page_parts::{code_line_height, counted, nothing_here, thousands, told};
 use super::super::typed_value::typed_over;
 use super::super::search_field::search_field;
 use crate::byte_editing::inspector::readings;
@@ -202,7 +202,8 @@ fn fields(ui: &mut egui::Ui, panel: &mut BytesPanelState)
             return sought.is_empty() || field.path.to_lowercase().contains(&sought) || field.description.to_lowercase().contains(&sought);
         }).collect();
         let area = egui::ScrollArea::vertical().id_salt("bytes_fields").auto_shrink([false, false]);
-        area.show_rows(ui, LINE_HEIGHT, rows.len(), |ui, shown| {
+        let height = code_line_height(ui);
+        area.show_rows(ui, height, rows.len(), |ui, shown| {
             for field in rows.get(shown).unwrap_or_default()
             {
                 let line = format!("{:06X}  {} = {}", field.offset, field.path, field.shown());
@@ -251,7 +252,8 @@ fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
     if let Some(open) = &panel.open
     {
         let area = egui::ScrollArea::vertical().id_salt("bytes_found").auto_shrink([false, false]);
-        area.show_rows(ui, LINE_HEIGHT, panel.found.len(), |ui, shown| {
+        let height = code_line_height(ui);
+        area.show_rows(ui, height, panel.found.len(), |ui, shown| {
             for found in panel.found.get(shown).unwrap_or_default()
             {
                 let bytes = open.file.document.bytes_up_to(found.at, 12);
@@ -293,7 +295,8 @@ fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
         if let Some(found) = &panel.code.uses
         {
             ui.label(theme::strong(ui, format!("{} of {:X}", counted(found.uses.len(), "use", "uses"), found.address), theme::SMALL_SIZE));
-            egui::ScrollArea::vertical().id_salt("bytes_uses").max_height(USES_HEIGHT).auto_shrink([false, true]).show_rows(ui, LINE_HEIGHT, found.uses.len(), |ui, shown| {
+            let height = code_line_height(ui);
+            egui::ScrollArea::vertical().id_salt("bytes_uses").max_height(USES_HEIGHT).auto_shrink([false, true]).show_rows(ui, height, found.uses.len(), |ui, shown| {
                 for used in found.uses.get(shown).unwrap_or_default()
                 {
                     if leading_line(ui, mono(format!("{:08X}  {}", used.at, used.text)), &hints::A_CODE_USE)

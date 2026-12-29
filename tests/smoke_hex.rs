@@ -621,6 +621,44 @@ fn the_values_of_a_list_are_changed_here_and_in_a_spreadsheet()
     assert!(read.contains("+4") && read.contains("+6") && read.contains("u16"), "{read}");
 }
 
+/// From a save that nobody knows to one whose changes are told by name.
+#[test]
+fn a_list_is_described_and_its_template_reads_another_save()
+{
+    let root = temp_root("hex-described");
+    let save = |name: &str, health: u32| {
+        let mut save = vec![0xEE; 200];
+        for index in 0..12_u32
+        {
+            save.extend((100 + index).to_le_bytes());
+            save.extend(if index == 7 { health } else { 90_000 + index }.to_le_bytes());
+            save.extend([0; 8]);
+        }
+        let path = root.join(name);
+        fs::write(&path, save).expect("a save");
+        return path.to_str().expect("a plain path").to_string();
+    };
+    let (one, two) = (save("one.sav", 5), save("two.sav", 6));
+    let list = ["hex", "rows", one.as_str(), "--at", "200", "--every", "16", "--length", "12"];
+    assert!(refusal(&root, &[list.as_slice(), &["--name", "+5=health"]].concat()).contains("no column is called `+5`"));
+    out(&root, &[list.as_slice(), &["--as", "+0=u32", "--name", "+0=model,+4=health", "--note", "cars"]].concat());
+    // It is known by its name from now on, and so are its columns.
+    let known = json(&root, &["hex", "rows", &one]);
+    assert_eq!((&known[0]["name"], &known[0]["count"]), (&"cars".into(), &12.into()), "{known}");
+    assert!(out(&root, &["hex", "rows", &one, "--search", "cars", "--set", "health=9", "--row", "2", "--dry-run"]).contains("1 of 12 records change"));
+    assert!(out(&root, &["hex", "notes", &one]).contains("cars: 12 records  model, health"));
+    for ending in ["hexpat", "bt"]
+    {
+        let template = root.join(format!("cars.{ending}"));
+        let template = template.to_str().expect("a plain path");
+        out(&root, &["hex", "notes", &one, "--export", ending, "--out", template]);
+        let told = out(&root, &["hex", "compare", &one, &two, "--with", template]);
+        assert!(told.contains("cars[7].health  5 -> 6\n1 values differ"), "{ending}: {told}");
+    }
+    out(&root, &["hex", "note", &one, "cars", "--delete"]);
+    assert!(out(&root, &["hex", "notes", &one]).contains("0 notes"));
+}
+
 #[test]
 fn a_field_that_a_template_finds_is_changed_by_its_name()
 {
@@ -640,6 +678,31 @@ fn a_field_that_a_template_finds_is_changed_by_its_name()
     assert!(refused("health=1").contains("all.men[0].health, all.men[1].health"));
     assert!(refused("money=1").contains("no field called `money`"));
     assert!(refused("gang=Police").contains("Grove, Ballas"));
+}
+
+#[test]
+fn two_saves_are_compared_by_the_names_of_a_template()
+{
+    let root = temp_root("hex-compare-named");
+    let template = root.join("made.hexpat");
+    fs::write(&template, "struct Man { u16 health; u8 gang; };\nstruct All { u8 count; Man men[count]; u32 money; };\nAll all @ 0;").expect("the template");
+    let save = |name: &str, men: &[[u8; 3]], money: u32| {
+        let path = root.join(name);
+        let count = u8::try_from(men.len()).expect("few");
+        fs::write(&path, [vec![count], men.concat(), money.to_le_bytes().to_vec()].concat()).expect("a save");
+        return path.to_str().expect("a plain path").to_string();
+    };
+    let (one, two) = (save("one.sav", &[[100, 0, 1]], 500), save("two.sav", &[[90, 0, 1], [80, 0, 5]], 450));
+    let with = template.to_str().expect("a plain path");
+    let told = out(&root, &["hex", "compare", &one, &two, "--with", with]);
+    for line in ["all.men[0].health  100 -> 90", "00000007  all.money  500 -> 450", "all.men[1]  new -> 3 bytes", "4 values differ"]
+    {
+        assert!(told.contains(line), "{line}: {told}");
+    }
+    let found = json(&root, &["hex", "compare", &one, &two, "--with", with, "--limit", "1"]);
+    assert_eq!((&found["count"], &found["differences"][0]["name"], &found["differences"][0]["second"]["value"]), (&4.into(), &"all.count".into(), &"2".into()), "{found}");
+    assert!(out(&root, &["hex", "compare", &one, &two, "--with", with, "--search", "MONEY"]).ends_with("500 -> 450\n1 values differ\n"));
+    assert!(out(&root, &["hex", "compare", &one, &one, "--with", with]).contains("the values are the same"));
 }
 
 #[test]

@@ -6,13 +6,15 @@ use super::super::super::window::BytesPanelState;
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{thousands, told};
+use super::super::page_parts::{text_field, thousands, told};
 use super::super::record_table::{Clicked, Fit, TableLook, chosen_cell, fitting, lengths_row, record_table};
+use super::super::typed_value::typed_over;
 use crate::byte_editing::records::Records;
 use crate::prelude::AppError;
 use crate::theme;
 
 const KNOWN_HEIGHT: f32 = 420.0;
+const NAME_WIDTH: f32 = 110.0;
 
 pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
@@ -46,7 +48,8 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         told(ui, "No list of equal records was found around that place. Try another place in it, not the first or the last record");
         return done;
     };
-    let is_known = !list.names.is_empty();
+    // What a package says about a list is known, and what the person said can still be made better.
+    let is_known = panel.rows.found.as_ref().and_then(|found| return found.known.as_deref()).is_some_and(|name| return !panel.is_own_list(name));
     let number = if list.has_count { ", as the number before them says" } else { "" };
     ui.horizontal_wrapped(|ui| {
         ui.label(theme::muted(ui, format!("{} records from {:X} on{number}", thousands(usize::try_from(list.count).unwrap_or(usize::MAX)), list.from)));
@@ -66,6 +69,10 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         return done;
     }
     done = done.and(changing(ui, panel, &list));
+    if !is_known
+    {
+        done = done.and(describing(ui, panel, &list));
+    }
     let Some(open) = &panel.open else
     {
         return done;
@@ -98,14 +105,14 @@ fn known_lists(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     {
         return;
     };
-    let from = panel.rows.found.as_ref().and_then(|found| return found.list.as_ref()).filter(|list| return !list.names.is_empty()).map(|list| return list.from);
-    let shown = open.lists.iter().find(|list| return Some(list.from) == from).map_or("Known lists", |list| return list.name.as_str());
+    let known = panel.rows.found.as_ref().and_then(|found| return found.known.as_deref());
+    let shown = known.unwrap_or("Known lists");
     let mut chosen = None;
     let picker = egui::ComboBox::from_id_salt("bytes_known_lists").selected_text(shown).height(KNOWN_HEIGHT).show_ui(ui, |ui| {
         for (index, list) in open.lists.iter().enumerate()
         {
             let words = format!("{}  \u{b7}  {}", list.name, thousands(usize::try_from(list.count).unwrap_or(usize::MAX)));
-            if ui.selectable_label(Some(list.from) == from, words).clicked()
+            if ui.selectable_label(Some(list.name.as_str()) == known, words).clicked()
             {
                 chosen = Some(index);
             }
@@ -116,6 +123,36 @@ fn known_lists(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     {
         panel.show_known_list(index);
     }
+}
+
+/// What the person knows about the list: the name of the column, and one for the list as a whole.
+fn describing(ui: &mut egui::Ui, panel: &mut BytesPanelState, list: &Records) -> Result<(), AppError>
+{
+    let mut done = Ok(());
+    ui.horizontal_wrapped(|ui| {
+        if let Some((_, column)) = panel.chosen_cell()
+        {
+            ui.label(theme::muted(ui, "Column:"));
+            ui.scope(|ui| {
+                ui.set_max_width(NAME_WIDTH);
+                let named = list.name(&column).unwrap_or_default();
+                if let Some(name) = typed_over(ui, "name", u64::try_from(column.offset).unwrap_or(0), named, &hints::COLUMN_NAME)
+                {
+                    panel.name_column(&name);
+                }
+            });
+        }
+        ui.label(theme::muted(ui, "List:"));
+        ui.add(text_field(&mut panel.rows.name).hint_text("cars").desired_width(NAME_WIDTH)).explained(&hints::LIST_NAME);
+        let why_not = if panel.rows.name.trim().is_empty() { "It has no name yet." } else { "" };
+        ui.add_enabled_ui(why_not.is_empty(), |ui| {
+            if labeled_button(ui, Icon::Check, hints::KEEP_LIST.name, Weight::Plain).explained(hints::KEEP_LIST.refused(why_not)).clicked()
+            {
+                done = panel.keep_list();
+            }
+        });
+    });
+    return done;
 }
 
 /// The value of the chosen cell, to be typed over, and the ways to change many at once.

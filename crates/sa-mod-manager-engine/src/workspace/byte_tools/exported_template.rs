@@ -2,7 +2,9 @@
 
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Endian, FieldType};
 use crate::prelude::{AppError, BTreeSet};
+use sa_mod_manager_byte_editing::source::ByteSource;
 use std::fmt::Write;
+use super::counted_places::CountedPlaces;
 
 /// `player.money` as a name of a program, and one that is not taken yet.
 pub(super) fn identifier(path: &str, taken: &mut BTreeSet<String>) -> String
@@ -66,8 +68,9 @@ fn note_of(field: &AnnotatedField) -> String
     return parts.into_iter().flatten().filter(|part| return !part.is_empty()).collect::<Vec<_>>().join("; ");
 }
 
-/// Write the fields of a save as a template: `hexpat` for pattern files, `bt` for binary templates.
-pub fn exported_template(fields: &AnnotatedLayout, format: &str) -> Result<String, AppError>
+/// Write the fields of a save as a template: `hexpat` for pattern files, `bt` for binary templates. In a save that has
+/// marks the places are counted from those, so that it reads the next save as well.
+pub fn exported_template(fields: &AnnotatedLayout, format: &str, source: &dyn ByteSource) -> Result<String, AppError>
 {
     let is_pattern = match format
     {
@@ -76,8 +79,8 @@ pub fn exported_template(fields: &AnnotatedLayout, format: &str) -> Result<Strin
         other => return Err(AppError::Usage(format!("templates are written as hexpat or bt, not as {other}"))),
     };
     let is_little = matches!(fields.endian, Endian::Little);
-    let mut text = format!("// The fields of {}, written by SA Mod Manager from its package data.\n", fields.format);
-    text.push_str(match (is_pattern, is_little)
+    let mut head = format!("// The fields of {}, written by SA Mod Manager from its package data.\n", fields.format);
+    head.push_str(match (is_pattern, is_little)
     {
         (true, true) => "#pragma endian little\n\n",
         (true, false) => "#pragma endian big\n\n",
@@ -92,6 +95,7 @@ pub fn exported_template(fields: &AnnotatedLayout, format: &str) -> Result<Strin
     {
         ["uchar", "ushort", "uint", "char", "short", "int", "float", "uchar", "char", "wchar_t"]
     };
+    let (mut text, mut places) = (String::new(), CountedPlaces::of(source));
     let mut taken = BTreeSet::new();
     for field in fields.fields.iter().filter(|field| return !field.in_file_name && field.length > 0)
     {
@@ -99,16 +103,19 @@ pub fn exported_template(fields: &AnnotatedLayout, format: &str) -> Result<Strin
         let Written { type_name, count } = written(field, names);
         let row = count.map(|count| return format!("[{count}]")).unwrap_or_default();
         let shown = quoted(&field.path);
-        let note = quoted(&note_of(field));
+        // A save has tens of thousands of fields, and most of them need no words.
+        let note = Some(note_of(field)).filter(|note| return !note.is_empty()).map(|note| return quoted(&note));
+        let note = note.map(|note| return if is_pattern { format!(", comment({note})") } else { format!(", comment={note}") }).unwrap_or_default();
+        let at = places.in_template(u64::try_from(field.offset).unwrap_or(u64::MAX));
         let line = if is_pattern
         {
-            format!("{type_name} {name}{row} @ 0x{:X} [[name({shown}), comment({note})]];", field.offset)
+            format!("{type_name} {name}{row} @ {at} [[name({shown}){note}]];")
         }
         else
         {
-            format!("FSeek(0x{:X}); {type_name} {name}{row} <name={shown}, comment={note}>;", field.offset)
+            format!("FSeek({at}); {type_name} {name}{row} <name={shown}{note}>;")
         };
         writeln!(text, "{line}").map_err(|err| return AppError::Tool(format!("write the template: {err}")))?;
     }
-    return Ok(text);
+    return Ok(format!("{head}{}{text}", places.head(format)));
 }

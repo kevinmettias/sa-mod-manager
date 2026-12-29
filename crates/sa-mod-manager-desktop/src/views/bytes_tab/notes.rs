@@ -1,16 +1,17 @@
 //! Beside the bytes: what a person noted about places of the file, and the texts that are in it.
 
 use eframe::egui;
-use super::super::super::window::BytesPanelState;
+use super::super::super::window::{BytesPanelState, BytesSide};
 use super::super::hint::{Explained, Hint};
 use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::kinds::kind_picker;
-use super::super::page_parts::{nothing_here, text_field, thousands, told};
+use super::super::page_parts::{code_line_height, nothing_here, text_field, thousands, told};
 use super::super::search_field::search_field;
-use super::beside::{LINE_HEIGHT, leading_line, mono};
+use super::beside::{leading_line, mono};
 use crate::byte_editing::values::ValueKind;
-use crate::prelude::AppError;
+use crate::prelude::{AppError, fs};
+use crate::workspace::file_templates::own_template_folder;
 use crate::theme;
 
 /// How the notes can be written out: the ending, what the menu says, and what it is for.
@@ -49,14 +50,14 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
     {
         return done;
     };
-    if open.notes.is_empty()
+    if open.notes.is_empty() && open.noted.is_empty()
     {
         nothing_here(ui, "Nothing is noted yet", "Mark a place, name it, and it is listed here whenever you open this file");
         return done;
     }
     let mut written = Ok(());
     ui.horizontal(|ui| {
-        ui.label(theme::muted(ui, format!("{} notes", thousands(open.notes.len()))));
+        ui.label(theme::muted(ui, format!("{} notes", thousands(open.notes.len().saturating_add(open.noted.len())))));
         let menu = ui.menu_button("Write out", |ui| {
             for (format, words, hint) in WAYS_OUT
             {
@@ -64,7 +65,13 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
                 {
                     ui.close_menu();
                     let ending = if format == "layout" { "toml" } else { format };
-                    if let Some(path) = rfd::FileDialog::new().set_title("Write the notes out").set_file_name(format!("notes.{ending}")).save_file()
+                    let mut dialog = rfd::FileDialog::new().set_title("Write the notes out").set_file_name(format!("notes.{ending}"));
+                    // From there a template is found again, and offered for other files.
+                    if let Some(own) = own_template_folder().filter(|own| return format != "layout" && fs::create_dir_all(own).is_ok())
+                    {
+                        dialog = dialog.set_directory(own);
+                    }
+                    if let Some(path) = dialog.save_file()
                     {
                         written = panel.write_notes_out(&path, format);
                     }
@@ -73,6 +80,21 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
         });
         menu.response.explained(&hints::WRITE_NOTES_OUT);
     });
+    let mut shows = None;
+    for list in &open.noted
+    {
+        ui.horizontal(|ui| {
+            if icon_button(ui, Icon::Close, &hints::FORGET_NOTE).clicked()
+            {
+                goes = Some(list.name.clone());
+            }
+            let words = mono(format!("{:08X}  {}: {} records of {} bytes", list.at, list.name, list.count, list.length));
+            if leading_line(ui, words, hints::A_NOTED_LIST.named(&list.name))
+            {
+                shows = open.lists.iter().position(|known| return (known.name.as_str(), known.from) == (list.name.as_str(), list.at));
+            }
+        });
+    }
     egui::ScrollArea::vertical().id_salt("bytes_notes").auto_shrink([false, false]).show_rows(ui, ICON_BUTTON_SIDE, open.notes.len(), |ui, shown| {
         for note in open.notes.get(shown).unwrap_or_default()
         {
@@ -93,6 +115,11 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
     if let Some(name) = goes
     {
         done = panel.forget_note(&name);
+    }
+    if let Some(index) = shows
+    {
+        panel.show_known_list(index);
+        panel.side = BytesSide::Rows;
     }
     if let Some((at, length)) = goes_to
     {
@@ -121,7 +148,8 @@ pub(super) fn texts(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
         is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).explained(&hints::READ_AGAIN).clicked();
     });
     let mut goes_to = None;
-    egui::ScrollArea::vertical().id_salt("bytes_texts").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, wanted.len(), |ui, shown| {
+    let height = code_line_height(ui);
+    egui::ScrollArea::vertical().id_salt("bytes_texts").auto_shrink([false, false]).show_rows(ui, height, wanted.len(), |ui, shown| {
         for text in wanted.get(shown).unwrap_or_default()
         {
             if leading_line(ui, mono(format!("{:08X}  {}", text.at, text.text)), &hints::A_TEXT)

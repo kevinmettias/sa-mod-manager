@@ -11,7 +11,7 @@ use crate::byte_editing::text_table::TextTable;
 use crate::byte_editing::values::{ValueKind, parse_place};
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, UnpackedFrom, named_lists, notes_of, put_part_back, read_text_table, take_back_edit};
+use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, NotedList, UnpackedFrom, named_lists, noted_lists, notes_of, put_part_back, read_text_table, take_back_edit};
 
 mod checksum_search;
 mod code_names;
@@ -20,6 +20,7 @@ mod following;
 mod following_saves;
 mod inner_files;
 mod many_files;
+mod named_comparison;
 mod marked_part;
 mod notes;
 mod overview;
@@ -40,6 +41,7 @@ pub(crate) use self::following_saves::FollowedSaves;
 pub(crate) use self::inner_files::{InnerFilesOfFile, Preview};
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::marked_part::MarkedPart;
+pub(crate) use self::named_comparison::NamedComparison;
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
 pub(crate) use self::own_letters::LetterSearch;
@@ -105,8 +107,9 @@ pub(crate) struct OpenBytes
     pub(crate) file: ByteFile,
     /// By their place.
     pub(crate) fields: Vec<AnnotatedField>,
-    /// The lists that the names of the fields speak of.
+    /// The lists that the names of the fields speak of, and those that the person described.
     pub(crate) lists: Vec<KnownList>,
+    pub(crate) noted: Vec<NotedList>,
     /// By their place too.
     pub(crate) notes: Vec<ByteNote>,
     pub(crate) compared: Option<ComparedFile>,
@@ -162,6 +165,7 @@ pub(crate) struct BytesPanelState
     pub(crate) saves: Option<FollowedSaves>,
     /// Bytes that were put in or taken out are looked for when another file is compared.
     pub(crate) finds_moves: bool,
+    pub(crate) named: NamedComparison,
     pub(crate) survey: SurveyOfFile,
     /// Closing or opening another file waits for an answer, because something is not written.
     pub(crate) waits_with: Option<Option<PathBuf>>,
@@ -179,10 +183,10 @@ impl BytesPanelState
     {
         let file = ByteFile::open(path)?;
         let (fields, lists) = places_and_lists(&file);
-        let notes = notes_of(path)?;
+        let (notes, noted) = (notes_of(path)?, noted_lists(path)?);
         let side = if fields.is_empty() && self.side == BytesSide::Fields { BytesSide::Values } else { self.side };
         *self = Self {
-            open: Some(OpenBytes { file, fields, lists, notes, compared: None, checksums: Vec::new(), from: None }),
+            open: Some(OpenBytes { file, fields, lists, noted, notes, compared: None, checksums: Vec::new(), from: None }),
             side,
             is_big_endian: self.is_big_endian,
             search_kind: std::mem::take(&mut self.search_kind),
@@ -525,6 +529,7 @@ impl BytesPanelState
                 }
             }
             "bytes-against" => self.compare_with(Path::new(value))?,
+            "bytes-names" => self.compare_by_names(Path::new(value)),
             _ =>
             {
                 self.side = match value
@@ -586,11 +591,14 @@ fn named_places(file: &ByteFile) -> Vec<AnnotatedField>
 
 fn places_and_lists(file: &ByteFile) -> (Vec<AnnotatedField>, Vec<KnownList>)
 {
+    // Without its notes a file can still be looked at.
+    let noted = noted_lists(file.path()).unwrap_or_default();
+    let mut lists: Vec<KnownList> = noted.iter().map(NotedList::known).collect();
     let Some(annotated) = file.save_fields() else
     {
-        return Default::default();
+        return (Vec::new(), lists);
     };
-    let lists = named_lists(&annotated);
+    lists.extend(named_lists(&annotated));
     return (in_order(annotated.fields), lists);
 }
 

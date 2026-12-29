@@ -77,7 +77,7 @@ fn title(list: &Records, column: &Column) -> String
     return list.name(column).map_or_else(|| return format!("+{:X}", column.offset), str::to_string);
 }
 
-fn column_named<'l>(list: &'l Records, name: &str) -> Result<&'l Column, AppError>
+pub(super) fn column_named<'l>(list: &'l Records, name: &str) -> Result<&'l Column, AppError>
 {
     return list.column(name).ok_or_else(|| {
         let columns: Vec<String> = list.columns.iter().map(|column| return title(list, column)).collect();

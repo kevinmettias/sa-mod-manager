@@ -1,11 +1,13 @@
 //! What running a template comes to: fields, messages, and maybe a fault.
 
+mod comparing;
 mod naming;
 mod places;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub use self::comparing::{NamedDifference, NamedValue, ValueDifferences, compared};
 use self::places::Places;
 use crate::fault::Fault;
 use crate::field::Field;

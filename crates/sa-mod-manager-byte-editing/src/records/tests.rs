@@ -140,3 +140,19 @@ fn a_list_is_found_in_a_piece_of_something_larger()
     assert_eq!((found.from, found.length, found.count), (0x100_0000 + 704, LENGTH, 20));
     assert!(Records::around(&copied, 0xFF_0000, None).is_none(), "nothing is known there");
 }
+
+#[test]
+fn a_column_is_given_a_name_and_loses_it_again()
+{
+    let bytes = vec![1_u8; 40];
+    let mut list = Records::given(&bytes, 0, 8, Some(5));
+    let last = *list.columns.last().expect("a column");
+    let first = list.columns[0];
+    list.set_name(&last, " health ");
+    list.set_name(&first, "number");
+    assert_eq!((list.name(&last), list.column("NUMBER")), (Some("health"), Some(&first)));
+    list.set_name(&first, "id");
+    assert_eq!(list.names.iter().map(|(_, name)| return name.as_str()).collect::<Vec<_>>(), ["id", "health"]);
+    list.set_name(&last, "");
+    assert_eq!(list.name(&last), None);
+}

@@ -5,8 +5,11 @@ use super::super::super::window::BytesPanelState;
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{notice, thousands};
-use super::beside::{LINE_HEIGHT, leading_line, mono};
+use super::super::page_parts::{code_line_height, notice, thousands};
+use super::super::search_field::search_field;
+use super::beside::{leading_line, mono};
+use super::template_tree::asked_template;
+use crate::byte_templates::{NamedDifference, NamedValue};
 use crate::prelude::AppError;
 use crate::theme::{self, colors};
 
@@ -49,10 +52,28 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         {
             done = panel.compare_again();
         }
+        let mut is_by_names = panel.named.is_on;
+        if ui.checkbox(&mut is_by_names, "By the names of a template").explained(&hints::BY_NAMES).changed()
+        {
+            // The one that was used last, one that fits, or one that the person names.
+            let known = panel.templates.last.clone().or_else(|| return panel.templates.fitting.as_ref()?.first().map(|known| return known.path.clone()));
+            match known.or_else(|| return asked_template("Compare by the names of a template")).filter(|_| return is_by_names)
+            {
+                Some(template) => panel.compare_by_names(&template),
+                None => panel.named.is_on = false,
+            }
+        }
     });
+    if panel.named.is_on
+    {
+        let followed = panel.follow_names(ui.ctx());
+        named_list(ui, panel, is_before);
+        return done.and(followed);
+    }
     let mut goes_to = None;
     let differences = panel.open.as_ref().and_then(|open| return open.compared.as_ref()).map(|compared| return compared.differences.as_slice()).unwrap_or_default();
-    egui::ScrollArea::vertical().id_salt("bytes_compared").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, differences.len(), |ui, shown| {
+    let height = code_line_height(ui);
+    egui::ScrollArea::vertical().id_salt("bytes_compared").auto_shrink([false, false]).show_rows(ui, height, differences.len(), |ui, shown| {
         for difference in differences.get(shown).unwrap_or_default()
         {
             let length = difference.first.end.saturating_sub(difference.first.start);
@@ -71,6 +92,51 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         panel.go_to(at, length);
     }
     return done;
+}
+
+/// The values that are different, by their names.
+fn named_list(ui: &mut egui::Ui, panel: &mut BytesPanelState, is_before: bool)
+{
+    let template = panel.templates.last.as_ref().and_then(|path| return path.file_name()).unwrap_or_default().to_string_lossy().into_owned();
+    let Some(found) = panel.named.found.as_ref().filter(|_| return !panel.named.is_busy()) else
+    {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(theme::muted(ui, format!("Reading both files with {template}")));
+        });
+        return;
+    };
+    let count = if found.count == 0 { "No value differs".to_string() } else { format!("{} values differ", thousands(found.count)) };
+    ui.label(theme::muted(ui, format!("{template}  \u{b7}  {count}")));
+    if found.count > 0
+    {
+        search_field(ui, &mut panel.named.search, ui.available_width() - 8.0, &hints::SEARCH_DIFFERENCES);
+    }
+    let sought = panel.named.search.to_lowercase();
+    let listed: Vec<&NamedDifference> = found.listed.iter().filter(|one| return sought.is_empty() || one.name.to_lowercase().contains(&sought)).collect();
+    let mut goes_to = None;
+    let height = code_line_height(ui);
+    egui::ScrollArea::vertical().id_salt("bytes_compared_names").auto_shrink([false, false]).show_rows(ui, height, listed.len(), |ui, shown| {
+        for one in listed.get(shown).unwrap_or_default()
+        {
+            let told = |value: &NamedValue| return if value.shown.is_empty() { format!("{} bytes", value.length) } else { value.shown.clone() };
+            let (from, to) = if is_before { (&one.second, &one.first) } else { (&one.first, &one.second) };
+            let words = match (from, to)
+            {
+                (Some(from), Some(to)) => format!("{} \u{2192} {}", told(from), told(to)),
+                (Some(from), None) => format!("{} {}", told(from), if is_before { "are gone" } else { "only here" }),
+                (None, to) => format!("{} {}", to.as_ref().map(told).unwrap_or_default(), if is_before { "are new" } else { "only there" }),
+            };
+            if leading_line(ui, mono(format!("{}  {words}", one.name)), hints::A_NAMED_DIFFERENCE.named(&one.name))
+            {
+                goes_to = one.first.as_ref().map(|value| return (value.at, value.length));
+            }
+        }
+    });
+    if let Some((at, length)) = goes_to
+    {
+        panel.go_to(at, length);
+    }
 }
 
 /// What is said and can be done while the saves of a game are followed.

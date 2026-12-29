@@ -4,14 +4,13 @@
 use eframe::egui::{self, Label, RichText, Sense};
 use super::super::hint::Explained;
 use super::super::hints::memory as hints;
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::super::page_parts::{counted, text_field, thousands, titled_card, told};
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::{code_line_height, counted, text_field, thousands, titled_card, told};
 use super::super::super::window::{EntryDraft, MOST_LISTED, MemoryPanelState, PlaceSide, ShownMemory};
 use super::super::kinds::kind_picker;
 use crate::theme;
 
 const LIST_HEIGHT: f32 = 260.0;
-const LINE_HEIGHT: f32 = 24.0;
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMemory, is_open: bool, can_change: bool)
 {
@@ -130,7 +129,8 @@ fn found_groups(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
     ui.label(theme::strong(ui, if groups.is_empty() { "They stand together nowhere".to_string() } else { counted(groups.len(), "place", "places") }, theme::SMALL_SIZE));
     let mut goes_to = None;
     let area = egui::ScrollArea::vertical().id_salt("memory_groups").max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, true]);
-    area.show_rows(ui, LINE_HEIGHT, groups.len(), |ui, rows| {
+    let height = code_line_height(ui);
+    area.show_rows(ui, height, groups.len(), |ui, rows| {
         for group in groups.get(rows).unwrap_or_default()
         {
             let values: Vec<String> = group.values.iter().map(|(text, offset)| return format!("{text} at +{offset:X}")).collect();
@@ -165,7 +165,7 @@ fn found_places(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMe
     let mut draft = None;
     let mut goes_to = None;
     let area = egui::ScrollArea::vertical().id_salt("memory_found").max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, true]);
-    area.show_rows(ui, LINE_HEIGHT, search.places.len(), |ui, rows| {
+    area.show_rows(ui, ICON_BUTTON_SIDE, search.places.len(), |ui, rows| {
         for index in rows
         {
             let Some(found) = search.places.get(index) else

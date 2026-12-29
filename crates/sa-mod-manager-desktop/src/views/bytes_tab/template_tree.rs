@@ -8,7 +8,7 @@ use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_b
 use super::super::page_parts::{nothing_here, thousands, told};
 use super::super::typed_value::typed_over;
 use super::beside::{LINE_HEIGHT, leading_line, mono};
-use crate::prelude::AppError;
+use crate::prelude::{AppError, PathBuf};
 use crate::theme::{self, colors};
 use crate::workspace::file_templates::own_template_folder;
 
@@ -33,12 +33,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         }
         if labeled_button(ui, Icon::Folder, "Template…", Weight::Plain).explained(&hints::CHOOSE_TEMPLATE).clicked()
         {
-            let mut dialog = rfd::FileDialog::new().set_title("Read the file with a template").add_filter("Templates", &["hexpat", "pat", "bt"]);
-            if let Some(folder) = own_template_folder().filter(|folder| return folder.is_dir())
-            {
-                dialog = dialog.set_directory(folder);
-            }
-            asked = dialog.pick_file();
+            asked = asked_template("Read the file with a template");
         }
         if panel.templates.last.is_some() && !panel.templates.is_busy() && icon_button(ui, Icon::Reload, &hints::TEMPLATE_AGAIN).clicked()
         {
@@ -56,6 +51,17 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     done = done.and(changing(ui, panel));
     tree(ui, panel);
     return done;
+}
+
+/// Let the person name a template.
+pub(super) fn asked_template(title: &str) -> Option<PathBuf>
+{
+    let mut dialog = rfd::FileDialog::new().set_title(title).add_filter("Templates", &["hexpat", "pat", "bt"]);
+    if let Some(folder) = own_template_folder().filter(|folder| return folder.is_dir())
+    {
+        dialog = dialog.set_directory(folder);
+    }
+    return dialog.pick_file();
 }
 
 /// The value of the field that was clicked, to be typed over or chosen among the names it can have.

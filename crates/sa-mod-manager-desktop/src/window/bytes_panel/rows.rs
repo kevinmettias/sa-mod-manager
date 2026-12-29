@@ -2,10 +2,11 @@
 
 use eframe::egui;
 use std::path::Path;
-use crate::byte_editing::records::{Change, Column, Records, changes_of_spreadsheet, likely_lengths, spreadsheet};
+use crate::byte_editing::records::{Change, Column, KnownList, Records, changes_of_spreadsheet, likely_lengths, spreadsheet};
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::ValueKind;
 use crate::prelude::{AppError, fs, write_text_atomic};
+use crate::workspace::byte_files::{NotedList, put_list};
 use super::BytesPanelState;
 use super::template_run::content;
 use super::super::own_thread::Job;
@@ -18,6 +19,8 @@ pub(crate) struct FoundRows
     pub(crate) list: Option<Records>,
     /// The lengths that a record can have, the most likely first.
     pub(crate) lengths: Vec<usize>,
+    /// The name of a list that was known before.
+    pub(crate) known: Option<String>,
 }
 
 #[derive(Default)]
@@ -29,6 +32,8 @@ pub(crate) struct RowsOfFile
     pub(crate) shows_same: bool,
     /// What the last change came to.
     pub(crate) said: String,
+    /// The name under which the list is to be kept.
+    pub(crate) name: String,
 }
 
 impl RowsOfFile
@@ -65,7 +70,7 @@ impl BytesPanelState
         let source = content(open)?;
         self.rows.said.clear();
         self.rows.looking = Some(Job::begin(context, move |_| {
-            return Ok(FoundRows { at, list: Records::around(&source, at, length), lengths: likely_lengths(&source, at) });
+            return Ok(FoundRows { at, list: Records::around(&source, at, length), lengths: likely_lengths(&source, at), known: None });
         }));
         return Ok(());
     }
@@ -73,11 +78,55 @@ impl BytesPanelState
     /// Show one of the lists that the package knows.
     pub(crate) fn show_known_list(&mut self, index: usize)
     {
-        let known = self.open.as_ref().and_then(|open| return open.lists.get(index).map(|list| return (list.from, list.records(&open.file.document))));
-        if let Some((at, list)) = known
+        let known = self.open.as_ref().and_then(|open| return open.lists.get(index).map(|list| return (list.name.clone(), list.from, list.records(&open.file.document))));
+        if let Some((name, at, list)) = known
         {
-            self.rows = RowsOfFile { found: Some(FoundRows { at, list: Some(list), lengths: Vec::new() }), shows_same: self.rows.shows_same, ..RowsOfFile::default() };
+            let is_own = self.is_own_list(&name);
+            self.rows = RowsOfFile {
+                name: if is_own { name.clone() } else { String::new() },
+                found: Some(FoundRows { at, list: Some(list), lengths: Vec::new(), known: Some(name) }),
+                shows_same: self.rows.shows_same,
+                ..RowsOfFile::default()
+            };
         }
+    }
+
+    /// Whether the person described this list, and not a package.
+    pub(crate) fn is_own_list(&self, name: &str) -> bool
+    {
+        return self.open.as_ref().is_some_and(|open| return open.noted.iter().any(|noted| return noted.name == name));
+    }
+
+    /// Say what stands in the column that the cursor is in.
+    pub(crate) fn name_column(&mut self, name: &str)
+    {
+        let column = self.chosen_cell().map(|(_, column)| return column);
+        let list = self.rows.found.as_mut().and_then(|found| return found.list.as_mut());
+        if let Some((list, column)) = list.zip(column)
+        {
+            list.set_name(&column, name);
+        }
+    }
+
+    /// Keep what is known about the list under its name, so that it is there whenever this file is opened.
+    pub(crate) fn keep_list(&mut self) -> Result<(), AppError>
+    {
+        let Some((open, found)) = self.open.as_mut().zip(self.rows.found.as_mut()) else
+        {
+            return Ok(());
+        };
+        let Some(list) = &found.list else
+        {
+            return Ok(());
+        };
+        let noted = NotedList::of(&self.rows.name, list)?;
+        let earlier = std::mem::replace(&mut open.noted, put_list(open.file.path(), noted.clone())?);
+        let kept_before = |known: &KnownList| return earlier.iter().any(|earlier| return (earlier.name.as_str(), earlier.at) == (known.name.as_str(), known.from));
+        open.lists.retain(|known| return !kept_before(known));
+        open.lists.splice(..0, open.noted.iter().map(NotedList::known));
+        self.rows.said = format!("Kept as {}. It is under Known lists, and under Notes it is written out as a template", noted.name);
+        found.known = Some(noted.name);
+        return Ok(());
     }
 
     /// Read the column that the cursor is in as another kind.
@@ -118,7 +167,8 @@ impl BytesPanelState
         if let Some(list) = self.rows.found.as_mut().and_then(|found| return found.list.as_mut())
         {
             let from = list.from.saturating_add_signed(by).min(open.file.document.end());
-            *list = Records::given(&open.file.document, from, list.length, Some(list.count));
+            let names = std::mem::take(&mut list.names);
+            *list = Records { names, ..Records::given(&open.file.document, from, list.length, Some(list.count)) };
         }
     }
 
@@ -131,7 +181,8 @@ impl BytesPanelState
         };
         if let Some(list) = self.rows.found.as_mut().and_then(|found| return found.list.as_mut())
         {
-            *list = Records::given(&open.file.document, list.from, list.length, Some(list.count.saturating_add_signed(by).max(1)));
+            let (names, columns) = (std::mem::take(&mut list.names), std::mem::take(&mut list.columns));
+            *list = Records { names, columns, ..Records::given(&open.file.document, list.from, list.length, Some(list.count.saturating_add_signed(by).max(1))) };
         }
     }
 

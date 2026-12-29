@@ -109,6 +109,17 @@ impl Records
         return self.columns.iter().find(|column| return column.offset == offset);
     }
 
+    /// Give a column a name, or take it away with an empty one.
+    pub fn set_name(&mut self, column: &Column, name: &str)
+    {
+        self.names.retain(|(offset, _)| return *offset != column.offset);
+        if !name.trim().is_empty()
+        {
+            self.names.push((column.offset, name.trim().to_string()));
+            self.names.sort_by_key(|(offset, _)| return *offset);
+        }
+    }
+
     /// Read what stands at the beginning of a column as another kind. A number that is shorter than the column stands in
     /// it several times, and one that is longer takes in what follows.
     ///

@@ -255,6 +255,26 @@ hints! {
         why: "Nothing has to be guessed or counted there, and you get from pickups to vehicles in one click.",
         when: "When the save is of a game whose saves are described here.",
     }
+    COLUMN_NAME = "What stands in the column" {
+        what: "A name for this column, such as model or health. Type it and press Enter. An empty one takes the name away.",
+        why: "It stands above the column, and in every template that is written of the list.",
+        when: "As soon as you know what the column holds. Change a value, load the save in the game, and see what happened.",
+    }
+    LIST_NAME = "What the list is of" {
+        what: "A name for the whole list, such as cars or weapons.",
+        why: "Under this name it is kept and found again.",
+        when: "Before you keep the list.",
+    }
+    KEEP_LIST = "Keep the list" {
+        what: "Keeps where the list is, how long its records are, and what you called its columns. It is then under Known lists whenever you open this file, and under Notes it can be written out as a template for other saves. The file itself is not changed.",
+        why: "You describe a save bit by bit, and nothing you found out is lost. With the template two saves are compared by your names.",
+        when: "When the table looks right, and again after you named another column.",
+    }
+    A_NOTED_LIST = "A list that you described" {
+        what: "Click it to see it as a table.",
+        why: "It is the quickest way back to what you found out.",
+        when: "When you want to go on with it, or change a value in it.",
+    }
     READ_COLUMN_AS = "Read the column as" {
         what: "Which kind of value stands in this column. A shorter kind makes several columns of it, and a longer one takes in the next. No byte is changed.",
         why: "The kind is a guess when nobody has described the list, and a wrong one shows numbers without sense.",
@@ -569,6 +589,21 @@ hints! {
         what: "Computes this checksum anew each time the file is written, and puts it in its place as one more change that Undo takes back.",
         why: "The game loads the changed save as if it had written it itself.",
         when: "When a rule was found. Two that fit are rare; then compare with a second save, and only the right one stays.",
+    }
+    BY_NAMES = "By the names of a template" {
+        what: "Reads both files with a template and lists the values that differ by their names, and not the bytes. The template is the one that you used last, one that fits, or one that you choose now.",
+        why: "When a list in a save has grown, everything behind it stands elsewhere, and all of those bytes would count as different. By name only what really changed is told.",
+        when: "With a save of which you have a template, your own or one of ImHex or 010 Editor.",
+    }
+    SEARCH_DIFFERENCES = "Search the values that differ" {
+        what: "Lists only the values whose name has this in it, such as money or cars.",
+        why: "Two saves that lie far apart differ in thousands of values.",
+        when: "When you want to know what became of one thing.",
+    }
+    A_NAMED_DIFFERENCE = "A value that differs" {
+        what: "The name that the template gives it, and what it is in both files. Click it to go there.",
+        why: "You read what happened between two saves, and need not look up places.",
+        when: "When you look for the one change that matters among many.",
     }
     A_DIFFERENCE = "A difference" {
         what: "Where the two files differ, the name of that place when it is known, and what stands there in both. The line above says which of the two comes first. Click it to go there.",

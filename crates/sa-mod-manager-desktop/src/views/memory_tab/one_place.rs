@@ -6,13 +6,12 @@ use super::super::chips::choice;
 use super::super::hint::Explained;
 use super::super::hints::memory as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{text_field, thousands, titled_card, told};
+use super::super::page_parts::{code_line_height, text_field, thousands, titled_card, told};
 use super::super::super::window::{EntryDraft, MemoryPanelState, PlaceAnswer, PlaceSide};
 use crate::live_memory::script::starting::Wish;
 use crate::theme::{self, colors};
 
 const LIST_HEIGHT: f32 = 340.0;
-const LINE_HEIGHT: f32 = 22.0;
 const OTHER_WIDTH: f32 = 150.0;
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: bool, can_change: bool)
@@ -159,7 +158,8 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
             });
         }
         Some(PlaceAnswer::Lines(lines)) => {
-            area.show_rows(ui, LINE_HEIGHT, lines.len(), |ui, rows| {
+            let height = code_line_height(ui);
+            area.show_rows(ui, height, lines.len(), |ui, rows| {
                 for line in lines.get(rows).unwrap_or_default()
                 {
                     let text = mono(line.text.clone());
@@ -174,7 +174,8 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
         }
         Some(PlaceAnswer::Ways(ways)) => {
             ui.label(theme::strong(ui, format!("{} ways", thousands(ways.len())), theme::SMALL_SIZE));
-            area.show_rows(ui, LINE_HEIGHT, ways.len(), |ui, rows| {
+            let height = code_line_height(ui);
+            area.show_rows(ui, height, ways.len(), |ui, rows| {
                 for way in ways.get(rows).unwrap_or_default()
                 {
                     if ui.add(Label::new(mono(way.clone())).truncate().sense(Sense::click())).explained(&hints::A_WAY).clicked()

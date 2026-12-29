@@ -27,12 +27,19 @@ pub struct KnownList
     /// How many bytes a record has.
     pub length: usize,
     pub count: u64,
-    /// The columns that have a name, in the order in which they stand.
+    /// The columns with their names, in the order in which they stand. Of one without a name only the kind is known.
     columns: Vec<(Column, String)>,
 }
 
 impl KnownList
 {
+    /// A list that somebody has described.
+    #[must_use]
+    pub fn new(name: &str, from: u64, length: usize, count: u64, columns: Vec<(Column, String)>) -> Self
+    {
+        return Self { name: name.to_string(), from, length, count, columns };
+    }
+
     #[must_use]
     pub fn contains(&self, at: u64) -> bool
     {
@@ -52,7 +59,10 @@ impl KnownList
         {
             columns.extend(gap(reached, column.offset));
             columns.push(*column);
-            list.names.push((column.offset, name.clone()));
+            if !name.is_empty()
+            {
+                list.names.push((column.offset, name.clone()));
+            }
             reached = column.offset.saturating_add(column.length);
         }
         columns.extend(gap(reached, self.length));

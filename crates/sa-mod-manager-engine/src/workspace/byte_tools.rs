@@ -9,6 +9,7 @@ use crate::reporting::absolute_path;
 use crate::settings::manager_config_directory;
 
 mod exported_notes;
+mod counted_places;
 mod exported_template;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -143,7 +144,9 @@ fn write_template(fields: &AnnotatedLayout, format: &str, file: Option<&Path>) -
     let folder = manager_config_directory().unwrap_or_else(std::env::temp_dir).join("byte-templates");
     let stem = file.and_then(Path::file_stem).map_or_else(|| return fields.format.clone(), |stem| return stem.to_string_lossy().into_owned());
     let path = folder.join(format!("{stem}.{format}"));
-    write_bytes_atomic(&path, exported_template(fields, format)?.as_bytes())?;
+    // Without the file the places are numbers, which is right for the one that they were read from.
+    let bytes = file.and_then(|file| return fs::read(file).ok()).unwrap_or_default();
+    write_bytes_atomic(&path, exported_template(fields, format, &bytes)?.as_bytes())?;
     return Ok(path);
 }
 

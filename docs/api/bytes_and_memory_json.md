@@ -22,7 +22,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex rows` | `from`, `length` (of a record), `count`, `has_count` (the number stands before the list), `columns` with `offset`, `name`, `length`, `type`, `is_same`, and `rows` with `at`, `cells`; without `--at` and `--search` the lists that have names, each with `name`, `from`, `length`, `count` |
 | `hex strings` | a list of `at`, `kind`, `text` |
 | `hex files` | a list of `at`, `length`, `kind`, `name`, `note`, `unpacked_length`, `unpacked_kind`; `written` is the path with `--files`. For a folder or `--mods`: `searched`, `in` with `mod`, `file`, `files`, and `not_read` |
-| `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
+| `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap. With `--with`: `count`, and `differences` with `name`, `first` and `second`, each with `at`, `length`, `value`, or nothing where the file does not have it |
 | `hex table` | a list of `at`, `bytes_for_a_letter`, `table` (as it is written down) |
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
 | `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`, `meaning` (a function, a text or a value it speaks of); and `pattern`, which finds them in another version |

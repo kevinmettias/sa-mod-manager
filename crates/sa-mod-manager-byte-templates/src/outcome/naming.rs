@@ -14,35 +14,57 @@ impl Outcome
         let name = name.trim().replace('/', ".").replace(".[", "[");
         let (array, index) = split_index(&name).map_or((None, 0), |(array, index)| return (Some(array), index));
         let mut found: Vec<(String, Field)> = Vec::new();
-        let mut path: Vec<usize> = Vec::new();
-        let mut whole = String::new();
-        for walked in self.walk()
-        {
-            // The names of the ones around this field are what is left of the name before it.
-            path.truncate(walked.depth);
-            whole.truncate(path.last().copied().unwrap_or(0));
-            if !whole.is_empty() && !walked.field.name.starts_with('[')
-            {
-                whole.push('.');
-            }
-            whole.push_str(&walked.field.name);
-            path.push(whole.len());
+        let mut exact = None;
+        self.walk_named(&mut |whole, field| {
             // The whole name is meant before one that only ends like it.
             if whole == name
             {
-                return vec![(whole, walked.field.clone())];
+                exact.get_or_insert_with(|| return (whole.to_string(), field.clone()));
             }
-            let is_array = array.is_some_and(|array| return matches!(walked.field.value, FieldValue::Row { .. }) && ends_with_name(&whole, array));
-            let new = match (ends_with_name(&whole, &name), is_array)
+            if exact.is_some()
             {
-                (true, _) => Some((whole.clone(), walked.field.clone())),
-                (false, true) => walked.field.entry(index).map(|entry| return (format!("{whole}[{index}]"), entry)),
+                return false;
+            }
+            let is_array = array.is_some_and(|array| return matches!(field.value, FieldValue::Row { .. }) && ends_with_name(whole, array));
+            let new = match (ends_with_name(whole, &name), is_array)
+            {
+                (true, _) => Some((whole.to_string(), field.clone())),
+                (false, true) => field.entry(index).map(|entry| return (format!("{whole}[{index}]"), entry)),
                 (false, false) => None,
             };
             let is_known = |new: &Field| return found.iter().any(|(_, known)| return (known.at, known.length, &known.value) == (new.at, new.length, &new.value));
-            found.extend(new.filter(|(_, new)| return !is_known(new)));
+            let new = new.filter(|(_, new)| return !is_known(new));
+            found.extend(new);
+            return true;
+        });
+        return exact.map_or(found, |exact| return vec![exact]);
+    }
+
+    /// Go through all the fields, each with its whole name and before those that are in it. `visit` says whether it
+    /// wants to see those.
+    pub(super) fn walk_named<'f>(&'f self, visit: &mut dyn FnMut(&str, &'f Field) -> bool)
+    {
+        let mut whole = String::new();
+        // The fields beside each other that are still to be seen, with the length of the name of what they are in.
+        let mut open = vec![(self.fields.iter(), 0)];
+        while let Some((fields, length)) = open.last_mut()
+        {
+            whole.truncate(*length);
+            let Some(field) = fields.next() else
+            {
+                open.pop();
+                continue;
+            };
+            if !whole.is_empty() && !field.name.starts_with('[')
+            {
+                whole.push('.');
+            }
+            whole.push_str(&field.name);
+            if visit(&whole, field)
+            {
+                open.push((field.children.iter(), whole.len()));
+            }
         }
-        return found;
     }
 }
 

@@ -5,9 +5,9 @@ use super::super::super::window::{BytesPanelState, Preview};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{thousands, told};
+use super::super::page_parts::{code_line_height, thousands, told};
 use super::super::search_field::search_field;
-use super::beside::{LINE_HEIGHT, leading_line, mono};
+use super::beside::{leading_line, mono};
 use crate::byte_editing::inner_files::InnerFile;
 use crate::prelude::{AppError, human_bytes};
 use crate::theme;
@@ -91,7 +91,8 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         None => {}
     }
     let mut goes_to = None;
-    egui::ScrollArea::vertical().id_salt("bytes_inside").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, wanted.len(), |ui, shown| {
+    let height = code_line_height(ui);
+    egui::ScrollArea::vertical().id_salt("bytes_inside").auto_shrink([false, false]).show_rows(ui, height, wanted.len(), |ui, shown| {
         for file in wanted.get(shown).unwrap_or_default()
         {
             if leading_line(ui, mono(line_of(file)), hints::AN_INNER_FILE.now(file.name))

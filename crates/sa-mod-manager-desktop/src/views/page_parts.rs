@@ -108,6 +108,13 @@ pub(super) fn text_field(text: &mut String) -> egui::TextEdit<'_>
     return egui::TextEdit::singleline(text).vertical_align(Align::Center).margin(Margin::symmetric(9, 4));
 }
 
+/// How high a line in small letters of one width is. A list that draws only the lines in sight has to know it exactly,
+/// or it shows too few of them and ends in empty room.
+pub(super) fn code_line_height(ui: &egui::Ui) -> f32
+{
+    return ui.fonts(|fonts| return fonts.row_height(&egui::FontId::monospace(theme::SMALL_SIZE)));
+}
+
 /// Words that tell what something is for, over the whole width.
 pub(super) fn told(ui: &mut egui::Ui, text: &str)
 {

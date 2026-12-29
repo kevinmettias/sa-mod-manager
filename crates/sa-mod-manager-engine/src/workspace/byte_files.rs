@@ -16,7 +16,7 @@ pub use self::inner::take_out_files;
 pub use self::kept_edits::{KeptEdits, keep_edits_in_profile};
 pub use self::many_files::{FileGroup, FoundInFile, FoundInFiles, FoundPlace, files_of_folder, files_of_mods, find_in_files, name_insides};
 pub use self::named_lists::named_lists;
-pub use self::notes::{ByteNote, notes_of, put_note, remove_note};
+pub use self::notes::{ByteNote, NotedColumn, NotedList, noted_lists, notes_of, put_list, put_note, remove_note};
 pub use self::packed_part::{UnpackedFrom, packed_part_at, put_part_back, repack_part, take_key_off, told_lengths, unpack_part};
 pub use self::parts::{join_files, parts_after, split_file};
 pub use self::scripts::{keep_made_files, name_of_made, script_options};

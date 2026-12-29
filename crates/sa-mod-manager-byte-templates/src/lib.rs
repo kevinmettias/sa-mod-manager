@@ -24,5 +24,5 @@ mod words;
 pub use self::dialect::{Dialect, Includes, NoIncludes};
 pub use self::fault::Fault;
 pub use self::field::{Field, FieldValue};
-pub use self::outcome::{Level, MadeFile, Message, Outcome, Question, RunOptions, Walked};
+pub use self::outcome::{Level, MadeFile, Message, NamedDifference, NamedValue, Outcome, Question, RunOptions, ValueDifferences, Walked, compared};
 pub use self::template::Template;
