@@ -30,11 +30,59 @@ const SLACK: f32 = 24.0;
 /// Beside the words of a heading: its sign, and how many it stands for.
 const HEAD_ENDS: f32 = 74.0;
 
+/// From so many rows on, those whose names begin alike stand under a heading that says it.
+const LEAST_PARTED: usize = 20;
+
+/// Such a heading has so many rows at least, taken over all of them. With fewer the list
+/// would be headings more than names.
+const LEAST_OF_ONE: usize = 5;
+
 /// The rows of the list, and how much room they ask for.
 pub(super) struct NamedList<'c>
 {
-    sections: Vec<(Section, Vec<ListRow<'c>>)>,
+    sections: Vec<(Section, Vec<Family<'c>>)>,
     needs: Needs,
+}
+
+/// Rows of a section that have a heading of their own: all that is for sale in one shop.
+struct Family<'c>
+{
+    /// None where the rows have only the heading of their section.
+    title: Option<&'c str>,
+    rows: Vec<ListRow<'c>>,
+}
+
+/// The rows gathered by what their names begin with. Those that begin like no other come
+/// first, for below a heading they would seem to belong to it. A list whose names go back
+/// and forth, like that of the missions of several people, has an order that says more, and
+/// stays as it is.
+fn families(rows: Vec<ListRow<'_>>) -> Vec<Family<'_>>
+{
+    let titles: HashSet<&str> = rows.iter().filter_map(ListRow::beginning).collect();
+    let titled = rows.iter().filter(|row| return row.beginning().is_some()).count();
+    let runs = rows.chunk_by(|one, other| return one.beginning() == other.beginning()).count();
+    let is_parted = titles.len() > 1
+        && rows.len() >= LEAST_PARTED
+        && titled.saturating_mul(2) >= rows.len()
+        && titled >= titles.len().saturating_mul(LEAST_OF_ONE)
+        && runs <= titles.len().saturating_mul(2);
+    if !is_parted
+    {
+        return vec![Family { title: None, rows }];
+    }
+    let mut families = vec![Family { title: None, rows: Vec::new() }];
+    for row in rows
+    {
+        let title = row.beginning();
+        let row = if let Some(title) = title { row.titled(title) } else { row };
+        match families.iter_mut().find(|family| return family.title == title)
+        {
+            Some(family) => family.rows.push(row),
+            None => families.push(Family { title, rows: vec![row] }),
+        }
+    }
+    families.retain(|family| return !family.rows.is_empty());
+    return families;
 }
 
 struct Needs
@@ -78,11 +126,28 @@ impl Needs
     }
 }
 
+/// What the names of the rows below begin with, and how many they are. It is quieter than
+/// the heading of a section, for it says where and not when.
+fn family_head(ui: &mut egui::Ui, title: &str, count: usize)
+{
+    ui.add_space(8.0);
+    let color = theme::colors(ui).muted;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 7.0;
+        let words = ui.label(theme::strong(ui, title, theme::SMALL_SIZE).color(color));
+        let count = ui.label(egui::RichText::new(count.to_string()).size(theme::TINY_SIZE).color(theme::colors(ui).faint));
+        words.union(count).explained(hints::completion::ALIKE_NAMES.named(title));
+    });
+    ui.add_space(2.0);
+}
+
 impl<'c> NamedList<'c>
 {
     pub(super) fn of(ui: &egui::Ui, sections: Vec<(Section, Vec<ListRow<'c>>)>) -> Self
     {
-        let rows = || return sections.iter().flat_map(|(_, rows)| return rows);
+        let sections: Vec<(Section, Vec<Family<'c>>)> = sections.into_iter().map(|(section, rows)| return (section, families(rows))).collect();
+        let parts = || return sections.iter().flat_map(|(_, families)| return families);
+        let rows = || return parts().flat_map(|family| return &family.rows);
         let head = |section: &Section| {
             let words = theme::strong(ui, &section.head.as_ref()?.text, theme::SMALL_SIZE);
             let galley = egui::WidgetText::from(words).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body);
@@ -90,7 +155,7 @@ impl<'c> NamedList<'c>
         };
         let needs = Needs {
             rows: rows().filter_map(|row| return row.widths(ui)).collect(),
-            lengths: sections.iter().map(|(_, rows)| return rows.len()).collect(),
+            lengths: parts().map(|family| return family.rows.len()).collect(),
             spots: rows().filter(|row| return matches!(row, ListRow::Bunch(_))).map(|row| return row.width_of_name(ui)).fold(0.0, f32::max),
             heads: sections.iter().filter_map(|(section, _)| return head(section)).fold(0.0, f32::max),
         };
@@ -100,7 +165,8 @@ impl<'c> NamedList<'c>
     /// The room that the list cannot do without: for the names, and the numbers behind them.
     pub(super) fn least_width(&self, ui: &egui::Ui) -> f32
     {
-        return self.sections.iter().flat_map(|(_, rows)| return rows).map(|row| return row.width_of_name(ui)).fold(0.0, f32::max);
+        let rows = self.sections.iter().flat_map(|(_, families)| return families).flat_map(|family| return &family.rows);
+        return rows.map(|row| return row.width_of_name(ui)).fold(0.0, f32::max);
     }
 
     /// How much of this room it makes use of.
@@ -118,35 +184,42 @@ impl<'c> NamedList<'c>
         let (columns, width) = self.needs.columns_in(ui.available_width());
         // All columns and all sections have the same edges.
         let table = ItemTable::of(&self.needs.rows, width);
-        for (section, mut rows) in self.sections
+        for (section, families) in self.sections
         {
             if let Some(head) = &section.head
             {
                 section_head(ui, head, section.items.len());
             }
-            if rows.is_empty()
+            if families.iter().all(|family| return family.rows.is_empty())
             {
                 ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.").explained(&hints::completion::NOT_DRAWN);
             }
-            rows.iter_mut().for_each(|row| row.set_width(width));
-            // Down each column, as a list is read.
-            let height = rows.len().div_ceil(columns);
-            for index in 0..height
+            for Family { title, mut rows } in families
             {
-                let line = ui.horizontal(|ui| {
-                    for (column, row) in rows.iter().skip(index).step_by(height).enumerate()
-                    {
-                        if column > 0
-                        {
-                            ui.add_space(ITEM_COLUMN_GAP - PART_GAP);
-                        }
-                        action = row.show(ui, &table).or(action.take());
-                    }
-                });
-                if ui.is_rect_visible(line.response.rect)
+                if let Some(title) = title
                 {
-                    let items = rows.iter().skip(index).step_by(height).flat_map(ListRow::items);
-                    in_sight.extend(items.map(|item| return (item.category_id.as_str(), item.id.as_str())));
+                    family_head(ui, title, rows.len());
+                }
+                rows.iter_mut().for_each(|row| row.set_width(width));
+                // Down each column, as a list is read.
+                let height = rows.len().div_ceil(columns);
+                for index in 0..height
+                {
+                    let line = ui.horizontal(|ui| {
+                        for (column, row) in rows.iter().skip(index).step_by(height).enumerate()
+                        {
+                            if column > 0
+                            {
+                                ui.add_space(ITEM_COLUMN_GAP - PART_GAP);
+                            }
+                            action = row.show(ui, &table).or(action.take());
+                        }
+                    });
+                    if ui.is_rect_visible(line.response.rect)
+                    {
+                        let items = rows.iter().skip(index).step_by(height).flat_map(ListRow::items);
+                        in_sight.extend(items.map(|item| return (item.category_id.as_str(), item.id.as_str())));
+                    }
                 }
             }
         }
@@ -158,6 +231,8 @@ impl<'c> NamedList<'c>
 mod tests
 {
     use super::*;
+    use super::super::bunch::tests::{cells, item};
+    use super::super::item_cell::ItemCell;
     use super::super::item_table::COLUMN_GAP;
 
     /// So many rows of 514 points each, when they tell everything.
@@ -172,6 +247,27 @@ mod tests
     {
         assert_eq!((needs(20).columns_in(1060.0).0, needs(60).columns_in(1060.0).0), (2, 3));
         assert_eq!(needs(1).columns_in(300.0), (1, 300.0), "never less than one");
+    }
+
+    #[test]
+    fn names_that_begin_alike_stand_under_a_heading_where_the_list_is_long_enough()
+    {
+        // The beginnings of the names, each with how many follow each other.
+        let told = |shops: &[(&str, usize)]| {
+            let names = shops.iter().flat_map(|(shop, count)| return (0..*count).map(move |number| return format!("{shop}Shirt {number}")));
+            let items: Vec<_> = names.map(|name| return item("clothes", &name, None)).collect();
+            let rows = cells(&items).into_iter().map(|cell| return ListRow::Item(ItemCell { shares_its_beginning: cell.item.name.contains(": "), ..cell }));
+            let families = families(rows.collect()).into_iter().map(|family| return (family.title.map(str::to_string), family.rows.len()));
+            return families.collect::<Vec<_>>();
+        };
+        let named = |title: &str, count: usize| return (Some(title.to_string()), count);
+        assert_eq!(told(&[("Binco: ", 12), ("Zip: ", 9)]), [named("Binco", 12), named("Zip", 9)]);
+        assert_eq!(told(&[("Binco: ", 6), ("Zip: ", 5)]), [(None, 11)], "a short list is read as it is");
+        assert_eq!(told(&[("Binco: ", 30)]), [(None, 30)], "one heading parts nothing");
+        assert_eq!(told(&[("Roman: ", 1), ("Vlad: ", 1)].repeat(12)), [(None, 24)], "the missions of two people keep the order of the story");
+        let parts = [("Blade: ", 8), ("", 2), ("Savanna: ", 8), ("Blade: ", 4)];
+        assert_eq!(told(&parts), [(None, 2), named("Blade", 12), named("Savanna", 8)], "what belongs to none of them stands above them");
+        assert_eq!(told(&[("", 20), ("Blade: ", 6), ("Savanna: ", 6)]), [(None, 32)], "most of them have no beginning to share");
     }
 
     #[test]

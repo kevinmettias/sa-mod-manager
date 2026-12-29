@@ -8,6 +8,7 @@ use super::super::hints;
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SincePanelState};
+use super::super::page_parts::thousands;
 use super::gain_bar::{gain_bar, parts_of};
 use super::group_cards::GroupSign;
 use super::item_row::ItemRow;
@@ -198,12 +199,12 @@ fn other_count(checklist: &Checklist, headline: &Headline) -> Option<Figure>
     {
         let (done, total) = item_totals(&checklist.report);
         let hint = &hints::story::WHOLE_CHECKLIST;
-        return Some(Figure { hint, now: count_in_words(done, total), value: format!("{done} of {total}"), share: share_of(done, total) });
+        return Some(Figure { hint, now: count_in_words(done, total), value: format!("{} of {}", thousands(done), thousands(total)), share: share_of(done, total) });
     }
     return Some(Figure {
         hint: &hints::story::COUNTED_BY_GAME,
         now: format!("{:.1}% of them are done. {}", needed.percent(), count_in_words(needed.done, needed.total)),
-        value: format!("{} of {}", needed.done, needed.total),
+        value: format!("{} of {}", thousands(needed.done), thousands(needed.total)),
         share: share_of(needed.done, needed.total),
     });
 }

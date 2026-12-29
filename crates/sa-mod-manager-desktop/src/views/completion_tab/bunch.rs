@@ -180,6 +180,26 @@ impl<'a> ListRow<'a>
         };
     }
 
+    /// What its name begins with, up to a colon, where others begin with it as well.
+    pub(super) fn beginning(&self) -> Option<&'a str>
+    {
+        return match self
+        {
+            Self::Item(cell) if cell.shares_its_beginning => cell.item.name.split_once(": ").map(|(beginning, _)| return beginning),
+            Self::Item(_) | Self::Bunch(_) => None,
+        };
+    }
+
+    /// The same row below a heading that says how its name begins.
+    pub(super) fn titled(self, title: &'a str) -> Self
+    {
+        return match self
+        {
+            Self::Item(cell) => Self::Item(ItemCell { titled_by: Some(title), shares_its_beginning: false, ..cell }),
+            Self::Bunch(bunch) => Self::Bunch(bunch),
+        };
+    }
+
     /// The items that it stands for.
     pub(super) fn items(&self) -> Vec<&'a ListedItem>
     {
@@ -306,14 +326,14 @@ impl Bunch<'_>
 }
 
 #[cfg(test)]
-mod tests
+pub(super) mod tests
 {
     use super::*;
     use super::super::item_cell::Marking;
     use crate::capabilities::progress::KnownPlace;
     use crate::capabilities::world_map::MarkerState;
 
-    fn item(category: &str, name: &str, distance: Option<f64>) -> ListedItem
+    pub(in super::super) fn item(category: &str, name: &str, distance: Option<f64>) -> ListedItem
     {
         return ListedItem {
             category_id: category.to_string(),
@@ -331,7 +351,7 @@ mod tests
         };
     }
 
-    fn cells(items: &[ListedItem]) -> Vec<ItemCell<'_>>
+    pub(in super::super) fn cells(items: &[ListedItem]) -> Vec<ItemCell<'_>>
     {
         let cell = |item| {
             return ItemCell {
@@ -347,6 +367,7 @@ mod tests
                 is_lit: false,
                 below: None,
                 search: "",
+                titled_by: None,
                 shares_its_beginning: false,
             };
         };

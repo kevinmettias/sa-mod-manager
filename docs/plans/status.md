@@ -5538,3 +5538,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - What the story takes back again is drawn like what comes later and is called "better later", on its card and in the
   list. In San Andreas the 29 open gang territories hid the next mission and everything else in Los Santos.
 - A closed area in several parts has its words once, on the largest part, and the sign alone on the others.
+
+### 2026-12-28 — long lists have a heading for what their names share
+
+- From 20 rows on, "Binco: Green Hoody" stands as "Green Hoody" below "Binco 50", and four columns fit where three did.
+  It needs no word in a package: names with the same beginning before a colon are enough. What begins like no other
+  stands above the headings, and missions that go back and forth between people keep the order of the story.

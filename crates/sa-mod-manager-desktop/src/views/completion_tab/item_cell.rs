@@ -111,6 +111,8 @@ pub(super) struct ItemCell<'a>
     pub(super) is_lit: bool,
     /// It stands below the row of its spot, which has this title and says what they share.
     pub(super) below: Option<&'a str>,
+    /// The words that its name begins with, where a heading above it says them.
+    pub(super) titled_by: Option<&'a str>,
     /// Others of the list begin with the same words up to a colon.
     pub(super) shares_its_beginning: bool,
     /// What was searched for: it stands out where the line has it.
@@ -453,11 +455,12 @@ impl ItemCell<'_>
     {
         let area = self.item.place.as_ref().and_then(|place| return place.area.as_deref());
         let hint = Some(self.item.hint.as_str()).filter(|hint| return !hint.is_empty());
-        return match without_its_place(&self.item.name, area)
+        let (name, district) = match without_its_place(&self.item.name, area)
         {
             Some((name, place)) if hint.is_none() => (name, Some(place)),
-            _ => (&self.item.name, hint),
+            _ => (self.item.name.as_str(), hint),
         };
+        return (self.titled_by.map_or(name, |title| return name_below(name, title)), district);
     }
 
     /// The name, with less weight on what others begin with as well.
@@ -617,7 +620,7 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None, search: "", shares_its_beginning: false };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");

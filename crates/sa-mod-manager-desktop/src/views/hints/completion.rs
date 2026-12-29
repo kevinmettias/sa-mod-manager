@@ -331,6 +331,11 @@ hints! {
         why: "You see at once whether the thing is done, missed or still ahead.",
         when: "When a search says that it found something and lists nothing.",
     }
+    ALIKE_NAMES = "What these belong to" {
+        what: "The words that all names below it begin with: the shop, the garage or the place. They stand here once and not before each name. The figure is how many of them are listed.",
+        why: "You see at a glance what one trip can bring.",
+        when: "When you are on your way there and want everything of it at once.",
+    }
     NOT_DRAWN = "Not drawn here" {
         what: "A very long list draws only its first lines, and the things under this heading come after those. They are counted all the same.",
         why: "The page stays quick, and no thing is lost.",

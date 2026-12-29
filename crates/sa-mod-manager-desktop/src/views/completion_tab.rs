@@ -1059,6 +1059,7 @@ impl ManagerWindow
                 distance: tells_distance.then(|| return distance.unwrap_or_default()),
                 is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),
                 below: None,
+                titled_by: None,
                 shares_its_beginning: item.name.split_once(": ").is_some_and(|(beginning, _)| return shared.contains(beginning)),
                 search: self.completion.search.trim(),
             };
