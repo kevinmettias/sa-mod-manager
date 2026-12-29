@@ -546,24 +546,26 @@ fn a_damaged_save_that_a_codec_reads_is_told_as_such()
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 
-/// A save that was cut off while it was written, and one with nothing in it.
+/// A save that was cut off while it was written, one with nothing in it, and a larger file
+/// under the name of a save.
 #[test]
-fn a_save_that_was_cut_off_is_told_as_such()
+fn a_file_that_is_no_whole_save_is_told_as_such()
 {
     let root = temp_root("cut-off-save");
     let whole = fs::read(repo_fixture(&["packages", "saints-row-2", "fixtures", "progress_fixture.bbsave"])).expect("read the sample save");
     let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
     let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
     let save = root.join(PLAYED_SAVE).display().to_string();
-    for bytes in [whole.get(..1000).expect("a part of the save"), &[]]
+    let larger = [whole.as_slice(), &[0; 8]].concat();
+    let cases = [(whole.get(..1000).expect("a part of the save"), "has 1000 bytes and a whole save has 240,472, so it was cut off"), (&[], "is empty"), (&larger, "it is another file under that name")];
+    for (bytes, what_is_wrong) in cases
     {
         fs::write(&save, bytes).expect("write the save");
         for command in [vec!["progress", &save], vec!["saves", "inspect", &save], vec!["saves", "layout", &save], vec!["saves", "raw", &save]]
         {
             let refused = run_failing_with_env(&root, &command, &env);
             let told = String::from_utf8_lossy(&refused.stderr).into_owned();
-            let sizes = format!("it has {} bytes and those have {}", bytes.len(), whole.len());
-            assert!(told.contains("a save of `saints-row-2`") && told.contains(&sizes), "{command:?}: {told}");
+            assert!(told.contains(&save) && told.contains(what_is_wrong), "{command:?}: {told}");
         }
     }
     fs::remove_dir_all(&root).expect("remove the fixture");

@@ -2,6 +2,7 @@
 
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{ItemFields, ProgressLayout, load_progress_of};
+use crate::capabilities::save_sheet::figure;
 use crate::capabilities::save_layout::{FittedPreset, SaveFormat, SaveLayout, Transfer, parse_save_layout, unique_package_layout, wrong_size_for_name};
 use crate::capabilities::package_store::{PackageSet, platform_packages};
 use crate::capabilities::{
@@ -311,11 +312,22 @@ pub fn unread_save_error(path: &Path, size: usize, game: Option<&Path>) -> AppEr
 pub fn cut_off_error(path: &Path, size: u64) -> Option<AppError>
 {
     let name = path.file_name()?.to_string_lossy();
-    let (package, expected) = wrong_size_for_name(&platform_packages()?, &name, size)?;
-    return Some(AppError::Usage(format!(
-        "{} is named like a save of `{package}`, but it has {size} bytes and those have {expected}: it was cut off, or it is no save of that game; restore an earlier copy from the save history, or open another file",
-        path.display()
-    )));
+    let (_, expected) = wrong_size_for_name(&platform_packages()?, &name, size)?;
+    return Some(AppError::Usage(format!("{} {}", path.display(), what_the_size_says(size, expected))));
+}
+
+/// Why a file of so many bytes is no save whole, and what to do about it. A game writes a
+/// save from its beginning, so one that it could not finish is too short and never too long.
+fn what_the_size_says(size: u64, expected: u64) -> String
+{
+    const RESTORE: &str = "restore an earlier copy from the save history, or open another file";
+    let [has, whole] = [size, expected].map(|bytes| return figure(&bytes.to_string()));
+    return match size
+    {
+        0 => format!("is empty, so the game did not get to write it; {RESTORE}"),
+        size if size < expected => format!("has {has} bytes and a whole save has {whole}, so it was cut off; {RESTORE}"),
+        _ => format!("has {has} bytes and a save of this name has {whole}, so it is another file under that name; open the file that the game wrote"),
+    };
 }
 
 fn unmatched_game_save_error(path: &Path, game: &Path) -> AppError
@@ -408,4 +420,20 @@ fn package_roots_description(roots: &PackageRoots) -> String
         roots.installed.display(),
         roots.bundled.display()
     );
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::what_the_size_says;
+
+    #[test]
+    fn a_file_that_is_no_whole_save_is_told_by_its_size()
+    {
+        let told = |size: u64| return what_the_size_says(size, 202_752);
+        assert!(told(0).starts_with("is empty") && told(0).contains("restore an earlier copy"));
+        assert!(told(100_000).starts_with("has 100,000 bytes and a whole save has 202,752, so it was cut off"));
+        let other = told(1_982_878);
+        assert!(other.contains("another file under that name") && !other.contains("cut off"), "a game never writes too much: {other}");
+    }
 }

@@ -5841,3 +5841,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "What changed" and `progress --history` say "Taxi, level 6–10" for five steps, "Ganton (tag 83, 84)" for two tags, and
   what stands before a colon once: "Trailer Park Hitman: Shannon, Roje". An evening that ended in "and 17 more" fits on
   its line, and the number of what is left out still counts each item.
+
+### 2026-12-29 — a file that is no whole save says why
+
+- The pages and commands tell an empty file, one that was cut off and a larger one under the name of a save apart, by
+  their sizes. "It was cut off, or it is no save of that game" stood for all three, with the id of the package.
