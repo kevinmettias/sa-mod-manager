@@ -227,6 +227,17 @@ pub(crate) fn darken(ui: &mut egui::Ui)
     *ui.visuals_mut() = visuals(true);
 }
 
+/// Colours for a slider on a card: egui draws the empty part of its bar like a control,
+/// which is all but the colour of the card, and the full part like marked text.
+pub(crate) fn show_bar_of_slider(ui: &mut egui::Ui)
+{
+    let visuals = ui.visuals_mut();
+    let colors = Colors::of(visuals);
+    visuals.widgets.inactive.bg_fill = mixed(colors.line, colors.faint, 0.2);
+    // The number beside it is marked with this too, and stays readable on it.
+    visuals.selection.bg_fill = mixed(colors.chosen, colors.accent, 0.4);
+}
+
 fn visuals(is_dark: bool) -> egui::Visuals
 {
     let colors = Colors::of_theme(is_dark);

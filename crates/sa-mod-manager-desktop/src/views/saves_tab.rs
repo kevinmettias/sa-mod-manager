@@ -9,9 +9,9 @@ use super::chips::choice;
 use super::hint::Explained;
 use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::moments::ago;
+use super::moments::{ago, has_twin};
 use super::map_view::saved_spot::SpotPictures;
-use self::save_card::{KnownOfSaves, SaveAction, SaveLine, has_twin};
+use self::save_card::{KnownOfSaves, SaveAction, SaveLine};
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{ListLine, LongList, card_group, counted, left_label, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
 use super::super::window::{
@@ -423,7 +423,7 @@ impl ManagerWindow
                 let before = snapshots.get(index.saturating_add(1)).and_then(|before| return newest_of(before));
                 let is_the_same = newest.is_some() && newest.map(state) == before.map(state);
                 let title = newest.and_then(|save| {
-                    return self.save_titles.of(&SavePlace::File(PathBuf::from(&save.path)), save.mtime_unix)?.line();
+                    return self.save_titles.of(&SavePlace::File(PathBuf::from(&save.path)), save.mtime_unix)?.line_among_others();
                 });
                 // How large it is is almost the same for all of them, so the hint says that.
                 let size = format!("{}, {}", counted(snapshot.files, "file", "files"), human_bytes(snapshot.bytes));

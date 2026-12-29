@@ -499,15 +499,18 @@ fn decimals(is_whole: bool, [least, most]: [f64; 2]) -> usize
     };
 }
 
-/// A slider from the least to the most. A save that has more or less keeps it
-/// until somebody moves the slider.
-/// A number with a slider. The one that stands for nothing to count is told by its word.
+/// A number with a slider from the least to the most. A save that has more or less keeps
+/// it until somebody moves the slider. The number that stands for nothing to count is told
+/// by its word.
 fn limited_number(ui: &mut egui::Ui, (field, row): (&SheetField, &SaveEditorRow), limits: [f64; 2], mut number: f64) -> ValueControl
 {
     let [least, most] = limits;
     let decimals = decimals(row.is_whole, limits);
+    // The knob stands at the end of its bar when the value is the highest.
+    ui.spacing_mut().item_spacing.x = 8.0;
     ui.spacing_mut().slider_width = (ui.available_width() - NUMBER_WIDTH - ui.spacing().item_spacing.x).max(40.0);
     ui.spacing_mut().interact_size.x = NUMBER_WIDTH;
+    crate::theme::show_bar_of_slider(ui);
     let mut slider = egui::Slider::new(&mut number, least..=most).max_decimals(decimals).clamping(egui::SliderClamping::Edits);
     if field.none.is_some() || field.is_percent
     {

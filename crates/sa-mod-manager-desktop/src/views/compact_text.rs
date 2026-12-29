@@ -5,10 +5,27 @@ use crate::theme::{self, colors};
 pub(super) use crate::capabilities::world_map::measures::distance_in_words;
 
 /// A reason as a sentence of its own, without the backticks that a terminal shows
-/// around a file name.
+/// around a file name, and without the number that Windows gives an error.
 pub(super) fn as_sentence(reason: &str) -> String
 {
-    return sa_mod_manager_engine::reporting::as_sentence(&reason.replace('`', ""));
+    return sa_mod_manager_engine::reporting::as_sentence(&without_error_numbers(&reason.replace('`', "")));
+}
+
+/// "The system cannot find the file specified. (os error 2)" says all of it before the
+/// brackets.
+fn without_error_numbers(reason: &str) -> String
+{
+    let mut parts = reason.split(" (os error ");
+    let mut told = parts.next().unwrap_or_default().to_string();
+    for part in parts
+    {
+        match part.split_once(')').filter(|(number, _)| return number.parse::<i32>().is_ok())
+        {
+            Some((_, rest)) => told.push_str(rest),
+            None => told.extend([" (os error ", part]),
+        }
+    }
+    return told;
 }
 
 /// The same words without the backticks around the names of commands and files, for
@@ -218,6 +235,15 @@ mod tests
             assert!(odd.sections.iter().all(|part| return part.format.font_id.family == egui::FontFamily::Proportional));
         });
         assert_eq!(plainly("Run `recover`."), "Run recover.");
+    }
+
+    #[test]
+    fn a_reason_of_windows_is_told_without_its_number()
+    {
+        let missing = "the save D:/a.b cannot be read: The system cannot find the file specified. (os error 2)";
+        assert_eq!(as_sentence(missing), "The save D:/a.b cannot be read: The system cannot find the file specified.");
+        assert_eq!(as_sentence("Access is denied. (os error 5); `backup` was left"), "Access is denied.; backup was left.");
+        assert_eq!(as_sentence("a name (os error x) that only looks like it"), "A name (os error x) that only looks like it.");
     }
 
     #[test]

@@ -151,10 +151,34 @@ pub(crate) fn lasting(seconds: u64) -> String
     };
 }
 
+/// `29 Dec 2026, 01:37`, and `29 Dec 2026, 01:37:52` where that is not enough.
+pub(super) fn moment(unix: u64, with_seconds: bool) -> String
+{
+    let written = local_datetime(unix);
+    // No time zone is some seconds off from another.
+    return if with_seconds { format!("{written}:{:02}", unix % 60) } else { written };
+}
+
+/// Whether two of these moments are told alike.
+pub(super) fn has_twin(unix: u64, all: &[u64]) -> bool
+{
+    let written = local_datetime(unix);
+    return all.iter().filter(|other| return local_datetime(**other) == written).count() > 1;
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn two_saves_of_one_minute_are_told_apart_by_their_seconds()
+    {
+        let all = [1_798_536_050, 1_798_536_052, 1_798_530_000];
+        assert_eq!(all.map(|unix| return has_twin(unix, &all)), [true, true, false]);
+        let [first, second, alone] = all.map(|unix| return moment(unix, has_twin(unix, &all)));
+        assert!(first.ends_with(":50") && second.ends_with(":52") && alone == local_datetime(1_798_530_000), "{first} {second} {alone}");
+    }
 
     #[test]
     fn a_day_is_named_from_where_it_is_seen()

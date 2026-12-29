@@ -15,7 +15,7 @@ use crate::workspace::SetRevisionSaves;
 use super::icons::{ICON_SIDE, Icon, icon_button};
 use super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::mod_tile::cut;
-use super::moments::ago;
+use super::moments::{ago, has_twin, moment};
 use super::toolbar::{NAME_WIDTH, bar_title};
 use crate::theme::{self, colors};
 use std::cmp::Reverse;
@@ -77,13 +77,21 @@ impl OfferedSave
     /// Its name and its time, each said once.
     fn line(&self) -> [String; 2]
     {
+        return self.line_among(&[]);
+    }
+
+    /// The same in a list of saves that were written at these times: the game may write two
+    /// within a minute.
+    fn line_among(&self, all: &[u64]) -> [String; 2]
+    {
         let time = if self.unix == 0 { String::new() } else { ago(self.unix) };
+        let written = || return moment(self.unix, has_twin(self.unix, all));
         let name = self.title.as_deref().or_else(|| return readable_name(&self.name));
         return match name
         {
-            Some(name) => [name.to_string(), if self.unix == 0 { time } else { local_datetime(self.unix) }],
+            Some(name) => [name.to_string(), if self.unix == 0 { time } else { written() }],
             None if self.unix == 0 => [self.name.clone(), time],
-            None => [local_datetime(self.unix), time],
+            None => [written(), time],
         };
     }
 }
@@ -107,7 +115,7 @@ pub(super) fn saves_to_open_lines(ui: &mut egui::Ui, saves: &[SaveToOpen], open:
         for save in saves
         {
             let [name, when] = &save.line;
-            let line = save_line(ui, save.mark, [name, when], open == Some(save.path.as_path()));
+            let line = save_line(ui, save.mark, [name, when], open.map(|open| return open == save.path.as_path()));
             if line.explained(hints::saves::OPEN_SAVE.named(name.as_str()).about(save.file.as_str())).clicked()
             {
                 chosen = Some(save.path.clone());
@@ -145,7 +153,7 @@ pub(super) fn dated(unix: u64, file: &str) -> String
 pub(super) fn told_of_save(titles: &SaveTitles, place: &SavePlace, unix: u64) -> String
 {
     let name = place.file_name();
-    let title = titles.of(place, unix).and_then(SaveTitle::line);
+    let title = titles.of(place, unix).and_then(SaveTitle::line_among_others);
     if title.is_none() && unix == 0
     {
         return readable_name(&name).unwrap_or("The chosen file").to_string();
@@ -172,7 +180,7 @@ impl ManagerWindow
             let name = readable_name(&save.name).unwrap_or("A save");
             return OfferedSave { title: Some(format!("{name} \u{b7} cannot be read")), ..save };
         }
-        return OfferedSave { title: title.and_then(SaveTitle::line), campaign: title.and_then(|title| return title.campaign.clone()), ..save };
+        return OfferedSave { title: title.and_then(SaveTitle::line_among_others), campaign: title.and_then(|title| return title.campaign.clone()), ..save };
     }
 
     /// What the game calls the save that a page shows and when it was written,
@@ -318,9 +326,10 @@ impl ManagerWindow
     {
         let mut saves = self.folder_saves();
         saves.sort_by_key(|save| return Reverse(save.unix));
+        let written: Vec<u64> = saves.iter().map(|save| return save.unix).collect();
         let named = saves.into_iter().map(|save| {
             let save = self.titled(save);
-            return SaveToOpen { line: save.line(), mark: save.campaign.as_ref().map(campaign_color), path: save.place.path(), file: save.name };
+            return SaveToOpen { line: save.line_among(&written), mark: save.campaign.as_ref().map(campaign_color), path: save.place.path(), file: save.name };
         });
         return named.collect();
     }
@@ -415,7 +424,7 @@ impl ManagerWindow
         let picked = self.save_source.picked();
         ui.set_width(MENU_WIDTH);
         ui.spacing_mut().item_spacing.y = 1.0;
-        if save_line(ui, None, ["The newest save", "follows the game"], picked.is_none()).explained(&hints::saves::NEWEST).clicked()
+        if save_line(ui, None, ["The newest save", "follows the game"], Some(picked.is_none())).explained(&hints::saves::NEWEST).clicked()
         {
             choice = Some(SaveChoice::Newest);
         }
@@ -427,12 +436,13 @@ impl ManagerWindow
             {
                 ui.add_space(8.0);
                 overline(ui, said_of_group(&name));
+                let written: Vec<u64> = saves.iter().map(|save| return save.unix).collect();
                 for save in saves
                 {
                     let save = self.titled(save);
-                    let [name, when] = save.line();
+                    let [name, when] = save.line_among(&written);
                     let mark = save.campaign.as_ref().map(campaign_color);
-                    let line = save_line(ui, mark, [&name, &when], picked == Some(&save.place));
+                    let line = save_line(ui, mark, [&name, &when], Some(picked == Some(&save.place)));
                     if line.explained(hints::saves::SHOW_SAVE.named(name.as_str()).about(save.name.as_str())).clicked()
                     {
                         choice = Some(SaveChoice::Save(save.place));
@@ -441,7 +451,7 @@ impl ManagerWindow
             }
         });
         ui.separator();
-        if save_line(ui, None, ["Another file\u{2026}", ""], false).explained(&hints::saves::OTHER_FILE).clicked()
+        if save_line(ui, None, ["Another file\u{2026}", ""], Some(false)).explained(&hints::saves::OTHER_FILE).clicked()
         {
             choice = Some(SaveChoice::Browse);
         }
@@ -485,9 +495,12 @@ pub(super) fn campaign_color(campaign: &Campaign) -> Color32
     return Color32::from_rgb(red, green, blue);
 }
 
-/// One save in the menu, with the mark of its story and its time at the right.
-fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], is_picked: bool) -> egui::Response
+/// One save in the menu, with the mark of its story and its time at the right. `picked` is
+/// whether it is the ticked one, and nothing in a list without a tick, which keeps no room
+/// for it.
+fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], picked: Option<bool>) -> egui::Response
 {
+    let is_picked = picked == Some(true);
     let (line, response) = ui.allocate_exact_size(vec2(ui.available_width(), LINE_HEIGHT), Sense::click());
     response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_picked, name));
     let colors = colors(ui);
@@ -507,7 +520,7 @@ fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], 
         let stripe = egui::Rect::from_min_max(pos2(line.left() + 1.0, line.top() + 6.0), pos2(line.left() + 4.0, line.bottom() - 6.0));
         ui.painter().rect_filled(stripe, CornerRadius::same(1), mark);
     }
-    let left = line.left() + 14.0 + ICON_SIDE;
+    let left = line.left() + if picked.is_some() { 14.0 + ICON_SIDE } else { 10.0 };
     let font = if is_picked { theme::strong_font(ui.style(), theme::BODY_SIZE) } else { FontId::proportional(theme::BODY_SIZE) };
     let room = line.right() - TIME_ROOM - left;
     let name = ui.fonts(|fonts| return with_its_end(name, fits_in(fonts, &font, room)));
@@ -570,6 +583,8 @@ mod tests
         let place = SavePlace::File(PathBuf::from(&digits));
         let known = OfferedSave { name: digits, title: Some("50%".to_string()), campaign: None, unix: 1_800_000_000, place };
         assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
+        let [_, when] = known.line_among(&[1_800_000_000, 1_800_000_002]);
+        assert!(when.ends_with(":00") && when.len() > known.line()[1].len(), "another was written in the same minute: {when}");
     }
 
     #[test]

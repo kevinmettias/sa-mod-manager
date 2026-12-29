@@ -4,6 +4,7 @@
 use eframe::egui::{self, CornerRadius, Margin, Stroke, vec2};
 use super::super::window::{ApplyReview, ManagerWindow, ReviewRow};
 use super::cards::{fold, overline};
+use super::compact_text::as_sentence;
 use super::hint::{Explained, Hint, Said};
 use super::hints;
 use super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
@@ -78,7 +79,7 @@ fn draw_review(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAnsw
     }
     for reason in [&review.refusal, &review.error].into_iter().flatten()
     {
-        notice(ui, Icon::Warning, danger, reason);
+        notice(ui, Icon::Warning, danger, &as_sentence(reason));
     }
     if review.stopped() > 0
     {

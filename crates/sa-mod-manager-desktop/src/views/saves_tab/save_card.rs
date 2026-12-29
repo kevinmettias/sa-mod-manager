@@ -5,8 +5,8 @@ use eframe::egui::{self, Align, CornerRadius, Layout, Rect, Sense, UiBuilder, Ve
 use super::super::chips::{badge, badge_width};
 use super::super::hint::{Explained, Hint};
 use super::super::hints;
-use super::super::local_datetime;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::moments::moment;
 use super::super::map_view::saved_spot::{SpotPictures, told_spot};
 use super::super::mod_tile::cut;
 use super::super::progress_marks::paint_bar;
@@ -81,21 +81,6 @@ struct CardParts
 {
     picture: Rect,
     words: Rect,
-}
-
-/// `29 Dec 2026, 01:37`, and `29 Dec 2026, 01:37:52` where that is not enough.
-fn moment(unix: u64, with_seconds: bool) -> String
-{
-    let written = local_datetime(unix);
-    // No time zone is some seconds off from another.
-    return if with_seconds { format!("{written}:{:02}", unix % 60) } else { written };
-}
-
-/// Whether two of these moments are told alike.
-pub(super) fn has_twin(unix: u64, all: &[u64]) -> bool
-{
-    let written = local_datetime(unix);
-    return all.iter().filter(|other| return local_datetime(**other) == written).count() > 1;
 }
 
 impl SaveLine<'_>
@@ -289,15 +274,6 @@ impl SaveWords
 mod tests
 {
     use super::*;
-
-    #[test]
-    fn two_saves_of_one_minute_are_told_apart_by_their_seconds()
-    {
-        let all = [1_798_536_050, 1_798_536_052, 1_798_530_000];
-        assert_eq!(all.map(|unix| return has_twin(unix, &all)), [true, true, false]);
-        let [first, second, alone] = all.map(|unix| return moment(unix, has_twin(unix, &all)));
-        assert!(first.ends_with(":50") && second.ends_with(":52") && alone == local_datetime(1_798_530_000), "{first} {second} {alone}");
-    }
 
     #[test]
     fn a_save_goes_by_what_the_game_calls_it()

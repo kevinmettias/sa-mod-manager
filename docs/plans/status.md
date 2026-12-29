@@ -6123,3 +6123,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - GTA IV: the checklist names the thirty cars for Stevie and says which are sold, and which Exotic Exports are delivered.
   The save keeps the order they are asked for in the record of a script. A save layout can have an `optional` anchor for
   that, and a `count_field` an `order`.
+
+### 2026-12-29 — sliders that are seen, and saves that are told apart
+
+- The bar of a slider in the save editor is seen in both themes: the full part in the accent, the empty part in grey, and
+  the knob no longer touches the number at the highest value.
+- A list of saves tells how long each was played where the game gives them no names (Saints Row 2), and the seconds where
+  two were written in the same minute. A list without a tick keeps no room for one.
+- The save editor and the review tell a reason of Windows as a sentence, without "(os error 2)".

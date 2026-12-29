@@ -4,6 +4,7 @@
 use eframe::egui::{self, Align, Layout, Margin, Sense, Stroke, vec2};
 use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle, SaveTitles};
 use super::super::chips::choice;
+use super::super::compact_text::as_sentence;
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
@@ -162,7 +163,7 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, saves: &[SaveTo
         if let Some(error) = &editor.error
         {
             let color = colors(ui).danger;
-            notice(ui, Icon::Warning, color, error);
+            notice(ui, Icon::Warning, color, &as_sentence(error));
         }
         titled_card(ui, Icon::Saves, &hints::save_editor::OPEN_A_SAVE, |ui| {
             told(ui, "Every value of it can be looked at, and those that are understood can be changed. Nothing is written until you apply the changes to the save.");
@@ -235,7 +236,7 @@ fn notices(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<
     let [danger, warning] = [colors(ui).danger, colors(ui).warning];
     if let Some(error) = &editor.error
     {
-        notice(ui, Icon::Warning, danger, error);
+        notice(ui, Icon::Warning, danger, &as_sentence(error));
     }
     if let Some(text) = editor.loaded.as_ref().and_then(|loaded| return loaded.warning.as_ref())
     {

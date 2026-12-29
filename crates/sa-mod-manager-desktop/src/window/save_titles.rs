@@ -33,6 +33,15 @@ impl SaveTitle
         return (!parts.is_empty()).then(|| return parts.join("  ·  "));
     }
 
+    /// The same in a list of saves. Where the game gives its saves no names, one after the
+    /// other has the same percentage, so there it is told how long each was played.
+    pub(crate) fn line_among_others(&self) -> Option<String>
+    {
+        let line = self.line()?;
+        let played = self.played.as_ref().filter(|_| return self.name.is_none());
+        return Some(played.map_or(line.clone(), |played| return format!("{line}  \u{b7}  {played}")));
+    }
+
     /// The percentage as a share of one, for a bar.
     pub(crate) fn share(&self) -> Option<f32>
     {
@@ -104,6 +113,10 @@ mod tests
         assert_eq!(title(Some("Big Smoke"), Some("1.6%")).line().as_deref(), Some("Big Smoke  ·  1.6%"));
         assert_eq!(title(None, Some("50%")).line().as_deref(), Some("50%"));
         assert_eq!(title(None, None).line(), None);
+        let played = |title: SaveTitle| return SaveTitle { played: Some("2 h played".to_string()), ..title }.line_among_others();
+        assert_eq!(played(title(None, Some("50%"))).as_deref(), Some("50%  \u{b7}  2 h played"), "many saves are at 50%");
+        assert_eq!(played(title(Some("Big Smoke"), Some("1.6%"))).as_deref(), Some("Big Smoke  \u{b7}  1.6%"));
+        assert_eq!(played(title(None, None)), None, "the list has the name of the file or the time");
         assert_eq!(title(None, Some("25%")).share(), Some(0.25));
         assert_eq!((title(None, Some("half")).share(), title(None, None).share()), (None, None));
     }
