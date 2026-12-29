@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 const MODEL: usize = 4;
 const LOCKED_CHANCE: usize = 9;
 /// A generator that is switched to more cars than this never runs out.
-const MOST_COUNTED_CARS: i32 = 100;
+pub(super) const MOST_COUNTED_CARS: i32 = 100;
 
 /// The flag of a generator that works however many cars are parked around.
 const IGNORES_LIMIT: i32 = 2;
@@ -33,7 +33,7 @@ pub(super) struct ParkedCar
     pub(super) locked_chance: i32,
 }
 
-/// The commands that [`scripted`] looks at.
+/// The commands that [`scripted`] and [`created`] look at.
 pub(super) const COMMANDS: [&Command; 3] =
     [&CREATE_CAR_GENERATOR, &CREATE_CAR_GENERATOR_WITH_PLATE, &SWITCH_CAR_GENERATOR];
 
@@ -48,6 +48,13 @@ pub(super) fn scripted(script: &Script, calls: &[Call]) -> Vec<ParkedCar>
         let left_at: BTreeMap<usize, i32> = amounts.collect();
         return !left_at.is_empty() && left_at.values().all(|amount| return *amount > MOST_COUNTED_CARS);
     };
+    return created(script, calls).into_iter().filter(|(handle, _)| return stays(*handle)).map(|(_, car)| return car).collect();
+}
+
+/// Every parked car of the script with the global that keeps its generator, whether it
+/// is there or not.
+pub(super) fn created(script: &Script, calls: &[Call]) -> Vec<(u16, ParkedCar)>
+{
     return calls
         .iter()
         .filter(|call| return call.is(&CREATE_CAR_GENERATOR) || call.is(&CREATE_CAR_GENERATOR_WITH_PLATE))
@@ -69,7 +76,7 @@ pub(super) fn scripted(script: &Script, calls: &[Call]) -> Vec<ParkedCar>
                 can_be_left_out: false,
                 locked_chance: integer(LOCKED_CHANCE)?,
             };
-            return stays(*handle).then_some(car);
+            return Some((*handle, car));
         })
         .collect();
 }

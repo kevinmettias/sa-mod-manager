@@ -5465,3 +5465,14 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Each of the 26 names its cash and respect, from the easiest fight to the hardest, added up from the waves in the table
   of the game. The table and the save are joined by the objects of the city.
+
+### 2026-12-28 — the map shows where the vehicles of a mission wait
+
+- A mission, race, school or stadium event of San Andreas that brings vehicles shows small dots where they stand, once
+  it is pointed at or selected: 63 vehicles, read from the car generators of the game's script. `map --marker` counts
+  them.
+- `[[places]]` of `world-map.toml` can belong to certain items: the codec names `category/item` with each place. One
+  place is no longer counted in the plural.
+- Their number in the card is a link that brings all of them into view, beside the card where they fit and on the whole
+  map where they do not. The way to the next stop of a route now does the same: one end of a long one was out of view.
+- A handful of such places are larger and lie on the other marks. The 569 houses for the burglary stay under them.

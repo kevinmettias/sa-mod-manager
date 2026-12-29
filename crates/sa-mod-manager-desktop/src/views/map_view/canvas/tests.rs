@@ -2,6 +2,7 @@ use super::*;
 use super::super::view_controls::OVERLAY_MARGIN;
 use super::super::super::icons::ICON_BUTTON_SIDE;
 use crate::capabilities::world_map::satellite::SatelliteSource;
+use crate::capabilities::world_map::useful_places::{UsefulPlace, UsefulPlaces, UsefulPlacesSpec};
 use super::super::super::super::window::{DistrictLabel, SessionView, sample_map, sample_sessions};
 
 const SCREEN: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
@@ -311,6 +312,50 @@ fn on_a_route_the_whole_way_to_the_stop_is_shown_beside_its_card()
     let before = panel.camera;
     panel.uncover(&map, SCREEN, (card, floor));
     assert_eq!(panel.camera, before, "the map is the user's to move after that");
+}
+
+/// Where the second marker and these places are on the screen once the places that serve
+/// it were asked for, with its card there.
+fn shown_with_what_serves(near: &[Pos2], card: Rect) -> Vec<Pos2>
+{
+    let context = egui::Context::default();
+    let mut map = sample_map();
+    let second = map.model.markers.get(1).expect("the sample has markers").clone();
+    let its_own = format!("{}/{}", second.category, second.item_id);
+    let place = |at: Pos2, items: &str| {
+        return UsefulPlace { world: map.world_at(at).expect("a place on the map"), items: Some(items.to_string()) };
+    };
+    let mut places: Vec<UsefulPlace> = near.iter().map(|at| return place(*at, &its_own)).collect();
+    // What serves another item is not asked for.
+    places.push(place(pos2(0.01, 0.99), "other/item"));
+    let spec = UsefulPlacesSpec { name: "Cars".to_string(), items: vec!["*".to_string()], codec: "demo.cars".to_string(), note: None };
+    Arc::get_mut(&mut map.model.landmarks).expect("nobody else has this map").useful_places = vec![UsefulPlaces { spec, places }];
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    panel.look_at(&map, &second);
+    panel.go_to_serving(0);
+    panel.uncover(&map, SCREEN, (card, SCREEN.bottom()));
+    let placed = panel.camera.placed(SCREEN, PICTURE);
+    return near.iter().chain([&SECOND_MARKER]).map(|at| return placed.lerp_inside(at.to_vec2())).collect();
+}
+
+#[test]
+fn the_places_that_serve_an_item_come_into_view_beside_its_card()
+{
+    let card = Rect::from_min_max(pos2(220.0, 10.0), pos2(390.0, 300.0));
+    let beside = shown_with_what_serves(&[pos2(0.5, 0.1), pos2(0.6, 0.4)], card);
+    assert!(beside.iter().all(|at| return SCREEN.contains(*at) && at.x < card.left()), "{beside:?}");
+}
+
+#[test]
+fn places_too_far_apart_for_the_room_beside_the_card_are_shown_on_the_whole_map()
+{
+    let far = [pos2(0.05, 0.05), pos2(0.9, 0.8)];
+    for card in [Rect::from_min_max(pos2(220.0, 10.0), pos2(390.0, 300.0)), SCREEN.shrink(5.0)]
+    {
+        let shown = shown_with_what_serves(&far, card);
+        assert!(shown.iter().all(|at| return SCREEN.contains(*at)), "{shown:?}");
+    }
 }
 
 #[test]

@@ -175,6 +175,8 @@ fn apply_view(
         // How much is done in each district.
         "land" => ui.map_panel.land_shown = value == "true",
         "shares" => ui.map_panel.shares_shown = value == "true",
+        // The places that belong to the selected item, by the number of their kind.
+        "serving" => ui.map_panel.go_to_serving(value.parse().unwrap_or_default()),
         // What the last time of playing brought, or one so many before it.
         "session" => ui.map_panel.open_last_session(value.parse().unwrap_or_default()),
         // Shown and not kept: a picture sets no pin.

@@ -26,7 +26,7 @@ use super::schema::{
 };
 use super::route::distance;
 use super::transform::MapTransform;
-use super::useful_places::{UsefulPlaces, UsefulPlacesSpec};
+use super::useful_places::{UsefulPlace, UsefulPlaces, UsefulPlacesSpec};
 use super::{MapImage, MarkerPosition, NamedArea, NumberedPlaces, PlaceNumbers};
 use std::sync::Arc;
 
@@ -992,7 +992,7 @@ fn read_useful_places(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> V
         {
             Ok(positions) =>
             {
-                let places = positions.into_iter().map(|position| return position.world).collect();
+                let places = positions.into_iter().map(|position| return UsefulPlace { world: position.world, items: position.id }).collect();
                 found.push(UsefulPlaces { spec: spec.clone(), places });
             }
             Err(reason) => notes.push(format!("{}: {}", spec.name, own_words(&reason))),

@@ -2,6 +2,7 @@ use super::*;
 
 mod burglary;
 mod real_data;
+mod reward_vehicles;
 mod script_places;
 mod vehicle_jobs;
 

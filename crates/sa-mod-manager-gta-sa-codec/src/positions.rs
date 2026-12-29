@@ -8,6 +8,7 @@ mod landmarks;
 mod level;
 mod parked_cars;
 mod races;
+mod reward_vehicles;
 mod script;
 mod starts;
 mod vehicle_jobs;
@@ -95,12 +96,14 @@ enum Source
     Girlfriends,
     /// The vans that start the burglary job, with the garage each belongs to.
     Burglary,
+    /// The vehicles that wait on the map from the moment an item is done.
+    RewardVehicles,
     /// The doors of all buildings and interiors, in the order in which a save
     /// numbers them.
     Doors,
 }
 
-const CODECS: [(&str, Source); 25] = [
+const CODECS: [(&str, Source); 26] = [
     ("gta-sa.tag-positions", Source::GangTags),
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
@@ -125,6 +128,7 @@ const CODECS: [(&str, Source); 25] = [
     ("gta-sa.school-medal-positions", Source::Starts(starts::SCHOOL_MEDALS)),
     ("gta-sa.triathlon-positions", Source::Starts(starts::TRIATHLONS)),
     ("gta-sa.burglary-positions", Source::Burglary),
+    ("gta-sa.reward-vehicle-positions", Source::RewardVehicles),
     ("gta-sa.door-positions", Source::Doors),
 ];
 
@@ -172,6 +176,7 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
         Source::Properties => landmarks::properties(&script()?),
         Source::Zones => level::zone_markers(read)?,
         Source::Girlfriends => landmarks::girlfriends(&script()?),
+        Source::RewardVehicles => reward_vehicles::markers(&script()?),
         Source::Burglary =>
         {
             let vans = burglary::starts(read)?;

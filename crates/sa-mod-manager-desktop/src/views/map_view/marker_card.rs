@@ -261,9 +261,14 @@ fn card_rows(
         let place = map.model.district_at(end).map_or_else(|| return format!("at {x:.0}, {y:.0}"), |name| return format!("in {name}"));
         explained_value(ui, &hints::ENDS, &format!("{length}{place}"), quiet);
     }
-    for (_, useful) in serving(map, marker)
+    for (kind, useful) in serving(map, marker)
     {
-        explained_value(ui, hints::USEFUL_PLACES.named(&useful.spec.name), &count_in_words(useful), quiet);
+        explained_row(ui, hints::USEFUL_PLACES.named(&useful.spec.name), |ui| {
+            if ui.link(count_in_words(useful, marker)).explained(&hints::USEFUL_PLACES_LINK).clicked()
+            {
+                action = Some(MapAction::ShowServing(kind));
+            }
+        });
     }
     if !marker.characters.is_empty()
     {

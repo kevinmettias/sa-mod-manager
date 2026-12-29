@@ -119,6 +119,9 @@ enum MapAction
     Deselect,
     /// Show the boundary of the city or district with this name, or take it away.
     Outline(String),
+    /// Bring the places of this kind that serve the selected item into view, by their place
+    /// in the model's list.
+    ShowServing(usize),
     /// Show it beside the others that are shown, or take it out from among them.
     OutlineToo(String),
     /// The selected marker belongs at this picture point, 0 to 1 on both axes.
@@ -403,6 +406,7 @@ impl ManagerWindow
             }
             MapAction::Outline(name) => self.map_panel.outline(name),
             MapAction::Visit(name) => self.map_panel.outline_all(vec![name]),
+            MapAction::ShowServing(kind) => self.map_panel.go_to_serving(kind),
             MapAction::OutlineToo(name) => self.map_panel.outline_too(map, &name),
             MapAction::SelectPin(id) =>
             {

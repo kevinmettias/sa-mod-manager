@@ -219,10 +219,15 @@ hints! {
         why: "You know where you will come out, and can plan the next thing from there.",
         when: "When you line up several things after each other.",
     }
-    USEFUL_PLACES = "Places that help with it" {
-        what: "How many places of this kind help with the item. While the item is selected, the map shows them as small dots.",
+    USEFUL_PLACES_LINK = "Show them all" {
+        what: "A click moves the map until every one of the small dots is in view, together with the item.",
+        why: "They can lie in another city, where you would have to look for them.",
+        when: "When you want to see where they are before you decide which one to go to.",
+    }
+    USEFUL_PLACES = "Places that belong to it" {
+        what: "How many places of this kind belong to the item. While the item is selected, the map shows them as small dots.",
         why: "You find a fitting place close to you without looking it up.",
-        when: "When the item needs something that is found or done in many places.",
+        when: "When the item needs something that is found in many places, or puts something on the map.",
     }
     PLAYABLE_BY = "Playable by" {
         what: "The characters that can do this. With anybody else it does not start.",

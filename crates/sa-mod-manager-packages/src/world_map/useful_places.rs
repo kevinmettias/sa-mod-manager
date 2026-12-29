@@ -64,18 +64,62 @@ impl UsefulPlacesSpec
     }
 }
 
+/// One such place in the installed game.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsefulPlace
+{
+    pub world: [f64; 2],
+    /// The pattern of the items that it serves, where the codec names them. Without it the
+    /// place serves all items of its kind.
+    pub items: Option<String>,
+}
+
 /// Such places as they are in the installed game.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UsefulPlaces
 {
     pub spec: UsefulPlacesSpec,
-    pub places: Vec<[f64; 2]>,
+    pub places: Vec<UsefulPlace>,
 }
 
 impl UsefulPlaces
 {
-    pub fn serves(&self, marker: &MapMarker) -> bool
+    /// The places that serve this item.
+    pub fn of(&self, marker: &MapMarker) -> impl Iterator<Item = [f64; 2]>
     {
-        return self.spec.serves(&marker.category, &marker.item_id);
+        return self.serving(&marker.category, &marker.item_id);
+    }
+
+    fn serving(&self, category: &str, item: &str) -> impl Iterator<Item = [f64; 2]>
+    {
+        let key = item_key(category, item);
+        let places = if self.spec.serves(category, item) { self.places.as_slice() } else { &[] };
+        let is_for = move |place: &&UsefulPlace| return place.items.as_ref().is_none_or(|pattern| return matches_pattern(pattern, &key));
+        return places.iter().filter(is_for).map(|place| return place.world);
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::{UsefulPlace, UsefulPlaces, UsefulPlacesSpec};
+
+    #[test]
+    fn a_place_serves_the_items_that_the_codec_names_with_it_or_all()
+    {
+        let place = |x: f64, items: Option<&str>| return UsefulPlace { world: [x, 0.0], items: items.map(str::to_string) };
+        let cars = UsefulPlaces {
+            spec: UsefulPlacesSpec {
+                name: "Cars".to_string(),
+                items: vec!["missions/*".to_string()],
+                codec: "demo.cars".to_string(),
+                note: None,
+            },
+            places: vec![place(1.0, Some("missions/first")), place(2.0, Some("missions/*")), place(3.0, None), place(4.0, Some("races/loop"))],
+        };
+        let of = |category: &str, item: &str| return cars.serving(category, item).map(|[x, _]| return x).collect::<Vec<f64>>();
+        assert_eq!(of("missions", "first"), [1.0, 2.0, 3.0]);
+        assert_eq!(of("missions", "second"), [2.0, 3.0]);
+        assert!(of("races", "loop").is_empty(), "the package names no races");
     }
 }

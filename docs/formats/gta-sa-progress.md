@@ -480,6 +480,8 @@ tires, and is paid by prostitutes. The sums of money were not checked.
 | Girlfriends | the car at 50%, the gift at 100%. Barbara switches the penalties of an arrest off and Katie those of a death, for as long as they are with CJ |
 | Stunt jumps | $500 each, as the script registers them; the program pays $10,000 for the last (`StuntJumpManager.cpp`) |
 
+- `gta-sa.reward-vehicle-positions` gives the place of each vehicle with the items that bring it, for the map: the
+  models that a script gives, among the generators it switches on one by one.
 - Each of these vehicles stands in the block of car generators of both saves, with the model and the place of the
   script. In save 1 the Savanna of Cesar Vialpando is on, which is done there, and all others are off; in save 2
   all are off (measured).

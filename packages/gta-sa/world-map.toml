@@ -127,6 +127,13 @@ items = ["burglary/burglar"]
 position = { codec = "gta-sa.burglary-house-positions" }
 note = "Their doors open only while the job runs. By the game's files that is from 23:00 on for most of them, and from 20:00 on for some in San Fierro."
 
+# The codec names the items with each vehicle, so each is shown with its own.
+[[places]]
+name = "Vehicles it brings"
+items = ["missions_*/*", "races/*", "schools/*", "school_gold_medals/*", "challenges/*"]
+position = { codec = "gta-sa.reward-vehicle-positions" }
+note = "It waits here once you have earned it, and another one comes when you take it."
+
 [[layer]]
 category = "assets"
 position = { codec = "gta-sa.asset-positions" }

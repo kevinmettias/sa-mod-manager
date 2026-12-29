@@ -2504,7 +2504,7 @@ many there are.
 |---|---|---|
 | `name` | **required** | What they are, as the card has it: `Houses to rob`. |
 | `items` | **required** | The items they serve, as `category/item`. |
-| `position` | **required** | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). |
+| `position` | **required** | `{ codec = "…" }`, the codec that gives them with [`marker_positions`](#codec-operations). Where it names ids, each is `category/item`, with `*` for any characters, and the place is shown with these items only. |
 | `note` | – | One or two sentences, shown at each dot. |
 
 **Do not put pictures, icons or coordinates out of the game into the package.** They belong to the game's maker.

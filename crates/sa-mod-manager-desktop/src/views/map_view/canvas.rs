@@ -195,7 +195,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
             {
                 let named = next.as_ref().and_then(|next| return next.at(pointer, &marks));
                 let mark = named.or_else(|| return marks.at(pointer)).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
-                mark.or_else(|| return useful.at(pointer).map(Under::Useful))
+                let useful_spot = useful.at(pointer).map(Under::Useful);
+                if useful.are_few() { useful_spot.or(mark) } else { mark.or(useful_spot) }
             }
         };
     });
@@ -266,9 +267,17 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     });
     let at_player = pointer.filter(|_| return held.is_none());
     let player = players.draw(&painter, false, at_player);
-    useful.draw(&behind, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
+    let useful_spot = if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None };
+    if !useful.are_few()
+    {
+        useful.draw(&behind, useful_spot);
+    }
     further.draw(&behind, map);
     marks.draw(&painter, panel, map, &people, hovered);
+    if useful.are_few()
+    {
+        useful.draw(&behind, useful_spot);
+    }
     if let Some(next) = &next
     {
         next.draw(&painter, panel.marks_seen);

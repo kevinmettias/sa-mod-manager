@@ -538,10 +538,12 @@ fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<()
     {
         println!("ends at: {x:.3}, {y:.3}");
     }
-    for useful in model.landmarks.useful_places.iter().filter(|useful| return useful.serves(marker))
+    let serving = model.landmarks.useful_places.iter().map(|useful| return (useful, useful.of(marker).count()));
+    for (useful, count) in serving.filter(|(_, count)| return *count > 0)
     {
+        let places = if count == 1 { "place" } else { "places" };
         let note = useful.spec.note.as_ref().map(|note| return format!(" {note}")).unwrap_or_default();
-        println!("{}: {} places.{note}", useful.spec.name, useful.places.len());
+        println!("{}: {count} {places}.{note}", useful.spec.name);
     }
     if !marker.characters.is_empty()
     {

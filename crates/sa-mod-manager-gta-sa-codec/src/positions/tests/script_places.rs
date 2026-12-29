@@ -8,7 +8,7 @@ use super::{
 const LOS_SANTOS: &str = "gta-sa.los-santos-mission-positions";
 const PLAYER: u16 = 3;
 
-fn script_name(name: &str) -> Vec<u8>
+pub(super) fn script_name(name: &str) -> Vec<u8>
 {
     return call(0x03A4, &[label(name)]);
 }
@@ -34,7 +34,7 @@ fn set_float(number: u16, value: f32) -> Vec<u8>
     return call(0x0005, &[global(number), float(value)]);
 }
 
-fn main_script(parts: &[Vec<u8>]) -> impl Fn(&str) -> Option<Vec<u8>> + use<>
+pub(super) fn main_script(parts: &[Vec<u8>]) -> impl Fn(&str) -> Option<Vec<u8>> + use<>
 {
     let bytes = parts.concat();
     return move |path| return (path == SCRIPT_FILE).then(|| return bytes.clone());

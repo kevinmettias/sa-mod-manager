@@ -673,6 +673,9 @@ pub(crate) struct MapPanelState
     pub(crate) fit_wanted: bool,
     /// Show the way to the next stop as soon as its card has a place.
     pub(super) way_wanted: bool,
+    /// Bring the places of this kind that serve the selected item into view, by their
+    /// place in the model's list.
+    serving_wanted: Option<usize>,
     /// Show the boundaries of these places when the map is next drawn.
     pub(super) area_wanted: Option<(Vec<String>, Approach)>,
     /// The places that were picked, whose boundaries are shown.
@@ -989,7 +992,7 @@ impl MapPanelState
         self.menu_marker = None;
         self.link = None;
         (self.outlined, self.area_wanted) = (Vec::new(), None);
-        self.fit_wanted = false;
+        (self.fit_wanted, self.serving_wanted) = (false, None);
         (self.route_wanted, self.route_start, self.route_through) = (false, None, None);
         (self.changes, self.changes_wanted, self.changes_in_view, self.session) = (None, false, false, None);
         self.forget_view();
@@ -1263,6 +1266,12 @@ impl MapPanelState
         self.notice = None;
     }
 
+    /// Bring the places of this kind that serve the selected item into view, beside its card.
+    pub(crate) fn go_to_serving(&mut self, kind: usize)
+    {
+        (self.serving_wanted, self.card_opened) = (Some(kind), true);
+    }
+
     pub(crate) fn select_pin(&mut self, id: u32)
     {
         self.selected = None;
@@ -1270,12 +1279,11 @@ impl MapPanelState
         self.card_opened = true;
     }
 
-    /// Show the way to the next stop from its start to its end, in the largest part of
-    /// the map that the card and the bar below `floor` leave. Returns whether there is
+    /// Show the way to the next stop from its start to its end. Returns whether there is
     /// a way, and room for it.
     fn show_way(&mut self, map: &ShownMap, canvas: egui::Rect, (card, floor): (egui::Rect, f32)) -> bool
     {
-        let (Some(route), Some(picture)) = (&self.route, map.picture_size()) else
+        let Some(route) = &self.route else
         {
             return false;
         };
@@ -1284,8 +1292,38 @@ impl MapPanelState
             return false;
         };
         let ends = [route.here(), stop.world];
-        let places = leg.line.iter().chain(&ends).filter_map(|world| return map.place_of(*world));
-        let Some(way) = places.map(|place| return egui::Rect::from_min_max(place, place)).reduce(|one, other| return one.union(other)) else
+        let places: Vec<[f64; 2]> = leg.line.iter().chain(&ends).copied().collect();
+        return self.show_beside(map, canvas, &places, (card, floor));
+    }
+
+    /// Show the selected item with every place of a kind that serves it, such as the
+    /// vehicles that it brings. A card that leaves no room for them lies on some of them.
+    /// Returns whether there are any.
+    fn show_serving(&mut self, map: &ShownMap, canvas: egui::Rect, kind: usize, below_card: (egui::Rect, f32)) -> bool
+    {
+        let (Some(useful), Some(marker)) = (map.model.landmarks.useful_places.get(kind), self.selected_marker(map)) else
+        {
+            return false;
+        };
+        let places: Vec<[f64; 2]> = useful.of(marker).chain(marker.world).collect();
+        if self.show_beside(map, canvas, &places, below_card)
+        {
+            return true;
+        }
+        let (Some(part), Some(picture)) = (part_with(map, &places), map.picture_size()) else
+        {
+            return false;
+        };
+        self.camera.show_part(canvas, picture, part, WAY_ZOOM);
+        return true;
+    }
+
+    /// Bring all these places of the world into view, in the largest part of the map that
+    /// the card and the bar below `floor` leave, or on the whole map when they lie too far
+    /// apart for that. Returns whether there is room.
+    fn show_beside(&mut self, map: &ShownMap, canvas: egui::Rect, places: &[[f64; 2]], (card, floor): (egui::Rect, f32)) -> bool
+    {
+        let (Some(part), Some(picture)) = (part_with(map, places), map.picture_size()) else
         {
             return false;
         };
@@ -1297,7 +1335,13 @@ impl MapPanelState
         {
             return false;
         }
-        self.camera.show_part_in(room, canvas, picture, way, WAY_ZOOM);
+        self.camera.show_part_in(room, canvas, picture, part, WAY_ZOOM);
+        let placed = self.camera.placed(canvas, picture);
+        let seen = egui::Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
+        if !canvas.contains_rect(seen)
+        {
+            self.camera.show_part(canvas, picture, part, WAY_ZOOM);
+        }
         return true;
     }
 
@@ -1311,6 +1355,11 @@ impl MapPanelState
             return;
         }
         if std::mem::take(&mut self.way_wanted) && self.show_way(map, canvas, (card, floor))
+        {
+            return;
+        }
+        if let Some(kind) = self.serving_wanted.take()
+            && self.show_serving(map, canvas, kind, (card, floor))
         {
             return;
         }
@@ -1602,6 +1651,13 @@ pub(crate) struct MapReading<'a>
     pub(crate) marks: &'a ManualMarks,
     /// The game of this folder runs.
     pub(crate) is_running: bool,
+}
+
+/// The smallest part of the picture that has all these places of the world.
+fn part_with(map: &ShownMap, places: &[[f64; 2]]) -> Option<egui::Rect>
+{
+    let places = places.iter().filter_map(|world| return map.place_of(*world));
+    return places.map(|place| return egui::Rect::from_min_max(place, place)).reduce(|one, other| return one.union(other));
 }
 
 #[cfg(test)]
