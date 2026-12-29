@@ -365,7 +365,7 @@ impl Checked<'_>
     {
         let save = self.save.display().to_string();
         let found = self.scratch.command(self.game_root, &["map", &save, "--places"]);
-        let kinds = found["kinds"].as_array().expect("kinds of places");
+        let kinds = found.get("kinds").and_then(serde_json::Value::as_array).expect("kinds of places");
         for (name, count) in expected
         {
             let kind = kinds.iter().find(|kind| return kind["name"] == *name);
