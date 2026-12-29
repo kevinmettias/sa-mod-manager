@@ -1,7 +1,7 @@
 //! The words a template is made of. Both languages have the same ones: names, numbers,
 //! texts, marks and the lines that begin with `#`.
 
-mod literals;
+pub(crate) mod literals;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
@@ -112,6 +112,14 @@ impl<'t> Scanner<'t>
                 _ if blank > 0 => blank,
                 _ if rest.starts_with("//") => rest.find('\n').unwrap_or(rest.len()),
                 _ if rest.starts_with("/*") => rest.find("*/").map_or(rest.len(), |end| return end.saturating_add(2)),
+                // What an editor or a wrong encoding left between the words.
+                _ if rest.starts_with(['\u{FEFF}', '\u{FFFD}']) => 3,
+                // A template only has letters of ASCII outside of its texts.
+                _ if self.dialect == Dialect::Template && !rest.is_empty() && !rest.starts_with(|first: char| return first.is_ascii()) => {
+                    rest.chars().next().map_or(1, char::len_utf8)
+                }
+                // A line may go on in the next one.
+                _ if rest.starts_with('\\') && rest.get(1..).is_some_and(|next| return next.trim_start_matches([' ', '\t', '\r']).starts_with('\n')) => 1,
                 _ => return,
             };
             self.take(length);
@@ -139,14 +147,22 @@ impl<'t> Scanner<'t>
         }
         if first.is_alphabetic() || first == '_'
         {
-            let length = rest.find(|character: char| return !character.is_alphanumeric() && character != '_').unwrap_or(rest.len());
+            let is_ascii = self.dialect == Dialect::Template;
+            let belongs = |character: char| return character == '_' || if is_ascii { character.is_ascii_alphanumeric() } else { character.is_alphanumeric() };
+            let length = rest.find(|character: char| return !belongs(character)).unwrap_or(rest.len());
             return Some(Word::Name(names.of(self.take(length))));
         }
         if matches!(first, '"' | '\'')
         {
-            let (word, length) = literals::quoted(rest, first);
+            let (word, length) = literals::quoted(rest, first, self.dialect);
             self.take(length);
             return Some(word);
+        }
+        // `$name` is only the name in a template, and `$` a place in a pattern.
+        if first == '$' && self.dialect == Dialect::Template && rest.chars().nth(1).is_some_and(|next| return next.is_alphabetic() || next == '_')
+        {
+            self.take(1);
+            return self.next_word(false, names);
         }
         if let Some(mark) = MARKS.into_iter().find(|mark| return rest.starts_with(mark))
         {

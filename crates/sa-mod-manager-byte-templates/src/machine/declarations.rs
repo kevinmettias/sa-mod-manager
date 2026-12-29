@@ -8,6 +8,7 @@ use super::types::{Concrete, Extent, Kind};
 use super::values::Value;
 use super::{Flow, Machine, Stop};
 use crate::names::Name;
+use crate::outcome::Level;
 use crate::syntax::{AttributeKind, Declaration, Role, Scalar};
 
 impl<'t> Machine<'t>
@@ -21,31 +22,27 @@ impl<'t> Machine<'t>
             self.declare_variable(declaration)?;
             return Ok(Flow::Next);
         }
-        let position = self.position;
-        let bits = self.bits;
         if let Some(section) = &declaration.section
         {
-            if self.whole(section)? != 0
+            let number = self.whole(section)?;
+            if number != 0
             {
-                return Err(self.fault("only the file itself can be read here, and no other section"));
+                return self.place_in_section(declaration, number);
             }
         }
+        let position = self.position;
+        let bits = self.bits;
         if let Some(at) = &declaration.at
         {
             let address = self.whole(at)?;
             self.position = self.place_at(address)?;
             self.bits = None;
         }
-        let at = self.position;
-        let (node, flow) = self.place_declared(declaration)?;
-        if let Some(node) = node
-        {
-            self.fix_declared_size(at, node, declaration)?;
-            self.dress(node, &declaration.attributes)?;
-            self.remember(declaration, node);
-        }
+        let flow = self.place_and_dress(declaration)?;
         let stays = declaration.attributes.iter().any(|attribute| return attribute.kind == AttributeKind::NoAddress);
-        if declaration.at.is_some() || stays
+        // What the template itself puts somewhere is where it goes on. In a structure it is not.
+        let comes_back = declaration.at.is_some() && !self.is_at_top();
+        if comes_back || stays
         {
             self.position = position;
             self.bits = bits;
@@ -53,6 +50,20 @@ impl<'t> Machine<'t>
         else
         {
             self.go_back_in_union();
+        }
+        return Ok(flow);
+    }
+
+    /// Places something where the template is now, with everything that is said about it.
+    pub(super) fn place_and_dress(&mut self, declaration: &'t Declaration) -> Result<Flow, Stop>
+    {
+        let at = self.position;
+        let (node, flow) = self.place_declared(declaration)?;
+        if let Some(node) = node
+        {
+            self.fix_declared_size(at, node, declaration)?;
+            self.remember(declaration, node);
+            self.dress(node, &declaration.attributes)?;
         }
         return Ok(flow);
     }
@@ -139,7 +150,16 @@ impl<'t> Machine<'t>
         let mut hold = self.hold_of(&concrete)?;
         let given = match (&declaration.initial, declaration.role)
         {
-            (_, Role::Input) => self.input(name, matches!(hold, Hold::Text)),
+            (initial, Role::Input) => match (self.input(name, matches!(hold, Hold::Text)), initial)
+            {
+                (Some(given), _) => Some(given),
+                (None, Some(initial)) => Some(self.evaluate(initial)?),
+                (None, None) => {
+                    let text = self.program.names.text(name);
+                    self.say(Level::Warning, format!("`{text}` was not given"));
+                    None
+                }
+            },
             (Some(initial), _) => Some(self.evaluate(initial)?),
             (None, _) => None,
         };
@@ -222,10 +242,15 @@ impl<'t> Machine<'t>
             let hold = if matches!(empty, Value::Text(_)) { Hold::Text } else { Hold::Row(scalar) };
             return self.keep(name, declaration, empty, hold);
         };
-        let given = self.plain_of(initial)?;
+        let mut given = self.plain_of(initial)?;
         if let Value::Text(_) = given
         {
             return self.keep(name, declaration, given, Hold::Text);
+        }
+        if self.is_template() && given.whole().is_some()
+        {
+            // `local int sizes[4] = 0;` is only the first of them.
+            given = Value::Row(std::rc::Rc::new(vec![given]));
         }
         let Value::Row(listed) = self.held(given, &Hold::Row(scalar))? else
         {

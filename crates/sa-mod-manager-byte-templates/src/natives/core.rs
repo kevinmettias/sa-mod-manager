@@ -33,7 +33,8 @@ pub(super) const PATTERNS: Table = &[
     ("std::ptr::relative_to_parent", relative_to_parent),
 ];
 
-/// What the usual library calls the orders of bytes.
+/// What the usual library calls the orders of bytes. The first is that of the computer,
+/// whatever the file has.
 pub(super) fn endian_of(machine: &Machine<'_>, number: i128) -> Result<Endian, Stop>
 {
     return match number
@@ -84,12 +85,13 @@ fn set_endian(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
     let number = machine.given_whole(given, 0)?;
     machine.endian = endian_of(machine, number)?;
+    machine.view.endian = machine.endian;
     return Ok(Value::Nothing);
 }
 
 fn get_endian(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
 {
-    return Ok(Value::Whole(if machine.endian == Endian::Big { 1 } else { 2 }));
+    return Ok(Value::Whole(if machine.view.endian == Endian::Big { 1 } else { 2 }));
 }
 
 fn formatted_value(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>

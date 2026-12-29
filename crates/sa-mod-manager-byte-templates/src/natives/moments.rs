@@ -1,5 +1,9 @@
 //! Dates and times, in the ways files keep them.
 
+mod written;
+
+pub(super) use self::written::WRITERS;
+
 use super::Table;
 use crate::machine::{Machine, Stop, Value};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,6 +23,11 @@ pub(super) const TEMPLATES: Table = &[
     ("DosDateToString", dos_date_to_text),
     ("DosTimeToString", dos_time_to_text),
     ("GUIDToString", guid_to_text),
+    ("GetCurrentDateTime", |machine, given| {
+        let since = now(machine, given)?.whole().unwrap_or_default();
+        let pattern = if given.is_empty() { "MM/dd/yyyy hh:mm:ss".to_string() } else { String::from_utf8_lossy(&machine.given_text(given, 0)?).into_owned() };
+        return machine.made(Moment::of_unix(since).map_or_else(String::new, |moment| return moment.laid_out_by_letters(&pattern)));
+    }),
 ];
 
 const DAY: i128 = 86_400;

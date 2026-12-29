@@ -54,6 +54,10 @@ struct Parser<'i>
     stack_start: usize,
     /// The namespace, `a::b`.
     space: String,
+    /// The namespace that all of the file that is being read stands in.
+    file_space: String,
+    /// Whether that file belongs to the usual library of `ImHex`.
+    is_in_library: bool,
     /// `import a.b as c;` makes `c` stand for `a::b`.
     aliases: HashMap<String, String>,
     /// The parameters of the type that is being read, and whether each is a value.
@@ -61,8 +65,11 @@ struct Parser<'i>
     types: Vec<TypeDeclaration>,
     type_ids: HashMap<String, TypeId>,
     late_types: Vec<Use>,
+    /// Types that a template calls `local`, so that nothing of them is in the file.
+    local_types: HashSet<TypeId>,
     functions: Vec<Function>,
     function_ids: HashMap<String, usize>,
+    library_functions: HashSet<usize>,
     called: Vec<Use>,
     called_ids: HashMap<Use, usize>,
     paths: Vec<Use>,
@@ -97,13 +104,17 @@ impl<'i> Parser<'i>
             context: Context::Top,
             stack_start: stack_place(),
             space: String::new(),
+            file_space: String::new(),
+            is_in_library: false,
             aliases: HashMap::new(),
             parameters: Vec::new(),
             types: Vec::new(),
             type_ids: HashMap::new(),
             late_types: Vec::new(),
+            local_types: HashSet::new(),
             functions: Vec::new(),
             function_ids: HashMap::new(),
+            library_functions: HashSet::new(),
             called: Vec::new(),
             called_ids: HashMap::new(),
             paths: Vec::new(),

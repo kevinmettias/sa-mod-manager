@@ -26,6 +26,8 @@ struct Slot
     /// Which value goes here, when it is said.
     index: Option<usize>,
     layout: Layout,
+    /// Whether the next value is the width, as in `{:0{}X}`.
+    is_width_given: bool,
 }
 
 fn digits(characters: &mut Peekable<Chars<'_>>) -> Option<usize>
@@ -82,6 +84,11 @@ fn slot(characters: &mut Peekable<Chars<'_>>) -> Option<Slot>
     layout.is_prefixed = characters.next_if_eq(&'#').is_some();
     layout.is_filled_with_zeros = characters.next_if_eq(&'0').is_some();
     layout.width = digits(characters).unwrap_or_default();
+    if characters.next_if_eq(&'{').is_some()
+    {
+        slot.is_width_given = characters.next()? == '}';
+    }
+    let layout = &mut slot.layout;
     if characters.next_if_eq(&'.').is_some()
     {
         layout.precision = Some(digits(characters)?);
@@ -113,7 +120,7 @@ pub(super) fn formatted(machine: &mut Machine<'_>, given: &[Value]) -> Result<St
             text.push(character);
             continue;
         }
-        let Some(slot) = slot(&mut characters) else
+        let Some(mut slot) = slot(&mut characters) else
         {
             return Err(machine.fault(format!("a `{{}}` in \"{pattern}\" is not written the way it has to be")));
         };
@@ -123,6 +130,11 @@ pub(super) fn formatted(machine: &mut Machine<'_>, given: &[Value]) -> Result<St
         {
             return Err(machine.fault(format!("\"{pattern}\" asks for more values than it is given")));
         };
+        if slot.is_width_given
+        {
+            next = next.saturating_add(1);
+            slot.layout.width = usize::try_from(machine.given_whole(given, next)?).unwrap_or_default();
+        }
         text.push_str(&laid_out(machine, value, &slot.layout)?);
         machine.pay_for(text.len() / 8)?;
     }

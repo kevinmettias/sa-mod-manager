@@ -4,8 +4,6 @@ use super::Table;
 use super::texts::write_at;
 use crate::machine::{Machine, Stop, Value};
 use crate::syntax::Scalar;
-use sa_mod_manager_byte_editing::digest::{DigestKind, digests};
-use sa_mod_manager_byte_editing::search::{BytePattern, Query, find_next, find_previous};
 use sa_mod_manager_byte_editing::values::{Endian, TextKind};
 
 pub(super) const TEMPLATES: Table = &[
@@ -32,8 +30,6 @@ pub(super) const TEMPLATES: Table = &[
     ("ReadStringLength", string_length),
     ("ReadWStringLength", wide_string_length),
     ("ReadLine", read_line),
-    ("FindFirst", find_first),
-    ("Checksum", checksum),
     ("BigEndian", |machine, _| return set_order(machine, Endian::Big)),
     ("LittleEndian", |machine, _| return set_order(machine, Endian::Little)),
     ("IsBigEndian", |machine, _| return Ok(Value::Flag(machine.endian == Endian::Big))),
@@ -63,37 +59,6 @@ pub(super) const TEMPLATES: Table = &[
 
 pub(super) const WRITERS: Table = &[("ReadBytes", read_bytes)];
 
-/// The digests by the numbers that templates know them by, from 0 on.
-const CHECKSUMS: [&str; 20] = [
-    "CHECKSUM_BYTE",
-    "CHECKSUM_SHORT_LE",
-    "CHECKSUM_SHORT_BE",
-    "CHECKSUM_INT_LE",
-    "CHECKSUM_INT_BE",
-    "CHECKSUM_INT64_LE",
-    "CHECKSUM_INT64_BE",
-    "CHECKSUM_SUM8",
-    "CHECKSUM_SUM16",
-    "CHECKSUM_SUM32",
-    "CHECKSUM_SUM64",
-    "CHECKSUM_CRC16",
-    "CHECKSUM_CRCCCITT",
-    "CHECKSUM_CRC32",
-    "CHECKSUM_ADLER32",
-    "CHECKSUM_MD2",
-    "CHECKSUM_MD4",
-    "CHECKSUM_MD5",
-    "CHECKSUM_SHA1",
-    "CHECKSUM_SHA256",
-];
-
-/// The number of a checksum by its name.
-pub(super) fn constant(name: &str) -> Option<i128>
-{
-    let index = CHECKSUMS.iter().position(|own| return *own == name)?;
-    return i128::try_from(index).ok();
-}
-
 fn tell(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
 {
     return Ok(Value::Whole(machine.address(machine.position)));
@@ -106,7 +71,7 @@ fn go_to(machine: &mut Machine<'_>, address: i128) -> Value
     {
         return Value::Whole(-1);
     };
-    machine.position = at;
+    machine.move_to(at);
     return Value::Whole(0);
 }
 
@@ -220,66 +185,6 @@ fn read_bytes(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
     let bytes = if machine.is_detached() { Some(vec![0; count]) } else { machine.reader.bytes(at, count) };
     let bytes = bytes.ok_or_else(|| return machine.fault(format!("{count} bytes cannot be read at {:#X}", machine.address(at))))?;
     return write_at(machine, given, 0, &bytes);
-}
-
-/// `FindFirst(what, matches_case, whole_word, method, tolerance, forward, start, size)`
-fn find_first(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
-{
-    let wanted = machine.given(given, 0)?;
-    let bytes = match &wanted
-    {
-        Value::Text(_) => machine.given_text(given, 0)?,
-        // A number is looked for as an `int`, in the order of now.
-        other => {
-            let whole = other.whole().unwrap_or_default();
-            let four = Scalar::unsigned(4).wrap(whole);
-            let four = u32::try_from(four).unwrap_or_default();
-            if machine.endian == Endian::Big { four.to_be_bytes().to_vec() } else { four.to_le_bytes().to_vec() }
-        }
-    };
-    if bytes.is_empty()
-    {
-        return Ok(Value::Whole(-1));
-    }
-    let matches_case = machine.given_whole_or(given, 1, 1)? != 0;
-    let goes_forward = machine.given_whole_or(given, 5, 1)? != 0;
-    let start = if given.len() > 6 { machine.given_place(given, 6)? } else { 0 };
-    let size = u64::try_from(machine.given_whole_or(given, 7, 0)?).unwrap_or_default();
-    let end = if size == 0 { machine.end() } else { start.saturating_add(size).min(machine.end()) };
-    machine.pay_for_reading(end.saturating_sub(start))?;
-    let query = Query::Pattern(if matches_case { BytePattern::exact(&bytes) } else { BytePattern::in_any_case(&bytes) });
-    let source = machine.reader.source();
-    let found = if goes_forward { find_next(source, start, &query) } else { find_previous(source, end, &query) };
-    let last = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-    let found = found.filter(|found| return found.at >= start && found.at.saturating_add(last) <= end);
-    return Ok(Value::Whole(found.map_or(-1, |found| return machine.address(found.at))));
-}
-
-/// `Checksum(algorithm, start, size)`
-fn checksum(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
-{
-    let algorithm = machine.given_whole(given, 0)?;
-    let start = if given.len() > 1 { machine.given_place(given, 1)? } else { 0 };
-    let size = u64::try_from(machine.given_whole_or(given, 2, 0)?).unwrap_or_default();
-    let end = if size == 0 { machine.end() } else { start.saturating_add(size) };
-    let name = usize::try_from(algorithm).ok().and_then(|index| return CHECKSUMS.get(index)).copied().unwrap_or_default();
-    let kind = match name
-    {
-        "CHECKSUM_BYTE" | "CHECKSUM_SUM8" | "CHECKSUM_SUM16" | "CHECKSUM_SUM32" | "CHECKSUM_SUM64" => DigestKind::Sum32,
-        "CHECKSUM_CRC16" => DigestKind::Crc16,
-        "CHECKSUM_CRC32" => DigestKind::Crc32,
-        "CHECKSUM_ADLER32" => DigestKind::Adler32,
-        _ => return Err(machine.fault("only sums, CRC-16, CRC-32 and Adler-32 are known here")),
-    };
-    machine.pay_for_reading(end.saturating_sub(start).saturating_mul(4))?;
-    let found = digests(machine.reader.source(), start..end, &[kind]).map_err(|message| return machine.fault(message))?;
-    let number = found.first().and_then(|(_, digits)| return i128::from_str_radix(digits.trim_start_matches("0x"), 16).ok()).unwrap_or_default();
-    return Ok(Value::Whole(match name
-    {
-        "CHECKSUM_SUM8" => number & 0xFF,
-        "CHECKSUM_SUM16" => number & 0xFFFF,
-        _ => number,
-    }));
 }
 
 fn set_order(machine: &mut Machine<'_>, endian: Endian) -> Result<Value, Stop>

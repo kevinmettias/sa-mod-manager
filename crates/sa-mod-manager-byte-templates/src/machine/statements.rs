@@ -1,5 +1,6 @@
 //! Running statements one after the other.
 
+use super::frames::FrameKind;
 use super::operators::{Texts, combine};
 use super::values::Value;
 use super::{Flow, Machine, Stop};
@@ -27,8 +28,16 @@ impl<'t> Machine<'t>
         {
             StatementKind::Declare(declaration) => self.declare_or_place(declaration),
             StatementKind::Do(expression) => self.evaluate(expression).map(|_| return Flow::Next),
-            StatementKind::If { condition, then, otherwise } => {
-                let body = if self.is_true(condition)? { then } else { otherwise };
+            StatementKind::If { arms, otherwise } => {
+                let mut body = otherwise;
+                for (condition, then) in arms
+                {
+                    if self.is_true(condition)?
+                    {
+                        body = then;
+                        break;
+                    }
+                }
                 self.in_block(|machine| return machine.run_all(body))
             }
             StatementKind::Return(value) => {
@@ -37,8 +46,10 @@ impl<'t> Machine<'t>
                     Some(value) => self.evaluate(value)?,
                     None => Value::Nothing,
                 };
-                // At the top of a template it means that the template is done.
-                if self.is_template() && self.frames.len() == 1
+                // Outside of a function it means that the template is done. A structure of the
+                // 010 Editor only ends itself.
+                let is_function = self.frames.last().is_some_and(|frame| return frame.kind == FrameKind::Function);
+                if self.frames.len() == 1 || (!self.is_template() && !is_function)
                 {
                     return Err(Stop::Done);
                 }
@@ -64,11 +75,17 @@ impl<'t> Machine<'t>
             }
             StatementKind::Match { of, arms } => self.run_match(of, arms),
             StatementKind::Block(body) => self.in_block(|machine| return machine.run_all(body)),
-            StatementKind::Try { body, otherwise } => match self.attempt(|machine| return machine.in_block(|machine| return machine.run_all(body)))?
-            {
-                Ok(flow) => Ok(flow),
-                Err(_) => self.in_block(|machine| return machine.run_all(otherwise)),
-            },
+            StatementKind::Try { body, otherwise } => {
+                let owner = self.owner();
+                let count = self.nodes.get(owner).children.len();
+                if let Ok(flow) = self.attempt(|machine| return machine.in_block(|machine| return machine.run_all(body)))?
+                {
+                    return Ok(flow);
+                }
+                // Nothing stays of what was tried in vain.
+                self.nodes.drop_children_from(owner, count);
+                self.in_block(|machine| return machine.run_all(otherwise))
+            }
             _ => Ok(Flow::Next),
         };
     }

@@ -19,7 +19,7 @@ pub(super) const TEMPLATES: Table = &[
 pub(super) const WRITERS: Table = &[("SPrintf", sprintf), ("SWPrintf", sprintf)];
 
 /// `given[0]` with the values behind it in the places of its `%`.
-fn printed(machine: &mut Machine<'_>, given: &[Value]) -> Result<String, Stop>
+pub(super) fn printed(machine: &mut Machine<'_>, given: &[Value]) -> Result<String, Stop>
 {
     let pattern = machine.given_text(given, 0)?;
     let pattern = String::from_utf8_lossy(&pattern).into_owned();

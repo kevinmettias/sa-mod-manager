@@ -20,19 +20,16 @@ pub(super) const PATTERNS: Table = &[
     ("std::mem::find_string_in_range", find_string_in_range),
     ("std::mem::align_to", align_to),
     ("std::mem::current_bit_offset", current_bit_offset),
-    ("std::mem::create_section", section),
-    ("std::mem::copy_to_section", section),
-    ("std::mem::copy_value_to_section", section),
 ];
 
 fn size(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
 {
-    return Ok(Value::of_length(machine.end()));
+    return Ok(Value::of_length(machine.size()));
 }
 
 fn base_address(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
 {
-    return Ok(Value::of_length(machine.base));
+    return Ok(Value::of_length(machine.view.base));
 }
 
 fn eof(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
@@ -40,18 +37,26 @@ fn eof(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
     return Ok(Value::Flag(machine.here() >= machine.end()));
 }
 
+/// Where a pattern wants to read. Before the beginning of the file there are zeros, as there
+/// are behind its end, so both are the same to it.
+fn place_to_read(machine: &mut Machine<'_>, given: &[Value]) -> Result<u64, Stop>
+{
+    let address = machine.given_whole(given, 0)?;
+    return Ok(machine.place_at(address).unwrap_or(u64::MAX));
+}
+
 fn read_number(machine: &mut Machine<'_>, given: &[Value], is_signed: bool) -> Result<Value, Stop>
 {
-    let at = machine.given_place(given, 0)?;
+    let at = place_to_read(machine, given)?;
     let bytes = machine.given_whole(given, 1)?;
     let scalar = scalar_of(machine, bytes, is_signed)?;
     let order = machine.given_whole_or(given, 2, 0)?;
-    let endian = if order == 0 { machine.endian } else { endian_of(machine, order)? };
+    let endian = endian_of(machine, order)?;
     if machine.is_detached()
     {
         return Ok(Value::Whole(0));
     }
-    let value = machine.reader.scalar(at, scalar, endian);
+    let value = machine.scalar_at(at, scalar, endian);
     return value.ok_or_else(|| return machine.fault(format!("{bytes} bytes cannot be read at {:#X}", machine.address(at))));
 }
 
@@ -67,7 +72,7 @@ fn read_signed(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop
 
 fn read_string(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
-    let at = machine.given_place(given, 0)?;
+    let at = place_to_read(machine, given)?;
     let length = machine.given_whole(given, 1)?;
     let length = usize::try_from(length).map_err(|_| return machine.fault(format!("a text cannot have {length} characters")))?;
     if machine.is_detached()
@@ -75,7 +80,7 @@ fn read_string(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop
         return Ok(Value::text(""));
     }
     machine.pay_for(length)?;
-    let bytes = machine.reader.bytes(at, length);
+    let bytes = machine.bytes_at(at, length);
     return bytes.map(Value::text).ok_or_else(|| return machine.fault(format!("{length} bytes cannot be read at {:#X}", machine.address(at))));
 }
 
@@ -148,15 +153,10 @@ fn current_bit_offset(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Val
     return Ok(Value::of_length(machine.bit_offset()));
 }
 
-fn section(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
-{
-    return Err(machine.fault("this template unpacks something into a section of its own, which is not known here"));
-}
-
 /// `read_bits(place, first_bit, count)`, where bit 0 is the lowest of the first byte.
 fn read_bits(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
-    let at = machine.given_place(given, 0)?;
+    let at = place_to_read(machine, given)?;
     let [first, count] = [machine.given_whole(given, 1)?, machine.given_whole(given, 2)?];
     let bits = usize::try_from(first).ok().zip(usize::try_from(count).ok()).filter(|(first, count)| return *first < 1 << 40 && *count <= 128);
     let Some((first, count)) = bits else
@@ -170,7 +170,7 @@ fn read_bits(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
     let start = at.saturating_add(u64::try_from(first / 8).unwrap_or(u64::MAX));
     let skipped = first % 8;
     let taken = skipped.saturating_add(count).div_ceil(8);
-    let bytes = machine.reader.bytes(start, taken).ok_or_else(|| return machine.fault(format!("nothing can be read at {:#X}", machine.address(start))))?;
+    let bytes = machine.bytes_at(start, taken).ok_or_else(|| return machine.fault(format!("nothing can be read at {:#X}", machine.address(start))))?;
     let bit = |index: usize| return bytes.get(index / 8).is_some_and(|byte| return byte >> (index % 8) & 1 == 1);
     let value = (skipped..skipped.saturating_add(count)).rev().fold(0_i128, |value, index| return value << 1 | i128::from(bit(index)));
     return Ok(Value::Whole(value));

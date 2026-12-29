@@ -53,7 +53,8 @@ impl<'t> Machine<'t>
         self.take_steps(1)?;
         return match &of.kind
         {
-            Kind::Plain(_) | Kind::Entry(_) | Kind::Padding => Ok(true),
+            Kind::Plain(_) | Kind::Padding => Ok(true),
+            Kind::Entry(id) => Ok(!self.enumeration(*id)?.is_made),
             Kind::Row(entry, Extent::Count(_)) if level < MOST_LEVELS => self.is_laid_out_alike(entry, level.saturating_add(1)),
             Kind::Group(id, None) if level < MOST_LEVELS => {
                 let Some(TypeKind::Group(group)) = self.declaration(*id).map(|declaration| return &declaration.kind) else

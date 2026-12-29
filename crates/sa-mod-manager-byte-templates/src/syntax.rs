@@ -13,6 +13,9 @@ use sa_mod_manager_byte_editing::values::{Endian, TextKind};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+/// How often a name may stand for a name that stands for another.
+pub(crate) const MOST_NAMES: usize = 64;
+
 /// Counts the declarations of types of a program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct TypeId(pub u32);
@@ -44,7 +47,7 @@ pub(crate) enum Callee
 {
     Function(usize),
     Native(Run),
-    /// One that writes into its first argument.
+    /// One that writes into something that it is given.
     Writer(Run),
     Unknown(Arc<str>),
 }
@@ -130,6 +133,8 @@ pub(crate) struct Group
     /// What has to be given to it where it is placed.
     pub takes: Vec<Parameter>,
     pub body: Vec<Statement>,
+    /// The order of bytes of the file it was made of, when it is a whole template.
+    pub file: Option<Endian>,
 }
 
 #[derive(Debug)]
@@ -182,7 +187,8 @@ pub(crate) enum StatementKind
 {
     Declare(Box<Declaration>),
     Do(Expression),
-    If { condition: Expression, then: Vec<Statement>, otherwise: Vec<Statement> },
+    /// Each `if` and `else if` with its body, of which the first that holds is run.
+    If { arms: Vec<(Expression, Vec<Statement>)>, otherwise: Vec<Statement> },
     While { condition: Expression, body: Vec<Statement> },
     DoWhile { body: Vec<Statement>, condition: Expression },
     For(Box<ForLoop>),
@@ -384,4 +390,6 @@ pub(crate) enum ExpressionKind
     Exists(Box<Expression>),
     FunctionExists(usize),
     List(Vec<Expression>),
+    /// `(a, b)`: all of them in turn, of which the last is what it comes to.
+    Sequence(Vec<Expression>),
 }

@@ -5,7 +5,6 @@ use super::types::{Argument, Concrete};
 use super::values::Value;
 use super::{Machine, Stop};
 use crate::names::Name;
-use crate::outcome::Level;
 use crate::syntax::{Role, Scalar};
 use std::rc::Rc;
 
@@ -55,6 +54,8 @@ pub(super) struct Frame<'t>
     pub types: Option<Rc<Vec<(Name, Concrete<'t>)>>>,
     /// Where each member of a union begins, and the furthest any of them went.
     pub union: Option<(u64, u64)>,
+    /// Whether it belongs to a whole template and to no structure of one.
+    pub is_file: bool,
 }
 
 /// What a name stands for.
@@ -71,7 +72,7 @@ impl Frame<'_>
 {
     pub fn new(kind: FrameKind, node: NodeId) -> Self
     {
-        return Self { kind, node, names: Vec::new(), variables: Vec::new(), block: 0, types: None, union: None };
+        return Self { kind, node, names: Vec::new(), variables: Vec::new(), block: 0, types: None, union: None, is_file: false };
     }
 
     fn position(&self, name: Name) -> Option<usize>
@@ -160,7 +161,13 @@ impl<'t> Machine<'t>
         {
             return Some(Found::Variable(frame, index));
         }
-        return if own.kind == FrameKind::Group { self.nodes.child(own.node, name).map(Found::Field) } else { None };
+        if own.kind != FrameKind::Group
+        {
+            return None;
+        }
+        // A structure that was read before still has the variables it had.
+        let kept = || return self.nodes.get(own.node).extra.as_ref()?.variables.iter().rposition(|(own, _)| return *own == name).map(|index| return Found::Kept(own.node, index));
+        return self.nodes.child(own.node, name).map(Found::Field).or_else(kept);
     }
 
     /// What a name stands for, seen from what is running now.
@@ -190,7 +197,7 @@ impl<'t> Machine<'t>
             return self.find(name);
         };
         let own = self.frames.len().checked_sub(1).filter(|top| return *top > 0).and_then(|top| return self.found_in(top, name));
-        return own.or_else(|| return self.found_in(0, full)).or_else(|| return self.find(name));
+        return own.or_else(|| return self.find(full)).or_else(|| return self.find(name));
     }
 
     pub(super) fn value_of_found(&self, found: Found) -> Value
@@ -296,15 +303,10 @@ impl<'t> Machine<'t>
     }
 
     /// The text that whoever runs the template gave for an `in` variable.
-    pub(super) fn input(&mut self, name: Name, is_text: bool) -> Option<Value>
+    pub(super) fn input(&self, name: Name, is_text: bool) -> Option<Value>
     {
         let text = self.program.names.text(name);
-        let given = self.options.inputs.iter().find(|(own, _)| return own == text).map(|(_, given)| return given.clone());
-        let Some(given) = given else
-        {
-            self.say(Level::Warning, format!("`{text}` was not given"));
-            return None;
-        };
+        let given = self.options.inputs.iter().find(|(own, _)| return own == text).map(|(_, given)| return given.clone())?;
         if is_text
         {
             return Some(Value::text(&given));

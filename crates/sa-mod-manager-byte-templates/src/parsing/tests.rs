@@ -11,6 +11,36 @@ impl Includes for Shelf
     }
 }
 
+/// Texts of the 010 Editor that real templates have in them.
+#[test]
+fn templates_are_written_in_many_ways()
+{
+    for text in [
+        "typedef struct A(int n) { uchar x[n]; }; A a(3);",
+        "typedef unsigned char uint8; typedef unsigned long ULONG; typedef signed short int S16; enum <uint8> E { X }; ULONG u;",
+        "typedef local struct { int x; } T; T t;",
+        "local string Read(uchar &x) { return \"\"; } char[] Name(char s[]) { return s; } uchar[] Raw() { local uchar r[2]; return r; }",
+        "string Show(const LATER &later); boolean Is (const LATER &later); DWORD Sum(OTHER first, int count); typedef struct { uchar x; } LATER;",
+        "UBYTE check; <format=hex, hidden=true>; uchar next;",
+        "char history[296][4]; if ((1) && \\\n (2)) uchar x;",
+        "struct Later; struct Later { uchar x; }; typedef struct Other; Other o; typedef struct { uchar x; } Other;",
+        "local int i, j; for (i = 0, j = 1; i < 2; i++, j--) {} while (i = 0, i > 0) {} if (i = 1, i) uchar x; return i, j;",
+    ]
+    {
+        parse(text, Dialect::Template, &NoIncludes).unwrap_or_else(|fault| panic!("{fault}\n{text}"));
+    }
+}
+
+#[test]
+fn a_long_chain_of_cases_is_not_nested()
+{
+    let mut text = "local int x = 4999; if (x < 0) uchar no;".to_string();
+    text.extend((0..5000).map(|number| return format!(" else if (x == {number}) {{ uchar yes_{number}; }}")));
+    let template = crate::Template::parse(&text, Dialect::Template, &NoIncludes).unwrap_or_else(|fault| panic!("{fault}"));
+    let outcome = template.run(&[1].as_slice(), &crate::RunOptions::default());
+    assert_eq!(outcome.fields[0].name, "yes_4999");
+}
+
 /// What is said about a text that cannot be read.
 fn refused(text: &str, dialect: Dialect) -> String
 {

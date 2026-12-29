@@ -6,7 +6,7 @@ use super::values::Value;
 use super::{Machine, Stop};
 use crate::names::Name;
 use crate::natives::LibraryType;
-use crate::syntax::{ArraySize, Attribute, Expression, Scalar, TypeArgument, TypeBase, TypeDeclaration, TypeId, TypeKind, TypeUse};
+use crate::syntax::{ArraySize, Attribute, Expression, MOST_NAMES, Scalar, TypeArgument, TypeBase, TypeDeclaration, TypeId, TypeKind, TypeUse};
 use sa_mod_manager_byte_editing::values::{Endian, TextKind};
 use std::rc::Rc;
 
@@ -57,9 +57,6 @@ pub(crate) enum Extent<'t>
     Open,
     While(&'t Expression),
 }
-
-/// Names that stand for names, one after the other.
-const MOST_NAMES: usize = 64;
 
 impl<'t> Machine<'t>
 {
@@ -206,7 +203,10 @@ impl<'t> Machine<'t>
         return match &concrete.kind
         {
             Kind::Plain(scalar) => Ok(scalar.length()),
-            Kind::Entry(id) => Ok(self.enumeration(*id)?.scalar.length()),
+            Kind::Entry(id) => {
+                let table = self.enumeration(*id)?;
+                if table.is_made { self.measure(concrete) } else { Ok(table.scalar.length()) }
+            }
             Kind::Padding => Ok(1),
             Kind::Row(of, Extent::Count(count)) => Ok(self.size_of_type(of)?.saturating_mul(*count)),
             Kind::Group(id, None) => {

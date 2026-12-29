@@ -75,7 +75,7 @@ impl Parser<'_>
     fn condition(&mut self) -> Result<Expression, Refusal>
     {
         self.expect_mark("(")?;
-        let condition = self.expression()?;
+        let condition = self.expressions()?;
         self.expect_mark(")")?;
         return Ok(condition);
     }
@@ -88,11 +88,22 @@ impl Parser<'_>
         let kind = match self.text_here()
         {
             "if" => {
-                self.advance();
-                let condition = self.condition()?;
-                let then = self.branch()?;
-                let otherwise = if self.take_word("else") { self.branch()? } else { Vec::new() };
-                StatementKind::If { condition, then, otherwise }
+                let mut arms = Vec::new();
+                let otherwise = loop
+                {
+                    self.advance();
+                    let condition = self.condition()?;
+                    arms.push((condition, self.branch()?));
+                    if !self.take_word("else")
+                    {
+                        break Vec::new();
+                    }
+                    if !self.is_word("if")
+                    {
+                        break self.branch()?;
+                    }
+                };
+                StatementKind::If { arms, otherwise }
             }
             "while" => {
                 self.advance();
@@ -121,7 +132,7 @@ impl Parser<'_>
             }
             "return" => {
                 self.advance();
-                let value = if self.is_mark(";") { None } else { Some(self.expression()?) };
+                let value = if self.is_mark(";") { None } else { Some(self.expressions()?) };
                 self.expect_mark(";")?;
                 StatementKind::Return(value)
             }
@@ -259,7 +270,7 @@ impl Parser<'_>
                 let least = self.matched_value()?;
                 if self.take_mark("...") { Fit::Range(least, self.matched_value()?) } else { Fit::Value(least) }
             });
-            if !self.take_mark("|")
+            if !self.take_mark("|") && !self.take_mark("||")
             {
                 return Ok(fits);
             }

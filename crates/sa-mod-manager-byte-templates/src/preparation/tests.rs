@@ -69,3 +69,33 @@ fn pragmas_say_what_the_template_is_for()
     assert_eq!(pragmas.magic[0].0.to_string(), "89 50 ?? 47");
     assert!(preparation.text("#pragma endian middle", 0).is_err());
 }
+
+#[test]
+fn a_magic_can_be_written_in_many_ways()
+{
+    for (line, wanted) in [
+        ("[ 53 50 30 31 ] @ 0x00 // \"SP01\"", Some(("53 50 30 31", 0))),
+        ("[ \"Uni\\0\" ] @ 0x10", Some(("55 6E 69 00", 16))),
+        ("\"FLhd\" @ 0x00;", Some(("46 4C 68 64", 0))),
+        ("0x0F1B @ 2", Some(("0F 1B", 2))),
+        ("[0x54 0x43]", Some(("54 43", 0))),
+        ("[ 6B 6F ] @ -512", Some(("6B 6F", -512))),
+        // What nobody understands is no reason to refuse the rest.
+        ("something else", None),
+        ("[ ] @ 0", None),
+    ]
+    {
+        let mut preparation = Preparation::new(Dialect::Pattern, &Shelf(&[]));
+        preparation.text(&format!("#pragma magic {line}"), 0).unwrap_or_else(|refusal| panic!("{line}: {refusal:?}"));
+        let found = preparation.pragmas.magic.first().map(|(bytes, at)| return (bytes.to_string(), *at));
+        assert_eq!(found, wanted.map(|(bytes, at)| return (bytes.to_string(), at)), "{line}");
+    }
+}
+
+#[test]
+fn what_an_editor_left_behind_is_passed_over()
+{
+    assert_eq!(alone("\u{FEFF}1 \\\r\n 2 \u{FFFD}\u{3163}3"), ["1", "2", "3"]);
+    assert_eq!(alone("// a comment\r1\r// another\r2"), ["1", "2"]);
+    assert_eq!(alone("$name"), ["name"]);
+}

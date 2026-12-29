@@ -1,15 +1,15 @@
 //! What only the pattern language of `ImHex` says.
 
 mod declarations;
+mod imports;
 
 use super::{Context, Parser, Use, known_types};
 use crate::fault::{Place, Refusal};
-use crate::preparation::is_of_common_library;
 use crate::syntax::{
     ArraySize, Attribute, AttributeKind, EnumEntry, Expression, ExpressionKind, Function, Group, Parameter, Statement, TypeArgument, TypeKind,
     TypeParameter, TypeUse,
 };
-use crate::words::{Token, Word};
+use crate::words::Word;
 use sa_mod_manager_byte_editing::values::Endian;
 
 impl Parser<'_>
@@ -46,94 +46,6 @@ impl Parser<'_>
         {
             return self.refuse("this `}` closes nothing");
         }
-        return Ok(());
-    }
-
-    /// `import std.mem;`, `import a.b as c;`, or a path in quotes where it was an `#include`.
-    fn import(&mut self) -> Result<(), Refusal>
-    {
-        let place = self.place();
-        self.advance();
-        if self.take_mark("*") && !self.take_word("from")
-        {
-            return self.refuse(format!("expected `from` here, but found {}", self.found()));
-        }
-        let mut names: Vec<String> = Vec::new();
-        if let Word::Text(path) = self.word().clone()
-        {
-            self.advance();
-            names.push(String::from_utf8_lossy(&path).trim_end_matches(".pat").to_string());
-        }
-        else
-        {
-            loop
-            {
-                let name = self.expect_name("the name of what is imported")?;
-                names.push(self.text_of(name).to_string());
-                if !self.take_mark(".")
-                {
-                    break;
-                }
-            }
-        }
-        if self.take_word("as")
-        {
-            let alias = self.expect_name("another name for it")?;
-            self.aliases.insert(self.text_of(alias).to_string(), names.join("::"));
-        }
-        self.expect_mark(";")?;
-        let path = names.join("/");
-        let words = match self.preparation.file(&format!("{path}.pat"), place)?
-        {
-            Some(words) => Some(words),
-            None => self.preparation.file(&format!("{path}.hexpat"), place)?,
-        };
-        return match words
-        {
-            Some(words) => self.imported(&path, words),
-            None if is_of_common_library(&format!("{path}/")) => Ok(()),
-            None => Err(Refusal::new(place, format!("the file `{path}.pat` that is imported here is not there"))),
-        };
-    }
-
-    fn imported(&mut self, path: &str, words: Vec<Token>) -> Result<(), Refusal>
-    {
-        let around = std::mem::take(&mut self.space);
-        let context = std::mem::replace(&mut self.context, Context::Top);
-        let read = self.read(words);
-        self.space = around;
-        self.context = context;
-        if read.is_err() && is_of_common_library(&format!("{path}/"))
-        {
-            // What the library offers is built in, so a file of it that asks too much is left out.
-            self.parameters.clear();
-            self.is_in_angles = false;
-            self.is_half = false;
-            return Ok(());
-        }
-        return read;
-    }
-
-    fn namespace(&mut self) -> Result<(), Refusal>
-    {
-        self.advance();
-        if self.is_word("auto") && matches!(self.ahead(1), Word::Name(_))
-        {
-            self.advance();
-        }
-        let Some((path, words)) = self.path_ahead() else
-        {
-            return self.refuse("expected the name of the namespace here");
-        };
-        self.skip(words);
-        self.expect_mark("{")?;
-        let inner = self.full_name(&path);
-        let around = std::mem::replace(&mut self.space, inner);
-        let read = self.pattern_file();
-        self.space = around;
-        read?;
-        self.expect_mark("}")?;
-        self.take_mark(";");
         return Ok(());
     }
 
@@ -213,7 +125,7 @@ impl Parser<'_>
         if let Some(declaration) = self.declaration_of(id)
         {
             declaration.parameters = parameters;
-            declaration.kind = TypeKind::Group(Group { is_union, parents, takes: Vec::new(), body });
+            declaration.kind = TypeKind::Group(Group { is_union, parents, takes: Vec::new(), body, file: None });
             declaration.attributes = attributes;
         }
         return Ok(());
@@ -302,6 +214,10 @@ impl Parser<'_>
         let returns = if self.take_mark("->") { Some(self.pattern_type()?) } else { None };
         let full = self.full_name(self.text_of(name));
         self.function_ids.insert(full, self.functions.len());
+        if self.is_in_library
+        {
+            self.library_functions.insert(self.functions.len());
+        }
         // Room for it, so that the functions read meanwhile do not take its number.
         let number = self.functions.len();
         self.functions.push(Function { takes, returns, body: Vec::new() });
@@ -441,7 +357,7 @@ impl Parser<'_>
             "format" | "format_read" => AttributeKind::Format,
             "transform" => AttributeKind::Transform,
             "hidden" | "tree_hidden" => AttributeKind::Hidden,
-            "inline" => AttributeKind::Inline,
+            "inline" | "merge" => AttributeKind::Inline,
             "export" => AttributeKind::Export,
             "fixed_size" => AttributeKind::Size,
             "no_unique_address" => AttributeKind::NoAddress,

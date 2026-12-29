@@ -61,8 +61,12 @@ fn loops_are_left_and_gone_on_with()
 #[test]
 fn a_return_ends_a_structure_or_the_template()
 {
-    let outcome = found_pattern("struct A { u8 kind; if (kind == 1) return; u8 more; }; A a[3] @ 0; return; u8 never @ 0;", &[1, 2, 3, 1]);
+    // In a pattern only a function gives back what it is asked for. Anywhere else all is done.
+    let outcome = found_pattern("struct A { u8 kind; if (kind == 3) return; u8 more; }; A a[3] @ 0; u8 never @ 0;", &[1, 2, 3, 1]);
     assert_eq!(outcome.fields.len(), 1);
+    assert_eq!(at(&outcome, "a").children.iter().map(|entry| return entry.length).collect::<Vec<_>>(), [2, 1]);
+    assert_eq!(found_pattern("fn one() { return 1; }; u8 a[one()] @ 0; return; u8 never @ 0;", &[1]).fields.len(), 1);
+    let outcome = found_template("typedef struct { byte kind; if (kind == 1) return; byte more; } A; A a[3] <optimize=false>;", &[1, 2, 3, 1]);
     assert_eq!(at(&outcome, "a").children.iter().map(|entry| return entry.length).collect::<Vec<_>>(), [1, 2, 1]);
     let outcome = found_template("byte a; Exit(3); byte b;", &[1, 2]);
     assert_eq!(outcome.fields.len(), 1);
@@ -72,14 +76,14 @@ fn a_return_ends_a_structure_or_the_template()
 fn a_fault_that_is_tried_does_not_end_the_run()
 {
     let text = "
-        struct Tried { u8 a; try { u8 b; u32 far @ 0x1000; } catch { u8 instead; } u8 after; };
+        struct Tried { u8 a; try { u8 b; std::error(\"not this\"); } catch { u8 instead; } u8 after; };
         Tried tried @ 0;
         try { std::error(\"no\"); } catch { std::print(\"caught\"); }
         try { std::print(\"fine\"); }";
     let outcome = found_pattern(text, &[1, 2, 3, 4]);
     assert_eq!(notes(&outcome), ["caught", "fine"]);
     let names: Vec<(&str, u64)> = at(&outcome, "tried").children.iter().map(|field| return (field.name.as_str(), field.at)).collect();
-    assert!(names.contains(&("instead", 1)) && names.contains(&("after", 2)), "{names:?}");
+    assert_eq!(names, [("a", 0), ("instead", 1), ("after", 2)]);
 }
 
 #[test]
@@ -123,7 +127,7 @@ fn what_is_wrong_is_said_and_stops_only_when_it_has_to()
     assert!(fault.message.contains("no format"), "{fault}");
     let outcome = found_pattern("std::assert_warn(false, \"odd\"); std::warning(\"old\");", &[]);
     assert_eq!(warnings(&outcome), ["odd", "old"]);
-    let outcome = run("u8 a @ 0; u8 b @ 9;", Dialect::Pattern, &[1]);
+    let outcome = run("u8 a @ 0; u16 b @ 0;", Dialect::Pattern, &[1]);
     assert_eq!(outcome.fields.len(), 1);
-    assert_eq!(outcome.fault.expect("too far").to_string(), "line 1: 1 byte is wanted at 0x9, but nothing can be read there; the file has 1 byte");
+    assert_eq!(outcome.fault.expect("too long").to_string(), "line 1: 2 bytes are wanted at 0x0, but nothing can be read there; the file has 1 byte");
 }

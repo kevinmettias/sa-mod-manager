@@ -16,6 +16,8 @@ use std::sync::Arc;
 pub(crate) struct EnumTable
 {
     pub scalar: Scalar,
+    /// Whether the numbers are kept in a structure and `scalar` only holds what comes of them.
+    pub is_made: bool,
     pub endian: Option<Endian>,
     /// The first and the last value of each entry.
     pub entries: Vec<(Name, i128, i128)>,
@@ -48,12 +50,15 @@ impl Machine<'_>
             return Err(self.fault("this is no enumeration"));
         };
         let concrete = self.resolve(underlying)?;
-        let Kind::Plain(scalar) = concrete.kind else
+        let (scalar, is_made) = match concrete.kind
         {
-            return Err(self.fault("the entries of an enumeration have to be numbers"));
+            Kind::Plain(scalar) => (scalar, false),
+            Kind::Group(..) | Kind::Library(..) | Kind::Bits(..) | Kind::Entry(_) => (Scalar::signed(16), true),
+            _ => return Err(self.fault("the entries of an enumeration have to be numbers")),
         };
         // One entry may speak of those before it.
         self.enter()?;
+        self.open_enumerations.push((id.0, self.frames.len()));
         self.frames.push(Frame::new(FrameKind::Function, Nodes::ROOT));
         let mut worked_out = Ok(Vec::with_capacity(entries.len()));
         let mut next = 0_i128;
@@ -81,13 +86,14 @@ impl Machine<'_>
             }
         }
         self.frames.pop();
+        self.open_enumerations.pop();
         self.leave();
         let entries = worked_out?;
         let choices = entries.iter().map(|(name, from, _)| return (self.program.names.text(*name).to_string(), *from)).collect();
         // Of two entries with the same value the first is the one that is shown.
         let single = entries.iter().rev().filter(|(_, from, to)| return from == to).map(|(name, from, _)| return (*from, *name)).collect();
         let ranges = entries.iter().filter(|(_, from, to)| return from != to).copied().collect();
-        let table = Rc::new(EnumTable { scalar, endian: concrete.endian, entries, choices: Arc::new(choices), single, ranges });
+        let table = Rc::new(EnumTable { scalar, is_made, endian: concrete.endian, entries, choices: Arc::new(choices), single, ranges });
         self.enumerations.insert(id.0, Rc::clone(&table));
         return Ok(table);
     }
@@ -95,6 +101,11 @@ impl Machine<'_>
     /// The value of one entry, given as the template declares them.
     pub(super) fn entry(&mut self, id: TypeId, index: usize) -> Result<Value, Stop>
     {
+        if let Some((_, frame)) = self.open_enumerations.iter().rev().find(|(own, _)| return *own == id.0)
+        {
+            let known = self.frames.get(*frame).and_then(|frame| return frame.variable(index)).map(|variable| return variable.value.clone());
+            return known.ok_or_else(|| return self.fault("an entry of an enumeration can only speak of those before it"));
+        }
         let table = self.enumeration(id)?;
         let value = table.entries.get(index).map(|(_, from, _)| return *from);
         return Ok(value.map_or(Value::Nothing, |value| return Value::Entry(id.0, value)));

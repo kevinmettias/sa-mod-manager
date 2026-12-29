@@ -1,6 +1,6 @@
 //! How a template dresses its fields.
 
-use crate::trials::{at, found_pattern, found_template, shown, warnings};
+use crate::trials::{at, found_pattern, found_template, notes, shown, warnings};
 
 #[test]
 fn a_pattern_says_how_its_fields_look()
@@ -45,6 +45,26 @@ fn a_pattern_says_what_room_its_fields_take()
     assert_eq!((at(&outcome, "two/x").at, at(&outcome, "two/y").at), (0, 0));
     assert_eq!(shown(&outcome, "kept/sum", &bytes), "6");
     assert_eq!(warnings(&outcome), ["too large"]);
+}
+
+#[test]
+fn a_pattern_shows_its_fields_when_all_of_them_are_there()
+{
+    let text = "
+        namespace own { using Late; fn show(ref auto entry) { return std::format(\"{}={}\", names.all[entry.index].text, entry.index); }; fn hex(auto x) { return std::format(\"0x{:0{}X}\", x, 4); }; }
+        struct Late { char text[2]; };
+        struct Entry { u8 index; } [[format(\"own::show\")]];
+        using Hex = u8 [[format(\"own::hex\")]];
+        struct Names { own::Late all[2]; };
+        struct Head { char title[2]; Entry entry [[name(this.title)]]; u8 same [[color(std::format(\"{:06X}\", this)), single_color]]; Hex row[2]; };
+        Head head @ 0; Names names @ 6; std::print(\"{}\", head.entry);";
+    let outcome = found_pattern(text, b"ab\x01\x05\x07\x08c\0de");
+    // Its text is made at once when somebody wants it, and at the end otherwise.
+    assert_eq!(notes(&outcome), ["de=1"]);
+    assert_eq!(warnings(&outcome), Vec::<&str>::new());
+    assert_eq!(at(&outcome, "head/ab").shown.as_deref(), Some("de=1"));
+    assert_eq!(at(&outcome, "head/same").color, Some([0, 0, 5]));
+    assert_eq!(at(&outcome, "head/row").shown.as_deref(), Some("[ 0x0007, 0x0008 ]"));
 }
 
 #[test]

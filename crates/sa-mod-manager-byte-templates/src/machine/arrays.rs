@@ -58,7 +58,7 @@ impl<'t> Machine<'t>
         }
         for attributes in &of.attributes
         {
-            self.dress(node, attributes)?;
+            self.dress_entries(node, attributes)?;
         }
         if is_among_bits
         {
@@ -113,6 +113,11 @@ impl<'t> Machine<'t>
                     self.position = self.position.saturating_add(width);
                     if self.position > self.end() && !self.is_detached
                     {
+                        if !self.is_template()
+                        {
+                            self.position = start;
+                            return Ok(count.saturating_sub(1));
+                        }
                         return Err(self.fault("the array goes past the end of the file, since what it waits for never comes"));
                     }
                 }
@@ -196,7 +201,7 @@ impl<'t> Machine<'t>
     fn is_nothing(&mut self, at: u64, node: Option<NodeId>) -> bool
     {
         let length = node.map_or(0, |node| return self.nodes.get(node).length);
-        let bytes = usize::try_from(length).ok().and_then(|length| return self.reader.bytes(at, length));
+        let bytes = self.bytes_that_are_there(at, length);
         return length == 0 || bytes.is_none_or(|bytes| return bytes.iter().all(|byte| return *byte == 0));
     }
 
@@ -217,14 +222,11 @@ impl<'t> Machine<'t>
         let endian: Endian = address.endian.unwrap_or(self.endian);
         let at = self.take_room(scalar.length())?;
         let label = name.map_or(Label::Nothing, Label::Name);
-        let given = if self.is_detached { None } else { self.reader.scalar(at, scalar, endian).and_then(|value| return value.whole()) };
+        let given = if self.is_detached { None } else { self.scalar_at(at, scalar, endian).and_then(|value| return value.whole()) };
         let given = given.unwrap_or_default();
         let node = self.add_node(label, of.label, at, scalar.length(), Shape::Pointer { scalar, endian, to: 0 })?;
         let moved = self.pointer_base(node, attributes, given)?;
-        let target = given.saturating_add(moved).saturating_sub(i128::from(self.base));
-        let to = u64::try_from(target).unwrap_or(u64::MAX);
-        self.nodes.get_mut(node).shape = Shape::Pointer { scalar, endian, to };
-        let target = Some(to).filter(|target| return *target < self.end());
+        let target = self.place_at(given.saturating_add(moved)).ok().filter(|target| return *target < self.end());
         self.nodes.get_mut(node).shape = Shape::Pointer { scalar, endian, to: target.unwrap_or(u64::MAX) };
         let Some(target) = target.filter(|_| return !self.is_detached) else
         {

@@ -167,7 +167,7 @@ pub fn mix_up(seed: u64, rounds: usize) -> usize
                 {
                     0 => mixed.swap(from, to),
                     1 => drop(mixed.remove(from)),
-                    2 => mixed.insert(to, words[from]),
+                    2 => mixed.insert(to, words[from % words.len()]),
                     3 => mixed[from] = ["0", "-1", "$", "this", "0xFFFFFFFFFFFF", "\"\"", "1.5", "parent", "x"][dice.roll(9)],
                     4 => mixed[from] = ["{", "}", "(", ")", "<", ">", ";", "=", "[", "]", "::", "'", "\"", "/*"][dice.roll(14)],
                     _ => mixed[from] = ["*", "/", "%", "<<", "&", "!", "~", "? 1 :", ".", ",", "sizeof", "while"][dice.roll(12)],

@@ -239,7 +239,7 @@ impl<'t> Machine<'t>
         let endian = self.endian;
         if !self.is_detached
         {
-            let Some(raw) = usize::try_from(bytes).ok().filter(|bytes| return *bytes <= 17).and_then(|bytes| return self.reader.bytes(at, bytes)) else
+            let Some(raw) = usize::try_from(bytes).ok().filter(|bytes| return *bytes <= 17).and_then(|bytes| return self.bytes_at(at, bytes)) else
             {
                 return Err(self.fault(format!("{} bits are wanted at {:#X}, but nothing can be read there", wanted.count, self.address(at))));
             };

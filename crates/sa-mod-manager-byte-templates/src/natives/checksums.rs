@@ -12,6 +12,44 @@ pub(super) const PATTERNS: Table = &[
     ("std::math::accumulate", accumulate),
 ];
 
+/// What a cyclic checksum is made of.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Remainder
+{
+    pub width: u32,
+    pub start: u64,
+    pub polynomial: u64,
+    pub at_end: u64,
+    pub is_input_turned: bool,
+    pub is_output_turned: bool,
+}
+
+pub(super) fn remainder(bytes: &[u8], setup: Remainder) -> u64
+{
+    let most = u64::MAX >> 64_u32.saturating_sub(setup.width);
+    let highest = 1_u64 << setup.width.saturating_sub(1);
+    let mut rest = setup.start;
+    for byte in bytes
+    {
+        let byte = if setup.is_input_turned { byte.reverse_bits() } else { *byte };
+        rest ^= u64::from(byte) << setup.width.saturating_sub(8);
+        for _ in 0..8
+        {
+            let is_over = rest & highest != 0;
+            rest = (rest << 1) & most;
+            if is_over
+            {
+                rest ^= setup.polynomial;
+            }
+        }
+    }
+    if setup.is_output_turned
+    {
+        rest = rest.reverse_bits() >> 64_u32.saturating_sub(setup.width);
+    }
+    return rest ^ setup.at_end;
+}
+
 /// `crc32(bytes, start, polynomial, xor_at_end, is_input_turned, is_output_turned)`
 fn cyclic(machine: &mut Machine<'_>, given: &[Value], width: u32) -> Result<Value, Stop>
 {
@@ -28,27 +66,7 @@ fn cyclic(machine: &mut Machine<'_>, given: &[Value], width: u32) -> Result<Valu
     let [start, polynomial, at_end] = numbers;
     let is_input_turned = machine.given_whole_or(given, 4, 0)? != 0;
     let is_output_turned = machine.given_whole_or(given, 5, 0)? != 0;
-    let highest = 1_u64 << width.saturating_sub(1);
-    let mut rest = start;
-    for byte in bytes
-    {
-        let byte = if is_input_turned { byte.reverse_bits() } else { byte };
-        rest ^= u64::from(byte) << width.saturating_sub(8);
-        for _ in 0..8
-        {
-            let is_over = rest & highest != 0;
-            rest = (rest << 1) & most;
-            if is_over
-            {
-                rest ^= polynomial;
-            }
-        }
-    }
-    if is_output_turned
-    {
-        rest = rest.reverse_bits() >> 64_u32.saturating_sub(width);
-    }
-    return Ok(Value::Whole(i128::from(rest ^ at_end)));
+    return Ok(Value::Whole(i128::from(remainder(&bytes, Remainder { width, start, polynomial, at_end, is_input_turned, is_output_turned }))));
 }
 
 /// `accumulate(from, to, size, section, operation, order)`: the numbers from one address to
@@ -60,7 +78,7 @@ fn accumulate(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
     let scalar = scalar_of(machine, bytes, false)?;
     let operation = machine.given_whole_or(given, 4, 0)?;
     let order = machine.given_whole_or(given, 5, 0)?;
-    let endian = if order == 0 { machine.endian } else { endian_of(machine, order)? };
+    let endian = endian_of(machine, order)?;
     let to = to.min(machine.end());
     let mut all: Option<i128> = None;
     let mut at = from;

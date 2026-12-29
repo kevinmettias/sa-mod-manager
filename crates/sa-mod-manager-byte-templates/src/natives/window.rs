@@ -7,14 +7,8 @@ use crate::machine::{Machine, Stop, Value, color_of_number};
 pub(super) const PATTERNS: Table = &[
     ("std::unimplemented", unimplemented),
     ("hex::core::add_virtual_file", nothing),
-    ("hex::prv::get_information", no_text),
+    ("hex::prv::get_information", |_, _| return Ok(Value::text(""))),
     ("hex::dec::demangle", same),
-    ("hex::dec::zlib_decompress", unpack),
-    ("hex::dec::bzip_decompress", unpack),
-    ("hex::dec::lzma_decompress", unpack),
-    ("hex::dec::zstd_decompress", unpack),
-    ("hex::dec::lz4_decompress", unpack),
-    ("hex::dec::lzf_decompress", unpack),
 ];
 
 pub(super) const TEMPLATES: Table = &[
@@ -22,12 +16,8 @@ pub(super) const TEMPLATES: Table = &[
     ("SetColor", set_color),
     ("SetForeColor", nothing),
     ("SetStyle", nothing),
-    ("GetFileName", no_text),
-    ("GetFileNameW", no_text),
-    ("GetFilePath", no_text),
-    ("GetTemplateName", no_text),
-    ("GetEnv", no_text),
-    ("GetNumArgs", nothing),
+    ("GetBackColor", back_color),
+    ("GetForeColor", |_, _| return Ok(Value::Whole(NO_COLOR))),
     ("GetReadOnly", nothing),
     ("SetReadOnly", nothing),
     ("RequiresVersion", nothing),
@@ -42,18 +32,30 @@ pub(super) const TEMPLATES: Table = &[
     ("ExpandAll", nothing),
     ("AddBookmark", nothing),
     ("RemoveBookmark", nothing),
+    ("GetNumBookmarks", nothing),
+    ("GetBookmarkPos", nothing),
+    ("GetBookmarkArraySize", nothing),
+    ("GetBookmarkName", |_, _| return Ok(Value::text(""))),
+    ("GetBookmarkType", |_, _| return Ok(Value::text(""))),
     ("SetCursorPos", nothing),
     ("GetCursorPos", nothing),
+    ("GetSelStart", nothing),
+    ("GetSelSize", nothing),
     ("SetSelection", nothing),
     ("SetProgress", nothing),
     ("ThemeAutoScaleColors", nothing),
     ("DisasmSetMode", nothing),
-    ("FileSelect", nothing),
-    ("GetFileNum", nothing),
     ("InsertFile", nothing),
-    ("MessageBox", nothing),
     ("Sleep", nothing),
 ];
+/// What stands for no colour at all.
+const NO_COLOR: i128 = 0xFFFF_FFFF;
+
+/// Everything that only colours the text of a program, of which nothing is shown here.
+pub(super) fn is_for_colored_text(name: &str) -> bool
+{
+    return name.starts_with("Highlight");
+}
 
 /// Colours have blue in their highest byte, and the one with a fourth byte is none.
 pub(super) fn constant(name: &str) -> Option<i128>
@@ -61,7 +63,7 @@ pub(super) fn constant(name: &str) -> Option<i128>
     // dispatch-table: allow: the names of a fixed vocabulary
     return Some(match name
     {
-        "cBlack" | "FINDMETHOD_NORMAL" => 0,
+        "cBlack" | "FINDMETHOD_NORMAL" | "sNone" | "sHeader" | "sSize" | "sData" | "sGap" | "sMarker" => 0,
         "cRed" => 0x00_00FF,
         "cDkRed" => 0x00_0080,
         "cLtRed" => 0x80_80FF,
@@ -85,9 +87,11 @@ pub(super) fn constant(name: &str) -> Option<i128>
         "cSilver" => 0xC0_C0C0,
         "cLtGray" => 0xE0_E0E0,
         "cWhite" => 0xFF_FFFF,
-        "cNone" => 0xFFFF_FFFF,
+        "cNone" => NO_COLOR,
         "FINDMETHOD_WILDCARDS" => 1,
         "FINDMETHOD_REGEX" => 2,
+        // Texts are kept as they are and code as its bytes, so which one it is changes nothing.
+        _ if ["CHARSET_", "DISASM_", "HIGHLIGHT_"].iter().any(|kind| return name.starts_with(kind)) => 0,
         _ => return None,
     });
 }
@@ -99,17 +103,18 @@ fn set_back_color(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, S
     return Ok(Value::Whole(0));
 }
 
+fn back_color(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
+{
+    let number = machine.color.map_or(NO_COLOR, |[red, green, blue]| return i128::from(u32::from_le_bytes([red, green, blue, 0])));
+    return Ok(Value::Whole(number));
+}
+
 /// The colour of the letters comes first, and only the one behind them is shown here.
 fn set_color(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
     let color = machine.given_whole(given, 1)?;
     machine.color = color_of_number(color);
     return Ok(Value::Whole(0));
-}
-
-fn no_text(_machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
-{
-    return Ok(Value::text(""));
 }
 
 fn unimplemented(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
@@ -121,11 +126,4 @@ fn unimplemented(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, S
 fn same(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
     return machine.given(given, 0);
-}
-
-/// Says that nothing came of it, which templates are prepared for.
-fn unpack(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
-{
-    machine.warn_once("the template unpacks something, which is left packed here");
-    return Ok(Value::Flag(false));
 }

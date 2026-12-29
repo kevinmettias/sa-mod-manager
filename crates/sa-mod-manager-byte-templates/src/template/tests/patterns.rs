@@ -100,9 +100,10 @@ fn a_png_that_is_none_says_what_is_wrong_and_keeps_what_was_found()
     let mut short = png();
     short.truncate(40);
     let outcome = template.run(&short.as_slice(), &RunOptions::default());
-    let fault = outcome.fault.as_ref().expect("cut off");
-    assert_eq!((fault.line, fault.column), (37, 15));
-    assert!(fault.message.contains("the file has 40 bytes"), "{fault}");
+    // `ImHex` goes on with zeros too, but it is said that there is nothing.
+    assert_eq!(outcome.fault.as_ref().expect("cut off").message, "there are three");
+    assert!(outcome.messages.iter().any(|message| return message.text.contains("the file has only 40 bytes")), "{:?}", outcome.messages);
+    assert!(outcome.walk().all(|walked| return walked.field.at + walked.field.length <= 40));
     assert_eq!(at(&outcome, "png/chunks/[1]/length").at, 33);
 }
 

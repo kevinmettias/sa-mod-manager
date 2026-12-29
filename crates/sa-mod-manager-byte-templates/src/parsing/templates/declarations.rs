@@ -2,7 +2,7 @@
 
 use super::super::{Context, Parser};
 use crate::fault::Refusal;
-use crate::syntax::{ArraySize, Declaration, Role, Statement, StatementKind, TypeUse};
+use crate::syntax::{ArraySize, BinaryOperator, Declaration, Expression, ExpressionKind, Role, Statement, StatementKind, TypeBase, TypeUse};
 
 impl Parser<'_>
 {
@@ -24,7 +24,9 @@ impl Parser<'_>
             let initial = if self.take_mark("=") { Some(self.expression()?) } else { None };
             attributes.append(&mut self.template_attributes()?);
             // A file is only read here, so what is given a value can only be a local one.
-            let role = if role == Role::Placed && initial.is_some() && self.context == Context::Function { Role::Local } else { role };
+            let is_given = initial.is_some() && self.context == Context::Function;
+            let is_local_type = matches!(type_use.base, TypeBase::Declared(id) if self.local_types.contains(&id));
+            let role = if role == Role::Placed && (is_given || is_local_type) { Role::Local } else { role };
             let declaration = Declaration {
                 name,
                 type_use: type_use.clone(),
@@ -56,8 +58,17 @@ impl Parser<'_>
         {
             return Ok(Some(ArraySize::Open));
         }
-        let size = self.expression()?;
+        let mut size = self.expression()?;
         self.expect_mark("]")?;
+        // Rows of rows stand one behind the other, so they are one long row.
+        while self.is_mark("[") && !self.is_mark_ahead(1, "]")
+        {
+            let place = self.place();
+            self.advance();
+            let more = self.expression()?;
+            self.expect_mark("]")?;
+            size = Expression { kind: ExpressionKind::Binary(BinaryOperator::Multiply, Box::new((size, more))), place };
+        }
         return Ok(Some(ArraySize::Count(size)));
     }
 }

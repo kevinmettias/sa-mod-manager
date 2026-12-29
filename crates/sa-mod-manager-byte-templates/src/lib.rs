@@ -13,6 +13,7 @@ mod natives;
 mod outcome;
 mod parsing;
 mod preparation;
+mod running;
 mod syntax;
 mod template;
 #[cfg(test)]

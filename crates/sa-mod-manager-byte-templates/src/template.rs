@@ -6,9 +6,9 @@ mod tests;
 
 use crate::dialect::{Dialect, Includes};
 use crate::fault::Fault;
-use crate::machine::Machine;
 use crate::outcome::{Outcome, RunOptions};
 use crate::parsing;
+use crate::running;
 use crate::syntax::Program;
 use sa_mod_manager_byte_editing::search::BytePattern;
 use sa_mod_manager_byte_editing::source::ByteSource;
@@ -35,7 +35,7 @@ impl Template
     #[must_use]
     pub fn run(&self, source: &dyn ByteSource, options: &RunOptions) -> Outcome
     {
-        return Machine::new(&self.program, source, options).run();
+        return running::run(&self.program, source, options);
     }
 
     /// What it says it is for.

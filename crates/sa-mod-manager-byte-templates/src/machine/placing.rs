@@ -2,6 +2,7 @@
 
 use super::frames::{Frame, FrameKind};
 use super::nodes::{Label, Node, NodeId, Shape};
+use super::past_end::bytes_of;
 use super::types::{Arguments, Concrete, Kind};
 use super::values::Value;
 use super::{Flow, Machine, Stop};
@@ -83,10 +84,10 @@ impl<'t> Machine<'t>
     pub(crate) fn add_node(&mut self, label: Label, type_name: Name, at: u64, length: u64, shape: Shape) -> Result<NodeId, Stop>
     {
         let parent = self.next_parent.take().unwrap_or_else(|| return self.owner());
-        let node = Node { label, type_name, at, length, shape, parent, is_detached: self.is_detached, children: Vec::new(), color: self.color, extra: None };
+        let node = Node { label, type_name, at, length, shape, parent, is_detached: self.is_detached, section: self.section, children: Vec::new(), color: self.color, extra: None };
         let Some(id) = self.nodes.add(node) else
         {
-            return Err(self.limit(format!("the template finds more than {} fields", self.options.most_fields)));
+            return Err(self.limit(format!("the template finds more than {} fields", self.most_fields)));
         };
         if self.nodes.get(parent).is_detached == self.is_detached
         {
@@ -95,17 +96,11 @@ impl<'t> Machine<'t>
         return Ok(id);
     }
 
-    /// Goes past `length` bytes, which have to be there.
-    pub(crate) fn take_room(&mut self, length: u64) -> Result<u64, Stop>
+    /// The same for a field that does not go into what is being read, but into `parent`.
+    pub(crate) fn add_child(&mut self, parent: NodeId, label: Label, type_name: Name, at: u64, length: u64, shape: Shape) -> Result<NodeId, Stop>
     {
-        let at = self.position;
-        if !self.is_detached && !self.reader.is_there(at, length)
-        {
-            let place = self.address(at);
-            return Err(self.fault(format!("{} wanted at {place:#X}, but nothing can be read there; the file has {}", are_bytes(length), bytes_of(self.end()))));
-        }
-        self.position = at.saturating_add(length);
-        return Ok(at);
+        self.next_parent = Some(parent);
+        return self.add_node(label, type_name, at, length, shape);
     }
 
     /// Whether what is placed now is only in the template.
@@ -150,12 +145,13 @@ impl<'t> Machine<'t>
         {
             let place = at.saturating_add(length);
             let left = usize::try_from(self.end().saturating_sub(place)).unwrap_or(usize::MAX);
-            let window = self.reader.bytes(place, left.min(TEXT_WINDOW)).unwrap_or_default();
+            let window = self.bytes_at(place, left.min(TEXT_WINDOW)).unwrap_or_default();
             self.pay_for_reading(u64::try_from(window.len()).unwrap_or(u64::MAX))?;
             let units = window.chunks_exact(width);
             if units.len() == 0
             {
-                return Err(self.fault(format!("the text at {:#X} never ends", self.address(at))));
+                // A text without a zero goes on to the end of the file.
+                return Ok(length);
             }
             let whole = units.len();
             if let Some(index) = units.clone().position(|unit| return unit.iter().all(|byte| return *byte == 0))
@@ -170,6 +166,10 @@ impl<'t> Machine<'t>
     fn place_entry(&mut self, label: Label, concrete: &Concrete<'t>, id: TypeId) -> Result<NodeId, Stop>
     {
         let table = self.enumeration(id)?;
+        if table.is_made
+        {
+            return self.place_made_entry(label, concrete, id);
+        }
         let endian = concrete.endian.or(table.endian).unwrap_or(self.endian);
         let at = self.take_room(table.scalar.length())?;
         let node = self.add_node(label, concrete.label, at, table.scalar.length(), Shape::Entry { id, scalar: table.scalar, endian })?;
@@ -177,6 +177,32 @@ impl<'t> Machine<'t>
         {
             self.nodes.extra(node).value = Some(Value::Entry(id.0, 0));
         }
+        self.dress_as_type(node, id)?;
+        return Ok(node);
+    }
+
+    /// An entry whose number is kept in some way of its own, as a type of several bytes says.
+    fn place_made_entry(&mut self, label: Label, concrete: &Concrete<'t>, id: TypeId) -> Result<NodeId, Stop>
+    {
+        let Some(TypeKind::Enumeration { underlying, .. }) = self.declaration(id).map(|declaration| return &declaration.kind) else
+        {
+            return Err(self.fault("this is no enumeration"));
+        };
+        let mut underlying = self.resolve(underlying)?;
+        underlying.endian = concrete.endian.or(underlying.endian);
+        let (Some(node), _) = self.place_one(label, &underlying, &[])? else
+        {
+            return Err(self.fault("the entries of an enumeration have to be numbers"));
+        };
+        let value = self.plain(Value::Field(node))?;
+        let Some(number) = value.whole() else
+        {
+            return Err(self.fault(format!("the entries of an enumeration have to be numbers, but this is {}", value.kind_name())));
+        };
+        self.nodes.get_mut(node).type_name = concrete.label;
+        let extra = self.nodes.extra(node);
+        extra.value = Some(Value::Entry(id.0, number));
+        extra.shown = None;
         self.dress_as_type(node, id)?;
         return Ok(node);
     }
@@ -207,13 +233,22 @@ impl<'t> Machine<'t>
         let node = self.add_node(label, declaration.name, at, 0, Shape::Group)?;
         let mut frame = Frame::new(FrameKind::Group, node);
         frame.union = group.is_union.then_some((at, at));
+        frame.is_file = group.file.is_some();
         self.frames.push(frame);
+        let around = group.file.map(|endian| return self.begin_file(endian));
         self.receive(&group.takes, handed)?;
         let read = self.read_group(declaration, group, given);
         let union = self.frame().and_then(|frame| return frame.union);
         if let Some((_, furthest)) = union
         {
             self.position = furthest;
+        }
+        if let Some(around) = around
+        {
+            // What a whole template places somewhere is still a part of it.
+            self.end_file(around);
+            self.position = at.saturating_add(self.reach_of_members(node, at));
+            self.inline_the_only_member(node);
         }
         let read = read.and_then(|flow| {
             self.fix_size(at, node, &declaration.attributes)?;
@@ -291,15 +326,24 @@ impl<'t> Machine<'t>
         {
             return Ok(());
         };
+        let taken = self.position.saturating_sub(at);
+        if self.is_template()
+        {
+            // The function that says the size looks at the file from where the structure is.
+            self.position = at;
+        }
         let size = self.attribute_value(node, attribute)?;
         if let Some(size) = size.and_then(|size| return size.whole()).and_then(|size| return u64::try_from(size).ok())
         {
-            let taken = self.position.saturating_sub(at);
             if taken > size && !self.is_template()
             {
                 return Err(self.fault(format!("this is fixed to {}, but what is in it takes {}", bytes_of(size), bytes_of(taken))));
             }
-            self.position = at.saturating_add(size);
+            self.position = if self.is_template() { self.position } else { at }.saturating_add(size);
+        }
+        else
+        {
+            self.position = at.saturating_add(taken);
         }
         return Ok(());
     }
@@ -313,12 +357,28 @@ impl<'t> Machine<'t>
         {
             return reached;
         }
+        let furthest = self.reach_of_members(node, at);
+        return if furthest == 0 { reached } else { furthest };
+    }
+
+    /// How far behind `at` the last of the members ends.
+    fn reach_of_members(&self, node: NodeId, at: u64) -> u64
+    {
         let ends = self.nodes.get(node).children.iter().map(|child| {
             let child = self.nodes.get(*child);
             return if child.at >= at { child.at.saturating_add(child.length).saturating_sub(at) } else { 0 };
         });
-        let furthest = ends.max().unwrap_or_default();
-        return if furthest == 0 { reached } else { furthest };
+        return ends.max().unwrap_or_default();
+    }
+
+    /// Most templates place one thing, which then stands for the whole of them.
+    fn inline_the_only_member(&mut self, node: NodeId)
+    {
+        if let [only] = self.nodes.get(node).children.as_slice()
+        {
+            let only = *only;
+            self.nodes.extra(only).is_inline = true;
+        }
     }
 }
 
@@ -334,12 +394,3 @@ pub(super) fn nothing_of(scalar: Scalar) -> Value
     };
 }
 
-fn bytes_of(count: u64) -> String
-{
-    return if count == 1 { "1 byte".to_string() } else { format!("{count} bytes") };
-}
-
-fn are_bytes(count: u64) -> String
-{
-    return format!("{} {}", bytes_of(count), if count == 1 { "is" } else { "are" });
-}

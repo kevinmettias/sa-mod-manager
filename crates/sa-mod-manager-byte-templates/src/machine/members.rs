@@ -1,6 +1,6 @@
 //! What a field holds, and what is in it.
 
-use super::frames::{Found, Hold};
+use super::frames::{Found, FrameKind, Hold};
 use super::nodes::{NodeId, Nodes, Shape};
 use super::reading::decode;
 use super::values::Value;
@@ -9,6 +9,8 @@ use crate::names::Name;
 use crate::syntax::{Expression, ExpressionKind, Scalar};
 use std::rc::Rc;
 
+/// In a structure with more members than this nobody looks into those that are shown inline.
+const MOST_INLINE: usize = 64;
 /// The most entries of a list that are written into a text.
 const MOST_LISTED: usize = 64;
 
@@ -28,7 +30,7 @@ impl<'t> Machine<'t>
     /// Whether the template said how the field is shown.
     pub(crate) fn has_own_text(&self, node: NodeId) -> bool
     {
-        return self.nodes.get(node).extra.as_ref().is_some_and(|extra| return extra.shown.is_some());
+        return self.format_of(node).is_some() || self.nodes.get(node).extra.as_ref().is_some_and(|extra| return extra.shown.is_some());
     }
 
     /// Whether a field is made of others and has no value by itself.
@@ -55,6 +57,11 @@ impl<'t> Machine<'t>
     /// What a field holds. A structure stays what it is.
     pub(crate) fn value_of(&mut self, id: NodeId) -> Result<Value, Stop>
     {
+        return self.where_it_is(id, |machine| return machine.value_here(id));
+    }
+
+    fn value_here(&mut self, id: NodeId) -> Result<Value, Stop>
+    {
         let node = self.nodes.get(id);
         if let Some(value) = node.extra.as_ref().and_then(|extra| return extra.value.as_ref())
         {
@@ -65,9 +72,9 @@ impl<'t> Machine<'t>
         {
             Shape::Group | Shape::List => return Ok(Value::Field(id)),
             Shape::Bits(field) => return Ok(field.meaning()),
-            Shape::Plain(scalar, endian) | Shape::Pointer { scalar, endian, .. } => self.reader.scalar(at, scalar, endian),
+            Shape::Plain(scalar, endian) | Shape::Pointer { scalar, endian, .. } => self.scalar_at(at, scalar, endian),
             Shape::Entry { id, scalar, endian } => {
-                self.reader.scalar(at, scalar, endian).and_then(|value| return value.whole()).map(|value| return Value::Entry(id.0, value))
+                self.scalar_at(at, scalar, endian).and_then(|value| return value.whole()).map(|value| return Value::Entry(id.0, value))
             }
             Shape::Text { kind, bytes, .. } => {
                 let raw = self.bytes_in_file(at, length)?;
@@ -104,19 +111,19 @@ impl<'t> Machine<'t>
             return Err(self.fault(format!("{length} bytes are too many for one value of the template")));
         };
         self.pay_for_reading(length)?;
-        return self.reader.bytes(at, wanted).ok_or_else(|| return self.fault(format!("{length} bytes cannot be read at {:#X}", self.address(at))));
+        return self.bytes_at(at, wanted).ok_or_else(|| return self.fault(format!("{length} bytes cannot be read at {:#X}", self.address(at))));
     }
 
     /// The bytes of a value just as they are.
     pub(crate) fn raw_bytes(&mut self, value: &Value) -> Result<Vec<u8>, Stop>
     {
-        if let Value::Field(node) = value
+        if let Value::Field(id) = value
         {
-            let node = self.nodes.get(*node);
+            let node = self.nodes.get(*id);
             if !node.is_detached
             {
                 let (at, length) = (node.at, node.length);
-                return self.bytes_in_file(at, length);
+                return self.where_it_is(*id, |machine| return machine.bytes_in_file(at, length));
             }
         }
         let plain = self.plain(value.clone())?;
@@ -126,6 +133,13 @@ impl<'t> Machine<'t>
             return Ok(row.iter().map(byte).collect());
         }
         return plain.bytes().map(|bytes| return bytes.into_owned()).ok_or_else(|| return self.fault(format!("{} is no row of bytes", plain.kind_name())));
+    }
+
+    /// What `parent` speaks of. In a function it is the structure that asked for the function.
+    pub(super) fn parent(&self) -> NodeId
+    {
+        let is_function = self.frames.last().is_some_and(|frame| return frame.kind == FrameKind::Function);
+        return if is_function { self.owner() } else { self.parent_of(self.owner()) };
     }
 
     /// The structure that a field stands in. An array around it is none.
@@ -150,6 +164,15 @@ impl<'t> Machine<'t>
         if let Shape::Pointer { .. } = own.shape
         {
             return own.children.first().and_then(|target| return self.member(*target, name));
+        }
+        // What is shown as if it stood here can be asked for here.
+        let is_inline = |child: &&NodeId| return self.nodes.get(**child).extra.as_ref().is_some_and(|extra| return extra.is_inline);
+        if own.children.len() <= MOST_INLINE
+        {
+            if let Some(found) = own.children.iter().filter(is_inline).find_map(|child| return self.member(*child, name))
+            {
+                return Some(found);
+            }
         }
         let kept = own.extra.as_ref().and_then(|extra| return extra.variables.iter().rposition(|(own, _)| return *own == name));
         if let Some(index) = kept
@@ -187,6 +210,11 @@ impl<'t> Machine<'t>
 
     fn entry_of_field(&mut self, id: NodeId, index: i128) -> Result<Value, Stop>
     {
+        return self.where_it_is(id, |machine| return machine.entry_here(id, index));
+    }
+
+    fn entry_here(&mut self, id: NodeId, index: i128) -> Result<Value, Stop>
+    {
         let node = self.nodes.get(id);
         let has_own_value = node.extra.as_ref().is_some_and(|extra| return extra.value.is_some());
         let wide = u64::try_from(index).ok();
@@ -195,14 +223,14 @@ impl<'t> Machine<'t>
         {
             Shape::Row { scalar, endian, count } if !has_own_value => {
                 let at = wide.filter(|wide| return *wide < count).map(|wide| return node.at.saturating_add(wide.saturating_mul(scalar.length())));
-                let value = at.and_then(|at| return self.reader.scalar(at, scalar, endian));
+                let value = at.and_then(|at| return self.scalar_at(at, scalar, endian));
                 return value.ok_or_else(|| return missing(self, count));
             }
             Shape::Text { bytes, kind, .. } if !has_own_value => {
                 let endian = if kind == sa_mod_manager_byte_editing::values::TextKind::Utf16Big { sa_mod_manager_byte_editing::values::Endian::Big } else { sa_mod_manager_byte_editing::values::Endian::Little };
                 let count = node.length.checked_div(u64::from(bytes)).unwrap_or_default();
                 let at = wide.filter(|wide| return *wide < count).map(|wide| return node.at.saturating_add(wide.saturating_mul(u64::from(bytes))));
-                let value = at.and_then(|at| return self.reader.scalar(at, Scalar::Character { bytes }, endian));
+                let value = at.and_then(|at| return self.scalar_at(at, Scalar::Character { bytes }, endian));
                 return value.ok_or_else(|| return missing(self, count));
             }
             Shape::Pointer { .. } if !node.children.is_empty() => {
@@ -228,7 +256,14 @@ impl<'t> Machine<'t>
     {
         if let ExpressionKind::Here = expression.kind
         {
-            return Ok((self.here(), self.end()));
+            return Ok((self.view.start, self.size()));
+        }
+        if let ExpressionKind::Index(base, _) = &expression.kind
+        {
+            if let Some(Hold::Row(scalar)) = self.hold_of_name(base)
+            {
+                return Ok((0, scalar.length()));
+            }
         }
         if let ExpressionKind::Index(base, index) = &expression.kind
         {
@@ -252,19 +287,66 @@ impl<'t> Machine<'t>
                 }
             }
         }
-        if let ExpressionKind::Name(name, _) = expression.kind
+        let hold = self.hold_of_name(expression);
+        if let Some(Hold::Plain(scalar) | Hold::Entry(_, scalar)) = hold
         {
-            if let Some(Found::Variable(frame, index)) = self.find(name)
-            {
-                let hold = self.frames.get(frame).and_then(|frame| return frame.variable(index)).map(|variable| return variable.hold.clone());
-                if let Some(Hold::Plain(scalar) | Hold::Entry(_, scalar)) = hold
-                {
-                    return Ok((0, scalar.length()));
-                }
-            }
+            return Ok((0, scalar.length()));
         }
         let value = self.evaluate(expression)?;
-        return self.span_of_value(&value);
+        let (at, length) = self.span_of_value(&value)?;
+        return Ok((at, if let (Some(Hold::Row(scalar)), Value::Row(_)) = (hold, &value) { length.saturating_mul(scalar.length()) } else { length }));
+    }
+
+    /// What kind of variable a name is, when it is one.
+    fn hold_of_name(&self, expression: &Expression) -> Option<Hold>
+    {
+        let ExpressionKind::Name(name, _) = expression.kind else
+        {
+            return None;
+        };
+        let Found::Variable(frame, index) = self.find(name)? else
+        {
+            return None;
+        };
+        return self.frames.get(frame).and_then(|frame| return frame.variable(index)).map(|variable| return variable.hold.clone());
+    }
+
+    /// The plain type that a value is kept in, when it came from a variable or a field.
+    pub(crate) fn scalar_of_value(&self, value: &Value) -> Option<Scalar>
+    {
+        return match value
+        {
+            Value::Variable(frame, index) => {
+                let variable = self.frames.get(*frame)?.variable(*index)?;
+                match &variable.hold
+                {
+                    Hold::Plain(scalar) | Hold::Entry(_, scalar) => Some(*scalar),
+                    Hold::Reference => self.scalar_of_value(&variable.value),
+                    _ => None,
+                }
+            }
+            Value::Field(node) => match self.nodes.get(*node).shape
+            {
+                Shape::Plain(scalar, _) | Shape::Entry { scalar, .. } | Shape::Pointer { scalar, .. } => Some(scalar),
+                Shape::Bits(field) => Some(field.scalar),
+                _ => None,
+            },
+            _ => None,
+        };
+    }
+
+    /// A structure that a function makes, with the members that the template speaks of.
+    pub(crate) fn made_group(&mut self, members: Vec<(&str, Value)>) -> Result<Value, Stop>
+    {
+        let was_detached = std::mem::replace(&mut self.is_detached, true);
+        let nobody = self.next_parent.replace(Nodes::ROOT);
+        let made = self.add_node(super::nodes::Label::Nothing, Name::default(), 0, 0, Shape::Group);
+        self.is_detached = was_detached;
+        self.next_parent = nobody;
+        let node = made?;
+        let known = members.into_iter().filter_map(|(name, value)| return self.program.names.find(name).map(|name| return (name, value))).collect();
+        self.nodes.extra(node).variables = known;
+        return Ok(Value::Field(node));
     }
 
     pub(crate) fn span_of_value(&mut self, value: &Value) -> Result<(u64, u64), Stop>
@@ -331,6 +413,7 @@ impl<'t> Machine<'t>
                 }
             }
             Value::Field(node) => {
+                self.show_now(*node);
                 let shown = self.nodes.get(*node).extra.as_ref().and_then(|extra| return extra.shown.clone());
                 if let Some(shown) = shown
                 {

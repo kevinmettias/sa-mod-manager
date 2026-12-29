@@ -4,5 +4,8 @@ mod attributes;
 mod bits;
 mod control;
 mod limits;
+mod nesting;
+mod past_end;
+mod sections;
 mod types;
 mod values;

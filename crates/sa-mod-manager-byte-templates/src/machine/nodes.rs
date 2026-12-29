@@ -76,6 +76,8 @@ pub(crate) struct Node<'t>
     pub parent: NodeId,
     /// Whether it is only in the template and not in the file.
     pub is_detached: bool,
+    /// Which bytes it is in: those of the file, or of a section of the template.
+    pub section: usize,
     pub children: Vec<NodeId>,
     pub color: Option<[u8; 3]>,
     pub extra: Option<Box<Extra<'t>>>,
@@ -88,6 +90,8 @@ pub(crate) struct Extra<'t>
     /// Its value, when it is not what its bytes say.
     pub value: Option<Value>,
     pub shown: Option<Rc<str>>,
+    /// Whether that is what the function said that the template has for it.
+    pub is_asked: bool,
     pub name: Option<Rc<str>>,
     pub comment: Option<Rc<str>>,
     pub is_hidden: bool,
@@ -95,6 +99,8 @@ pub(crate) struct Extra<'t>
     /// The variables that a structure had when it was done.
     pub variables: Vec<(Name, Value)>,
     pub attributes: Vec<&'t [Attribute]>,
+    /// Those of them that an array has from the type of its entries.
+    pub attributes_of_entries: Option<&'t [Attribute]>,
     /// The children by their names, when there are many.
     children: Option<HashMap<Name, Vec<NodeId>>>,
 }
@@ -123,6 +129,7 @@ impl<'t> Nodes<'t>
                 shape: Shape::Group,
                 parent: Self::ROOT,
                 is_detached: false,
+                section: 0,
                 children: Vec::new(),
                 color: None,
                 extra: None,
@@ -198,6 +205,20 @@ impl<'t> Nodes<'t>
         if let (Some(named), Label::Name(name)) = (named, label)
         {
             named.entry(name).or_default().push(child);
+        }
+    }
+
+    /// Takes away the children of a field from the one numbered `count` on.
+    pub fn drop_children_from(&mut self, parent: NodeId, count: usize)
+    {
+        let node = self.get_mut(parent);
+        let dropped = node.children.split_off(count.min(node.children.len()));
+        if let Some(named) = node.extra.as_mut().and_then(|extra| return extra.children.as_mut())
+        {
+            for own in named.values_mut()
+            {
+                own.retain(|child| return !dropped.contains(child));
+            }
         }
     }
 

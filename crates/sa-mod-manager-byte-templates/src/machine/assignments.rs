@@ -4,7 +4,7 @@ use super::frames::{Found, Hold};
 use super::nodes::{NodeId, Shape};
 use super::values::Value;
 use super::{Machine, Stop};
-use crate::syntax::{BinaryOperator, Expression, ExpressionKind, PathMeaning, Role};
+use crate::syntax::{BinaryOperator, Expression, ExpressionKind, PathMeaning, Role, Scalar};
 use std::rc::Rc;
 
 /// What can be given a new value.
@@ -62,11 +62,12 @@ impl<'t> Machine<'t>
         {
             return found;
         };
-        let value = self.frames.get(frame).and_then(|frame| return frame.variable(index)).map(|variable| return &variable.value);
-        return match value
+        let variable = self.frames.get(frame).and_then(|frame| return frame.variable(index));
+        return match variable.map(|variable| return (&variable.value, &variable.hold))
         {
-            Some(Value::Variable(frame, index)) => self.behind(Found::Variable(*frame, *index)),
-            Some(Value::Field(node)) => Found::Field(*node),
+            Some((Value::Variable(frame, index), _)) => self.behind(Found::Variable(*frame, *index)),
+            // A variable that holds a structure of its own can be given another one.
+            Some((Value::Field(node), Hold::Reference)) => Found::Field(*node),
             _ => found,
         };
     }
@@ -185,7 +186,12 @@ impl<'t> Machine<'t>
     /// Only a field that is nowhere but in the template can be changed.
     fn store_in_field(&mut self, node: NodeId, given: Value) -> Result<(), Stop>
     {
-        if !self.nodes.get(node).is_detached
+        let own = self.nodes.get(node);
+        if own.section != 0
+        {
+            return self.store_in_section(node, given);
+        }
+        if !own.is_detached
         {
             self.warn_once("the template would write into the file here, which is left out");
             return Ok(());
@@ -201,6 +207,20 @@ impl<'t> Machine<'t>
         let given = self.held(given, &hold)?;
         self.nodes.extra(node).value = Some(given);
         return Ok(());
+    }
+
+    fn store_in_section(&mut self, node: NodeId, given: Value) -> Result<(), Stop>
+    {
+        let own = self.nodes.get(node);
+        let at = own.at;
+        let (Shape::Plain(scalar, endian) | Shape::Entry { scalar, endian, .. }) = own.shape else
+        {
+            let mut bytes = self.raw_bytes(&given)?;
+            bytes.truncate(usize::try_from(self.nodes.get(node).length).unwrap_or(usize::MAX));
+            return self.write_to_section(self.nodes.get(node).section, at, &bytes);
+        };
+        let given = self.cast(given, scalar)?;
+        return self.write_scalar(node, at, &given, scalar, endian);
     }
 
     fn store_entry(&mut self, found: Found, index: usize, given: Value) -> Result<(), Stop>
@@ -225,6 +245,24 @@ impl<'t> Machine<'t>
         }
         if let Found::Field(node) = found
         {
+            let own = self.nodes.get(node);
+            let (at, length) = (own.at, own.length);
+            let entry = match own.shape
+            {
+                Shape::Row { scalar, endian, .. } if own.section != 0 => Some((scalar, endian)),
+                Shape::Text { bytes, .. } if own.section != 0 => Some((Scalar::Character { bytes }, self.endian)),
+                _ => None,
+            };
+            if let Some((scalar, endian)) = entry
+            {
+                let from = u64::try_from(index).unwrap_or(u64::MAX).saturating_mul(scalar.length());
+                if from >= length
+                {
+                    return Err(self.fault(format!("there is no entry {index} that could be given a value")));
+                }
+                let given = self.cast(given, scalar)?;
+                return self.write_scalar(node, at.saturating_add(from), &given, scalar, endian);
+            }
             if !self.nodes.get(node).is_detached
             {
                 self.warn_once("the template would write into the file here, which is left out");

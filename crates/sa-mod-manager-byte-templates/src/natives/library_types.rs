@@ -27,6 +27,7 @@ pub(crate) enum LibraryType
     Leb128 { is_signed: bool },
     Ipv4,
     Mac,
+    Json,
 }
 
 impl LibraryType
@@ -81,6 +82,7 @@ pub(crate) fn place_library_type(
     let node = match library
     {
         LibraryType::Magic => magic(machine, label, type_name, given)?,
+        LibraryType::Json => super::json::place(machine, label, type_name, given)?,
         LibraryType::Leb128 { is_signed } => leb128(machine, label, type_name, is_signed)?,
         LibraryType::Guid => {
             let (node, bytes) = bytes(machine, label, type_name, 16)?;
@@ -153,7 +155,7 @@ fn bytes(machine: &mut Machine<'_>, label: Label, type_name: Name, length: u64) 
     let at = machine.take_room(length)?;
     let node = machine.add_node(label, type_name, at, length, Shape::Bytes)?;
     let length = usize::try_from(length).unwrap_or_default();
-    let read = if machine.is_detached() { vec![0; length] } else { machine.reader.bytes(at, length).unwrap_or_default() };
+    let read = if machine.is_detached() { vec![0; length] } else { machine.bytes_at(at, length).unwrap_or_default() };
     if machine.is_detached()
     {
         machine.nodes.extra(node).value = Some(Value::text(&read));
@@ -176,7 +178,7 @@ fn magic(machine: &mut Machine<'_>, label: Label, type_name: Name, given: &Argum
         machine.nodes.extra(node).value = Some(Value::Text(Rc::clone(expected)));
         return Ok(node);
     }
-    let found = machine.reader.bytes(at, expected.len()).unwrap_or_default();
+    let found = machine.bytes_at(at, expected.len()).unwrap_or_default();
     if !same_text(&found, expected, Texts::WithoutEnd)
     {
         let [expected, found] = [expected.as_slice(), &found].map(|text| return text.escape_ascii().to_string());
@@ -195,7 +197,7 @@ fn leb128(machine: &mut Machine<'_>, label: Label, type_name: Name, is_signed: b
     loop
     {
         let at = start.saturating_add(length);
-        let byte = if machine.is_detached() { Some(0) } else { machine.reader.scalar(at, Scalar::unsigned(1), Endian::Little).and_then(|value| return value.whole()) };
+        let byte = if machine.is_detached() { Some(0) } else { machine.scalar_at(at, Scalar::unsigned(1), Endian::Little).and_then(|value| return value.whole()) };
         let Some(byte) = byte.filter(|_| return length < MOST_LEB_BYTES) else
         {
             return Err(machine.fault(format!("the number at {:#X} never ends", machine.address(start))));

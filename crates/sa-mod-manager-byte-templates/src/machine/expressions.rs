@@ -1,8 +1,9 @@
 //! Working expressions out, and giving variables new values.
 
-use super::frames::Found;
+use super::frames::{Found, Hold};
 use super::nodes::Shape;
 use super::operators::{Texts, combine, turn};
+use super::reading::turned;
 use super::types::Kind;
 use super::values::Value;
 use super::{Machine, Stop};
@@ -32,7 +33,7 @@ impl<'t> Machine<'t>
             ExpressionKind::Function(callee, None) => Err(self.unknown_function(*callee)),
             ExpressionKind::Here => Ok(Value::Whole(self.address(self.here()))),
             ExpressionKind::This => Ok(Value::Field(self.owner())),
-            ExpressionKind::Parent => Ok(Value::Field(self.parent_of(self.owner()))),
+            ExpressionKind::Parent => Ok(Value::Field(self.parent())),
             ExpressionKind::Binary(operator, sides) => self.binary(*operator, &sides.0, &sides.1, expression.place),
             _ => self.evaluate_rare(expression),
         };
@@ -59,7 +60,7 @@ impl<'t> Machine<'t>
             ExpressionKind::ByteAt(at) => {
                 let at = self.whole(at)?;
                 let at = self.place_at(at)?;
-                let value = self.reader.scalar(at, Scalar::unsigned(1), self.endian);
+                let value = self.scalar_at(at, Scalar::unsigned(1), self.endian);
                 value.ok_or_else(|| return self.fault(format!("there is no byte at {:#X}", self.address(at))))
             }
             ExpressionKind::SizeOfType(of) => {
@@ -96,6 +97,14 @@ impl<'t> Machine<'t>
                 Ok(Value::Flag(!matches!(self.program.callees.get(*callee), None | Some(Callee::Unknown(_)))))
             }
             ExpressionKind::List(entries) => self.list(entries),
+            ExpressionKind::Sequence(parts) => {
+                let mut last = Value::Nothing;
+                for part in parts
+                {
+                    last = self.evaluate(part)?;
+                }
+                Ok(last)
+            }
             _ => Ok(Value::Nothing),
         };
     }
@@ -271,7 +280,8 @@ impl<'t> Machine<'t>
         }
         let wanted = usize::try_from(index).unwrap_or(usize::MAX);
         let (own, count) = self.nodes.child_among(self.nodes.get(last).parent, name, wanted);
-        if count < 2
+        let is_group = matches!(self.nodes.get(last).shape, Shape::Group);
+        if count < 2 && !is_group
         {
             return Ok(None);
         }
@@ -317,7 +327,18 @@ impl<'t> Machine<'t>
         {
             return Err(self.fault("nothing can be turned into a structure"));
         }
-        return self.held(value, &hold);
+        let made = self.held(value, &hold)?;
+        if to.endian.is_none_or(|endian| return endian == self.view.endian)
+        {
+            return Ok(made);
+        }
+        // `be u32(x)` turns a number round that was read in the order of the file.
+        return Ok(match hold
+        {
+            Hold::Plain(scalar) => turned(&made, scalar),
+            Hold::Entry(id, scalar) => Value::Entry(id, turned(&made, scalar).whole().unwrap_or_default()),
+            _ => made,
+        });
     }
 
     fn unknown_function(&self, callee: usize) -> Stop

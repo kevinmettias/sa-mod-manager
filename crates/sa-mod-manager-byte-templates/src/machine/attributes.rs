@@ -9,6 +9,8 @@ use crate::outcome::Level;
 use crate::syntax::{Attribute, AttributeKind, Callee, ExpressionKind};
 use std::rc::Rc;
 
+/// The most entries of an array that a function is asked about.
+const MOST_ENTRIES: u64 = 32;
 /// The longest name, comment or shown text of a field.
 const MOST_SHOWN: usize = 4096;
 
@@ -23,6 +25,11 @@ impl<'t> Machine<'t>
         let depth = self.depth;
         let position = self.position;
         let endian = self.endian;
+        let view = self.view;
+        let section = self.section;
+        // What was read in vain does not count for how far a union goes.
+        let union = self.frame().and_then(|frame| return frame.union);
+        let enumerations = self.open_enumerations.len();
         let bits = self.bits;
         let was_detached = self.is_detached;
         return match act(self)
@@ -34,6 +41,13 @@ impl<'t> Machine<'t>
                 self.depth = depth;
                 self.position = position;
                 self.endian = endian;
+                self.view = view;
+                self.section = section;
+                if let Some(frame) = self.frame()
+                {
+                    frame.union = union;
+                }
+                self.open_enumerations.truncate(enumerations);
                 self.bits = bits;
                 self.is_detached = was_detached;
                 self.next_parent = None;
@@ -50,6 +64,12 @@ impl<'t> Machine<'t>
         {
             return Ok(());
         }
+        if !self.is_template()
+        {
+            // `this` is the structure that the field stands in, as it is for everything else
+            // that is said about it there.
+            return self.dress_inside(node, attributes);
+        }
         self.frames.push(Frame::new(FrameKind::Group, node));
         let dressed = self.dress_inside(node, attributes);
         self.frames.pop();
@@ -64,16 +84,39 @@ impl<'t> Machine<'t>
             return Ok(());
         }
         self.nodes.extra(node).attributes.push(attributes);
-        let behind = std::mem::replace(&mut self.position, self.nodes.get(node).at);
-        let bits = self.bits.take();
-        let was_dressing = std::mem::replace(&mut self.is_dressing, true);
         // A shown text is made of the value as it is after it was transformed.
         let is_first = |attribute: &&Attribute| return attribute.kind == AttributeKind::Transform;
         let rest = attributes.iter().filter(|attribute| return attribute.kind != AttributeKind::Transform);
-        for attribute in attributes.iter().filter(is_first).chain(rest)
+        let (later, now): (Vec<_>, Vec<_>) = attributes.iter().filter(is_first).chain(rest).partition(|attribute| return self.is_for_later(attribute));
+        if !self.is_detached && !later.is_empty()
+        {
+            // The function for an array of structures is asked about each of them.
+            let own = self.nodes.get(node);
+            let shown = if matches!(own.shape, Shape::List) { own.children.clone() } else { vec![node] };
+            self.pay_for(shown.len().saturating_mul(later.len()).saturating_mul(size_of::<NodeId>()))?;
+            self.later.extend(shown.into_iter().flat_map(|node| return later.iter().map(move |attribute| return (node, *attribute))));
+        }
+        return self.dress_with(node, now);
+    }
+
+    fn dress_with(&mut self, node: NodeId, attributes: Vec<&'t Attribute>) -> Result<(), Stop>
+    {
+        let behind = std::mem::replace(&mut self.position, self.nodes.get(node).at);
+        let bits = self.bits.take();
+        let was_dressing = std::mem::replace(&mut self.is_dressing, true);
+        for attribute in attributes
         {
             self.place = attribute.place;
-            if let Err(refusal) = self.attempt(|machine| return machine.apply(node, attribute))?
+            let mut applied = self.attempt(|machine| return machine.apply(node, attribute))?;
+            if applied.is_err() && self.frame().is_some_and(|frame| return frame.node != node)
+            {
+                // Some patterns mean the field itself with `this`.
+                self.frames.push(Frame::new(FrameKind::Group, node));
+                let again = self.attempt(|machine| return machine.apply(node, attribute));
+                self.frames.pop();
+                applied = again?.or(applied);
+            }
+            if let Err(refusal) = applied
             {
                 // A text that cannot be shown is no reason to stop reading.
                 let fault = refusal.into_fault(&self.program.files);
@@ -86,10 +129,97 @@ impl<'t> Machine<'t>
         return Ok(());
     }
 
+    /// Both programs call the functions that show a field when they show it, which is when
+    /// everything is read. Many of them speak of what comes later in the file.
+    fn is_for_later(&self, attribute: &Attribute) -> bool
+    {
+        let is_named = self.is_template() && matches!(attribute.kind, AttributeKind::Name | AttributeKind::Comment);
+        return is_function(attribute) && (is_named || attribute.kind == AttributeKind::Format);
+    }
+
+    /// The function that says how a field is shown, when nobody has asked it yet.
+    pub(super) fn format_of(&self, node: NodeId) -> Option<&'t Attribute>
+    {
+        let extra = self.nodes.get(node).extra.as_ref().filter(|extra| return !extra.is_asked)?;
+        return extra.attributes.iter().rev().flat_map(|own| return own.iter()).find(|own| return own.kind == AttributeKind::Format && is_function(own));
+    }
+
+    /// Asks it at once, for a text that is made while the file is still being read.
+    pub(super) fn show_now(&mut self, node: NodeId)
+    {
+        let Some(attribute) = self.format_of(node).filter(|_| return !self.showing.contains(&node)) else
+        {
+            return;
+        };
+        // The function may put the field itself into its text.
+        self.showing.push(node);
+        self.frames.push(Frame::new(FrameKind::Group, node));
+        let _ = self.attempt(|machine| return machine.apply(node, attribute));
+        self.frames.pop();
+        self.showing.pop();
+    }
+
+    /// Works out what was left for the end.
+    pub(super) fn dress_later(&mut self) -> Result<(), Stop>
+    {
+        // A fault may have left it anywhere, and what was found is still worth to be shown.
+        self.frames.truncate(1);
+        self.depth = 0;
+        self.is_detached = false;
+        self.next_parent = None;
+        self.steps_left = self.steps_left.max(self.options.most_steps / 16);
+        for (node, attribute) in std::mem::take(&mut self.later)
+        {
+            if attribute.kind == AttributeKind::Format && self.nodes.get(node).extra.as_ref().is_some_and(|extra| return extra.is_asked)
+            {
+                continue;
+            }
+            self.frames.push(Frame::new(FrameKind::Group, node));
+            let dressed = self.dress_with(node, vec![attribute]);
+            self.frames.pop();
+            dressed?;
+        }
+        return Ok(());
+    }
+
+    /// The attributes of the type of an array, whose functions take one entry after the other.
+    pub(super) fn dress_entries(&mut self, node: NodeId, attributes: &'t [Attribute]) -> Result<(), Stop>
+    {
+        if self.is_template() || !matches!(self.nodes.get(node).shape, Shape::Row { .. })
+        {
+            return self.dress(node, attributes);
+        }
+        self.nodes.extra(node).attributes_of_entries = Some(attributes);
+        return self.dress(node, attributes);
+    }
+
+    /// What a function of an attribute makes of the entries of an array.
+    fn made_of_entries(&mut self, node: NodeId, attribute: &'t Attribute, most: u64) -> Result<Option<Vec<Value>>, Stop>
+    {
+        let extra = self.nodes.get(node).extra.as_ref();
+        let is_of_entries = extra.and_then(|extra| return extra.attributes_of_entries).is_some_and(|own| return own.iter().any(|own| return std::ptr::eq(own, attribute)));
+        let Some(ExpressionKind::Function(callee, _)) = attribute.arguments.first().map(|argument| return &argument.kind).filter(|_| return is_of_entries) else
+        {
+            return Ok(None);
+        };
+        let count = self.nodes.entries_of(node).min(most);
+        let mut made = Vec::new();
+        for index in 0..count
+        {
+            self.take_steps(1)?;
+            let entry = self.entry_of(&Value::Field(node), i128::from(index))?;
+            let entry = self.call(*callee, vec![entry])?;
+            made.push(self.plain(entry)?);
+        }
+        return Ok(Some(made));
+    }
+
     fn apply(&mut self, node: NodeId, attribute: &'t Attribute) -> Result<(), Stop>
     {
         match attribute.kind
         {
+            // Without a colour the pattern leaves it to `ImHex` to choose one.
+            AttributeKind::Color if attribute.arguments.is_empty() => {}
             AttributeKind::Color => {
                 let value = self.attribute_value(node, attribute)?.unwrap_or(Value::Nothing);
                 let color = match &value
@@ -113,8 +243,22 @@ impl<'t> Machine<'t>
                 self.nodes.extra(node).comment = Some(comment);
             }
             AttributeKind::Format => {
+                if let Some(mut entries) = self.made_of_entries(node, attribute, MOST_ENTRIES)?
+                {
+                    if self.nodes.entries_of(node) > MOST_ENTRIES
+                    {
+                        entries.push(Value::text("..."));
+                    }
+                    let shown = self.shown_plainly(&Value::Row(Rc::new(entries)));
+                    let extra = self.nodes.extra(node);
+                    extra.shown = Some(Rc::from(shown));
+                    extra.is_asked = true;
+                    return Ok(());
+                }
                 let shown = self.attribute_text(node, attribute)?;
-                self.nodes.extra(node).shown = Some(shown);
+                let extra = self.nodes.extra(node);
+                extra.shown = Some(shown);
+                extra.is_asked = true;
             }
             AttributeKind::Radix => {
                 if let Some(ExpressionKind::Name(name, _)) = attribute.arguments.first().map(|argument| return &argument.kind)
@@ -131,6 +275,12 @@ impl<'t> Machine<'t>
                 }
             }
             AttributeKind::Transform => {
+                if let Some(entries) = self.made_of_entries(node, attribute, u64::MAX)?
+                {
+                    self.pay_for(entries.len().saturating_mul(size_of::<Value>()))?;
+                    self.nodes.extra(node).value = Some(Value::Row(Rc::new(entries)));
+                    return Ok(());
+                }
                 if let Some(value) = self.attribute_value(node, attribute)?
                 {
                     let value = self.plain(value)?;
@@ -245,6 +395,11 @@ impl<'t> Machine<'t>
         let base = base?;
         return Ok(self.plain(base)?.whole().unwrap_or_default());
     }
+}
+
+fn is_function(attribute: &Attribute) -> bool
+{
+    return matches!(attribute.arguments.first().map(|argument| return &argument.kind), Some(ExpressionKind::Function(..)));
 }
 
 fn low_bytes(number: u32) -> [u8; 3]

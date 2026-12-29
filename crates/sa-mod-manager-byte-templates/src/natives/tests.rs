@@ -1,5 +1,7 @@
 //! What the built-in functions and types come to.
 
+mod editor;
+
 use crate::trials::{at, each, each_printed, found_pattern, found_template, notes, shown, stopped, warnings};
 use crate::{Dialect, FieldValue};
 

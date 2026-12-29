@@ -97,12 +97,22 @@ fn order(left: &[u8], right: &[u8]) -> Value
 
 fn length(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
+    // A text that a pattern writes has the zeros at its end too, as in `"NES\x1A\x00"`.
+    if let (Value::Text(text), false) = (machine.given(given, 0)?, machine.is_template())
+    {
+        return Ok(count(text.len()));
+    }
     return Ok(count(machine.given_text(given, 0)?.len()));
 }
 
 fn at(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
-    let text = machine.given_text(given, 0)?;
+    // A field of characters has as many as it takes room, with the zeros at its end.
+    let text = match given.first()
+    {
+        Some(value) if matches!(machine.plain(value.clone())?, Value::Text(_)) => machine.raw_bytes(value)?,
+        _ => machine.given_text(given, 0)?,
+    };
     let index = machine.given_whole(given, 1)?;
     // A negative place counts from the end.
     let place = if index < 0 { i128::try_from(text.len()).unwrap_or_default().saturating_add(index) } else { index };

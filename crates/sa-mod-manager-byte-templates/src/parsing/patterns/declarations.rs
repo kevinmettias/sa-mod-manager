@@ -122,7 +122,7 @@ impl Parser<'_>
                 return self.refuse(format!("expected `:` and the type of the pointer here, but found {}", self.found()));
             }
             let role = self.role_of(role.or(behind.role), &behind, place)?;
-            if let (Some(own), true) = (name, role != Role::Placed && self.context == Context::Top && !self.space.is_empty())
+            if let (Some(own), true) = (name, role != Role::Placed && self.context == Context::Top && self.space != self.file_space)
             {
                 // From everywhere but its namespace a variable is called by its full name.
                 let full = self.full_name(self.text_of(own));

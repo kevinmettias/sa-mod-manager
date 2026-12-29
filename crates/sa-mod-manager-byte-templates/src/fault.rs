@@ -69,6 +69,31 @@ impl Refusal
 /// first thread of a program one, and whoever calls is somewhere on it already.
 pub(crate) const STACK_BYTES: usize = 480 << 10;
 
+/// The stretch of the stack that something nested may take.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Stack
+{
+    start: usize,
+    bytes: usize,
+    /// Whether it was too short once.
+    pub is_used_up: bool,
+}
+
+impl Stack
+{
+    /// `bytes` from where the caller stands.
+    pub fn new(bytes: usize) -> Self
+    {
+        return Self { start: stack_place(), bytes, is_used_up: false };
+    }
+
+    pub fn has_room(&mut self) -> bool
+    {
+        self.is_used_up |= self.start.abs_diff(stack_place()) > self.bytes;
+        return !self.is_used_up;
+    }
+}
+
 /// Where the stack stands. Two of these tell how much was used between them, which holds
 /// in every build, unlike a count of how deep something is nested.
 #[inline(never)]

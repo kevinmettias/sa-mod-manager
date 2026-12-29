@@ -4,19 +4,28 @@
 #![expect(clippy::unnecessary_wraps, reason = "every built-in function has the one signature that the tables ask for")]
 
 mod checksums;
+mod conversions;
 mod core;
+mod digests;
+mod file_names;
 mod files;
 mod formats;
 mod given;
+mod json;
 mod layout;
 mod library_types;
 mod maths;
 mod memory;
 mod moments;
 mod printing;
+mod questions;
+mod scanning;
+mod searching;
+mod sections;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
+mod text_lines;
 mod texts;
 mod window;
 
@@ -34,10 +43,33 @@ pub(crate) type Run = for<'m, 't, 'v> fn(&'m mut Machine<'t>, &'v [Value]) -> Re
 /// Functions by their names.
 type Table = &'static [(&'static str, Run)];
 
-const PATTERNS: [Table; 8] = [core::PATTERNS, checksums::PATTERNS, window::PATTERNS, formats::PATTERNS, memory::PATTERNS, texts::PATTERNS, maths::PATTERNS, moments::PATTERNS];
-const TEMPLATES: [Table; 6] = [files::TEMPLATES, printing::TEMPLATES, texts::TEMPLATES, maths::TEMPLATES, moments::TEMPLATES, window::TEMPLATES];
-/// The ones that write into what they are given first.
-const WRITERS: [Table; 3] = [files::WRITERS, printing::WRITERS, texts::WRITERS];
+const PATTERNS: [Table; 9] = [core::PATTERNS, checksums::PATTERNS, sections::PATTERNS, window::PATTERNS, formats::PATTERNS, memory::PATTERNS, texts::PATTERNS, maths::PATTERNS, moments::PATTERNS];
+const TEMPLATES: [Table; 12] = [
+    files::TEMPLATES,
+    printing::TEMPLATES,
+    texts::TEMPLATES,
+    maths::TEMPLATES,
+    moments::TEMPLATES,
+    window::TEMPLATES,
+    digests::TEMPLATES,
+    conversions::TEMPLATES,
+    file_names::TEMPLATES,
+    questions::TEMPLATES,
+    searching::TEMPLATES,
+    text_lines::TEMPLATES,
+];
+/// The ones that write into something that they are given.
+const WRITERS: [Table; 9] = [
+    files::WRITERS,
+    printing::WRITERS,
+    texts::WRITERS,
+    digests::WRITERS,
+    conversions::WRITERS,
+    moments::WRITERS,
+    scanning::WRITERS,
+    searching::WRITERS,
+    text_lines::WRITERS,
+];
 
 /// The function of that name, when it is built in.
 pub(crate) fn find(dialect: Dialect, name: &str) -> Option<Callee>
@@ -46,6 +78,7 @@ pub(crate) fn find(dialect: Dialect, name: &str) -> Option<Callee>
     return match dialect
     {
         Dialect::Pattern => among(&PATTERNS).map(Callee::Native),
+        Dialect::Template if window::is_for_colored_text(name) => Some(Callee::Native(given::nothing)),
         Dialect::Template => among(&TEMPLATES).map(Callee::Native).or_else(|| return among(&WRITERS).map(Callee::Writer)),
     };
 }
@@ -57,5 +90,5 @@ pub(crate) fn constants(program: &Program) -> HashMap<Name, Value>
     {
         return HashMap::new();
     }
-    return program.names.all().filter_map(|(name, text)| return window::constant(text).or_else(|| return files::constant(text)).map(|number| return (name, Value::Whole(number)))).collect();
+    return program.names.all().filter_map(|(name, text)| return window::constant(text).or_else(|| return digests::constant(text)).or_else(|| return questions::constant(text)).map(|number| return (name, Value::Whole(number)))).collect();
 }

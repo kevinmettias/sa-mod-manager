@@ -104,6 +104,58 @@ fn what_cannot_be_worked_out_is_a_fault_and_no_panic()
 }
 
 #[test]
+fn a_pattern_looks_at_bits_before_it_compares()
+{
+    each(
+        &[
+            ("0x85 & 0x80 == 0x80", "true"),
+            ("4 | 1 != 5", "false"),
+            ("6 ^ 2 < 5 && 1 << 1 == 2", "true"),
+            ("'''", "'"),
+            ("\"ab\" == \"ab\\0\"", "true"),
+            ("std::string::length(\"ab\\0\")", "3"),
+        ],
+        &[],
+    );
+    // C compares first, and so does the 010 Editor.
+    each_printed(&[("d", "0x85 & 0x80 == 0x80", "1"), ("d", "4 | 1 != 5", "5"), ("s", "\"\\101\\x42\\0C\"", "AB"), ("d", "(1, 2, 3)", "3")], &[]);
+}
+
+#[test]
+fn a_cast_with_an_order_turns_the_bytes()
+{
+    let bytes = [0x12, 0x34, 0x56, 0x78];
+    let text = "u16 x @ 0; std::print(\"{:X} {:X} {:X} {:X}\", be u16(x), le u16(x), u16(x), be u32(0x11223344));";
+    assert_eq!(notes(&found_pattern(text, &bytes)), ["1234 3412 3412 44332211"]);
+    // It goes by what the file is said to have, and not by what the structure around it has.
+    let text = "struct S { u16 x; u16 same = le u16(x); }; be S s @ 0; std::print(\"{:X} {:X}\", s.x, s.same);";
+    assert_eq!(notes(&found_pattern(text, &bytes)), ["1234 1234"]);
+    let text = "#pragma endian big\nu16 x @ 0; std::print(\"{:X} {:X} {:X}\", x, le u16(x), std::mem::read_unsigned(0, 2));";
+    assert_eq!(notes(&found_pattern(text, &bytes)), ["1234 3412 3412"]);
+}
+
+#[test]
+fn an_order_goes_to_everything_in_a_structure()
+{
+    let text = "
+        enum Kind : u16 { One = 1 }; struct Inner { u16 a; le u16 b; }; struct Outer { Kind kind; Inner inner[1]; u16 after; };
+        be Outer outer @ 0; u16 plain @ 0;
+        std::print(\"{} {} {} {} {}\", outer.kind, outer.inner[0].a, outer.inner[0].b, outer.after, plain);";
+    assert_eq!(notes(&found_pattern(text, &[0, 1, 0, 2, 3, 0, 0, 4])), ["Kind::One 2 3 4 256"]);
+}
+
+#[test]
+fn an_enumeration_is_known_by_its_other_names()
+{
+    let text = "
+        using Far; using Order = std::core::BitfieldOrder;
+        enum Kind : u8 { One = 1, Two }; using Other = Kind; using Far = Other;
+        std::print(\"{} {} {}\", u8(Other::Two), u8(Far::One), u8(Order::LeastToMostSignificant));
+        match (2) { (1 || 2): std::print(\"either\"); (_): std::print(\"neither\"); }";
+    assert_eq!(notes(&found_pattern(text, &[])), ["2 1 1", "either"]);
+}
+
+#[test]
 fn lists_are_filled_and_given_to_functions()
 {
     let text = "

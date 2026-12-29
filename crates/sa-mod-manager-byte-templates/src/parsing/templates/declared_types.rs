@@ -27,7 +27,7 @@ impl Parser<'_>
         let text = name.map_or(if is_union { "union" } else { "struct" }, |name| return self.text_of(name)).to_string();
         let id = self.announce(&text, name.is_some());
         let body = self.block_of(Context::Group)?;
-        let kind = TypeKind::Group(Group { is_union, parents: Vec::new(), takes, body });
+        let kind = TypeKind::Group(Group { is_union, parents: Vec::new(), takes, body, file: None });
         return Ok(self.declare(id, kind, attributes, place));
     }
 
@@ -128,7 +128,13 @@ impl Parser<'_>
     /// `typedef struct { ... } NAME <read=Read>;`, `typedef uint ROW[4];`
     pub(super) fn typedef(&mut self) -> Result<(), Refusal>
     {
+        let is_local = self.take_word("local");
         let to = self.template_type()?;
+        if self.is_mark(";")
+        {
+            // `typedef struct NAME { ... };` has said it all.
+            return Ok(());
+        }
         loop
         {
             let name = self.expect_name("a name for the type")?;
@@ -136,6 +142,10 @@ impl Parser<'_>
             let size = self.template_size()?;
             let attributes = self.template_attributes()?;
             self.give_name(&to, &text, size, attributes);
+            if let (true, Some(id)) = (is_local, self.type_ids.get(&text))
+            {
+                self.local_types.insert(*id);
+            }
             if !self.take_mark(",")
             {
                 return Ok(());
@@ -146,6 +156,7 @@ impl Parser<'_>
     fn give_name(&mut self, to: &TypeUse, name: &str, size: Option<ArraySize>, attributes: Vec<Attribute>)
     {
         let label = self.preparation.names.of(name);
+        let announced = self.type_ids.get(name).copied().filter(|id| return self.declaration(*id).is_some_and(|known| return matches!(known.kind, TypeKind::Announced)));
         if let (TypeBase::Declared(id), None) = (to.base, &size)
         {
             let has_own_name = self.type_ids.values().any(|known| return *known == id);
@@ -155,6 +166,11 @@ impl Parser<'_>
                 declaration.name = label;
                 declaration.attributes.extend(attributes);
                 self.type_ids.insert(name.to_string(), id);
+                if let Some(announced) = announced.and_then(|id| return self.declaration_of(id))
+                {
+                    // Whoever used the name before means this one.
+                    announced.kind = TypeKind::Alias { to: to.clone(), size: None };
+                }
                 return;
             }
         }

@@ -33,8 +33,15 @@ impl Parser<'_>
             self.typedef()?;
             return self.expect_mark(";");
         }
-        if self.begins_function()
+        if self.is_mark("<")
         {
+            // Attributes behind the `;` of what they are for belong to nothing.
+            self.template_attributes()?;
+            return self.expect_mark(";");
+        }
+        if self.begins_function(usize::from(self.is_word("local")))
+        {
+            self.take_word("local");
             return self.template_function();
         }
         self.template_declaration_or_values(into)?;
@@ -90,6 +97,18 @@ impl Parser<'_>
     /// How many words from here the type ends that begins `from` words from here, when one does.
     pub(super) fn type_end_ahead(&self, from: usize) -> Option<usize>
     {
+        let end = self.plain_type_end_ahead(from)?;
+        return Some(if self.is_open_array_ahead(end) { end.saturating_add(2) } else { end });
+    }
+
+    /// `char[] name`, which only stands for a text.
+    fn is_open_array_ahead(&self, at: usize) -> bool
+    {
+        return self.is_mark_ahead(at, "[") && self.is_mark_ahead(at.saturating_add(1), "]") && matches!(self.ahead(at.saturating_add(2)), Word::Name(_));
+    }
+
+    fn plain_type_end_ahead(&self, from: usize) -> Option<usize>
+    {
         let Word::Name(name) = self.ahead(from) else
         {
             return None;
@@ -98,28 +117,42 @@ impl Parser<'_>
         return match self.text_of(*name)
         {
             "struct" | "union" | "enum" => matches!(self.ahead(next), Word::Name(_)).then(|| return next.saturating_add(1)),
-            "unsigned" | "signed" => {
-                let count = (next..next.saturating_add(3)).take_while(|at| return self.is_width_word(*at)).count();
-                Some(next.saturating_add(count))
-            }
+            "unsigned" | "signed" => Some(next.saturating_add(self.width_words_ahead(next))),
             "long" if self.is_word_ahead(next, "long") || self.is_word_ahead(next, "int") => Some(next.saturating_add(1)),
             "short" if self.is_word_ahead(next, "int") => Some(next.saturating_add(1)),
             path => self.known_type(path).map(|_| return next),
         };
     }
 
-    /// Whether the word belongs to a type of several words, such as `unsigned long`.
-    fn is_width_word(&self, at: usize) -> bool
+    /// How many words behind `unsigned` belong to the type. After the first one only those of
+    /// C do, since `unsigned char uint8` gives a type the name `uint8`.
+    fn width_words_ahead(&self, from: usize) -> usize
     {
-        let Word::Name(name) = self.ahead(at) else
-        {
-            return false;
+        let is_width = |at: usize| {
+            let Word::Name(name) = self.ahead(at) else
+            {
+                return false;
+            };
+            let text = self.text_of(*name);
+            let is_plain = at == from && matches!(known_types::of_templates(text), Some(TypeBase::Plain(_)));
+            return is_plain || matches!(text, "char" | "short" | "int" | "long");
         };
-        return matches!(known_types::of_templates(self.text_of(*name)), Some(TypeBase::Plain(_)));
+        return (from..from.saturating_add(3)).take_while(|at| return is_width(*at)).count();
     }
 
     /// A type, with everything that is in it when it is declared here.
     pub(super) fn template_type(&mut self) -> Result<TypeUse, Refusal>
+    {
+        let mut type_use = self.template_type_alone()?;
+        if self.is_open_array_ahead(0)
+        {
+            self.skip(2);
+            type_use.base = if matches!(type_use.base, TypeBase::Plain(scalar) if scalar.is_character()) { TypeBase::Str } else { TypeBase::Auto };
+        }
+        return Ok(type_use);
+    }
+
+    fn template_type_alone(&mut self) -> Result<TypeUse, Refusal>
     {
         self.check_nesting()?;
         let place = self.place();
@@ -150,7 +183,7 @@ impl Parser<'_>
         let place = self.place();
         let mut bytes = 4;
         let mut words = Vec::new();
-        while self.is_width_word(0) && words.len() < 3
+        for _ in 0..self.width_words_ahead(0)
         {
             let word = self.text_here().to_string();
             let known = known_types::of_templates(&word);
@@ -169,9 +202,10 @@ impl Parser<'_>
     }
 
     /// `int name(int a, ...) {`, or the same with a `;`, which only says that it will come.
-    fn begins_function(&self) -> bool
+    fn begins_function(&self, from: usize) -> bool
     {
-        let Some(length) = self.type_end_ahead(0).or_else(|| return self.name_here().map(|_| return 1)) else
+        let is_named = matches!(self.ahead(from), Word::Name(_));
+        let Some(length) = self.type_end_ahead(from).or_else(|| return is_named.then(|| return from.saturating_add(1))) else
         {
             return false;
         };
@@ -201,7 +235,11 @@ impl Parser<'_>
         // `Record first(5);` places something, `int size(int of);` only announces a function.
         let first = bracket.saturating_add(1);
         let takes_something = self.type_end_ahead(first).is_some_and(|length| return matches!(self.ahead(length), Word::Name(_) | Word::Mark("&" | ")")));
-        return self.is_mark_ahead(after, ";") && (self.is_mark_ahead(first, ")") || takes_something || self.is_word("void"));
+        // Only a structure can be given something where it is placed, so with any other type
+        // it is a function, even when nobody has said yet what it takes.
+        let gives_plain = if let Word::Name(name) = self.ahead(from) { known_types::of_templates(self.text_of(*name)).is_some() } else { false };
+        let takes_constant = self.is_word_ahead(first, "const");
+        return self.is_mark_ahead(after, ";") && (self.is_mark_ahead(first, ")") || takes_something || takes_constant || gives_plain);
     }
 
     fn template_function(&mut self) -> Result<(), Refusal>

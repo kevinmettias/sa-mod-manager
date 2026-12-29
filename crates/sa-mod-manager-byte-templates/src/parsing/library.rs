@@ -29,7 +29,7 @@ namespace std::string {
 }
 
 namespace std::time {
-    using EpochTime = s128;
+    using EpochTime = u32;
     using Time = s128;
     bitfield DOSDate { day : 5; month : 4; year : 7; };
     bitfield DOSTime { seconds : 5; minutes : 6; hours : 5; };
@@ -44,13 +44,15 @@ namespace std::core {
 
 namespace std::ptr {
     struct NullablePtr<Target, Address> {
-        if (std::mem::read_unsigned($, sizeof(Address)) == 0)
+        Address pointerValue [[no_unique_address, hidden]];
+        if (pointerValue == 0)
             Address address;
         else
             Target *data : Address;
     };
     struct NullableArrayPtr<Target, Address, auto Count> {
-        if (std::mem::read_unsigned($, sizeof(Address)) == 0)
+        Address pointerValue [[no_unique_address, hidden]];
+        if (pointerValue == 0)
             Address address;
         else
             Target *data[Count] : Address;

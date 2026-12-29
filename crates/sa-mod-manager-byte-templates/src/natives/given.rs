@@ -55,6 +55,19 @@ impl Machine<'_>
         return self.place_at(address);
     }
 
+    /// Gives a variable that a function was handed a value. Whatever else it was handed
+    /// cannot keep one.
+    pub(super) fn store_given(&mut self, into: &Value, value: Value) -> Result<(), Stop>
+    {
+        return if matches!(into, Value::Variable(..) | Value::Field(_)) { self.store_behind(into, value) } else { Ok(()) };
+    }
+
+    pub(super) fn made_text(&mut self, text: Vec<u8>) -> Result<Value, Stop>
+    {
+        self.pay_for(text.len())?;
+        return Ok(Value::Text(std::rc::Rc::new(text)));
+    }
+
     pub(super) fn made(&mut self, text: impl AsRef<[u8]>) -> Result<Value, Stop>
     {
         self.pay_for(text.as_ref().len())?;

@@ -172,7 +172,8 @@ fn a_place_can_be_gone_to_and_left_again()
     let outcome = found_pattern(text, &COUNTING);
     assert_eq!((at(&outcome, "first").at, at(&outcome, "second").at, at(&outcome, "third").at), (0, 4, 8));
     assert_eq!(parts(&outcome, "s"), [("a", 2, 1), ("b", 16, 1), ("c", 3, 1), ("d", 26, 1)]);
-    assert_eq!(notes(&outcome), ["256 266 5"]);
+    // Behind what the pattern itself puts somewhere it goes on, and in a structure it does not.
+    assert_eq!(notes(&outcome), ["261 283 5"]);
     let outcome = found_template("FSeek(4); uchar a; FSkip(-2); uchar b; local int64 at = FTell(); FSeek(at + 10); uchar c;", &COUNTING);
     assert_eq!((at(&outcome, "a").at, at(&outcome, "b").at, at(&outcome, "c").at), (4, 3, 14));
 }

@@ -179,6 +179,8 @@ fn combine_texts(operator: BinaryOperator, left: &Value, right: &Value, texts: T
     let (left_text, right_text) = (texts.cut(&left_bytes), texts.cut(&right_bytes));
     if operator == BinaryOperator::Add
     {
+        // In a pattern the zeros of a text count when something is put behind them.
+        let (left_text, right_text) = if texts == Texts::ToZero { (left_text, right_text) } else { (left_bytes.as_slice(), right_bytes.as_slice()) };
         if left_text.len().saturating_add(right_text.len()) > super::MOST_LENGTH
         {
             return Err("the text that this makes is too long".to_string());

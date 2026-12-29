@@ -22,9 +22,9 @@ impl<'t> Machine<'t>
             }
             Some(Callee::Writer(_)) => {
                 let mut given = Vec::with_capacity(arguments.len());
-                for (index, argument) in arguments.iter().enumerate()
+                for argument in arguments
                 {
-                    given.push(if index == 0 { self.reference(argument)? } else { self.evaluate(argument)? });
+                    given.push(self.reference(argument)?);
                 }
                 given
             }

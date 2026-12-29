@@ -1,6 +1,7 @@
 //! Whole templates over small files that are made here.
 
 mod damaged;
+mod editor;
 mod patterns;
 mod speed;
 mod templates;

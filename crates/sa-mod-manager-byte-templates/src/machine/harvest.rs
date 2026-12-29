@@ -26,6 +26,10 @@ impl Machine<'_>
         for child in children
         {
             let own = self.nodes.get(child);
+            if own.section != 0
+            {
+                continue;
+            }
             let is_inline = own.extra.as_ref().is_some_and(|extra| return extra.is_inline) && matches!(own.shape, Shape::Group | Shape::List);
             let color = own.color.or(color);
             if is_inline
@@ -43,7 +47,8 @@ impl Machine<'_>
                 }),
                 _ => None,
             };
-            fields.push(self.field(child, number, color));
+            let field = self.field(child, number, color);
+            fields.extend(self.cut_to_file(field));
         }
         return fields;
     }

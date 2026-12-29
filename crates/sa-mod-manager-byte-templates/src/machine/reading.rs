@@ -123,6 +123,31 @@ impl<'s> Reader<'s>
     }
 }
 
+/// The same number with its bytes the other way round.
+pub(crate) fn turned(value: &Value, scalar: Scalar) -> Value
+{
+    return decode(&encode(value, scalar, Endian::Little), scalar, Endian::Big);
+}
+
+/// The bytes that a plain type keeps a value in.
+pub(crate) fn encode(value: &Value, scalar: Scalar, endian: Endian) -> Vec<u8>
+{
+    let number = match (value, scalar)
+    {
+        (_, Scalar::Real { bytes: 8 }) => u128::from(value.real().unwrap_or_default().to_bits()),
+        #[expect(clippy::cast_possible_truncation, reason = "a number of this width is what is kept")]
+        (_, Scalar::Real { .. }) => u128::from((value.real().unwrap_or_default() as f32).to_bits()),
+        _ => value.whole().unwrap_or_default().cast_unsigned(),
+    };
+    let length = usize::try_from(scalar.length()).unwrap_or_default();
+    let mut bytes = number.to_le_bytes().get(..length).unwrap_or_default().to_vec();
+    if endian == Endian::Big
+    {
+        bytes.reverse();
+    }
+    return bytes;
+}
+
 /// What `bytes`, at most 16 of them, are as a plain type.
 pub(crate) fn decode(bytes: &[u8], scalar: Scalar, endian: Endian) -> Value
 {

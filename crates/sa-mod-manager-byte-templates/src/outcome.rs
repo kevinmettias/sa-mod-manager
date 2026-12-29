@@ -22,7 +22,7 @@ pub struct RunOptions
     pub most_fields: usize,
     /// How much work it may do. A few of these go to every value it works out.
     pub most_steps: u64,
-    /// How deep structures and functions may be nested. The stack may end it sooner.
+    /// How deep structures and functions may be nested, which is never deeper than 512.
     pub most_depth: usize,
     /// The values of its `in` variables, by their names.
     pub inputs: Vec<(String, String)>,

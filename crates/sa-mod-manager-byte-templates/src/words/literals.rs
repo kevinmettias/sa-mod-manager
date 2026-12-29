@@ -82,14 +82,16 @@ fn read_number(text: &str, dialect: Dialect) -> Option<Word>
 }
 
 /// The text or the character that `text` begins with, and how long it is with its quotes.
-pub(super) fn quoted(text: &str, quote: char) -> (Word, usize)
+pub(crate) fn quoted(text: &str, quote: char, dialect: Dialect) -> (Word, usize)
 {
     let mut bytes = Vec::new();
     let mut last = 0;
     let mut characters = text.char_indices().skip(1).peekable();
     while let Some((index, character)) = characters.next()
     {
-        if character == quote
+        // `'''` is the character `'`, since nothing else begins with two of them.
+        let is_itself = quote == '\'' && index == 1 && text.get(2..).is_some_and(|rest| return rest.starts_with(quote));
+        if character == quote && !is_itself
         {
             let length = index.saturating_add(1);
             return (if quote == '"' { Word::Text(Arc::from(bytes)) } else { character_of(&bytes, last) }, length);
@@ -126,6 +128,20 @@ pub(super) fn quoted(text: &str, quote: char) -> (Word, usize)
             'n' => b'\n',
             't' => b'\t',
             'r' => b'\r',
+            // `\033` in octal is C, which only the templates follow.
+            '0'..='7' if dialect == Dialect::Template => {
+                let mut value = escaped.to_digit(8).unwrap_or_default();
+                for _ in 0..2
+                {
+                    let Some(digit) = characters.peek().and_then(|(_, digit)| return digit.to_digit(8)) else
+                    {
+                        break;
+                    };
+                    value = (value << 3) | digit;
+                    characters.next();
+                }
+                u8::try_from(value & 0xFF).unwrap_or_default()
+            }
             '0' => 0,
             'a' => 7,
             'b' => 8,

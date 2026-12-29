@@ -13,6 +13,7 @@ use crate::dialect::{Dialect, Includes};
 use crate::fault::{Place, Refusal};
 use crate::names::{Name, Names};
 use crate::words::{self, Token, Word};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -93,7 +94,7 @@ impl<'i> Preparation<'i>
     {
         let mut ready = Vec::new();
         let mut conditions: Vec<Condition> = Vec::new();
-        for token in words::scan(text, self.dialect, file, &mut self.names)
+        for token in words::scan(&with_plain_line_ends(text), self.dialect, file, &mut self.names)
         {
             let is_kept = conditions.last().is_none_or(|condition| return condition.is_kept);
             if let Word::Directive(line) = &token.word
@@ -256,6 +257,13 @@ impl<'i> Preparation<'i>
 }
 
 /// Whether a path is one of the library that everybody has, of which the common things are built in.
+/// `text` with a `\n` at the end of each line, where some old programs only write a `\r`.
+fn with_plain_line_ends(text: &str) -> Cow<'_, str>
+{
+    let is_alone = |(index, _): (usize, &str)| return !text.get(index.saturating_add(1)..).unwrap_or_default().starts_with('\n');
+    return if text.match_indices('\r').any(is_alone) { Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n")) } else { Cow::Borrowed(text) };
+}
+
 pub(crate) fn is_of_common_library(path: &str) -> bool
 {
     return ["std/", "type/", "hex/", "auto/"].iter().any(|folder| return path.starts_with(folder)) || matches!(path, "std.pat" | "type.pat");

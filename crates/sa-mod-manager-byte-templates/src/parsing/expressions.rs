@@ -8,28 +8,31 @@ use crate::words::Word;
 use sa_mod_manager_byte_editing::values::Endian;
 use std::sync::Arc;
 
-/// Binds tighter than `|`, which separates choices where values are matched.
-const ABOVE_BIT_OR: u8 = 5;
-/// Binds tighter than `<`.
+/// Binds tighter than the `|` of the pattern language, which separates choices where values
+/// are matched.
+const ABOVE_BIT_OR: u8 = 7;
+/// Binds tighter than the `<` of the templates.
 const ABOVE_COMPARISON: u8 = 9;
 
-/// How tightly an operator binds, and which one it is.
-fn binary(mark: &str) -> Option<(u8, BinaryOperator)>
+/// How tightly an operator binds, and which one it is. In the pattern language `x & 1 == 0`
+/// asks for the lowest bit, where C compares first.
+fn binary(mark: &str, dialect: Dialect) -> Option<(u8, BinaryOperator)>
 {
+    let either = |pattern: u8, template: u8| return if dialect == Dialect::Pattern { pattern } else { template };
     return Some(match mark
     {
         "||" => (1, BinaryOperator::Or),
         "^^" => (2, BinaryOperator::Xor),
         "&&" => (3, BinaryOperator::And),
-        "|" => (4, BinaryOperator::BitOr),
-        "^" => (ABOVE_BIT_OR, BinaryOperator::BitXor),
-        "&" => (6, BinaryOperator::BitAnd),
-        "==" => (7, BinaryOperator::Equal),
-        "!=" => (7, BinaryOperator::Unequal),
-        "<" => (8, BinaryOperator::Less),
-        "<=" => (8, BinaryOperator::LessOrEqual),
-        ">" => (8, BinaryOperator::Greater),
-        ">=" => (8, BinaryOperator::GreaterOrEqual),
+        "|" => (either(6, 4), BinaryOperator::BitOr),
+        "^" => (either(ABOVE_BIT_OR, 5), BinaryOperator::BitXor),
+        "&" => (either(8, 6), BinaryOperator::BitAnd),
+        "==" => (either(4, 7), BinaryOperator::Equal),
+        "!=" => (either(4, 7), BinaryOperator::Unequal),
+        "<" => (either(5, 8), BinaryOperator::Less),
+        "<=" => (either(5, 8), BinaryOperator::LessOrEqual),
+        ">" => (either(5, 8), BinaryOperator::Greater),
+        ">=" => (either(5, 8), BinaryOperator::GreaterOrEqual),
         "<<" => (9, BinaryOperator::ShiftLeft),
         ">>" => (9, BinaryOperator::ShiftRight),
         "+" => (10, BinaryOperator::Add),
@@ -42,13 +45,13 @@ fn binary(mark: &str) -> Option<(u8, BinaryOperator)>
 }
 
 /// The operator before the `=` of `+=` and its like.
-fn before_equals(mark: &str) -> Option<BinaryOperator>
+fn before_equals(mark: &str, dialect: Dialect) -> Option<BinaryOperator>
 {
     if matches!(mark, "==" | "!=" | "<=" | ">=")
     {
         return None;
     }
-    return binary(mark.strip_suffix('=')?).map(|(_, operator)| return operator);
+    return binary(mark.strip_suffix('=')?, dialect).map(|(_, operator)| return operator);
 }
 
 fn made(place: Place, kind: ExpressionKind) -> Expression
@@ -68,7 +71,7 @@ impl Parser<'_>
         {
             return Ok(target);
         };
-        let operator = before_equals(mark);
+        let operator = before_equals(mark, self.dialect());
         if self.is_in_angles || (operator.is_none() && *mark != "=")
         {
             return Ok(target);
@@ -125,7 +128,7 @@ impl Parser<'_>
                 return Ok(left);
             };
             let is_end = self.is_in_angles && mark.starts_with('>');
-            let Some((strength, operator)) = binary(mark).filter(|(strength, _)| return *strength >= least && !is_end) else
+            let Some((strength, operator)) = binary(mark, self.dialect()).filter(|(strength, _)| return *strength >= least && !is_end) else
             {
                 return Ok(left);
             };
@@ -229,11 +232,28 @@ impl Parser<'_>
     fn inside_brackets(&mut self, closing: &str) -> Result<Expression, Refusal>
     {
         let was_in_angles = std::mem::take(&mut self.is_in_angles);
-        let value = self.expression();
+        let value = self.expressions();
         self.is_in_angles = was_in_angles;
         let value = value?;
         self.expect_mark(closing)?;
         return Ok(value);
+    }
+
+    /// One expression, or in a template several with commas, of which the last one counts.
+    pub(super) fn expressions(&mut self) -> Result<Expression, Refusal>
+    {
+        let place = self.place();
+        let first = self.expression()?;
+        if self.dialect() == Dialect::Pattern || !self.is_mark(",")
+        {
+            return Ok(first);
+        }
+        let mut parts = vec![first];
+        while self.take_mark(",")
+        {
+            parts.push(self.expression()?);
+        }
+        return Ok(made(place, ExpressionKind::Sequence(parts)));
     }
 
     /// `(a, b, c)`
@@ -312,8 +332,11 @@ impl Parser<'_>
         let is_called = self.is_mark_ahead(1, "(");
         let is_pattern = self.dialect() == Dialect::Pattern;
         let word = self.text_here().to_string();
+        let is_entry = self.name_here().is_some_and(|name| return self.entries.contains_key(&name));
         let kind = match word.as_str()
         {
+            // An enumeration may have an entry of that name.
+            "TRUE" | "FALSE" if is_entry => return self.path_or_call(place),
             "true" | "TRUE" => ExpressionKind::Flag(true),
             "false" | "FALSE" => ExpressionKind::Flag(false),
             "this" => ExpressionKind::This,
