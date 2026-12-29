@@ -3,6 +3,7 @@
 //! back until the pointer leaves the list. While the map shows one time of playing
 //! all of them stand back behind what that brought.
 
+use super::super::motion::time_for;
 use eframe::egui::{Context, Id, emath::easing};
 use std::collections::BTreeMap;
 
@@ -15,7 +16,7 @@ const STEPPED_BACK: f32 = 0.2;
 /// How visible the marks are behind something else that the map is about.
 pub(super) fn opacity_behind(context: &Context, are_all_back: bool) -> f32
 {
-    let back = context.animate_bool_with_time_and_easing(Id::new("map_marks_back"), are_all_back, COMING_OUT, easing::quadratic_in_out);
+    let back = context.animate_bool_with_time_and_easing(Id::new("map_marks_back"), are_all_back, time_for(context, COMING_OUT), easing::quadratic_in_out);
     return 1.0 - back * (1.0 - STEPPED_BACK);
 }
 
@@ -40,7 +41,7 @@ impl Spotlight
         // A slow start, so that the map stays calm while the pointer only passes.
         let far = |category: &str| {
             let id = Id::new(("map_brought_out", category));
-            return context.animate_bool_with_time_and_easing(id, pointed == Some(category), COMING_OUT, easing::quadratic_in_out);
+            return context.animate_bool_with_time_and_easing(id, pointed == Some(category), time_for(context, COMING_OUT), easing::quadratic_in_out);
         };
         return Self::of(drawn.map(|category| return (category, far(category))), seen);
     }

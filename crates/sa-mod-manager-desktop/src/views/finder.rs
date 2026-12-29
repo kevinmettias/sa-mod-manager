@@ -5,6 +5,7 @@
 use eframe::egui::{self, Align, Align2, CornerRadius, Key, Layout, Margin, Modifiers, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_files, of_hints, of_library, of_save};
 use self::matching::{found_letters, plain};
+use super::motion::time_for;
 use super::cards::overline;
 use super::completion_tab::map_link;
 use super::game_facts::GameFacts;
@@ -237,7 +238,7 @@ impl ManagerWindow
                 if is_chosen
                 {
                     // It glides from line to line, and keeps still while the list scrolls.
-                    let offset = ui.ctx().animate_value_with_time(egui::Id::new("finder_highlight"), response.rect.top() - top, GLIDE);
+                    let offset = ui.ctx().animate_value_with_time(egui::Id::new("finder_highlight"), response.rect.top() - top, time_for(ui.ctx(), GLIDE));
                     let area = Rect::from_min_size(pos2(response.rect.left(), top + offset), response.rect.size()).shrink2(vec2(6.0, 1.0));
                     let corner = CornerRadius::same(theme::CONTROL_CORNER);
                     ui.painter().set(highlight, egui::Shape::rect_filled(area, corner, colors(ui).chosen));

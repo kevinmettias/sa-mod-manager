@@ -11,6 +11,7 @@ use super::super::fact_table::{row, value};
 use super::super::hint::{Explained, hint_below, title_of_card};
 use super::super::hints;
 use super::super::icons::Icon;
+use super::super::motion::{GROWING, gliding};
 use super::super::progress_marks::{paint_bar, paint_tile, share_of, whole_percent};
 use super::super::state_marks::CategoryLook;
 use super::super::super::theme::{self, colors};
@@ -390,13 +391,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     // The pointer is on the card also where it is on the star.
     let is_near = response.hovered() || response.has_focus() || (group.category.is_some() && ui.rect_contains_pointer(card));
     let is_complete = group.is_complete();
-    let fill = if is_near { colors.hovered } else { colors.surface };
-    let edge = match (is_open, is_near)
-    {
-        (true, _) => Stroke::new(1.5_f32, colors.accent),
-        (false, true) => Stroke::new(1.0_f32, colors.faint),
-        (false, false) => Stroke::new(1.0_f32, colors.line),
-    };
+    let near = ui.ctx().animate_bool(response.id.with("near"), is_near);
+    let opened = ui.ctx().animate_bool(response.id.with("opened"), is_open);
+    let fill = theme::mixed(colors.surface, colors.hovered, near);
+    let edge = Stroke::new(1.0 + 0.5 * opened, theme::mixed(theme::mixed(colors.line, colors.faint, near), colors.accent, opened));
     let painter = ui.painter().clone();
     painter.rect(card, CornerRadius::same(theme::CARD_CORNER), fill, edge, egui::StrokeKind::Inside);
 
@@ -409,8 +407,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let first_line = tile.center().y - 9.0;
     let second_line = first_line + if is_low { 19.0 } else { 20.0 };
     let arrow = pos2(card.right() - PADDING - 5.0, first_line);
-    let turned = if is_open { Icon::ChevronUp } else { Icon::ChevronDown };
-    turned.paint(&painter, arrow, 14.0, if is_open { colors.accent } else { colors.faint });
+    super::super::cards::paint_flip_mark(&painter, arrow, opened, theme::mixed(colors.faint, colors.accent, opened));
     let (mut name_right, right) = (arrow.x - 13.0, card.right() - PADDING);
     let line = |text: &str, font: egui::FontId, color: Color32, room: f32| {
         let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, color);
@@ -504,7 +501,9 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     );
     if !is_low
     {
-        paint_bar(&painter, bar, share_of(group.done, group.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
+        // Another save, or something that was just done, is seen as a movement.
+        let share = gliding(ui.ctx(), egui::Id::new(("group_share", group.key.as_str())), share_of(group.done, group.total), GROWING);
+        paint_bar(&painter, bar, share, [colors.done, theme::mixed(colors.line, colors.pressed, near)]);
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     // The star has words of its own, which those of the card would keep away.

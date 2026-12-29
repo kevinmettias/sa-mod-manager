@@ -2,6 +2,7 @@
 //! much was done in it. A click or a drag over them goes from one to another.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Sense, pos2, vec2};
+use super::super::motion::time_for;
 use super::painted_sign::at_pointer;
 use super::super::completion_tab::session_list::session_hint;
 use super::super::fact_table::HINT_WIDTH;
@@ -83,7 +84,7 @@ pub(super) fn session_strip(ui: &mut egui::Ui, each: &[SessionProgress], at: usi
         let done = session.done().count();
         let bar = Rect::from_min_max(pos2(cell.left(), floor - height_of(done, most)), pos2(cell.right() - GAP, floor));
         let (away, whole) = if done > 0 { (quiet, colors.done) } else { (colors.line, colors.muted) };
-        let out = ui.ctx().animate_bool_with_time(response.id.with(session.first_unix), number == at || pointed == Some(number), COMING_OUT);
+        let out = ui.ctx().animate_bool_with_time(response.id.with(session.first_unix), number == at || pointed == Some(number), time_for(ui.ctx(), COMING_OUT));
         ui.painter().rect_filled(bar, CornerRadius::same(1), theme::mixed(away, whole, out));
         if number == at
         {

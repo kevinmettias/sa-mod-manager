@@ -246,7 +246,7 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
     if let Some(fix) = &finding.suggested_fix
     {
         ui.horizontal_top(|ui| {
-            Icon::Check.show(ui, ICON_SIDE, colors(ui).accent).explained(&hints::health::WHAT_HELPS);
+            Icon::Advice.show(ui, ICON_SIDE, colors(ui).accent).explained(&hints::health::WHAT_HELPS);
             ui.add(egui::Label::new(with_commands(ui, fix)).wrap()).explained(&hints::health::WHAT_HELPS);
         });
     }

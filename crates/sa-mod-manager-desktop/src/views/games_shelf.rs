@@ -229,7 +229,7 @@ fn cover_card(ui: &mut egui::Ui, width: f32, game: &ShelfGame, is_open: bool) ->
     }
     let ink = colors(ui);
     let is_near = game.is_there && (response.hovered() || response.has_focus());
-    let near = ui.ctx().animate_bool_with_time(response.id.with("near"), is_near, 0.14);
+    let near = ui.ctx().animate_bool(response.id.with("near"), is_near);
     let cover = Rect::from_min_size(cell.min, vec2(width, width * COVER_SHAPE));
     paint_cover(ui, cover, game, near);
     let (edge, line) = if is_open { (ink.accent, 2.5_f32) } else { (theme::mixed(ink.line, ink.accent, near), 1.0) };

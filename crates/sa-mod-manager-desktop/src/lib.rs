@@ -8,6 +8,7 @@ mod map_file;
 mod preferences;
 mod window;
 mod state;
+mod animations_setting;
 mod taskbar_identity;
 mod theme;
 mod views;

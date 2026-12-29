@@ -5908,3 +5908,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The note on what a route leaves out stands under the card of the stop, not behind the small map, and waits until the card
   is closed where there is no room.
 - In a low window the notes on the map make room for the stops of a route.
+
+### 2026-12-29 — the window moves calmly, and the chart of the runs tells the days apart
+
+- What jumped now goes: the mark of the open page glides along the sidebar, a page and an opened list fade in, buttons and
+  cards change their colour in a short time, arrows flip over, and rings and bars grow to their new length when another save
+  is shown. `views/motion.rs` holds the three movements; a slow first picture does not swallow them.
+- Where Windows is set to show no animations, nothing of the window moves. The movements of the map with a time of their own
+  follow that as well.
+- The bars of the runs stand together by day, and two strokes across the line stand for four days or more without a run.
+  What a run brought on the checklist stands over its bar wherever there is room, also where the bars are narrow.
+- Advice on the Health page has a light bulb and no tick, which looked as if it were done. "Clear old runs…" and "Remove
+  unused … profiles…" say what they do.

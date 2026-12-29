@@ -2,6 +2,7 @@
 //! the sign of what it is about.
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
+use super::motion::{GROWING, gliding};
 use super::super::theme::{self, colors};
 use super::icons::arc;
 
@@ -46,6 +47,7 @@ pub(super) fn figure_ring(ui: &mut egui::Ui, side: f32, share: f32, figure: &str
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::ProgressIndicator, true, format!("{word}: {figure}")));
     let colors = colors(ui);
     let width = ring_line(side);
+    let share = gliding(ui.ctx(), response.id.with("share"), share, GROWING);
     paint_ring(ui.painter(), cell.center(), side / 2.0 - width, width, share, [colors.done, colors.line]);
     let figure = ui.painter().layout_no_wrap(figure.to_string(), theme::strong_font(ui.style(), side * 0.2), colors.text);
     let word = ui.painter().layout_no_wrap(word.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);

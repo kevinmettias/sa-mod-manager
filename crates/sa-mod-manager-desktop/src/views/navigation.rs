@@ -8,6 +8,7 @@ use super::hint::{Explained, Hint};
 use super::hints;
 use super::scan_findings::warnings_of_loader;
 use super::icons::Icon;
+use super::motion::{GLIDING, gliding};
 use super::progress_marks::whole_percent;
 use super::super::state::UiTab;
 use super::super::theme::{self, colors};
@@ -99,6 +100,10 @@ impl ManagerWindow
         egui::SidePanel::left("navigation").frame(frame).resizable(false).exact_width(width).show(context, |ui| {
             egui::ScrollArea::vertical().id_salt("navigation_items").auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
+                // The mark of the open page lies below all of them, and goes from one to the next.
+                let [ground, mark] = [0, 1].map(|_| return ui.painter().add(egui::Shape::Noop));
+                let top = ui.min_rect().top();
+                let mut open = None;
                 for (index, (group, tabs)) in GROUPS.into_iter().enumerate()
                 {
                     if index > 0
@@ -119,14 +124,24 @@ impl ManagerWindow
                     }
                     for tab in tabs.iter().copied().filter(|tab| return *tab != UiTab::Loader || facts.loader.is_some())
                     {
-                        self.navigation_item(ui, tab, facts.loader.as_deref(), is_wide);
+                        open = self.navigation_item(ui, tab, facts.loader.as_deref(), is_wide).or(open);
                     }
+                }
+                if let Some(cell) = open
+                {
+                    let at = top + gliding(ui.ctx(), ui.id().with("open_page"), cell.top() - top, GLIDING);
+                    let cell = Rect::from_min_size(pos2(cell.left(), at), cell.size());
+                    let bar = Rect::from_center_size(pos2(cell.left() + 1.5, cell.center().y), vec2(3.0, ITEM_HEIGHT * 0.5));
+                    let colors = colors(ui);
+                    ui.painter().set(ground, egui::Shape::rect_filled(cell, CornerRadius::same(theme::CONTROL_CORNER), colors.chosen));
+                    ui.painter().set(mark, egui::Shape::rect_filled(bar, CornerRadius::same(2), colors.accent));
                 }
             });
         });
     }
 
-    fn navigation_item(&mut self, ui: &mut egui::Ui, tab: UiTab, loader: Option<&str>, is_wide: bool)
+    /// One page. Returns where it stands when it is the open one.
+    fn navigation_item(&mut self, ui: &mut egui::Ui, tab: UiTab, loader: Option<&str>, is_wide: bool) -> Option<Rect>
     {
         let (icon, name) = page_look(tab);
         let name = loader.filter(|_| return tab == UiTab::Loader).unwrap_or(name);
@@ -135,19 +150,11 @@ impl ManagerWindow
         response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_open, name));
         let colors = colors(ui);
         let is_near = response.hovered() || response.has_focus();
-        let (fill, ink, sign) = match (is_open, is_near)
-        {
-            (true, _) => (colors.chosen, colors.text, colors.accent),
-            (false, true) => (colors.hovered, colors.text, colors.text),
-            (false, false) => (Color32::TRANSPARENT, colors.muted, colors.muted),
-        };
+        let near = ui.ctx().animate_bool(response.id.with("near"), is_near && !is_open);
+        let ink = if is_open { colors.text } else { theme::mixed(colors.muted, colors.text, near) };
+        let sign = if is_open { colors.accent } else { ink };
         let painter = ui.painter_at(cell);
-        painter.rect_filled(cell, CornerRadius::same(theme::CONTROL_CORNER), fill);
-        if is_open
-        {
-            let mark = Rect::from_center_size(pos2(cell.left() + 1.5, cell.center().y), vec2(3.0, ITEM_HEIGHT * 0.5));
-            painter.rect_filled(mark, CornerRadius::same(2), colors.accent);
-        }
+        painter.rect_filled(cell, CornerRadius::same(theme::CONTROL_CORNER), colors.hovered.gamma_multiply(near));
         let icon_at = if is_wide { pos2(cell.left() + 20.0, cell.center().y) } else { cell.center() };
         icon.paint(&painter, icon_at, ICON_SIDE, sign);
         let badge = self.badge_of(tab, colors);
@@ -185,6 +192,8 @@ impl ManagerWindow
         {
             self.tab = tab;
         }
+        // Also right after the click: otherwise none would be marked for the blink of an eye.
+        return (self.tab == tab).then_some(cell);
     }
 
     fn badge_of(&self, tab: UiTab, colors: &theme::Colors) -> Option<Badge>

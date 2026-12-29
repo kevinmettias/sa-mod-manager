@@ -214,8 +214,9 @@ fn told_in_line(ui: &mut egui::Ui, region: &Region<'_>, is_open: bool) -> Option
     let left = ui.cursor().left();
     // Behind a long name the figures stand where there is room.
     let begin_at = |ui: &mut egui::Ui, place: f32| ui.add_space(if has_bar { (left + place - ui.cursor().left()).max(0.0) } else { 0.0 });
-    let chevron = if is_open { Icon::ChevronDown } else { Icon::ChevronRight };
-    chevron.show(ui, CHEVRON, colors.muted);
+    let (mark, _) = ui.allocate_exact_size(egui::Vec2::splat(CHEVRON), Sense::hover());
+    let openness = ui.ctx().animate_bool(egui::Id::new(("region_open", region.name)), is_open);
+    super::super::cards::paint_fold_mark(ui.painter(), mark.center(), openness, colors.muted);
     let words = |text: egui::RichText| return egui::Label::new(text).selectable(false);
     ui.add(words(theme::strong(ui, region.name, theme::SUBTITLE_SIZE)));
     if let Some(districts) = region.districts_in_words().filter(|_| return has_bar)

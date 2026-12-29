@@ -965,6 +965,10 @@ impl ManagerWindow
             ListHead::Alone { .. } => card_frame(ui),
         };
         frame.show(ui, |ui| {
+            if has_card
+            {
+                ui.set_opacity(super::motion::appearing(ui.ctx(), egui::Id::new("opened_list"), group.key.as_str()));
+            }
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
             let shared = shared_facts(&group.items);

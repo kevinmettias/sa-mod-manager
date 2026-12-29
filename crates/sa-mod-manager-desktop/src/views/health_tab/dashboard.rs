@@ -156,11 +156,11 @@ impl ManagerWindow
                 told_line(ui, &found).explained(&hints::health::PROGRAMS_RESULT);
             }
             tool_line(ui, &hints::health::FOR_CLEANING, |ui| {
-                if ui.button("Old runs").explained(&hints::health::OLD_RUNS).clicked()
+                if ui.button("Clear old runs\u{2026}").explained(&hints::health::OLD_RUNS).clicked()
                 {
                     self.request_collect_old_runs();
                 }
-                let unused = format!("Unused {loader_label} profiles");
+                let unused = format!("Remove unused {loader_label} profiles\u{2026}");
                 if let Some(profiles) = loader_rules.profiles()
                     && ui
                         .button(&unused)

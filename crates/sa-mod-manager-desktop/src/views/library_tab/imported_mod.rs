@@ -111,8 +111,9 @@ impl ManagerWindow
 
         let place = Rect::from_min_max(pos2(area.right() - room, area.top()), pos2(area.right() - 12.0, area.bottom()));
         let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));
-        let chevron = if is_folded { Icon::ChevronRight } else { Icon::ChevronDown };
-        chevron.show(&mut side, ICON_SIDE, colors.faint);
+        let (mark, _) = side.allocate_exact_size(eframe::egui::Vec2::splat(ICON_SIDE), eframe::egui::Sense::hover());
+        let openness = side.ctx().animate_bool(side.id().with("open"), !is_folded);
+        super::super::cards::paint_fold_mark(side.painter(), mark.center(), openness, colors.faint);
         side.add_space(2.0);
         if item.in_selected_profile
         {

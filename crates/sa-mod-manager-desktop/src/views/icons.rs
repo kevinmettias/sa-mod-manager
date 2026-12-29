@@ -43,6 +43,7 @@ const STAR: &[[f32; 2]] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Icon
 {
+    Advice,
     Overview,
     Content,
     Sliders,
@@ -192,6 +193,12 @@ impl Icon
             ],
             Icon::Search => &[Ring(10.5, 10.5, 6.5), Path(&[[15.5, 15.5], [21.0, 21.0]])],
             Icon::Close => &[Path(&[[6.0, 6.0], [18.0, 18.0]]), Path(&[[18.0, 6.0], [6.0, 18.0]])],
+            // A light bulb.
+            Icon::Advice => &[
+                Arc { middle: [12.0, 9.5], radius: 5.7, from: 0.36, to: 1.14 },
+                Path(&[[8.4, 13.8], [9.6, 16.6], [14.4, 16.6], [15.6, 13.8]]),
+                Path(&[[10.2, 19.6], [13.8, 19.6]]),
+            ],
             Icon::ChevronLeft => &[Path(&[[15.0, 5.5], [8.5, 12.0], [15.0, 18.5]])],
             Icon::ChevronRight => &[Path(&[[9.0, 5.5], [15.5, 12.0], [9.0, 18.5]])],
             Icon::ChevronDown => &[Path(&[[5.5, 9.0], [12.0, 15.5], [18.5, 9.0]])],
@@ -575,7 +582,8 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 66] = [
+    const ALL: [Icon; 67] = [
+        Icon::Advice,
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Globe, Icon::Block, Icon::Area, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,

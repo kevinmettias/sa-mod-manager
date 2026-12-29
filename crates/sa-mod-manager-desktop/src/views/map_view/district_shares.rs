@@ -6,6 +6,7 @@
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rangef, Rect, Stroke, pos2, vec2};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use super::super::motion::time_for;
 use super::area_boundary::{done_in_places, draw_ground, lines_of};
 use super::closed_line::closed_line;
 use super::hover_card::named_and_more;
@@ -133,7 +134,7 @@ impl DistrictShares
 {
     pub(super) fn follow(context: &egui::Context, panel: &MapPanelState, map: &ShownMap, (placed, canvas): (Rect, Rect)) -> Self
     {
-        let out = context.animate_bool_with_time(egui::Id::new("map_district_shares"), panel.shares_shown, COMING);
+        let out = context.animate_bool_with_time(egui::Id::new("map_district_shares"), panel.shares_shown, time_for(context, COMING));
         if out <= 0.0
         {
             return Self::default();

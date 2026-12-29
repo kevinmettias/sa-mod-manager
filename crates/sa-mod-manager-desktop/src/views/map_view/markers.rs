@@ -5,6 +5,7 @@ use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
+use super::super::motion::time_for;
 use super::bubble::draw_bubble;
 use super::category_spotlight::Spotlight;
 use super::found_places::{self, are_few, draw_rings};
@@ -342,7 +343,7 @@ impl Marks
         let picture = map.picture.as_ref().map_or(0, |picture| return Arc::as_ptr(picture).addr());
         self.travel = Travel::follow(context, picture, homes);
         self.asides = self.asides.eased(context, (egui::Id::new("map_marks_aside"), picture));
-        self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, RESIZE_SECONDS);
+        self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, time_for(context, RESIZE_SECONDS));
         return self;
     }
 

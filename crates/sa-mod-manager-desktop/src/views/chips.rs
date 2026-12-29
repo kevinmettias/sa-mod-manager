@@ -102,13 +102,15 @@ impl<'a> Chip<'a>
             return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, is_enabled, self.is_on, self.text);
         });
         let is_near = response.hovered() || response.has_focus();
-        let (fill, edge, ink, quiet) = match (self.is_on, is_near)
-        {
-            (true, _) => (colors.chosen, colors.accent, colors.text, colors.text),
-            (false, true) => (colors.hovered, colors.faint, colors.text, colors.muted),
-            // One that is off can be switched on, and does not look as if it could not.
-            (false, false) => (colors.raised, colors.line, theme::mixed(colors.muted, colors.text, 0.55), colors.muted),
-        };
+        // Its colours go from one state to the other, and do not jump.
+        let near = ui.ctx().animate_bool(response.id.with("near"), is_near);
+        let on = ui.ctx().animate_bool(response.id.with("on"), self.is_on);
+        let between = |off: Color32, pointed: Color32, chosen: Color32| return theme::mixed(theme::mixed(off, pointed, near), chosen, on);
+        let fill = between(colors.raised, colors.hovered, colors.chosen);
+        let edge = between(colors.line, colors.faint, colors.accent);
+        // One that is off can be switched on, and does not look as if it could not.
+        let ink = between(theme::mixed(colors.muted, colors.text, 0.55), colors.text, colors.text);
+        let quiet = between(colors.muted, colors.muted, colors.text);
         let painter = ui.painter();
         let corner = CornerRadius::same(theme::CONTROL_CORNER);
         painter.rect(cell, corner, fill, Stroke::new(1.0_f32, edge), egui::StrokeKind::Inside);

@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 use eframe::egui::{self, Color32, CornerRadius, Rect, Shape, Vec2, pos2};
+use super::super::motion::time_for;
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::super::window::{GameArt, fade_shape};
@@ -42,7 +43,7 @@ impl StepGround
     /// known, and lies behind them all the same.
     pub(super) fn begin(ui: &egui::Ui, art: Option<Arc<GameArt>>, is_awaited: bool, fill: Color32) -> Self
     {
-        let strength = ui.ctx().animate_bool_with_time(ui.id().with("art"), art.is_some(), APPEARING);
+        let strength = ui.ctx().animate_bool_with_time(ui.id().with("art"), art.is_some(), time_for(ui.ctx(), APPEARING));
         return Self { art, is_awaited, place: ui.painter().add(Shape::Noop), fill, strength };
     }
 

@@ -17,6 +17,7 @@ mod icons;
 mod kinds;
 mod cards;
 mod chips;
+mod motion;
 mod progress_marks;
 mod gain_line;
 mod status_bar;
@@ -99,6 +100,8 @@ impl ManagerWindow
     /// the whole window otherwise.
     pub(super) fn detail_panel(&mut self, ui: &mut egui::Ui)
     {
+        // Never quite away: a page that comes from nothing would flicker.
+        ui.set_opacity(0.3 + 0.7 * self::motion::appearing(ui.ctx(), egui::Id::new("page"), self.tab.as_key()));
         if matches!(self.tab, UiTab::Home | UiTab::Run | UiTab::Health)
         {
             self.watch_health(ui.ctx());

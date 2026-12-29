@@ -313,7 +313,7 @@ hints! {
         why: "Many runs leave many records, and a short list is easier to read.",
         when: "Now and then, or when the manager's folder has grown large.",
     }
-    OLD_RUNS = "Old runs" {
+    OLD_RUNS = "Clear old runs" {
         what: "Moves the records and backups of all but the newest 20 runs into the trash, with leftovers of broken imports. You are asked first. Then it also deletes for good what has been in the trash for more than 7 days.",
         why: "It frees much space without touching a mod, a profile or a save.",
         when: "When the disk fills up. Restore first what you still want out of the trash.",

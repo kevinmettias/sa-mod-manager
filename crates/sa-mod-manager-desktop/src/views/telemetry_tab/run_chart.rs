@@ -1,7 +1,7 @@
 //! The runs of the game beside each other: how long each lasted and how it
 //! ended, so that a row of crashes is seen at a glance.
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
 use super::super::completion_tab::session_list::{gained_in_figures, session_hint};
 use super::super::fact_table::HINT_WIDTH;
 use super::super::hint::{Explained, Hint, Said, hint_below};
@@ -25,8 +25,6 @@ const AXIS_WIDTH: f32 = 52.0;
 const DAYS_HEIGHT: f32 = 20.0;
 /// The room over the longest bar, with what the run brought in it.
 const HEADROOM: f32 = 20.0;
-/// A step below this has no room for a figure over its bar.
-const LEAST_FOR_FIGURES: f32 = 26.0;
 
 const MOST_BAR: f32 = 38.0;
 /// From one bar to the next at the least. Runs that do not fit are left out, the oldest first.
@@ -37,8 +35,14 @@ const BAR_SHARE: f32 = 0.7;
 /// A run of a few seconds is still to be seen, and to be pointed at.
 const LEAST_BAR: f32 = 5.0;
 
-/// The room a day keeps from the one before it.
+/// The room that the name of a day keeps from the one before it.
 const DAY_ROOM: f32 = 14.0;
+
+/// The room between the bars of two days, and where nothing was played for so many days.
+const DAY_GAP: f32 = 7.0;
+const PAUSE_GAP: f32 = 26.0;
+const PAUSE_DAYS: u64 = 4;
+const DAY: u64 = 86_400;
 
 /// The lengths that the lines can be apart, in seconds, and how many lines there are at the most.
 const STEPS: [u32; 9] = [60, 300, 600, 1200, 1800, 3600, 7200, 14400, 28800];
@@ -123,7 +127,7 @@ pub(in crate::views) fn run_chart<'a>(ui: &mut egui::Ui, title: impl Into<Said<'
                 legend(ui, colors(ui).accent, "played", &hints::telemetry::LEGEND_PLAYED);
             }
             // The figures over the bars, which no bar explains.
-            if runs.iter().any(|run| return brought.get(&run.created_unix).is_some_and(|session| return gained_in_figures(session).is_some()))
+            if ui.data(|data| return data.get_temp(figures_id())).unwrap_or(false)
             {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
@@ -141,6 +145,43 @@ pub(in crate::views) fn run_chart<'a>(ui: &mut egui::Ui, title: impl Into<Said<'
     });
 }
 
+/// Where it is kept whether figures stand over the bars, for the words above them.
+fn figures_id() -> egui::Id
+{
+    return egui::Id::new("run_chart_figures");
+}
+
+/// What stands over a bar: how much was done, or how long it was.
+struct Figure
+{
+    bar: Rect,
+    words: String,
+    ink: Color32,
+}
+
+/// Write the figures that have room beside the bars and the other figures. Returns whether
+/// one of them tells what was done.
+fn write_figures(ui: &egui::Ui, bars: &[Rect], figures: Vec<Figure>) -> bool
+{
+    let done = colors(ui).done;
+    let mut written: Vec<Rect> = Vec::new();
+    let mut is_done_told = false;
+    for figure in figures
+    {
+        let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
+        let words = ui.painter().layout_no_wrap(figure.words, font, figure.ink);
+        let place = Align2::CENTER_BOTTOM.anchor_size(pos2(figure.bar.center().x, figure.bar.top() - 3.0), words.size());
+        let is_free = |other: &Rect| return !other.intersects(place.shrink2(vec2(0.0, 2.0)));
+        if bars.iter().filter(|bar| return **bar != figure.bar).all(is_free) && written.iter().all(is_free)
+        {
+            is_done_told |= figure.ink == done;
+            ui.painter().galley(place.min, words, figure.ink);
+            written.push(place.expand2(vec2(4.0, 0.0)));
+        }
+    }
+    return is_done_told;
+}
+
 fn legend(ui: &mut egui::Ui, color: Color32, words: &str, about: &Hint)
 {
     ui.horizontal(|ui| {
@@ -152,12 +193,71 @@ fn legend(ui: &mut egui::Ui, color: Color32, words: &str, about: &Hint)
     });
 }
 
+/// The room before a bar: runs of one day stand together, and a long pause is seen.
+fn gap_before(before: Option<&PlayedRun>, run: &PlayedRun) -> f32
+{
+    let Some(before) = before else
+    {
+        return 0.0;
+    };
+    return match days_between(before, run)
+    {
+        days if days >= PAUSE_DAYS => PAUSE_GAP,
+        _ if day_of(before.created_unix) != day_of(run.created_unix) => DAY_GAP,
+        _ => 0.0,
+    };
+}
+
+fn days_between(before: &PlayedRun, run: &PlayedRun) -> u64
+{
+    return run.created_unix.saturating_sub(before.created_unix) / DAY;
+}
+
+/// The newest runs that have room side by side, and the gap before each of them.
+fn that_fit(runs: &[PlayedRun], width: f32) -> (&[PlayedRun], Vec<f32>)
+{
+    let mut room = width;
+    let mut gaps = Vec::new();
+    for (index, run) in runs.iter().enumerate().rev()
+    {
+        room -= LEAST_STEP;
+        if room < 0.0 && !gaps.is_empty()
+        {
+            break;
+        }
+        let gap = gap_before(index.checked_sub(1).and_then(|before| return runs.get(before)), run);
+        room -= gap;
+        gaps.push(gap);
+    }
+    // Nothing is before the first one that is shown.
+    if let Some(first) = gaps.last_mut()
+    {
+        *first = 0.0;
+    }
+    gaps.reverse();
+    let shown = runs.get(runs.len().saturating_sub(gaps.len())..).unwrap_or(runs);
+    return (shown, gaps);
+}
+
+/// Two strokes across the line on which the bars stand: here is time left out.
+fn pause_mark(ui: &mut egui::Ui, ground: Rect, right: f32, (days, index): (u64, usize))
+{
+    let place = Rect::from_x_y_ranges((right - PAUSE_GAP)..=right, ground.y_range());
+    let middle = place.center().x;
+    let color = theme::colors(ui).faint;
+    for aside in [-2.5, 2.5]
+    {
+        let ends = [pos2(middle + aside - 2.5, ground.bottom() + 5.0), pos2(middle + aside + 2.5, ground.bottom() - 5.0)];
+        ui.painter().line_segment(ends, Stroke::new(1.5_f32, color));
+    }
+    let name = format!("{days} days without a run");
+    ui.interact(place, ui.id().with(("run_pause", index)), Sense::hover()).explained(hints::telemetry::CHART_PAUSE.named(name));
+}
+
 fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u64, SessionProgress>)
 {
     let ground = Rect::from_min_max(pos2(area.left() + AXIS_WIDTH, area.top()), pos2(area.right(), area.bottom() - DAYS_HEIGHT));
-    // cast: allow the number of runs is far below what an f32 counts
-    let fitting = (ground.width() / LEAST_STEP).max(1.0) as usize;
-    let shown = runs.get(runs.len().saturating_sub(fitting)..).unwrap_or(runs);
+    let (shown, gaps) = that_fit(runs, ground.width() - 4.0);
     let longest = top_of(shown);
     let line_step = step_for(longest);
     // cast: allow a length in seconds needs no more precision than f32
@@ -172,22 +272,30 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
         if seconds > 0
         {
             let words = lasting(u64::from(seconds));
-            painter.text(pos2(ground.left() - 8.0, height), egui::Align2::RIGHT_CENTER, words, font.clone(), colors.muted);
+            painter.text(pos2(ground.left() - 8.0, height), Align2::RIGHT_CENTER, words, font.clone(), colors.muted);
         }
     }
     let lengths = Rect::from_x_y_ranges(area.left()..=(ground.left() - 1.0), ground.y_range());
     ui.interact(lengths, ui.id().with("run_chart_lengths"), Sense::hover()).explained(&hints::telemetry::CHART_LENGTHS);
     let days = Rect::from_x_y_ranges(ground.x_range(), (ground.bottom() + 1.0)..=area.bottom());
     ui.interact(days, ui.id().with("run_chart_days"), Sense::hover()).explained(&hints::telemetry::CHART_DAYS);
-    // cast: allow as above
-    let step = (ground.width() / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
+    // cast: allow the number of runs is far below what an f32 counts
+    let step = ((ground.width() - 4.0 - gaps.iter().sum::<f32>()) / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
     let half = (step * BAR_SHARE).min(MOST_BAR) / 2.0;
     let mut day_before = String::new();
     let mut axis = AxisDays::from_today();
     let mut days_end = f32::NEG_INFINITY;
     let mut left = ground.left() + 4.0;
-    for (index, run) in shown.iter().enumerate()
+    let mut before: Option<&PlayedRun> = None;
+    let (mut places, mut figures) = (Vec::with_capacity(shown.len()), Vec::new());
+    for (index, (run, gap)) in shown.iter().zip(&gaps).enumerate()
     {
+        left += gap;
+        if let Some(days) = before.map(|before| return days_between(before, run)).filter(|days| return *days >= PAUSE_DAYS)
+        {
+            pause_mark(ui, ground, left, (days, index));
+        }
+        before = Some(run);
         let middle = left + step / 2.0;
         left += step;
         let place = Rect::from_x_y_ranges((middle - step / 2.0)..=(middle + step / 2.0), ground.y_range());
@@ -221,11 +329,8 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
             painter.add(egui::Shape::convex_polygon(corners, colors.surface, Stroke::NONE));
             figure = Some((lasting(u64::from(seconds_of(run))), colors.text));
         }
-        if let Some((words, ink)) = figure.filter(|_| return step >= LEAST_FOR_FIGURES)
-        {
-            let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
-            painter.text(pos2(middle, bar.top() - 3.0), egui::Align2::CENTER_BOTTOM, words, font, ink);
-        }
+        places.push(bar);
+        figures.extend(figure.map(|(words, ink)| return Figure { bar, words, ink }));
         response.explained_by(|ui| {
             ui.set_max_width(HINT_WIDTH);
             ui.label(theme::strong(ui, run.told.as_str(), theme::BODY_SIZE));
@@ -257,6 +362,12 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
             day_before = day;
         }
     }
+    let is_done_told = write_figures(ui, &places, figures);
+    if ui.data(|data| return data.get_temp(figures_id())) != Some(is_done_told)
+    {
+        ui.data_mut(|data| data.insert_temp(figures_id(), is_done_told));
+        ui.ctx().request_repaint();
+    }
 }
 
 #[cfg(test)]
@@ -279,6 +390,25 @@ mod tests
         {
             assert!(longest.div_ceil(step_for(longest)) <= MOST_LINES, "{longest}");
         }
+    }
+
+    #[test]
+    fn runs_of_one_day_stand_together_and_a_long_pause_is_seen()
+    {
+        let at = |days: u64, minutes: u64| {
+            let created_unix = 1_790_000_000 + days * DAY + minutes * 60;
+            return PlayedRun { created_unix, ..run(Some(60), false) };
+        };
+        let runs = [at(0, 0), at(0, 5), at(1, 0), at(20, 0)];
+        let (shown, gaps) = that_fit(&runs, 400.0);
+        assert_eq!(shown.len(), 4);
+        assert_eq!(gaps, [0.0, 0.0, DAY_GAP, PAUSE_GAP]);
+        // The oldest make room for the newest, and all that is shown stays inside.
+        let (shown, gaps) = that_fit(&runs, PAUSE_GAP + 2.0 * LEAST_STEP + 1.0);
+        assert_eq!(shown.first().map(|run| return run.created_unix), Some(at(1, 0).created_unix));
+        assert_eq!(gaps, [0.0, PAUSE_GAP]);
+        assert_eq!(that_fit(&runs, 1.0).0.len(), 1, "one is always shown");
+        assert!(that_fit(&[], 100.0).0.is_empty());
     }
 
     #[test]

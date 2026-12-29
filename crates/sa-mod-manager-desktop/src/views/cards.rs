@@ -71,6 +71,17 @@ pub(super) fn paint_fold_mark(painter: &egui::Painter, middle: egui::Pos2, openn
     painter.add(Shape::line(points.to_vec(), Stroke::new(1.6_f32, color)));
 }
 
+/// A chevron at the end of a line or card: it points down to what can be opened, and flips
+/// over when that is open.
+pub(super) fn paint_flip_mark(painter: &egui::Painter, middle: egui::Pos2, openness: f32, color: egui::Color32)
+{
+    let turned = 1.0 - 2.0 * openness;
+    let points = [[-1.0_f32, -0.5_f32], [0.0, 0.5], [1.0, -0.5]].map(|[x, y]| {
+        return pos2(middle.x + x * FOLD_MARK, middle.y + y * turned * FOLD_MARK);
+    });
+    painter.add(Shape::line(points.to_vec(), Stroke::new(1.6_f32, color)));
+}
+
 /// A small heading over a part of a panel, with what explains it.
 pub(super) fn overline<'a>(ui: &mut egui::Ui, said: impl Into<Said<'a>>) -> egui::Response
 {

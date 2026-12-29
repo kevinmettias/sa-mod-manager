@@ -216,7 +216,7 @@ fn style(is_dark: bool, has_faces: bool) -> egui::Style
     spacing.tooltip_width = 420.0;
     spacing.combo_height = 420.0;
     spacing.scroll = egui::style::ScrollStyle { bar_width: 9.0, floating_allocated_width: 9.0, ..egui::style::ScrollStyle::floating() };
-    style.animation_time = 0.12;
+    style.animation_time = if crate::animations_setting::are_wanted() { 0.12 } else { 0.0 };
     return style;
 }
 

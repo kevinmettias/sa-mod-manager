@@ -672,8 +672,8 @@ fn run_row(ui: &mut egui::Ui, missions: &[Milestone], when: When, is_open: bool)
         painter.rect_filled(cell, CornerRadius::same(theme::CONTROL_CORNER), colors.hovered);
     }
     let middle = cell.center().y;
-    let turned = if is_open { Icon::ChevronUp } else { Icon::ChevronDown };
-    turned.paint(painter, pos2(cell.left() + 8.0 + TILE / 2.0, middle), 14.0, colors.muted);
+    let openness = ui.ctx().animate_bool(response.id.with("open"), is_open);
+    super::super::cards::paint_flip_mark(painter, pos2(cell.left() + 8.0 + TILE / 2.0, middle), openness, colors.muted);
     let ink = if when == When::Done { colors.done } else { colors.muted };
     let count = painter.text(pos2(cell.left() + TILE + 18.0, middle), Align2::LEFT_CENTER, told, FontId::proportional(theme::BODY_SIZE), ink);
     if !is_open

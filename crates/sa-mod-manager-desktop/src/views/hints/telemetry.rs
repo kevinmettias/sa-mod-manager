@@ -254,6 +254,11 @@ hints! {
         why: "You can read a bar without pointing at it.",
         when: "When you compare runs of different days.",
     }
+    CHART_PAUSE = "Days without a run" {
+        what: "Between the bars at the left and at the right of this mark the game was not started for several days. Bars of one day stand close together.",
+        why: "Without it, two bars side by side look as if they were from one evening.",
+        when: "When you want to know what changed while you did not play.",
+    }
     CHART_DAYS = "Days of the runs" {
         what: "The day of the bar above and of those that follow, up to the next day that is named. Where there is no room, a name is left out.",
         why: "You find the run of a certain evening.",

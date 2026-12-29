@@ -137,7 +137,7 @@ impl ManagerWindow
             day_named(oldest.crash.at_unix)
         );
         titled_card(ui, Icon::Warning, hints::telemetry::CRASH_PLACES.named(title.as_str()), |ui| {
-            ui.label(theme::muted(ui, "From what Windows keeps of them. Dots on one line are the same crash again."));
+            ui.label(theme::muted(ui, "From what Windows keeps of them, also when the game was not started here. Dots on one line are the same crash again."));
             ui.spacing_mut().item_spacing.y = 0.0;
             let list = LongList::new(ui, "crash-places", [places.len(), FIRST_PLACES]);
             let shown = list.shown(ui);
