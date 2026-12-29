@@ -555,6 +555,432 @@ symbol = "⛨"
 only_with = "tbogt_seagulls"
 position = { codec = "gta-iv.tbogt-pickup-positions", named = ["armour"] }
 
+# Where to play, drink, eat and buy: the places that the game marks on its own map. `main.sco`
+# of each story fills the table with them. Not every one is in use there: the clothes shops are
+# started in the first story alone, and the shows not in the last.
+[[places]]
+name = "Bowling alleys"
+listed_under = "Things to do"
+symbol = "🎳"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["bowling"] }
+
+[[places]]
+name = "Pool tables"
+listed_under = "Things to do"
+symbol = "🎱"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["pool"] }
+
+[[places]]
+name = "Darts"
+listed_under = "Things to do"
+symbol = "🎯"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["darts"] }
+
+[[places]]
+name = "Bars"
+listed_under = "Things to do"
+symbol = "🍺"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["bar"] }
+
+[[places]]
+name = "Clubs"
+listed_under = "Things to do"
+symbol = "🎵"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["club"] }
+
+[[places]]
+name = "Strip clubs"
+listed_under = "Things to do"
+symbol = "💋"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["strip-club"] }
+
+[[places]]
+name = "Shows"
+listed_under = "Things to do"
+symbol = "🎭"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["show"] }
+
+[[places]]
+name = "Helicopter tours"
+listed_under = "Things to do"
+symbol = "🚁"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["helicopter-tours"] }
+
+[[places]]
+name = "Internet cafés"
+listed_under = "Things to do"
+symbol = "@"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["internet-cafe"] }
+
+[[places]]
+name = "Russian Shop"
+listed_under = "Shops"
+items = [
+    "clothes/tops-leather-jacket-and-cream-track-top", "clothes/tops-leather-jacket-and-blue-track-top",
+    "clothes/tops-leather-jacket-and-black-track-top", "clothes/tops-flight-jacket-in-sand",
+    "clothes/tops-flight-jacket-in-gray", "clothes/tops-flight-jacket-in-black",
+    "clothes/tops-down-jacket-in-black", "clothes/tops-down-jacket-in-green",
+    "clothes/tops-down-jacket-in-brown", "clothes/tops-spyde-track-top-in-green",
+    "clothes/tops-spyde-track-top-in-maroon", "clothes/tops-spyde-track-top-in-navy",
+    "clothes/tops-hinterland-coat-in-sand", "clothes/tops-hinterland-coat-in-navy",
+    "clothes/tops-hinterland-coat-in-brown", "clothes/legs-track-pants-in-black-and-white",
+    "clothes/legs-track-pants-in-black-and-yellow", "clothes/legs-track-pants-in-navy-and-black",
+    "clothes/legs-track-pants-in-olive-and-black", "clothes/legs-jeans", "clothes/legs-fatigues-in-green",
+    "clothes/legs-fatigues-in-brown", "clothes/legs-fatigues-in-camo", "clothes/shoes-hinterland-boots",
+    "clothes/shoes-dark-hinterland-boots", "clothes/shoes-brown-boots", "clothes/shoes-black-boots",
+    "clothes/shoes-gray-sneakers", "clothes/shoes-brown-sneakers", "clothes/shoes-blue-sneakers",
+    "clothes/hats-winter-hat", "clothes/hats-army-cap", "clothes/glasses-glasses", "clothes/glasses-sunglasses",
+]
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["russian-shop"] }
+
+[[places]]
+name = "Modo"
+listed_under = "Shops"
+items = [
+    "clothes/tops-ski-jacket-in-black", "clothes/tops-ski-jacket-in-gray", "clothes/tops-ski-jacket-in-brown",
+    "clothes/tops-striped-shirt", "clothes/tops-plaid-shirt", "clothes/tops-silk-shirt",
+    "clothes/tops-golf-jacket-in-sand", "clothes/tops-golf-jacket-in-green", "clothes/tops-golf-jacket-in-gray",
+    "clothes/tops-dark-knit", "clothes/tops-brown-knit", "clothes/tops-striped-knit",
+    "clothes/legs-stonewashed-jeans", "clothes/legs-black-jeans", "clothes/legs-blue-jeans",
+    "clothes/legs-brown-pants", "clothes/legs-black-chinos", "clothes/legs-chinos",
+    "clothes/shoes-white-tennis-shoes", "clothes/shoes-white-and-brown-tennis-shoes",
+    "clothes/shoes-white-and-red-tennis-shoes", "clothes/shoes-brown-moccasins",
+    "clothes/shoes-black-moccasins", "clothes/shoes-gray-moccasins",
+]
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["modo"] }
+
+[[places]]
+name = "Perseus"
+listed_under = "Shops"
+items = [
+    "clothes/legs-espresso-slacks", "clothes/legs-charcoal-slacks", "clothes/legs-slate-suit-slacks",
+    "clothes/shoes-black-oxfords", "clothes/shoes-brown-oxfords", "clothes/shoes-beige-oxfords",
+    "clothes/shoes-suede-bucks", "clothes/shoes-black-wingtips", "clothes/shoes-brown-wingtips",
+    "clothes/outfits-perseus-onyx-suit", "clothes/outfits-perseus-obsidian-suit",
+    "clothes/outfits-perseus-charcoal-suit", "clothes/outfits-perseus-mustard-sport-coat",
+    "clothes/outfits-perseus-cream-sport-coat", "clothes/outfits-perseus-slate-suit",
+    "clothes/outfits-three-button-jacket-in-iron-and-vest",
+    "clothes/outfits-three-button-jacket-in-granite-and-vest",
+    "clothes/outfits-three-button-jacket-in-ebony-and-vest",
+    "clothes/outfits-three-button-jacket-in-lead-and-vest", "clothes/outfits-perseus-ash-suit-and-silk-shirt",
+    "clothes/outfits-perseus-charcoal-suit-and-floral-shirt",
+    "clothes/outfits-perseus-slate-suit-and-red-shirt",
+]
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["perseus"] }
+
+[[places]]
+name = "Gun shops"
+listed_under = "Shops"
+symbol = "🔫"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["gun-shop"] }
+
+[[places]]
+name = "Burger Shot"
+listed_under = "Shops"
+symbol = "🍔"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["burger-shot"] }
+
+[[places]]
+name = "Cluckin' Bell"
+listed_under = "Shops"
+symbol = "🍗"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["cluckin-bell"] }
+
+[[places]]
+name = "Restaurants"
+listed_under = "Shops"
+symbol = "🍴"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["restaurant"] }
+
+[[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["spray-shop"] }
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["car-wash"] }
+
+[[places]]
+name = "Fire stations"
+listed_under = "Services"
+symbol = "🔥"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-place-positions", named = ["fire-station"] }
+
+[[places]]
+name = "Bowling alleys"
+listed_under = "Things to do"
+symbol = "🎳"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["bowling"] }
+
+[[places]]
+name = "Pool tables"
+listed_under = "Things to do"
+symbol = "🎱"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["pool"] }
+
+[[places]]
+name = "Darts"
+listed_under = "Things to do"
+symbol = "🎯"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["darts"] }
+
+[[places]]
+name = "Air hockey"
+listed_under = "Things to do"
+symbol = "🏒"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["air-hockey"] }
+
+[[places]]
+name = "Arm wrestling"
+listed_under = "Things to do"
+symbol = "💪"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["arm-wrestling"] }
+
+[[places]]
+name = "Bars"
+listed_under = "Things to do"
+symbol = "🍺"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["bar"] }
+
+[[places]]
+name = "Clubs"
+listed_under = "Things to do"
+symbol = "🎵"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["club"] }
+
+[[places]]
+name = "Strip clubs"
+listed_under = "Things to do"
+symbol = "💋"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["strip-club"] }
+
+[[places]]
+name = "Shows"
+listed_under = "Things to do"
+symbol = "🎭"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["show"] }
+
+[[places]]
+name = "Helicopter tours"
+listed_under = "Things to do"
+symbol = "🚁"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["helicopter-tours"] }
+
+[[places]]
+name = "Internet cafés"
+listed_under = "Things to do"
+symbol = "@"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["internet-cafe"] }
+
+[[places]]
+name = "Gun shops"
+listed_under = "Shops"
+symbol = "🔫"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["gun-shop"] }
+
+[[places]]
+name = "Burger Shot"
+listed_under = "Shops"
+symbol = "🍔"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["burger-shot"] }
+
+[[places]]
+name = "Cluckin' Bell"
+listed_under = "Shops"
+symbol = "🍗"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["cluckin-bell"] }
+
+[[places]]
+name = "Restaurants"
+listed_under = "Shops"
+symbol = "🍴"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["restaurant"] }
+
+[[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["spray-shop"] }
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["car-wash"] }
+
+[[places]]
+name = "Fire stations"
+listed_under = "Services"
+symbol = "🔥"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-place-positions", named = ["fire-station"] }
+
+[[places]]
+name = "Bowling alleys"
+listed_under = "Things to do"
+symbol = "🎳"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["bowling"] }
+
+[[places]]
+name = "Pool tables"
+listed_under = "Things to do"
+symbol = "🎱"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["pool"] }
+
+[[places]]
+name = "Darts"
+listed_under = "Things to do"
+symbol = "🎯"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["darts"] }
+
+[[places]]
+name = "Air hockey"
+listed_under = "Things to do"
+symbol = "🏒"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["air-hockey"] }
+
+[[places]]
+name = "Golf"
+listed_under = "Things to do"
+symbol = "⛳"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["golf"] }
+
+[[places]]
+name = "Cage fights"
+listed_under = "Things to do"
+symbol = "👊"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["cage-fight"] }
+
+[[places]]
+name = "Bars"
+listed_under = "Things to do"
+symbol = "🍺"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["bar"] }
+
+[[places]]
+name = "Clubs"
+listed_under = "Things to do"
+symbol = "🎵"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["club"] }
+
+[[places]]
+name = "Strip clubs"
+listed_under = "Things to do"
+symbol = "💋"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["strip-club"] }
+
+[[places]]
+name = "Helicopter tours"
+listed_under = "Things to do"
+symbol = "🚁"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["helicopter-tours"] }
+
+[[places]]
+name = "Internet cafés"
+listed_under = "Things to do"
+symbol = "@"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["internet-cafe"] }
+
+[[places]]
+name = "Gun shops"
+listed_under = "Shops"
+symbol = "🔫"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["gun-shop"] }
+
+[[places]]
+name = "Burger Shot"
+listed_under = "Shops"
+symbol = "🍔"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["burger-shot"] }
+
+[[places]]
+name = "Cluckin' Bell"
+listed_under = "Shops"
+symbol = "🍗"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["cluckin-bell"] }
+
+[[places]]
+name = "Restaurants"
+listed_under = "Shops"
+symbol = "🍴"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["restaurant"] }
+
+[[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["spray-shop"] }
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["car-wash"] }
+
+[[places]]
+name = "Fire stations"
+listed_under = "Services"
+symbol = "🔥"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-place-positions", named = ["fire-station"] }
+
 [symbols]
 girlfriends = "❤"
 story_missions = "🎬"

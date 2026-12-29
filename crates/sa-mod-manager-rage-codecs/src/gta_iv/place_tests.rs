@@ -3,6 +3,7 @@
 use super::activities::{booty_calls, friend_activities, gay_tony_feats, minigames, triathlons};
 use super::cab_jobs::cab_jobs;
 use super::characters::{gay_tony_characters, girlfriends, random_characters};
+use super::city_places::city_places;
 use super::odd_jobs::{assassinations, base_jumps, bike_thefts, exotic_exports, gang_wars, races};
 use super::script_positions::{bridges, helicopter_tours};
 use super::story_missions::{gay_tony_missions, story_missions};
@@ -65,6 +66,17 @@ fn main_script(
     map_places: &[(i8, [f32; 2], i16)],
 ) -> TestScript
 {
+    let map_places: Vec<_> = map_places.iter().map(|(number, point, picture)| return (*number, *point, 9, *picture)).collect();
+    return main_script_with_shops(contacts, missions, &map_places);
+}
+
+/// The same with the number of the shop at each place.
+fn main_script_with_shops(
+    contacts: &[(i8, [f32; 2])],
+    missions: &[(i8, i8, i16, &str)],
+    map_places: &[(i8, [f32; 2], i8, i16)],
+) -> TestScript
+{
     let (code, add_contact) = script().function(7, |body| return body);
     let (code, add_mission) = code.function(9, |body| return body);
     let (code, add_map_place) = code.function(9, |body| return body);
@@ -84,12 +96,12 @@ fn main_script(
             .text(name)
             .call(add_mission);
     });
-    return map_places.iter().fold(code, |code, (number, point, picture)| {
+    return map_places.iter().fold(code, |code, (number, point, shop, picture)| {
         return code
             .small(*number)
             .point(*point)
             .small(4)
-            .small(9)
+            .small(*shop)
             .short(*picture)
             .small(2)
             .small(0)
@@ -221,6 +233,31 @@ fn an_activity_is_at_the_first_place_with_its_icon()
     };
     assert!(friends.contains(&("friend-jacob-eating".to_string(), [40.0, 4.0])), "{friends:?}");
     assert!(friends.iter().all(|(id, _)| !id.ends_with("bowling")), "{friends:?}");
+}
+
+/// The clothes shops have one icon, and the numbers of the shops differ between the editions.
+#[test]
+fn the_places_of_the_city_have_their_kind_and_the_name_of_the_shop()
+{
+    let rows = [(6, [90.0, 9.0], 4, 50), (35, [10.0, 1.0], 6, 50), (36, [20.0, 2.0], 6, 50), (37, [30.0, 3.0], 5, 50), (4, [40.0, 4.0], 8, 47), (21, [1.0, 1.0], 17, 79)];
+    let read_from = |rows: &[(i8, [f32; 2], i8, i16)]| {
+        let scripts = vec![("main.sco", main_script_with_shops(&[], &[], rows))];
+        return read(Edition::LostAndDamned, scripts, city_places);
+    };
+    let Ok(ItemPlaces::Told(places)) = read_from(&rows) else
+    {
+        panic!("{:?}", read_from(&rows));
+    };
+    let told: Vec<_> = places.iter().map(|told| return (told.kind, told.name, told.place)).collect();
+    assert_eq!(told, [
+        ("russian-shop", "Russian Shop", [90.0, 9.0]),
+        ("modo", "Modo", [30.0, 3.0]),
+        ("perseus", "Perseus", [10.0, 1.0]),
+        ("perseus", "Perseus", [20.0, 2.0]),
+        ("bar", "Bar", [40.0, 4.0]),
+    ], "a garage is no place to go to");
+    let error = read_from(&[(21, [1.0, 1.0], 17, 79)]).expect_err("nothing is left");
+    assert_eq!(error.to_string(), "the game's scripts mark no place on the map");
 }
 
 #[test]

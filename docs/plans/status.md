@@ -6018,3 +6018,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A kind of content has one name in every row of the mods. "Files with a fixed winner", "Settings from two presets" and
   "Saves of this profile" replace "Per-file winners", "Preset remix" and "Default vault".
 - What is written to a file has the sign for saving. An arrow upwards stood on a page that promises to send nothing.
+
+### 2026-12-29 — the map of GTA IV has its bars, clubs, games and shops
+
+- 58 places in the first story, 60 and 61 in the others: bowling, pool, darts, bars, clubs, strip clubs, shows, helicopter
+  tours, internet cafés, gun shops, food, Pay 'n' Spray, car washes and fire stations, and in the two others air hockey,
+  arm wrestling, golf and cage fights. They come from the table that `main.sco` of each story fills
+  (`docs/formats/gta-iv-save.md`, "Places in the city").
+- What a story does not use is left out: the clothes shops are open in the first one alone, and there are no shows in The
+  Ballad of Gay Tony.
+- The 80 garments for sale stand under the Russian Shop (34), Modo (24) and Perseus (22), with the way to the nearest shop
+  and a route through all of them. The checklist named shops in Bohan and Alderney that the game does not have.
+- One place in Westminster has an icon that is not known yet, and is not shown.

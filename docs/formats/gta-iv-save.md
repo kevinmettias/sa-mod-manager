@@ -992,6 +992,18 @@ All 217 of the base game and of The Lost and Damned and the 216 of The Ballad of
 *Verified by the test `real_data.rs` on the owner's install.* The pigeons are created by the same command and come back
 never: their second argument is 3, that of a weapon 15 and that of first aid and armour 2.
 
+**Places in the city.** `main.sco` of each story fills a table with the places that the map has an icon for: number,
+place, kind, shop, icon, a number, borough. The numbers of the kinds and shops differ between the stories, those of the
+icons do not: 21 Burger Shot, 22 Cluckin' Bell, 24 internet café, 46 pool, 47 bar, 49 bowling, 50 clothes, 51 club,
+52 darts, 56 helicopter tours, 57 restaurant, 59 gun shop, 61 fire station, 66 strip club, 70 comedy club, 71 cabaret,
+75 Pay 'n' Spray, 79 garage, 91 car wash, 109 golf, 110 arm wrestling, 113 air hockey, 120 cage fights; what they show
+is seen in the textures of `blips.wtd`. 121 (one place in Westminster in The Ballad of Gay Tony) is unknown and left out.
+The clothes shops share an icon; their shop numbers go up as Russian Shop, Modo, Perseus. The three shop scripts keep one
+list of shops, which has the same four places: Hove Beach, North Holland, Middle Park East and The Exchange.
+*Verified on the owner's install: 58, 64 and 67 places, without garages, triathlons and icon 121 (`real_data.rs`).*
+What a story uses is told by `startup.sco`, which starts the script of each kind: the clothes shops only in the first
+story, `ambcomedyclub` and `ambcabaret` not in The Ballad of Gay Tony.
+
 **The episodes**
 
 | Markers | Game | Place shown |

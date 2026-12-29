@@ -35,6 +35,13 @@ pub(super) enum MapIcon
     Diner,
     BurgerShot,
     CluckinBell,
+    InternetCafe,
+    Clothes,
+    HelicopterTours,
+    GunShop,
+    FireStation,
+    SprayShop,
+    CarWash,
     Garage,
     Golf,
     Pool,
@@ -52,17 +59,24 @@ impl MapIcon
         {
             Self::BurgerShot => 21,
             Self::CluckinBell => 22,
+            Self::InternetCafe => 24,
             Self::Pool => 46,
             Self::Bar => 47,
             Self::Bowling => 49,
+            Self::Clothes => 50,
             Self::Club => 51,
             Self::Darts => 52,
+            Self::HelicopterTours => 56,
             Self::Diner => 57,
+            Self::GunShop => 59,
+            Self::FireStation => 61,
             Self::Triathlon => 65,
             Self::StripClub => 66,
             Self::Comedy => 70,
             Self::Cabaret => 71,
+            Self::SprayShop => 75,
             Self::Garage => 79,
+            Self::CarWash => 91,
             Self::Golf => 109,
             Self::ArmWrestling => 110,
             Self::AirHockey => 113,
@@ -82,12 +96,22 @@ pub(super) struct Mission
     pub(super) script: String,
 }
 
+/// A place that the map shows an icon for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct MapPlace
+{
+    picture: i32,
+    /// Which shop it is, by a number of the edition's own. Shops of one name share it.
+    pub(super) shop: i32,
+    pub(super) place: Point,
+}
+
 pub(super) struct WorldTables
 {
     pub(super) contacts: BTreeMap<i32, Point>,
     pub(super) missions: Vec<Mission>,
-    /// The icon and place of every row, by its number.
-    map_places: BTreeMap<i32, (i32, Point)>,
+    /// The places on the map, by the number of their row.
+    map_places: BTreeMap<i32, MapPlace>,
     /// Where the random characters of an episode wait, by script.
     pub(super) characters: BTreeMap<String, Point>,
 }
@@ -106,14 +130,9 @@ impl WorldTables
     }
 
     /// Every place with the icon, in the order of the rows.
-    pub(super) fn all_with(&self, icon: MapIcon) -> Vec<Point>
+    pub(super) fn all_with(&self, icon: MapIcon) -> Vec<MapPlace>
     {
-        return self
-            .map_places
-            .values()
-            .filter(|(picture, _)| return icon.picture() == *picture)
-            .map(|(_, point)| return *point)
-            .collect();
+        return self.map_places.values().filter(|place| return icon.picture() == place.picture).copied().collect();
     }
 
     /// The first place with one of the icons, which is one that is open early
@@ -123,8 +142,8 @@ impl WorldTables
         return self
             .map_places
             .values()
-            .find(|(picture, _)| return icons.iter().any(|icon| return icon.picture() == *picture))
-            .map(|(_, point)| return *point);
+            .find(|place| return icons.iter().any(|icon| return icon.picture() == place.picture))
+            .map(|place| return place.place);
     }
 }
 
@@ -196,7 +215,7 @@ fn mission(arguments: &[Operand]) -> Option<Mission>
 
 /// A place on the map: its number, its position, the kind of place, the shop
 /// in it, its icon, a number and its part of the city.
-fn map_place(arguments: &[Operand]) -> Option<(i32, (i32, Point))>
+fn map_place(arguments: &[Operand]) -> Option<(i32, MapPlace)>
 {
     let [
         Operand::Integer(number),
@@ -204,7 +223,7 @@ fn map_place(arguments: &[Operand]) -> Option<(i32, (i32, Point))>
         y,
         z,
         Operand::Integer(_),
-        Operand::Integer(_),
+        Operand::Integer(shop),
         Operand::Integer(picture),
         Operand::Integer(_),
         Operand::Integer(_),
@@ -213,7 +232,8 @@ fn map_place(arguments: &[Operand]) -> Option<(i32, (i32, Point))>
     {
         return None;
     };
-    return Some((*number, (*picture, constant_point(&[x.clone(), y.clone(), z.clone()])?)));
+    let place = constant_point(&[x.clone(), y.clone(), z.clone()])?;
+    return Some((*number, MapPlace { picture: *picture, shop: *shop, place }));
 }
 
 /// The episodes write a record for each random character: its place and, after

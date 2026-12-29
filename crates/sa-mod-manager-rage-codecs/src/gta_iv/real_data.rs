@@ -38,6 +38,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("pigeons", 200, script_positions::pigeons),
             ("most wanted", 30, script_positions::most_wanted),
             ("pickups", 217, pickups::pickups),
+            ("city places", 58, city_places::city_places),
         ],
     ),
     (
@@ -57,6 +58,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("bridges", 14, script_positions::bridges),
             ("feats", 3, activities::lost_and_damned_feats),
             ("pickups", 217, pickups::pickups),
+            ("city places", 64, city_places::city_places),
         ],
     ),
     (
@@ -78,6 +80,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("feats", 7, activities::gay_tony_feats),
             ("booty calls", 10, activities::booty_calls),
             ("pickups", 216, pickups::pickups),
+            ("city places", 67, city_places::city_places),
         ],
     ),
 ];

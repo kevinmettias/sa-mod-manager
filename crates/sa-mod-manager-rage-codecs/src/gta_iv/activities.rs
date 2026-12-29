@@ -226,7 +226,7 @@ pub fn club_shifts<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces
 /// The starts of the triathlons, in the order the game puts them on the map.
 pub fn triathlons<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
 {
-    let starts = WorldTables::read(scripts)?.all_with(MapIcon::Triathlon);
+    let starts = WorldTables::read(scripts)?.all_with(MapIcon::Triathlon).into_iter().map(|start| return start.place);
     if starts.len() != TRIATHLONS.len()
     {
         return Err(CodecError::new(format!("the map has {} triathlons, not three", starts.len())));

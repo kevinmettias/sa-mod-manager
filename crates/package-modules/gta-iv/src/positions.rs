@@ -8,7 +8,7 @@ use sa_mod_manager_wasm_codec_guest::answers::{files_identity, parts_identity};
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_rage_codecs::CodecError;
 use sa_mod_manager_rage_codecs::gta_iv::{
-    self, Choice, Edition, ItemPlaces, Scripts, activities, cab_jobs, characters, odd_jobs, pickups,
+    self, Choice, Edition, ItemPlaces, Scripts, activities, cab_jobs, characters, city_places, odd_jobs, pickups,
     police_cars, script_positions, story_missions,
 };
 use serde_json::{Value, json};
@@ -40,6 +40,7 @@ const BASE_READERS: &[(&str, Reader)] = &[
     ("bridge", script_positions::bridges),
     ("feat", activities::feats),
     ("pickup", pickups::pickups),
+    ("city-place", city_places::city_places),
 ];
 
 const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
@@ -57,6 +58,7 @@ const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
     ("tlad-bridge", script_positions::bridges),
     ("tlad-feat", activities::lost_and_damned_feats),
     ("tlad-pickup", pickups::pickups),
+    ("tlad-city-place", city_places::city_places),
 ];
 
 const GAY_TONY_READERS: &[(&str, Reader)] = &[
@@ -76,6 +78,7 @@ const GAY_TONY_READERS: &[(&str, Reader)] = &[
     ("tbogt-feat", activities::gay_tony_feats),
     ("tbogt-booty-call", activities::booty_calls),
     ("tbogt-pickup", pickups::pickups),
+    ("tbogt-city-place", city_places::city_places),
 ];
 
 const EDITIONS: [(Edition, &[(&str, Reader)]); 3] = [

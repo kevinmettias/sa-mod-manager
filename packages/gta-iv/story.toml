@@ -2480,7 +2480,7 @@ items = [
     "clothes/hats-winter-hat", "clothes/hats-army-cap", "clothes/glasses-glasses",
     "clothes/glasses-sunglasses",
 ]
-place = "The Russian shop in Hove Beach or Bohan"
+place = "The Russian Shop in Hove Beach"
 
 [[available]]
 items = [
@@ -2495,7 +2495,7 @@ items = [
     "clothes/shoes-black-moccasins", "clothes/shoes-gray-moccasins",
 ]
 after = ["story_missions/mission-33"]
-place = "Modo in Algonquin or Alderney"
+place = "Modo in North Holland"
 
 [[available]]
 items = ["clothes/tops-sweater-from-happiness-island"]
@@ -2522,7 +2522,7 @@ items = [
     "clothes/outfits-perseus-slate-suit-and-red-shirt",
 ]
 after = ["story_missions/mission-33"]
-place = "Perseus in Algonquin or Alderney"
+place = "Perseus in Middle Park East or The Exchange"
 
 [[available]]
 items = ["clothes/hats-balaclava"]
