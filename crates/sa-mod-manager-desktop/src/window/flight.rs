@@ -20,11 +20,16 @@ use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, Heights, LEAST_T
 use super::map_panel::ShownMap;
 use super::map_satellite::WorldAsked;
 use crate::capabilities::world_map::satellite::Satellite;
+use crate::workspace::free_memory;
 
 /// How far the camera leans when the view is opened.
 const FIRST_TILT: f32 = 0.92;
 /// So long after somebody looked at it the last time the graphics card gets its memory back.
 const KEPT: Duration = Duration::from_secs(90);
+/// So much memory has to be free before a world is read, and so much stays free while it is:
+/// a program that asks for more than there is ends on the spot.
+const FREE_TO_OPEN: u64 = 3 << 30;
+const LEFT_FREE: u64 = 1 << 30;
 /// The camera comes to where it was sent this much of the way in a second, over and over.
 const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
@@ -90,13 +95,31 @@ impl WorldParts for Parts
 {
     fn shapes(&self, names: &[&str], least: f32) -> Result<Vec<Shape>, String>
     {
+        is_enough_free(LEFT_FREE, free_memory())?;
         return self.0.shapes(names, least).map_err(|reason| return reason.to_string());
     }
 
     fn textures(&self, places: &[&str]) -> Result<Vec<Vec<PackedTexture>>, String>
     {
+        is_enough_free(LEFT_FREE, free_memory())?;
         return self.0.textures(places).map_err(|reason| return reason.to_string());
     }
+}
+
+/// An error in plain words when less memory is free than this.
+fn is_enough_free(least: u64, free: Option<u64>) -> Result<(), String>
+{
+    let Some(free) = free.filter(|free| return *free < least) else
+    {
+        return Ok(());
+    };
+    // cast: allow the memory of a computer is told to a tenth of a gigabyte
+    let gigabytes = |bytes: u64| return bytes as f64 / f64::from(1 << 30);
+    return Err(format!(
+        "only {:.1} GB of memory are free, and it needs {:.0} GB. Close the game or other programs, and switch it on again",
+        gigabytes(free),
+        gigabytes(least)
+    ));
 }
 
 fn locked<T>(what: &Mutex<T>) -> MutexGuard<'_, T>
@@ -320,6 +343,7 @@ impl Flown
 {
     fn open(context: &egui::Context, asked: &WorldAsked, game_root: &Path, focus: Pos2) -> Result<Self, String>
     {
+        is_enough_free(FREE_TO_OPEN, free_memory())?;
         let satellite = Satellite::open(&asked.package, &asked.source, game_root, &asked.files_root, asked.size).map_err(|reason| return reason.to_string())?;
         let scene = Scene::of(satellite.world().map_err(|reason| return reason.to_string())?.clone());
         let (corner, sides) = satellite.ground();
@@ -424,6 +448,15 @@ impl Flight
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_world_is_not_read_where_the_memory_is_short()
+    {
+        assert_eq!(is_enough_free(FREE_TO_OPEN, None), Ok(()), "nobody can tell");
+        assert_eq!(is_enough_free(FREE_TO_OPEN, Some(4 << 30)), Ok(()));
+        let told = is_enough_free(FREE_TO_OPEN, Some(1 << 30)).expect_err("too little");
+        assert!(told.starts_with("only 1.0 GB of memory are free, and it needs 3 GB."), "{told}");
+    }
 
     #[test]
     fn the_ground_is_told_by_the_places_of_the_map()

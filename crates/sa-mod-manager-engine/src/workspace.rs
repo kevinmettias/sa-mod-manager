@@ -7,6 +7,7 @@ pub mod byte_files;
 pub mod byte_tools;
 pub mod code_names;
 pub mod file_templates;
+mod free_memory;
 pub mod game_memory;
 mod bootstrap;
 mod bootstrap_install;
@@ -425,6 +426,7 @@ pub use save_sets::{
 };
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use saves::DocumentsAt;
+pub use free_memory::free_memory;
 pub use saves::{
     SavePolicyOverrides, observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
     DefaultSave, DefaultSaveOrigin, is_in_running_session, order_newest_first, resolve_default_save, scan_saves_for_rules, set_profile_save_policy,

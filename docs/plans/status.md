@@ -5846,3 +5846,5 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - The pages and commands tell an empty file, one that was cut off and a larger one under the name of a save apart, by
   their sizes. "It was cut off, or it is no save of that game" stood for all three, with the id of the package.
+- The 3D view asks Windows for the free memory before it reads a world, which takes up to 3 GB, and keeps 1 GB free while
+  it reads. On a PC that was short of memory the whole program ended; now the view says how much is missing.
