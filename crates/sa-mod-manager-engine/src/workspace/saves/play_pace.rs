@@ -13,24 +13,37 @@ const LEAST_POINTS: f64 = 1.0;
 const LEAST_FOR_ONE: u64 = 3600;
 const LEAST_THINGS: usize = 10;
 
+/// Nobody comes so far in an hour. A save that did goes on from somebody else's, or things
+/// were marked in it.
+const MOST_POINTS_AN_HOUR: f64 = 20.0;
+
+/// The sessions that were played as they stand, the last one first, with their seconds.
+fn played(sessions: &[SessionProgress]) -> impl Iterator<Item = (u64, &SessionProgress)>
+{
+    let lasted = sessions.iter().rev().filter_map(|session| return Some((session.time?.lasted?, session)));
+    // cast: allow the seconds of a session are far below what f64 holds exactly
+    let is_played = |(seconds, session): &(u64, &SessionProgress)| return session.game_points.is_none_or(|points| return points <= MOST_POINTS_AN_HOUR * (*seconds as f64 / 3600.0));
+    return lasted.filter(is_played);
+}
+
 /// How many seconds one thing of the checklist took in the last hours, with the way to it
 /// and everything else that was done meanwhile. The oldest session stands first. Nothing
 /// where they tell too little.
 #[must_use]
 pub fn seconds_for_one(sessions: &[SessionProgress]) -> Option<f64>
 {
-    let (mut played, mut things) = (0u64, 0usize);
-    for (seconds, session) in sessions.iter().rev().filter_map(|session| return Some((session.time?.lasted?, session)))
+    let (mut lasted, mut things) = (0u64, 0usize);
+    for (seconds, session) in played(sessions)
     {
-        if played >= LAST_SECONDS
+        if lasted >= LAST_SECONDS
         {
             break;
         }
-        played = played.saturating_add(seconds);
+        lasted = lasted.saturating_add(seconds);
         things = things.saturating_add(session.done().count());
     }
     // cast: allow the seconds of a few sessions are far below what f64 holds exactly
-    return (played >= LEAST_FOR_ONE && things >= LEAST_THINGS).then(|| return played as f64 / things as f64);
+    return (lasted >= LEAST_FOR_ONE && things >= LEAST_THINGS).then(|| return lasted as f64 / things as f64);
 }
 
 /// What the last hours of playing added to the game's own percentage.
@@ -50,8 +63,7 @@ impl PlayPace
     pub fn of(sessions: &[SessionProgress]) -> Option<Self>
     {
         let mut pace = Self { seconds: 0, points: 0.0 };
-        let told = |session: &SessionProgress| return session.time?.lasted.zip(session.game_points);
-        for (seconds, points) in sessions.iter().rev().filter_map(told)
+        for (seconds, points) in played(sessions).filter_map(|(seconds, session)| return Some((seconds, session.game_points?)))
         {
             if pace.seconds >= LAST_SECONDS
             {
@@ -129,6 +141,15 @@ mod tests
         assert_eq!(seconds_for_one(&[with(Some(1), 9, 0)]), None, "too few things");
         assert_eq!(seconds_for_one(&[with(Some(0), 90, 0)]), None, "no time to speak of");
         assert_eq!(seconds_for_one(&[]), None);
+    }
+
+    #[test]
+    fn a_leap_that_nobody_played_does_not_count()
+    {
+        let brought = session(0, Some(1), Some(97.0));
+        let after = session(100_000, Some(4), Some(10.0));
+        assert_eq!(PlayPace::of(std::slice::from_ref(&brought)), None, "the save of somebody else");
+        assert_eq!(PlayPace::of(&[brought, after]), Some(PlayPace { seconds: 14_400, points: 10.0 }));
     }
 
     #[test]

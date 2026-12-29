@@ -67,6 +67,7 @@ impl Together
             Self::ByNeed { is_told, parts_waiting } => match (parts_waiting && waits(group), is_told, group.is_extra)
             {
                 (true, false, _) => CardHead::Standing(When::Later),
+                (false, false, _) if parts_waiting && group.open.now > 0 => CardHead::Standing(When::Now),
                 (false, false, _) => CardHead::Standing(When::Unsaid),
                 (true, true, false) => CardHead::NeededLater,
                 (false, true, false) => CardHead::Needed,
@@ -433,7 +434,7 @@ pub(super) mod tests
         let groups = [group("Races", (1, 4), false, 1), goal("Jumps", 1, true), goal("Tags", 0, false), goal("Gyms", 4, false)];
         assert_eq!(told(&groups, 9, CardOrder::Game, true), ["Jumps, Tags, Races, Gyms"], "one row needs no headings");
         assert_eq!(told(&groups, 2, CardOrder::Game, true), ["Your goals: Jumps, Tags", "Needed for 100%: Races", "Complete: Gyms"]);
-        assert_eq!(told(&groups, 2, CardOrder::Name, false), ["Your goals: Jumps, Tags", "Something left: Races", "Complete: Gyms"]);
+        assert_eq!(told(&groups, 2, CardOrder::Name, false), ["Your goals: Jumps, Tags", "Something to do now: Races", "Complete: Gyms"]);
     }
 
     #[test]
@@ -536,6 +537,6 @@ pub(super) mod tests
         let names = told(&groups, 9, CardOrder::Name, true);
         assert_eq!(names, ["Counted elsewhere, Jumps, Missions, Oysters, Tags"], "one row needs no headings");
         let untold = told(&groups, 2, CardOrder::Game, false);
-        assert_eq!(untold, ["Something left: Jumps, Missions, Oysters, Counted elsewhere", "Complete: Tags"], "a package that says nothing of 100%");
+        assert_eq!(untold, ["Something to do now: Jumps, Missions", "Something left: Oysters, Counted elsewhere", "Complete: Tags"], "a package that says nothing of 100%");
     }
 }

@@ -68,13 +68,15 @@ cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z"
 ## Save editor, completion and map
 
 Three pages of the app read the game's newest save, or one you pick, and follow it while
-you play. Every page is in the list at the left; `Ctrl+L` opens Completion and `Ctrl+M` the map. They work for GTA San Andreas, GTA IV, GTA V and Saints Row 2; Saints Row: The
-Third has a small checklist and a picture of its map.
+you play. Every page is in the list at the left; `Ctrl+L` opens Completion and `Ctrl+M` the map. They work for GTA San Andreas, GTA IV, GTA V,
+Saints Row 2 and Saints Row: The Third.
 
 `Ctrl+K`, or the field in the middle of the top bar, searches everything at once: the pages and commands, the
 categories and items of the checklist, its cities and districts, the mods, the profiles and the games. `Enter` opens the chosen
 line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
 checklist instead. An item is also found by what is said of it: where it is, what it needs and what it brings. Without a word typed, the search offers what you opened with it last.
+The words can come in any order and without their apostrophes: `ganton tag` finds the tags in Ganton, and `fishers lagoon` finds
+Fisher's Lagoon. The search fields of the checklist, the map and the save editor go by the same rule.
 
 Rest the pointer on anything in the window, and a card says what it is, what it does, why it is useful and when you
 would want it. The search finds these explanations as well, under "What things do". Once you know your way around, the
@@ -86,6 +88,7 @@ would want it. The search finds these explanations as well, under "What things d
   34 weapons to give or take away and 14 kinds of ammunition. In San Andreas it parks the vehicles that missions, schools
   and races bring, such as a Hydra at your airfield. It also shows what stands in your garages, and
   puts another vehicle or none into each place. "All fields" has every known field of the save.
+  Missions, stores, upgrades and finds are marked on the checklist: the search of the editor says what there is under your words, and leads there.
   Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are written and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
   When the game saves while its save is open here, the editor goes on with the new save, keeps the changes that are staged, and says which values they replace now.

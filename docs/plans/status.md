@@ -5868,3 +5868,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A new game of Saints Row: The Third was told that 815 things can be done, though it is in the bank of the first
   mission. What the files of the game give no condition waits for "I'm Free – Free Falling" now, with which the first
   missions, each of which starts the next one, end in the city. 13 rules of Saints Row 2 and 2 of GTA V had the same gap.
+
+### 2026-12-29 — no pace from a leap, and what can be done now first
+
+- The hours to 100% and the time that a route takes leave out a session with more than 20 points of the percentage in an
+  hour: such a save goes on from somebody else's. "About 3 h to 100% at your pace" stood beside a game at 0%.
+- Where a package does not say what the 100% needs, as that of Saints Row: The Third, "Something to do now" stands before
+  "Nothing to do yet".
+- The README names the search in any order and the whole checklist and map of Saints Row: The Third.
