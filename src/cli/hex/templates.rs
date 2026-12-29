@@ -82,15 +82,24 @@ pub(in crate::cli) fn run_over(given: &Given, path: &Path, source: &dyn ByteSour
     let outcome = template.run(source, &RunOptions { start, ..RunOptions::default() });
     let deepest = given.parsed("--depth", count)?.unwrap_or(usize::MAX);
     let sought = given.value("--search").unwrap_or_default().to_lowercase();
-    let is_wanted = |field: &Field| return !field.is_hidden && (sought.is_empty() || field.name.to_lowercase().contains(&sought));
-    let wanted: Vec<_> = outcome.walk().filter(|walked| return walked.depth < deepest && is_wanted(walked.field)).collect();
+    let is_sought = |field: &Field| return sought.is_empty() || field.name.to_lowercase().contains(&sought) || field.shown_value(source).to_lowercase().contains(&sought);
+    // What is found by a search stands alone, so it needs its whole name, which `--set` takes as well.
+    let mut names = Vec::new();
+    if given.is_json() || !sought.is_empty()
+    {
+        outcome.walk_named(&mut |whole, _| {
+            names.push(whole.to_string());
+            return true;
+        });
+    }
+    let wanted: Vec<_> = outcome.walk().enumerate().filter(|(_, walked)| return walked.depth < deepest && !walked.field.is_hidden && is_sought(walked.field)).collect();
     let shown = limit(given, USUAL_FIELDS)?;
     if given.is_json()
     {
-        let fields: Vec<_> = wanted.iter().take(shown).map(|walked| {
+        let fields: Vec<_> = wanted.iter().take(shown).map(|(index, walked)| {
             let field = walked.field;
             return serde_json::json!({
-                "depth": walked.depth, "name": field.name, "type": field.type_name, "at": field.at, "length": field.length,
+                "depth": walked.depth, "name": field.name, "whole_name": names.get(*index), "type": field.type_name, "at": field.at, "length": field.length,
                 "value": field.shown_value(source), "comment": field.comment,
             });
         }).collect();
@@ -103,12 +112,16 @@ pub(in crate::cli) fn run_over(given: &Given, path: &Path, source: &dyn ByteSour
         }));
     }
     println!("{}{}", path.display(), template.description().map(|words| return format!(": {words}")).unwrap_or_default());
-    for walked in wanted.iter().take(shown)
+    for (index, walked) in wanted.iter().take(shown)
     {
         let field = walked.field;
         let value = field.shown_value(source);
         let value = if value.is_empty() { value } else { format!(" = {value}") };
-        println!("{:08X} {:>8}  {}{} {}{value}", field.at, field.length, "  ".repeat(walked.depth), field.type_name, field.name);
+        match names.get(*index)
+        {
+            Some(whole) => println!("{:08X} {:>8}  {} {whole}{value}", field.at, field.length, field.type_name),
+            None => println!("{:08X} {:>8}  {}{} {}{value}", field.at, field.length, "  ".repeat(walked.depth), field.type_name, field.name),
+        }
     }
     let more = wanted.len().saturating_sub(shown);
     if more > 0

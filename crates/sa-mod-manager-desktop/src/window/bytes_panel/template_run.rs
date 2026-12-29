@@ -35,9 +35,13 @@ pub(crate) struct TemplateRun
 {
     pub(crate) name: String,
     pub(crate) rows: Vec<TemplateRow>,
-    /// The rows that are listed: those whose parents are all unfolded.
+    /// The rows that are listed: those whose parents are all unfolded, or those that a search finds with what they are in.
     pub(crate) listed: Vec<usize>,
     unfolded: BTreeSet<usize>,
+    /// Letters of the name or the value of a field.
+    pub(crate) sought: String,
+    /// How many fields the search finds.
+    pub(crate) found: usize,
     /// What the template said, and why it stopped, when it did.
     pub(crate) messages: Vec<String>,
     pub(crate) fault: Option<String>,
@@ -78,9 +82,15 @@ impl TemplateRun
         return run;
     }
 
-    fn list(&mut self)
+    pub(crate) fn list(&mut self)
     {
         self.listed.clear();
+        let sought = self.sought.trim().to_lowercase();
+        if !sought.is_empty()
+        {
+            self.list_found(&sought);
+            return;
+        }
         let mut deepest = 0;
         for (index, row) in self.rows.iter().enumerate()
         {
@@ -93,9 +103,28 @@ impl TemplateRun
         }
     }
 
+    /// List what has these letters, each with the fields that it is in, so that one sees where it belongs.
+    fn list_found(&mut self, sought: &str)
+    {
+        self.found = 0;
+        let mut depth = 0;
+        for (index, row) in self.rows.iter().enumerate().rev()
+        {
+            let is_found = row.field.name.to_lowercase().contains(sought) || row.value.to_lowercase().contains(sought);
+            self.found = self.found.saturating_add(usize::from(is_found));
+            // From the end on, the next one that is less deep is what the last one is in.
+            if is_found || row.depth < depth
+            {
+                self.listed.push(index);
+                depth = row.depth;
+            }
+        }
+        self.listed.reverse();
+    }
+
     pub(crate) fn is_unfolded(&self, index: usize) -> bool
     {
-        return self.unfolded.contains(&index);
+        return !self.sought.trim().is_empty() || self.unfolded.contains(&index);
     }
 
     pub(crate) fn fold_or_unfold(&mut self, index: usize)
@@ -111,11 +140,12 @@ impl TemplateRun
     fn stay_like(&mut self, earlier: Self)
     {
         let is_same = self.name == earlier.name && self.rows.len() == earlier.rows.len();
+        self.sought = earlier.sought;
         if is_same
         {
             (self.unfolded, self.chosen) = (earlier.unfolded, earlier.chosen);
-            self.list();
         }
+        self.list();
     }
 
     /// The fields without others in them that are in this stretch, with the colour the template gives them.
@@ -312,6 +342,26 @@ mod tests
         assert!(run.is_unfolded(second));
         run.fold_or_unfold(second);
         assert_eq!(names(&run), ["first", "second"]);
+    }
+
+    #[test]
+    fn a_search_finds_names_and_values_and_shows_what_they_are_in()
+    {
+        let mut run = run("struct Man { char name[4]; u8 age; };\nstruct Men { Man men[2]; };\nMen first @ 0;\nMen second @ 10;", b"carl\x14john\x1Eryder\x28ryu\0\x32".to_vec());
+        run.sought = "JOHN".to_string();
+        run.list();
+        assert_eq!((names(&run), run.found), (vec!["first", "men", "[1]", "name"], 1));
+        assert!(run.is_unfolded(0));
+        run.sought = "age".to_string();
+        run.list();
+        assert_eq!(run.found, 4);
+        assert_eq!(names(&run), ["first", "men", "[0]", "age", "[1]", "age", "second", "men", "[0]", "age", "[1]", "age"]);
+        let mut later = TemplateRun { sought: String::new(), ..run.clone() };
+        later.stay_like(run.clone());
+        assert_eq!(later.listed, run.listed, "a second run is searched as the first one was");
+        run.sought.clear();
+        run.list();
+        assert_eq!(names(&run), ["first", "second"], "nothing was unfolded by the search");
     }
 
     #[test]

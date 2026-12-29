@@ -515,6 +515,11 @@ hints! {
         why: "You change a number as a number, and the bytes follow.",
         when: "When the value in this line is the one that makes sense at this place.",
     }
+    SEARCH_FIELDS = "Search the fields" {
+        what: "Shows only the fields whose name or value has these letters in it, each with what it is in. Large and small letters are the same.",
+        why: "A template can find a hundred thousand fields, such as every text of a game.",
+        when: "When you know a text, a number or a name and want to find or change it.",
+    }
     SEARCH_NAMED = "Search the named places" {
         what: "Shows only the places whose name or description has these letters in it.",
         why: "A save has thousands of named places, and this leaves a handful.",

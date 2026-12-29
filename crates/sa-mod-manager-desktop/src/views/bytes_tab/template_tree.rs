@@ -5,6 +5,7 @@ use super::super::super::window::{BytesPanelState, TemplateRow};
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
+use super::super::search_field::search_field;
 use super::super::page_parts::{nothing_here, picker, thousands, told};
 use super::super::typed_value::typed_over;
 use super::beside::{LINE_HEIGHT, leading_line, mono};
@@ -116,7 +117,16 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
         }
         return;
     };
-    ui.label(theme::muted(ui, format!("{}  \u{b7}  {} fields", run.name, thousands(run.rows.len()))));
+    let before = run.sought.clone();
+    search_field(ui, &mut run.sought, ui.available_width() - 8.0, &hints::SEARCH_FIELDS);
+    // Emptying the field with its button is no typing, so the letters themselves are compared.
+    if run.sought != before
+    {
+        run.list();
+    }
+    let is_searched = !run.sought.trim().is_empty();
+    let count = if is_searched { format!("{} of {} fields", thousands(run.found), thousands(run.rows.len())) } else { format!("{} fields", thousands(run.rows.len())) };
+    ui.label(theme::muted(ui, format!("{}  \u{b7}  {count}", run.name)));
     if let Some(fault) = &run.fault
     {
         ui.colored_label(colors(ui).warning, format!("It stopped at {fault}"));
@@ -140,7 +150,7 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
                 ui.set_min_height(ICON_BUTTON_SIDE);
                 // cast: allow a tree is some dozen levels deep
                 ui.add_space(STEP * row.depth as f32);
-                if row.has_children
+                if row.has_children && !is_searched
                 {
                     let (icon, name) = if run.is_unfolded(*index) { (Icon::ChevronDown, "Fold") } else { (Icon::ChevronRight, "Unfold") };
                     if icon_button(ui, icon, hints::FOLD.named(name)).clicked()

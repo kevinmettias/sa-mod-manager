@@ -50,6 +50,7 @@ A place in a file is a number, `4660` or `0x1234`.
 | Find out which checksum a file carries, and where | `hex checksum <file>`, and with a second save of the game `hex checksum <file> <second>` for short ones |
 | Keep it right while you change the file | `hex set <file> i32:99999 --at 0x40 --checksum "crc32 0x8..end at 0x4"`, also with `replace`, `change`, `take`, `patch apply` and `script` |
 | Read a file with a template | `hex template <file>` with the one that fits, or `--with <x.hexpat or x.bt>` |
+| Find a text or a number among the fields | `hex template <file> --search "Quit Game"` looks at names and values, and tells the whole name of each |
 | Change a field that the template finds | `hex template <file> --set "cars[3].health=1000"`; a value that has a name takes the name too |
 | See which parts are packed or encrypted | `hex survey <file>` |
 | Find the key that a game laid over a save | `hex key <file>`; `hex change <file> xor --with "<key>" --at <place> --out <new file>` takes it off and lays it on |

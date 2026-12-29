@@ -42,7 +42,7 @@ impl Outcome
 
     /// Go through all the fields, each with its whole name and before those that are in it. `visit` says whether it
     /// wants to see those.
-    pub(super) fn walk_named<'f>(&'f self, visit: &mut dyn FnMut(&str, &'f Field) -> bool)
+    pub fn walk_named<'f>(&'f self, visit: &mut dyn FnMut(&str, &'f Field) -> bool)
     {
         let mut whole = String::new();
         // The fields beside each other that are still to be seen, with the length of the name of what they are in.

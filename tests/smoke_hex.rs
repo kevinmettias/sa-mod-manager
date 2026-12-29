@@ -180,6 +180,10 @@ fn a_file_is_read_with_a_template_and_says_where_each_field_is()
     }
     let listed = out(&root, &["hex", "template", file, "--with", pattern, "--search", "count"]);
     assert!(listed.contains("count = 2") && !listed.contains("mark"), "{listed}");
+    let by_value = out(&root, &["hex", "template", file, "--with", pattern, "--search", "pair"]);
+    assert!(by_value.contains("char[4] mark = PAIR"), "a value is found as well: {by_value}");
+    let by_name = out(&root, &["hex", "template", file, "--with", pattern, "--search", "two"]);
+    assert!(by_name.contains("u16 pairs[1].two = 4"), "each has its whole name: {by_name}");
     let refused = refusal(&root, &["hex", "template", file, "--with", "no-such-template"]);
     assert!(refused.contains("there is no template"), "{refused}");
 }
