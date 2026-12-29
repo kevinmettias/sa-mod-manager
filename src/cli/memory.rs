@@ -16,7 +16,7 @@ mod searching;
 mod standing;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, back, group, found, forget, show, code, structure, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
@@ -54,6 +54,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "pointers" => searching::pointers(given),
         "show" => looking::show(given),
         "code" => looking::code(given),
+        "uses" => looking::uses(given),
         "structure" => looking::structure(given),
         "template" => looking::template(given),
         "copy" => looking::copy(given),

@@ -34,7 +34,8 @@ A place in a file is a number, `4660` or `0x1234`.
 | Read a file with a template | `hex template <file>` with the one that fits, or `--with <x.hexpat or x.bt>` |
 | See which parts are packed or encrypted | `hex survey <file>` |
 | Copy bytes into source code | `hex copy <file> --at 0 --length 16 --as c` |
-| Read machine code | `hex code <program> --address 0x53E9A0`, or `--at` for a place in the file |
+| Read machine code, with the functions, texts and values it speaks of | `hex code <program> --address 0x53E9A0`, or `--at` for a place in the file |
+| Find the code that uses a text or a place | `hex uses <program> "models\\gta3.img" --type text`, or `--address 0x86A0C4` |
 | Write machine code | `hex assemble "mov eax, 1; ret"` |
 | Change it with a script of 010 Editor | `hex script <file> fix.1sc`, with `--at` and `--length` for what is marked, `--answer <text>` for each thing it asks, and `--files <folder>` for the files it makes |
 | Make a patch | `hex patch make <before> <after> --out change.bps`; the ending chooses `bps`, `ips`, `ips32` or `1337` |
@@ -106,6 +107,7 @@ the table stands for its place too.
 | Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
 | Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
 | See what is around a place | `memory show <place>`, `memory structure <place>`, `memory code <place>` |
+| Find the code that names a place, without waiting for it to be run | `memory uses <place>` |
 | Read a structure with a template | `memory template <place> --with player.hexpat`; with `--absolute` the template sees addresses and can follow them |
 | Make a file of a part of the memory | `memory copy <place> --length 4096 --out part.bin`, for the Bytes page or another editor |
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |

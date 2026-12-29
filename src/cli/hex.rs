@@ -23,7 +23,7 @@ pub(super) use self::code::print_code;
 pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, assemble, patch, template, templates, script, scripts, note, notes, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
@@ -62,6 +62,7 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "undo" => changing::undo(given),
         "patch" => patching::patch(given),
         "code" => code::code(given),
+        "uses" => code::uses(given),
         "assemble" => code::assemble(given),
         "template" => templates::run(given),
         "templates" => templates::list(given),

@@ -5,6 +5,7 @@ mod artifact_inspect;
 mod baseline;
 pub mod byte_files;
 pub mod byte_tools;
+pub mod code_names;
 pub mod file_templates;
 pub mod game_memory;
 mod bootstrap;

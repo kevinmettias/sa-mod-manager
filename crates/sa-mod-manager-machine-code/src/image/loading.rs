@@ -5,6 +5,7 @@
 use super::{Image, Section, u16_at, u32_at, u64_at};
 use crate::Width;
 
+const EXPORTS: usize = 0;
 const IMPORTS: usize = 1;
 const MOVES: usize = 5;
 const IMPORT_ADDRESSES: usize = 12;
@@ -31,6 +32,8 @@ pub struct ImportSlot
 {
     pub address: u64,
     pub library: String,
+    /// What the function is called, or `#12` for one that only has a number.
+    pub name: String,
 }
 
 impl Image
@@ -74,7 +77,8 @@ impl Image
     pub fn import_slots(&self, file: &[u8]) -> Vec<ImportSlot>
     {
         let mut found = Vec::new();
-        for (table, row_bytes, name_at, slots_at) in [(IMPORTS, IMPORT_ROW_BYTES, 12, 16), (LATE_IMPORTS, LATE_IMPORT_ROW_BYTES, 4, 12)]
+        // Where the names are, a row says a second time, as the slots themselves may be filled in the file already.
+        for (table, row_bytes, name_at, slots_at, names_at) in [(IMPORTS, IMPORT_ROW_BYTES, 12, 16, 0), (LATE_IMPORTS, LATE_IMPORT_ROW_BYTES, 4, 12, 16)]
         {
             let Some((address, _)) = self.table(table) else
             {
@@ -89,7 +93,9 @@ impl Image
                     break;
                 };
                 let library = self.text(file, self.base.saturating_add(u64::from(name)));
-                self.slots_of_row(file, self.base.saturating_add(u64::from(slots)), &library, &mut found);
+                let slots = self.base.saturating_add(u64::from(slots));
+                let names = number(names_at).filter(|names| return *names != 0).map_or(slots, |names| return self.base.saturating_add(u64::from(names)));
+                self.slots_of_row(file, slots, names, &library, &mut found);
             }
         }
         return found;
@@ -133,25 +139,62 @@ impl Image
         return bytes;
     }
 
-    fn slots_of_row(&self, file: &[u8], first: u64, library: &str, found: &mut Vec<ImportSlot>)
+    /// The functions that the file has for others, with their addresses and names.
+    #[must_use]
+    pub fn exports(&self, file: &[u8]) -> Vec<(u64, String)>
+    {
+        let Some((table, _)) = self.table(EXPORTS) else
+        {
+            return Vec::new();
+        };
+        let number = |at: u64| return self.held_from(file, at).and_then(|bytes| return u32_at(bytes, 0)).map(u64::from);
+        let at = |into: u64| return self.base.saturating_add(into);
+        let (Some(count), Some(functions), Some(names), Some(numbers)) = (number(table.saturating_add(24)), number(table.saturating_add(28)), number(table.saturating_add(32)), number(table.saturating_add(36))) else
+        {
+            return Vec::new();
+        };
+        return (0..count.min(MOST_FUNCTIONS)).filter_map(|index| {
+            let name = self.text(file, at(number(at(names).saturating_add(index.saturating_mul(4)))?));
+            let order = self.held_from(file, at(numbers).saturating_add(index.saturating_mul(2))).and_then(|bytes| return u16_at(bytes, 0))?;
+            let function = number(at(functions).saturating_add(u64::from(order).saturating_mul(4)))?;
+            return (!name.is_empty() && function != 0).then(|| return (at(function), name));
+        }).collect();
+    }
+
+    /// The name that stands for a slot: a number, or where its letters are, behind two bytes for the system.
+    fn name_of_slot(&self, file: &[u8], held: u64) -> String
+    {
+        let by_number = match self.width
+        {
+            Width::Bits32 => 1 << 31,
+            Width::Bits64 => 1 << 63,
+        };
+        if held & by_number != 0
+        {
+            return format!("#{}", held & 0xFFFF);
+        }
+        return self.text(file, self.base.saturating_add(held).saturating_add(2));
+    }
+
+    fn slots_of_row(&self, file: &[u8], first: u64, names: u64, library: &str, found: &mut Vec<ImportSlot>)
     {
         let step = u64::try_from(self.width.pointer_bytes()).unwrap_or(8);
         for index in 0..MOST_FUNCTIONS
         {
-            let address = first.saturating_add(index.saturating_mul(step));
-            let held = self.held_from(file, address);
-            let there = held.and_then(|bytes| {
+            let offset = index.saturating_mul(step);
+            let there = |first: u64| return self.held_from(file, first.saturating_add(offset)).and_then(|bytes| {
                 return match self.width
                 {
                     Width::Bits32 => u32_at(bytes, 0).map(u64::from),
                     Width::Bits64 => u64_at(bytes, 0),
                 };
-            });
-            if there.is_none_or(|there| return there == 0)
+            }).filter(|there| return *there != 0);
+            if there(first).is_none()
             {
                 return;
             }
-            found.push(ImportSlot { address, library: library.to_string() });
+            let name = there(names).map(|held| return self.name_of_slot(file, held)).unwrap_or_default();
+            found.push(ImportSlot { address: first.saturating_add(offset), library: library.to_string(), name });
         }
     }
 
@@ -200,6 +243,12 @@ mod tests
         put(0x610, &0x2080u32.to_le_bytes());
         put(0x640, b"KERNEL32.dll\0");
         put(0x680, &0x2050u32.to_le_bytes());
+        put(0x652, b"CreateFileA\0");
+        // One function for others, at 0x401008.
+        put(tables, &[0x2140u32.to_le_bytes(), 40u32.to_le_bytes()].concat());
+        put(0x740 + 24, &[1u32, 0x2170, 0x2174, 0x2178].map(u32::to_le_bytes).concat());
+        put(0x770, &[0x1008u32, 0x2180].map(u32::to_le_bytes).concat());
+        put(0x780, b"start_mod\0");
         return file;
     }
 
@@ -209,7 +258,8 @@ mod tests
         let file = with_tables();
         let image = Image::of(&file).expect("a program");
         assert_eq!(image.moved(&file), [Moved { address: 0x40_1004, bytes: 4 }]);
-        assert_eq!(image.import_slots(&file), [ImportSlot { address: 0x40_2080, library: "KERNEL32.dll".to_string() }]);
+        assert_eq!(image.exports(&file), [(0x40_1008, "start_mod".to_string())]);
+        assert_eq!(image.import_slots(&file), [ImportSlot { address: 0x40_2080, library: "KERNEL32.dll".to_string(), name: "CreateFileA".to_string() }]);
     }
 
     #[test]
@@ -232,7 +282,7 @@ mod tests
         let file = program();
         let image = Image::of(&file).expect("a program");
         assert!(image.moved(&file).is_empty());
-        assert!(image.import_slots(&file).is_empty());
+        assert!(image.import_slots(&file).is_empty() && image.exports(&file).is_empty());
         assert!(image.import_addresses().is_none());
     }
 }

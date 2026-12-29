@@ -215,6 +215,25 @@ fn the_named_places_of_a_save_go_out_as_a_template_and_come_back()
     }
 }
 
+/// The manager itself is a program that has texts and calls Windows.
+#[cfg(windows)]
+#[test]
+fn code_is_shown_with_what_it_speaks_of_and_found_by_what_it_uses()
+{
+    let root = temp_root("hex-uses");
+    let program = env!("CARGO_BIN_EXE_sa-mod-manager");
+    let code = json(&root, &["hex", "code", program, "--limit", "3000"]);
+    let rows = code["instructions"].as_array().expect("instructions");
+    let named = rows.iter().find(|row| return row["memory"].is_u64() && row["meaning"].as_str().is_some_and(|words| return words.contains('.') && !words.starts_with('"'))).expect("a function of Windows");
+    let slot = named["memory"].to_string();
+    let uses = json(&root, &["hex", "uses", program, "--address", &slot, "--limit", "100000"]);
+    assert!(uses["uses"].as_array().expect("uses").iter().any(|used| return used["address"] == named["at"]), "{named}");
+    assert!(refusal(&root, &["hex", "uses", program, "no such text in the whole program", "--type", "text"]).contains("is not in the program"));
+    let text = root.join("text.txt");
+    fs::write(&text, "only a text").expect("a file");
+    assert!(refusal(&root, &["hex", "uses", text.to_str().expect("a plain path"), "--at", "0"]).contains("no Windows program"));
+}
+
 #[test]
 fn something_is_found_in_all_files_of_a_folder_and_in_all_mods()
 {

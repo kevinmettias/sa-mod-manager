@@ -37,6 +37,8 @@ pub struct Instruction
     pub target: Option<u64>,
     /// The fixed place in memory that is read or written.
     pub memory: Option<u64>,
+    /// A number of at least four bytes in it, which can be the address of something.
+    pub number: Option<u64>,
     /// Which of the bytes are places or large numbers, which differ from one version of a program to another.
     pub changeable: Vec<bool>,
 }
@@ -81,6 +83,15 @@ fn memory_of(instruction: &iced_x86::Instruction) -> Option<u64>
     return (has_memory && is_fixed).then(|| return instruction.memory_displacement64());
 }
 
+fn number_of(instruction: &iced_x86::Instruction) -> Option<u64>
+{
+    return (0..instruction.op_count()).find_map(|index| return match instruction.op_kind(index)
+    {
+        OpKind::Immediate32 | OpKind::Immediate32to64 | OpKind::Immediate64 => Some(instruction.immediate(index)),
+        _ => None,
+    });
+}
+
 /// The instructions that `bytes`, which stand at `at`, are; no more than `most`. A byte that is none stands alone.
 #[must_use]
 pub fn instructions(bytes: &[u8], at: u64, width: Width, most: usize) -> Vec<Instruction>
@@ -105,6 +116,7 @@ pub fn instructions(bytes: &[u8], at: u64, width: Width, most: usize) -> Vec<Ins
                 flow: Flow::Stop,
                 target: None,
                 memory: None,
+                number: None,
                 changeable: vec![false],
             });
             let next = start.saturating_add(1);
@@ -138,6 +150,7 @@ pub fn instructions(bytes: &[u8], at: u64, width: Width, most: usize) -> Vec<Ins
             flow: flow_of(&instruction),
             target: target_of(&instruction),
             memory: memory_of(&instruction),
+            number: number_of(&instruction),
             changeable,
         });
     }
@@ -170,6 +183,33 @@ pub fn leaps(bytes: &[u8], at: u64, width: Width, is_wanted: &dyn Fn(u64) -> boo
         }
     }
     return found;
+}
+
+/// The instructions in `bytes`, which stand at `at`, that name a place `is_wanted` says yes to: they go there, read
+/// or write it, or have its address in them. As fast as [`leaps`].
+#[must_use]
+pub fn uses(bytes: &[u8], at: u64, width: Width, is_wanted: &dyn Fn(u64) -> bool) -> Vec<Leap>
+{
+    let mut decoder = Decoder::with_ip(width.bits(), bytes, at, DecoderOptions::NONE);
+    let mut instruction = iced_x86::Instruction::default();
+    let mut found = Vec::new();
+    while decoder.can_decode()
+    {
+        decoder.decode_out(&mut instruction);
+        let named = [target_of(&instruction), memory_of(&instruction).or_else(|| return based_memory_of(&instruction)), number_of(&instruction)];
+        if let Some(leads_to) = named.into_iter().flatten().find(|named| return is_wanted(*named))
+        {
+            found.push(Leap { at: instruction.ip(), length: instruction.len(), leads_to });
+        }
+    }
+    return found;
+}
+
+/// The place in `[eax*4+0x8A5B00]`, which is where a list begins.
+fn based_memory_of(instruction: &iced_x86::Instruction) -> Option<u64>
+{
+    let has_memory = (0..instruction.op_count()).any(|index| return instruction.op_kind(index) == OpKind::Memory);
+    return (has_memory && instruction.memory_displ_size() >= 4).then(|| return instruction.memory_displacement64());
 }
 
 /// Where the `count` instructions before the end of `before` begin. The length of an

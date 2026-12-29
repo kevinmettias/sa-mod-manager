@@ -111,6 +111,11 @@ hints! {
         why: "It leads from a number to the part of the game that decides about it.",
         when: "When you found a value and want more than to change it once.",
     }
+    NAMED_BY = "Code that names it" {
+        what: "Looks through all code of the game and its mods for instructions that have this place in them. Nothing is watched, and you need not play on.",
+        why: "It also finds code that runs only once in an hour.",
+        when: "For values at a fixed place of the program, and for functions and texts. A value that a pointer leads to is named nowhere.",
+    }
     TAKE_OUT = "Take it out" {
         what: "Writes a script that puts nothing in the place of this instruction, and opens it as a new entry. Nothing in the game changes before you add it and switch it on.",
         why: "Without the instruction that takes health or money away, nobody loses any.",

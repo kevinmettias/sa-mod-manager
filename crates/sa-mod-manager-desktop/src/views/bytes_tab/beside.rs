@@ -8,7 +8,7 @@ use super::super::chips::choice;
 use super::super::hint::{Explained, Said};
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{fact_line, nothing_here, text_field, thousands, told};
+use super::super::page_parts::{counted, fact_line, nothing_here, text_field, thousands, told};
 use super::super::search_field::search_field;
 use crate::byte_editing::inspector::readings;
 use crate::byte_editing::source::ByteSource;
@@ -22,6 +22,8 @@ use crate::theme::{self, colors};
 pub(super) const LINE_HEIGHT: f32 = 22.0;
 const NAME_WIDTH: f32 = 110.0;
 const SHOWN_CODE: usize = 24;
+/// The list of uses leaves room for the code below it.
+const USES_HEIGHT: f32 = 170.0;
 /// Enough for the header of a program with its table of sections.
 const HEADER_BYTES: usize = 4096;
 
@@ -60,10 +62,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
                 Ok(())
             }
             BytesSide::Found => found(ui, panel),
-            BytesSide::Code => {
-                code(ui, panel);
-                Ok(())
-            }
+            BytesSide::Code => code(ui, panel),
             BytesSide::Compared => {
                 compared(ui, panel);
                 Ok(())
@@ -269,10 +268,41 @@ fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 }
 
 /// The machine code from the cursor on, with the addresses it has in the running program.
-fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState)
+fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
+    let mut done = panel.follow_uses();
+    let names = panel.code_names();
     let at = panel.marked().start;
     let mut goes_to = None;
+    if let Some(names) = &names
+    {
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(!panel.code.is_busy(), |ui| {
+                if labeled_button(ui, Icon::Search, "Which code uses this place", Weight::Plain).explained(&hints::WHICH_CODE).clicked()
+                {
+                    done = panel.find_uses(ui.ctx());
+                }
+            });
+            if panel.code.is_busy()
+            {
+                ui.spinner();
+            }
+        });
+        if let Some(found) = &panel.code.uses
+        {
+            ui.label(theme::strong(ui, format!("{} of {:X}", counted(found.uses.len(), "use", "uses"), found.address), theme::SMALL_SIZE));
+            egui::ScrollArea::vertical().id_salt("bytes_uses").max_height(USES_HEIGHT).auto_shrink([false, true]).show_rows(ui, LINE_HEIGHT, found.uses.len(), |ui, shown| {
+                for used in found.uses.get(shown).unwrap_or_default()
+                {
+                    if leading_line(ui, mono(format!("{:08X}  {}", used.at, used.text)), &hints::A_CODE_USE)
+                    {
+                        goes_to = names.image().place_of(used.at);
+                    }
+                }
+            });
+            ui.separator();
+        }
+    }
     if let Some(open) = &panel.open
     {
         let document = &open.file.document;
@@ -293,7 +323,9 @@ fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState)
             for row in &rows
             {
                 let target = row.target.and_then(|target| return image.as_ref().map_or(Some(target), |image| return image.place_of(target)));
-                let line = mono(format!("{:08X}  {}", row.at, row.text));
+                let meaning = names.as_ref().and_then(|names| return names.meaning(row, &names.read_file(document)));
+                let meaning = meaning.map(|words| return format!("   ; {words}")).unwrap_or_default();
+                let line = mono(format!("{:08X}  {}{meaning}", row.at, row.text));
                 let line = if target.is_some() { line.color(colors(ui).accent) } else { line };
                 if leading_line(ui, line, hints::AN_INSTRUCTION.now(format!("Its bytes are {}.", hex(&row.bytes))))
                 {
@@ -314,6 +346,7 @@ fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     {
         panel.go_to(at, 1);
     }
+    return done;
 }
 
 fn compared(ui: &mut egui::Ui, panel: &mut BytesPanelState)

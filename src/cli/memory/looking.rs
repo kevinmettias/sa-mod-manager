@@ -55,7 +55,32 @@ pub(super) fn code(mut given: Given) -> Result<(), AppError>
     {
         println!("{}", memory.program.name_of(at));
     }
-    return crate::cli::hex::print_code(&given, &code);
+    let names = memory.code_names_at(at);
+    let read = |at: u64, length: usize| return memory.bytes_there(at, length);
+    return crate::cli::hex::print_code(&given, &code, &|one| return names.as_ref().and_then(|names| return names.meaning(one, &read)));
+}
+
+/// Which code of the game and its mods uses a place. Unlike a watch this needs nobody to play.
+pub(super) fn uses(mut given: Given) -> Result<(), AppError>
+{
+    let place = given.word("place")?;
+    given.nothing_more()?;
+    let memory = open(&given, Purpose::Look)?;
+    let found = memory.uses_of(memory.place(&place)?);
+    let most = given.parsed("--limit", count)?.unwrap_or(100);
+    if given.is_json()
+    {
+        let rows: Vec<_> = found.iter().take(most).map(|used| {
+            return serde_json::json!({ "at": used.at, "place": memory.program.name_of(used.at), "text": used.text, "is_code": used.is_code });
+        }).collect();
+        return print_json_report(&serde_json::json!({ "count": found.len(), "uses": rows }));
+    }
+    for used in found.iter().take(most)
+    {
+        println!("{:<28} {}", memory.program.name_of(used.at), used.text);
+    }
+    println!("{} uses{}", found.len(), if found.len() > most { format!(", {most} shown") } else { String::new() });
+    return Ok(());
 }
 
 pub(super) fn structure(mut given: Given) -> Result<(), AppError>

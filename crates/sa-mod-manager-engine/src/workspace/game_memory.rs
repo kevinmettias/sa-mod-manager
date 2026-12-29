@@ -5,7 +5,8 @@ use crate::capabilities::memory_layout::{Guard, MemoryLayout, memory_layout_of};
 use crate::capabilities::package_store::{PackageOutcome, PackageRecord, platform_packages};
 use crate::game::GameContext;
 use crate::game_launch::{is_in_folder, program_start_ticks, running_install_programs, running_program_names};
-use crate::prelude::{AppError, Path, PathBuf};
+use crate::prelude::{AppError, Path, PathBuf, fs};
+use crate::workspace::code_names::{CodeNames, CodeUse};
 use sa_mod_manager_live_memory::place::{Names, Place};
 use sa_mod_manager_live_memory::script::starting::{Wish, starting_script};
 use sa_mod_manager_live_memory::script::{Applied, switch_off, switch_on};
@@ -208,6 +209,33 @@ impl GameMemory
 
 impl GameMemory
 {
+    /// The names that are known in the file that stands at a place. It is read anew, so ask once for many places.
+    pub fn code_names_at(&self, at: u64) -> Option<CodeNames>
+    {
+        let module = self.program.modules().iter().find(|module| return module.holds(at))?;
+        return CodeNames::of(&fs::read(&module.path).ok()?, Some(module.base));
+    }
+
+    /// As many of the bytes at an address as there are up to the length.
+    pub fn bytes_there(&self, at: u64, length: usize) -> Vec<u8>
+    {
+        return self.program.bytes(at, length).unwrap_or_else(|| {
+            // What is behind may belong to nobody, so it is read up to the end of its page.
+            let page = usize::try_from(0x1000_u64.saturating_sub(at & 0xFFF)).unwrap_or(1);
+            return self.program.bytes(at, page.min(length)).unwrap_or_default();
+        });
+    }
+
+    /// Which code of the game and of its mods uses a place.
+    pub fn uses_of(&self, place: u64) -> Vec<CodeUse>
+    {
+        let is_own = |module: &&Module| return is_in_folder(Path::new(&module.path), &self.game_root);
+        let own = self.program.modules().iter().filter(is_own);
+        let names = own.filter_map(|module| return CodeNames::of(&fs::read(&module.path).ok()?, Some(module.base)));
+        let read = |at: u64, length: usize| return self.bytes_there(at, length);
+        return names.flat_map(|names| return names.uses(&[place], &read)).collect();
+    }
+
     /// A script to begin with, for the instruction at a place: it takes it out, or puts own code in its place.
     pub fn starting_script(&self, place: u64, wish: Wish) -> Result<String, AppError>
     {

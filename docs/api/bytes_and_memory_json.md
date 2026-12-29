@@ -19,7 +19,8 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex strings` | a list of `at`, `kind`, `text` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
-| `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`; and `pattern`, which finds them in another version |
+| `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`, `meaning` (a function, a text or a value it speaks of); and `pattern`, which finds them in another version |
+| `hex uses` | `of` (the addresses), `count`, `uses` with `address`, `at`, `text`, `is_code` |
 | `hex template` | `template`, `count`, `fields` with `depth`, `name`, `type`, `at`, `length`, `value`, `comment`; `messages` with `level`, `text`; `outputs`; `fault` |
 | `hex notes` | a list of `name`, `at`, `length`, `type`, `value`, `note` |
 | `hex templates`, `hex scripts` | a list of `name`, `path` |
@@ -30,6 +31,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory group` | `count`, `groups` with `at`, `places` (`value`, `at`, `place`) |
 | `memory scan`, `next`, `back`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
 | `memory show` | `at`, `place`, `bytes` |
+| `memory uses` | `count`, `uses` with `at`, `place`, `text`, `is_code` |
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
 | `memory template` | as `hex template` |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |

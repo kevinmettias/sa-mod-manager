@@ -81,6 +81,8 @@ pub(crate) enum PlaceSide
     /// What is around it, read as a structure.
     Around,
     Code,
+    /// All code that names it, whether it is run now or not.
+    Named,
     /// The ways to it over pointers.
     Ways,
 }
@@ -435,6 +437,9 @@ fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progre
         PlaceSide::Steps => steps(&memory, at, &progress.is_cancelled).map(PlaceAnswer::Lines),
         PlaceSide::Around => Ok(PlaceAnswer::Lines(around(&memory, at))),
         PlaceSide::Code => Ok(PlaceAnswer::Lines(code(&memory, at))),
+        PlaceSide::Named => Ok(PlaceAnswer::Lines(memory.uses_of(at).into_iter().map(|used| {
+            return PlaceLine { text: format!("{:<24} {}", memory.program.name_of(used.at), used.text), hint: String::new(), leads_to: Some(used.at) };
+        }).collect())),
         PlaceSide::Ways => {
             let ways = if is_again
             {
@@ -488,10 +493,13 @@ fn code(memory: &GameMemory, at: u64) -> Vec<PlaceLine>
     let before = space.bytes(at.saturating_sub(back), usize::try_from(back).unwrap_or(0)).unwrap_or_default();
     let from = starts_before(&before, at, width, LINES_BEFORE).first().copied().unwrap_or(at);
     let bytes = space.bytes_up_to(from, LINES_OF_CODE.saturating_mul(LONGEST));
+    let names = memory.code_names_at(at);
+    let read = |at: u64, length: usize| return memory.bytes_there(at, length);
     let rows = instructions(&bytes, from, width, LINES_OF_CODE).into_iter().map(|row| {
         let mark = if row.at == at { '>' } else { ' ' };
+        let meaning = names.as_ref().and_then(|names| return names.meaning(&row, &read)).map(|words| return format!("   ; {words}")).unwrap_or_default();
         return PlaceLine {
-            text: format!("{mark} {:<24} {}", memory.program.name_of(row.at), row.text),
+            text: format!("{mark} {:<24} {}{meaning}", memory.program.name_of(row.at), row.text),
             hint: hex(&row.bytes),
             leads_to: row.target.or(row.memory),
         };

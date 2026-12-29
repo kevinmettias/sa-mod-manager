@@ -11,6 +11,7 @@ use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
 use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, take_back_edit};
 
+mod code_names;
 mod many_files;
 mod notes;
 mod overview;
@@ -21,6 +22,7 @@ mod template_run;
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub(crate) use self::code_names::CodeOfFile;
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
@@ -120,6 +122,7 @@ pub(crate) struct BytesPanelState
     pub(crate) scripts: ScriptsOfFile,
     pub(crate) many: SearchOfMany,
     pub(crate) picture: PictureOfFile,
+    pub(crate) code: CodeOfFile,
     /// A file that a line of the page leads to, to be opened when the page is drawn.
     pub(crate) wants_open: Option<PathBuf>,
     /// The note that is being typed.

@@ -53,3 +53,18 @@ fn a_pattern_leaves_open_what_another_version_has_elsewhere()
     let found = instructions(&LITTLE_FUNCTION, 0x40_1000, Width::Bits32, 100);
     assert_eq!(pattern_of(&found), "8B 0D ?? ?? ?? ?? 85 C9 74 05 E8 ?? ?? ?? ?? C3");
 }
+
+#[test]
+fn the_instructions_that_name_a_place_are_found()
+{
+    // push 0x86A0C4; mov eax,[0x86A0C4]; mov ecx,[eax*4+0x86A0C4]; call 0x86A0C4; push 0x86A0C5; mov eax,[ebx+0x44]
+    let mut code = vec![0x68, 0xC4, 0xA0, 0x86, 0, 0xA1, 0xC4, 0xA0, 0x86, 0, 0x8B, 0x0C, 0x85, 0xC4, 0xA0, 0x86, 0];
+    let at = 0x40_1000_u64 + u64::try_from(code.len()).expect("short") + 5;
+    code.push(0xE8);
+    code.extend((0x86_A0C4_u32 - u32::try_from(at).expect("32 bits")).to_le_bytes());
+    code.extend([0x68, 0xC5, 0xA0, 0x86, 0, 0x8B, 0x43, 0x44]);
+    let found = uses(&code, 0x40_1000, Width::Bits32, &|place| return place == 0x86_A0C4);
+    assert_eq!(found.iter().map(|one| return one.at - 0x40_1000).collect::<Vec<_>>(), [0, 5, 10, 17]);
+    let rows = instructions(&code, 0x40_1000, Width::Bits32, 9);
+    assert_eq!((rows[0].number, rows[1].memory, rows[1].number), (Some(0x86_A0C4), Some(0x86_A0C4), None));
+}

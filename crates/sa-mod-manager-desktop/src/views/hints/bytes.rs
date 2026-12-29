@@ -260,6 +260,16 @@ hints! {
         why: "The bytes behind a match often show at once whether it is the right one.",
         when: "When a search found several places.",
     }
+    WHICH_CODE = "Which code uses this place" {
+        what: "Looks through all code of this program for instructions that go to the byte at the cursor, read or write it, or have its address in them.",
+        why: "A text or a number leads you to the part of the program that does something with it.",
+        when: "Find a text of the game, put the cursor on its first letter, and press this. The line you click is where to go on.",
+    }
+    A_CODE_USE = "A use of the place" {
+        what: "Where the instruction stands and what it does. Click it to go there and see the code around it.",
+        why: "Most places are used only once or twice, so you are soon at the right one.",
+        when: "After you asked which code uses a place.",
+    }
     AN_INSTRUCTION = "An instruction" {
         what: "Its address and what it does. Click it to go to its bytes. A coloured one leads somewhere else, and a click follows it there.",
         why: "You can follow the program from one part to the next.",
