@@ -126,7 +126,7 @@ fn number_field(ui: &mut egui::Ui, number: egui::DragValue<'_>) -> egui::Respons
 /// An address in the letters of code. The groups it lies in are quieter than its
 /// own name. What is said of it is left to the list that it stands in, and has to
 /// name it in full: a long one is cut off.
-pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<Color32>) -> egui::Response
+pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<Color32>, width: f32) -> egui::Response
 {
     let colors = colors(ui);
     let name_at = address.rfind('.').map_or(0, |dot| return dot.saturating_add(1));
@@ -135,9 +135,9 @@ pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<
     let mut words = egui::text::LayoutJob::default();
     words.append(groups, 0.0, format(colors.faint));
     words.append(name, 0.0, format(ink.unwrap_or(colors.text)));
-    words.wrap = egui::text::TextWrapping::truncate_at_width(SAVE_EDITOR_ADDRESS_WIDTH);
+    words.wrap = egui::text::TextWrapping::truncate_at_width(width);
     let words = ui.fonts(|fonts| return fonts.layout_job(words));
-    let (area, response) = ui.allocate_exact_size(vec2(SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT), Sense::click());
+    let (area, response) = ui.allocate_exact_size(vec2(width, SAVE_EDITOR_ROW_HEIGHT), Sense::click());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, address));
     let top = area.center().y - words.size().y / 2.0;
     ui.painter().galley(egui::pos2(area.left(), top), words, colors.text);
@@ -217,7 +217,7 @@ pub(in crate::views) fn save_editor_row(
     save_editor_line(ui, |ui| {
         // What is changed stands out in a long list.
         let ink = edits.contains(&row.address).then(|| return colors(ui).accent);
-        let address = save_editor_address(ui, &row.address, ink);
+        let address = save_editor_address(ui, &row.address, ink, SAVE_EDITOR_ADDRESS_WIDTH);
         is_asked = address_menu(&address, row);
         address.explained(hints::save_editor::FIELD.named(row.address.as_str()).about(row.details.as_str()));
         let effective = edits.get(&row.address).unwrap_or(&row.value).to_string();

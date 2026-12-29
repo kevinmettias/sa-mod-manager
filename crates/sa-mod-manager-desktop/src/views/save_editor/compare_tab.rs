@@ -121,14 +121,15 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
             ui.add(egui::Label::new(words).truncate()).explained(hints::save_editor::ALL_DIFFERENCES.now(about));
         });
     });
+    let columns = Columns::of(ui.available_width());
     if listed > 0
     {
-        headings(ui, if comparison.is_by_name() { &hints::save_editor::HEAD_VALUE } else { &hints::save_editor::HEAD_FIELD });
+        headings(ui, if comparison.is_by_name() { &hints::save_editor::HEAD_VALUE } else { &hints::save_editor::HEAD_FIELD }, columns);
     }
     save_editor_list(ui, "save_editor_compare", listed, |ui, range| {
         for difference in range.filter_map(|line| return comparison.listed(line))
         {
-            compared_line(ui, difference, loaded, &editor.edits, action);
+            compared_line(ui, (difference, columns), loaded, &editor.edits, action);
         }
     });
 }
@@ -197,15 +198,40 @@ fn candidate_label(candidate: &SaveCandidate, titles: &SaveTitles) -> String
     return format!("{told}{}", if candidate.is_edited { "  (edited here)" } else { "" });
 }
 
-fn headings(ui: &mut egui::Ui, first: &Hint)
+/// How wide the name of what differs and each of its two values are, and whether the group
+/// it belongs to has room behind them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Columns
+{
+    name: f32,
+    value: f32,
+    has_group: bool,
+}
+
+impl Columns
+{
+    /// The columns of a page so wide. Where they do not fit, all of them give way alike.
+    fn of(page: f32) -> Self
+    {
+        /// The edges of the plate and the gaps between the columns.
+        const AROUND: f32 = 78.0;
+        const LEAST_GROUP: f32 = 110.0;
+        let whole = SAVE_EDITOR_ADDRESS_WIDTH + 2.0 * SAVE_EDITOR_VALUE_WIDTH;
+        let room = page - TAKE_WIDTH - AROUND;
+        let share = (room / whole).clamp(0.4, 1.0);
+        return Self { name: SAVE_EDITOR_ADDRESS_WIDTH * share, value: SAVE_EDITOR_VALUE_WIDTH * share, has_group: room >= whole + LEAST_GROUP };
+    }
+}
+
+fn headings(ui: &mut egui::Ui, first: &Hint, columns: Columns)
 {
     // As far in as the lines below, that stand on a plate.
     let margin = Margin { left: 15, right: 0, top: 0, bottom: 0 };
     egui::Frame::new().inner_margin(margin).show(ui, |ui| ui.horizontal(|ui| {
         for (width, hint) in [
-            (SAVE_EDITOR_ADDRESS_WIDTH, first),
-            (SAVE_EDITOR_VALUE_WIDTH, &hints::save_editor::OPENED),
-            (SAVE_EDITOR_VALUE_WIDTH, &hints::save_editor::OTHER),
+            (columns.name, first),
+            (columns.value, &hints::save_editor::OPENED),
+            (columns.value, &hints::save_editor::OTHER),
         ]
         {
             let name = theme::muted(ui, hint.name);
@@ -223,7 +249,7 @@ fn about_difference(address: &str, details: &str) -> String
 
 fn compared_line(
     ui: &mut egui::Ui,
-    difference: &FieldDifference,
+    (difference, columns): (&FieldDifference, Columns),
     loaded: &SaveEditorLoaded,
     edits: &StagedEdits,
     action: &mut Option<SaveEditorAction>,
@@ -237,21 +263,21 @@ fn compared_line(
             Some(value) => (egui::RichText::new(value).size(theme::SMALL_SIZE), value),
             None => (theme::muted(ui, "not in this save"), "This save has no such value"),
         };
-        save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, words).explained(hint.now(now));
+        save_editor_cell(ui, columns.value, words).explained(hint.now(now));
     };
     save_editor_line(ui, |ui| {
         if let Some(named) = &difference.named
         {
             let name = theme::strong(ui, named.name.as_str(), theme::SMALL_SIZE);
             let said = hints::save_editor::DIFFERENT.named(named.name.as_str()).about(about_difference(&difference.address, details));
-            save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, name).explained(said);
+            save_editor_cell(ui, columns.name, name).explained(said);
             value(ui, &hints::save_editor::OPENED, named.ours.as_deref());
             value(ui, &hints::save_editor::OTHER, named.theirs.as_deref());
         }
         else
         {
             let said = hints::save_editor::DIFFERENT.named(difference.address.as_str()).about(details);
-            save_editor_address(ui, &difference.address, None).explained(said);
+            save_editor_address(ui, &difference.address, None, columns.name).explained(said);
             value(ui, &hints::save_editor::OPENED, row.map(|row| return row.value.as_str()));
             value(ui, &hints::save_editor::OTHER, difference.theirs.as_deref());
         }
@@ -270,6 +296,10 @@ fn compared_line(
                 *action = Some(SaveEditorAction::Take(vec![difference.clone()]));
             }
         });
+        if !columns.has_group
+        {
+            return;
+        }
         if let Some(named) = &difference.named
         {
             let group = ui.add(egui::Label::new(theme::muted(ui, named.group.as_str())).truncate());
@@ -384,6 +414,16 @@ mod tests
         std::fs::copy(root.join("GTASAsf2.b"), &before).expect("write the other save again");
         compare_until(&mut ui, |comparison| return comparison.other().is_some() && comparison.differences().is_empty());
         std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn the_button_of_a_line_stays_in_sight_on_a_small_page()
+    {
+        let whole = Columns { name: SAVE_EDITOR_ADDRESS_WIDTH, value: SAVE_EDITOR_VALUE_WIDTH, has_group: true };
+        assert_eq!(Columns::of(1028.0), whole);
+        assert_eq!(Columns::of(840.0), Columns { has_group: false, ..whole }, "the group is the first to go");
+        let small = Columns::of(712.0);
+        assert!(small.name + 2.0 * small.value + TAKE_WIDTH < 712.0 - 48.0 && small.name > 200.0, "{small:?}");
     }
 
     #[test]

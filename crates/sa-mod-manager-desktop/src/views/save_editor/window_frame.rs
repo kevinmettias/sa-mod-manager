@@ -23,6 +23,8 @@ use std::path::{Path, PathBuf};
 
 const SHEET_SIZE: egui::Vec2 = vec2(1060.0, 760.0);
 const FOOT_HEIGHT: f32 = 30.0;
+/// The pages, the protection and the tools with the longest words on their buttons.
+const LEAST_FOR_ONE_LINE: f32 = 900.0;
 const PATH_WIDTH: f32 = 420.0;
 /// The notes of one write scroll beyond this height.
 const NOTES_HEIGHT: f32 = 110.0;
@@ -181,11 +183,14 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, saves: &[SaveTo
 }
 
 /// What to look at on the left, and what to do with the edits on the right.
+/// The pages at the left, and what can be done at the right, or below them where both do not
+/// fit into one line.
 fn strip(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
 {
     let fields = editor.loaded.as_ref().map(|loaded| return loaded.rows.len());
     let is_named = editor.loaded.as_ref().is_some_and(|loaded| return !loaded.sheet.groups.is_empty());
     sheet_strip(ui, |ui| {
+        let is_one_line = ui.available_width() >= LEAST_FOR_ONE_LINE;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             if is_named
@@ -200,8 +205,17 @@ fn strip(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<Sa
             {
                 *action = Some(SaveEditorAction::TurnProtection);
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| save_editor_save_bar(ui, editor, action));
+            if is_one_line
+            {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| save_editor_save_bar(ui, editor, action));
+            }
         });
+        if !is_one_line
+        {
+            ui.add_space(6.0);
+            let line = vec2(ui.available_width(), ui.spacing().interact_size.y);
+            ui.allocate_ui_with_layout(line, Layout::right_to_left(Align::Center), |ui| save_editor_save_bar(ui, editor, action));
+        }
     });
 }
 
