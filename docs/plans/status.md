@@ -5402,5 +5402,37 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Two stores of Loren Square are bought in the mission "Takeover the City", and no longer said to be for sale at
   their icon. The one of them that was called "Friendly Fire MMP03" is a Friendly Fire.
 
-Left: Pierce, Angel, Kinzie and Zimos are still said to come with a mission of the story, without which. No
-table that was read says it.
+### 2026-12-28 — what is said of an item finds it
+
+- The search of the checklist, that of the map (`map --search` as well) and the one over everything look through
+  what the package says of an open item: where it is, when, who calls, what it needs and what it brings, in every
+  game. The row shows the words that were found. The risk is left out, since it is the same for a whole part of
+  the map, and so are the price and the steps.
+
+### 2026-12-28 — Saints Row: The Third says what everything pays
+
+- All 56 activities have their cash and respect. Pierce, Angel, Kinzie and Zimos come with one of them, which the
+  checklist now names; it said "with a mission of the story", and that they can be had in a new game.
+- So have the 36 targets, the 30 vehicles with the lists they belong to, and the 41 challenges. Each of the 64
+  stores says what it earns in an hour and how much cheaper it gets.
+- What is left to pay for each weapon, the six upgrades of the strongholds and the two hideouts that are for
+  sale have their prices. The preset `money` raises the money to $6,000,000, since all of it costs $5,648,650.
+- The Reaper Drone counts as fully upgraded with its two upgrades. The checklist waited for a third.
+- Ten of the 22 weapons say after which mission Friendly Fire sells them, or which mission gives them.
+
+### 2026-12-28 — Saints Row 2 says what Gentlemen of the Row gives
+
+- 20 missions and 15 activities name what the mod gives in place of the stock reward or beside it, from the tables
+  of the mod. 26 entries said only that the rewards can differ.
+- The tricks say what several of them bring together, and the muggings what 30, 50 and 60 of them do. CDs and races
+  name what the mod gives.
+- Mr. Wong comes with "One Man's Junk..." and takes the place of Legal Lee in the mod. The checklist said that Legal
+  Lee comes with "Airborne Assault".
+
+### 2026-12-28 — a renamed copy of a save is a save
+
+- The save editor, the checklist and the map know a copy by the name within its own: `SGTA50000.bak`, which GTA V
+  writes beside its saves, `slot1.b (2)` or `before the heist SGTA412`. Only the whole name was compared, so a save
+  of GTA IV or V under any other name was none. The size and the content are checked as before.
+- A file that is no save of a known game is refused with what to do about it, in the same words in the window and in
+  the commands. The commands spoke of package save layouts and of save codec editing.

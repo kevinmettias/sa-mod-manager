@@ -1683,9 +1683,9 @@ source = "SR:TT save game schema; owner saves 2026-12-15"
 
 [[format.preset]]
 id = "money"
-name = "Five million dollars"
-description = "Raises the money to $5,000,000. All upgrades and properties together cost $3,078,450. It buys nothing."
-set = [{ field = "player.money", at_least = 5000000 }]
+name = "Six million dollars"
+description = "Raises the money to $6,000,000. All upgrades, of the phone, the weapons and the strongholds, and all properties together cost $5,648,650. It buys nothing."
+set = [{ field = "player.money", at_least = 6000000 }]
 
 # The player profile beside the saves. It holds one set of statistics for every save together, so
 # nothing here belongs to a single one. The game never reads statistics 0 to 67 from a save: what

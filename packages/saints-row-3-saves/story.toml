@@ -556,118 +556,374 @@ reward = "$100,000 and 5,000 respect. Zombie Gat as a homie, the space costume, 
 note = "\"Three Way\" ends with the choice between the two. It opens again afterwards, for the other end."
 
 [[available]]
-items = ["activities/es-ne-01", "activities/es-sw-01", "activities/ha-nw-01", "activities/if-sw-01", "activities/mh-nw-01", "activities/mh-sw-01", "activities/rm-sw-01", "activities/sn-ne-01", "activities/sn-nw-01", "activities/tm-ne-01", "activities/tb-nw-01", "activities/tb-sw-01", "activities/dt-ne-01"]
+items = ["activities/es-ne-01"]
 after = ["missions/m07"]
 place = "At its icon on the map"
+reward = "$2,000 and 200 respect. Zimos as a homie"
 
 [[available]]
-items = ["activities/es-ne-02", "activities/es-ne-03"]
+items = ["activities/es-sw-01"]
+after = ["missions/m07"]
+place = "At its icon on the map"
+reward = "$2,000 and 200 respect. Angel as a homie"
+
+[[available]]
+items = ["activities/ha-nw-01"]
+after = ["missions/m07"]
+place = "At its icon on the map"
+reward = "$2,000 and 200 respect. Kinzie as a homie"
+
+[[available]]
+items = ["activities/if-sw-01", "activities/mh-nw-01", "activities/mh-sw-01", "activities/sn-ne-01", "activities/sn-nw-01", "activities/tm-ne-01", "activities/tb-nw-01", "activities/tb-sw-01", "activities/dt-ne-01"]
+after = ["missions/m07"]
+place = "At its icon on the map"
+reward = "$2,000 and 200 respect"
+
+[[available]]
+items = ["activities/rm-sw-01"]
+after = ["missions/m07"]
+place = "At its icon on the map"
+reward = "$1,000 and 200 respect"
+
+[[available]]
+items = ["activities/es-ne-02"]
 after = ["activities/es-ne-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/es-sw-02", "activities/es-sw-03"]
+items = ["activities/es-ne-03"]
+after = ["activities/es-ne-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect. All of this kind: strippers for the gang"
+
+[[available]]
+items = ["activities/es-sw-02"]
 after = ["activities/es-sw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/ga-dt-03", "activities/ga-nw-01"]
+items = ["activities/es-sw-03"]
+after = ["activities/es-sw-01"]
 place = "At its icon on the map"
+reward = "$6,000 and 600 respect. All of this kind: wrestlers for the gang"
+
+[[available]]
+items = ["activities/ga-dt-03"]
+place = "At its icon on the map"
+reward = "$2,000 and 200 respect"
 note = "Opens in the course of the story."
 
 [[available]]
-items = ["activities/ha-dt-01", "activities/if-dt-01", "activities/rm-dt-01", "activities/tm-dt-01", "activities/dt-dt-01"]
+items = ["activities/ga-nw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+note = "Opens in the course of the story."
+
+[[available]]
+items = ["activities/ha-dt-01", "activities/if-dt-01", "activities/tm-dt-01", "activities/dt-dt-01"]
 after = ["missions/m03"]
 place = "At its icon on the map"
+reward = "$2,000 and 200 respect"
 
 [[available]]
-items = ["activities/ha-dt-02", "activities/ha-dt-03"]
+items = ["activities/rm-dt-01"]
+after = ["missions/m03"]
+place = "At its icon on the map"
+reward = "$1,000 and 200 respect. Pierce as a homie"
+
+[[available]]
+items = ["activities/ha-dt-02"]
 after = ["activities/ha-dt-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/ha-nw-02", "activities/ha-nw-03"]
+items = ["activities/ha-dt-03"]
+after = ["activities/ha-dt-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/ha-nw-02"]
 after = ["activities/ha-nw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/if-dt-02", "activities/if-dt-03"]
+items = ["activities/ha-nw-03"]
+after = ["activities/ha-nw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/if-dt-02"]
 after = ["activities/if-dt-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/if-sw-02", "activities/if-sw-03"]
+items = ["activities/if-dt-03"]
+after = ["activities/if-dt-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/if-sw-02"]
 after = ["activities/if-sw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/mh-nw-02", "activities/mh-nw-03"]
+items = ["activities/if-sw-03"]
+after = ["activities/if-sw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/mh-nw-02"]
 after = ["activities/mh-nw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/mh-sw-02", "activities/mh-sw-03"]
+items = ["activities/mh-nw-03"]
+after = ["activities/mh-nw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/mh-sw-02"]
 after = ["activities/mh-sw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/rm-dt-02", "activities/rm-dt-03"]
+items = ["activities/mh-sw-03"]
+after = ["activities/mh-sw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/rm-dt-02"]
 after = ["activities/rm-dt-01"]
 place = "At its icon on the map"
+reward = "$2,000 and 400 respect"
 
 [[available]]
-items = ["activities/rm-sw-02", "activities/rm-sw-03"]
+items = ["activities/rm-dt-03"]
+after = ["activities/rm-dt-01"]
+place = "At its icon on the map"
+reward = "$3,000 and 600 respect. All of this kind: mascots for the gang"
+
+[[available]]
+items = ["activities/rm-sw-02"]
 after = ["activities/rm-sw-01"]
 place = "At its icon on the map"
+reward = "$2,000 and 400 respect"
 
 [[available]]
-items = ["activities/sn-ne-02", "activities/sn-ne-03"]
+items = ["activities/rm-sw-03"]
+after = ["activities/rm-sw-01"]
+place = "At its icon on the map"
+reward = "$3,000 and 600 respect. All of this kind: mascots for the gang"
+
+[[available]]
+items = ["activities/sn-ne-02"]
 after = ["activities/sn-ne-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/sn-nw-02", "activities/sn-nw-03"]
+items = ["activities/sn-ne-03"]
+after = ["activities/sn-ne-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect. All of this kind: prostitutes for the gang"
+
+[[available]]
+items = ["activities/sn-nw-02"]
 after = ["activities/sn-nw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/tm-dt-02", "activities/tm-dt-03"]
+items = ["activities/sn-nw-03"]
+after = ["activities/sn-nw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect. All of this kind: police officers for the gang"
+
+[[available]]
+items = ["activities/tm-dt-02"]
 after = ["activities/tm-dt-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/tm-ne-02", "activities/tm-ne-03"]
+items = ["activities/tm-dt-03"]
+after = ["activities/tm-dt-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect. All of this kind: the National Guard for the gang"
+
+[[available]]
+items = ["activities/tm-ne-02"]
 after = ["activities/tm-ne-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/tb-nw-02", "activities/tb-nw-03"]
+items = ["activities/tm-ne-03"]
+after = ["activities/tm-ne-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect. All of this kind: the National Guard for the gang"
+
+[[available]]
+items = ["activities/tb-nw-02"]
 after = ["activities/tb-nw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/tb-sw-02", "activities/tb-sw-03"]
+items = ["activities/tb-nw-03"]
+after = ["activities/tb-nw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect. The cyber vehicles"
+
+[[available]]
+items = ["activities/tb-sw-02"]
 after = ["activities/tb-sw-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/dt-dt-02", "activities/dt-dt-03"]
+items = ["activities/tb-sw-03"]
+after = ["activities/tb-sw-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/dt-dt-02"]
 after = ["activities/dt-dt-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
 
 [[available]]
-items = ["activities/dt-ne-02", "activities/dt-ne-03"]
+items = ["activities/dt-dt-03"]
+after = ["activities/dt-dt-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
+
+[[available]]
+items = ["activities/dt-ne-02"]
 after = ["activities/dt-ne-01"]
 place = "At its icon on the map"
+reward = "$4,000 and 400 respect"
+
+[[available]]
+items = ["activities/dt-ne-03"]
+after = ["activities/dt-ne-01"]
+place = "At its icon on the map"
+reward = "$6,000 and 600 respect"
 
 # Two stores have the flag `mission_only`: the objectives of "Takeover the City" are to buy them.
 [[available]]
-items = ["stores/dt-loren-square-friendly-fire-mmp03", "stores/dt-loren-square-havemayer-estates"]
+items = ["stores/dt-loren-square-friendly-fire-mmp03"]
 after = ["crew-missions/mm-p-02", "crew-missions/mm-p-01"]
+reward = "$500 an hour. Its weapons 5% cheaper, and 10% once you own all of its kind"
 note = "You buy it in the mission \"Takeover the City\"."
 
 [[available]]
-items = ["stores/n*", "stores/s*", "stores/dt-henry-steel-mills-*", "stores/dt-sunset-park-*", "stores/dt-loren-square-fill-her-up-super-toy-shop", "stores/dt-loren-square-high-rise-condos", "stores/dt-loren-square-image-as-designed", "stores/dt-loren-square-planet-saints", "cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
+items = ["stores/dt-loren-square-havemayer-estates"]
+after = ["crew-missions/mm-p-02", "crew-missions/mm-p-01"]
+reward = "$100 an hour"
+note = "You buy it in the mission \"Takeover the City\"."
+
+[[available]]
+items = ["stores/ne-camano-place-curlys-chop-block", "stores/ne-espina-passing-gas-service-station", "stores/ne-rosen-oaks-crackhouse", "stores/ne-rosen-oaks-davilas-automotive", "stores/ne-rosen-oaks-dixons-refuge", "stores/ne-rosen-oaks-meth-lab", "stores/ne-rosen-oaks-plan-b-pawn-shop", "stores/nw-ashwood-snookys-sundries-and-more", "stores/nw-ashwood-thunder-pump", "stores/nw-brickston-red-onion-herb-dispensary", "stores/nw-burns-hill-meth-lab", "stores/sw-arapice-island-haranos-hookup-house", "stores/sw-new-baranec-crackhouse", "stores/sw-yearwood-handy-js-lube-tube", "stores/dt-henry-steel-mills-pickpocket-pawn-shop", "stores/dt-sunset-park-odyssey-hostel", "stores/dt-sunset-park-stikit-inn", "stores/dt-loren-square-high-rise-condos"]
+place = "At its icon on the map"
+reward = "$100 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-camano-place-friendly-fire", "stores/ne-rosen-oaks-friendly-fire", "stores/nw-brickston-friendly-fire", "stores/nw-salander-friendly-fire", "stores/sw-bridgeport-friendly-fire", "stores/sw-the-grove-friendly-fire", "stores/dt-henry-steel-mills-friendly-fire"]
+place = "At its icon on the map"
+reward = "$500 an hour. Its weapons 5% cheaper, and 10% once you own all of its kind"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-camano-place-leather-lace", "stores/sw-new-baranec-lets-pretend"]
+place = "At its icon on the map"
+reward = "$1,000 an hour. Its clothes 10% cheaper, and 20% once you own all of its kind"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-camano-place-rim-jobs-1", "stores/ne-camano-place-rim-jobs-2", "stores/nw-ashwood-rim-jobs", "stores/nw-brickston-rim-jobs", "stores/sw-arapice-island-rim-jobs", "stores/sw-yearwood-rim-jobs", "stores/dt-henry-steel-mills-rim-jobs", "stores/dt-sunset-park-rim-jobs"]
+place = "At its icon on the map"
+reward = "$500 an hour. Its vehicle mods 10% cheaper, and 20% once you own all of its kind"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-espina-rustys-needle", "stores/nw-ashwood-rustys-needle", "stores/sw-new-baranec-rustys-needle", "stores/dt-henry-steel-mills-rustys-needle", "stores/dt-sunset-park-rustys-needle"]
+place = "At its icon on the map"
+reward = "$500 an hour. Its tattoos 10% cheaper, and 20% once you own all of its kind"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-rosen-oaks-image-as-designed", "stores/nw-burns-hill-image-as-designed", "stores/sw-bridgeport-image-as-designed", "stores/dt-henry-steel-mills-image-as-designed", "stores/dt-loren-square-image-as-designed"]
+place = "At its icon on the map"
+reward = "$500 an hour. Its surgery 10% cheaper, and 20% once you own all of its kind"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-rosen-oaks-planet-saints", "stores/nw-ashwood-nobody-loves-me", "stores/nw-salander-planet-saints", "stores/sw-yearwood-planet-saints", "stores/dt-sunset-park-planet-saints", "stores/dt-loren-square-planet-saints"]
+place = "At its icon on the map"
+reward = "$500 an hour. Its clothes 10% cheaper, and 20% once you own all of its kind"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/ne-wesley-cutter-international-wesley-cutter-international"]
+place = "At its icon on the map"
+reward = "$5,000 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/nw-salander-organ-blackmarket"]
+place = "At its icon on the map"
+reward = "$300 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/nw-salander-parkview-flats", "stores/dt-loren-square-fill-her-up-super-toy-shop"]
+place = "At its icon on the map"
+reward = "$200 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/sw-bridgeport-hospital"]
+place = "At its icon on the map"
+reward = "$400 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/sw-new-baranec-chupacabra-casino", "stores/sw-new-baranec-factory", "stores/sw-the-grove-power-and-light", "stores/dt-sunset-park-joe-cola-factory"]
+place = "At its icon on the map"
+reward = "$1,000 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/sw-the-grove-olde-steel-factory"]
+place = "At its icon on the map"
+reward = "$800 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["stores/dt-henry-steel-mills-henry-steel-wharf"]
+place = "At its icon on the map"
+reward = "$600 an hour"
+note = "It is for sale."
+
+[[available]]
+items = ["cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
 place = "At its icon on the map"
 note = "It is for sale."
 
@@ -800,9 +1056,41 @@ note = "A narrow place in the hood to fly through."
 items = ["all-saves/*"]
 note = "The game counts it over all of your saves together."
 
+# After which mission Friendly Fire sells a weapon is told by the game's table of its stores, and
+# which mission gives one by what the mission unlocks. Others can carry it before that.
 [[available]]
-items = ["weapon-upgrades/*"]
+items = ["weapon-upgrades/melee-baseball-bat", "weapon-upgrades/grenade-flashbang", "weapon-upgrades/grenade-grenade", "weapon-upgrades/grenade-molotov", "weapon-upgrades/grenade-electric", "weapon-upgrades/pistol-gang", "weapon-upgrades/pistol-police", "weapon-upgrades/shotgun-gang", "weapon-upgrades/shotgun-police", "weapon-upgrades/smg-gang", "weapon-upgrades/smg-storm", "weapon-upgrades/explosive-grenadelauncher"]
 place = "Friendly Fire"
+
+[[available]]
+items = ["weapon-upgrades/explosive-rocketlauncher", "weapon-upgrades/rifle-gang", "weapon-upgrades/rifle-ng", "weapon-upgrades/special-sniperrifle"]
+place = "Friendly Fire"
+note = "It sells the weapon after the mission \"The Belgian Problem\"."
+
+[[available]]
+items = ["weapon-upgrades/rifle-stag", "weapon-upgrades/shotgun-stag"]
+place = "Friendly Fire"
+note = "It sells the weapon after the mission \"Gang Bang\"."
+
+[[available]]
+items = ["weapon-upgrades/special-drone"]
+place = "Friendly Fire"
+note = "The weapon comes with the mission \"We're Going to Need Guns\"."
+
+[[available]]
+items = ["weapon-upgrades/special-rcvehiclegun"]
+place = "Friendly Fire"
+note = "The weapon comes with the mission \"The Belgian Problem\"."
+
+[[available]]
+items = ["weapon-upgrades/special-airstrike"]
+place = "Friendly Fire"
+note = "The weapon comes with the mission \"STAG Party\"."
+
+[[available]]
+items = ["weapon-upgrades/explosive-satchel"]
+place = "Friendly Fire"
+note = "The weapon comes with the mission \"My Name Is Cyrus Temple\"."
 
 [[available]]
 items = ["genki-bowl/mission-1", "genki-bowl/rm-1", "genki-bowl/es-1", "genki-bowl/bm-1", "genki-bowl/tbp-1"]
@@ -885,364 +1173,459 @@ note = "The upgrade \"Collectible finder\" shows them on the map."
 [[available]]
 items = ["assassinations/1-lt-gorshin"]
 after = ["missions/m03"]
+reward = "$700 and 100 respect"
 note = "Have the police hunt you with two stars in New Colvin."
 
 [[available]]
 items = ["assassinations/1-dj-enigmus"]
 after = ["missions/m03"]
+reward = "$500 and 100 respect"
 note = "Play the radio station K12 in Salander."
 
 [[available]]
 items = ["assassinations/1-karl"]
 after = ["missions/m03"]
+reward = "$500 and 125 respect"
 note = "Drive a baggage cart at the airport."
 
 [[available]]
 items = ["assassinations/1-almonzo"]
 after = ["missions/m03"]
+reward = "$500 and 75 respect"
 note = "Have the Luchadores hunt you with three stars in The Grove."
 
 [[available]]
 items = ["assassinations/1-smoov"]
 after = ["missions/m07"]
+reward = "$2,700 and 250 respect"
 note = "Take a prostitute as a human shield in Henry Steel Mills."
 
 [[available]]
 items = ["assassinations/1-michael"]
 after = ["missions/m07"]
+reward = "$2,500 and 250 respect"
 note = "Drive a police car through Ashwood."
 
 [[available]]
 items = ["assassinations/1-alejandro"]
 after = ["missions/m07"]
+reward = "$2,000 and 250 respect"
 note = "Drive a vehicle of the Luchadores to the docks by Sunset Park."
 
 [[available]]
 items = ["assassinations/2-luther"]
 after = ["event/targets-2"]
+reward = "$600 and 125 respect"
 note = "Compliment five people in Loren Square."
 
 [[available]]
 items = ["assassinations/2-mike"]
 after = ["event/targets-2"]
+reward = "$750 and 150 respect"
 note = "Call 911 from the contacts of the phone in Rosen Oaks. He comes with the fire truck."
 
 [[available]]
 items = ["assassinations/2-chandler"]
 after = ["event/targets-2"]
+reward = "$750 and 150 respect"
 note = "Let a car run you over in Sunset Park."
 
 [[available]]
 items = ["assassinations/2-officer-dealy"]
 after = ["event/targets-2"]
+reward = "$1,000 and 175 respect"
 note = "Taunt five people in Bridgeport."
 
 [[available]]
 items = ["assassinations/2-clovis"]
 after = ["missions/m07", "event/targets-2"]
 after_any = ["assassinations/1-smoov", "missions/m22"]
+reward = "$3,600 and 500 respect"
 note = "Have a vehicle modified at the Rim Jobs in Camano Place."
 
 [[available]]
 items = ["assassinations/2-kirsten"]
 after = ["missions/m07", "event/targets-2"]
 after_any = ["assassinations/1-michael", "missions/m22"]
+reward = "$3,500 and 500 respect"
 note = "Throw a grenade at the Planet Saints in Salander."
 
 [[available]]
 items = ["assassinations/2-gerrard"]
 after = ["missions/m07", "event/targets-2"]
 after_any = ["assassinations/1-alejandro", "missions/m22"]
+reward = "$4,000 and 500 respect"
 note = "Drive a muscle car to his gas station in New Baranec. An explosion is the safe way to kill him."
 
 [[available]]
 items = ["assassinations/3-tony"]
 after = ["event/targets-3"]
+reward = "$750 and 175 respect"
 note = "Buy clothes at Leather and Lace in Camano Place."
 
 [[available]]
 items = ["assassinations/3-jake"]
 after = ["event/targets-3"]
+reward = "$800 and 200 respect"
 note = "He drives a cement truck around Salander."
 
 [[available]]
 items = ["assassinations/3-agnes"]
 after = ["event/targets-3"]
+reward = "$1,000 and 225 respect"
 note = "Streak for ten seconds near the church in Ashwood."
 
 [[available]]
 items = ["assassinations/3-harry"]
 after = ["event/targets-3"]
+reward = "$800 and 200 respect"
 note = "He is on the bridge between The Grove and Loren Square, and wants to jump."
 
 [[available]]
 items = ["assassinations/3-andre"]
 after = ["missions/m07", "event/targets-3"]
 after_any = ["assassinations/2-clovis", "missions/m22"]
+reward = "$4,500 and 750 respect"
 note = "Kill three prostitutes in Espina while the Morningstar hunt you with four stars."
 
 [[available]]
 items = ["assassinations/3-lucas"]
 after = ["missions/m07", "event/targets-3"]
 after_any = ["assassinations/2-kirsten", "missions/m22"]
+reward = "$4,500 and 750 respect"
 note = "Wear the Decker suit from your wardrobe in Burns Hill."
 
 [[available]]
 items = ["assassinations/3-whitney"]
 after = ["missions/m07", "event/targets-3"]
 after_any = ["assassinations/2-gerrard", "missions/m22"]
+reward = "$5,000 and 750 respect"
 note = "Pick her up at the airport with an airplane or a helicopter, fly up and jump out."
 
 [[available]]
 items = ["assassinations/4-brutus"]
 after = ["event/targets-4", "assassinations/3-jake"]
+reward = "$1,500 and 275 respect"
 note = "He smells the flowers in the park of Sunset Park. Go to him without a weapon in your hand."
 
 [[available]]
 items = ["assassinations/4-blaize"]
 after = ["event/targets-4"]
+reward = "$1,500 and 225 respect"
 note = "Rob a store anywhere on Carver Island."
 
 [[available]]
 items = ["assassinations/4-pr0tip"]
 after = ["event/targets-4"]
+reward = "$1,250 and 250 respect"
 note = "He is near the headquarters of the Deckers in Burns Hill."
 
 [[available]]
 items = ["assassinations/4-dr-wang"]
 after = ["event/targets-4"]
 after_any = ["assassinations/3-harry", "missions/m22"]
+reward = "$1,000 and 250 respect"
 note = "Have plastic surgery done in Loren Square."
 
 [[available]]
 items = ["assassinations/5-bernie"]
 after = ["missions/m19", "event/targets-5"]
+reward = "$2,000 and 275 respect"
 note = "Call him from the contacts of the phone, and meet him in Rosen Oaks."
 
 [[available]]
 items = ["assassinations/5-randall"]
 after = ["event/targets-5"]
+reward = "$2,000 and 300 respect"
 note = "Attack three people near the Three Count."
 
 [[available]]
 items = ["assassinations/5-mr-dickson"]
 after = ["event/targets-5", "assassinations/4-brutus"]
+reward = "$2,000 and 325 respect"
 note = "Wait for him in a limousine near his office in Loren Square."
 
 [[available]]
 items = ["assassinations/5-jim"]
 after = ["missions/m05", "event/targets-5"]
+reward = "$1,750 and 300 respect"
 note = "Order from him with the contacts of the phone, at the Saints HQ in Sunset Park."
 
 [[available]]
 items = ["assassinations/6-mr-hess"]
 after = ["missions/m19", "event/targets-6"]
+reward = "$3,000 and 350 respect"
 note = "He is at the courthouse in Henry Steel Mills."
 
 [[available]]
 items = ["assassinations/6-grigor"]
 after = ["event/targets-6", "assassinations/5-mr-dickson"]
+reward = "$500 and 375 respect"
 note = "He is near the wharf of Camano Place."
 
 [[available]]
 items = ["assassinations/6-oliver"]
 after = ["event/targets-6"]
+reward = "$2,500 and 350 respect"
 note = "Fly an airplane, a helicopter or a VTOL over Brickston. He is in a helicopter himself."
 
 [[available]]
 items = ["assassinations/6-danny"]
 after = ["event/targets-6"]
+reward = "$2,000 and 400 respect"
 note = "Order a pizza with the contacts of the phone in Yearwood."
 
 [[available]]
 items = ["assassinations/7-barry"]
 after = ["missions/m03", "assassinations/6-grigor"]
+reward = "$3,000 and 450 respect"
 note = "Fly a helicopter to the roof in Loren Square on which he waits."
 
 [[available]]
 items = ["assassinations/7-sgt-steiner"]
 after = ["missions/m10"]
+reward = "$4,000 and 500 respect"
 note = "Call him from the contacts of the phone at the big statue."
 
 [[available]]
 items = ["assassinations/7-ulysses"]
 after = ["missions/m10"]
+reward = "$2,500 and 325 respect"
 note = "Fly around his building in Salander."
 
 # Where the vehicles are is told by the game's table of the chop shops.
 [[available]]
 items = ["vehicle-thefts/sovereign"]
 after = ["missions/m03"]
+reward = "$500 and 100 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Sunset Park."
 
 [[available]]
 items = ["vehicle-thefts/emu"]
 after = ["missions/m03"]
+reward = "$625 and 125 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Brickston."
 
 [[available]]
 items = ["vehicle-thefts/status-quo"]
 after = ["missions/m03"]
+reward = "$625 and 125 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Parked in New Baranec, with a guard."
 
 [[available]]
 items = ["vehicle-thefts/mixmaster"]
 after = ["missions/m03"]
+reward = "$1,000 and 250 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Yearwood."
 
 [[available]]
 items = ["vehicle-thefts/justice"]
 after = ["missions/m03"]
+reward = "$1,000 and 250 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Henry Steel Mills."
 
 [[available]]
 items = ["vehicle-thefts/titan"]
 after = ["missions/m03"]
+reward = "$1,250 and 300 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Port Pryor, near the Three Count."
 
 [[available]]
 items = ["vehicle-thefts/halberd"]
 after = ["missions/m03"]
+reward = "$500 and 100 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Brickston."
 
 [[available]]
 items = ["vehicle-thefts/neuron"]
 after = ["missions/m03"]
+reward = "$625 and 125 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Henry Steel Mills."
 
 [[available]]
 items = ["vehicle-thefts/torch"]
 after = ["missions/m03"]
+reward = "$750 and 150 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Parked in Ashwood, guarded by the Deckers."
 
 [[available]]
 items = ["vehicle-thefts/vortex"]
 after = ["missions/m03"]
+reward = "$875 and 200 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Loren Square."
 
 [[available]]
 items = ["vehicle-thefts/kaneda"]
 after = ["missions/m03"]
+reward = "$1,000 and 250 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Bridgeport."
 
 [[available]]
 items = ["vehicle-thefts/temptress"]
 after = ["missions/m03"]
+reward = "$1,250 and 300 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around New Baranec."
 
 [[available]]
 items = ["vehicle-thefts/bootlegger"]
 after = ["missions/m03"]
+reward = "$500 and 100 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Rosen Oaks."
 
 [[available]]
 items = ["vehicle-thefts/compensator"]
 after = ["missions/m03"]
+reward = "$625 and 125 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Parked in Yearwood, guarded by the Luchadores."
 
 [[available]]
 items = ["vehicle-thefts/sandstorm"]
 after = ["missions/m03"]
+reward = "$750 and 150 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Burns Hill."
 
 [[available]]
 items = ["vehicle-thefts/scrubber"]
 after = ["missions/m03"]
+reward = "$875 and 200 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Sunset Park."
 
 [[available]]
 items = ["vehicle-thefts/trash-truck"]
 after = ["missions/m03"]
+reward = "$1,000 and 250 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Drives around Camano Place."
 
 [[available]]
 items = ["vehicle-thefts/peterliner"]
 after = ["missions/m03"]
+reward = "$1,250 and 300 respect. The whole list of the shop: $10,000 and 1,000 respect"
 note = "Parked in Espina, guarded by bikers."
 
 [[available]]
 items = ["vehicle-thefts/shark"]
 after = ["missions/m03"]
+reward = "$750 and 150 respect. The whole list of the shop: $12,000 and 1,200 respect"
 note = "On the water at Camano Place, guarded by the Morningstar."
 
 [[available]]
 items = ["vehicle-thefts/miami"]
 after = ["missions/m03"]
+reward = "$750 and 150 respect. The whole list of the shop: $12,000 and 1,200 respect"
 note = "On the water at Sunset Park, with guards."
 
 [[available]]
 items = ["vehicle-thefts/oppressor"]
 after = ["missions/m03"]
+reward = "$1,000 and 250 respect. The whole list of the shop: $12,000 and 1,200 respect"
 note = "Parked in Sunset Park, guarded by the police."
 
 [[available]]
 items = ["vehicle-thefts/commander"]
 after = ["missions/m03"]
+reward = "$1,250 and 300 respect. The whole list of the shop: $12,000 and 1,200 respect"
 note = "On the water off Sierra Point."
 
 [[available]]
 items = ["vehicle-thefts/stork"]
 after = ["missions/m03"]
+reward = "$1,250 and 300 respect. The whole list of the shop: $12,000 and 1,200 respect"
 note = "Parked at the airport, with guards."
 
 [[available]]
 items = ["vehicle-thefts/woodpecker"]
 after = ["missions/m03"]
+reward = "$1,750 and 400 respect. The whole list of the shop: $12,000 and 1,200 respect"
 note = "Parked at the airport."
 
 [[available]]
 items = ["vehicle-thefts/lockdown"]
 after = ["missions/m10"]
+reward = "$1,000 and 250 respect. The whole list of the shop: $15,000 and 1,500 respect"
 note = "Have the police hunt you, and take it from one of their roadblocks."
 
 [[available]]
 items = ["vehicle-thefts/n-forcer"]
 after = ["missions/m10"]
+reward = "$1,250 and 300 respect. The whole list of the shop: $15,000 and 1,500 respect"
 note = "Have STAG hunt you. They come in it."
 
 [[available]]
 items = ["vehicle-thefts/tornado"]
 after = ["missions/m10"]
+reward = "$1,500 and 350 respect. The whole list of the shop: $15,000 and 1,500 respect"
 note = "Parked in Sierra Point, guarded by the National Guard."
 
 [[available]]
 items = ["vehicle-thefts/vulture"]
 after = ["missions/m10"]
+reward = "$1,500 and 350 respect. The whole list of the shop: $15,000 and 1,500 respect"
 note = "Parked in Port Pryor on a dock near the Three Count, guarded by the Luchadores."
 
 [[available]]
 items = ["vehicle-thefts/challenger"]
 after = ["missions/m10"]
+reward = "$1,750 and 400 respect. The whole list of the shop: $15,000 and 1,500 respect"
 note = "Parked in Sierra Point, guarded by the National Guard."
 
 [[available]]
 items = ["vehicle-thefts/condor"]
 after = ["missions/m10"]
+reward = "$2,500 and 500 respect. The whole list of the shop: $15,000 and 1,500 respect"
 note = "Parked in Sunset Park, guarded by STAG."
 
 [[available]]
 items = ["challenges/brutes", "challenges/hoods", "challenges/shortcuts", "challenges/compliments", "challenges/emus"]
 after = ["missions/m06"]
+reward = "$1,500 and 500 respect"
 note = "It counts from when the phone lists it."
 
 [[available]]
 items = ["challenges/decker-specialists", "challenges/luchadore-specialists", "challenges/morningstar-specialists", "challenges/vehicle-mods", "challenges/no-weapon-kills"]
 after = ["missions/m07"]
+reward = "$1,500 and 500 respect"
 note = "It counts from when the phone lists it."
 
 [[available]]
 items = ["challenges/stag-commandos"]
 after = ["missions/m10"]
+reward = "$1,500 and 500 respect"
 note = "It counts from when the phone lists it."
 
 [[available]]
-items = ["challenges/headshots", "challenges/nut-shots", "challenges/grenade-kills", "challenges/cars", "challenges/helicopters", "challenges/boats", "challenges/tanks", "challenges/carjackings", "challenges/mascots", "challenges/hostages", "challenges/stores-robbed", "challenges/streaking", "challenges/big-air", "challenges/taunts", "challenges/vehicle-surfing", "challenges/windshield-cannon", "challenges/run-over", "challenges/oncoming-lane", "challenges/wheelies", "challenges/powerslides", "challenges/near-misses", "challenges/car-torpedo", "challenges/human-shields", "challenges/two-wheels", "challenges/multi-kills", "challenges/base-jumps", "challenges/stoppies", "challenges/distance", "challenges/gang-operations", "challenges/survival"]
+items = ["challenges/headshots", "challenges/nut-shots", "challenges/grenade-kills", "challenges/cars", "challenges/helicopters", "challenges/boats", "challenges/tanks", "challenges/carjackings", "challenges/mascots", "challenges/hostages", "challenges/stores-robbed", "challenges/big-air", "challenges/taunts", "challenges/vehicle-surfing", "challenges/windshield-cannon", "challenges/run-over", "challenges/oncoming-lane", "challenges/wheelies", "challenges/powerslides", "challenges/near-misses", "challenges/car-torpedo", "challenges/human-shields", "challenges/two-wheels", "challenges/multi-kills", "challenges/base-jumps", "challenges/stoppies", "challenges/distance"]
 after = ["missions/m03"]
+reward = "$1,500 and 500 respect"
 note = "It counts from when the phone lists it."
 
 [[available]]
-items = ["homies/pierce", "homies/angel", "homies/kinzie", "homies/zimos"]
-note = "Comes with a mission of the story."
+items = ["challenges/streaking"]
+after = ["missions/m03"]
+reward = "$5,001 and 1 respect"
+note = "It counts from when the phone lists it."
+
+[[available]]
+items = ["challenges/gang-operations", "challenges/survival"]
+after = ["missions/m03"]
+reward = "$3,000 and 1,000 respect"
+note = "It counts from when the phone lists it."
+
+# These four are the second reward of an activity, in the table that the game has for each activity.
+[[available]]
+items = ["homies/pierce"]
+after = ["activities/rm-dt-01"]
+
+[[available]]
+items = ["homies/angel"]
+after = ["activities/es-sw-01"]
+
+[[available]]
+items = ["homies/kinzie"]
+after = ["activities/ha-nw-01"]
+
+[[available]]
+items = ["homies/zimos"]
+after = ["activities/es-ne-01"]
 
 [[available]]
 items = ["homies/shaundi"]
@@ -1270,8 +1653,12 @@ items = ["homies/kwilanna"]
 after = ["gangstas-in-space/m03"]
 
 [[available]]
-items = ["homies/cheapyd", "homies/angry-tiger", "homies/sexy-kitten", "homies/sad-panda", "homies/tami", "homies/yarnball"]
+items = ["homies/cheapyd", "homies/angry-tiger", "homies/sexy-kitten", "homies/sad-panda", "homies/tami"]
 note = "Comes with an expansion."
+
+[[available]]
+items = ["homies/yarnball"]
+after = ["genki-bowl/bm-1"]
 
 [[available]]
 items = ["homies/space-brutina"]

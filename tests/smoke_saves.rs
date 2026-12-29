@@ -741,7 +741,30 @@ fn every_value_of_the_sheet_of_saints_row_the_third_is_in_its_save()
 
     let richer = root.join("richer.sr3s_pc").display().to_string();
     run(&["saves", "patch", &save, "--preset", "money", "--output", &richer]);
-    assert_eq!(run(&["saves", "get", &richer, "player.money"]), "5000000.00");
+    assert_eq!(run(&["saves", "get", &richer, "player.money"]), "6000000.00");
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
+#[test]
+fn a_weapon_of_saints_row_the_third_costs_what_its_other_levels_do_and_the_drone_has_two_upgrades()
+{
+    let root = temp_root("weapon-levels");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    // The Reaper Drone and the KA-1 Kobra, which is named first and has as many bits as it has levels.
+    let told = |kobra: u32, drone: u32| {
+        let save = root.join("sr3save_01.sr3s_pc");
+        fs::write(&save, third_save(&[(0x4bc8, 0xDCF5_2EE9), (0x4c90, kobra), (0x4bcc, 0x7994_319C), (0x4c94, drone)])).expect("write the save");
+        return String::from_utf8_lossy(&run_with_env(&root, &["progress", &save.display().to_string()], &env).stdout).into_owned();
+    };
+    let line = |told: &str, item: &str| return told.lines().find(|line| return line.contains(item)).map(str::to_string);
+    let first = told(1, 1);
+    assert!(line(&first, "missing pistol-police").is_some_and(|line| return line.contains("Costs: $30,000,")), "{first}");
+    assert!(line(&first, "missing special-drone").is_some_and(|line| return line.contains("Costs: $120,000,")), "{first}");
+    assert!(line(&first, "missing rifle-gang").is_some_and(|line| return line.contains("Costs: $70,000,")), "none of its levels: {first}");
+    let last = told(3, 3);
+    assert!(line(&last, "missing pistol-police").is_some_and(|line| return line.contains("Costs: $20,000,")), "{last}");
+    assert_eq!(line(&last, "missing special-drone"), None, "{last}");
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 

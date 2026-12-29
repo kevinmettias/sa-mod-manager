@@ -884,7 +884,8 @@ item = [
     { id = "explosive-rocketlauncher", name = "Annihilator", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xAA1127D0] }, equals = 7 } },
     { id = "explosive-satchel", name = "Satchel Charges", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x21A320A2, 0xEE1E193E] }, equals = 7 } },
     { id = "special-airstrike", name = "SA-3 Airstrike", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x5CADD275] }, equals = 7 } },
-    { id = "special-drone", name = "Reaper Drone", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x7994319C] }, equals = 7 } },
+    # The table of the upgrades has only the levels 2 and 3 for the drone.
+    { id = "special-drone", name = "Reaper Drone", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x7994319C] }, equals = 3 } },
     { id = "special-rcvehiclegun", name = "RC Possessor", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x1F6BEBAE] }, equals = 7 } },
     { id = "special-sniperrifle", name = "McManus 2015", state = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC54E0699] }, equals = 7 } },
     # The bat has one upgrade. The grenades have three.

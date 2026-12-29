@@ -153,6 +153,19 @@ What a mission pays is in its `scripted_mission_start` in the zone files: `scrip
 whose texts say what each is. *Observed for all missions; that the amounts are paid as they stand there has not
 been checked in the game.* Where two of the unlockables belong to the two ends of a choice, the reward says "or".
 
+An activity has a table of its own, `_a_<kind>_<district>_<number>.xtbl`, whose level has `Cash_Award`,
+`Props_Award` (respect), `Reward` and `Reward2`. `Reward2` is a homie in four of them: Pierce in `rm_dt_01`,
+Angel in `es_sw01`, Kinzie in `ha_nw_01` and Zimos in `es_ne_01`. `activity_types.xtbl` names an `Unlockable`
+for some kinds, such as `Gang_NPC_Strippers` for the Escorts. *Observed for all 56; that the last one comes with
+all activities of the kind is inferred.*
+
+What targets, vehicles, whole lists of vehicles and challenges pay is in the tables named above. A store has its
+`Income`, its `Discount` and its `Total_Owner_Discount` in `shop_names.xtbl`, by the `shop_franchise` of its object.
+The game says that the income is hourly; that the second discount needs all stores of the kind is inferred from its name.
+
+`store_weapons.xtbl` names the mission after which Friendly Fire sells a weapon: `m06` for four, `m10` for two of
+those on the checklist. The four that it never sells and a mission unlocks are in the missions' own lists.
+
 Two stores have `mission_only` in their `shop_flags`, Havemayer Estates and the `Friendly_Fire_MMP03`, and cost
 $100. `mission_us.le_strings` has the objectives "Purchase Estates" and "Purchase Friendly Fire", and `MM_P_03`
 is "Takeover the City". The other stores, the collectibles, the gang operations and the stunts name no mission
@@ -275,8 +288,9 @@ names are hashed with their capitals as they are written. *Confidence: verified 
 the magazine, which the save has too: the police shotgun holds 12 with the value 3 and 14 with the
 value 7, as `weapon_upgrades.xtbl` says for levels 3 and 4.*
 
-17 weapons, the electric grenade, the grenade, the flashbang and the molotov have four levels, and the
-baseball bat has two. "Cowboy Up" (`0x1403e98c0`) wants one weapon with all of its upgrades in each of
+16 weapons, the electric grenade, the grenade, the flashbang and the molotov have four levels, the Reaper
+Drone has three (`Special-DroneLvl2` and `Lvl3` are all of it in `weapon_upgrades.xtbl`), and the
+baseball bat has two. Each level has its `upgrade_price` there. "Cowboy Up" (`0x1403e98c0`) wants one weapon with all of its upgrades in each of
 eight slots: melee, pistol, SMG, shotgun, rifle, explosive, special and grenade. *Confidence: the
 names of the bat and the grenades are those of `items_inventory.xtbl`, as for the others; no
 save with one of them upgraded was at hand.*

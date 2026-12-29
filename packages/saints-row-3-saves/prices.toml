@@ -405,3 +405,325 @@ costs = 10000
 [[price]]
 items = ["stores/ne-wesley-cutter-international-wesley-cutter-international"]
 costs = 50000
+
+# The two hideouts that are for sale (`crib_purchase_price` of their objects in the zone files), and what the
+# strongholds cost to do up (`crib_upgrade_price_1` and `_2`).
+[[price]]
+items = ["cribs/dt-boat-dock"]
+costs = 12500
+
+[[price]]
+items = ["cribs/ne-airplane-hangar"]
+costs = 15000
+
+[[price]]
+items = ["stronghold-upgrades/safeword-1"]
+costs = 20000
+
+[[price]]
+items = ["stronghold-upgrades/safeword-2", "stronghold-upgrades/burns-hill-reactors-1"]
+costs = 40000
+
+[[price]]
+items = ["stronghold-upgrades/burns-hill-reactors-2", "stronghold-upgrades/three-count-1"]
+costs = 80000
+
+[[price]]
+items = ["stronghold-upgrades/three-count-2"]
+costs = 160000
+
+# What is left to pay for a weapon, from the `upgrade_price` of its levels in weapon_upgrades.xtbl: all of
+# them, or those behind the levels that the save has. Levels are bought one after the other. A store of
+# your own and a choice of the story make them cheaper.
+[[price]]
+items = ["weapon-upgrades/pistol-gang"]
+costs = 30100
+
+[[price]]
+items = ["weapon-upgrades/pistol-gang"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xE89FF93D] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/pistol-gang"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xE89FF93D] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/pistol-police"]
+costs = 30100
+
+[[price]]
+items = ["weapon-upgrades/pistol-police"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xDCF52EE9] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/pistol-police"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xDCF52EE9] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/smg-gang"]
+costs = 37500
+
+[[price]]
+items = ["weapon-upgrades/smg-gang"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xB20742BC] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/smg-gang"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xB20742BC] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/smg-storm"]
+costs = 52500
+
+[[price]]
+items = ["weapon-upgrades/smg-storm"]
+costs = 45000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x35B6FFCC] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/smg-storm"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x35B6FFCC] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/shotgun-gang"]
+costs = 70000
+
+[[price]]
+items = ["weapon-upgrades/shotgun-gang"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24FE9255] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/shotgun-gang"]
+costs = 40000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24FE9255] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/shotgun-police"]
+costs = 70000
+
+[[price]]
+items = ["weapon-upgrades/shotgun-police"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xABB1BBF7] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/shotgun-police"]
+costs = 40000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xABB1BBF7] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/shotgun-stag"]
+costs = 140000
+
+[[price]]
+items = ["weapon-upgrades/shotgun-stag"]
+costs = 120000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xF0576D43] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/shotgun-stag"]
+costs = 80000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xF0576D43] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/rifle-gang"]
+costs = 70000
+
+[[price]]
+items = ["weapon-upgrades/rifle-gang"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x11A5E83A] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/rifle-gang"]
+costs = 40000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x11A5E83A] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/rifle-ng"]
+costs = 70000
+
+[[price]]
+items = ["weapon-upgrades/rifle-ng"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x316DEFBC] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/rifle-ng"]
+costs = 40000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x316DEFBC] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/rifle-stag"]
+costs = 140000
+
+[[price]]
+items = ["weapon-upgrades/rifle-stag"]
+costs = 120000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC50C172C] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/rifle-stag"]
+costs = 80000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC50C172C] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/explosive-grenadelauncher"]
+costs = 140000
+
+[[price]]
+items = ["weapon-upgrades/explosive-grenadelauncher"]
+costs = 120000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xA585B938] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/explosive-grenadelauncher"]
+costs = 80000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xA585B938] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/explosive-rocketlauncher"]
+costs = 105000
+
+[[price]]
+items = ["weapon-upgrades/explosive-rocketlauncher"]
+costs = 90000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xAA1127D0] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/explosive-rocketlauncher"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xAA1127D0] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/explosive-satchel"]
+costs = 70000
+
+[[price]]
+items = ["weapon-upgrades/explosive-satchel"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x21A320A2, 0xEE1E193E] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/explosive-satchel"]
+costs = 40000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x21A320A2, 0xEE1E193E] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/special-airstrike"]
+costs = 350000
+
+[[price]]
+items = ["weapon-upgrades/special-airstrike"]
+costs = 300000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x5CADD275] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/special-airstrike"]
+costs = 200000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x5CADD275] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/special-drone"]
+costs = 150000
+
+[[price]]
+items = ["weapon-upgrades/special-drone"]
+costs = 120000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x7994319C] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/special-rcvehiclegun"]
+costs = 105000
+
+[[price]]
+items = ["weapon-upgrades/special-rcvehiclegun"]
+costs = 90000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x1F6BEBAE] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/special-rcvehiclegun"]
+costs = 60000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x1F6BEBAE] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/special-sniperrifle"]
+costs = 350000
+
+[[price]]
+items = ["weapon-upgrades/special-sniperrifle"]
+costs = 300000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC54E0699] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/special-sniperrifle"]
+costs = 200000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xC54E0699] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/melee-baseball-bat"]
+costs = 2500
+
+[[price]]
+items = ["weapon-upgrades/grenade-grenade"]
+costs = 35000
+
+[[price]]
+items = ["weapon-upgrades/grenade-grenade"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xF78C3CCF] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-grenade"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xF78C3CCF] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-electric"]
+costs = 35000
+
+[[price]]
+items = ["weapon-upgrades/grenade-electric"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xDECCDDE8] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-electric"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0xDECCDDE8] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-flashbang"]
+costs = 35000
+
+[[price]]
+items = ["weapon-upgrades/grenade-flashbang"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x519A6525] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-flashbang"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x519A6525] }, equals = 3 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-molotov"]
+costs = 35000
+
+[[price]]
+items = ["weapon-upgrades/grenade-molotov"]
+costs = 30000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24BF8E5E] }, equals = 1 }
+
+[[price]]
+items = ["weapon-upgrades/grenade-molotov"]
+costs = 20000
+only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24BF8E5E] }, equals = 3 }
