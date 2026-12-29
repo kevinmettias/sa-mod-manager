@@ -6071,3 +6071,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   into the Ultor Depot mall and the Pyramid, six elevators, and the hospitals and police stations where the game goes on.
 - They are told by what their triggers do (`docs/formats/saints-row-2-packfiles.md`, "Places in the city"), in the files of
   the game with its mods. The seven train stations are there without Gentlemen of the Row alone, which takes them out.
+
+### 2026-12-29 — the checklist moves as smoothly as the map
+
+- The page collected all items of the save anew for every picture, five times over, with some thousands of lookups. The
+  checklist now keeps the lists, the figures of the filters and regions and what is next (`completion_tab/kept_lists.rs`),
+  for the last six requests of each kind, and forgets them when a mark, a place or another save changes it.
+- Measured with the optimised program at 3200x2000, with other work on the PC: a picture of the checklist of San Andreas
+  took 8.8 to 15.5 ms and takes 6.1, one in twenty took up to 24 ms and takes 7.7; that of GTA V went from 10.3 to 4.7 ms.
+- `ui --screenshot … --view pace=150` prints how long a picture takes at rest, while the page is dragged and under the
+  wheel, with its parts: logic, shapes and drawing.

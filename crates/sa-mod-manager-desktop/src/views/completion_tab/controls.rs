@@ -9,7 +9,8 @@ use super::super::hints;
 use super::super::page_parts::{picker, thousands};
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, icon_button};
 use super::super::super::theme::colors;
-use super::listing::{FilterCounts, NO_PLACE, character_figures, grouping_to_show};
+use super::kept_lists::character_figures;
+use super::listing::{FilterCounts, NO_PLACE, grouping_to_show};
 use crate::capabilities::world_map::regions::Tally;
 use std::collections::BTreeSet;
 

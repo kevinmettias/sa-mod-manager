@@ -84,7 +84,7 @@ use self::layout_metrics::{
     COMPACT_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH,
     CARD_VERTICAL_GAP,
 };
-pub(crate) use self::completion_tab::open_route_menu;
+pub(crate) use self::completion_tab::{KeptLists, open_route_menu};
 pub(crate) use self::mod_list::open_drawer;
 pub(crate) use self::page_parts::open_cards;
 pub(crate) use self::toolbar::paint_program_mark;

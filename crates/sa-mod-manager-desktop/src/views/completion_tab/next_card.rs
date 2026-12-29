@@ -9,6 +9,7 @@ use super::item_row::{ItemRow, facts_of_item, sign_of_item, small_font};
 use super::region_table::WantedList;
 use super::route_card::{PlannedWay, route_card};
 use super::route_wish::route_menu;
+use super::kept_lists::kept_nearest;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{CARD_GAP, card, heading};
 use super::super::compact_text::{Piece, as_sentence, distance_in_words};
@@ -137,7 +138,7 @@ impl AtRisk
 /// What the card is made of: everything with a place that can be done now, the nearest first.
 /// Where the save does not say where the player is, it is everything in the order of the
 /// checklist.
-struct Nearest
+pub(super) struct Nearest
 {
     items: Vec<ListedItem>,
     is_by_distance: bool,
@@ -153,7 +154,8 @@ fn grouping_of(knows_player: bool, knows_places: bool) -> Option<ChecklistGroupi
     return if knows_player { Some(ChecklistGrouping::Nearest) } else { knows_places.then_some(ChecklistGrouping::Category) };
 }
 
-fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Nearest>
+/// Made once for each request: ask [`kept_nearest`] for it.
+pub(super) fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Nearest>
 {
     let grouping = grouping_of(!checklist.players.is_empty(), !checklist.places.is_empty())?;
     let is_by_distance = grouping == ChecklistGrouping::Nearest;
@@ -176,8 +178,9 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Neares
 /// What the card lists with so many kinds at most, for a map to mark.
 pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Vec<MarkerKey>
 {
-    let items = nearest_first(checklist, narrowed).map(|nearest| return nearest.items).unwrap_or_default();
-    return next_items(&items, narrowed.goals, checklist.report.story.as_ref()).iter().take(most).map(|next| return next.item.key()).collect();
+    let nearest = kept_nearest(checklist, narrowed);
+    let items = nearest.as_ref().as_ref().map(|nearest| return nearest.items.as_slice()).unwrap_or_default();
+    return next_items(items, narrowed.goals, checklist.report.story.as_ref()).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
 /// The route that is planned, and what to do next beside it, so many kinds at most.
@@ -198,8 +201,10 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
 /// The card with so many kinds at most; nothing while the places of the items are read.
 fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
-    let Nearest { items: nearest, is_by_distance, all, at_risk } = nearest_first(checklist, narrowed)?;
-    let kinds = next_items(&nearest, narrowed.goals, checklist.report.story.as_ref());
+    let nearest = kept_nearest(checklist, narrowed);
+    let Nearest { items: nearest, is_by_distance, all, at_risk } = nearest.as_ref().as_ref()?;
+    let (is_by_distance, all) = (*is_by_distance, *all);
+    let kinds = next_items(nearest, narrowed.goals, checklist.report.story.as_ref());
     if kinds.is_empty()
     {
         return None;
@@ -226,13 +231,13 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 {
                     action = Some(if is_by_distance { ChecklistAction::ListNearest } else { ChecklistAction::List(ChecklistFilter::Now) });
                 }
-                if let Some(wish) = route_menu(ui, checklist, (&nearest, &kinds), route_words)
+                if let Some(wish) = route_menu(ui, checklist, (nearest, &kinds), route_words)
                 {
                     action = Some(ChecklistAction::PlanRoute(wish));
                 }
             });
         });
-        if at_risk.is_some_and(|at_risk| return at_risk.show(ui).clicked())
+        if at_risk.as_ref().is_some_and(|at_risk| return at_risk.show(ui).clicked())
         {
             action = Some(ChecklistAction::List(ChecklistFilter::Ending));
         }

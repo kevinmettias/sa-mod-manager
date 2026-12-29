@@ -23,6 +23,7 @@ use crate::capabilities::world_map::model::load_map_layout;
 use crate::capabilities::world_map::useful_places::UsefulPlacesSpec;
 use crate::workspace::save_editing::route::unread_save_error;
 use crate::workspace::{SaveReading, other_installs_with};
+use crate::views::KeptLists;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -55,6 +56,8 @@ pub(crate) struct Checklist
     pub(crate) players: Vec<PlayerPlace>,
     /// What the save editor shows first, by its name.
     pub(crate) named_values: Vec<ToldValue>,
+    /// What was made of all this for the page. Whoever changes something above forgets it.
+    pub(crate) kept: KeptLists,
 }
 
 /// What distances from these players count from, in words.
@@ -113,6 +116,7 @@ impl Checklist
             places: Vec::new(),
             players: Vec::new(),
             named_values,
+            kept: KeptLists::default(),
         });
     }
 
@@ -127,6 +131,7 @@ impl Checklist
     {
         let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated, live);
         (self.places, self.players) = (placed.places, placed.players);
+        self.kept = KeptLists::default();
         self.venues.take_nearest(places.nearest_venues(&self.players), self.is_in_metres);
     }
 
@@ -183,6 +188,7 @@ impl Checklist
         self.report = self.data.report(marks);
         self.gains = self.data.progress.gains(&self.report);
         self.has_own_marks = has_own_marks(&self.data, &self.report, marks);
+        self.kept = KeptLists::default();
     }
 
     /// What the save itself says, to be held against other saves.

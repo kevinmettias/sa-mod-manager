@@ -9,10 +9,10 @@ use super::sections::{When, when_of};
 use super::story_card;
 use super::super::compact_text::plainly;
 use super::super::page_parts::{counted, thousands};
-use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding};
+use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding, StoryStanding};
 use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MarkerState;
-use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, WITHOUT_PLACE, region_name, tallies};
+use crate::capabilities::world_map::regions::{ELSEWHERE, KeptTallies, RegionTallies, Tally, WITHOUT_PLACE, region_name, tallies};
 
 /// How many items the list of the nearest ones shows.
 const NEAREST_DRAWN: usize = 200;
@@ -514,6 +514,38 @@ impl RegionFigures<'_>
     }
 }
 
+/// The figures of the regions with names of their own, to be kept.
+pub(super) struct KeptRegions
+{
+    tallies: KeptTallies,
+    open: BTreeMap<(String, String), usize>,
+    waiting: BTreeSet<String>,
+    worth: BTreeMap<String, f64>,
+}
+
+impl KeptRegions
+{
+    pub(super) fn of(figures: &RegionFigures<'_>) -> Self
+    {
+        return Self {
+            tallies: KeptTallies::of(&figures.tallies),
+            open: figures.open.counts.iter().map(|((region, category), count)| return (((*region).to_string(), (*category).to_string()), *count)).collect(),
+            waiting: figures.waiting.iter().map(|category| return (*category).to_string()).collect(),
+            worth: figures.worth.iter().map(|(region, worth)| return ((*region).to_string(), *worth)).collect(),
+        };
+    }
+
+    pub(super) fn told(&self) -> RegionFigures<'_>
+    {
+        return RegionFigures {
+            tallies: self.tallies.told(),
+            open: OpenByRegion { counts: self.open.iter().map(|((region, category), count)| return ((region.as_str(), category.as_str()), *count)).collect() },
+            waiting: self.waiting.iter().map(String::as_str).collect(),
+            worth: self.worth.iter().map(|(region, worth)| return (region.as_str(), *worth)).collect(),
+        };
+    }
+}
+
 /// How many items can be done now, by the region and the category they are in.
 #[derive(Default)]
 pub(super) struct OpenByRegion<'a>
@@ -566,21 +598,16 @@ pub(super) fn region_figures(checklist: &Checklist, counted_only: bool) -> Regio
     return RegionFigures { tallies, open, waiting, worth };
 }
 
-/// What each of the characters has done of all they can do; nothing where everyone
-/// can do everything.
-pub(super) fn character_figures(checklist: &Checklist) -> Vec<(&str, Tally)>
+/// What each of the characters has done of all they can do, in their order.
+pub(super) fn character_tallies(checklist: &Checklist, story: &StoryStanding) -> Vec<Tally>
 {
-    let Some(story) = &checklist.report.story else
-    {
-        return Vec::new();
-    };
     let seen = every_item(checklist);
     let done_by = |name: &str| {
         let theirs = seen.iter().filter(|item| return item.characters.is_empty() || item.characters.contains(&name));
         let tallies = tallies(&checklist.report, theirs.map(|item| return (item.category_id, item.state)));
         return tallies.into_values().fold(Tally::default(), Tally::and);
     };
-    return story.characters().iter().map(|name| return (name.as_str(), done_by(name))).collect();
+    return story.characters().iter().map(|name| return done_by(name)).collect();
 }
 
 pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>) -> Vec<ItemGroup>

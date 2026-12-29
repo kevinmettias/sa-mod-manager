@@ -13,9 +13,10 @@ use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, group_card};
 use self::bunch::{ListRow, bunched};
 use self::item_cell::{ItemCell, Marking, is_found_by_a_heading};
+use self::kept_lists::{Wishes, kept_counts, kept_groups, kept_regions};
 use self::list_head::{HeadOf, ListHead};
 use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick, with_spare_room};
-use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, NO_PLACE, filter_counts, listed_groups, region_figures};
+use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, NO_PLACE};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::item_table::shared_beginnings;
 use self::named_list::NamedList;
@@ -60,6 +61,8 @@ mod history_chart;
 mod item_cell;
 mod item_row;
 mod item_table;
+mod kept_lists;
+pub(crate) use self::kept_lists::KeptLists;
 mod last_card;
 mod list_head;
 mod list_map;
@@ -446,7 +449,8 @@ impl ManagerWindow
         };
         let history = self.save_panel.history.as_ref();
         let past = Past { history, sessions: &sessions };
-        let by_region = region_figures(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
+        let regions_told = kept_regions(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
+        let by_region = regions_told.told();
         let tallies = &by_region.tallies;
         let regions = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
         let offered = Offered::by(checklist, regions, self.completion.is_placing());
@@ -465,16 +469,9 @@ impl ManagerWindow
             let region = region.map(|(name, _)| return name).filter(|_| return grouping != ChecklistGrouping::Region);
             return ListingRequest { grouping, filter, counted_only, region, character, search: &search };
         };
-        let counts = filter_counts(checklist, &request(grouping.unwrap_or_default()));
-        let mut listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
-        for group in listed.iter_mut().flat_map(|(_, groups)| return groups)
-        {
-            group.is_goal = group.category.is_some() && self.completion.goals.contains(&group.key);
-            if self.completion.nearest_first
-            {
-                group.put_nearest_first();
-            }
-        }
+        let counts = kept_counts(checklist, &request(grouping.unwrap_or_default()));
+        let wishes = Wishes { goals: self.completion.goals.clone(), nearest_first: self.completion.nearest_first };
+        let listed = grouping.map(|grouping| return (grouping, kept_groups(checklist, &request(grouping), wishes)));
         let asked = Asked {
             filter,
             is_searching: !search.is_empty(),

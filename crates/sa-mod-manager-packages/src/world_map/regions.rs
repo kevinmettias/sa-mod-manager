@@ -98,6 +98,40 @@ impl<'a> RegionTallies<'a>
     }
 }
 
+/// The same with names of its own, to be kept beside what it was counted from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct KeptTallies
+{
+    by_region: BTreeMap<String, BTreeMap<String, Tally>>,
+    everywhere: BTreeMap<String, Tally>,
+}
+
+impl KeptTallies
+{
+    #[must_use]
+    pub fn of(tallies: &RegionTallies<'_>) -> Self
+    {
+        let named = |categories: &BTreeMap<&str, Tally>| return categories.iter().map(|(category, tally)| return ((*category).to_string(), *tally)).collect();
+        return Self {
+            by_region: tallies.by_region.iter().map(|(region, categories)| return ((*region).to_string(), named(categories))).collect(),
+            everywhere: named(&tallies.everywhere),
+        };
+    }
+
+    #[must_use]
+    pub fn told(&self) -> RegionTallies<'_>
+    {
+        fn borrowed(categories: &BTreeMap<String, Tally>) -> BTreeMap<&str, Tally>
+        {
+            return categories.iter().map(|(category, tally)| return (category.as_str(), *tally)).collect();
+        }
+        return RegionTallies {
+            by_region: self.by_region.iter().map(|(region, categories)| return (region.as_str(), borrowed(categories))).collect(),
+            everywhere: borrowed(&self.everywhere),
+        };
+    }
+}
+
 fn sum<'t>(tallies: impl Iterator<Item = &'t Tally>) -> Tally
 {
     return tallies.copied().fold(Tally::default(), Tally::and);

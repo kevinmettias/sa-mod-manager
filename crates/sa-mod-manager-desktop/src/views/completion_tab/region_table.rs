@@ -14,7 +14,6 @@ use super::super::state_marks::CategoryLook;
 use super::look_of;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter};
-use super::super::page_parts::thousands;
 use crate::capabilities::world_map::regions::Tally;
 
 /// With more regions than this, a table is a wall of figures.
