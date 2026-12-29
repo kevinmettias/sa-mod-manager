@@ -42,38 +42,38 @@ fn picked_folder(ui: &mut egui::Ui, look: &LoaderLook<'_>, asks: &mut Vec<Loader
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.horizontal_top(|ui| {
             let (tile, sign) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), Sense::hover());
-            sign.explained(hints::loader::PICKED.named(&row.name));
+            sign.explained(hints::folder_loader::PICKED.named(&row.name));
             look.paint_tile(ui, tile, &row.folder, 1.0);
             ui.add_space(4.0);
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if icon_button(ui, Icon::Close, &hints::loader::LOOK_AT_ALL).clicked()
+                if icon_button(ui, Icon::Close, &hints::folder_loader::LOOK_AT_ALL).clicked()
                 {
                     asks.push(LoaderAsk::Pick(None));
                 }
                 ui.with_layout(Layout::top_down(Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = 3.0;
-                    ui.add(egui::Label::new(theme::strong(ui, row.name.as_str(), theme::SUBTITLE_SIZE)).truncate()).explained(hints::loader::PICKED.named(&row.name));
+                    ui.add(egui::Label::new(theme::strong(ui, row.name.as_str(), theme::SUBTITLE_SIZE)).truncate()).explained(hints::folder_loader::PICKED.named(&row.name));
                     let place = look.ladder.rows.iter().position(|other| return other.folder == row.folder).unwrap_or(0).saturating_add(1);
                     let stand = if row.is_loaded() { format!("Number {}, place {place} of {}", row.priority, look.ladder.loaded()) } else { "Not loaded".to_string() };
                     let stand = format!("{stand}  \u{b7}  {}", row.folder);
-                    ui.add(egui::Label::new(theme::muted(ui, stand.as_str())).truncate()).explained(hints::loader::PLACE.now(&stand));
+                    ui.add(egui::Label::new(theme::muted(ui, stand.as_str())).truncate()).explained(hints::folder_loader::PLACE.now(&stand));
                 });
             });
         });
         let kinds: Vec<String> = row.kinds.iter().map(|(kind, count)| return format!("{} {}", kind.short_label(), thousands(*count))).collect();
         let files = counted(row.files, "file", "files");
-        told_line(ui, &if kinds.is_empty() { files } else { format!("{files}  \u{b7}  {}", kinds.join(", ")) }).explained(&hints::loader::KINDS);
+        told_line(ui, &if kinds.is_empty() { files } else { format!("{files}  \u{b7}  {}", kinds.join(", ")) }).explained(&hints::folder_loader::KINDS);
         ui.horizontal_wrapped(|ui| {
-            if labeled_button(ui, Icon::Folder, hints::loader::FILES.name, Weight::Plain).explained(&hints::loader::FILES).clicked()
+            if labeled_button(ui, Icon::Folder, hints::folder_loader::FILES.name, Weight::Plain).explained(&hints::folder_loader::FILES).clicked()
             {
                 asks.push(LoaderAsk::Files(row.name.clone()));
             }
-            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::loader::DETAILS).clicked()
+            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::folder_loader::DETAILS).clicked()
             {
                 asks.push(LoaderAsk::Details(row.mod_id.clone()));
             }
             if row.is_pinned && row.is_loaded()
-                && labeled_button(ui, Icon::Undo, "Follow the order", Weight::Plain).explained(&hints::loader::FOLLOW).clicked()
+                && labeled_button(ui, Icon::Undo, "Follow the order", Weight::Plain).explained(&hints::folder_loader::FOLLOW).clicked()
             {
                 asks.push(LoaderAsk::FollowOrder(row.folder.clone()));
             }
@@ -89,12 +89,12 @@ fn is_about(meeting: &Meeting, look: &LoaderLook<'_>) -> bool
 fn clashes(ui: &mut egui::Ui, look: &LoaderLook<'_>, asks: &mut Vec<LoaderAsk>)
 {
     let found: Vec<&Meeting> = look.ladder.clashes.iter().filter(|meeting| return is_about(meeting, look)).collect();
-    titled_card(ui, Icon::Sliders, &hints::loader::DECIDE, |ui| {
+    titled_card(ui, Icon::Sliders, &hints::folder_loader::DECIDE, |ui| {
         if found.is_empty()
         {
             let done = colors(ui).done;
             let text = if look.picked.is_some() { "No other folder has a file of this one, so its number changes nothing." } else { "No two folders have the same file, so their numbers change nothing at the moment." };
-            notice(ui, Icon::Check, done, text).explained(&hints::loader::NO_MEETING);
+            notice(ui, Icon::Check, done, text).explained(&hints::folder_loader::NO_MEETING);
             return;
         }
         told(ui, &format!("Where several folders have the same file, {} takes that of the highest number.", look.loader));
@@ -124,18 +124,18 @@ fn clash(ui: &mut egui::Ui, look: &LoaderLook<'_>, meeting: &Meeting, asks: &mut
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.menu_button("Change", |ui| {
                     ui.set_min_width(MENU_WIDTH);
-                    ui.label(theme::muted(ui, hints::loader::WHICH_WINS.name)).explained(&hints::loader::WHICH_WINS);
+                    ui.label(theme::muted(ui, hints::folder_loader::WHICH_WINS.name)).explained(&hints::folder_loader::WHICH_WINS);
                     for folder in &meeting.folders
                     {
                         let is_winner = folder == winner && !meeting.is_tied;
-                        let hint = hints::loader::LET_WIN.named(look.name(folder)).now(if is_winner { "It wins already" } else { "" });
+                        let hint = hints::folder_loader::LET_WIN.named(look.name(folder)).now(if is_winner { "It wins already" } else { "" });
                         if ui.selectable_label(is_winner, look.name(folder)).explained(hint).clicked()
                         {
                             asks.push(LoaderAsk::Numbers(look.ladder.won_by(meeting, folder, look.limit)));
                             ui.close_menu();
                         }
                     }
-                }).response.explained(&hints::loader::CHANGE_WINNER);
+                }).response.explained(&hints::folder_loader::CHANGE_WINNER);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let mut words = egui::text::LayoutJob::default();
                     let mut say = |text: &str, color: egui::Color32, is_strong: bool| {
@@ -155,13 +155,13 @@ fn clash(ui: &mut egui::Ui, look: &LoaderLook<'_>, meeting: &Meeting, asks: &mut
                         say(&format!(" over {}", names.join(", ")), colors.muted, false);
                     }
                     let whole = words.text.clone();
-                    ui.add(egui::Label::new(words).truncate()).explained(hints::loader::MEETING.now(whole));
+                    ui.add(egui::Label::new(words).truncate()).explained(hints::folder_loader::MEETING.now(whole));
                 });
             });
         });
         if meeting.is_tied
         {
-            ui.label(egui::RichText::new("They have the same number, so nobody can say which of them wins.").color(theme::ink(ui, colors.warning))).explained(&hints::loader::TIED);
+            ui.label(egui::RichText::new("They have the same number, so nobody can say which of them wins.").color(theme::ink(ui, colors.warning))).explained(&hints::folder_loader::TIED);
         }
         files_of(ui, meeting);
     });
@@ -181,7 +181,7 @@ fn tiles(ui: &mut egui::Ui, look: &LoaderLook<'_>, meeting: &Meeting)
         let tile = Rect::from_min_size(pos2(left, area.top()), Vec2::splat(SMALL_TILE));
         look.paint_tile(ui, tile, folder, if place == 0 { 1.0 } else { 0.55 });
         let stand = if meeting.is_tied { "" } else if place == 0 { "It wins" } else { "It gives way here" };
-        ui.interact(tile, line.id.with(place), Sense::hover()).explained(hints::loader::MEETING.named(look.name(folder)).now(stand));
+        ui.interact(tile, line.id.with(place), Sense::hover()).explained(hints::folder_loader::MEETING.named(look.name(folder)).now(stand));
     }
 }
 
@@ -190,7 +190,7 @@ fn files_of(ui: &mut egui::Ui, meeting: &Meeting)
 {
     if let [only] = meeting.files.as_slice()
     {
-        told_line(ui, only).explained(&hints::loader::SAME_FILE);
+        told_line(ui, only).explained(&hints::folder_loader::SAME_FILE);
         return;
     }
     let title = theme::muted(ui, counted(meeting.files.len(), "file", "files"));
@@ -199,10 +199,10 @@ fn files_of(ui: &mut egui::Ui, meeting: &Meeting)
         ui.spacing_mut().item_spacing.y = 3.0;
         for file in meeting.files.iter().take(list.shown(ui))
         {
-            told_line(ui, file).explained(&hints::loader::SAME_FILE);
+            told_line(ui, file).explained(&hints::folder_loader::SAME_FILE);
         }
         list.more_button(ui);
-    }).header_response.explained(&hints::loader::SAME_FILES);
+    }).header_response.explained(&hints::folder_loader::SAME_FILES);
 }
 
 fn merged(ui: &mut egui::Ui, look: &LoaderLook<'_>)
@@ -214,13 +214,13 @@ fn merged(ui: &mut egui::Ui, look: &LoaderLook<'_>)
     }
     let files: usize = found.iter().map(|meeting| return meeting.files.len()).fold(0, usize::saturating_add);
     let state = format!("{}, no folder loses its own lines", counted(files, "file", "files"));
-    fold_card(Icon::Plus, &hints::loader::MERGED, &state).keyed("loader_merged").show(ui, |ui| {
+    fold_card(Icon::Plus, &hints::folder_loader::MERGED, &state).keyed("loader_merged").show(ui, |ui| {
         told(ui, &format!("{} joins these files line by line. The numbers only count where two folders change the same line.", look.loader));
         for meeting in found
         {
             let names: Vec<&str> = meeting.folders.iter().map(|folder| return look.name(folder)).collect();
-            ui.add(egui::Label::new(theme::strong(ui, names.join("  +  "), theme::BODY_SIZE)).wrap()).explained(&hints::loader::MERGED_FOLDERS);
-            told_line(ui, &meeting.files.join(", ")).explained(&hints::loader::MERGED_FILES);
+            ui.add(egui::Label::new(theme::strong(ui, names.join("  +  "), theme::BODY_SIZE)).wrap()).explained(&hints::folder_loader::MERGED_FOLDERS);
+            told_line(ui, &meeting.files.join(", ")).explained(&hints::folder_loader::MERGED_FILES);
         }
     });
 }
@@ -231,12 +231,12 @@ fn last_run(ui: &mut egui::Ui, look: &LoaderLook<'_>)
     {
         return;
     };
-    titled_card(ui, Icon::Play, &hints::loader::LAST_RUN, |ui| {
+    titled_card(ui, Icon::Play, &hints::folder_loader::LAST_RUN, |ui| {
         let name = log.version.as_ref().map_or_else(|| return look.loader.to_string(), |version| return format!("{} {version}", look.loader));
         if super::super::scan_findings::warnings_of_loader(log) == 0
         {
             let done = colors(ui).done;
-            notice(ui, Icon::Check, done, &format!("{name} loaded everything without a warning.")).explained(&hints::loader::CLEAN_RUN);
+            notice(ui, Icon::Check, done, &format!("{name} loaded everything without a warning.")).explained(&hints::folder_loader::CLEAN_RUN);
         }
         loader_warnings(ui, log, look.loader);
     });
@@ -251,11 +251,11 @@ fn beside_the_loader(ui: &mut egui::Ui, look: &LoaderLook<'_>)
     }
     let state = format!("{} straight into the game's folder", counted(look.ladder.beside.len(), "mod goes", "mods go"));
     let title = format!("Without {}", look.loader);
-    fold_card(Icon::Library, hints::loader::BESIDE.named(&title), &state).keyed("beside_loader").show(ui, |ui| {
+    fold_card(Icon::Library, hints::folder_loader::BESIDE.named(&title), &state).keyed("beside_loader").show(ui, |ui| {
         told(ui, "No number is asked for these. Where they have the same file, the order of the mods decides.");
         for name in &look.ladder.beside
         {
-            ui.label(name).explained(hints::loader::BESIDE_MOD.named(name));
+            ui.label(name).explained(hints::folder_loader::BESIDE_MOD.named(name));
         }
     });
 }

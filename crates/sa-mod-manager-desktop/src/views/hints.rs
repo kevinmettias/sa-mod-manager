@@ -28,7 +28,7 @@ pub(super) mod games;
 pub(super) mod health;
 pub(super) mod import;
 pub(super) mod launch;
-pub(super) mod loader;
+pub(super) mod folder_loader;
 pub(super) mod map;
 pub(super) mod map_lists;
 pub(super) mod marker_card;
@@ -54,7 +54,7 @@ const PAGES: &[(UiTab, OfPage)] = &[
     (UiTab::Health, health::ALL),
     (UiTab::Import, import::ALL),
     (UiTab::Run, launch::ALL),
-    (UiTab::Loader, loader::ALL),
+    (UiTab::Loader, folder_loader::ALL),
     (UiTab::Map, map::ALL),
     (UiTab::Map, map_lists::ALL),
     (UiTab::Map, marker_card::ALL),

@@ -150,10 +150,9 @@ impl<'a> Said<'a>
         {
             return;
         }
-        let line = ui.available_rect_before_wrap();
-        ui.add_space(3.0);
-        ui.painter().hline(line.x_range(), line.top() + 1.0, egui::Stroke::new(1.0_f32, colors(ui).line));
-        ui.add_space(3.0);
+        // As wide as the card, which is known once all of it is there.
+        let (line, height) = (ui.painter().add(egui::Shape::Noop), ui.cursor().top() + 1.0);
+        ui.add_space(6.0);
         if let Some(refused) = &self.refused
         {
             row(ui, "Not now", |ui| value(ui, refused, warning_ink(ui)));
@@ -168,6 +167,8 @@ impl<'a> Said<'a>
             row(ui, "Good for", |ui| value(ui, hint.why, colors(ui).text));
             row(ui, "Use it", |ui| value(ui, hint.when, colors(ui).text));
         }
+        let across = ui.min_rect().x_range();
+        ui.painter().set(line, egui::Shape::hline(across, height, egui::Stroke::new(1.0_f32, colors(ui).line)));
     }
 
     /// The name, and at the other end of the line the keys that do the same.

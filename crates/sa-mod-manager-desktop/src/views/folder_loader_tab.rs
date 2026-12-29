@@ -97,8 +97,8 @@ impl ManagerWindow
             return format!("{} loaded. Where two have the same file, the one further up wins", counted(ladder.loaded(), "folder is", "folders are"));
         });
         let mut asks = Vec::new();
-        page_head(ui, hints::loader::PAGE.named(&loader), &about, |ui| {
-            if ladder.is_some() && labeled_button(ui, Icon::Check, hints::loader::WRITE.name, Weight::Plain).explained(&hints::loader::WRITE).clicked()
+        page_head(ui, hints::folder_loader::PAGE.named(&loader), &about, |ui| {
+            if ladder.is_some() && labeled_button(ui, Icon::Check, hints::folder_loader::WRITE.name, Weight::Plain).explained(&hints::folder_loader::WRITE).clicked()
             {
                 asks.push(LoaderAsk::WriteNow);
             }

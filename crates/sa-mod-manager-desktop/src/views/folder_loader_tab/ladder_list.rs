@@ -63,7 +63,7 @@ fn rows(ui: &mut egui::Ui, look: &LoaderLook<'_>, asks: &mut Vec<LoaderAsk>)
         if place == loaded
         {
             ui.add_space(8.0);
-            overline(ui, &hints::loader::OUT_OF_USE);
+            overline(ui, &hints::folder_loader::OUT_OF_USE);
         }
         let response = ladder_row(ui, look, row, (place, loaded), top, asks);
         if row.is_loaded()
@@ -113,7 +113,7 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
         Icon::Grip.paint(ui.painter(), pos2(area.left() + 14.0, area.center().y), ICON_SIDE, ink);
     }
     let cell = |from: f32, width: f32| return Rect::from_min_size(pos2(area.left() + from, area.top()), vec2(width, area.height()));
-    let hint = hints::loader::LOADED.now(if row.is_loaded() { "It is loaded" } else { "It is not loaded" });
+    let hint = hints::folder_loader::LOADED.now(if row.is_loaded() { "It is loaded" } else { "It is not loaded" });
     if switch(ui, cell(SWITCH_AT, SWITCH_ROOM), id.with("switch"), row.is_loaded(), &row.name).explained(hint).clicked()
     {
         asks.push(if row.is_loaded() { LoaderAsk::Numbers(vec![(row.folder.clone(), NOT_LOADED)]) } else { LoaderAsk::FollowOrder(row.folder.clone()) });
@@ -127,7 +127,7 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
     let menu = egui::menu::menu_custom_button(&mut menu_ui, button, |ui| row_menu(ui, look, row, (place, loaded), asks)).response;
     let menu_ink = if menu.hovered() || menu.has_focus() { colors.text } else if is_near { colors.muted } else { colors.faint };
     Icon::More.paint(ui.painter(), menu_area.center(), ICON_SIDE, menu_ink);
-    menu.explained(&hints::loader::MENU);
+    menu.explained(&hints::folder_loader::MENU);
 
     let number_from = area.right() - MENU_ROOM - NUMBER_ROOM;
     let has_bar = area.width() >= WITH_BAR;
@@ -145,7 +145,7 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
         {
             let bar = Rect::from_center_size(pos2(number_from - 12.0 - BAR_ROOM / 2.0, area.center().y), vec2(BAR_ROOM, BAR_HEIGHT));
             paint_bar(ui, bar, row, look.limit);
-            let hint = hints::loader::BAR.now(format!("{} of {}", row.priority, look.limit));
+            let hint = hints::folder_loader::BAR.now(format!("{} of {}", row.priority, look.limit));
             is_on_figure |= ui.interact(bar.expand2(vec2(0.0, AROUND_BAR)), id.with("bar"), Sense::hover()).explained(hint).contains_pointer();
             number_from - BAR_ROOM - 26.0
         }
@@ -160,7 +160,7 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
     };
     if let Some(figure) = paint_words(ui, row, Rect::from_min_max(pos2(area.left() + NAME_AT, area.top()), pos2(words_to, area.bottom())))
     {
-        let hint = hints::loader::WINS.now(format!("It wins {} of {}", thousands(row.won), thousands(row.shared)));
+        let hint = hints::folder_loader::WINS.now(format!("It wins {} of {}", thousands(row.won), thousands(row.shared)));
         is_on_figure |= ui.interact(figure, id.with("wins"), Sense::hover()).explained(hint).contains_pointer();
     }
     response.context_menu(|ui| row_menu(ui, look, row, (place, loaded), asks));
@@ -172,7 +172,7 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
     {
         asks.push(LoaderAsk::Details(row.mod_id.clone()));
     }
-    return if is_on_figure { response } else { response.explained(hints::loader::FOLDER.named(&row.name).now(where_it_stands(row, place, loaded))) };
+    return if is_on_figure { response } else { response.explained(hints::folder_loader::FOLDER.named(&row.name).now(where_it_stands(row, place, loaded))) };
 }
 
 /// The place and the number of a folder, where that comes from, and how the folder is called.
@@ -253,7 +253,7 @@ fn priority_field(ui: &mut egui::Ui, row: &LadderRow, limit: i32) -> Option<i32>
     let in_change = ui.data(|data| return data.get_temp::<i32>(kept));
     let mut value = in_change.unwrap_or(row.priority);
     let ink = colors(ui);
-    let hint = hints::loader::NUMBER.now(if row.is_pinned { "You gave this number" } else { "Given by the order of the mods" });
+    let hint = hints::folder_loader::NUMBER.now(if row.is_pinned { "You gave this number" } else { "Given by the order of the mods" });
     ui.visuals_mut().override_text_color = Some(if row.is_pinned || in_change.is_some() { theme::ink(ui, ink.accent) } else { ink.muted });
     let number = egui::DragValue::new(&mut value).range(NOT_LOADED..=limit.max(row.priority)).speed(PRIORITY_DRAG_STEP);
     let response = ui.add_sized(ui.available_size(), number).explained(hint);
@@ -292,19 +292,19 @@ fn row_menu(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place, l
         {
             if place > 0
             {
-                entry(ui, &hints::loader::WIN_ALL, || return LoaderAsk::Numbers(look.ladder.moved(place, 0, look.limit)), asks);
+                entry(ui, &hints::folder_loader::WIN_ALL, || return LoaderAsk::Numbers(look.ladder.moved(place, 0, look.limit)), asks);
             }
             if place.saturating_add(1) < loaded
             {
-                entry(ui, &hints::loader::GIVE_WAY, || return LoaderAsk::Numbers(look.ladder.moved(place, loaded, look.limit)), asks);
+                entry(ui, &hints::folder_loader::GIVE_WAY, || return LoaderAsk::Numbers(look.ladder.moved(place, loaded, look.limit)), asks);
             }
             if row.is_pinned
             {
-                entry(ui, &hints::loader::FOLLOW, || return LoaderAsk::FollowOrder(row.folder.clone()), asks);
+                entry(ui, &hints::folder_loader::FOLLOW, || return LoaderAsk::FollowOrder(row.folder.clone()), asks);
             }
             ui.separator();
         }
-        entry(ui, hints::loader::FILES.named(format!("Its {}", counted(row.files, "file", "files"))), || return LoaderAsk::Files(row.name.clone()), asks);
-        entry(ui, hints::loader::DETAILS.named("Details of the mod\u{2026}"), || return LoaderAsk::Details(row.mod_id.clone()), asks);
+        entry(ui, hints::folder_loader::FILES.named(format!("Its {}", counted(row.files, "file", "files"))), || return LoaderAsk::Files(row.name.clone()), asks);
+        entry(ui, hints::folder_loader::DETAILS.named("Details of the mod\u{2026}"), || return LoaderAsk::Details(row.mod_id.clone()), asks);
     });
 }

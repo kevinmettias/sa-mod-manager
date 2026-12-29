@@ -81,7 +81,7 @@ fn told_of_group(viewer: &ContentViewer, group: &ViewerGroup<'_>) -> String
         ViewerGrouping::None => "",
         ViewerGrouping::Winner => "The files that this mod wins",
         ViewerGrouping::Folder => "The files in this folder of the game",
-        ViewerGrouping::RuntimeFolder => "The files in this folder of the mod loader",
+        ViewerGrouping::RuntimeFolder => "The files in this folder of the loader",
     }
     .to_string();
     if viewer.badges.contains(&ViewerBadge::Priority)

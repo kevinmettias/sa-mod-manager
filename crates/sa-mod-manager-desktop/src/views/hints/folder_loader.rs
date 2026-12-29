@@ -2,7 +2,7 @@
 
 hints! {
     PAGE = "The loader" {
-        what: "The loader brings mods into the game while it starts. It gives each mod a folder of its own and hands its files to the game while it runs. Here stand the folders of the mods that are on, with their numbers. Where two bring the same file, the higher number wins.",
+        what: "The loader brings mods into the game while it starts, each from a folder of its own. Here stand the folders of the mods that are on, with their numbers, which are their priority. Where two bring the same file, the higher number wins.",
         why: "One number decides which of two mods you see, without deleting or renaming any file.",
         when: "When two mods fight over the same file, or one of them does not show up in the game.",
     }

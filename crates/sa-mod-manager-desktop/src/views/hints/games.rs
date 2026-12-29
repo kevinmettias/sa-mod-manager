@@ -27,7 +27,7 @@ hints! {
         when: "When the search did not find your game.",
     }
     GAME_COVER = "A game on this computer" {
-        what: "Below the cover stand how far its newest save is, by the game's own percentage where it has one, the mods that are on in its active profile, your time in it, and when you played last. The mark Open is on the open game. A click opens a game on its Overview.",
+        what: "Under the cover you see how far your newest save is, in the game's own percentage where it has one, which mods are on, how long you have played and when you last did. A click opens the game on its Overview.",
         why: "You see how your games stand beside each other, and one click takes you to any of them.",
         when: "When you want to switch to another game, or cannot decide what to play.",
     }

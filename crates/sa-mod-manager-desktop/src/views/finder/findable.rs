@@ -7,6 +7,7 @@ use super::super::compact_text::distance_in_words;
 use super::super::hint::Hint;
 use super::super::hints;
 use super::super::icons::Icon;
+use super::super::navigation::page_look;
 use super::super::state_marks::CategoryLook;
 use super::super::super::state::UiTab;
 use super::super::super::window::{Checklist, LibraryEntry};
@@ -231,7 +232,8 @@ pub(super) fn find(entries: Vec<Entry>, search: &str, recent: &[String]) -> Vec<
     {
         kinds.push((Fit::Whole, Found { kind: Kind::Recent, entries: opened, more: 0 }));
     }
-    kinds.sort_by_key(|(best, found)| return (*best, found.kind));
+    // What a thing does is told after the things themselves, however well its name fits.
+    kinds.sort_by_key(|(best, found)| return (found.kind == Kind::Explanation, *best, found.kind));
     let has_others = kinds.len() > 1;
     return kinds
         .into_iter()
@@ -253,6 +255,7 @@ pub(super) fn of_hints() -> impl Iterator<Item = Entry>
     return hints::with_their_pages().map(|(tab, hint)| {
         let mut entry = Entry::new((Kind::Explanation, Goal::Explained(tab, hint)), Sign::Icon(Icon::Help), hint.name, hint.what);
         entry.words = format!("{} {}", hint.why, hint.when);
+        entry.end = page_look(tab).1.to_string();
         return entry;
     });
 }
