@@ -20,8 +20,9 @@ use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::progress::{Availability, CategoryProgress, GameGain, ItemStanding};
+use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::regions::Tally;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
@@ -52,6 +53,8 @@ pub(super) struct ListedCategory<'m>
     /// The count beside its figures, with the word after it: of what the filters look
     /// for, or of what can be done now.
     counted: Option<(usize, &'static str)>,
+    /// All that can be done now of it is taken back again by the story.
+    is_in_vain: bool,
     /// What opens first, where nothing that is left of it can be done yet.
     opens: Option<&'m ItemStanding>,
 }
@@ -61,6 +64,8 @@ pub(super) enum Beside<'w>
 {
     Nothing,
     Count(usize, &'w str),
+    /// A quiet word in place of a count.
+    Word(&'w str),
     /// All that is left has to wait.
     Lock,
 }
@@ -75,7 +80,7 @@ fn closed_categories(map: &ShownMap) -> HashMap<&str, &ItemStanding>
         let opening = match Standing::of(marker)
         {
             Standing::Done | Standing::Missed => continue,
-            Standing::Open | Standing::Unknown => None,
+            Standing::Open | Standing::Unknown | Standing::InVain => None,
             Standing::Later => marker.standing.as_ref(),
         };
         let nearer = |known: Option<&'_ ItemStanding>| return known.is_some_and(|known| return opening.is_some_and(|opening| return away(known) <= away(opening)));
@@ -105,6 +110,8 @@ impl<'m> ListedCategories<'m>
     {
         let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
         let now = counts_now(panel, map).then(|| return panel.let_through_now(map));
+        let lasts = |marker: &&MapMarker| return marker.can_be_done_now() && Standing::of(marker) != Standing::InVain;
+        let lasting: HashSet<&str> = map.model.markers.iter().filter(lasts).map(|marker| return marker.category.as_str()).collect();
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         // In one region something else may open first.
@@ -135,7 +142,8 @@ impl<'m> ListedCategories<'m>
                 Some(counts) => counts.get(layer.category.as_str()).map(|count| return (*count, NOW)),
                 None => wanted.filter(|count| return *count > 0).zip(panel.wanted_word()),
             };
-            part.push(ListedCategory { report, tally, counted, opens: closed.get(layer.category.as_str()).copied() });
+            let is_in_vain = matches!(counted, Some((1.., NOW))) && !lasting.contains(layer.category.as_str());
+            part.push(ListedCategory { report, tally, counted, is_in_vain, opens: closed.get(layer.category.as_str()).copied() });
         }
         let is_ahead = |category: &ListedCategory<'_>| {
             let report = category.report;
@@ -342,6 +350,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     let room = Rect::from_x_y_ranges(left..=right, row.y_range());
     let beside = match (listed.counted, listed.opens)
     {
+        (Some(_), _) if listed.is_in_vain => Beside::Word(Standing::InVain.word()),
         (Some((count, word)), _) => Beside::Count(count, word),
         (None, Some(_)) => Beside::Lock,
         (None, None) => Beside::Nothing,
@@ -409,14 +418,22 @@ pub(super) fn tally_line(
     let ink = if tally.is_complete() { colors.done } else { colors.muted };
     let small = |text: String, font: egui::FontId, ink: Color32| return painter.layout_no_wrap(text, font, ink);
     let is_locked = matches!(between, Beside::Lock);
-    let counted = if let Beside::Count(count, word) = between { Some((count, word)) } else { None };
-    let count = counted.map(|(count, word)| {
-        let (font, ink) = match word
+    let told = match between
+    {
+        Beside::Count(count, word) => Some((format!("{count} {word}"), word == NOW)),
+        Beside::Word(word) => Some((word.to_string(), false)),
+        Beside::Nothing | Beside::Lock => None,
+    };
+    let count = told.map(|(words, is_now)| {
+        let (font, ink) = if is_now
         {
-            NOW => (theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.accent)),
-            _ => (egui::FontId::proportional(theme::SMALL_SIZE), colors.muted),
+            (theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.accent))
+        }
+        else
+        {
+            (egui::FontId::proportional(theme::SMALL_SIZE), colors.muted)
         };
-        return (small(format!("{count} {word}"), font, ink), ink);
+        return (small(words, font, ink), ink);
     });
     let figure = small(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
     let whole_name = shortened_line(ui, name, f32::INFINITY, colors.text).size().x;
@@ -499,6 +516,7 @@ fn state_in_words((listed, gain): (&ListedCategory<'_>, Option<&GameGain>), is_s
     let count = listed.counted.map(|(count, word)| {
         return match word
         {
+            NOW if listed.is_in_vain => format!("{count} can be done now, but the story takes them back again. They are better done later."),
             NOW => format!("{count} can be done now."),
             "left" => format!("{count} left among what the filters let through."),
             _ => format!("{count} fit the search and the filters."),
@@ -532,7 +550,7 @@ pub(super) mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
-    use super::super::super::first_of_kind::tests::too_hard;
+    use super::super::super::first_of_kind::tests::{taken_back, too_hard};
     use crate::capabilities::world_map::{MapMarker, MarkerState};
 
     #[test]
@@ -631,6 +649,28 @@ pub(super) mod tests
         (panel.only_missing, panel.character) = (true, None);
         panel.search = "a".to_string();
         assert!(told(&panel, &map).iter().flatten().all(|(_, word)| return *word == "left"), "the search counts what it finds");
+    }
+
+    #[test]
+    fn a_category_that_the_story_takes_back_is_named_quietly()
+    {
+        let mut map = sample_map();
+        map.model.progress.categories = ["tags", "jumps"].map(category).to_vec();
+        // Neither of the two jumps is done.
+        let id = "jumps";
+        for marker in map.model.markers.iter_mut().filter(|marker| return marker.category == id)
+        {
+            marker.standing = Some(taken_back());
+        }
+        let is_quiet = |map: &ShownMap| {
+            let listed = ListedCategories::of(&MapPanelState::default(), map).fitting;
+            return listed.iter().find(|category| return category.report.id == id).expect("it is listed").is_in_vain;
+        };
+        assert!(is_quiet(&map));
+        let open = map.model.markers.iter_mut().find(|marker| return marker.category == id && marker.can_be_done_now()).expect("one of them");
+        assert_eq!(Standing::of(open), Standing::InVain);
+        open.standing = Some(too_hard());
+        assert!(!is_quiet(&map), "one of them stays done, so there is something to go for");
     }
 
     #[test]

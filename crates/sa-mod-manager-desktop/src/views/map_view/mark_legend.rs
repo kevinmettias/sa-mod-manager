@@ -49,6 +49,7 @@ fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static Hint)>
     let words = [
         (Standing::Open, open),
         (Standing::Later, &hints::map::MARK_LATER),
+        (Standing::InVain, &hints::map::MARK_IN_VAIN),
         (Standing::Done, &hints::map::MARK_DONE),
         (Standing::Missed, &hints::map::MARK_MISSED),
         (Standing::Unknown, &hints::map::MARK_UNKNOWN),

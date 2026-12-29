@@ -5532,3 +5532,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   now until it is saved or another profile is opened, and the button to save it is there only while something changed.
 - The Saves page has its settings below the saves, and the Play page has the three cards about the game folder beside
   each other, so that no column ends in a gap.
+
+### 2026-12-28 — the map keeps quiet about what would be lost
+
+- What the story takes back again is drawn like what comes later and is called "better later", on its card and in the
+  list. In San Andreas the 29 open gang territories hid the next mission and everything else in Los Santos.
+- A closed area in several parts has its words once, on the largest part, and the sign alone on the others.

@@ -8,7 +8,7 @@ use super::hint::Hint;
 use super::hints;
 use super::icons::Icon;
 use super::progress_marks::{INK, paint_sign, paint_tile};
-use crate::capabilities::progress::{Availability, Urgency};
+use crate::capabilities::progress::{Availability, ItemStanding, Urgency};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 const DONE: Color32 = Color32::from_rgb(52, 178, 120);
@@ -106,6 +106,8 @@ pub(super) enum Standing
     Done,
     Unknown,
     Later,
+    /// It can be done now, but the story takes it back again.
+    InVain,
     Missed,
 }
 
@@ -116,6 +118,7 @@ impl Standing
         return match (marker.state, marker.standing.as_ref().map(|standing| return &standing.availability))
         {
             (MarkerState::Done, _) => Self::Done,
+            _ if marker.standing.as_ref().is_some_and(ItemStanding::is_in_vain) => Self::InVain,
             (_, Some(Availability::Later(_))) => Self::Later,
             (_, Some(Availability::Missed { .. })) => Self::Missed,
             (MarkerState::Unknown, _) => Self::Unknown,
@@ -130,7 +133,7 @@ impl Standing
             Self::Open => MISSING,
             Self::Done => DONE,
             Self::Unknown => UNKNOWN,
-            Self::Later => COMES_LATER,
+            Self::Later | Self::InVain => COMES_LATER,
             Self::Missed => MISSED,
         };
     }
@@ -143,6 +146,7 @@ impl Standing
             Self::Done => "done",
             Self::Unknown => "not recorded",
             Self::Later => "comes later",
+            Self::InVain => "better later",
             Self::Missed => "missed",
         };
     }
@@ -156,6 +160,7 @@ impl Standing
             Self::Done => &hints::marker_card::DONE,
             Self::Unknown => &hints::marker_card::NOT_RECORDED,
             Self::Later => &hints::marker_card::COMES_LATER,
+            Self::InVain => &hints::marker_card::BETTER_LATER,
             Self::Missed => &hints::marker_card::MISSED,
         };
     }
@@ -444,7 +449,7 @@ impl<'a> CategoryLook<'a>
         let dull = theme::mixed(self.color, Color32::from_rgb(134, 143, 158), 0.6);
         let (radius, fill, edge, ink) = match standing
         {
-            Standing::Later => (radius * 0.84, DARK_GROUND, dull, dull),
+            Standing::Later | Standing::InVain => (radius * 0.84, DARK_GROUND, dull, dull),
             Standing::Missed => (radius * 0.9, theme::mixed(self.color, Color32::from_rgb(92, 70, 76), 0.75), MISSED, INK),
             Standing::Open | Standing::Unknown | Standing::Done => (radius, self.color, Color32::WHITE, INK),
         };
@@ -456,7 +461,7 @@ impl<'a> CategoryLook<'a>
         };
         match has_room.then(|| return self.game_icon(painter)).flatten()
         {
-            Some(icon) if standing == Standing::Later =>
+            Some(icon) if matches!(standing, Standing::Later | Standing::InVain) =>
             {
                 badge(radius * LATER_ICON_BADGE);
                 icon.paint(painter, center, radius * LATER_ICON_SHARE, true);

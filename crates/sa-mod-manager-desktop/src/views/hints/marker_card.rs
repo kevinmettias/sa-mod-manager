@@ -77,6 +77,11 @@ hints! {
         why: "It saves you a trip to a place where nothing would happen.",
         when: "When you plan ahead, or wonder why nobody is there.",
     }
+    BETTER_LATER = "Better later" {
+        what: "It can be done now, but a mission that is still to come takes it back again. The card names that mission.",
+        why: "Time that you spend on it now would be lost.",
+        when: "Leave it until after that mission, unless it is fun or brings something that you need today.",
+    }
     MISSED = "Missed" {
         what: "It can no longer be done in this save, because the story went past it or something it needs is missed. An earlier save may still have it.",
         why: "It tells you to stop looking for it here.",

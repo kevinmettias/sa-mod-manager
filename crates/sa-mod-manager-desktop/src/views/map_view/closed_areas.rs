@@ -64,6 +64,8 @@ const TWO_LINES_WEIGHT: f32 = 0.1;
 /// The mark of a plate and the room around its words.
 const MARK_ROOM: f32 = 28.0;
 const PLATE_ROOM: [f32; 2] = [MARK_ROOM + 10.0, 10.0];
+/// The plate of a sign without words.
+const SIGN_ALONE: egui::Vec2 = vec2(32.0, 26.0);
 
 /// Half the size of a barrier's mark, and how far beside it the pointer still means it.
 const BARRIER: f32 = 5.5;
@@ -164,29 +166,35 @@ pub(super) struct ClosedLabel
     area: Arc<ClosedArea>,
 }
 
-/// A word for every closed part that is large enough, beside what the marks
-/// cover where there is room.
+/// A word for every closed area with a part that is large enough, beside what the marks
+/// cover where there is room. It stands on the largest part that is seen. Any other part
+/// of the same area has the sign alone: to read the same words twice tells nothing new.
 pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect, obstacles: &Obstacles) -> Vec<ClosedLabel>
 {
     let mut labels: Vec<ClosedLabel> = Vec::new();
     for shape in shapes
     {
-        for part in seen_parts(painter, shape, placed).filter(|part| return on_screen(placed, part.bounds).width() >= NARROWEST_NAMED)
+        let mut parts: Vec<&AreaPart> = seen_parts(painter, shape, placed).filter(|part| return on_screen(placed, part.bounds).width() >= NARROWEST_NAMED).collect();
+        let seen_of = |part: &AreaPart| return on_screen(placed, part.bounds).intersect(painter.clip_rect()).area();
+        parts.sort_by(|one, other| return seen_of(other).total_cmp(&seen_of(one)));
+        let mut is_named = false;
+        for part in parts
         {
             let taken: Vec<Rect> = labels.iter().map(|label| return label.plate).chain(obstacles.plates.iter().copied()).collect();
             let canvas = painter.clip_rect().shrink(LABEL_ROOM);
             let placed_in = |is_folded: bool| {
-                let letters = lettered(painter, &shape.area, is_folded);
-                let size = vec2(letters.size().x + PLATE_ROOM[0], letters.size().y + PLATE_ROOM[1]);
+                let letters = if is_named { painter.layout_job(egui::text::LayoutJob::default()) } else { lettered(painter, &shape.area, is_folded) };
+                let size = if is_named { SIGN_ALONE } else { vec2(letters.size().x + PLATE_ROOM[0], letters.size().y + PLATE_ROOM[1]) };
                 let (weight, plate) = label_place(part, placed, canvas, size, &taken, &obstacles.marks)?;
                 return Some((if is_folded { weight + TWO_LINES_WEIGHT } else { weight }, plate, letters));
             };
             // On an island narrower than the words they stand on two lines.
-            let forms = [Some(false), shape.area.until.as_ref().map(|_| return true)];
+            let forms = [Some(false), shape.area.until.as_ref().filter(|_| return !is_named).map(|_| return true)];
             let best = forms.into_iter().flatten().filter_map(placed_in).min_by(|one, other| return one.0.total_cmp(&other.0));
             if let Some((_, plate, letters)) = best
             {
                 labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area), area: Arc::clone(&shape.area) });
+                is_named = true;
             }
         }
     }
@@ -463,6 +471,26 @@ mod tests
         assert_eq!(closed_color(&area), YELLOW, "a star or two");
         (area.stars, area.until) = (0, Some(Opening { category: "missions".to_string(), item: "peace".to_string(), name: "Peace".to_string() }));
         assert_eq!(label_of(&area), "The mainland: beware until “Peace”");
+    }
+
+    #[test]
+    fn an_area_in_two_parts_has_its_words_once_on_the_larger_one()
+    {
+        let square = |from: [f32; 2], side: f32| {
+            let [left, top] = from;
+            return AreaPart::new(vec![pos2(left, top), pos2(left + side, top), pos2(left + side, top + side), pos2(left, top + side)]).expect("an outline");
+        };
+        let shape = ClosedShape { area: Arc::new(closed("The west", Some("The Bridge"))), parts: vec![square([0.0, 0.0], 0.3), square([0.4, 0.4], 0.6)], barriers: Vec::new(), ground: None };
+        let context = egui::Context::default();
+        let mut plates = Vec::new();
+        let canvas = Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 1200.0));
+        let _ = context.run(egui::RawInput { screen_rect: Some(canvas), ..Default::default() }, |context| {
+            let painter = context.layer_painter(egui::LayerId::background());
+            plates = closed_labels(&painter, std::slice::from_ref(&shape), canvas, &Obstacles::default()).into_iter().map(|label| return label.plate).collect();
+        });
+        let [words, sign] = plates.as_slice() else { panic!("one for each part: {plates:?}") };
+        assert!(words.width() > 100.0 && words.center().x > 480.0, "{words:?}");
+        assert!(sign.size() == SIGN_ALONE && sign.center().x < 360.0, "{sign:?}");
     }
 
     #[test]

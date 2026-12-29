@@ -141,7 +141,7 @@ fn what_is_short<'s>(standings: impl Iterator<Item = &'s ItemStanding>) -> Optio
 pub(super) mod tests
 {
     use super::*;
-    use crate::capabilities::progress::{Availability, Facts, LowSkill};
+    use crate::capabilities::progress::{Ending, Availability, Facts, LowSkill};
 
     /// What can be done now, once somebody has trained for it.
     pub(in super::super) fn too_hard() -> ItemStanding
@@ -149,6 +149,23 @@ pub(super) mod tests
         let training = vec![LowSkill { name: "Driving".to_string(), from: 100, to: 200, seconds: None }];
         let facts = Facts { training, ..Facts::default() };
         return ItemStanding { availability: Availability::Now { ends: None }, facts, name: "8-Track".to_string(), category: "races".to_string() };
+    }
+
+    /// What can be done now and is taken back by a later mission.
+    pub(in super::super) fn taken_back() -> ItemStanding
+    {
+        let ending = Ending {
+            key: "missions/sabre".to_string(),
+            name: "The Sabre".to_string(),
+            decided_in: None,
+            away: 1,
+            missions: 1,
+            at_any_time: false,
+            again_after: vec!["Home".to_string()],
+            takes_back: true,
+            then: None,
+        };
+        return ItemStanding { availability: Availability::Now { ends: Some(ending) }, facts: Facts::default(), name: "Ground".to_string(), category: "ground".to_string() };
     }
 
     #[test]

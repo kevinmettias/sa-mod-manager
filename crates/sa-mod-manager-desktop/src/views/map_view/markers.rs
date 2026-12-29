@@ -701,7 +701,7 @@ pub(super) fn urgency_of(marker: &MapMarker) -> u8
     {
         Standing::Done => 0,
         Standing::Missed => 1,
-        Standing::Later => 2,
+        Standing::Later | Standing::InVain => 2,
         Standing::Unknown => 3,
         Standing::Open => 4,
     };
@@ -792,7 +792,7 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
     {
         // What is the most urgent here stands for the place.
         let front = map.model.markers.get(spot.front).map(Standing::of);
-        spot.is_waiting = !spot.is_faded && matches!(front, Some(Standing::Later | Standing::Missed));
+        spot.is_waiting = !spot.is_faded && matches!(front, Some(Standing::Later | Standing::InVain | Standing::Missed));
     }
     return spots;
 }

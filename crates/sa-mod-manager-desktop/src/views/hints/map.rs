@@ -258,6 +258,11 @@ hints! {
         why: "You do not go to a place where nothing happens yet.",
         when: "When a place seems to be empty in the game although it is on the map.",
     }
+    MARK_IN_VAIN = "Better later" {
+        what: "The same quiet mark for something that could be done now, but that the story takes back again later on. Point at it to see with which mission.",
+        why: "It does not draw you to work that would be lost.",
+        when: "When you wonder why something you can do is not shown in its bright colours.",
+    }
     MARK_DONE = "Done" {
         what: "A small green spot, with a tick in it once you are close enough. Your save says that this is done.",
         why: "What is finished stays on the map but steps back behind what is left.",
