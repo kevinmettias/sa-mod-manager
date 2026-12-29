@@ -6,9 +6,10 @@
 use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, mutex::Mutex, pos2, vec2};
 use std::sync::Arc;
 use super::asked_leg::AskedLeg;
-use super::canvas::{PlayerMarks, begin_tiles, paint_tiles};
+use super::canvas::{PLAYER_MARK, PlayerMarks, begin_tiles, paint_tiles};
 use super::hover_card::marker_hint;
 use super::lettering::{NameChoice, draw_district_names, note, note_size};
+use super::making_room::{Asides, beside_the_player};
 use super::map_outline::READING;
 use super::name_motion::NameMotion;
 use super::name_room::Obstacles;
@@ -57,6 +58,9 @@ const EDGE_ROOM: f32 = 12.0;
 
 /// The room around the player's mark that no name covers.
 const PLAYER_ROOM: f32 = 34.0;
+
+/// Between the player's dot and a mark beside it.
+const PLAYER_GAP: f32 = 3.0;
 
 /// How far a name stands from its mark.
 const NAME_GAP: f32 = 7.0;
@@ -214,20 +218,56 @@ fn places_of(map: &ShownMap, markers: &[&MapMarker]) -> Vec<Pos2>
     return markers.iter().filter_map(|marker| return map.place(marker)).collect();
 }
 
+/// The room that the marks make for whom the player can be, and for each other. Each is a place on the
+/// picture with its point on the screen; `fixed` are points that stay.
+fn asides_of(marks: &[(Pos2, Pos2)], fixed: &[Pos2], players: &[Pos2]) -> Asides
+{
+    let players: Vec<(Pos2, f32)> = players.iter().map(|at| return (*at, PLAYER_MARK + PLAYER_GAP)).collect();
+    let is_on_player = |point: Pos2| return players.iter().any(|(at, reach)| return at.distance(point) < reach + MARK_RADIUS);
+    let (over, free): (Vec<_>, Vec<_>) = marks.iter().copied().partition(|(_, point)| return is_on_player(*point));
+    let mut stay: Vec<(Pos2, f32)> = fixed.iter().map(|at| return (*at, MARK_RADIUS)).collect();
+    let mut beside = Vec::new();
+    for (place, point) in over
+    {
+        let others: Vec<(Pos2, f32)> = stay.iter().copied().chain(free.iter().map(|(_, at)| return (*at, MARK_RADIUS))).collect();
+        let aside = beside_the_player((point, MARK_RADIUS), &players, &others);
+        stay.push((pos2(point.x + aside.x, point.y + aside.y), MARK_RADIUS));
+        beside.push((place, aside));
+    }
+    stay.extend(players);
+    let mut asides = Asides::of(&free, MARK_RADIUS, &stay);
+    for (place, aside) in beside
+    {
+        asides.put(place, aside);
+    }
+    return asides;
+}
+
 /// Where the name of a mark stands: beside it, or where nothing else is.
 fn place_of_name(canvas: Rect, mark: Pos2, letters: egui::Vec2, taken: &[Rect]) -> Option<(Pos2, Align2)>
 {
     let away = MARK_RADIUS + NAME_GAP;
-    let sides = [
+    let beside = [
         (pos2(mark.x + away, mark.y), Align2::LEFT_CENTER),
         (pos2(mark.x - away, mark.y), Align2::RIGHT_CENTER),
         (pos2(mark.x, mark.y - away), Align2::CENTER_BOTTOM),
         (pos2(mark.x, mark.y + away), Align2::CENTER_TOP),
     ];
-    return sides.into_iter().find(|(at, anchor)| {
+    // Near an edge a long name reaches to one side only. There it may not come close to
+    // another mark, whose name it would seem to be.
+    let slid = [
+        (pos2(mark.x + MARK_RADIUS, mark.y - away), Align2::RIGHT_BOTTOM),
+        (pos2(mark.x - MARK_RADIUS, mark.y - away), Align2::LEFT_BOTTOM),
+        (pos2(mark.x + MARK_RADIUS, mark.y + away), Align2::RIGHT_TOP),
+        (pos2(mark.x - MARK_RADIUS, mark.y + away), Align2::LEFT_TOP),
+    ];
+    let is_free = |(at, anchor): &(Pos2, Align2), apart: f32| {
         let area = anchor.anchor_size(*at, letters);
-        return canvas.shrink(NAME_GAP).contains_rect(area) && !taken.iter().any(|other| return other.intersects(area));
-    });
+        let is_own = |other: &Rect| return other.center().distance(mark) < 0.5 && other.width() < away * 2.0;
+        return canvas.shrink(NAME_GAP).contains_rect(area) && !taken.iter().any(|other| return !is_own(other) && other.expand(apart).intersects(area));
+    };
+    let place = beside.into_iter().find(|place| return is_free(place, 0.0));
+    return place.or_else(|| return slid.into_iter().find(|place| return is_free(place, NAME_GAP * 2.0)));
 }
 
 impl ManagerWindow
@@ -399,10 +439,24 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     let others = markers.iter().copied().filter(|marker| return !next.iter().any(|stop| return MarkerKey::of(stop).is(marker)));
     let markers: Vec<&MapMarker> = next.iter().copied().chain(others).collect();
     let numbers = route.map(|route| return StopNumbers::lay_out(&painter, map, route, placed, (MARK_RADIUS, STOPS_SHOWN))).unwrap_or_default();
-    let spots: Vec<(&MapMarker, Pos2)> = markers.iter().filter_map(|marker| return Some((*marker, placed.lerp_inside(map.place(marker)?.to_vec2())))).collect();
+    let places: Vec<(&MapMarker, Pos2)> = markers.iter().filter_map(|marker| return Some((*marker, map.place(marker)?))).collect();
+    let on_screen = |place: Pos2| return placed.lerp_inside(place.to_vec2());
+    let players_at: Vec<Pos2> = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).map(on_screen).collect();
+    // The stops of a route have their numbers beside them, and stay.
+    let (stops, others) = places.split_at(next.len().min(places.len()));
+    let fixed: Vec<Pos2> = stops.iter().map(|(_, place)| return on_screen(*place)).collect();
+    let asides = if places.len() > MOST_NAMES
+    {
+        Asides::default()
+    }
+    else
+    {
+        asides_of(&others.iter().map(|(_, place)| return (*place, on_screen(*place))).collect::<Vec<_>>(), &fixed, &players_at)
+    };
+    let asides = asides.eased(ui.ctx(), (ui.id().with("land_marks_aside"), picture_id));
+    let spots: Vec<(&MapMarker, Pos2)> = places.iter().map(|(marker, place)| return (*marker, asides.aside(*place, on_screen(*place)))).collect();
     let mut taken: Vec<Rect> = spots.iter().map(|(_, at)| return Rect::from_center_size(*at, vec2(MARK_RADIUS * 2.0, MARK_RADIUS * 2.0))).collect();
-    let saved_at = map.model.players.first().and_then(|player| return map.place_of(player.world)).map(|at| return placed.lerp_inside(at.to_vec2()));
-    taken.extend(saved_at.map(|at| return Rect::from_center_size(at, vec2(PLAYER_ROOM, PLAYER_ROOM))));
+    taken.extend(players_at.iter().map(|at| return Rect::from_center_size(*at, vec2(PLAYER_ROOM, PLAYER_ROOM))));
     taken.extend(numbers.covered().chain(sign.iter().map(|sign| return sign.area)));
     // With a route the stops are what matters, and all else steps back.
     let named = if route.is_some() { next.len() } else if spots.len() <= MOST_NAMES { spots.len() } else { 0 };
@@ -436,7 +490,6 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
         return near.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, marker)| return marker);
     });
     let saved = players.draw(&painter, false, pointer);
-    let told = players.draw(&painter, true, pointer).or(saved);
     // Of a short list every place has its whole mark.
     let is_whole = |marker: &MapMarker| return spots.len() <= MOST_NAMES || rows.is_none_or(|rows| return rows.has(marker));
     let (dots, whole): (Vec<_>, Vec<_>) = spots.iter().enumerate().partition(|(_, (marker, _))| return !is_whole(marker));
@@ -465,6 +518,8 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
             painter.circle_stroke(*at, radius + 4.0, Stroke::new(2.5_f32, Color32::WHITE.gamma_multiply(near)));
         }
     }
+    // Who plays right now sees where they are, whatever lies there.
+    let told = players.draw(&painter, true, pointer).or(saved);
     numbers.draw(&painter);
     players.draw_names(&painter);
     for (name, corner, anchor) in names
@@ -609,6 +664,22 @@ mod tests
     }
 
     #[test]
+    fn marks_leave_the_player_in_sight_and_the_stops_where_they_are()
+    {
+        let (player, stop) = (pos2(200.0, 150.0), pos2(228.0, 150.0));
+        let marks = [(pos2(0.1, 0.1), pos2(203.0, 148.0)), (pos2(0.2, 0.2), pos2(196.0, 155.0)), (pos2(0.9, 0.9), pos2(500.0, 90.0))];
+        let asides = asides_of(&marks, &[stop], &[player, pos2(500.0, 200.0)]);
+        let stand: Vec<Pos2> = marks.iter().map(|(place, point)| return asides.aside(*place, *point)).collect();
+        for (index, at) in stand.iter().enumerate()
+        {
+            assert!(at.distance(player) >= PLAYER_MARK + MARK_RADIUS, "{at:?} lies over the player");
+            assert!(at.distance(stop) > MARK_RADIUS * 1.5, "{at:?} lies over the stop");
+            assert!(stand.iter().skip(index.saturating_add(1)).all(|other| return other.distance(*at) > MARK_RADIUS * 1.5), "{stand:?}");
+        }
+        assert_eq!(stand.last(), Some(&pos2(500.0, 90.0)), "what is alone stays on its place");
+    }
+
+    #[test]
     fn a_name_goes_to_the_side_that_is_free_and_on_the_picture()
     {
         let side = |mark: Pos2, taken: &[Rect]| return place_of_name(CANVAS, mark, LETTERS, taken).map(|(_, anchor)| return anchor);
@@ -616,6 +687,9 @@ mod tests
         assert_eq!(side(pos2(560.0, 150.0), &[]), Some(Align2::RIGHT_CENTER), "it would be cut off on the right");
         let on_both_sides = [Rect::from_min_max(pos2(320.0, 140.0), pos2(400.0, 160.0)), Rect::from_min_max(pos2(200.0, 140.0), pos2(280.0, 160.0))];
         assert_eq!(side(pos2(300.0, 150.0), &on_both_sides), Some(Align2::CENTER_BOTTOM));
+        let above_too = [on_both_sides.as_slice(), &[Rect::from_min_max(pos2(200.0, 90.0), pos2(400.0, 130.0))]].concat();
+        assert_eq!(side(pos2(300.0, 150.0), &above_too), Some(Align2::CENTER_TOP));
+        assert_eq!(side(pos2(580.0, 260.0), &[Rect::from_min_max(pos2(470.0, 258.0), pos2(560.0, 288.0))]), Some(Align2::RIGHT_BOTTOM), "it reaches to the other side");
         assert_eq!(side(pos2(300.0, 150.0), &[CANVAS]), None, "no name rather than one over another");
     }
 }

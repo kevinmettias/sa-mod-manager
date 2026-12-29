@@ -86,10 +86,10 @@ impl Asides
         }
     }
 
-    /// The same on the way there from where the marks were a frame ago, on this picture.
-    pub(super) fn eased(self, context: &egui::Context, picture: usize) -> Self
+    /// The same on the way there from where the marks were a frame ago, on this picture. `id`
+    /// tells one map from another that shows the same.
+    pub(super) fn eased(self, context: &egui::Context, (id, picture): (egui::Id, usize)) -> Self
     {
-        let id = egui::Id::new("map_marks_aside");
         let before = context.data(|data| return data.get_temp::<(usize, Self)>(id)).filter(|(of, _)| return *of == picture);
         let shown = match before
         {
@@ -251,7 +251,7 @@ mod tests
         let context = egui::Context::default();
         let shown = |wanted: &Asides| {
             let mut shown = Asides::default();
-            let _ = context.run(egui::RawInput::default(), |context| shown = wanted.clone().eased(context, 1));
+            let _ = context.run(egui::RawInput::default(), |context| shown = wanted.clone().eased(context, (egui::Id::new("a map"), 1)));
             return shown;
         };
         assert_eq!(shown(&Asides::default()), Asides::default());

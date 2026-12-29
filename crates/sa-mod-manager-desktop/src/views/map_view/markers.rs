@@ -312,7 +312,7 @@ impl Marks
         let homes = single.chain(together).collect();
         let picture = map.picture.as_ref().map_or(0, |picture| return Arc::as_ptr(picture).addr());
         self.travel = Travel::follow(context, picture, homes);
-        self.asides = self.asides.eased(context, picture);
+        self.asides = self.asides.eased(context, (egui::Id::new("map_marks_aside"), picture));
         self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, RESIZE_SECONDS);
         return self;
     }
