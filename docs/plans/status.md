@@ -5682,3 +5682,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - A value that one save does not have and that is 0 or "no" in the other is no difference: the four empty places in the
   garage of a house bought since, or the ammunition of a slot that is not there.
+
+### 2026-12-29 — the save editor of GTA IV gives weapons
+
+- "Weapons" has a row for each slot in use, with the weapons of that slot to choose from, and "A weapon in every slot"
+  fills the empty ones with the most rounds. In the main game only: the episodes have weapons of their own.
+- `edit = { one_of = [0, 7, 9] }` in a layout: only these numbers, in place of `min` and `max`.
+- Not tried in the game yet.

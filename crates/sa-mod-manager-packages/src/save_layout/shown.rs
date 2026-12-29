@@ -117,7 +117,7 @@ mod tests
             description: String::new(),
             confidence: Confidence::Verified,
             source: String::new(),
-            edit: Some(EditBounds { min: Some(0.into()), max: Some(250_050.into()) }),
+            edit: Some(EditBounds { min: Some(0.into()), max: Some(250_050.into()), one_of: Vec::new() }),
             closed_by: None,
             in_file_name: false,
             bits: None,
@@ -135,7 +135,7 @@ mod tests
             return AnnotatedField {
                 kind: FieldType::F32,
                 scale: None,
-                edit: Some(EditBounds { min: Some(0.into()), max: serde_json::Number::from_f64(0.85) }),
+                edit: Some(EditBounds { min: Some(0.into()), max: serde_json::Number::from_f64(0.85), one_of: Vec::new() }),
                 ..cents(serde_json::json!(value))
             };
         };

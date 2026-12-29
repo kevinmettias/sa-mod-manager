@@ -120,6 +120,9 @@ pub struct EditBounds
     pub min: Option<serde_json::Number>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max: Option<serde_json::Number>,
+    /// The only numbers it takes; empty when it takes all between the bounds.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub one_of: Vec<i64>,
 }
 
 impl EditBounds
@@ -133,7 +136,15 @@ impl EditBounds
         let is_above = |bound: &serde_json::Number| {
             return bound.as_f64().is_some_and(|bound| return value.total_cmp(&bound) == std::cmp::Ordering::Greater);
         };
-        return !self.min.as_ref().is_some_and(is_below) && !self.max.as_ref().is_some_and(is_above);
+        return !self.min.as_ref().is_some_and(is_below) && !self.max.as_ref().is_some_and(is_above) && self.is_listed(value);
+    }
+
+    /// Whether it is one of the numbers the field takes, where it names them.
+    #[must_use]
+    pub fn is_listed(&self, value: f64) -> bool
+    {
+        // cast: allow the numbers that stand for things are small
+        return self.one_of.is_empty() || self.one_of.iter().any(|number| return value.total_cmp(&(*number as f64)) == std::cmp::Ordering::Equal);
     }
 }
 

@@ -436,11 +436,12 @@ fn validate_field_common(
                 &format!("{context}: a format with `decode` takes `edit` only when it has `encode` too"),
             ));
         }
-        if edit.min.is_none() && edit.max.is_none()
+        let has_bounds = edit.min.is_some() || edit.max.is_some();
+        if has_bounds != edit.one_of.is_empty()
         {
             return Err(format_error(
                 format,
-                &format!("{context}: `edit` needs `min`, `max` or both"),
+                &format!("{context}: `edit` needs `min`, `max` or both, or `one_of` in place of them"),
             ));
         }
         if let (Some(min), Some(max)) = (&edit.min, &edit.max)

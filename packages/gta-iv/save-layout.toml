@@ -338,41 +338,81 @@ type = "u32"
 path = "player.weapon.melee"
 at = { anchor = "block", index = 1, plus = 0x74 }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 1, 2, 3], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.handgun"
 at = { anchor = "block", index = 1, plus = 0x78 }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 7, 9], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.shotgun"
 at = { anchor = "block", index = 1, plus = 0x7c }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 10, 11], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.smg"
 at = { anchor = "block", index = 1, plus = 0x80 }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 12, 13], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.rifle"
 at = { anchor = "block", index = 1, plus = 0x84 }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 14, 15], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.sniper"
 at = { anchor = "block", index = 1, plus = 0x88 }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 16, 17], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.heavy"
 at = { anchor = "block", index = 1, plus = 0x8c }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 18], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.thrown"
 at = { anchor = "block", index = 1, plus = 0x90 }
 type = "u32"
+category = "player"
+description = "The weapon in this slot, by its place in the game's list; 0 for none."
+confidence = "documented"
+edit = { one_of = [0, 4, 5], when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.weapon.special"
@@ -385,6 +425,77 @@ at = { anchor = "block", index = 1, plus = 0x98 }
 count = 10
 stride = 2
 element = { type = "u16", description = "Rounds for the weapon in the slot; 65535 is without end." }
+
+# The rounds of a slot by the slot, for a weapon that is put into an empty one.
+[[format.field]]
+path = "player.slot_rounds.handgun"
+at = { anchor = "block", index = 1, plus = 0x9c }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 1500, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.slot_rounds.shotgun"
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 80, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.slot_rounds.smg"
+at = { anchor = "block", index = 1, plus = 0xa0 }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 1200, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.slot_rounds.rifle"
+at = { anchor = "block", index = 1, plus = 0xa2 }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 600, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.slot_rounds.sniper"
+at = { anchor = "block", index = 1, plus = 0xa4 }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 50, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.slot_rounds.heavy"
+at = { anchor = "block", index = 1, plus = 0xa6 }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 8, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.slot_rounds.thrown"
+at = { anchor = "block", index = 1, plus = 0xa8 }
+type = "u16"
+category = "player"
+description = "Rounds for whatever is in this slot."
+confidence = "documented"
+edit = { min = 0, max = 25, when = { field = "header.globals_size", equals = 65055 } }
+source = "docs/formats/gta-iv-save.md"
 
 # Rounds are edited by weapon, so that a slot without one takes none and each
 # weapon stops at the most the game lets the player carry (`ammomax` of its
@@ -3383,6 +3494,28 @@ description = "Raises the money, and the number shown for it, to $1,000,000. Who
 set = [
     { field = "player.money", at_least = 1000000 },
     { field = "player.display_money", at_least = 1000000 },
+]
+
+[[format.preset]]
+id = "weapons"
+name = "A weapon in every slot"
+description = "A baseball bat, pistol, pump shotgun, Micro SMG, assault rifle, combat sniper, rocket launcher and grenades into the slots that are empty, and the most rounds for all. The weapons in hand stay. In the main game only."
+set = [
+    { field = "player.weapon.melee", at_least = 1 },
+    { field = "player.weapon.handgun", at_least = 7 },
+    { field = "player.slot_rounds.handgun", at_least = 1500 },
+    { field = "player.weapon.shotgun", at_least = 10 },
+    { field = "player.slot_rounds.shotgun", at_least = 80 },
+    { field = "player.weapon.smg", at_least = 12 },
+    { field = "player.slot_rounds.smg", at_least = 1200 },
+    { field = "player.weapon.rifle", at_least = 14 },
+    { field = "player.slot_rounds.rifle", at_least = 600 },
+    { field = "player.weapon.sniper", at_least = 16 },
+    { field = "player.slot_rounds.sniper", at_least = 50 },
+    { field = "player.weapon.heavy", at_least = 18 },
+    { field = "player.slot_rounds.heavy", at_least = 8 },
+    { field = "player.weapon.thrown", at_least = 4 },
+    { field = "player.slot_rounds.thrown", at_least = 25 },
 ]
 
 [[format.preset]]

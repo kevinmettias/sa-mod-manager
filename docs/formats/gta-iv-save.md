@@ -666,6 +666,7 @@ that has to change with it is known, and the game reads it when it loads. These 
 |---|---|---|
 | Money, shown money, health, armor and their highest values | block 1 | as in the layout |
 | Rounds for each weapon the player holds | block 1 anchor + 0x98, ten `u16`, one per slot | 1 to the most the game lets the player carry |
+| The weapon in a slot, main game only | block 1 anchor + 0x70, ten `u32`, one per slot | the numbers of that slot in `WeaponInfo.xml` |
 | Hour of the day | block 0 anchor + 0x34 | 0 to 23 |
 | Respect and liking of a friend | the friend's record, see above | 0 to 100, the script's own limits |
 
@@ -680,6 +681,10 @@ that has to change with it is known, and the game reads it when it loads. These 
   65535 is without end, the reward for 100%; SGTA401 and 402 hold more than `ammomax`
   (5000), so the game reads larger numbers too, but the editor does not write them.
   The minigun has no `ammomax` and stays read-only.
+- **Another weapon in a slot:** an empty slot has the number 0 and no rounds, a filled one its weapon and the rounds,
+  and nothing else in the save repeats them. *Verified* in fifteen different sets of slots from saves of all three games;
+  the slots lie in the save once in each. An edit writes the same: a number of the slot itself and rounds up to
+  `ammomax`. *How the game takes a weapon that the editor gave was not tried.*
 - **Hour:** the fraction at `simple_vars.hour_fraction` belongs to the minute alone
   (minute / 60 in all seven saves), so the hour can change without it.
 
@@ -691,7 +696,7 @@ These stay read-only, with the reason:
 | Day, month, day of the week | they belong together, and how is not proven |
 | Weather | three linked values; which pairs are allowed is not proven |
 | Highest wanted level | stored four times, each with a level of chaos that goes with it |
-| Which weapon a slot holds | a number from another slot, or of an episode's weapon in the base game, has no known effect |
+| Which weapon a slot holds, in the episodes | the numbers that each of them takes are not all seen; one from another slot has no known effect |
 | Position | stored twice, and the game goes on at the safehouse; it is shown on the map |
 | Never tired, fast reload, fireproof, free health care | 0 in every save; the effect of another value is not seen |
 | Clothes, statistics | kept again in other blocks or in the scripts' data |

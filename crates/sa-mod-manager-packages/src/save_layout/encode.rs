@@ -162,6 +162,11 @@ fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64, input: &s
             )));
         }
     }
+    if !edit.is_listed(value)
+    {
+        let taken: Vec<String> = edit.one_of.iter().map(i64::to_string).collect();
+        return Err(AppError::Usage(format!("field `{}` takes one of {}, and not {}", field.path, taken.join(", "), input.trim())));
+    }
     return Ok(());
 }
 
@@ -344,7 +349,7 @@ mod tests
 
     fn bounds(max: u64) -> EditBounds
     {
-        return EditBounds { min: Some(0.into()), max: Some(max.into()) };
+        return EditBounds { min: Some(0.into()), max: Some(max.into()), one_of: Vec::new() };
     }
 
     #[test]
@@ -373,7 +378,7 @@ mod tests
     #[test]
     fn a_value_that_does_not_fit_its_bits_is_refused()
     {
-        let open = EditBounds { min: Some(0.into()), max: None };
+        let open = EditBounds { min: Some(0.into()), max: None, one_of: Vec::new() };
         let field = bits_field(1, 2, 1);
         for (edit, input, reason) in [
             (&open, "4", "too few"),

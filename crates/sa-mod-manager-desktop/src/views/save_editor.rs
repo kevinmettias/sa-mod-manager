@@ -710,6 +710,7 @@ mod tests
             edit: bounded.then(|| return crate::capabilities::save_layout::annotated::EditBounds {
                 min: None,
                 max: None,
+                one_of: Vec::new(),
             }),
             closed_by: None,
             in_file_name: false,
@@ -725,6 +726,7 @@ mod tests
         field.edit = Some(crate::capabilities::save_layout::annotated::EditBounds {
             min: Some(0.into()),
             max: Some(500.into()),
+            one_of: Vec::new(),
         });
         field.scale = Some(0.5);
         let row = package_row(&field, 0);

@@ -32,6 +32,7 @@ fn convert_edit(edit: Option<&EditSchema>) -> Option<EditBounds>
     return Some(EditBounds {
         min: edit.min.as_ref().map(|number| number.0.clone()),
         max: edit.max.as_ref().map(|number| number.0.clone()),
+        one_of: edit.one_of.clone(),
     });
 }
 

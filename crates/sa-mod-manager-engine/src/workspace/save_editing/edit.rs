@@ -175,7 +175,7 @@ fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
 /// The limits of a value the package itself writes: those of its type.
 pub(super) fn any_value() -> EditBounds
 {
-    return EditBounds { min: None, max: None };
+    return EditBounds { min: None, max: None, one_of: Vec::new() };
 }
 
 /// Put a new value into the field's bytes.

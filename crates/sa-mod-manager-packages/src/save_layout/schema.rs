@@ -230,6 +230,9 @@ pub(super) struct EditSchema
 {
     pub(super) min: Option<Number>,
     pub(super) max: Option<Number>,
+    /// Only these numbers, in place of `min` and `max`: each stands for a thing.
+    #[serde(default)]
+    pub(super) one_of: Vec<i64>,
     /// Only such a save takes the edit; every save can be read.
     pub(super) when: Option<WhenSchema>,
 }

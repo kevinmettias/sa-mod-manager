@@ -915,3 +915,46 @@ fn a_copy_of_a_save_is_known_by_the_name_the_game_gave_it()
     assert_eq!(known("SLOT412.sav", 16), Some("whole"), "its own name comes before one within it");
     assert_eq!(layout.size_by_name("one.sav.bak", 9), Some(16), "a copy that was cut off");
 }
+
+/// A number that stands for a thing is one of those, and nothing is a hole between them.
+#[test]
+fn a_field_takes_only_the_numbers_it_names()
+{
+    let text = r#"
+[[format]]
+id = "slots"
+match = { size = 4 }
+endian = "little"
+route = true
+field = [
+    { path = "handgun", at = 0, type = "u16", confidence = "verified", edit = { one_of = [0, 7, 9] } },
+    { path = "rounds", at = 2, type = "u16", confidence = "verified", edit = { min = 0, max = 1500 } },
+]
+
+[[format.preset]]
+id = "weapons"
+name = "A weapon"
+description = "Into an empty slot."
+set = [{ field = "handgun", at_least = 7 }, { field = "rounds", at_least = 1500 }]
+"#;
+    let layout = parse_layout(text);
+    let format = layout.match_file("save", 4).expect("it matches");
+    let written = |to: &str| {
+        let save = format.interpret(&[7, 0, 5, 0]).expect("it reads");
+        let handgun = save.fields.first().expect("the handgun");
+        return encode_field_value(handgun, handgun.edit.as_ref().expect("it can be changed"), save.endian, to, &[7, 0]);
+    };
+    assert_eq!(written("9").expect("a weapon"), [9, 0]);
+    let error = written("8").expect_err("a hole").to_string();
+    assert!(error.contains("takes one of 0, 7, 9, and not 8"), "{error}");
+    let given = |bytes: [u8; 4]| {
+        let save = format.interpret(&bytes).expect("it reads");
+        let fitted = format.presets_for(&save).expect("the presets");
+        let changes = fitted.iter().flat_map(|preset| return preset.changes(|_| return None));
+        return changes.map(|change| return format!("{} {}", change.address, change.value.unwrap_or("stays"))).collect::<Vec<_>>();
+    };
+    assert_eq!(given([0, 0, 0, 0]), ["handgun 7", "rounds 1500"], "an empty slot is filled");
+    assert!(!given([9, 0, 0, 0]).contains(&"handgun 7".to_string()), "a weapon in hand stays");
+    let refused = |from: &str, to: &str| return parse_save_layout(&text.replace(from, to)).expect_err("refused").to_string();
+    assert!(refused("one_of = [0, 7, 9]", "min = 0, one_of = [0, 7, 9]").contains("`one_of` in place of them"));
+}

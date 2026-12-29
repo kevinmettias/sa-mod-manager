@@ -17,6 +17,34 @@
 #
 # Weapons and friends that a save does not have leave the page by themselves.
 
+[[names]]
+id = "melee"
+values = [[1, "Baseball bat"], [2, "Pool cue"], [3, "Knife"]]
+
+[[names]]
+id = "handgun"
+values = [[7, "Pistol"], [9, "Combat pistol"]]
+
+[[names]]
+id = "shotgun"
+values = [[10, "Pump shotgun"], [11, "Combat shotgun"]]
+
+[[names]]
+id = "smg"
+values = [[12, "Micro SMG"], [13, "SMG"]]
+
+[[names]]
+id = "rifle"
+values = [[14, "Assault rifle"], [15, "Carbine rifle"]]
+
+[[names]]
+id = "sniper"
+values = [[16, "Combat sniper"], [17, "Sniper rifle"]]
+
+[[names]]
+id = "thrown"
+values = [[4, "Grenades"], [5, "Molotovs"]]
+
 [[group]]
 name = "Player"
 
@@ -47,6 +75,59 @@ note = "The most that body armour can give; 100 is normal."
 field = "player.max_armor"
 
 # The most rounds are `ammomax` in WeaponInfo.xml.
+[[group]]
+name = "Weapons"
+note = "Another weapon of the same kind takes over the rounds. For empty slots there is \"A weapon in every slot\" under \"Change several fields at once\"."
+
+[[group.value]]
+name = "Melee"
+also_called = ["weapon", "gun"]
+field = "player.weapon.melee"
+names = "melee"
+when = [{ field = "player.weapon.melee", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
+[[group.value]]
+name = "Handgun"
+also_called = ["weapon", "gun"]
+field = "player.weapon.handgun"
+names = "handgun"
+when = [{ field = "player.weapon.handgun", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
+[[group.value]]
+name = "Shotgun"
+also_called = ["weapon", "gun"]
+field = "player.weapon.shotgun"
+names = "shotgun"
+when = [{ field = "player.weapon.shotgun", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
+[[group.value]]
+name = "Submachine gun"
+also_called = ["weapon", "gun"]
+field = "player.weapon.smg"
+names = "smg"
+when = [{ field = "player.weapon.smg", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
+[[group.value]]
+name = "Rifle"
+also_called = ["weapon", "gun"]
+field = "player.weapon.rifle"
+names = "rifle"
+when = [{ field = "player.weapon.rifle", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
+[[group.value]]
+name = "Sniper rifle"
+also_called = ["weapon", "gun"]
+field = "player.weapon.sniper"
+names = "sniper"
+when = [{ field = "player.weapon.sniper", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
+[[group.value]]
+name = "To throw"
+also_called = ["weapon", "gun"]
+field = "player.weapon.thrown"
+names = "thrown"
+when = [{ field = "player.weapon.thrown", at_least = 1 }, { field = "header.globals_size", at_least = 65055, at_most = 65055 }]
+
 [[group]]
 name = "Ammo"
 note = "For the weapons you carry. 65,535 rounds never run out, the reward for 100%."
