@@ -4353,10 +4353,12 @@ note = "Aim at them or stop their vehicle, then drive them to Maude."
 
 [[available]]
 items = ["vehicle-homes/*"]
+after = ["missions/m_arm1"]
 place = "For sale on the map, near where each of the three lives"
 
 [[available]]
 items = ["hold-ups/*"]
+after = ["missions/m_arm1"]
 note = "Aim at the clerk and take the money from the till."
 
 [[available]]

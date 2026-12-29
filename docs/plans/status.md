@@ -5862,3 +5862,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "Soon missed" was "Ending", "Any giver" was "From anyone", and files that mods share are conflicts in the bar at the
   foot as well. What cannot be ticked off among things that can has a pale box, and no point.
 - Where several things of one name lie at one place, the card of the map names them by their categories.
+
+### 2026-12-29 — a new game offers what can be reached
+
+- A new game of Saints Row: The Third was told that 815 things can be done, though it is in the bank of the first
+  mission. What the files of the game give no condition waits for "I'm Free – Free Falling" now, with which the first
+  missions, each of which starts the next one, end in the city. 13 rules of Saints Row 2 and 2 of GTA V had the same gap.

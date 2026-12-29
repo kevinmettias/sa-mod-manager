@@ -1835,13 +1835,16 @@ note = "There is no reward for them, not even for all 32."
 
 [[available]]
 items = ["explored_hoods/*"]
+after = ["missions/tss01"]
 
 [[available]]
 items = ["explored_hoods/sr2_ul_ultorbase01"]
+after = ["missions/tss01"]
 place = "Under Mount Claflin: by a lift behind the waterfall on the mountain, or by the tunnel under it from Sommerset"
 
 [[available]]
 items = ["explored_hoods/sr2_ul_mall01"]
+after = ["missions/tss01"]
 place = "Under the streets, where the stronghold Rounds Square Shopping Center is"
 
 # --- Stores: open for sale once the hood they are in is the Saints' ---
@@ -2228,6 +2231,7 @@ after = [{ of = ["cds/*"], done = 50 }]
 
 [[available]]
 items = ["rewards/diversion-chopshop"]
+after = ["missions/tss02"]
 note = "Two full lists of the chop shops."
 
 [[available]]
@@ -2336,6 +2340,7 @@ after = ["diversion_levels/fire-truck-10"]
 
 [[available]]
 items = ["rewards/diversion-hitman-3"]
+after = ["missions/tss02"]
 note = "Three full hitman lists."
 
 [[available]]
@@ -2344,10 +2349,12 @@ after = ["diversion_levels/ho-ing-10"]
 
 [[available]]
 items = ["rewards/diversion-holdups"]
+after = ["missions/tss02"]
 note = "Hold up 20 stores."
 
 [[available]]
 items = ["rewards/diversion-hostage"]
+after = ["missions/tss02"]
 note = "Extort money for 10 hostages."
 
 [[available]]
@@ -2428,6 +2435,7 @@ after = ["activities/sewage_rl-6"]
 
 [[available]]
 items = ["rewards/diversion-mugging"]
+after = ["missions/tss02"]
 note = "Mug 30 people."
 
 [[available]]
@@ -2655,6 +2663,7 @@ note = "One star is enough in each of the other eight tricks of combat."
 
 [[available]]
 items = ["rewards/diversion-mugging2"]
+after = ["missions/tss02"]
 note = "Mug 50 people."
 
 [[available]]
@@ -2663,10 +2672,12 @@ after = ["hitman/*"]
 
 [[available]]
 items = ["rewards/diversion-hitman-1"]
+after = ["missions/tss02"]
 note = "One full hitman list."
 
 [[available]]
 items = ["rewards/diversion-chopshopfirst"]
+after = ["missions/tss02"]
 note = "One full list of a chop shop."
 
 [[available]]
@@ -2740,6 +2751,7 @@ after = ["cribs/AI_Hotel_Crib"]
 
 [[available]]
 items = ["crib_weapons/*"]
+after = ["missions/tss02"]
 note = "From Friendly Fire and Brass Knuckles, or a reward."
 
 [[available]]
@@ -2773,6 +2785,7 @@ after = ["missions/rn11"]
 
 [[available]]
 items = ["homies/jane-valderama"]
+after = ["missions/tss02"]
 note = "Mug 50 people."
 
 [[available]]

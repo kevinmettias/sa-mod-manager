@@ -1,5 +1,8 @@
 # When something can be done and what it takes. Which mission opens which is told by the objects of
 # the missions and activities in the zone files of the city.
+#
+# The first missions follow each other by themselves: the script of m01 names mm_m1_5 as the next one, and that
+# one m02, after which the player stands in Steelport. So what the files give no condition waits for m02.
 
 [[story_part]]
 id = "arrival"
@@ -542,21 +545,25 @@ reward = "$2,000 and 2,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-07"]
+after = ["missions/m02"]
 reward = "$10,000 and 2,500 respect"
 note = "The files of the game name no mission that has to come first."
 
 [[available]]
 items = ["crew-missions/mm-a-05"]
+after = ["missions/m02"]
 reward = "$10,000 and 2,500 respect"
 note = "The files of the game name no mission that has to come first."
 
 [[available]]
 items = ["crew-missions/mm-k-06"]
+after = ["missions/m02"]
 reward = "$10,000 and 2,500 respect"
 note = "The files of the game name no mission that has to come first."
 
 [[available]]
 items = ["crew-missions/mm-z-05"]
+after = ["missions/m02"]
 reward = "$10,000 and 2,500 respect"
 note = "The files of the game name no mission that has to come first."
 
@@ -628,12 +635,14 @@ reward = "$6,000 and 600 respect. All of this kind: wrestlers for the gang"
 
 [[available]]
 items = ["activities/ga-dt-03"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$2,000 and 200 respect"
 note = "Opens in the course of the story."
 
 [[available]]
 items = ["activities/ga-nw-01"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$6,000 and 600 respect"
 note = "Opens in the course of the story."
@@ -857,90 +866,105 @@ note = "You buy it in the mission \"Takeover the City\"."
 
 [[available]]
 items = ["stores/ne-camano-place-curlys-chop-block", "stores/ne-espina-passing-gas-service-station", "stores/ne-rosen-oaks-crackhouse", "stores/ne-rosen-oaks-davilas-automotive", "stores/ne-rosen-oaks-dixons-refuge", "stores/ne-rosen-oaks-meth-lab", "stores/ne-rosen-oaks-plan-b-pawn-shop", "stores/nw-ashwood-snookys-sundries-and-more", "stores/nw-ashwood-thunder-pump", "stores/nw-brickston-red-onion-herb-dispensary", "stores/nw-burns-hill-meth-lab", "stores/sw-arapice-island-haranos-hookup-house", "stores/sw-new-baranec-crackhouse", "stores/sw-yearwood-handy-js-lube-tube", "stores/dt-henry-steel-mills-pickpocket-pawn-shop", "stores/dt-sunset-park-odyssey-hostel", "stores/dt-sunset-park-stikit-inn", "stores/dt-loren-square-high-rise-condos"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$100 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-camano-place-friendly-fire", "stores/ne-rosen-oaks-friendly-fire", "stores/nw-brickston-friendly-fire", "stores/nw-salander-friendly-fire", "stores/sw-bridgeport-friendly-fire", "stores/sw-the-grove-friendly-fire", "stores/dt-henry-steel-mills-friendly-fire"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$500 an hour. Its weapons 5% cheaper, and 10% once you own all of its kind"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-camano-place-leather-lace", "stores/sw-new-baranec-lets-pretend"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$1,000 an hour. Its clothes 10% cheaper, and 20% once you own all of its kind"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-camano-place-rim-jobs-1", "stores/ne-camano-place-rim-jobs-2", "stores/nw-ashwood-rim-jobs", "stores/nw-brickston-rim-jobs", "stores/sw-arapice-island-rim-jobs", "stores/sw-yearwood-rim-jobs", "stores/dt-henry-steel-mills-rim-jobs", "stores/dt-sunset-park-rim-jobs"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$500 an hour. Its vehicle mods 10% cheaper, and 20% once you own all of its kind"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-espina-rustys-needle", "stores/nw-ashwood-rustys-needle", "stores/sw-new-baranec-rustys-needle", "stores/dt-henry-steel-mills-rustys-needle", "stores/dt-sunset-park-rustys-needle"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$500 an hour. Its tattoos 10% cheaper, and 20% once you own all of its kind"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-rosen-oaks-image-as-designed", "stores/nw-burns-hill-image-as-designed", "stores/sw-bridgeport-image-as-designed", "stores/dt-henry-steel-mills-image-as-designed", "stores/dt-loren-square-image-as-designed"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$500 an hour. Its surgery 10% cheaper, and 20% once you own all of its kind"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-rosen-oaks-planet-saints", "stores/nw-ashwood-nobody-loves-me", "stores/nw-salander-planet-saints", "stores/sw-yearwood-planet-saints", "stores/dt-sunset-park-planet-saints", "stores/dt-loren-square-planet-saints"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$500 an hour. Its clothes 10% cheaper, and 20% once you own all of its kind"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/ne-wesley-cutter-international-wesley-cutter-international"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$5,000 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/nw-salander-organ-blackmarket"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$300 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/nw-salander-parkview-flats", "stores/dt-loren-square-fill-her-up-super-toy-shop"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$200 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/sw-bridgeport-hospital"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$400 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/sw-new-baranec-chupacabra-casino", "stores/sw-new-baranec-factory", "stores/sw-the-grove-power-and-light", "stores/dt-sunset-park-joe-cola-factory"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$1,000 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/sw-the-grove-olde-steel-factory"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$800 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["stores/dt-henry-steel-mills-henry-steel-wharf"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 reward = "$600 an hour"
 note = "It is for sale."
 
 [[available]]
 items = ["cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
+after = ["missions/m02"]
 place = "At its icon on the map"
 note = "It is for sale."
 
@@ -1005,6 +1029,7 @@ after = ["missions/m05"]
 
 [[available]]
 items = ["gang-operations/*"]
+after = ["missions/m02"]
 place = "Where a gang stands together, at its icon on the map"
 
 # Who attacks in a survival and which mission opens it is told by the game's table of the
@@ -1193,16 +1218,19 @@ note = "Against zombies."
 
 [[available]]
 items = ["hoods/*"]
+after = ["missions/m02"]
 reward = "100 respect, and 250 more for the last one of a district"
 note = "It counts once you were there."
 
 [[available]]
 items = ["stunt-jumps/*"]
+after = ["missions/m02"]
 reward = "$500 and 50 respect"
 note = "A ramp somewhere in the hood; it takes a car or a motorcycle."
 
 [[available]]
 items = ["barnstorming/*"]
+after = ["missions/m02"]
 reward = "Up to $3,000 and 250 respect. Flying upside down or on the side counts for more"
 note = "A narrow place in the hood to fly through."
 
@@ -1214,49 +1242,59 @@ note = "The game counts it over all of your saves together."
 # which mission gives one by what the mission unlocks. Others can carry it before that.
 [[available]]
 items = ["weapon-upgrades/melee-baseball-bat", "weapon-upgrades/grenade-flashbang", "weapon-upgrades/grenade-grenade", "weapon-upgrades/grenade-molotov", "weapon-upgrades/grenade-electric", "weapon-upgrades/pistol-gang", "weapon-upgrades/pistol-police", "weapon-upgrades/shotgun-gang", "weapon-upgrades/shotgun-police", "weapon-upgrades/smg-gang", "weapon-upgrades/smg-storm", "weapon-upgrades/explosive-grenadelauncher"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 
 [[available]]
 items = ["weapon-upgrades/explosive-rocketlauncher", "weapon-upgrades/rifle-gang", "weapon-upgrades/rifle-ng", "weapon-upgrades/special-sniperrifle"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 note = "It sells the weapon after the mission \"The Belgian Problem\"."
 
 [[available]]
 items = ["weapon-upgrades/rifle-stag", "weapon-upgrades/shotgun-stag"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 note = "It sells the weapon after the mission \"Gang Bang\"."
 
 [[available]]
 items = ["weapon-upgrades/special-drone"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 note = "The weapon comes with the mission \"We're Going to Need Guns\"."
 
 [[available]]
 items = ["weapon-upgrades/special-rcvehiclegun"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 note = "The weapon comes with the mission \"The Belgian Problem\"."
 
 [[available]]
 items = ["weapon-upgrades/special-airstrike"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 note = "The weapon comes with the mission \"STAG Party\"."
 
 [[available]]
 items = ["weapon-upgrades/explosive-satchel"]
+after = ["missions/m02"]
 place = "Friendly Fire"
 note = "The weapon comes with the mission \"My Name Is Cyrus Temple\"."
 
 [[available]]
 items = ["genki-bowl/mission-1", "genki-bowl/rm-1", "genki-bowl/es-1", "genki-bowl/bm-1", "genki-bowl/tbp-1"]
+after = ["missions/m02"]
 note = "Comes with the expansion. The files of the game name no mission that has to come first."
 
 [[available]]
 items = ["gangstas-in-space/m01"]
+after = ["missions/m02"]
 reward = "$8,000 and 2,000 respect. Aliens for the gang"
 note = "Comes with the expansion. The files of the game name no mission that has to come first."
 
 [[available]]
 items = ["trouble-with-clones/m01"]
+after = ["missions/m02"]
 reward = "$8,000 and 2,000 respect"
 note = "Comes with the expansion. The files of the game name no mission that has to come first."
 
@@ -1318,6 +1356,7 @@ reward = "$12,000 and 3,000 respect. Johnny Tag as a homie"
 
 [[available]]
 items = ["collectibles/*"]
+after = ["missions/m02"]
 reward = "$1,000, and $1,000 more with every fifth of its kind"
 note = "The upgrade \"Collectible finder\" shows them on the map."
 
@@ -1810,6 +1849,7 @@ after = ["gangstas-in-space/m03"]
 
 [[available]]
 items = ["homies/cheapyd", "homies/angry-tiger", "homies/sexy-kitten", "homies/sad-panda", "homies/tami"]
+after = ["missions/m02"]
 note = "Comes with an expansion."
 
 [[available]]
@@ -2322,11 +2362,13 @@ items = [
     "clothes/planet-saints-choker-chain", "clothes/planet-saints-astro-a40-saints-headset",
     "clothes/planet-saints-wild-west-hat", "clothes/planet-saints-johnny-gat-mascot",
 ]
+after = ["missions/m02"]
 
 [[available]]
 items = [
     "clothes/impressions-dominatrix-gloves",
 ]
+after = ["missions/m02"]
 
 [[available]]
 items = [
@@ -2371,6 +2413,7 @@ items = [
     "clothes/lets-pretend-spd-uniform", "clothes/lets-pretend-military-man",
     "clothes/lets-pretend-acid-house-rings",
 ]
+after = ["missions/m02"]
 
 [[available]]
 items = [
@@ -2410,6 +2453,7 @@ items = [
     "clothes/leather-lace-diamond-in-the-rough", "clothes/leather-lace-small-heart-set",
     "clothes/leather-lace-chopper-helmet", "clothes/leather-lace-promise-necklace",
 ]
+after = ["missions/m02"]
 
 [[available]]
 items = [
@@ -2461,3 +2505,4 @@ items = [
     "clothes/nobody-loves-me-trash-t-shirt", "clothes/nobody-loves-me-skull-crusher-earrings",
     "clothes/nobody-loves-me-astro-a40-deckers-headset",
 ]
+after = ["missions/m02"]

@@ -813,8 +813,9 @@ fn a_new_game_of_saints_row_the_third_is_not_told_to_do_what_no_mission_has_open
         let arguments: Vec<&str> = ["progress", path.as_str()].into_iter().chain(more.iter().copied()).collect();
         return String::from_utf8_lossy(&run_with_env(&root, &arguments, &env).stdout).into_owned();
     };
-    // The missions m01, m03, m06, m07 and m10, the survival in Espina and the last chop shop.
-    let new = [(14_320, 0x0347_ACD6), (14_336, 0x01B3_6D2F), (14_352, 0x01EC_1C78), (14_368, 0x00B2_1BCE), (14_384, 0x027D_3041), (0x3098, 0x0503_DC46), (0x2f14, 0x9963_3CAD)];
+    // The missions m01, m03, m06, m07, m10 and m02, the survival in Espina, the last chop shop and a stunt jump.
+    let missions = [(14_320, 0x0347_ACD6), (14_336, 0x01B3_6D2F), (14_352, 0x01EC_1C78), (14_368, 0x00B2_1BCE), (14_384, 0x027D_3041), (14_400, 0x07E2_E0EC)];
+    let new = [missions.as_slice(), &[(0x3098, 0x0503_DC46), (0x2f14, 0x9963_3CAD), (0xff18, 0x0003_3A1D)]].concat();
     let (now, all) = (told(&third_save(&new), &["--now"]), told(&third_save(&new), &[]));
     for (item, after, how) in [
         ("missing espina (Survival", "We're Going to Need Guns", "bikers"),
@@ -828,6 +829,10 @@ fn a_new_game_of_saints_row_the_third_is_not_told_to_do_what_no_mission_has_open
         assert!(line.contains(after) && line.contains(how), "{line}");
     }
     assert!(now.contains("missing m01 ("), "the first mission can be played: {now}");
+    let a_jump = |told: &str| return told.lines().any(|line| return line.trim_start().starts_with("missing loren-square-") && line.contains("Stunt jump"));
+    assert!(a_jump(&all) && !a_jump(&now), "the player is not in the city yet: {now}");
+    let in_the_city = [new.as_slice(), &[(14_408, 1 << 6)]].concat();
+    assert!(a_jump(&told(&third_save(&in_the_city), &["--now"])), "it is reached with the second mission");
 
     let third_mission_done = [new.as_slice(), &[(14_344, 1 << 6)]].concat();
     let now = told(&third_save(&third_mission_done), &["--now"]);
