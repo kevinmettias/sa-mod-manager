@@ -2,10 +2,13 @@
 //!
 //! What stands behind a list that has become longer is at other places in the second file. By name it is still found.
 
+mod lined_up;
+
+use self::lined_up::lined_up;
 use super::Outcome;
 use crate::field::{Field, FieldValue};
 use sa_mod_manager_byte_editing::source::ByteSource;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 /// When more values of an array than this are different, they are one line.
 const MOST_OF_ARRAY: usize = 24;
@@ -23,7 +26,10 @@ pub struct NamedValue
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NamedDifference
 {
+    /// Its name in the first file, or in the second when only that has it.
     pub name: String,
+    /// What it is called in the second file, when that is something else: an entry of a list that has moved.
+    pub name_there: Option<String>,
     pub first: Option<NamedValue>,
     pub second: Option<NamedValue>,
 }
@@ -49,52 +55,132 @@ impl ValueDifferences
 }
 
 /// Compare what a template found in two files. At most `most` differences are listed.
+///
+/// A list of which one file has more is lined up first, by what its entries hold: when a car was put in between, the
+/// ones behind it are still compared with themselves. A list that is as long in both is compared place by place.
 #[must_use]
 pub fn compared((first, first_bytes): (&Outcome, &dyn ByteSource), (second, second_bytes): (&Outcome, &dyn ByteSource), most: usize) -> ValueDifferences
 {
-    let mut found = ValueDifferences::default();
-    // Several can have the same name. The first is then compared with the first, and so on.
-    let mut there: HashMap<String, Vec<&Field>> = HashMap::new();
-    second.walk_named(&mut |name, field| {
-        if !field.is_hidden
+    let mut comparison = Comparison { first: first_bytes, second: second_bytes, most, found: ValueDifferences::default() };
+    comparison.levels("", &first.fields, "", &second.fields);
+    return comparison.found;
+}
+
+/// Fields beside each other that belong together: one by itself, or the entries of a list.
+struct Part<'f>
+{
+    /// The name without the number of an entry.
+    name: &'f str,
+    is_list: bool,
+    fields: Vec<&'f Field>,
+}
+
+/// The name of an entry without its number: nothing for `[3]`, and `part` for `part[3]`.
+fn list_of(name: &str) -> Option<&str>
+{
+    let (list, number) = name.strip_suffix(']')?.rsplit_once('[')?;
+    return (!number.is_empty() && number.bytes().all(|digit| return digit.is_ascii_digit())).then_some(list);
+}
+
+fn parts(fields: &[Field]) -> Vec<Part<'_>>
+{
+    let mut parts: Vec<Part<'_>> = Vec::new();
+    for field in fields.iter().filter(|field| return !field.is_hidden)
+    {
+        let list = list_of(&field.name);
+        let name = list.unwrap_or(&field.name);
+        match parts.last_mut().filter(|last| return list.is_some() && last.is_list && last.name == name)
         {
-            there.entry(name.to_string()).or_default().push(field);
+            Some(last) => last.fields.push(field),
+            None => parts.push(Part { name, is_list: list.is_some(), fields: vec![field] }),
         }
-        return !field.is_hidden;
-    });
-    let mut met: HashMap<String, usize> = HashMap::new();
-    first.walk_named(&mut |name, field| {
-        if field.is_hidden
+    }
+    return parts;
+}
+
+fn joined(before: &str, name: &str) -> String
+{
+    let between = if before.is_empty() || name.starts_with('[') { "" } else { "." };
+    return format!("{before}{between}{name}");
+}
+
+struct Comparison<'s>
+{
+    first: &'s dyn ByteSource,
+    second: &'s dyn ByteSource,
+    most: usize,
+    found: ValueDifferences,
+}
+
+impl Comparison<'_>
+{
+    /// Compare the fields in one structure with those in the one that it is compared with.
+    fn levels(&mut self, here: &str, first: &[Field], there: &str, second: &[Field])
+    {
+        // Several can have the same name. The first is then compared with the first, and so on. One thing by itself has
+        // no number, and is a list as soon as there are two.
+        let mut others: HashMap<&str, VecDeque<Part<'_>>> = HashMap::new();
+        let mut order = Vec::new();
+        for part in parts(second)
         {
-            return false;
+            order.push(part.name);
+            others.entry(part.name).or_default().push_back(part);
         }
-        let number = met.entry(name.to_string()).or_default();
-        let other = there.get(name).and_then(|same| return same.get(*number)).copied();
-        *number = number.saturating_add(1);
-        let Some(other) = other else
+        for part in parts(first)
         {
-            found.push(most, || return NamedDifference { name: name.to_string(), first: Some(value_of(field, first_bytes)), second: None });
-            return false;
+            match others.get_mut(part.name).and_then(VecDeque::pop_front)
+            {
+                Some(other) => self.entries(here, &part, there, &other),
+                None => part.fields.iter().for_each(|field| self.only_one(here, field, true)),
+            }
+        }
+        for name in order
+        {
+            for field in others.get_mut(name).and_then(VecDeque::pop_front).iter().flat_map(|part| return &part.fields)
+            {
+                self.only_one(there, field, false);
+            }
+        }
+    }
+
+    fn entries(&mut self, here: &str, part: &Part<'_>, there: &str, other: &Part<'_>)
+    {
+        let pairs = if part.fields.len() == other.fields.len()
+        {
+            (0..part.fields.len()).map(|index| return (Some(index), Some(index))).collect()
+        }
+        else
+        {
+            let hold = |fields: &[&Field], source: &dyn ByteSource| return fields.iter().map(|field| return all_bytes(field, source)).collect::<Vec<_>>();
+            lined_up(&hold(&part.fields, self.first), &hold(&other.fields, self.second))
         };
-        compare_values(name, (field, first_bytes), (other, second_bytes), most, &mut found);
-        return true;
-    });
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    second.walk_named(&mut |name, field| {
-        if field.is_hidden
+        for (own, others) in pairs
         {
-            return false;
+            let own = own.and_then(|index| return part.fields.get(index));
+            let others = others.and_then(|index| return other.fields.get(index));
+            match (own, others)
+            {
+                (Some(own), Some(other)) => self.both(here, own, there, other),
+                (Some(own), None) => self.only_one(here, own, true),
+                (None, Some(other)) => self.only_one(there, other, false),
+                (None, None) => {}
+            }
         }
-        let number = seen.entry(name.to_string()).or_default();
-        let is_met = met.get(name).is_some_and(|count| return *number < *count);
-        *number = number.saturating_add(1);
-        if !is_met
-        {
-            found.push(most, || return NamedDifference { name: name.to_string(), first: None, second: Some(value_of(field, second_bytes)) });
-        }
-        return is_met;
-    });
-    return found;
+    }
+
+    fn only_one(&mut self, before: &str, field: &Field, is_first: bool)
+    {
+        let value = value_of(field, if is_first { self.first } else { self.second });
+        let (first, second) = if is_first { (Some(value), None) } else { (None, Some(value)) };
+        self.found.push(self.most, || return NamedDifference { name: joined(before, &field.name), name_there: None, first, second });
+    }
+
+    fn both(&mut self, here: &str, field: &Field, there: &str, other: &Field)
+    {
+        let (here, there) = (joined(here, &field.name), joined(there, &other.name));
+        compare_values([&here, &there], (field, self.first), (other, self.second), self.most, &mut self.found);
+        self.levels(&here, &field.children, &there, &other.children);
+    }
 }
 
 fn value_of(field: &Field, source: &dyn ByteSource) -> NamedValue
@@ -102,7 +188,7 @@ fn value_of(field: &Field, source: &dyn ByteSource) -> NamedValue
     return NamedValue { at: field.at, length: field.length, shown: field.shown_value(source) };
 }
 
-fn compare_values(name: &str, (field, bytes): (&Field, &dyn ByteSource), (other, other_bytes): (&Field, &dyn ByteSource), most: usize, found: &mut ValueDifferences)
+fn compare_values([name, there]: [&str; 2], (field, bytes): (&Field, &dyn ByteSource), (other, other_bytes): (&Field, &dyn ByteSource), most: usize, found: &mut ValueDifferences)
 {
     let is_same = match (&field.value, &other.value)
     {
@@ -116,6 +202,7 @@ fn compare_values(name: &str, (field, bytes): (&Field, &dyn ByteSource), (other,
     {
         return;
     }
+    let name_there = |number: &str| return (name != there).then(|| return format!("{there}{number}"));
     if let (FieldValue::Row { count, .. }, FieldValue::Row { count: other_count, .. }) = (&field.value, &other.value)
     {
         let entries = |index: u64| return field.entry(index).zip(other.entry(index)).filter(|(own, other)| return all_bytes(own, bytes) != all_bytes(other, other_bytes));
@@ -124,12 +211,12 @@ fn compare_values(name: &str, (field, bytes): (&Field, &dyn ByteSource), (other,
         {
             for (index, (own, other)) in &differing
             {
-                found.push(most, || return NamedDifference { name: format!("{name}[{index}]"), first: Some(value_of(own, bytes)), second: Some(value_of(other, other_bytes)) });
+                found.push(most, || return NamedDifference { name: format!("{name}[{index}]"), name_there: name_there(&format!("[{index}]")), first: Some(value_of(own, bytes)), second: Some(value_of(other, other_bytes)) });
             }
             return;
         }
     }
-    found.push(most, || return NamedDifference { name: name.to_string(), first: Some(value_of(field, bytes)), second: Some(value_of(other, other_bytes)) });
+    found.push(most, || return NamedDifference { name: name.to_string(), name_there: name_there(""), first: Some(value_of(field, bytes)), second: Some(value_of(other, other_bytes)) });
 }
 
 fn all_bytes(field: &Field, source: &dyn ByteSource) -> Vec<u8>
@@ -180,16 +267,16 @@ mod tests
         let (lines, count) = told(&before, &after, 100);
         assert_eq!(lines, [
             "all.count: 2 > 3",
-            "all.men[1].health: 60 > 55",
-            "all.men[1].gang: Ballas (5) > Grove (1)",
+            // A man who is new is one line, and not one for each thing he has. The one of the Ballas is still himself.
+            "all.men[1]: - > ",
+            "all.men[1].health: 60 > 80",
             "all.scores[2]: 3 > 9",
             "all.bits.high: 2 > 3",
             "all.money: 500 > 450",
-            // A man who is new is one line, and not one for each thing he has.
-            "all.men[2]: - > ",
         ]);
-        assert_eq!(count, 7);
-        assert_eq!(told(&after, &before, 2).1, 7, "all are counted, and two are listed");
+        assert_eq!(count, 6);
+        let (listed, count) = told(&after, &before, 2);
+        assert_eq!((listed.len(), count), (2, 6), "all are counted, and two are listed");
         assert_eq!(told(&after, &after, 100), (Vec::new(), 0));
     }
 
@@ -218,5 +305,33 @@ mod tests
         let text = "u8 a @ 0; u8 b @ 1; u8 a @ 2;";
         let found = compared((&found_pattern(text, &[1, 2, 3]), &[1_u8, 2, 3].as_slice()), (&found_pattern(text, &[1, 2, 4]), &[1_u8, 2, 4].as_slice()), 100);
         assert_eq!((found.count, found.listed[0].first.as_ref().map(|value| return value.at)), (1, Some(2)));
+    }
+
+    #[test]
+    fn an_entry_that_has_moved_is_called_by_both_its_names()
+    {
+        let before = save(&[(100, 1), (60, 5), (70, 5)], [0; 4], 0, 7);
+        let after = save(&[(60, 5), (75, 5)], [0; 4], 0, 7);
+        let found = compared((&found_pattern(TEXT, &before), &before), (&found_pattern(TEXT, &after), &after), 100);
+        let names: Vec<_> = found.listed.iter().map(|one| return (one.name.as_str(), one.name_there.as_deref())).collect();
+        assert_eq!(names, [("all.count", None), ("all.men[0]", None), ("all.men[2].health", Some("all.men[1].health"))]);
+    }
+
+    #[test]
+    fn a_list_that_is_as_long_as_before_is_compared_place_by_place()
+    {
+        let (before, after) = (save(&[(100, 1), (60, 5)], [0; 4], 0, 7), save(&[(60, 5), (100, 1)], [0; 4], 0, 7));
+        assert_eq!(told(&before, &after, 100).1, 4, "each place of a list can mean something, as a garage does");
+    }
+
+    #[test]
+    fn one_thing_becomes_a_list_when_a_second_comes()
+    {
+        use crate::trials::found_template;
+        let text = "while (!FEof()) { struct { uchar a; uchar b; } part; }";
+        let (before, after) = ([1_u8, 2], [9_u8, 9, 1, 3]);
+        let found = compared((&found_template(text, &before), &before.as_slice()), (&found_template(text, &after), &after.as_slice()), 100);
+        let names: Vec<_> = found.listed.iter().map(|one| return (one.name.as_str(), one.name_there.as_deref())).collect();
+        assert_eq!(names, [("part[0]", None), ("part.b", Some("part[1].b"))]);
     }
 }

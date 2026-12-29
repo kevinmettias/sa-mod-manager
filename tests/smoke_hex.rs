@@ -699,6 +699,10 @@ fn two_saves_are_compared_by_the_names_of_a_template()
     {
         assert!(told.contains(line), "{line}: {told}");
     }
+    // Somebody has come before him, and he is still compared with himself.
+    let three = save("three.sav", &[[80, 0, 5], [90, 0, 1]], 500);
+    let told = out(&root, &["hex", "compare", &one, &three, "--with", with, "--search", "men"]);
+    assert!(told.contains("all.men[0]  new -> 3 bytes") && told.contains("all.men[0].health, now all.men[1].health  100 -> 90"), "{told}");
     let found = json(&root, &["hex", "compare", &one, &two, "--with", with, "--limit", "1"]);
     assert_eq!((&found["count"], &found["differences"][0]["name"], &found["differences"][0]["second"]["value"]), (&4.into(), &"all.count".into(), &"2".into()), "{found}");
     assert!(out(&root, &["hex", "compare", &one, &two, "--with", with, "--search", "MONEY"]).ends_with("500 -> 450\n1 values differ\n"));

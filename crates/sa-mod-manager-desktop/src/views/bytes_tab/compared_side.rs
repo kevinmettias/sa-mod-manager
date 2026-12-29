@@ -127,7 +127,8 @@ fn named_list(ui: &mut egui::Ui, panel: &mut BytesPanelState, is_before: bool)
                 (Some(from), None) => format!("{} {}", told(from), if is_before { "are gone" } else { "only here" }),
                 (None, to) => format!("{} {}", to.as_ref().map(told).unwrap_or_default(), if is_before { "are new" } else { "only there" }),
             };
-            if leading_line(ui, mono(format!("{}  {words}", one.name)), hints::A_NAMED_DIFFERENCE.named(&one.name))
+            let moved = one.name_there.as_ref().map(|there| return format!("In the other file it is {there}, as the list has another length there.")).unwrap_or_default();
+            if leading_line(ui, mono(format!("{}  {words}", one.name)), hints::A_NAMED_DIFFERENCE.named(&one.name).about(&moved))
             {
                 goes_to = one.first.as_ref().map(|value| return (value.at, value.length));
             }

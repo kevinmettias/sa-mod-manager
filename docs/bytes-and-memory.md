@@ -36,7 +36,7 @@ A place in a file is a number, `4660` or `0x1234`.
 | Put a packed part back after you changed it | `hex repack <file> <changed content> --at <place>`; it is packed again, and the lengths that the file keeps of it are corrected |
 | Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
-| Compare them by the names that a template gives | `hex compare <a> <b> --with <x.hexpat or x.bt>`, `--search money` for some of them; what stands behind a list that has grown is not taken for different |
+| Compare them by the names that a template gives | `hex compare <a> <b> --with <x.hexpat or x.bt>`, `--search money` for some of them; what stands behind a list that has grown is not taken for different, and in such a list each entry is compared with itself |
 | Find where a save keeps a value that you know in two saves | `hex follow one.sav 48594 two.sav 1200`; also `up`, `down`, `changed`, `up:5`, `10..20` and `unknown`, with as many saves as you like |
 | See which lists of a save have names | `hex rows <save>`, and one of them with `--search stored_car` |
 | See any list of equal records as a table: vehicles, weapons, people | `hex rows <file> --at <any place in it>`; `--every <bytes>` when you know how long a record is, with `--at` where the first begins; `--as +8=u16` when a column holds another kind of value than was guessed |

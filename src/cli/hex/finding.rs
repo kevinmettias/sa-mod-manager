@@ -185,7 +185,7 @@ pub(super) fn compare(mut given: Given) -> Result<(), AppError>
         if given.is_json()
         {
             let side = |value: &Option<NamedValue>| return value.as_ref().map(|value| return serde_json::json!({ "at": value.at, "length": value.length, "value": value.shown }));
-            let listed: Vec<_> = found.listed.iter().map(|one| return serde_json::json!({ "name": one.name, "first": side(&one.first), "second": side(&one.second) })).collect();
+            let listed: Vec<_> = found.listed.iter().map(|one| return serde_json::json!({ "name": one.name, "name_there": one.name_there, "first": side(&one.first), "second": side(&one.second) })).collect();
             return print_json_report(&serde_json::json!({ "count": found.count, "differences": listed }));
         }
         print_named(&found);
@@ -232,8 +232,10 @@ pub(super) fn by_names(template: &Path, first: &dyn ByteSource, second: &dyn Byt
 /// Each value that is not the same, by its name.
 pub(super) fn print_named(found: &ValueDifferences)
 {
-    for NamedDifference { name, first, second } in &found.listed
+    for NamedDifference { name, name_there, first, second } in &found.listed
     {
+        // An entry of a list is elsewhere in the other file when something was put in before it.
+        let name = name_there.as_ref().map_or_else(|| return name.clone(), |there| return format!("{name}, now {there}"));
         // A structure has no value to be shown, only a place.
         let told = |value: &NamedValue| return if value.shown.is_empty() { format!("{} bytes", value.length) } else { value.shown.clone() };
         match (first, second)
