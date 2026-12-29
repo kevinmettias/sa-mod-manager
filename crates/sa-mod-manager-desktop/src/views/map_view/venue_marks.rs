@@ -230,8 +230,7 @@ impl<'m> VenueMarks<'m>
 /// How far two squares of one size are from each other: from this side on they do not touch.
 fn apart(one: Pos2, other: Pos2) -> f32
 {
-    let away = one - other;
-    return away.x.abs().max(away.y.abs());
+    return (one.x - other.x).abs().max((one.y - other.y).abs());
 }
 
 /// Move those that lie on each other apart, each by as little as it takes. The later one of
@@ -250,7 +249,7 @@ fn give_way(spots: &mut [VenueSpot<'_>], side: f32)
             };
             for other in before.iter_mut()
             {
-                let away = spot.at - other.at;
+                let away = vec2(spot.at.x - other.at.x, spot.at.y - other.at.y);
                 if apart(other.at, spot.at) >= side
                 {
                     continue;
@@ -258,9 +257,10 @@ fn give_way(spots: &mut [VenueSpot<'_>], side: f32)
                 // Along the side on which they are nearly free of each other already.
                 let is_beside = away.x.abs() >= away.y.abs();
                 let missing = (side - away.x.abs().max(away.y.abs()) + 0.1) / 2.0;
-                let push = if is_beside { vec2(if away.x < 0.0 { -missing } else { missing }, 0.0) } else { vec2(0.0, if away.y < 0.0 { -missing } else { missing }) };
-                spot.at += push;
-                other.at -= push;
+                let (along, push) = if is_beside { (away.x, vec2(missing, 0.0)) } else { (away.y, vec2(0.0, missing)) };
+                let side = if along < 0.0 { -1.0 } else { 1.0 };
+                spot.at = pos2(spot.at.x + push.x * side, spot.at.y + push.y * side);
+                other.at = pos2(other.at.x - push.x * side, other.at.y - push.y * side);
                 has_moved = true;
             }
         }
