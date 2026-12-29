@@ -100,6 +100,16 @@ fn is_closed_at(map: &ShownMap, world: [f64; 2]) -> bool
     return map.model.closed_at(world).is_some_and(|area| return area.danger >= Danger::Police);
 }
 
+/// Where the map goes while its places are compared: beside the card, and back after it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum LandView
+{
+    #[default]
+    AsItWas,
+    Wanted { before: MapCamera },
+    Shown { before: MapCamera, moved: MapCamera },
+}
+
 /// What the list beside the map shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum MapListing
@@ -663,6 +673,8 @@ pub(crate) struct MapPanelState
     pub(crate) shares_shown: bool,
     /// The map is about how large its places are, and a click on one picks it.
     pub(crate) land_shown: bool,
+    /// Where the map was before that, and where it was moved for it.
+    land_view: LandView,
     /// The places that are picked with their land together, as a share of all land.
     land_together: (Vec<String>, f64),
     /// How visible the markers are: less while the map is about something else.
@@ -1159,9 +1171,49 @@ impl MapPanelState
             self.close_session();
             self.shares_shown = false;
             self.selected = None;
+            // Where the card ends is known once it is drawn.
+            self.changes_beside = None;
+            self.land_view = LandView::Wanted { before: self.camera };
+        }
+        else if let LandView::Shown { before, moved } = std::mem::take(&mut self.land_view)
+            && self.camera == moved
+        {
+            self.camera = before.sent();
         }
         self.outlined.clear();
         self.land_shown = is_shown;
+    }
+
+    /// Its places are compared beside the map and not in a card over it, so the map can be
+    /// where it was. When the list is folded away the card comes back.
+    pub(crate) fn land_is_beside_the_map(&mut self)
+    {
+        self.changes_beside = None;
+        if let LandView::Shown { before, moved } = self.land_view
+        {
+            if self.camera == moved
+            {
+                self.camera = before.sent();
+            }
+            self.land_view = LandView::Wanted { before: self.camera };
+        }
+    }
+
+    /// Bring all land into view beside the card that compares its places, once that is there.
+    /// Returns whether the map was moved.
+    fn view_land_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2) -> bool
+    {
+        let LandView::Wanted { before } = self.land_view else
+        {
+            return false;
+        };
+        if self.changes_beside.is_none()
+        {
+            return false;
+        }
+        self.camera.show_part_in(self.room_beside_card(canvas), canvas, picture, map.land(), MARKER_ZOOM);
+        self.land_view = LandView::Shown { before, moved: self.camera };
+        return true;
     }
 
     /// The land of all that is picked together, as a share of all land.
@@ -1450,7 +1502,7 @@ impl MapPanelState
     /// Bring every shown marker into view when that was asked for.
     pub(crate) fn fit_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
     {
-        if self.view_changes_if_wanted(map, canvas, picture)
+        if self.view_changes_if_wanted(map, canvas, picture) || self.view_land_if_wanted(map, canvas, picture)
         {
             self.fit_wanted = false;
         }

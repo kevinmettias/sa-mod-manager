@@ -1,5 +1,6 @@
-//! How large the places of the map are, over its upper left corner: all land, what is
-//! picked beside the rest, and each city and county to pick from.
+//! How large the places of the map are: all land, what is picked beside the rest, and each
+//! city and county to pick from. It takes the place of the list beside the map, and lies over
+//! the upper left corner of a map that has the whole width.
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
@@ -16,8 +17,10 @@ use crate::capabilities::world_map::measures::surface_in_words;
 
 const ROW_HEIGHT: f32 = 34.0;
 const BOX_SIDE: f32 = 15.0;
-/// The list scrolls when it is longer than this part of the map.
+/// The list scrolls when it is longer than this part of the map it lies over.
 const MOST_OF_HEIGHT: f32 = 0.46;
+/// What the title, the sum and the buttons take beside the map.
+const ROOM_AROUND_ROWS: f32 = 250.0;
 /// So many names are written out before the others are counted.
 const NAMED: usize = 3;
 const SUM_SIZE: f32 = 26.0;
@@ -63,32 +66,58 @@ fn names_in_words(names: &[&str]) -> String
     return if more == 0 { written } else { format!("{written} and {more} more") };
 }
 
-/// Draw it while the map is about its places.
+/// Draw it over a map without a list, while the map is about its places.
 pub(super) fn land_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
-    let mut action = None;
-    let mut is_closed = false;
-    let right = over_corner(ui, canvas, |ui| {
-        is_closed = head(ui);
-        match map.land_area()
-        {
-            None =>
-            {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(theme::muted(ui, "Measuring the land\u{2026}"));
-                });
-            }
-            Some(None) => { ui.add(egui::Label::new(theme::muted(ui, "This map has no picture on which its land could be measured.")).wrap()); }
-            Some(Some(land)) => action = comparison(ui, canvas, panel, map, land),
-        }
-    });
+    let mut drawn = (None, false);
+    let right = over_corner(ui, canvas, |ui| drawn = land(ui, canvas.height() * MOST_OF_HEIGHT, panel, map));
     panel.changes_beside = Some(right);
+    return after(panel, drawn);
+}
+
+/// Draw it where the list beside the map is otherwise: nobody looks for a marker meanwhile,
+/// and the map stays free.
+pub(super) fn land_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    panel.land_is_beside_the_map();
+    ui.add_space(4.0);
+    let rows = (ui.available_height() - ROOM_AROUND_ROWS).max(3.0 * ROW_HEIGHT);
+    let drawn = land(ui, rows, panel, map);
+    return after(panel, drawn);
+}
+
+fn after(panel: &mut MapPanelState, (action, is_closed): (Option<MapAction>, bool)) -> Option<MapAction>
+{
     if is_closed
     {
         panel.turn_land();
     }
     return action;
+}
+
+/// All of it, with a list that is no higher than `rows`. Returns what was chosen, and whether
+/// it was closed.
+fn land(ui: &mut egui::Ui, rows: f32, panel: &mut MapPanelState, map: &ShownMap) -> (Option<MapAction>, bool)
+{
+    let is_closed = head(ui);
+    let action = match map.land_area()
+    {
+        None =>
+        {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(theme::muted(ui, "Measuring the land\u{2026}"));
+            });
+            None
+        }
+        Some(None) =>
+        {
+            ui.add(egui::Label::new(theme::muted(ui, "This map has no picture on which its land could be measured.")).wrap());
+            None
+        }
+        Some(Some(land)) => comparison(ui, rows, panel, map, land),
+    };
+    return (action, is_closed);
 }
 
 /// What it is about. Returns whether it was closed.
@@ -112,14 +141,14 @@ fn head(ui: &mut egui::Ui) -> bool
     return is_closed;
 }
 
-fn comparison(ui: &mut egui::Ui, canvas: Rect, panel: &mut MapPanelState, map: &ShownMap, land: &LandArea) -> Option<MapAction>
+fn comparison(ui: &mut egui::Ui, rows: f32, panel: &mut MapPanelState, map: &ShownMap, land: &LandArea) -> Option<MapAction>
 {
     let picked = panel.land_of_picked(land);
     let names: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     sum(ui, land, &names, picked);
     ui.add_space(8.0);
     let mut chosen = None;
-    let area = egui::ScrollArea::vertical().id_salt("map_land").max_height(canvas.height() * MOST_OF_HEIGHT);
+    let area = egui::ScrollArea::vertical().id_salt("map_land").max_height(rows);
     show_faded_in_card(ui, area, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let largest = land.compared.first().map_or(1.0, |place| return place.share).max(land.elsewhere);

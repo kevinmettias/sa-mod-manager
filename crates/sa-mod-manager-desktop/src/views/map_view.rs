@@ -75,7 +75,7 @@ pub(super) use self::pointed::light_row;
 
 use self::canvas::map_canvas;
 use self::changes_card::changes_card;
-use self::land_card::land_card;
+use self::land_card::{land_card, land_list};
 use self::map_outline::{ground_outline, list_outline};
 use self::marker_card::{CardFacts, OnRoute, marker_card, near_to};
 use self::no_map::{has_no_map, no_map_card};
@@ -297,13 +297,19 @@ impl ManagerWindow
         if !self.map_panel.list_folded || map.picture.is_none()
         {
             sidebar_panel(page.width()).show_inside(ui, |ui| {
-                action = map_sidebar(ui, &mut self.map_panel, &map, &install_root);
+                action = if self.map_panel.land_shown { land_list(ui, &mut self.map_panel, &map) } else { map_sidebar(ui, &mut self.map_panel, &map, &install_root) };
             });
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show_inside(ui, |ui| {
             let canvas = ui.available_rect_before_wrap();
             self.map_panel.is_covered = self.save_editor.open || self.mod_info.is_some();
-            let card = if self.map_panel.land_shown { land_card(ui, canvas, &mut self.map_panel, &map) } else { changes_card(ui, canvas, &mut self.map_panel, &map) };
+            let card = match (self.map_panel.land_shown, self.map_panel.list_folded)
+            {
+                (true, true) => land_card(ui, canvas, &mut self.map_panel, &map),
+                // It is in the place of the list.
+                (true, false) => None,
+                (false, _) => changes_card(ui, canvas, &mut self.map_panel, &map),
+            };
             action = card.or(action.take());
             if let Some(clicked) = map_canvas(ui, &mut self.map_panel, &map)
             {

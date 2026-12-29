@@ -211,7 +211,8 @@ would want it. The search finds these explanations as well, under "What things d
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
   still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
   "Land area", the button with the arrow or `A`, measures how much land the map has and each of its cities and counties, in
-  square kilometres. Click some in the list or on the map to add them up, such as the three cities of San Andreas, and see
+  square kilometres. It takes the place of the list, or lies over a map that has the whole width, which then moves beside it.
+  Click some in the list or on the map to add them up, such as the three cities of San Andreas, and see
   how large the rest is beside them; "Take the others" turns the choice around. Water, bridges and piers do not count.
   While San Andreas (version 1.0 US), GTA IV (1.2.0.59) or Saints Row 2 runs, the map shows where you are at that
   moment and which way you face, and "Next up" and the distances count from there. A route leads on from where you

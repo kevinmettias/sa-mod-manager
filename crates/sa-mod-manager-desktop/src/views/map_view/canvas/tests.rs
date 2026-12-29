@@ -457,6 +457,41 @@ fn while_the_land_is_measured_a_click_on_the_ground_picks_it()
 }
 
 #[test]
+fn the_land_moves_beside_its_card_and_back_unless_somebody_moved_the_map()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_harbour();
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    let before = panel.camera;
+    let open = |panel: &mut MapPanelState| {
+        panel.turn_land();
+        frame(&context, panel, &map, Vec::new());
+        assert_eq!(panel.camera, before, "nobody knows yet where the card ends");
+        panel.changes_beside = Some(SCREEN.left() + 150.0);
+        frame(&context, panel, &map, Vec::new());
+    };
+    open(&mut panel);
+    let middle = panel.camera.placed(SCREEN, PICTURE).lerp_inside(map.land().center().to_vec2());
+    assert!((middle.x - 275.0).abs() < 1.0, "{middle:?} is not the middle of what the card leaves");
+    panel.turn_land();
+    assert_eq!((panel.camera.zoom, panel.camera.center), (before.zoom, before.center));
+    panel.camera = before;
+    open(&mut panel);
+    panel.camera.zoom *= 2.0;
+    let own = panel.camera;
+    panel.turn_land();
+    assert_eq!(panel.camera, own);
+    // With the list there is no card, and the map goes back to where it was.
+    panel.camera = before;
+    open(&mut panel);
+    assert_ne!(panel.camera.center, before.center);
+    panel.land_is_beside_the_map();
+    frame(&context, &mut panel, &map, Vec::new());
+    assert_eq!((panel.camera.zoom, panel.camera.center), (before.zoom, before.center));
+}
+
+#[test]
 fn a_boundary_that_is_partly_out_of_sight_is_brought_into_view()
 {
     let context = egui::Context::default();

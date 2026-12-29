@@ -21,7 +21,7 @@ hints! {
         keys: "D",
     }
     LAND_AREA = "Land area" {
-        what: "Measures how much land the map has, and each of its cities and counties. Pick some to add them up: they are compared with the rest of the land. Water does not count, and neither do bridges and piers.",
+        what: "Measures how much land the map has, and each of its cities and counties, in the place of the list. Pick some to add them up: they are compared with the rest. Water does not count, and neither do bridges and piers.",
         why: "You see how large the world is, and which part of it is city and which is countryside.",
         when: "When you wonder whether the three cities together are larger than all that lies between them.",
         keys: "A",

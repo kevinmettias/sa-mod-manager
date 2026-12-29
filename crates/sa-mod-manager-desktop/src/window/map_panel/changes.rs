@@ -383,12 +383,17 @@ impl MapPanelState
         let part = places.map(|place| return egui::Rect::from_min_max(place, place)).reduce(|one, other| return one.union(other));
         if let Some(part) = part
         {
-            // Beside the card that tells of them, where that leaves the larger part.
-            let left = self.changes_beside.filter(|left| return canvas.right() - left > canvas.width() / 2.0);
-            let room = left.map_or(canvas, |left| return canvas.with_min_x(left));
-            self.camera.show_part_in(room, canvas, picture, part, MARKER_ZOOM);
+            self.camera.show_part_in(self.room_beside_card(canvas), canvas, picture, part, MARKER_ZOOM);
         }
         return part.is_some();
+    }
+
+    /// What the card in the upper left corner leaves of the map, where that is the larger
+    /// part of it; otherwise all of the map.
+    pub(super) fn room_beside_card(&self, canvas: egui::Rect) -> egui::Rect
+    {
+        let left = self.changes_beside.filter(|left| return canvas.right() - left > canvas.width() / 2.0);
+        return left.map_or(canvas, |left| return canvas.with_min_x(left));
     }
 }
 

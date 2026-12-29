@@ -178,7 +178,7 @@ fn apply_view(
         "route-menu" => capture.opens_route_menu = value == "true",
         "changes" => ui.map_panel.changes_wanted = value == "true",
         // How much is done in each district.
-        "land" => ui.map_panel.land_shown = value == "true",
+        "land" if value == "true" => ui.map_panel.turn_land(),
         "shares" => ui.map_panel.shares_shown = value == "true",
         // The places that belong to the selected item, by the number of their kind.
         "serving" => ui.map_panel.go_to_serving(value.parse().unwrap_or_default()),
