@@ -9,7 +9,7 @@ use super::super::page_parts::{picker, thousands, titled_card, told};
 use super::super::record_table::{CellTable, ClickedCell, Head, cell_table};
 use super::super::search_field::search_field;
 use super::super::typed_value::typed_over;
-use super::super::super::window::{MemoryPanelState, ShownMemory, shown_cell};
+use super::super::super::window::{KeyDraft, MemoryPanelState, ShownMemory, shown_cell};
 use crate::live_memory::things::{Thing, Things};
 use crate::theme;
 
@@ -159,6 +159,11 @@ fn changing(ui: &mut egui::Ui, panel: &mut MemoryPanelState, list: &Things, seen
             if !is_only_shown && labeled_button(ui, Icon::Copy, &words, Weight::Plain).explained(hints::ALL_THINGS.named(&words).refused(why_not)).clicked()
             {
                 panel.write_things(list, &now, true);
+            }
+            if !is_only_shown && labeled_button(ui, Icon::Keyboard, hints::KEY_FOR_ALL.name, Weight::Plain).explained(&hints::KEY_FOR_ALL).clicked()
+            {
+                let draft = KeyDraft::List { list: list.id.clone(), name: list.name.clone(), within: panel.things.within, column: column.id.clone(), column_name: column.name.clone(), value: now.clone(), shown: shown_cell(thing, index) };
+                panel.key_draft = Some(draft);
             }
             if has_place && labeled_button(ui, Icon::Locate, hints::GO_THERE.name, Weight::Plain).explained(hints::GO_THERE.refused(why_not)).clicked()
             {

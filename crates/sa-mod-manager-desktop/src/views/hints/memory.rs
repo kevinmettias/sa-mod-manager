@@ -81,6 +81,51 @@ hints! {
         why: "You need not leave the game to switch something.",
         when: "For the things you switch in the middle of playing. Choose a key that the game does not use.",
     }
+    KEYS = "Keys in the game" {
+        what: "What each of your keys does while the game is in front and this window is open, on any page.",
+        why: "You change things in the middle of playing, without leaving the game.",
+        when: "Before you go into the game, to have the keys in mind.",
+    }
+    ONE_KEY = "A key" {
+        what: "Press it in the game, and this is done. A sound says that it was.",
+        why: "It works also when you cannot see this window.",
+        when: "While the game is in front. In other programs the key does what it always does.",
+    }
+    TAKE_KEY_AWAY = "Take the key away" {
+        what: "The key does nothing here any more.",
+        why: "Another thing can have it then.",
+        when: "When you do not need it, or the game uses it.",
+    }
+    KEY_BACK = "A key for Take back" {
+        what: "Lets you choose a key that takes the last change back, as the button at the top of the page does.",
+        why: "When a key did more than you wanted, another one undoes it at once.",
+        when: "As soon as you have keys that change something.",
+    }
+    CHANGE_BY_KEY = "A key that changes it" {
+        what: "Opens a line in which you say what a key does with this value: add to it, take from it, or set it. The limits of the value stay.",
+        why: "A thousand more of money at the press of a key, as often as you like.",
+        when: "For what you want in portions, and not held all the time.",
+    }
+    KEY_HOW = "What the key does" {
+        what: "Adds the number to the value, takes it away, or sets the value to it.",
+        why: "Adding works whatever the value is just then.",
+        when: "Before you choose the key.",
+    }
+    KEY_AMOUNT = "How much" {
+        what: "The number that is added, taken away, or set.",
+        why: "It is the same each time you press the key.",
+        when: "Before you choose the key.",
+    }
+    KEY_FOR_ALL = "A key for this" {
+        what: "Lets you choose a key that gives this value to everything in the list that is as near as you chose above, whoever that is just then.",
+        why: "With five metres and open doors, one key opens the car that you stand at.",
+        when: "After you gave one of them the value, and chose how far away they may be.",
+    }
+    NO_KEY = "Cancel" {
+        what: "Closes this line. Nothing is changed.",
+        why: "The keys that you have stay as they are.",
+        when: "When you do not want a key after all.",
+    }
     REMOVE = "Remove from the table" {
         what: "Takes this entry out of your table, together with its key. The game keeps the value it has now. There is no way back.",
         why: "The table keeps to what you use.",

@@ -191,7 +191,9 @@ the table stands for its place too.
 | Follow the game from a place in its code | `memory trace <place> --limit 200`, with the registers that each instruction changed; `--calls` goes into the functions that it calls |
 | See which mods changed the program | `memory changes`, and `memory changes --by <mod or file>` for the places of one |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
-| Switch an entry while playing | `memory key money Num1`, `memory key money none` |
+| Switch an entry while playing | `memory key money Num1`, `memory key money none`; `memory key` lists your keys |
+| Change something at the press of a key | `memory key money+=1000 F7`, `memory key health=100 F8`, `memory key "vehicles within 5: doors=1" F9`, `memory key undo F10` |
+| Do the same once, without a key | `memory do money+=1000` |
 | Make a script for an instruction | `memory script <place>` takes it out, `--own` puts your code in its place; `--name "No damage"` adds it to the table |
 | Switch a script on and off | `memory add --script <file> --name "No reload"`, `memory on no-reload`, `memory off no-reload` |
 

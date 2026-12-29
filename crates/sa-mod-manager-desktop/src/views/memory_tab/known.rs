@@ -11,9 +11,10 @@ use super::super::icons::{ICON_SIDE, Icon, Weight, icon_button, icon_toggle, lab
 use super::super::page_parts::{card_group, nothing_here, picker, text_field, titled_card, told};
 use super::super::search_field::search_field;
 use super::super::switch::switch;
-use super::super::super::window::{Connection, EntryDraft, KeeperAsk, MemoryPanelState, ShownEntry, ShownMemory};
+use super::super::super::window::{Connection, EntryDraft, KeeperAsk, KeyDraft, MemoryPanelState, ShownEntry, ShownMemory};
 use crate::live_memory::table::{Entry, Hold};
 use crate::theme::{self, colors};
+use crate::workspace::game_memory::key_actions::How;
 
 const ROW_HEIGHT: f32 = 30.0;
 const VALUE_WIDTH: f32 = 130.0;
@@ -89,7 +90,7 @@ pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown
         }
     }
     let mut asks = Vec::new();
-    let mut goes_to = None;
+    let mut goes_to = RowWish::default();
     for (group, rows) in groups
     {
         card_group(ui, hints::GROUP.named(if group.is_empty() { "Values" } else { group }), |ui| {
@@ -105,13 +106,26 @@ pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown
     {
         panel.ask(ask);
     }
-    if let Some(place) = goes_to
+    if let Some(place) = goes_to.place
     {
         panel.place = place;
     }
+    if goes_to.key.is_some()
+    {
+        panel.key_draft = goes_to.key;
+    }
 }
 
-fn entry_row(ui: &mut egui::Ui, row: &ShownEntry, can_change: bool, asks: &mut Vec<KeeperAsk>, goes_to: &mut Option<String>)
+/// What was wished in the menu of a row that the page itself has to do.
+#[derive(Default)]
+struct RowWish
+{
+    /// Ask about this place.
+    place: Option<String>,
+    key: Option<KeyDraft>,
+}
+
+fn entry_row(ui: &mut egui::Ui, row: &ShownEntry, can_change: bool, asks: &mut Vec<KeeperAsk>, goes_to: &mut RowWish)
 {
     let entry = &row.entry;
     let id = entry.id.clone();
@@ -199,7 +213,7 @@ fn value_field(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>)
     }
 }
 
-fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes_to: &mut Option<String>)
+fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes_to: &mut RowWish)
 {
     let button = icon_button(ui, Icon::More, &hints::ROW_MORE);
     let popup = ui.make_persistent_id(("memory_row", &row.entry.id));
@@ -221,7 +235,11 @@ fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes
             if let Some(at) = &row.entry.at
                 && ui.button("Look at this place").explained(&hints::LOOK_AT_PLACE).clicked()
             {
-                *goes_to = Some(at.clone());
+                goes_to.place = Some(at.clone());
+            }
+            if ui.button(hints::CHANGE_BY_KEY.name).explained(&hints::CHANGE_BY_KEY).clicked()
+            {
+                goes_to.key = Some(KeyDraft::Entry { id: row.entry.id.clone(), name: row.entry.name.clone(), how: How::More, value: String::new() });
             }
         }
         ui.separator();

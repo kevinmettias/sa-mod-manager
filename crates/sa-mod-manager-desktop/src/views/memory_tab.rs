@@ -16,6 +16,7 @@ use crate::workspace::game_memory::kept::{keep_own_table, own_table};
 use crate::workspace::game_memory::program_name;
 
 mod changed_code;
+mod keys;
 mod known;
 mod listed_rows;
 mod many_things;
@@ -110,6 +111,7 @@ impl ManagerWindow
                     self::known::draft_card(ui, &mut window.memory);
                     let why_not = if window.is_busy() { "Something else is still being done. The line at the bottom says what" } else { "" };
                     starts.set(self::known::not_running(ui, has_values, why_not));
+                    self::keys::card(ui, &mut window.memory, &shown);
                     self::known::table_cards(ui, &mut window.memory, &shown, false);
                     self::remembered::card(ui, &mut window.memory, &shown, false);
                 }),
@@ -124,6 +126,7 @@ impl ManagerWindow
         columns_from(LEAST_COLUMN, ui, self, [
             PageColumn::new(TABLE_SHARE, |window, ui| {
                 self::known::draft_card(ui, &mut window.memory);
+                self::keys::card(ui, &mut window.memory, &shown);
                 self::known::table_cards(ui, &mut window.memory, &shown, can_change);
                 self::many_things::card(ui, &mut window.memory, &shown, can_change);
                 self::remembered::card(ui, &mut window.memory, &shown, can_change);

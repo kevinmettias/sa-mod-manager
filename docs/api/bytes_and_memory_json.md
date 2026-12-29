@@ -41,6 +41,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory remembered` | a list of `id`, `name`, `key`, `values` with `entry`, `value` |
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value`; with `--against` or `--since` those that differ, with `offset`, `length`, `value`, `other`, `is_same` |
 | `memory template` | as `hex template` |
+| `memory key` | without a word a list of `key`, `does` |
 | `memory undo` | `what`, `restored`, `left` (places where the game has written since) |
 | `memory rows` | without a word a list of `id`, `name`, `note`, `columns`; of a known list `list`, `count`, and `rows` with `row`, `at`, `away` (metres), `values` (`id`, `value`, `choice`); around a place as `hex rows` of one list, where `from` and `at` are addresses |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers`; with `--places` an `instruction`, its `offset` from the beginning of a thing, and `places` with `at`, `place`, `count`, `value`, `begins`, `registers` |

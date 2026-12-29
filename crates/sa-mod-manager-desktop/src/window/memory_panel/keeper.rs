@@ -18,7 +18,8 @@ use crate::live_memory::table::{Entry, Hold, Holding, Reading};
 use crate::live_memory::things::{Thing, Things};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::kept::{OwnTable, keep_own_table, own_table};
-use crate::workspace::game_memory::remembered::{key_id, meant_entries, of_key_id};
+use crate::workspace::game_memory::key_actions::KeyAction;
+use crate::workspace::game_memory::remembered::{key_id, meant_entries};
 use crate::workspace::game_memory::{GameMemory, Purpose, Run, game_programs, why_not};
 use super::value_at;
 
@@ -82,6 +83,8 @@ pub(crate) struct ShownMemory
     pub(crate) lists: Arc<Vec<Things>>,
     /// What is in the one that is looked at.
     pub(crate) things: Option<Arc<SeenThings>>,
+    /// The keys, each with the line that says what it does.
+    pub(crate) keys: Vec<(String, String)>,
 }
 
 /// What a list of the game had in it at one moment.
@@ -384,10 +387,34 @@ impl Work
     /// Switch a script, or hold a value or let it go. Returns whether it is on now.
     fn turn(&mut self, id: String) -> Result<bool, AppError>
     {
-        if let Some(remembered) = of_key_id(&id)
+        match KeyAction::parse(&id)?
         {
-            self.answer(KeeperAsk::PutBack(remembered.to_string()))?;
-            return Ok(true);
+            KeyAction::Turn(_) => {}
+            KeyAction::Recall(remembered) =>
+            {
+                self.answer(KeeperAsk::PutBack(remembered))?;
+                return Ok(true);
+            }
+            KeyAction::Change { entry, how, value } =>
+            {
+                let now = self.changing()?.change_value(&entry, how, &value)?;
+                // What is held is held at the new value from now on.
+                if let Some(hold) = self.holding.of(&entry)
+                {
+                    self.holding.hold(&entry, hold, &now);
+                }
+                return Ok(true);
+            }
+            KeyAction::ChangeList { list, within, column, value } =>
+            {
+                self.changing()?.change_list(&list, within, &column, &value)?;
+                return Ok(true);
+            }
+            KeyAction::TakeBack =>
+            {
+                self.take_back()?;
+                return Ok(false);
+            }
         }
         let memory = self.changing()?;
         let is_script = memory.entry(&id)?.script.is_some();
@@ -463,6 +490,7 @@ impl Work
         shown.copied = copied.map(Arc::new);
         shown.last_change.clone_from(&self.last_change);
         shown.lists = Arc::clone(&self.lists);
+        shown.keys = self.hotkeys.iter().map(|(key, line)| return (key.to_string(), line.clone())).collect();
         shown.things = things.map(Arc::new);
         drop(shown);
         self.context.request_repaint();

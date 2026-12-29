@@ -4,6 +4,7 @@
 use crate::live_memory::table::{Entry, Hold, Holding, Reading, Table, from_exchange, to_exchange};
 use crate::prelude::{AppError, Path, write_bytes_atomic};
 use crate::workspace::byte_tools::{ToolRequest, open_in_tool};
+use crate::workspace::game_memory::key_actions::KeyAction;
 use crate::workspace::game_memory::kept::{keep_own_table, own_table};
 use crate::workspace::game_memory::{GameMemory, Purpose, game_programs};
 use std::time::{Duration, Instant};
@@ -161,18 +162,39 @@ pub(super) fn hold(mut given: Given) -> Result<(), AppError>
 /// Give an entry a key that switches it while the game is played, `none` takes it away.
 pub(super) fn key(mut given: Given) -> Result<(), AppError>
 {
-    let id = given.word("id of an entry")?;
+    let Some(id) = given.next_word() else
+    {
+        return tell_keys(&given);
+    };
     let key = given.word("key")?;
     given.nothing_more()?;
     let root = given.game_root();
     let mut own = own_table(&root)?;
     own.set_key(&id, Some(key.as_str()).filter(|key| return !key.eq_ignore_ascii_case("none")))?;
     keep_own_table(&root, &own)?;
-    match own.keys.get(&id)
+    let line = KeyAction::parse(&id)?.line();
+    match own.keys.get(&line)
     {
-        Some(key) => println!("{key} switches `{id}` while the game is played and the window of the manager is open"),
-        None => println!("`{id}` has no key"),
+        Some(key) => println!("{key}: {line}. It works while the game is played and the window of the manager is open"),
+        None => println!("`{line}` has no key"),
     }
+    return Ok(());
+}
+
+/// Every key, and what it does.
+fn tell_keys(given: &Given) -> Result<(), AppError>
+{
+    let own = own_table(&given.game_root())?;
+    if given.is_json()
+    {
+        let keys: Vec<_> = own.keys.iter().map(|(line, key)| return serde_json::json!({ "key": key, "does": line })).collect();
+        return print_json_report(&keys);
+    }
+    for (line, key) in &own.keys
+    {
+        println!("{key:<8} {line}");
+    }
+    println!("{} keys; `memory key money+=1000 F7` gives one", own.keys.len());
     return Ok(());
 }
 

@@ -251,7 +251,8 @@ fn paint(ui: &egui::Ui, panel: &BytesPanelState, places: &Places, font: &FontId,
     let letters = panel.table.as_ref().map(|(_, table)| return table.cells(&bytes));
     let changed: Vec<_> = document.changed_stretches().into_iter().filter(|stretch| return stretch.at < until && stretch.at.saturating_add(stretch.length) > start).collect();
     let is_changed = |at: u64| return changed.iter().any(|stretch| return at >= stretch.at && at < stretch.at.saturating_add(stretch.length));
-    let differs = |at: u64| return open.compared.iter().flat_map(|compared| return &compared.differences).any(|difference| return difference.first.contains(&at));
+    let differing: Vec<_> = open.compared.iter().flat_map(|compared| return &compared.differences).map(|difference| return &difference.first).filter(|place| return place.start < until && place.end > start).collect();
+    let differs = |at: u64| return differing.iter().any(|place| return place.contains(&at));
     let has_differences = open.compared.is_some();
     let found: Vec<_> = panel.found.iter().filter(|found| return found.at < until && found.at.saturating_add(wide(found.length)) > start).collect();
     let is_found = |at: u64| return found.iter().any(|found| return at >= found.at && at < found.at.saturating_add(wide(found.length)));

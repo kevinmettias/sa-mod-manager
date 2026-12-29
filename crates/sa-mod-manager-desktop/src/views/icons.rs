@@ -120,6 +120,8 @@ pub(crate) enum Icon
     Bytes,
     /// A chip with its legs.
     Memory,
+    /// The keys that do something in the game.
+    Keyboard,
     /// A question mark, for what explains.
     Help,
 }
@@ -395,6 +397,14 @@ impl Icon
                 Loop(&[[9.0, 14.0], [13.5, 14.0], [13.5, 20.0], [9.0, 20.0]]),
                 Path(&[[18.5, 14.0], [18.5, 20.0]]),
             ],
+            Icon::Keyboard => &[
+                Loop(&[[3.0, 6.5], [21.0, 6.5], [21.0, 17.5], [3.0, 17.5]]),
+                Dot(6.8, 10.2, 1.0),
+                Dot(10.3, 10.2, 1.0),
+                Dot(13.7, 10.2, 1.0),
+                Dot(17.2, 10.2, 1.0),
+                Path(&[[8.0, 14.2], [16.0, 14.2]]),
+            ],
             Icon::Memory => &[
                 Loop(&[[6.5, 6.5], [17.5, 6.5], [17.5, 17.5], [6.5, 17.5]]),
                 Path(&[[9.5, 3.0], [9.5, 6.5]]),
@@ -582,7 +592,7 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 67] = [
+    const ALL: [Icon; 68] = [
         Icon::Advice,
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
@@ -590,7 +600,7 @@ mod tests
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
-        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Shield, Icon::Power, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory, Icon::Help,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Shield, Icon::Power, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory, Icon::Keyboard, Icon::Help,
     ];
 
     #[test]

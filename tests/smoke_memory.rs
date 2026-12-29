@@ -298,6 +298,22 @@ type = "f32"
     assert_eq!(game.tell("where"), (2400.5_f32 + 19.0 * 3.0 + 3.0).to_bits().cast_signed());
     told(&["memory", "undo"]);
     assert_eq!(game.tell("where"), 2411.5_f32.to_bits().cast_signed());
+    // What a key can do is done once by a word: for those near you, and for a value of the table.
+    assert!(told(&["memory", "do", "people within 5: health=700"]).contains("4 of people"));
+    assert_eq!((game.tell("health of 3"), game.tell("health of 19")), (700, 81));
+    assert!(told(&["memory", "do", "own-east+=100.5"]).contains("own-east is 2512"));
+    assert!(told(&["memory", "do", "own-east-=100.5"]).contains("own-east is 2411.5"));
+    assert!(told(&["memory", "key", "people within 5 : health = 700", "F8"]).contains("F8: people within 5: health=700"));
+    assert!(told(&["memory", "key", "own-east += 10", "F7"]).contains("F7: own-east+=10"));
+    assert!(refused(&["memory", "key", "own-east+=many", "F9"]).contains("nothing that a key can do"));
+    assert!(told(&["memory", "key"]).contains("F7       own-east+=10"));
+    told(&["memory", "key", "own-east+=10", "none"]);
+    assert!(told(&["memory", "key"]).contains("1 keys"));
+    for _ in 0..3
+    {
+        told(&["memory", "do", "undo"]);
+    }
+    assert_eq!(game.tell("health of 3"), 97);
     // Those of one gang, and nobody else.
     assert!(told(&["memory", "rows", "people", "--search", "grove", "--set", "health=500"]).contains("Health = 500: 5 of People"));
     assert_eq!((game.tell("health of 1"), game.tell("health of 2"), game.tell("health of 5")), (500, 98, 500));

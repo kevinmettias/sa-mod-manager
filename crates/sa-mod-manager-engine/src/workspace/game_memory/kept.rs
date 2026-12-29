@@ -9,6 +9,7 @@ use sa_mod_manager_live_memory::scan::Scan;
 use sa_mod_manager_live_memory::script::Applied;
 use sa_mod_manager_live_memory::table::{Entry, Table};
 use super::Run;
+use super::key_actions::KeyAction;
 use super::remembered::Remembered;
 
 const TABLE_FILE: &str = "table.json";
@@ -124,9 +125,13 @@ impl OwnTable
         let Some(key) = key else
         {
             self.keys.remove(id);
+            self.keys.remove(&KeyAction::parse(id)?.line());
             return Ok(());
         };
         let key = Hotkey::parse(key).map_err(AppError::Usage)?.to_string();
+        // Two spellings of one thing would have two keys.
+        let id = KeyAction::parse(id)?.line();
+        let id = id.as_str();
         if let Some((other, _)) = self.keys.iter().find(|(other, taken)| return **taken == key && *other != id)
         {
             return Err(AppError::Usage(format!("{key} is the key of `{other}` already")));
@@ -145,7 +150,8 @@ impl OwnTable
     {
         let index = self.table.entries.iter().position(|entry| return entry.id == id);
         let index = index.ok_or_else(|| return AppError::Usage(format!("your table has no entry `{id}`")))?;
-        self.keys.remove(id);
+        // With it go the keys that change it.
+        self.keys.retain(|line, _| return !matches!(KeyAction::parse(line), Ok(KeyAction::Turn(entry) | KeyAction::Change { entry, .. }) if entry == id));
         return Ok(self.table.entries.remove(index));
     }
 }

@@ -4,6 +4,7 @@
 use crate::byte_editing::values::ValueKind;
 use crate::live_memory::table::Entry;
 use crate::prelude::AppError;
+use crate::workspace::game_memory::key_actions::KeyAction;
 use crate::workspace::game_memory::{GameMemory, Purpose, game_programs};
 use super::given::{Given, KnownFlags, count};
 use super::hex::told;
@@ -18,7 +19,7 @@ mod searching;
 mod standing;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, undo, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, rows, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, do, undo, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, rows, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
@@ -39,6 +40,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "table" => table::show(given),
         "get" => table::get(given),
         "set" => table::set(given),
+        "do" => do_at_once(given),
         "undo" => undo(given),
         "hold" => table::hold(given),
         "remember" => remembering::remember(given),
@@ -112,6 +114,35 @@ fn programs(given: Given) -> Result<(), AppError>
     if let Some(refusal) = refusal
     {
         println!("not changed: {refusal}");
+    }
+    return Ok(());
+}
+
+/// Do once what a key can do: `money+=1000`, or `vehicles within 5: doors=1`.
+fn do_at_once(mut given: Given) -> Result<(), AppError>
+{
+    let action = KeyAction::parse(&given.rest("what to do, such as money+=1000")?)?;
+    let mut memory = open(&given, Purpose::Change)?;
+    match action
+    {
+        KeyAction::Change { entry, how, value } => println!("{entry} is {}", memory.change_value(&entry, how, &value)?),
+        KeyAction::ChangeList { list, within, column, value } => println!("{column} = {value}: {} of {list}", memory.change_list(&list, within, &column, &value)?),
+        KeyAction::Recall(name) =>
+        {
+            let own = memory.own.clone();
+            println!("{} values put back", memory.put_back(own.remembered_as(&name)?.1)?);
+        }
+        KeyAction::TakeBack => return undo(given),
+        KeyAction::Turn(id) =>
+        {
+            if memory.entry(&id)?.script.is_none()
+            {
+                return Err(told(format!("say what to do with `{id}`, such as {id}+=100; `memory hold {id}` holds it")));
+            }
+            let is_on = memory.switched_on.contains_key(&id);
+            if is_on { memory.switch_off(&id)? } else { memory.switch_on(&id)? }
+            println!("{id} is {}", if is_on { "off" } else { "on" });
+        }
     }
     return Ok(());
 }

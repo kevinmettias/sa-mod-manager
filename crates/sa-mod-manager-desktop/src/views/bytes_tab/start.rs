@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use std::path::PathBuf;
-use super::super::super::window::ManagerWindow;
+use super::super::super::window::{ManagerWindow, Offered};
 use super::super::hint::{Explained, Hint};
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -11,9 +11,7 @@ use super::super::page_columns::{PageColumn, columns_from};
 use super::super::page_parts::{ListLine, list_lines, titled_card, told};
 use super::super::save_picker::saves_to_open_lines;
 use super::Wish;
-use crate::game_launch::game_program_names;
 use crate::theme::colors;
-use crate::workspace::byte_files::recent_files;
 
 /// A line with the name of a file and its folder needs no more.
 const LEAST_COLUMN: f32 = 420.0;
@@ -24,11 +22,10 @@ impl ManagerWindow
 {
     pub(super) fn bytes_start(&mut self, ui: &mut egui::Ui, wish: &mut Option<Wish>)
     {
-        let recent = self.bytes.recent.get_or_insert_with(recent_files).clone();
         let mut saves = self.saves_to_open();
         saves.truncate(MOST_SAVES);
         let root = self.game_root();
-        let programs: Vec<PathBuf> = game_program_names(&root).into_iter().map(|name| return root.join(name)).filter(|program| return program.is_file()).collect();
+        let Offered { recent, programs } = self.bytes.offered.of(ui.ctx(), &root).clone();
         let (left, right) = (std::cell::Cell::new(None), std::cell::Cell::new(None));
         columns_from(LEAST_COLUMN, ui, self, [
             PageColumn::new(1.0, |_, ui| {

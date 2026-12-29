@@ -23,6 +23,7 @@ mod many_files;
 mod named_comparison;
 mod marked_part;
 mod notes;
+mod offered_files;
 mod overview;
 mod own_letters;
 mod picture;
@@ -43,6 +44,7 @@ pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::marked_part::MarkedPart;
 pub(crate) use self::named_comparison::NamedComparison;
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
+pub(crate) use self::offered_files::{Offered, OfferedFiles};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
 pub(crate) use self::own_letters::LetterSearch;
 pub(crate) use self::picture::{PictureOfFile, WIDEST_PICTURE};
@@ -165,8 +167,8 @@ pub(crate) struct BytesPanelState
     pub(crate) saves: Option<FollowedSaves>,
     /// Bytes that were put in or taken out are looked for when another file is compared.
     pub(crate) finds_moves: bool,
-    /// The files that were opened before. Nothing until somebody looks.
-    pub(crate) recent: Option<Vec<PathBuf>>,
+    /// The files that are offered while none is open.
+    pub(crate) offered: OfferedFiles,
     pub(crate) named: NamedComparison,
     pub(crate) survey: SurveyOfFile,
     /// Closing or opening another file waits for an answer, because something is not written.

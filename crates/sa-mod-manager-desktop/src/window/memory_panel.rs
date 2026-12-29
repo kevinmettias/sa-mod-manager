@@ -22,6 +22,7 @@ use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::changed_code::{Author, ChangedCode};
+use crate::workspace::game_memory::key_actions::{How, KeyAction};
 use crate::workspace::game_memory::kept::{keep_ways, kept_ways, own_table};
 use crate::workspace::game_memory::{GameMemory, Purpose, Run};
 
@@ -173,10 +174,74 @@ pub(crate) struct MemoryPanelState
     /// The name for values that are to be remembered, and the group they are of.
     pub(crate) remember_as: String,
     pub(crate) remember_what: String,
+    /// What a key is to do, while the key is not chosen yet.
+    pub(crate) key_draft: Option<KeyDraft>,
     /// The entry that is being added by hand.
     pub(crate) draft: Option<EntryDraft>,
     /// The game whose table was looked at for keys.
     listens_for: Option<PathBuf>,
+}
+
+/// What a key is to do.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum KeyDraft
+{
+    /// Change this entry by what is typed.
+    Entry { id: String, name: String, how: How, value: String },
+    /// Give a column of a list this value.
+    List { list: String, name: String, within: Option<u32>, column: String, column_name: String, value: String, shown: String },
+    TakeBack,
+}
+
+impl KeyDraft
+{
+    /// The same as a line of the table. Nothing while something is missing.
+    pub(crate) fn line(&self) -> Option<String>
+    {
+        let action = match self
+        {
+            Self::Entry { id, how, value, .. } => KeyAction::Change { entry: id.clone(), how: *how, value: value.trim().to_string() },
+            Self::List { list, within, column, value, .. } => KeyAction::ChangeList { list: list.clone(), within: within.map(f64::from), column: column.clone(), value: value.clone() },
+            Self::TakeBack => KeyAction::TakeBack,
+        };
+        return KeyAction::parse(&action.line()).ok().filter(|parsed| return *parsed == action).map(|action| return action.line());
+    }
+}
+
+/// What a key does, for a person: with the names of the table, and not with the words that name an entry there.
+pub(crate) fn told_of_key(line: &str, shown: &ShownMemory) -> String
+{
+    let entry_name = |id: &str| return shown.rows.iter().find(|row| return row.entry.id == id).map_or_else(|| return id.to_string(), |row| return row.entry.name.clone());
+    return match KeyAction::parse(line)
+    {
+        Ok(KeyAction::Turn(id)) =>
+        {
+            let is_script = shown.rows.iter().any(|row| return row.entry.id == id && row.entry.script.is_some());
+            format!("{} {}", if is_script { "Switch" } else { "Hold" }, entry_name(&id))
+        }
+        Ok(KeyAction::Recall(id)) => format!("Put back {}", shown.remembered.iter().find(|one| return one.id == id).map_or(id.as_str(), |one| return one.name.as_str())),
+        Ok(KeyAction::Change { entry, how, value }) =>
+        {
+            let name = entry_name(&entry);
+            match how
+            {
+                How::To => format!("{name} becomes {value}"),
+                How::More => format!("{value} more {name}"),
+                How::Less => format!("{value} less {name}"),
+            }
+        }
+        Ok(KeyAction::ChangeList { list, within, column, value }) =>
+        {
+            let known = shown.lists.iter().find(|known| return known.id == list);
+            let of_list = known.map_or(list.as_str(), |known| return known.name.as_str());
+            let entry = known.and_then(|known| return known.column(&column));
+            let value = entry.and_then(|entry| return entry.choices.iter().find(|choice| return choice.value == value)).map_or(value.as_str(), |choice| return choice.name.as_str());
+            let near = within.map(|most| return format!(" within {most} m")).unwrap_or_default();
+            format!("{of_list}{near}: {} becomes {value}", entry.map_or(column.as_str(), |entry| return entry.name.as_str()))
+        }
+        Ok(KeyAction::TakeBack) => "Take the last change back".to_string(),
+        Err(_) => line.to_string(),
+    };
 }
 
 /// An entry as it is typed.
