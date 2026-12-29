@@ -7,7 +7,7 @@ use crate::capabilities::progress::{FieldItem, ListedCategory};
 use crate::capabilities::raw_view::RawView;
 use crate::capabilities::save_sheet::SaveSheet;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
-use crate::capabilities::save_layout::{FittedPreset, Transfer};
+use crate::capabilities::save_layout::{FittedPreset, Transfer, plain_number};
 
 mod comparison;
 mod staged_edits;
@@ -258,6 +258,8 @@ pub(crate) struct SaveEditorRow
     /// The meaning of an editable field is documented, and not verified.
     pub(crate) is_unproven: bool,
     pub(crate) text_input: bool,
+    /// Neither a text nor yes or no.
+    pub(crate) is_number: bool,
     /// A number without decimals.
     pub(crate) is_whole: bool,
     /// The user typed the address in; the reader does not list it.
@@ -276,10 +278,12 @@ pub(crate) struct SaveEditorRow
 
 impl SaveEditorRow
 {
-    /// What is staged to have it hold `value`: nothing when the save has that.
+    /// What is staged to have it hold `value`: nothing when the save has that. A number may
+    /// be typed as it is shown, with a dollar sign and commas.
     pub(crate) fn staged(&self, value: &str) -> Option<String>
     {
-        return (value != self.value).then(|| return value.to_string());
+        let value = if self.is_number { plain_number(value) } else { value.into() };
+        return (value != self.value).then(|| return value.into_owned());
     }
 
     /// A field of the built-in reader, of which nothing more is said.
@@ -296,6 +300,7 @@ impl SaveEditorRow
             editable: true,
             is_unproven: false,
             text_input: false,
+            is_number: !matches!(kind, FieldKind::Text | FieldKind::Bool),
             is_whole: !matches!(kind, FieldKind::F32 | FieldKind::Text | FieldKind::Bool),
             is_added: false,
             transfer: Transfer::Free,

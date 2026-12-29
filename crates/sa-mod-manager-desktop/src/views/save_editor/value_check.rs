@@ -51,6 +51,8 @@ pub(super) fn value_problem(loaded: &SaveEditorLoaded, address: &str, value: &st
     {
         return Some(format!("{address} cannot be edited"));
     };
+    let staged = row.staged(value);
+    let value = staged.as_deref().unwrap_or(&row.value);
     if let Some(package) = &loaded.package
     {
         // A row for each field, in the same order.

@@ -406,6 +406,7 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
         editable: field.is_editable(),
         is_unproven: field.confidence == Confidence::Documented,
         text_input: !is_flag(field),
+        is_number: !is_flag(field) && !matches!(field.kind, FieldType::Ascii | FieldType::Utf16le | FieldType::Bytes),
         is_whole: !is_flag(field) && field.kind.is_whole(),
         is_added: false,
         transfer: Transfer::Free,

@@ -13,6 +13,7 @@ mod presets;
 mod schema;
 mod shown;
 mod transfer;
+mod typed_number;
 mod validation;
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ pub use self::annotated::{AnnotatedLayout, UsedPackage};
 pub use self::encode::encode_field_value;
 pub use self::presets::{FittedPreset, PresetChange, PresetText, UNPROVEN, WantedValue};
 pub use self::transfer::Transfer;
+pub use self::typed_number::plain_number;
 
 /// Every save format one package's `save-layout.toml` declares.
 #[derive(Debug)]

@@ -11,7 +11,7 @@ use super::super::found_words::is_found_in;
 use super::super::page_parts::{picker, told};
 use super::super::search_field::search_field;
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
-use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
+use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, typed_number, value_area};
 use super::on_checklist::save_editor_on_checklist;
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SaveEditorAction};
 use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames, figure, share_of};
@@ -519,10 +519,7 @@ fn limited_number(ui: &mut egui::Ui, (field, row): (&SheetField, &SaveEditorRow)
             return field.called(&number).unwrap_or(number);
         });
     }
-    if field.is_percent
-    {
-        slider = slider.custom_parser(share_of);
-    }
+    slider = slider.custom_parser(if field.is_percent { share_of } else { typed_number });
     let response = ui.add(slider);
     let typed = response.changed().then(|| return rounded(number, decimals));
     return ValueControl { response, typed, is_step: false, hint: &hints::save_editor::SLIDER };

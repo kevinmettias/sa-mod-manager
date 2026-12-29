@@ -2,6 +2,7 @@
 //! bounds the layout gives it.
 
 use super::annotated::{AnnotatedField, BitRange, EditBounds, Endian, FieldType};
+use super::typed_number::plain_number;
 use crate::prelude::AppError;
 
 /// The bytes of a field with a new value. `stored` is what they are now: a
@@ -58,7 +59,7 @@ fn parse_stored_integer(field: &AnnotatedField, input: &str) -> Result<i64, AppE
 {
     if let Some(scale) = field.scale
     {
-        let parsed = input.trim().parse::<f64>().map_err(|_| {
+        let parsed = plain_number(input).parse::<f64>().map_err(|_| {
             AppError::Usage(format!("field `{}` needs a number, and not `{}`", field.path, input.trim()))
         })?;
         if !parsed.is_finite()
@@ -72,7 +73,7 @@ fn parse_stored_integer(field: &AnnotatedField, input: &str) -> Result<i64, AppE
         let raw = (parsed / scale).round();
         return float_to_integer(field, raw);
     }
-    return input.trim().parse::<i64>().map_err(|err| {
+    return plain_number(input).parse::<i64>().map_err(|err| {
         AppError::Usage(format!("field `{}` needs an integer: {err}", field.path))
     });
 }
@@ -102,7 +103,7 @@ fn encode_bits(
 ) -> Result<Vec<u8>, AppError>
 {
     let refuse = |reason: String| return AppError::Usage(format!("field `{}` {reason}", field.path));
-    let value: u64 = match input.trim()
+    let value: u64 = match plain_number(input).as_ref()
     {
         "true" if bits.count == 1 => 1,
         "false" if bits.count == 1 => 0,
@@ -177,7 +178,7 @@ fn encode_float_field(
     input: &str,
 ) -> Result<Vec<u8>, AppError>
 {
-    let parsed = input.trim().parse::<f64>().map_err(|_| {
+    let parsed = plain_number(input).parse::<f64>().map_err(|_| {
         AppError::Usage(format!("field `{}` needs a number, and not `{}`", field.path, input.trim()))
     })?;
     if !parsed.is_finite()

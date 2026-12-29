@@ -7,13 +7,14 @@ use crate::capabilities::{PluginOperation, PluginScope, operation_plugins, requi
 use crate::prelude::*;
 use super::save_facts::SaveFacts;
 use crate::capabilities::progress::ChangeFinding;
-use crate::capabilities::save_layout::{FittedPreset, PresetText, WantedValue};
+use crate::capabilities::save_layout::{FittedPreset, PresetText, WantedValue, plain_number};
 use crate::capabilities::save_sheet::sheet_of_package;
 use super::save_editing::change_plan::{ChangePlan, ChangeRequest, Consent, check_edited_save, require_agreement};
 use super::save_editing::codec_edit::{SettledEdit, settle_codec_edit};
 use super::save_editing::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions};
 use super::save_editing::route::load_route;
 use super::save_write::{OpenedSave, edit_reason, damaged_save_error, refuse_existing, refuse_save_in_play};
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 #[cfg(test)]
@@ -325,12 +326,34 @@ impl SaveCodec
     {
         let last: BTreeMap<&str, usize> = edits.iter().enumerate().map(|(at, (address, _))| return (address.as_str(), at)).collect();
         let is_last = |(at, (address, _)): &(usize, &(String, String))| return last.get(address.as_str()) == Some(at);
-        let edits: Vec<&(String, String)> = edits.iter().enumerate().filter(is_last).map(|(_, edit)| return edit).collect();
+        let last_ones = edits.iter().enumerate().filter(is_last).map(|(_, edit)| return edit);
+        let edits: Vec<(&str, Cow<'_, str>)> =
+            last_ones.map(|(address, value)| return (address.as_str(), self.value_to_set(opened, address, value))).collect();
         return self.invoke(serde_json::json!({
             "action": "apply_edits",
             "bytes_hex": CodecSet::encode_plugin_hex(opened.bytes),
             "edits": edits,
         }));
+    }
+
+    /// A value as the codec reads it: a number may be written with a dollar sign and commas,
+    /// as it is shown, and a text is left alone.
+    fn value_to_set<'v>(&self, opened: &OpenedSave<'_>, address: &str, value: &'v str) -> Cow<'v, str>
+    {
+        let plain = plain_number(value);
+        let is_text = || return self.resolve(opened.bytes, address).is_ok_and(|field| return field.kind == FieldKind::Text);
+        return if plain == value || is_text() { Cow::Borrowed(value) } else { plain };
+    }
+
+    fn resolve(&self, bytes: &[u8], address: &str) -> Result<ResolvedField, AppError>
+    {
+        let response = self.invoke(serde_json::json!({
+            "action": "resolve",
+            "bytes_hex": CodecSet::encode_plugin_hex(bytes),
+            "address": address,
+        }))?;
+        return serde_json::from_value(response)
+            .map_err(|err| return AppError::Usage(format!("save plugin returned invalid field: {err}")));
     }
 
     pub(super) fn invoke(&self, payload: serde_json::Value) -> Result<serde_json::Value, AppError>
@@ -519,13 +542,7 @@ pub fn resolve(save: &PluginSave, address: &str) -> Result<ResolvedField, AppErr
     {
         return Ok(field);
     }
-    let response = save.codec.invoke(serde_json::json!({
-        "action": "resolve",
-        "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
-        "address": address,
-    }))?;
-    return serde_json::from_value(response)
-        .map_err(|err| return AppError::Usage(format!("save plugin returned invalid field: {err}")));
+    return save.codec.resolve(&save.bytes, address);
 }
 
 pub fn preset_edits(save: &PluginSave, name: &str) -> Result<Vec<(String, String)>, AppError>
@@ -811,6 +828,13 @@ mod tests
         // One was done already, though this small save counts none.
         assert_eq!((total.old.as_str(), total.new.as_str()), ("0", "2"));
         assert!(report.checksum_ok && read_save(&output, None).expect("read the edited save").checksum_ok());
+        fs::remove_file(&output).expect("make room for the next edit");
+        // An amount may be written as it is shown, and a name of figures stays a name.
+        let report = edit(&[("player_info.money", "$1,250,000"), ("header.name", "1,000")]).expect("both can be read");
+        let new = |address: &str| return report.changes.iter().find(|change| return change.address == address).map(|change| return change.new.as_str());
+        assert_eq!([new("player_info.money"), new("header.name")], [Some("1250000"), Some("1,000")]);
+        let refused = edit(&[("player_info.money", "12,5")]).expect_err("that could be another number").to_string();
+        assert!(refused.contains("12,5"), "{refused}");
         fs::remove_file(&output).expect("make room for the next edit");
         // The save has room for more health than the longest bar shows.
         for (health, is_told) in [("176", false), ("250", true)]

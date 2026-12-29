@@ -67,7 +67,8 @@ impl ManagerWindow
         {
             return;
         };
-        let has_it = row.value == value;
+        let staged = row.staged(value);
+        let has_it = staged.is_none();
         editor.edits.close_step();
         editor.edits.hold(row, &loaded.along(address), value);
         editor.edits.close_step();
@@ -78,7 +79,7 @@ impl ManagerWindow
             return;
         }
         editor.message =
-            Some(if has_it { format!("{address} already holds that value") } else { format!("Staged {address} = {value}") });
+            Some(if has_it { format!("{address} already holds that value") } else { format!("Staged {address} = {}", staged.as_deref().unwrap_or(value)) });
     }
 
     pub(super) fn save_editor_stage_preset(&mut self, index: usize)
@@ -298,6 +299,8 @@ mod tests
         }
         assert_eq!(ui.save_editor.edits.len(), 3, "the money on the screen goes along");
         assert_eq!(rows(&ui), listed);
+        ui.save_editor_stage_address("player_info.money", "$1,250,000");
+        assert_eq!(ui.save_editor.edits.get("player_info.money"), Some("1250000"), "as the window shows it: {:?}", ui.save_editor.error);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 

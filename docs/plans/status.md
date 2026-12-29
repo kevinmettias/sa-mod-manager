@@ -6131,3 +6131,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A list of saves tells how long each was played where the game gives them no names (Saints Row 2), and the seconds where
   two were written in the same minute. A list without a tick keeps no room for one.
 - The save editor and the review tell a reason of Windows as a sentence, without "(os error 2)".
+
+### 2026-12-29 — amounts are taken as they are shown
+
+- The save editor, `saves patch` and `saves edit` take "$1,000,000", "138,115.25" and "1 000 000" for a number. "12,5" and
+  "1.000.000" are still refused, since they could mean another number.

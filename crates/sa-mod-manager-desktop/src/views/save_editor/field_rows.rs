@@ -10,6 +10,7 @@ use super::super::page_parts::thousands;
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::super::switch::switch;
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, SAVE_EDITOR_VALUE_WIDTH};
+use crate::capabilities::save_layout::plain_number;
 use crate::theme::{self, colors};
 
 /// A control is this much lower than its line.
@@ -107,6 +108,13 @@ pub(super) fn save_editor_line(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::U
     draw(&mut line);
 }
 
+/// What a box for a number takes: one written as it is shown as well, where egui would
+/// leave the box as it was without a word.
+pub(super) fn typed_number(typed: &str) -> Option<f64>
+{
+    return plain_number(&typed.replace('\u{2212}', "-")).parse().ok();
+}
+
 /// A number that looks like the fields for text: on their ground, and with its
 /// first figure where their first letter stands.
 fn number_field(ui: &mut egui::Ui, number: egui::DragValue<'_>) -> egui::Response
@@ -118,7 +126,7 @@ fn number_field(ui: &mut egui::Ui, number: egui::DragValue<'_>) -> egui::Respons
         ui.spacing_mut().button_padding.x = 8.0;
         let ground = ui.visuals().extreme_bg_color;
         ui.visuals_mut().widgets.inactive.weak_bg_fill = ground;
-        return ui.add(number);
+        return ui.add(number.custom_parser(typed_number));
     });
     return shown.inner;
 }
@@ -423,6 +431,42 @@ mod tests
         return texts.iter().find(|(text, _)| return text == wanted).map(|(_, place)| return *place).expect("the text is drawn");
     }
 
+    /// Click where this text is, so that what is typed next goes there.
+    fn click_on(context: &egui::Context, editor: &mut SaveEditorState, wanted: &str)
+    {
+        let texts = frame(context, editor, Vec::new());
+        let place = place_of(&texts, wanted);
+        let button = |pressed: bool| {
+            return egui::Event::PointerButton { pos: place, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        };
+        for events in [vec![egui::Event::PointerMoved(place)], vec![button(true)], vec![button(false)], Vec::new()]
+        {
+            frame(context, editor, events);
+        }
+    }
+
+    #[test]
+    fn an_amount_typed_as_it_is_shown_is_taken()
+    {
+        let root = fixture_root("editor-typed-amount");
+        let (mut ui, _) = editor_on_sample(&root);
+        let editor = &mut ui.save_editor;
+        editor.edits.change("player_info.money", Some("70".to_string()));
+        editor.edits.close_step();
+        editor.only_changed = true;
+        let context = egui::Context::default();
+        frame(&context, editor, Vec::new());
+        click_on(&context, editor, "70");
+        for (letter, money) in "1,250".chars().zip(["1", "1", "1", "1", "1250"])
+        {
+            frame(&context, editor, vec![egui::Event::Text(letter.to_string())]);
+            frame(&context, editor, Vec::new());
+            assert_eq!(editor.edits.get("player_info.money"), Some(money), "after {letter}");
+        }
+        assert_eq!(["$2,000", "\u{2212}5", "2.5", "12,5", "much"].map(typed_number), [Some(2000.0), Some(-5.0), Some(2.5), None, None]);
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
     #[test]
     fn a_number_typed_among_the_changed_fields_stays_in_its_own_field()
     {
@@ -443,15 +487,7 @@ mod tests
         // The first field gets its old number back; its row is the open one and stays.
         editor.edits.change("player_info.money", Some("70".to_string()));
         editor.edits.change("player_info.money", None);
-        let texts = frame(&context, editor, Vec::new());
-        let place = place_of(&texts, "151");
-        let button = |pressed: bool| {
-            return egui::Event::PointerButton { pos: place, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-        };
-        frame(&context, editor, vec![egui::Event::PointerMoved(place)]);
-        frame(&context, editor, vec![button(true)]);
-        frame(&context, editor, vec![button(false)]);
-        frame(&context, editor, Vec::new());
+        click_on(&context, editor, "151");
         for digit in ["4", "2"]
         {
             frame(&context, editor, vec![egui::Event::Text(digit.to_string())]);
