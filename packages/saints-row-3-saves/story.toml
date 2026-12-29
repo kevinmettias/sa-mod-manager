@@ -1176,14 +1176,17 @@ note = "Against zombies."
 
 [[available]]
 items = ["hoods/*"]
+reward = "100 respect, and 250 more for the last one of a district"
 note = "It counts once you were there."
 
 [[available]]
 items = ["stunt-jumps/*"]
+reward = "$500 and 50 respect"
 note = "A ramp somewhere in the hood; it takes a car or a motorcycle."
 
 [[available]]
 items = ["barnstorming/*"]
+reward = "Up to $3,000 and 250 respect. Flying upside down or on the side counts for more"
 note = "A narrow place in the hood to fly through."
 
 [[available]]
@@ -1298,6 +1301,7 @@ reward = "$12,000 and 3,000 respect. Johnny Tag as a homie"
 
 [[available]]
 items = ["collectibles/*"]
+reward = "$1,000, and $1,000 more with every fifth of its kind"
 note = "The upgrade \"Collectible finder\" shows them on the map."
 
 # Who has to be met how, and after which mission, is told by the game's table of the targets, and

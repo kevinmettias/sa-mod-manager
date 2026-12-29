@@ -5514,3 +5514,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - In "Next up" of Saints Row 2, "Septic Avenger (Suburbs Expansion), level 1" ran over the distance. A name with
   something behind its brackets gives way in the middle now, so the level stays, and any other ends where the room does.
+
+### 2026-12-28 — Saints Row: The Third says what exploring pays
+
+- Collectibles, stunt jumps, barnstorming and the explored hoods name their cash and respect, from three tables of the
+  game. The gang operations are the one kind left whose pay no table was found for.
