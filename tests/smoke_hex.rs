@@ -281,6 +281,41 @@ fn a_place_in_an_archive_is_told_with_the_file_it_belongs_to()
     assert!(told.contains("in bobcat.dff at 40"), "{told}");
 }
 
+/// The letters of a made-up game: the small ones begin at 0x10, the large ones at 0x60.
+#[test]
+fn texts_in_letters_of_their_own_are_read_found_and_changed()
+{
+    let root = temp_root("hex-table");
+    let [file, table] = ["text.dat", "game.tbl"].map(|name| return root.join(name).to_str().expect("a plain path").to_string());
+    let hidden = |text: &str| return text.bytes().map(|letter| return if letter.is_ascii_lowercase() { letter - b'a' + 0x10 } else { letter - b'A' + 0x60 }).collect::<Vec<u8>>();
+    fs::write(&file, [vec![0xEE; 40], hidden("Welcome"), vec![0xEE; 3], hidden("Liberty"), vec![0xEE; 20]].concat()).expect("a file");
+    let told = out(&root, &["hex", "table", &file, "Liberty", "--out", &table]);
+    assert!(told.contains("Liberty") && told.contains("written to"), "{told}");
+    assert_eq!(json(&root, &["hex", "find", &file, "come", "--type", "text", "--table", &table])[0]["at"], 43);
+    assert_eq!(json(&root, &["hex", "strings", &file, "--table", &table])[0]["text"], "Welcome");
+    assert!(out(&root, &["hex", "show", &file, "--table", &table]).contains("Welc"));
+    out(&root, &["hex", "set", &file, "Goodbye", "--at", "40", "--table", &table]);
+    assert_eq!(fs::read(&file).expect("the file")[40..47], hidden("Goodbye"));
+    assert!(refusal(&root, &["hex", "set", &file, "a-b", "--at", "40", "--table", &table]).contains("nothing for `-`"));
+    assert!(refusal(&root, &["hex", "table", &file, "aa"]).contains("different letters"));
+}
+
+#[test]
+fn a_file_is_cut_into_parts_and_joined_again()
+{
+    let root = temp_root("hex-parts");
+    let [file, folder, whole] = ["one.bin", "parts", "whole.bin"].map(|name| return root.join(name).to_str().expect("a plain path").to_string());
+    fs::write(&file, [1, 2, 3, 4, 5]).expect("a file");
+    assert!(out(&root, &["hex", "split", &file, "--every", "2", "--files", &folder]).contains("3 parts"));
+    let first = Path::new(&folder).join("one.bin.001").display().to_string();
+    assert!(out(&root, &["hex", "join", &first, "--out", &whole]).contains("3 files with 5 bytes"));
+    assert_eq!(fs::read(&whole).expect("the file"), [1, 2, 3, 4, 5]);
+    let last = Path::new(&folder).join("one.bin.003").display().to_string();
+    let other = root.join("other.bin").display().to_string();
+    out(&root, &["hex", "join", &last, &first, "--out", &other]);
+    assert_eq!(fs::read(&other).expect("the file"), [5, 1, 2]);
+}
+
 #[test]
 fn a_script_changes_a_file_and_makes_others()
 {
@@ -366,4 +401,24 @@ fn a_place_is_noted_and_the_notes_read_another_file()
     assert_eq!(values, ["72", "Gash"], "{read}");
     out(&root, &["hex", "note", &first, "gold", "--delete"]);
     assert_eq!(json(&root, &["hex", "notes", &first]).as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn files_inside_of_a_file_are_listed_and_taken_out()
+{
+    let root = temp_root("hex-inside");
+    let mut sound = b"RIFF\x5C\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x22\x56\0\0".to_vec();
+    sound.resize(100, 3);
+    let whole = [&b"game data"[..], &sound, b"more of it", &sound].concat();
+    let path = root.join("sounds.bin");
+    fs::write(&path, &whole).expect("the file");
+    let file = path.to_str().expect("a plain path");
+    let found = json(&root, &["hex", "files", file]);
+    assert_eq!((&found[0]["at"], &found[0]["length"], &found[0]["kind"], &found[0]["note"]), (&9.into(), &100.into(), &"wav".into(), &"22050 Hz, mono".into()), "{found}");
+    assert_eq!(json(&root, &["hex", "files", file, "--search", "png"]), serde_json::json!([]));
+    let folder = root.join("out");
+    let told = out(&root, &["hex", "files", file, "--files", folder.to_str().expect("a plain path")]);
+    assert!(told.contains("2 files written"), "{told}");
+    assert_eq!(fs::read(folder.join("sounds-00000077.wav")).expect("the second"), sound);
+    assert!(refusal(&root, &["hex", "files", file, "--files", folder.to_str().expect("a plain path")]).contains("there already"));
 }

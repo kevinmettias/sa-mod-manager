@@ -128,7 +128,7 @@ mod tests
 
     fn place(at: u64, now: Option<&str>, author: Author) -> ChangedPlace
     {
-        let change = Change { at, before: Some(vec![0x55]), now: vec![0xE9], is_code: now.is_some(), leads_to: None, module: None };
+        let change = Change { at, before: Some(vec![0x55]), now: vec![0xE9], is_code: now.is_some(), leads_to: None, module: None, texts: None };
         return ChangedPlace { change, place: format!("game.exe+0x{at:X}"), before: None, now: now.map(str::to_string), author };
     }
 
@@ -159,7 +159,7 @@ mod tests
         let context = egui::Context::default();
         let mut panel = MemoryPanelState::default();
         panel.changed_code = Some(found());
-        let mut frame = |events: Vec<egui::Event>, panel: &mut MemoryPanelState| {
+        let frame = |events: Vec<egui::Event>, panel: &mut MemoryPanelState| {
             let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 900.0)));
             let output = context.run(egui::RawInput { events, screen_rect, ..Default::default() }, |context| {
                 egui::CentralPanel::default().show(context, |ui| card(ui, panel, true, &|id| return format!("The {id}")));
@@ -168,7 +168,7 @@ mod tests
             output.shapes.iter().for_each(|clipped| texts_in(&clipped.shape, &mut texts));
             return texts;
         };
-        let mut click = |words: &str, panel: &mut MemoryPanelState| {
+        let click = |words: &str, panel: &mut MemoryPanelState| {
             let texts = frame(Vec::new(), panel);
             let at = texts.iter().find(|(text, _)| return text.contains(words)).unwrap_or_else(|| panic!("no `{words}` in {texts:?}")).1.center();
             let button = |pressed: bool| return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };

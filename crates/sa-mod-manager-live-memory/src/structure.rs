@@ -75,6 +75,15 @@ pub fn compared(space: &dyn Space, at: u64, other: &[u8]) -> Vec<Compared>
     }).collect();
 }
 
+/// What one value of `length` bytes most likely says. `regions` are those of the space, asked for once.
+#[must_use]
+pub fn likely_text(space: &dyn Space, regions: &[Region], at: u64, length: usize) -> Option<String>
+{
+    let bytes = space.bytes(at, length)?;
+    // Whether an address can stand there depends on where that is.
+    return Some(member_at(space, regions, &bytes, at).text);
+}
+
 fn member_at(space: &dyn Space, regions: &[Region], rest: &[u8], offset: u64) -> Member
 {
     let value = |kind: ValueKind, length: usize| {

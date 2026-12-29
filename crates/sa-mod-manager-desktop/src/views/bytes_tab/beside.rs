@@ -36,6 +36,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         {
             choice(ui, &mut panel.side, BytesSide::Fields, "Named places", None).explained(&hints::NAMED_PLACES);
         }
+        choice(ui, &mut panel.side, BytesSide::Change, "Change", None).explained(&hints::CHANGE);
         choice(ui, &mut panel.side, BytesSide::Found, "Found", Some(panel.found.len()).filter(|count| return *count > 0)).explained(&hints::FOUND);
         choice(ui, &mut panel.side, BytesSide::Code, "Code", None).explained(&hints::CODE);
         if has_compared
@@ -47,6 +48,8 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         let noted = panel.open.as_ref().map(|open| return open.notes.len()).filter(|count| return *count > 0);
         choice(ui, &mut panel.side, BytesSide::Notes, "Notes", noted).explained(&hints::NOTES);
         choice(ui, &mut panel.side, BytesSide::Texts, "Texts", None).explained(&hints::TEXTS);
+        let inside = panel.inner.found.as_ref().map(Vec::len).filter(|count| return *count > 0);
+        choice(ui, &mut panel.side, BytesSide::Inside, "Files in it", inside).explained(&hints::INSIDE);
         choice(ui, &mut panel.side, BytesSide::Overview, "Overview", None).explained(&hints::OVERVIEW);
         choice(ui, &mut panel.side, BytesSide::Picture, "Picture", None).explained(&hints::PICTURE);
         choice(ui, &mut panel.side, BytesSide::Checksums, "Checksums", None).explained(&hints::CHECKSUMS);
@@ -62,6 +65,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
                 Ok(())
             }
             BytesSide::Found => found(ui, panel),
+            BytesSide::Change => super::change_side::show(ui, panel),
             BytesSide::Code => code(ui, panel),
             BytesSide::Compared => {
                 compared(ui, panel);
@@ -72,6 +76,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             BytesSide::Script => super::script_side::show(ui, panel),
             BytesSide::Notes => super::notes::notes(ui, panel),
             BytesSide::Texts => super::notes::texts(ui, panel),
+            BytesSide::Inside => super::inside_side::show(ui, panel),
             BytesSide::Overview => super::overview::show(ui, panel),
             BytesSide::Picture => {
                 super::picture_side::show(ui, panel);
@@ -239,10 +244,25 @@ fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
         panel.wants_open = super::many_list::show(ui, panel)?;
         return Ok(());
     }
+    let mut done = panel.follow_letters();
+    if panel.letters.is_some()
+    {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(theme::muted(ui, "Looking for the text in other letters"));
+        });
+        return done;
+    }
     if panel.found.is_empty()
     {
         nothing_here(ui, "Nothing was found", "Type what to find over the bytes. F3 goes to the next place");
-        return Ok(());
+        // Where the usual letters find nothing, the game may have its own.
+        let is_text = panel.search_kind == "text" && !panel.search.trim().is_empty();
+        if is_text && ui.vertical_centered(|ui| return labeled_button(ui, Icon::Text, "Look for it in other letters", Weight::Plain).explained(&hints::OTHER_LETTERS).clicked()).inner
+        {
+            done = done.and(panel.find_letters(ui.ctx()));
+        }
+        return done;
     }
     ui.label(theme::muted(ui, format!("{} places", thousands(panel.found.len()))));
     let mut goes_to = None;
@@ -264,7 +284,7 @@ fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
     {
         panel.go_to(found.at, u64::try_from(found.length).unwrap_or(1));
     }
-    return Ok(());
+    return done;
 }
 
 /// The machine code from the cursor on, with the addresses it has in the running program.

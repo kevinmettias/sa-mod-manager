@@ -28,6 +28,11 @@ A place in a file is a number, `4660` or `0x1234`.
 | Replace what is found | `hex replace <file> "74 05" "EB 05"`, with `--all` when it is there several times |
 | Compute over a stretch | `hex change <file> xor --with 5A --at 0 --length 64`; also `fill`, `and`, `or`, `not`, `add`, `multiply`, `rotate`, `swap`, `reverse` |
 | Take the last edit back | `hex undo <file>` |
+| Read a game that has letters of its own | `--table game.tbl` with `show`, `find`, `strings` and `set`; a line of the table reads `41=A` |
+| Make such a table | `hex table <file> "Liberty City" --out game.tbl`, from a text that you know is in the file |
+| See which files stand inside of a file: pictures, textures, sounds, films, fonts, programs, archives, packed parts | `hex files <file>`, `--search dds` for one kind, `--inside` to look into those too |
+| Take them out | `hex files <file> --files <folder>`; what is packed is unpacked, unless `--packed` is given |
+| Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
 | List texts | `hex strings <file> --search weapon` |
 | Compute checksums | `hex digest <file>`, or of a stretch with `--at` and `--length` |
@@ -65,6 +70,12 @@ their name and never over another. `hex scripts` lists the scripts that lie in t
 (`.bt`) run with `hex script` may change the fields it finds: `head.version = 3;`. A script that uses the fields of a
 template finds it by the name it gives in `RunTemplate`, or gets it with `--with <template>`; on the Bytes page that
 is the template you ran last.
+
+**Text tables.** Many games keep their texts in letters of their own. A text table (`.tbl`) says which bytes stand for
+which: `41=A`, `8440=the`, `*FE` for the end of a line and `/FF` for the end of a text; a byte that it does not know is
+written `{1F}`. `hex table` finds the letters out when they stand in the usual order somewhere else, as they mostly do:
+name a text of at least five different letters that the game shows. Other signs are added to the table by hand. On the
+Bytes page the table is under **More**, and a search for a text that finds nothing offers to look for it in other letters.
 
 A command that writes shows each place with what was there and what is there now. `--dry-run` stops there, and
 `--out <new file>` leaves the file as it is. Otherwise the file from before is kept and named, and
@@ -113,6 +124,7 @@ the table stands for its place too.
 | Read a structure with a template | `memory template <place> --with player.hexpat`; with `--absolute` the template sees addresses and can follow them |
 | Make a file of a part of the memory | `memory copy <place> --length 4096 --out part.bin`, for the Bytes page or another editor |
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
+| See what an instruction works on: everybody whom it hurts, every car that it moves | `memory watch <instruction> --places`; then `memory structure <one> --against <another>` tells them apart |
 | Follow the game from a place in its code | `memory trace <place> --limit 200`, with the registers that each instruction changed; `--calls` goes into the functions that it calls |
 | See which mods changed the program | `memory changes`, and `memory changes --by <mod or file>` for the places of one |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
@@ -127,9 +139,15 @@ Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISA
 **Which mods changed the program.** A mod that comes as a library (`.asi`, `.dll`) changes the code of the game while
 it runs. `memory changes` compares the running program with its file, follows every jump that is new to the file it
 ends in, and says how many places each mod changed. Where two of them changed code right beside each other it names
-both, as that is where they may be in each other's way. A changed number, or code that was only taken out, leads
-nowhere, so nothing tells who did it. When the code is packed in the file, as in some games from Steam, only the
-jumps into other files are found. `--in <file>` looks at another file that the game loaded.
+both, as that is where they may be in each other's way. Code that uses a number which a mod keeps tells the mod as
+well. A changed number or text, or code that was only taken out, leads nowhere, so nothing tells who did it.
+`memory changes --all` shows each place before and now: whole instructions, texts, and numbers where it is clear
+which kind they are. When the code is packed in the file, as in some games from Steam, only the jumps into other
+files are found. `--in <file>` looks at another file that the game loaded.
+
+**Machine code with names.** Beside an instruction of the running game stands what it speaks of: a function of Windows,
+a text, a value, a place in another file (`DfEngine.dll+0x6B4B0`), or the mod that a jump goes on to over a piece of
+memory without a file (`goes on to DfEngine.dll`).
 
 **From a value to a script.** Find the value, `memory watch <place>` to see which instruction writes it, and
 `memory script <that instruction> --name "No damage"` to have it taken out by an entry of the table. On the Memory page
@@ -157,10 +175,10 @@ What each command prints with `--json` is in `docs/api/bytes_and_memory_json.md`
 
 **Bytes** (`Ctrl+H`) shows any file: open one there, or drop it on the page. Click a byte in the hex or the text half and
 type over it; `Tab` changes the half, `Insert` whether typing puts bytes in between. `Ctrl+Z` and `Ctrl+Y` undo
-and redo, `Ctrl+C` and `Ctrl+V` copy and paste, `Ctrl+F` goes to the search and `F3` to the next place that was
+and redo, `Ctrl+C` and `Ctrl+V` copy and paste, the right mouse button opens a menu for what is marked, `Ctrl+F` goes to the search and `F3` to the next place that was
 found. **Find in all mods** looks through every file of every mod, also while no file is open, and a click opens the
-file at the place. For a place in an archive of the game it says which file in it that is. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
-found, the machine code, the fields a template finds as a tree, a script to change the file with, your notes, the texts in the file, how full
+file at the place. For a place in an archive of the game it says which file in it that is. Beside the bytes are the values at the cursor, each to be typed over, what can be done with the marked part (fill and calculate, copy as C, Python or Base64, save it, put a file or a patch in), the named places of a save, what was
+found, the machine code, the fields a template finds as a tree, a script to change the file with, your notes, the texts in the file, the files that stand inside of it, how full
 each part of it is, the bytes as a picture, the differences to another file, and checksums. To note something, mark it, name it and say what it is; it is there again whenever
 you open the file, and **Write out** turns the notes into a template or into fields for a package.
 Nothing is written before **Write**; **Keep in the profile** keeps the changes for a profile instead.

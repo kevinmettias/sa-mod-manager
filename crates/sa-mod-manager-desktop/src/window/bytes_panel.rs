@@ -2,19 +2,24 @@
 //! lists beside it show.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use crate::byte_editing::comparison::{Difference, by_place};
 use crate::byte_editing::digest::{DigestKind, digests};
 use crate::byte_editing::search::{Expression, Match, Query, SearchOptions, find_all};
 use crate::byte_editing::source::ByteSource;
+use crate::byte_editing::text_table::TextTable;
 use crate::byte_editing::values::{ValueKind, parse_place};
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, take_back_edit};
+use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, read_text_table, take_back_edit};
 
 mod code_names;
+mod inner_files;
 mod many_files;
+mod marked_part;
 mod notes;
 mod overview;
+mod own_letters;
 mod picture;
 mod script_run;
 mod template_run;
@@ -23,9 +28,12 @@ mod template_run;
 mod tests;
 
 pub(crate) use self::code_names::CodeOfFile;
+pub(crate) use self::inner_files::InnerFilesOfFile;
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
+pub(crate) use self::marked_part::MarkedPart;
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
+pub(crate) use self::own_letters::LetterSearch;
 pub(crate) use self::picture::{PictureOfFile, WIDEST_PICTURE};
 pub(crate) use self::script_run::{ScriptResult, ScriptsOfFile};
 pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};
@@ -58,10 +66,14 @@ pub(crate) enum BytesSide
     Notes,
     /// The runs of letters in it.
     Texts,
+    /// The files that stand inside of it.
+    Inside,
     /// How full it is.
     Overview,
     /// The bytes as dots of a picture.
     Picture,
+    /// What is marked, to be changed as a whole.
+    Change,
 }
 
 /// Which of the two halves of a line is typed into.
@@ -123,11 +135,16 @@ pub(crate) struct BytesPanelState
     pub(crate) many: SearchOfMany,
     pub(crate) picture: PictureOfFile,
     pub(crate) code: CodeOfFile,
+    /// The letters of a game that has its own, and what their file is called.
+    pub(crate) table: Option<(String, Arc<TextTable>)>,
+    pub(crate) letters: Option<LetterSearch>,
+    pub(crate) part: MarkedPart,
     /// A file that a line of the page leads to, to be opened when the page is drawn.
     pub(crate) wants_open: Option<PathBuf>,
     /// The note that is being typed.
     pub(crate) note: NoteDraft,
     pub(crate) texts: TextsOfFile,
+    pub(crate) inner: InnerFilesOfFile,
     pub(crate) survey: SurveyOfFile,
     /// Closing or opening another file waits for an answer, because something is not written.
     pub(crate) waits_with: Option<Option<PathBuf>>,
@@ -154,6 +171,7 @@ impl BytesPanelState
             search_kind: std::mem::take(&mut self.search_kind),
             search: std::mem::take(&mut self.search),
             many: std::mem::take(&mut self.many),
+            table: self.table.take(),
             ..Self::default()
         };
         if let Some((at, length)) = self.many.place_in(path)
@@ -321,9 +339,21 @@ impl BytesPanelState
         }
     }
 
+    /// Read the letters of the text half with a table from now on.
+    pub(crate) fn use_table(&mut self, path: &Path) -> Result<(), AppError>
+    {
+        let table = read_text_table(path)?;
+        self.table = Some((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), Arc::new(table)));
+        return Ok(());
+    }
+
     fn query(&self) -> Result<Query, AppError>
     {
         let kind = if self.search_kind.is_empty() { "hex" } else { self.search_kind.as_str() };
+        if let ("text", Some((_, table))) = (kind, &self.table)
+        {
+            return table.query(&self.search).map_err(AppError::Usage);
+        }
         if kind == "regex"
         {
             return Expression::parse(&self.search, false).map(Query::Expression).map_err(AppError::Usage);
@@ -473,8 +503,10 @@ impl BytesPanelState
                     "checksums" => BytesSide::Checksums,
                     "template" => BytesSide::Template,
                     "script" => BytesSide::Script,
+                    "change" => BytesSide::Change,
                     "notes" => BytesSide::Notes,
                     "texts" => BytesSide::Texts,
+                    "inside" => BytesSide::Inside,
                     "overview" => BytesSide::Overview,
                     "picture" =>
                     {

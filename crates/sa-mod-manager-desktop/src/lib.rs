@@ -64,7 +64,7 @@ mod prelude
     pub(crate) use sa_mod_manager_engine::reporting::{
         MAX_CONTROL_FILE_BYTES, has_extension_equal_to, file_name, human_bytes, human_datetime, is_readme_name, local_datetime, local_day,
         json_escape, normalize_path, option_tree_lines, read_capped, safe_name, safe_profile_name, state_directory,
-        unescape_value, unix_now, write_text_atomic,
+        unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
     };
     #[cfg(test)]
     pub(crate) use sa_mod_manager_engine::reporting::{escape_value, package_id};

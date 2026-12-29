@@ -15,7 +15,9 @@ use crate::theme::{self, colors};
 use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
 
 mod beside;
+mod change_side;
 mod hex_view;
+mod inside_side;
 mod many_list;
 mod notes;
 mod overview;
@@ -46,6 +48,7 @@ enum Wish
     WriteCopy,
     TakeBack,
     Compare,
+    TextTable,
     InTool(String),
     Close,
 }
@@ -185,6 +188,18 @@ impl ManagerWindow
                 if ui.button("Compare with another file…").explained(&hints::COMPARE).clicked()
                 {
                     *wish = Some(Wish::Compare);
+                    ui.close_menu();
+                }
+                let table = self.bytes.table.as_ref().map(|(name, _)| return name.clone());
+                if ui.button("Read texts with a table…").explained(&hints::TEXT_TABLE).clicked()
+                {
+                    *wish = Some(Wish::TextTable);
+                    ui.close_menu();
+                }
+                if let Some(name) = table
+                    && ui.button(format!("Without the table {name}")).explained(&hints::NO_TEXT_TABLE).clicked()
+                {
+                    self.bytes.table = None;
                     ui.close_menu();
                 }
                 if ui.button("Take the last written edit back").explained(&hints::TAKE_BACK).clicked()
@@ -396,6 +411,13 @@ impl ManagerWindow
                 {
                     let done = self.bytes.compare_with(&path);
                     self.tell_bytes(done.map(|()| return format!("compared with {}", path.display())));
+                }
+            }
+            Wish::TextTable => {
+                if let Some(path) = asked("Read texts with a table").add_filter("Text tables", &["tbl", "txt"]).pick_file()
+                {
+                    let done = self.bytes.use_table(&path);
+                    self.tell_bytes(done.map(|()| return format!("texts are read with {}", path.display())));
                 }
             }
             Wish::TakeBack => {

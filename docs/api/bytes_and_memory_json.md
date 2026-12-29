@@ -17,7 +17,9 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex find` | a list of `at`, `length` |
 | `hex find <folder>`, `hex find --mods` | `searched`; `files` with `mod`, `file`, `places` (`at`, `length`, `inside`: the `file` in an archive and the place `at` in it), `has_more`; `not_read` with `file`, `why` |
 | `hex strings` | a list of `at`, `kind`, `text` |
+| `hex files` | a list of `at`, `length`, `kind`, `name`, `note`, `unpacked_length`, `unpacked_kind`; `written` is the path with `--files` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
+| `hex table` | a list of `at`, `bytes_for_a_letter`, `table` (as it is written down) |
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
 | `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`, `meaning` (a function, a text or a value it speaks of); and `pattern`, which finds them in another version |
 | `hex uses` | `of` (the addresses), `count`, `uses` with `address`, `at`, `text`, `is_code` |
@@ -34,7 +36,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory uses` | `count`, `uses` with `at`, `place`, `text`, `is_code` |
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value`; with `--against` or `--since` those that differ, with `offset`, `length`, `value`, `other`, `is_same` |
 | `memory template` | as `hex template` |
-| `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |
+| `memory watch` | a list of `at`, `place`, `text`, `count`, `registers`; with `--places` an `instruction`, its `offset` from the beginning of a thing, and `places` with `at`, `place`, `count`, `value`, `begins`, `registers` |
 | `memory trace` | `steps` with `at`, `place`, `text`, `depth`, `registers` (before the instruction); `end`: `never-there`, `returned`, `enough` or `stopped` |
 | `memory changes` | `program`; `count` and `places` with `at`, `place`, `is_code`, `before`, `now`, `text_before`, `text_now`, `leads_to`, `author`; `authors` with `author`, `count`; `side_by_side` with `place`, `first`, `second`; `packed`. An author has `kind` (`game`, `outside`, `memory`, `unknown`), `file`, `mod` |
 | `memory speed` | `speed`, where 1 is as usual |

@@ -8,10 +8,13 @@ use crate::capabilities::save_layout::unique_package_layout;
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use sa_mod_manager_byte_editing::document::Document;
 use sa_mod_manager_byte_editing::source::{ByteSource, FileBytes};
+use sa_mod_manager_byte_editing::text_table::TextTable;
 use std::time::SystemTime;
+pub use self::inner::take_out_files;
 pub use self::kept_edits::{KeptEdits, keep_edits_in_profile};
 pub use self::many_files::{FileGroup, FoundInFile, FoundInFiles, FoundPlace, files_of_folder, files_of_mods, find_in_files, name_insides};
 pub use self::notes::{ByteNote, notes_of, put_note, remove_note};
+pub use self::parts::{join_files, parts_after, split_file};
 pub use self::scripts::{keep_made_files, name_of_made, script_options};
 use super::content_identity::sha256_bytes;
 use super::save_write::OpenedSave;
@@ -20,8 +23,10 @@ use super::save_write::edit_log::edits_of;
 
 mod kept_checksum;
 mod kept_edits;
+mod inner;
 mod many_files;
 mod notes;
+mod parts;
 mod scripts;
 mod stretches;
 #[cfg(test)]
@@ -92,6 +97,13 @@ pub struct WrittenBytes
 {
     /// The copy of the file as it was, or the record of the bytes that were changed in it.
     pub backup: String,
+}
+
+/// Read a table of the letters of a game.
+pub fn read_text_table(path: &Path) -> Result<TextTable, AppError>
+{
+    let bytes = fs::read(path).map_err(|err| return cannot("read", path, &err))?;
+    return TextTable::parse(&String::from_utf8_lossy(&bytes)).map_err(|why| return AppError::Usage(format!("{}: {why}", path.display())));
 }
 
 fn cannot(act: &str, path: &Path, why: &dyn std::fmt::Display) -> AppError

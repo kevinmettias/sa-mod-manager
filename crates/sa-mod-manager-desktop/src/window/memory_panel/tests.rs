@@ -52,3 +52,16 @@ fn several_values_with_their_kinds_are_a_group()
         assert!(!is_group(one), "{one}");
     }
 }
+
+#[test]
+fn what_an_instruction_works_on_is_listed_with_the_thing_it_is_a_part_of()
+{
+    use crate::live_memory::system::used_places::UsedPlace;
+    let place = |at: u64, begins: Option<u64>| return UsedPlace { at, count: 12, value: "95.5".to_string(), begins, registers: vec![("esi".to_string(), 0x100_0000)] };
+    let used = UsedPlaces { instruction: "fsub dword ptr [esi+0x540]".to_string(), offset: Some(0x540), places: vec![place(0x100_0540, Some(0x100_0000)), place(0x40_0010, None)] };
+    let lines = used_lines(&used, &|at| return format!("game+{at:X}"));
+    let [head, first, second] = lines.as_slice() else { panic!("three lines") };
+    assert_eq!(head.text, "fsub dword ptr [esi+0x540]   worked on 2 of them");
+    assert_eq!((first.text.trim(), first.hint.as_str(), first.leads_to), ("12×  game+1000540  95.5   thing at 1000000", "esi = 1000000", Some(0x100_0000)));
+    assert_eq!((second.text.trim(), second.leads_to), ("12×  game+400010  95.5", Some(0x40_0010)));
+}

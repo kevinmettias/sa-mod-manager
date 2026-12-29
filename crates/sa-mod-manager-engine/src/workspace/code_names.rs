@@ -78,6 +78,12 @@ fn real_width(text: &str) -> Option<usize>
     };
 }
 
+/// The text at an address, when one is there.
+pub(crate) fn text_there(address: u64, read: &ReadAt<'_>) -> Option<String>
+{
+    return text_at(&read(address, LONGEST_TEXT));
+}
+
 impl CodeNames
 {
     /// Read the names out of a program. `base` says where it stands while it runs. Nothing when it is no program.
@@ -147,7 +153,7 @@ impl CodeNames
             return value.filter(|_| return is_fixed);
         }
         let number = one.number.or(one.memory.filter(|_| return one.text.starts_with("lea "))).filter(is_own)?;
-        return self.names.get(&number).cloned().or_else(|| return text_at(&read(number, LONGEST_TEXT)));
+        return self.names.get(&number).cloned().or_else(|| return text_there(number, read));
     }
 
     /// The code that goes to one of these places, reads or writes it, or has its address, and the tables that have it.
@@ -215,7 +221,8 @@ mod tests
         let start = usize::try_from(code.place).expect("small");
         let rows = instructions(&file[start..start + 2_000_000.min(usize::try_from(code.held).expect("small"))], code.address, names.image().width, 400_000);
         let meanings: Vec<String> = rows.iter().filter_map(|one| return names.meaning(one, &read)).collect();
-        assert!(meanings.iter().any(|meaning| return meaning.to_lowercase().starts_with("kernel32.")), "functions of Windows: {:?}", meanings.iter().take(20).collect::<Vec<_>>());
+        // Which functions the first part of the code calls changes with every build. Those of Windows come below.
+        assert!(meanings.iter().any(|meaning| return names.names.values().any(|name| return name == meaning)), "functions of other files: {:?}", meanings.iter().take(20).collect::<Vec<_>>());
         assert!(meanings.iter().any(|meaning| return meaning.starts_with('"')), "texts");
         // And from the places where the addresses of these functions stand, the code is found that uses them.
         let mut slots: Vec<u64> = names.names.iter().filter(|(_, name)| return name.to_lowercase().starts_with("kernel32.")).map(|(at, _)| return *at).collect();

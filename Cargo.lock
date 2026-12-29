@@ -2758,6 +2758,7 @@ name = "sa-mod-manager-byte-editing"
 version = "0.1.0"
 dependencies = [
  "md-5",
+ "miniz_oxide",
  "regex",
  "sha1",
  "sha2",

@@ -118,6 +118,38 @@ pub mod watch
     }
 }
 
+pub mod used_places
+{
+    use super::RunningProgram;
+    use std::sync::atomic::AtomicBool;
+    use std::time::Duration;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct UsedPlace
+    {
+        pub at: u64,
+        pub count: u64,
+        pub value: String,
+        pub begins: Option<u64>,
+        pub registers: Vec<(String, u64)>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct UsedPlaces
+    {
+        pub instruction: String,
+        pub offset: Option<u64>,
+        pub places: Vec<UsedPlace>,
+    }
+
+    /// # Errors
+    /// Never: there is no program that it could be called for.
+    pub fn used_places(program: &RunningProgram, _at: u64, _most_time: Duration, _is_stopped: &AtomicBool, _is_enough: &dyn Fn(usize) -> bool) -> Result<UsedPlaces, String>
+    {
+        match *program {}
+    }
+}
+
 pub mod trace
 {
     use super::RunningProgram;

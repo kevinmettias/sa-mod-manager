@@ -27,6 +27,15 @@ impl MadeUp
         return Self { width, modules: vec![module], stretches: Mutex::new(stretches), code: Vec::new() };
     }
 
+    /// Say that a file which was loaded stands elsewhere than beside the game.
+    pub fn set_path(&mut self, name: &str, path: &str)
+    {
+        for module in self.modules.iter_mut().filter(|module| return module.name == name)
+        {
+            module.path = path.to_string();
+        }
+    }
+
     /// Memory with a file in it, in place of what was there. Without a name it belongs to no file.
     pub fn load(&mut self, name: &str, base: u64, size: u64, is_code: bool)
     {

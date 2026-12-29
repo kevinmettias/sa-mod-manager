@@ -1,5 +1,6 @@
 use super::pause::{StandStill, is_paused, pause, resume};
 use super::trace::{End, TraceOptions, trace};
+use super::used_places::used_places;
 use super::watch::{Use, WatchOptions, watch};
 use super::*;
 use crate::place::Names;
@@ -27,19 +28,38 @@ fn plays_the_game()
         return;
     }
     HEALTH.store(FIRST_HEALTH, Ordering::SeqCst);
-    println!("health {:x}", (&raw const HEALTH).addr());
+    let mut people = std::hint::black_box([Person { name: 1, kind: 7, health: 5000.0 }, Person { name: 2, kind: 7, health: 6000.0 }, Person { name: 3, kind: 7, health: 7000.0 }]);
+    println!("health {:x} people {:x}", (&raw const HEALTH).addr(), (&raw const people).addr());
     // It ends by itself, should the test that began it be gone.
     for _ in 0..4_000
     {
         std::thread::sleep(Duration::from_millis(5));
         HEALTH.fetch_sub(1, Ordering::SeqCst);
+        people.iter_mut().for_each(hurt);
     }
+}
+
+/// Somebody in that game.
+#[repr(C)]
+struct Person
+{
+    name: u64,
+    kind: u64,
+    health: f32,
+}
+
+/// The one place in its code where a person loses health, whoever it is.
+#[inline(never)]
+fn hurt(person: &mut Person)
+{
+    person.health -= 1.0;
 }
 
 struct Game
 {
     child: Child,
     health: u64,
+    people: u64,
 }
 
 impl Game
@@ -55,8 +75,10 @@ impl Game
             .expect("begun");
         let lines = BufReader::new(child.stdout.take().expect("its words")).lines();
         // The name of the test may stand before it on the same line.
-        let health = lines.map_while(Result::ok).find_map(|line| return line.split_once("health ").and_then(|(_, at)| return u64::from_str_radix(at.trim(), 16).ok()));
-        return Self { health: health.expect("where its health is"), child };
+        let line = lines.map_while(Result::ok).find_map(|line| return line.split_once("health ").map(|(_, places)| return places.to_string())).expect("where its health is");
+        let (health, people) = line.split_once(" people ").expect("where its people are");
+        let place = |text: &str| return u64::from_str_radix(text.trim(), 16).expect("an address");
+        return Self { health: place(health), people: place(people), child };
     }
 
     fn open(&self, access: Access) -> RunningProgram
@@ -244,4 +266,62 @@ fn a_place_that_the_processor_cannot_watch_is_refused()
     };
     assert!(look(game.health + 1, 4).contains("no multiple"));
     assert!(look(game.health, 3).contains("1, 2, 4 or 8"));
+}
+
+/// Windows names a program of 32 bits in the list of its own kind and in the one of 64 bits.
+#[test]
+fn a_program_of_32_bits_is_in_its_list_once()
+{
+    use std::process::{Command, Stdio};
+    let path = std::path::Path::new(r"C:\Windows\SysWOW64\cmd.exe");
+    if !path.is_file()
+    {
+        eprintln!("this Windows runs no programs of 32 bits, so there is nothing to look at");
+        return;
+    }
+    // It waits for something to be typed, and ends when nothing can come any more.
+    let mut child = Command::new(path).stdin(Stdio::piped()).stdout(Stdio::null()).spawn().expect("it starts");
+    let mut program = None;
+    for _ in 0..200
+    {
+        program = RunningProgram::open(child.id(), Access::Read).ok().filter(|program| return program.modules().len() > 3);
+        if program.is_some()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    drop(child.stdin.take());
+    let _ = child.wait();
+    let program = program.expect("it can be looked at");
+    assert_eq!(program.width(), Width::Bits32);
+    let own = program.modules().iter().filter(|module| return module.name.eq_ignore_ascii_case("cmd.exe")).count();
+    assert_eq!(own, 1, "{:?}", program.modules());
+}
+
+#[test]
+fn one_instruction_tells_everybody_that_it_works_on()
+{
+    let game = Game::begin();
+    let program = game.open(Access::Change);
+    let size = u64::try_from(size_of::<Person>()).expect("small");
+    let second = game.people + size;
+    let options = WatchOptions { place: second + 0x10, length: 4, purpose: Use::Write, most_time: Duration::from_secs(10) };
+    let hits = watch(&program, &options, &AtomicBool::new(false), &|hits| return !hits.is_empty()).expect("watched");
+    let used = used_places(&program, hits[0].at, Duration::from_secs(10), &AtomicBool::new(false), &|count| return count >= 3).expect("watched");
+    assert_eq!((used.instruction.as_str(), used.offset), (hits[0].text.as_str(), Some(0x10)), "{used:#x?}");
+    let mut whose: Vec<(u64, Option<u64>)> = used.places.iter().map(|place| return (place.at, place.begins)).collect();
+    whose.sort_unstable();
+    let expected: Vec<(u64, Option<u64>)> = (0..3).map(|index| return (game.people + index * size + 0x10, Some(game.people + index * size))).collect();
+    assert_eq!(whose, expected, "{used:#x?}");
+    let healths: Vec<f32> = used.places.iter().map(|place| return place.value.parse().expect("a real number")).collect();
+    assert!(healths.iter().all(|health| return (1000.0..=7000.0).contains(health)), "{healths:?}");
+    // It runs on afterwards, and an instruction that uses no memory is refused before anything is stopped.
+    let after = game.health();
+    std::thread::sleep(Duration::from_millis(60));
+    assert!(game.health() < after);
+    let none = program.bytes(hits[0].at, 64).expect("code");
+    let one = sa_mod_manager_machine_code::reading::instructions(&none, hits[0].at, program.width(), 20).into_iter().find(|one| return one.text == "ret" || one.text.starts_with("add rsp")).expect("the end of the function");
+    let why = used_places(&program, one.at, Duration::from_secs(1), &AtomicBool::new(false), &|_| return true).expect_err("no memory");
+    assert!(why.contains("works on no place"), "{why}");
 }

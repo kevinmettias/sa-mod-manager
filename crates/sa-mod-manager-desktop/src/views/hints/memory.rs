@@ -191,6 +191,11 @@ hints! {
         why: "You find where a value is shown or checked.",
         when: "When nothing that writes the place explains what happens.",
     }
+    WORKS_ON = "What it works on" {
+        what: "Watches one instruction for up to a minute and lists every place that it reads or changes, with the value there and where the person or car begins that the value is a part of.",
+        why: "The code that takes your health away mostly takes it from everybody. Here you see who else it is for, before you switch it off.",
+        when: "After What writes it gave you an instruction, and you clicked it. Then compare two of the things under What is around it, to find what tells you from the others.",
+    }
     AROUND = "What is around it" {
         what: "The bytes from this place on, each read as what it most likely is: a number, a real number, a text or the address of something else.",
         why: "Health, armour and position of one person mostly stand close together.",

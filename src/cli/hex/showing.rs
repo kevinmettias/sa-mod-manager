@@ -7,6 +7,7 @@ use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::survey::survey;
 use crate::byte_editing::values::{Endian, hex, parse_place};
 use crate::prelude::AppError;
+use super::texts::given_table;
 use super::{Given, count, file, held, print_json_report, stretch, told, usage_error};
 
 const USUAL_BYTES: u64 = 256;
@@ -25,10 +26,16 @@ pub(super) fn show(mut given: Given) -> Result<(), AppError>
     {
         return print_json_report(&serde_json::json!({ "file": file.path(), "size": end, "at": at, "bytes": hex(&bytes) }));
     }
-    let bytes: Vec<Option<u8>> = bytes.into_iter().map(Some).collect();
+    let table = given_table(&given)?;
+    let letters = table.as_ref().map(|table| return table.cells(&bytes)).unwrap_or_default();
+    let mut lines = letters.chunks(columns);
+    let bytes: Vec<Option<u8>> = bytes.iter().copied().map(Some).collect();
     for row in rows(at, &bytes, columns)
     {
-        println!("{row}");
+        // With a table its letters stand in place of the usual ones, which mean nothing then.
+        let own = lines.next().map(|line| return line.iter().map(|text| return text.unwrap_or(".")).collect::<String>().replace('\n', " "));
+        let usual = row.len().saturating_sub(columns.min(row.len()));
+        println!("{}", own.map_or_else(|| return row.clone(), |own| return format!("{} {own}", row.get(..usual).unwrap_or(&row).trim_end())));
     }
     if at.saturating_add(length) < end
     {

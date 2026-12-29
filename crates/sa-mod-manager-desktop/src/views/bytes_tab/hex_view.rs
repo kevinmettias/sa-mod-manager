@@ -102,7 +102,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     // One place behind the last byte is there to put bytes in.
     let rows = end.checked_div(COLUMNS).unwrap_or(0).saturating_add(1);
     let last_first = rows.saturating_sub(shown);
-    let problem = take_keys(ui, panel, &response, shown);
+    let mut problem = take_keys(ui, panel, &response, shown);
     scroll(ui, panel, &response, bar, [rows, shown, last_first]);
     let pressed = response.interact_pointer_pos().filter(|at| return area.contains(*at));
     if let Some(at) = pressed
@@ -110,17 +110,35 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         // cast: allow the line under the pointer is one of the shown ones
         let row = ((at.y - area.top() - HEAD_HEIGHT) / ROW_HEIGHT).floor().max(0.0) as u64;
         let (into, column) = places.under(at);
-        let place = panel.first_row.saturating_add(row).saturating_mul(COLUMNS).saturating_add(column).min(end.saturating_sub(1));
-        panel.cursor = place;
+        let mut place = panel.first_row.saturating_add(row).saturating_mul(COLUMNS).saturating_add(column).min(end.saturating_sub(1));
+        // The right button opens the menu for what is marked, and marks anew only outside of it.
+        let is_for_menu = ui.input(|input| return input.pointer.secondary_down() || input.pointer.secondary_released());
+        if is_for_menu && panel.marked().contains(&place)
+        {
+            place = panel.cursor;
+        }
         panel.into = into;
         panel.half = None;
         let is_marking = response.dragged() && !response.drag_started() || ui.input(|input| return input.modifiers.shift);
-        if !is_marking
+        let keeps_marked = is_for_menu && place == panel.cursor;
+        panel.cursor = place;
+        if !is_marking && !keeps_marked
         {
             panel.anchor = place;
         }
         response.request_focus();
     }
+    response.context_menu(|ui| {
+        let (is_wanted, done) = super::change_side::menu(ui, panel);
+        if is_wanted
+        {
+            panel.side = BytesSide::Change;
+        }
+        if done.is_err()
+        {
+            problem = done;
+        }
+    });
     paint(ui, panel, &places, &font, shown, response.has_focus());
     let hovered = response.hover_pos().filter(|at| return area.contains(*at) && at.y > area.top() + HEAD_HEIGHT);
     let named = hovered.and_then(|at| {
@@ -230,6 +248,7 @@ fn paint(ui: &egui::Ui, panel: &BytesPanelState, places: &Places, font: &FontId,
     let length = usize::try_from(shown.saturating_mul(COLUMNS)).unwrap_or(0);
     let bytes = document.bytes_up_to(start, length);
     let until = start.saturating_add(wide(bytes.len()));
+    let letters = panel.table.as_ref().map(|(_, table)| return table.cells(&bytes));
     let changed: Vec<_> = document.changed_stretches().into_iter().filter(|stretch| return stretch.at < until && stretch.at.saturating_add(stretch.length) > start).collect();
     let is_changed = |at: u64| return changed.iter().any(|stretch| return at >= stretch.at && at < stretch.at.saturating_add(stretch.length));
     let differs = |at: u64| return open.compared.iter().flat_map(|compared| return &compared.differences).any(|difference| return difference.first.contains(&at));
@@ -298,8 +317,71 @@ fn paint(ui: &egui::Ui, panel: &BytesPanelState, places: &Places, font: &FontId,
             };
             let ink = ink_of(ui, byte, is_changed(place));
             text(pos2(places.hex_left(column), middle), format!("{byte:02X}"), ink);
-            let readable = if (0x20..0x7F).contains(&byte) { char::from(byte) } else { '\u{b7}' };
+            let usual = if (0x20..0x7F).contains(&byte) { char::from(byte) } else { '\u{b7}' };
+            // One cell has room for one letter, so of a longer entry the first is seen, and nothing in the rest of its bytes.
+            let own = usize::try_from(place.saturating_sub(start)).ok().and_then(|index| return letters.as_ref()?.get(index).copied());
+            let readable = own.map_or(usual, |text| return text.map_or('\u{b7}', |text| return text.chars().next().filter(|letter| return !letter.is_control()).unwrap_or(' ')));
             text(pos2(places.text_left(column), middle), readable.to_string(), if readable == '\u{b7}' { colors.faint } else { ink });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::test_support::test_fixture_root;
+
+    /// Every text that a picture has, with where it is.
+    fn texts_in(shape: &egui::Shape, texts: &mut Vec<(String, Rect)>)
+    {
+        match shape
+        {
+            egui::Shape::Text(text) => texts.push((text.galley.text().to_string(), text.visual_bounding_rect())),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| texts_in(shape, texts)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn the_right_button_keeps_what_is_marked_and_marks_anew_outside_of_it()
+    {
+        let path = test_fixture_root("bytes-right-button").join("some.bin");
+        let bytes: Vec<u8> = (0xA0..0xC0).collect();
+        std::fs::write(&path, bytes).expect("the file");
+        let context = egui::Context::default();
+        let mut panel = BytesPanelState::default();
+        panel.open(&path).expect("opened");
+        let mut frame = |events: Vec<egui::Event>, panel: &mut BytesPanelState| {
+            let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 500.0)));
+            let output = context.run(egui::RawInput { events, screen_rect, ..Default::default() }, |context| {
+                egui::CentralPanel::default().show(context, |ui| show(ui, panel).expect("drawn"));
+            });
+            let mut texts = Vec::new();
+            output.shapes.iter().for_each(|clipped| texts_in(&clipped.shape, &mut texts));
+            return texts;
+        };
+        let mut press = |byte: &str, button: egui::PointerButton, panel: &mut BytesPanelState| {
+            let texts = frame(Vec::new(), panel);
+            let at = texts.iter().find(|(text, _)| return text == byte).unwrap_or_else(|| panic!("no {byte}")).1.center();
+            let event = |pressed: bool| return egui::Event::PointerButton { pos: at, button, pressed, modifiers: egui::Modifiers::NONE };
+            frame(vec![egui::Event::PointerMoved(at), event(true)], panel);
+            frame(vec![event(false)], panel);
+            return frame(Vec::new(), panel).into_iter().map(|(text, _)| return text).collect::<Vec<_>>();
+        };
+        press("A5", egui::PointerButton::Primary, &mut panel);
+        assert_eq!(panel.marked(), 5..6);
+        panel.go_to(3, 4);
+        let texts = press("A5", egui::PointerButton::Secondary, &mut panel);
+        assert_eq!(panel.marked(), 3..7);
+        assert!(texts.iter().any(|text| return text == "Change it…"), "the menu is open: {texts:?}");
+        // A click beside the menu closes it.
+        for _ in 0..2
+        {
+            press("AF", egui::PointerButton::Primary, &mut panel);
+        }
+        assert_eq!(panel.marked(), 15..16);
+        press("B8", egui::PointerButton::Secondary, &mut panel);
+        assert_eq!(panel.marked(), 0x18..0x19);
     }
 }

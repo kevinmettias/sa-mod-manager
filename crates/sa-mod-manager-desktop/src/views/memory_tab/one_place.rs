@@ -23,7 +23,7 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
         ui.horizontal_wrapped(|ui| {
             for (side, hint) in [
                 (PlaceSide::Writers, &hints::WHAT_WRITES), (PlaceSide::Readers, &hints::WHAT_USES), (PlaceSide::Around, &hints::AROUND),
-                (PlaceSide::Code, &hints::CODE_THERE), (PlaceSide::Steps, &hints::STEPS), (PlaceSide::Named, &hints::NAMED_BY), (PlaceSide::Ways, &hints::WAYS),
+                (PlaceSide::Code, &hints::CODE_THERE), (PlaceSide::WorksOn, &hints::WORKS_ON), (PlaceSide::Steps, &hints::STEPS), (PlaceSide::Named, &hints::NAMED_BY), (PlaceSide::Ways, &hints::WAYS),
             ]
             {
                 choice(ui, &mut panel.place_side, side, hint.name, None).explained(hint);
@@ -33,10 +33,11 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
         {
             panel.answer = None;
         }
-        let is_watch = matches!(panel.place_side, PlaceSide::Writers | PlaceSide::Readers | PlaceSide::Steps);
+        let is_watch = panel.place_side.is_watch();
         told(ui, match panel.place_side
         {
             PlaceSide::Writers | PlaceSide::Readers => "The game is watched for up to a minute: go back to it and let the value change",
+            PlaceSide::WorksOn => "The place has to be an instruction, such as one that What writes it found. The game is watched for up to a minute: let it happen to several people or cars",
             PlaceSide::Steps => "The place has to be code. As soon as the game comes there, it is followed instruction by instruction to the end of the function, which makes it stand still for a moment",
             PlaceSide::Around => "The bytes from there on, read as what they most likely are",
             PlaceSide::Code => "The machine code around it",

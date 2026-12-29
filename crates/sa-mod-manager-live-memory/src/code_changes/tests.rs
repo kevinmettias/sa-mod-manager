@@ -129,6 +129,121 @@ fn a_stopover_in_memory_of_its_own_is_followed()
     assert_eq!((found.changes[0].leads_to, found.changes[0].module), (Some(NOBODYS), Some(1)));
 }
 
+/// A stopover as the hooks of many mods make it: it saves everything, calls a function whose address stands
+/// behind it, and goes back over a place that stands there too. In between it asks the system something.
+#[test]
+fn neither_the_way_back_nor_the_system_is_taken_for_the_mod()
+{
+    let file = file(&code(), b"");
+    let mut space = running(&file);
+    space.load("clock.dll", 0x500_0000, 0x1000, true);
+    space.set_path("clock.dll", "C:/Windows/SysWOW64/clock.dll");
+    let at = HOME + CODE + 24;
+    space.put(at, &jump(at, NOBODYS));
+    let short = |place: u64| return u32::try_from(place).expect("32 bits").to_le_bytes();
+    let (hook, back) = (NOBODYS + 0x101, NOBODYS + 0x105);
+    let mut stub = [&[0xFF, 0x35][..], &short(back), &[0x54, 0x9C]].concat();
+    let mut call = jump(NOBODYS + 8, 0x500_0010);
+    call[0] = 0xE8;
+    stub.extend(call);
+    // call dword ptr [hook]; popfd; pop esp; ret
+    stub.extend([&[0xFF, 0x15][..], &short(hook), &[0x9D, 0x5C, 0xC3]].concat());
+    space.put(NOBODYS, &stub);
+    space.put(hook, &short(MOD + 0x80));
+    space.put(back, &short(NOBODYS + 0x200));
+    // The instructions that the jump stands on now, and among them one that looks like a way to the system.
+    space.put(NOBODYS + 0x200, &[&[0x68][..], &short(0x500_0020)].concat());
+    space.put(NOBODYS + 0x205, &jump(NOBODYS + 0x205, at + 5));
+    let with_mod = found(&space, &file);
+    assert_eq!((with_mod.changes[0].leads_to, with_mod.changes[0].module), (Some(NOBODYS), Some(1)));
+
+    // Without a mod to be found it is nobody, and not the library of the system.
+    space.put(hook, &short(NOBODYS + 0x300));
+    space.put(NOBODYS + 0x300, &[0xC3]);
+    assert_eq!(found(&space, &file).changes[0].module, None);
+}
+
+#[test]
+fn a_number_in_an_instruction_is_told_with_the_whole_instruction()
+{
+    // push ebp; mov eax,200h; cmp al,21h; ret
+    let file = file(&[0x55, 0xB8, 0, 2, 0, 0, 0x3C, 0x21, 0xC3].repeat(20), b"");
+    let space = running(&file);
+    let at = HOME + CODE + 9 * 8;
+    space.put(at + 3, &[3]);
+    space.put(at + 9 + 7, &[0x25]);
+    let found = found(&space, &file);
+    let told: Vec<_> = found.changes.iter().map(|change| return (change.at, change.before.clone().unwrap_or_default(), change.now.clone())).collect();
+    assert_eq!(told, [
+        (at + 1, vec![0xB8, 0, 2, 0, 0], vec![0xB8, 0, 3, 0, 0]),
+        (at + 9 + 6, vec![0x3C, 0x21], vec![0x3C, 0x25]),
+    ]);
+}
+
+#[test]
+fn a_number_that_a_mod_keeps_tells_the_mod_and_a_size_does_not()
+{
+    // mov ecx,[eax*4+402000h]; push 100h; fld dword ptr [402010h]; ret, with four times nop between them
+    let row = [&[0x8B, 0x0C, 0x85, 0, 0x20, 0x40, 0][..], &[0x90; 4], &[0x68, 0, 1, 0, 0], &[0x90; 4], &[0xD9, 0x05, 0x10, 0x20, 0x40, 0], &[0xC3]].concat();
+    let file = file(&row.repeat(10), b"");
+    let mut space = running(&file);
+    // A mod keeps its numbers where no code can run.
+    space.load("numbers.asi", 0x280_0000, 0x4000, false);
+    let at = HOME + CODE + 27 * 5;
+    let short = |place: u64| return u32::try_from(place).expect("32 bits").to_le_bytes();
+    space.put(at + 3, &short(0x280_0104));
+    space.put(at + 12, &short(0x280_1000));
+    space.put(at + 22, &short(0x280_0108));
+    let found = found(&space, &file);
+    let told: Vec<_> = found.changes.iter().map(|change| return (change.at - at, change.leads_to, change.module)).collect();
+    assert_eq!(told, [(0, Some(0x280_0104), Some(2)), (11, None, None), (20, Some(0x280_0108), Some(2))]);
+}
+
+#[test]
+fn a_text_is_told_as_one_and_is_no_address()
+{
+    let wide = |text: &str| return text.bytes().flat_map(|byte| return [byte, 0]).collect::<Vec<u8>>();
+    let values = [&b"my game.exe\0\0\0\0\0"[..], &wide("Vice"), &[0; 8]].concat();
+    let file = file(&code(), &values);
+    let mut space = running(&file);
+    // Its letters are an address in the middle of this file.
+    space.load("large.dll", 0x6E65_0000, 0x1_0000, true);
+    space.put(HOME + VALUES, b"my open.exe\0");
+    space.put(HOME + VALUES + 16, &wide("Vicious"));
+    let found = found(&space, &file);
+    let told: Vec<_> = found.changes.iter().map(|change| return (change.at, change.texts.clone(), change.leads_to)).collect();
+    let texts = |before: &str, now: &str| return Some(Texts { before: before.to_string(), now: now.to_string() });
+    assert_eq!(told, [
+        (HOME + VALUES, texts("my game.exe", "my open.exe"), None),
+        (HOME + VALUES + 16, texts("Vice", "Vicious"), None),
+    ]);
+}
+
+#[test]
+fn two_replaced_functions_and_the_value_beside_them_are_three_changes()
+{
+    let own = u32::try_from(HOME + CODE).expect("32 bits").to_le_bytes();
+    let file = file(&code(), &own.repeat(4));
+    let mut space = running(&file);
+    space.load("other.asi", 0x280_0000, 0x1000, true);
+    let short = |place: u64| return u32::try_from(place).expect("32 bits").to_le_bytes();
+    space.put(HOME + VALUES, &[&short(MOD + 0x11)[..], &short(0x280_0022), &[1, 2, 3, 4]].concat());
+    let found = found(&space, &file);
+    let told: Vec<_> = found.changes.iter().map(|change| return (change.at - HOME - VALUES, change.now.len(), change.module)).collect();
+    assert_eq!(told, [(0, 4, Some(1)), (4, 4, Some(2)), (8, 4, None)]);
+}
+
+#[test]
+fn an_address_counts_only_where_a_program_keeps_one()
+{
+    let file = file(&code(), &[7; 16]);
+    let space = running(&file);
+    space.put(HOME + VALUES + 5, &u32::try_from(MOD + 0x10).expect("32 bits").to_le_bytes());
+    let found = found(&space, &file);
+    assert_eq!(found.changes.len(), 1);
+    assert_eq!((found.changes[0].leads_to, found.changes[0].module), (None, None));
+}
+
 #[test]
 fn stopovers_that_lead_in_a_circle_lead_to_nobody()
 {
@@ -163,7 +278,7 @@ fn bytes_that_lead_nowhere_are_a_change_all_the_same()
     space.put(HOME + VALUES, &2.5f32.to_le_bytes());
     let found = found(&space, &file);
     let told: Vec<_> = found.changes.iter().map(|change| return (change.at, change.is_code, change.leads_to)).collect();
-    assert_eq!(told, [(HOME + CODE + 6, true, None), (HOME + VALUES + 2, false, None)]);
+    assert_eq!(told, [(HOME + CODE + 6, true, None), (HOME + VALUES, false, None)]);
 }
 
 #[test]

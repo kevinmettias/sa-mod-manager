@@ -8,6 +8,7 @@ use crate::byte_editing::values::{ValueKind, hex, parse_place};
 use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, find_in_files, name_insides};
 use std::sync::atomic::AtomicBool;
+use super::texts::given_table;
 use super::{Given, count, file, held, limit, print_json_report, stretch, told, usage_error};
 
 const USUAL_MATCHES: usize = 100;
@@ -19,6 +20,10 @@ const MOST_FOR_MOVES: u64 = 64 * 1024 * 1024;
 /// What the words ask for: bytes with `??` for any, or a value of the kind `--type` names.
 pub(super) fn query(given: &Given, text: &str) -> Result<Query, AppError>
 {
+    if let Some(table) = given_table(given)?
+    {
+        return table.query(text).map_err(told);
+    }
     let kind = given.value("--type").unwrap_or("hex");
     if kind == "regex"
     {
@@ -124,6 +129,22 @@ pub(super) fn strings(mut given: Given) -> Result<(), AppError>
     let shortest = given.parsed("--shortest", count)?.unwrap_or(5);
     let search = given.value("--search").map(str::to_lowercase);
     let most = limit(&given, if search.is_some() { usize::MAX } else { 1000 })?;
+    if let Some(table) = given_table(&given)?
+    {
+        let mut found = table.texts(&file.document, stretch(&given, &file)?, shortest, most);
+        found.retain(|(_, text)| return search.as_ref().is_none_or(|search| return text.to_lowercase().contains(search)));
+        if given.is_json()
+        {
+            let rows: Vec<_> = found.iter().map(|(at, text)| return serde_json::json!({ "at": at, "kind": "table", "text": text })).collect();
+            return print_json_report(&rows);
+        }
+        for (at, text) in &found
+        {
+            println!("{at:08X}  {}", text.escape_debug());
+        }
+        println!("{} texts", found.len());
+        return Ok(());
+    }
     let mut found = texts(&file.document, stretch(&given, &file)?, shortest, most);
     if let Some(search) = &search
     {

@@ -16,6 +16,7 @@ use crate::live_memory::space::{Space, SpaceBytes};
 use crate::live_memory::structure::{Likely, compared, members};
 use crate::live_memory::system::pause::StandStill;
 use crate::live_memory::system::trace::End;
+use crate::live_memory::system::used_places::{UsedPlaces, used_places};
 use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
 use crate::prelude::AppError;
@@ -76,6 +77,8 @@ pub(crate) enum PlaceSide
     #[default]
     Writers,
     Readers,
+    /// The places that the instruction there works on.
+    WorksOn,
     /// What the game does from there on, instruction by instruction.
     Steps,
     /// What is around it, read as a structure.
@@ -85,6 +88,15 @@ pub(crate) enum PlaceSide
     Named,
     /// The ways to it over pointers.
     Ways,
+}
+
+impl PlaceSide
+{
+    /// The game is stopped again and again for it, and has to come by the place.
+    pub(crate) fn is_watch(self) -> bool
+    {
+        return matches!(self, Self::Writers | Self::Readers | Self::WorksOn | Self::Steps);
+    }
 }
 
 /// The answer to it.
@@ -464,8 +476,7 @@ const STRUCTURE_BYTES: usize = 0x200;
 
 fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progress: &Progress) -> Result<PlaceAnswer, AppError>
 {
-    let is_watch = matches!(side, PlaceSide::Writers | PlaceSide::Readers | PlaceSide::Steps);
-    let memory = GameMemory::open(root, None, if is_watch { Purpose::Change } else { Purpose::Look })?;
+    let memory = GameMemory::open(root, None, if side.is_watch() { Purpose::Change } else { Purpose::Look })?;
     let at = memory.place(place)?;
     return match side
     {
@@ -475,6 +486,7 @@ fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progre
             let is_stopped: &AtomicBool = &progress.is_cancelled;
             watch(&memory.program, &options, is_stopped, &|_| return false).map(PlaceAnswer::Hits).map_err(AppError::Usage)
         }
+        PlaceSide::WorksOn => works_on(&memory, at, &progress.is_cancelled).map(PlaceAnswer::Lines),
         PlaceSide::Steps => steps(&memory, at, &progress.is_cancelled).map(PlaceAnswer::Lines),
         PlaceSide::Around => Ok(PlaceAnswer::Lines(around(&memory, at))),
         PlaceSide::Code => Ok(PlaceAnswer::Lines(code(&memory, at))),
@@ -494,6 +506,25 @@ fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progre
             Ok(PlaceAnswer::Ways(ways.iter().map(ToString::to_string).collect()))
         }
     };
+}
+
+/// The places that an instruction works on, with what stands there and where the thing begins that it is a part of.
+fn works_on(memory: &GameMemory, at: u64, is_stopped: &AtomicBool) -> Result<Vec<PlaceLine>, AppError>
+{
+    let used = used_places(&memory.program, at, WATCHED_FOR, is_stopped, &|_| return false).map_err(AppError::Usage)?;
+    return Ok(used_lines(&used, &|at| return memory.program.name_of(at)));
+}
+
+/// A click leads to the beginning of the thing, which is where two of them are compared.
+fn used_lines(used: &UsedPlaces, name_of: &dyn Fn(u64) -> String) -> Vec<PlaceLine>
+{
+    let head = PlaceLine { text: format!("{}   worked on {} of them", used.instruction, used.places.len()), hint: String::new(), leads_to: None };
+    let places = used.places.iter().map(|one| {
+        let thing = one.begins.map(|begins| return format!("   thing at {begins:X}")).unwrap_or_default();
+        let registers: Vec<String> = one.registers.iter().map(|(name, value)| return format!("{name} = {value:X}")).collect();
+        return PlaceLine { text: format!("{:>6}×  {}  {}{thing}", one.count, name_of(one.at), one.value), hint: registers.join("\n"), leads_to: one.begins.or(Some(one.at)) };
+    });
+    return std::iter::once(head).chain(places).collect();
 }
 
 /// Each instruction that is run from there on, with the registers that the one before it changed.
@@ -548,11 +579,10 @@ fn code(memory: &GameMemory, at: u64) -> Vec<PlaceLine>
     let before = space.bytes(at.saturating_sub(back), usize::try_from(back).unwrap_or(0)).unwrap_or_default();
     let from = starts_before(&before, at, width, LINES_BEFORE).first().copied().unwrap_or(at);
     let bytes = space.bytes_up_to(from, LINES_OF_CODE.saturating_mul(LONGEST));
-    let names = memory.code_names_at(at);
-    let read = |at: u64, length: usize| return memory.bytes_there(at, length);
+    let names = memory.named_code(at);
     let rows = instructions(&bytes, from, width, LINES_OF_CODE).into_iter().map(|row| {
         let mark = if row.at == at { '>' } else { ' ' };
-        let meaning = names.as_ref().and_then(|names| return names.meaning(&row, &read)).map(|words| return format!("   ; {words}")).unwrap_or_default();
+        let meaning = names.meaning(&row).map(|words| return format!("   ; {words}")).unwrap_or_default();
         return PlaceLine {
             text: format!("{mark} {:<24} {}{meaning}", memory.program.name_of(row.at), row.text),
             hint: hex(&row.bytes),

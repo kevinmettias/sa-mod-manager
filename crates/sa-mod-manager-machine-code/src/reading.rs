@@ -3,7 +3,9 @@
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
+mod touched;
 
+pub use self::touched::{Touched, touched};
 use crate::Width;
 use iced_x86::{Decoder, DecoderOptions, FlowControl, Formatter, MasmFormatter, OpKind, Register};
 

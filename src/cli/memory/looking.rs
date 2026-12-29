@@ -6,6 +6,7 @@ use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::{hex, parse_place};
 use crate::live_memory::space::{Space, SpaceBytes};
 use crate::live_memory::structure::{Compared, Likely, compared, members};
+use crate::live_memory::system::used_places::used_places;
 use crate::live_memory::system::watch::{Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions};
 use crate::prelude::AppError;
@@ -56,9 +57,8 @@ pub(super) fn code(mut given: Given) -> Result<(), AppError>
     {
         println!("{}", memory.program.name_of(at));
     }
-    let names = memory.code_names_at(at);
-    let read = |at: u64, length: usize| return memory.bytes_there(at, length);
-    return crate::cli::hex::print_code(&given, &code, &|one| return names.as_ref().and_then(|names| return names.meaning(one, &read)));
+    let names = memory.named_code(at);
+    return crate::cli::hex::print_code(&given, &code, &|one| return names.meaning(one));
 }
 
 /// Which code of the game and its mods uses a place. Unlike a watch this needs nobody to play.
@@ -232,6 +232,10 @@ pub(super) fn watch_place(mut given: Given) -> Result<(), AppError>
     let purpose = if given.has("--runs") { Use::Run } else if given.has("--reads") { Use::Access } else { Use::Write };
     let length = given.parsed("--length", |text| return parse_place(text).and_then(|length| return u32::try_from(length).map_err(|err| return err.to_string())))?;
     let seconds = given.parsed("--for", |text| return text.parse::<u64>().map_err(|_| return format!("`{text}` is no number of seconds")))?.unwrap_or(10);
+    if given.has("--places")
+    {
+        return places_of_instruction(&given, &memory, at, seconds);
+    }
     let options = WatchOptions { place: at, length: length.unwrap_or(4), purpose, most_time: Duration::from_secs(seconds) };
     if !given.is_json()
     {
@@ -253,5 +257,39 @@ pub(super) fn watch_place(mut given: Given) -> Result<(), AppError>
         println!("    {}", hit.registers.iter().map(|(name, value)| return format!("{name}={value:X}")).collect::<Vec<_>>().join(" "));
     }
     println!("{} instructions", hits.len());
+    return Ok(());
+}
+
+/// What an instruction works on: the healths of everybody whom it hurts, and where each of them begins.
+fn places_of_instruction(given: &Given, memory: &GameMemory, at: u64, seconds: u64) -> Result<(), AppError>
+{
+    if !given.is_json()
+    {
+        println!("watching {} for {seconds} seconds", memory.program.name_of(at));
+    }
+    let enough = given.parsed("--limit", count)?.unwrap_or(usize::MAX);
+    let used = used_places(&memory.program, at, Duration::from_secs(seconds), &AtomicBool::new(false), &|count| return count >= enough).map_err(told)?;
+    if given.is_json()
+    {
+        let places: Vec<_> = used.places.iter().map(|one| {
+            let registers: serde_json::Map<String, serde_json::Value> = one.registers.iter().map(|(name, value)| return (name.clone(), (*value).into())).collect();
+            return serde_json::json!({
+                "at": one.at, "place": memory.program.name_of(one.at), "count": one.count, "value": one.value, "begins": one.begins, "registers": registers,
+            });
+        }).collect();
+        return print_json_report(&serde_json::json!({ "instruction": used.instruction, "offset": used.offset, "places": places }));
+    }
+    println!("{}", used.instruction);
+    for one in &used.places
+    {
+        let part_of = one.begins.map(|begins| return format!("  of the thing at {begins:X}")).unwrap_or_default();
+        println!("{:<20} {:<16}  ×{}{part_of}", memory.program.name_of(one.at), one.value, one.count);
+    }
+    println!("{} {}", used.places.len(), if used.places.len() == 1 { "place" } else { "places" });
+    let mut things = used.places.iter().filter_map(|one| return one.begins);
+    if let (Some(first), Some(second)) = (things.next(), things.next())
+    {
+        println!("`memory structure {first:X} --against {second:X}` shows how two of them differ");
+    }
     return Ok(());
 }

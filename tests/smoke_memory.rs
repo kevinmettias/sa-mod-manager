@@ -339,6 +339,22 @@ fn the_game_is_followed_from_the_instruction_that_changes_a_value()
 }
 
 #[test]
+fn an_instruction_tells_which_places_it_works_on()
+{
+    let mut game = Game::begin("memory-places");
+    let gold = game.gold.clone();
+    let writers = while_it_plays(&mut game, &["memory", "watch", &gold, "--limit", "1", "--for", "20"]);
+    let place = writers[0]["place"].as_str().expect("an instruction").to_string();
+    let used = while_it_plays(&mut game, &["memory", "watch", &place, "--places", "--limit", "1", "--for", "20"]);
+    assert_eq!(used["instruction"], writers[0]["text"], "{used}");
+    let only = used["places"].as_array().expect("places");
+    let at = u64::from_str_radix(&gold, 16).expect("an address");
+    assert_eq!((only.len(), &only[0]["at"], &only[0]["value"]), (1, &at.into(), &"7".into()), "{used}");
+    assert!(refusal(&game.root, &["memory", "watch", "main", "--places"]).contains("works on no place"));
+    assert_eq!(game.tell("12"), 12, "it plays on");
+}
+
+#[test]
 fn a_table_goes_to_another_memory_tool_and_comes_back()
 {
     let game = Game::begin("memory-tables");

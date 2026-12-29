@@ -1,7 +1,7 @@
 //! Which instructions of a program use a place. The processor itself watches it and stops
 //! the program each time, so this needs the program to be debugged for a while.
 
-use super::threads::Thread;
+use super::threads::{State, Thread};
 use super::{Owned, RunningProgram, size_of_struct};
 use crate::space::Space;
 use sa_mod_manager_machine_code::reading::{LONGEST, instructions, starts_before};
@@ -276,12 +276,25 @@ pub(super) fn threads_of(process_id: u32) -> Vec<u32>
 /// When the program cannot be debugged or the place not be watched.
 pub fn watch(program: &RunningProgram, options: &WatchOptions, is_stopped: &AtomicBool, is_enough: &dyn Fn(&[Hit]) -> bool) -> Result<Vec<Hit>, String>
 {
+    let mut hits: Vec<Hit> = Vec::new();
+    each_stop(program, options, is_stopped, &mut |state| {
+        count(program, options.purpose, state.at, &state.registers, &mut hits);
+        return !is_enough(&hits);
+    })?;
+    hits.sort_by_key(|hit| return std::cmp::Reverse(hit.count));
+    return Ok(hits);
+}
+
+/// Has the program stop each time the place is used, and tells `goes_on` what the thread was doing, until that says
+/// no, the time is over, or `is_stopped` is set from outside.
+pub(super) fn each_stop(program: &RunningProgram, options: &WatchOptions, is_stopped: &AtomicBool, goes_on: &mut dyn FnMut(&State) -> bool) -> Result<(), String>
+{
     let control = control(options)?;
     let mut debugged = Debugged::attach(program.process_id())?;
-    let mut hits: Vec<Hit> = Vec::new();
     let begin = Instant::now();
     debugged.watch_all(program, options.place, control)?;
-    while begin.elapsed() < options.most_time && !is_stopped.load(Ordering::Relaxed) && !is_enough(&hits)
+    let mut is_wanted = true;
+    while is_wanted && begin.elapsed() < options.most_time && !is_stopped.load(Ordering::Relaxed)
     {
         let Some(event) = next_event() else
         {
@@ -293,7 +306,7 @@ pub fn watch(program: &RunningProgram, options: &WatchOptions, is_stopped: &Atom
             let state = debugged.thread(event.dwThreadId).and_then(|thread| return thread.take_state(options.purpose == Use::Run));
             if let Some(state) = state.filter(|state| return state.reasons & 1 != 0)
             {
-                count(program, options.purpose, state.at, &state.registers, &mut hits);
+                is_wanted = goes_on(&state);
             }
         }
         if go_on_after(&event)
@@ -301,9 +314,7 @@ pub fn watch(program: &RunningProgram, options: &WatchOptions, is_stopped: &Atom
             break;
         }
     }
-    drop(debugged);
-    hits.sort_by_key(|hit| return std::cmp::Reverse(hit.count));
-    return Ok(hits);
+    return Ok(());
 }
 
 /// The processor stops after an instruction that used a place, but before one that is run.

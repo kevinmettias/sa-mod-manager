@@ -93,7 +93,7 @@ fn typed(panel: &mut BytesPanelState, text: &str) -> Result<(), AppError>
             (TypedInto::Hex, Some(digit)) => panel.type_digit(u8::try_from(digit).unwrap_or(0))?,
             (TypedInto::Hex, None) => {}
             (TypedInto::Text, _) => {
-                for byte in letter.to_string().into_bytes()
+                for byte in as_bytes(panel, &letter.to_string())?
                 {
                     panel.type_byte(byte)?;
                 }
@@ -103,13 +103,24 @@ fn typed(panel: &mut BytesPanelState, text: &str) -> Result<(), AppError>
     return Ok(());
 }
 
+/// What is typed or pasted into the text half, in the letters of the game when there is a table of them.
+fn as_bytes(panel: &BytesPanelState, text: &str) -> Result<Vec<u8>, AppError>
+{
+    return panel.table.as_ref().map_or_else(|| return Ok(text.as_bytes().to_vec()), |(_, table)| return table.encode(text).map_err(AppError::Usage));
+}
+
 fn copy(ui: &egui::Ui, panel: &BytesPanelState)
 {
     let marked = panel.marked();
     let length = marked.end.saturating_sub(marked.start).min(MOST_COPIED);
     let bytes = panel.open.as_ref().map(|open| return open.file.document.bytes_up_to(marked.start, usize::try_from(length).unwrap_or(0)));
     let bytes = bytes.unwrap_or_default();
-    let text = if panel.into == TypedInto::Hex { hex(&bytes) } else { String::from_utf8_lossy(&bytes).into_owned() };
+    let text = match (panel.into, &panel.table)
+    {
+        (TypedInto::Hex, _) => hex(&bytes),
+        (_, Some((_, table))) => table.decode(&bytes),
+        _ => String::from_utf8_lossy(&bytes).into_owned(),
+    };
     ui.ctx().copy_text(text);
 }
 
@@ -122,7 +133,7 @@ fn pasted(panel: &mut BytesPanelState, text: &str) -> Result<(), AppError>
     }
     else
     {
-        text.as_bytes().to_vec()
+        as_bytes(panel, text)?
     };
     return panel.put(&bytes);
 }

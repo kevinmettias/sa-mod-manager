@@ -12,27 +12,29 @@ use std::ops::Range;
 mod changing;
 mod code;
 mod finding;
+mod inner;
 mod notes;
 mod patching;
 mod scripts;
 mod showing;
 mod templates;
+mod texts;
 mod tools;
 
 pub(super) use self::code::print_code;
 pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, split, join, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--profile",
         "--at", "--length", "--columns", "--type", "--limit", "--from", "--shortest", "--search", "--kind", "--as", "--bits", "--address",
-        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name",
+        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every",
     ],
     repeated: &["--answer"],
-    without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete", "--mods"],
+    without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete", "--mods", "--inside", "--packed"],
 };
 
 pub(super) fn told(why: String) -> AppError
@@ -70,6 +72,10 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "scripts" => scripts::list(given),
         "note" => notes::note(given),
         "notes" => notes::notes(given),
+        "table" => texts::table(given),
+        "files" => inner::files(given),
+        "split" => texts::split(given),
+        "join" => texts::join(given),
         "open" => tools::open(given),
         "tools" => tools::tools(given),
         other => Err(usage_error(&format!("unknown hex subcommand `{other}`; expected {SUBCOMMANDS}"))),

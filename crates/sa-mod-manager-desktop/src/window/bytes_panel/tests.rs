@@ -101,3 +101,59 @@ fn another_file_is_compared_with_this_one()
     assert_eq!(compared.differences.len(), 1);
     assert_eq!(compared.differences.first().map(|difference| return difference.first.clone()), Some(4..7));
 }
+
+#[test]
+fn a_text_table_is_used_for_the_search_and_stays_with_the_next_file()
+{
+    let (mut panel, path) = opened("bytes-table", &[0, 0x80, 0x81, 0x80, 0x33]);
+    let table = path.with_file_name("game.tbl");
+    std::fs::write(&table, "80=A\n81=B\n").expect("a table");
+    panel.use_table(&table).expect("read");
+    panel.search = "BA".to_string();
+    panel.search_kind = "text".to_string();
+    panel.find().expect("found");
+    assert_eq!((panel.found.len(), panel.marked()), (1, 2..4));
+    panel.open(&path).expect("opened again");
+    assert_eq!(panel.table.as_ref().map(|(name, _)| return name.as_str()), Some("game.tbl"));
+    std::fs::write(&table, "nothing").expect("a wrong table");
+    assert!(panel.use_table(&table).expect_err("refused").to_string().contains("line 1"));
+    assert!(panel.table.is_some(), "the one before stays");
+}
+
+#[test]
+fn the_files_inside_are_listed_and_the_marked_one_is_taken_out()
+{
+    let sound = |size: u32| {
+        let mut sound = [&b"RIFF"[..], &size.to_le_bytes(), b"WEBP"].concat();
+        sound.resize(usize::try_from(size).expect("small") + 8, 7);
+        return sound;
+    };
+    let whole = [&b"in front"[..], &sound(40), b"between", &sound(60)].concat();
+    let (mut panel, path) = opened("bytes-inside", &whole);
+    let context = eframe::egui::Context::default();
+    let wait = |panel: &mut BytesPanelState, is_done: &dyn Fn(&BytesPanelState) -> bool| {
+        for _ in 0..500
+        {
+            panel.follow_inner_files(&context).expect("followed");
+            if is_done(panel)
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("it takes too long");
+    };
+    wait(&mut panel, &|panel| return panel.inner.found.is_some());
+    let places: Vec<(u64, u64)> = panel.inner.wanted().iter().map(|file| return (file.at, file.length)).collect();
+    assert_eq!(places, [(8, 48), (63, 68)]);
+    panel.inner.search = "dds".to_string();
+    assert!(panel.inner.wanted().is_empty());
+    assert_eq!(panel.marked_inner_file(), None);
+    panel.go_to(63, 68);
+    let chosen = panel.marked_inner_file().expect("the second one").clone();
+    let folder = path.with_file_name("out");
+    panel.take_out_inner(&context, vec![chosen], folder.clone()).expect("begun");
+    wait(&mut panel, &|panel| return panel.inner.said.is_some());
+    assert!(panel.inner.said.as_ref().is_some_and(|said| return said.starts_with("1 of 1 files")));
+    assert_eq!(std::fs::read(folder.join("some-0000003F.webp")).expect("the file"), sound(60));
+}

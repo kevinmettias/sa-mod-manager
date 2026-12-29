@@ -5,6 +5,7 @@ mod regions;
 pub mod pause;
 mod threads;
 pub mod trace;
+pub mod used_places;
 pub mod watch;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -90,7 +91,7 @@ fn modules_of(process_id: u32) -> Vec<Module>
         return Vec::new();
     }
     let snapshot = Owned(snapshot);
-    let mut modules = Vec::new();
+    let mut modules: Vec<Module> = Vec::new();
     let mut entry = MODULEENTRY32W { dwSize: size_of_struct::<MODULEENTRY32W>(), ..MODULEENTRY32W::default() };
     // SAFETY: the snapshot is valid, and the entry says how large it is.
     let mut is_there = unsafe { Module32FirstW(snapshot.0, &raw mut entry) } != 0;
@@ -105,6 +106,9 @@ fn modules_of(process_id: u32) -> Vec<Module>
         // SAFETY: as above.
         is_there = unsafe { Module32NextW(snapshot.0, &raw mut entry) } != 0;
     }
+    // A program of 32 bits is in the list of both kinds, and is one all the same.
+    let mut seen = std::collections::HashSet::new();
+    modules.retain(|module| return seen.insert(module.base));
     return modules;
 }
 

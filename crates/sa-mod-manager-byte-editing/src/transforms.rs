@@ -1,7 +1,7 @@
 //! What is done to every byte of a stretch at once: filling it, turning it round, and
 //! the sums and shifts with which simple files hide what they hold.
 
-use crate::values::{Endian, Number, NumberKind};
+use crate::values::{Endian, Number, NumberKind, ValueKind, parse_typed};
 
 /// One such change.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,6 +22,62 @@ pub enum Transform
     /// Turn every group of this many bytes round: 2 and 4 change which end is first.
     SwapGroups(usize),
     Reverse,
+}
+
+impl Transform
+{
+    pub const NAMES: [&'static str; 10] = ["fill", "xor", "and", "or", "not", "add", "multiply", "rotate", "swap", "reverse"];
+
+    /// Whether the change of this name is done with something.
+    #[must_use]
+    pub fn needs_operand(name: &str) -> bool
+    {
+        return !matches!(name, "not" | "reverse");
+    }
+
+    /// Whether it works on numbers of a kind, and not on bytes.
+    #[must_use]
+    pub fn needs_kind(name: &str) -> bool
+    {
+        return matches!(name, "add" | "multiply");
+    }
+
+    /// A change by its name. `with` is what it is done with: bytes as `5A 00` or `i32:100`, a number, or how many
+    /// bits or bytes. `kind` says which numbers are added to or multiplied.
+    ///
+    /// # Errors
+    /// What is missing or cannot be read.
+    pub fn parse(name: &str, with: Option<&str>, kind: &str) -> Result<Self, String>
+    {
+        let with = || return with.map(str::trim).filter(|with| return !with.is_empty()).ok_or_else(|| return format!("`{name}` needs something to do it with"));
+        let key = || {
+            let (kind, value) = parse_typed(with()?)?;
+            return kind.encode(&value);
+        };
+        let number = || -> Result<(NumberKind, Endian, f64), String> {
+            let ValueKind::Number(own, endian) = ValueKind::parse(kind)? else
+            {
+                return Err(format!("`{kind}` is no kind of number"));
+            };
+            let by = with()?;
+            return Ok((own, endian, by.parse().map_err(|_| return format!("`{by}` is no number"))?));
+        };
+        let whole = || return with()?.parse::<u32>().map_err(|_| return format!("`{name}` needs a whole number"));
+        return Ok(match name
+        {
+            "fill" => Self::Fill(key()?),
+            "xor" => Self::Xor(key()?),
+            "and" => Self::And(key()?),
+            "or" => Self::Or(key()?),
+            "not" => Self::Not,
+            "add" => number().map(|(kind, endian, by)| return Self::Add { kind, endian, by })?,
+            "multiply" => number().map(|(kind, endian, by)| return Self::Multiply { kind, endian, by })?,
+            "rotate" => Self::RotateLeft(whole()?),
+            "swap" => Self::SwapGroups(usize::try_from(whole()?).unwrap_or(0)),
+            "reverse" => Self::Reverse,
+            other => return Err(format!("unknown change `{other}`; there are {}", Self::NAMES.join(", "))),
+        });
+    }
 }
 
 /// `bytes` after the change. A stretch keeps its length.
@@ -126,5 +182,22 @@ mod tests
         let half = Transform::Add { kind: NumberKind::F32, endian: Endian::Little, by: 0.5 };
         assert_eq!(transformed(&1.0_f32.to_le_bytes(), &half), Ok(1.5_f32.to_le_bytes().to_vec()));
         assert!(transformed(&[1, 2], &half).is_err());
+    }
+
+    #[test]
+    fn a_change_is_read_from_its_name_and_what_it_is_done_with()
+    {
+        let made = |name: &str, with: &str, kind: &str| return Transform::parse(name, Some(with), kind).and_then(|change| return transformed(&[1, 2, 3, 4], &change));
+        assert_eq!(made("xor", "FF 00", "u8"), Ok(vec![0xFE, 2, 0xFC, 4]));
+        assert_eq!(made("fill", "u8:7", "u8"), Ok(vec![7; 4]));
+        assert_eq!(made("add", "1", "u16"), Ok(vec![2, 2, 4, 4]));
+        assert_eq!(made("swap", "2", "u8"), Ok(vec![2, 1, 4, 3]));
+        assert_eq!(made("not", "", "u8"), Ok(vec![0xFE, 0xFD, 0xFC, 0xFB]));
+        for (name, with, told) in [("xor", " ", "needs something"), ("add", "x", "no number"), ("rotate", "1.5", "whole number"), ("blur", "1", "unknown change")]
+        {
+            assert!(made(name, with, "u8").expect_err(name).contains(told), "{name}");
+        }
+        assert!(made("add", "1", "text").expect_err("no number").contains("no kind of number"));
+        assert!(Transform::NAMES.iter().all(|name| return Transform::parse(name, Some("1"), "u8").is_ok() || *name == "fill" || !Transform::needs_operand(name) || Transform::parse(name, Some("01"), "u8").is_ok()));
     }
 }

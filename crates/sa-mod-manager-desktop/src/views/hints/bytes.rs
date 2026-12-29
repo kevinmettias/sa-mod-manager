@@ -26,6 +26,86 @@ hints! {
         why: "Two saves from just before and just after one deed show where the game keeps it.",
         when: "When you look for the place of a value, or want to know what a mod changed in a file.",
     }
+    CHANGE = "Change" {
+        what: "For the part of the file that you marked: fill it, calculate with it, copy it as source text, save it, or put another file in its place.",
+        why: "A thousand bytes are changed as quickly as one.",
+        when: "After you marked something. The right mouse button on the bytes has the most used of it too.",
+    }
+    PART_FROM = "From" {
+        what: "Where the part begins that you want to mark, in hex. Left empty it begins at the cursor.",
+        why: "Long parts are hard to mark with the mouse.",
+        when: "When you know the place from a guide or a table.",
+    }
+    PART_LENGTH = "Length" {
+        what: "How many bytes are to be marked, as a plain number or in hex with 0x before it.",
+        why: "A structure or a picture has a size that you often know.",
+        when: "Together with the place where it begins.",
+    }
+    MARK_PART = "Mark it" {
+        what: "Marks exactly the part that you typed.",
+        why: "It is right to the byte.",
+        when: "After you typed where it begins and how long it is.",
+    }
+    WHICH_CHANGE = "Which change" {
+        what: "What is done to every marked byte. Add and Multiply work on whole numbers or real ones, the others on bytes and bits.",
+        why: "Simple files hide what is in them with one of these, and the same change makes it readable.",
+        when: "XOR and Add are the usual ones to try on a file that makes no sense.",
+    }
+    CHANGE_WITH = "With what" {
+        what: "Bytes in hex, as 5A or 12 34, which are used again and again, or a value with its kind, as i32:100. For Add and Multiply it is a number, for the others how many bits or bytes.",
+        why: "A key of several bytes works just as well as one byte.",
+        when: "Before you press Change it.",
+    }
+    CHANGE_KIND = "Which numbers" {
+        what: "What kind of number stands in the marked part, one behind the other.",
+        why: "A thousand prices are raised at once, but only when each number is taken whole.",
+        when: "With Add and Multiply. The marked part has to be as long as a whole number of them.",
+    }
+    CHANGE_MARKED = "Change it" {
+        what: "Does the change to everything that is marked, as one step.",
+        why: "Ctrl+Z takes it back as a whole, and the file on the disk stays as it is until you press Write.",
+        when: "When the part and the change are right.",
+    }
+    COPY_AS = "Copy as" {
+        what: "Copies the marked bytes in this form: as hex, as text, as a list for a program in C, Rust or Python, or as Base64.",
+        why: "You can paste them right where you need them.",
+        when: "When you write a program or a script, or want to send somebody a few bytes.",
+    }
+    SAVE_MARKED = "Save the marked part…" {
+        what: "Writes only the marked bytes to a file of their own.",
+        why: "A picture or a sound inside of a large file can be opened by itself then.",
+        when: "When you found where something begins and ends.",
+    }
+    PUT_FILE = "Put a file in here…" {
+        what: "Puts the content of another file over the bytes from the cursor on, or in between when that is switched on over the bytes.",
+        why: "What you saved and changed elsewhere goes back to its place.",
+        when: "Over the bytes only when it is as long as what stood there, or the file is broken behind it.",
+    }
+    APPLY_PATCH = "Apply a patch…" {
+        what: "Changes the open file as a patch file says. BPS, IPS and lists of changed bytes are understood.",
+        why: "People share changes to games as small patches, and not as whole files.",
+        when: "When you downloaded a patch for exactly this file. You see what it changed before you press Write.",
+    }
+    WRITE_PATCH = "Write the changes as a patch…" {
+        what: "Writes what you changed since you opened the file as a patch. The ending of its name says which kind: .bps, .ips, .ips32 or .1337.",
+        why: "Others can make the same change to their own file, and nothing of the game itself is in the patch.",
+        when: "Before you press Write, as afterwards nothing is changed any more.",
+    }
+    TEXT_TABLE = "Read texts with a table…" {
+        what: "Chooses a text table (.tbl) that says which bytes stand for which letters in this game. The text half, the search for text, typing and copying use it from then on.",
+        why: "Many games have an alphabet of their own, and without its table their texts are only strange signs.",
+        when: "When you know that a file has texts and see none. Tables for many games are on the internet, and `hex table` makes one from a text that you know.",
+    }
+    OTHER_LETTERS = "Look for it in other letters" {
+        what: "Looks for a place where the letters are as far from each other as in your text, whatever bytes they have. When there is one, all texts of the file are read with that alphabet.",
+        why: "One text that you know, such as a name that the game shows, makes all the others readable.",
+        when: "When you know that a text is in the file and the search does not find it. Take one with at least five different small letters.",
+    }
+    NO_TEXT_TABLE = "Without the table" {
+        what: "Reads the text half with the usual letters again.",
+        why: "Most files have those.",
+        when: "When you go on with a file from somewhere else.",
+    }
     TAKE_BACK = "Take the last written edit back" {
         what: "Puts the file on the disk back to what it was before it was last written from here, and opens it again.",
         why: "A change that broke something is undone even after it was written.",
@@ -124,6 +204,36 @@ hints! {
         what: "Every run of at least five readable letters in the file, with its place. Search them, and click one to go there.",
         why: "Names of files, error messages and hidden options show what a file has to do with.",
         when: "As a first look at a file you know nothing about.",
+    }
+    INSIDE = "Files in it" {
+        what: "Looks for whole files inside of this one: pictures, textures, sounds, films, fonts, programs, archives, and parts that are packed as in zlib or gzip.",
+        why: "Many games put hundreds of files into one of their own. Here you see what is in it and take it out, also without a tool for that game.",
+        when: "When you want a texture or a sound out of a file that no other program opens.",
+    }
+    SEARCH_INSIDE = "Search the files" {
+        what: "Shows only the files with these words: dds, wav, 1024, DXT5, stereo.",
+        why: "Take all out only takes what is in the list, so you get just the textures or just the sounds.",
+        when: "When there are many files and you want one kind.",
+    }
+    AN_INNER_FILE = "A file in this file" {
+        what: "Where it begins, what it is, and how large. Click it to mark its bytes at the left.",
+        why: "Once it is marked, it can be taken out, or another file of the same length put in its place under Change.",
+        when: "When you look for one certain picture or sound.",
+    }
+    TAKE_ONE_OUT = "Take this one out" {
+        what: "Writes the marked file into a folder that you choose. Its name says where it came from. No file there is replaced.",
+        why: "Other programs can open it then.",
+        when: "After a click in the list marked the file that you want.",
+    }
+    TAKE_ALL_OUT = "Take all out" {
+        what: "Writes every file of the list into a folder that you choose, each with its place in its name. No file there is replaced.",
+        why: "You can look through them as pictures or listen to them, and find the one that you want.",
+        when: "When you do not know yet which of them it is. Search first for fewer.",
+    }
+    STAYS_PACKED = "Leave them packed" {
+        what: "Writes packed parts just as they stand in the file. Without the tick, what is in them is written.",
+        why: "Only the packed part fits back into its place.",
+        when: "When you want the bytes to put them into another file, and not to read them.",
     }
     OVERVIEW = "Overview" {
         what: "How much each part of the file says, as a graph, and which bytes it has most of.",

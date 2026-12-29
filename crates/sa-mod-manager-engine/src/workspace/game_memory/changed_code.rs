@@ -2,15 +2,23 @@
 
 use super::GameMemory;
 use crate::game_launch::is_in_folder;
-use crate::prelude::{AppError, BTreeMap, Path, PathBuf, fs};
+use crate::prelude::{AppError, BTreeMap, PathBuf, fs};
 use crate::workspace::compat::mods_of_files;
+use crate::workspace::cow::environment_root;
 use crate::workspace::read_active_profile;
-use sa_mod_manager_live_memory::code_changes::{Change, changes};
+use sa_mod_manager_byte_editing::values::{Endian, NumberKind, ValueKind};
+use sa_mod_manager_live_memory::code_changes::{Change, Texts, changes};
 use sa_mod_manager_live_memory::space::{Module, Space};
 use sa_mod_manager_machine_code::reading::{Flow, Instruction, instructions};
 
 /// Two mods that change code no further apart than this most likely change the same thing.
 const SIDE_BY_SIDE: u64 = 16;
+/// So large are the numbers with a point that games keep, without their sign.
+const REAL: std::ops::Range<f64> = 1e-4..1e7;
+/// So many bits a number of eight bytes has more than one of four.
+const PLAIN_BITS: u32 = 29;
+/// A whole number above this is more likely something else, such as a number with a point.
+const MOST_OF_A_COUNT: u32 = 10_000_000;
 
 /// Who changed something.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -67,7 +75,8 @@ pub struct ChangedPlace
     pub change: Change,
     /// Its place as memory tools write it, `game.exe+0x1234`.
     pub place: String,
-    /// The first instruction that stood there and that stands there now, when it is code.
+    /// The first instruction that stood there and that stands there now, when it is code. The text or the
+    /// numbers, where it is clear that they are some.
     pub before: Option<String>,
     pub now: Option<String>,
     pub author: Author,
@@ -127,8 +136,11 @@ impl GameMemory
         let file = fs::read(&module.path).map_err(|why| return AppError::Usage(format!("{}: {why}", module.path)))?;
         let found = changes(&self.program, module, &file).map_err(AppError::Usage)?;
         // Without a profile that can be read the files still have names.
-        let mods = mods_of_files(&self.game_root, &read_active_profile(&self.game_root)).unwrap_or_default();
-        let authors: Vec<Author> = modules.iter().map(|module| return author_of(module, &self.game_root, &mods)).collect();
+        let profile = read_active_profile(&self.game_root);
+        let mods = mods_of_files(&self.game_root, &profile).unwrap_or_default();
+        // Where the mods are put together in a folder of their own, the game runs from there.
+        let homes = [environment_root(&self.game_root, &profile), self.game_root.clone()];
+        let authors: Vec<Author> = modules.iter().map(|module| return author_of(module, &homes, &mods)).collect();
         let first = |bytes: &[u8], at: u64| return instructions(bytes, at, self.program.width(), 1).pop();
         let places: Vec<ChangedPlace> = found.changes.into_iter().map(|change| {
             let author = match (change.module, change.leads_to)
@@ -137,6 +149,15 @@ impl GameMemory
                 (None, Some(_)) => Author::Memory,
                 (None, None) => Author::Unknown,
             };
+            if let Some(Texts { before, now }) = &change.texts
+            {
+                let (before, now) = (Some(format!("\"{before}\"")), Some(format!("\"{now}\"")));
+                return ChangedPlace { place: self.program.name_of(change.at), before, now, author, change };
+            }
+            if let Some((before, now)) = change.before.as_ref().filter(|_| return !change.is_code && change.leads_to.is_none()).and_then(|before| return numbers(before, &change.now))
+            {
+                return ChangedPlace { place: self.program.name_of(change.at), before: Some(before), now: Some(now), author, change };
+            }
             return ChangedPlace {
                 place: self.program.name_of(change.at),
                 before: change.before.as_ref().filter(|_| return change.is_code).and_then(|bytes| return first(bytes, change.at)).map(|one| return self.named(&one, one.target)),
@@ -163,15 +184,53 @@ impl GameMemory
     }
 }
 
-fn author_of(module: &Module, game_root: &Path, mods: &BTreeMap<String, String>) -> Author
+/// Changed bytes as the numbers they are, before and now. Nothing where they can be read in more than one way.
+fn numbers(before: &[u8], now: &[u8]) -> Option<(String, String)>
+{
+    let number = |kind: NumberKind| return ValueKind::Number(kind, Endian::Little);
+    let is_real = |bytes: &[u8]| return bytes.first_chunk().is_some_and(|bytes| return REAL.contains(&f64::from(f32::from_le_bytes(*bytes)).abs()));
+    let is_double = |bytes: &[u8]| return bytes.first_chunk().is_some_and(|bytes| return REAL.contains(&f64::from_le_bytes(*bytes).abs()));
+    // One that was written as a number of four bytes ends in bits that are all zero.
+    let is_plain_double = |bytes: &[u8]| return is_double(bytes) && bytes.first_chunk().is_some_and(|bytes| return u64::from_le_bytes(*bytes).trailing_zeros() >= PLAIN_BITS);
+    let is_count = |bytes: &[u8]| return bytes.first_chunk().is_some_and(|bytes| return i32::from_le_bytes(*bytes).unsigned_abs() < MOST_OF_A_COUNT);
+    let all = |bytes: &[u8], length: usize, is_one: &dyn Fn(&[u8]) -> bool| return !bytes.is_empty() && bytes.len().checked_rem(length) == Some(0) && bytes.chunks(length).all(is_one);
+    let both = |length: usize, is_one: &dyn Fn(&[u8]) -> bool| return all(before, length, is_one) && all(now, length, is_one);
+    let kind = if both(8, &is_plain_double)
+    {
+        number(NumberKind::F64)
+    }
+    else if both(4, &is_count)
+    {
+        number(NumberKind::I32)
+    }
+    else if both(4, &|bytes| return is_real(bytes) || bytes == [0; 4]) && !both(8, &is_double)
+    {
+        number(NumberKind::F32)
+    }
+    else
+    {
+        return None;
+    };
+    let is_long = kind == number(NumberKind::F64);
+    // 1.45 of four bytes is 1.4500000476837158 in eight, which nobody wrote.
+    let short = |text: String| return if is_long { text.parse::<f32>().map_or(text, |real| return real.to_string()) } else { text };
+    let shown = |bytes: &[u8]| {
+        let all: Option<Vec<String>> = bytes.chunks(if is_long { 8 } else { 4 }).map(|one| return kind.show(one).map(short)).collect();
+        return all.map(|all| return all.join(", "));
+    };
+    return Some((shown(before)?, shown(now)?));
+}
+
+/// Whose file it is. `homes` are the folders the game may run from, the innermost first.
+fn author_of(module: &Module, homes: &[PathBuf], mods: &BTreeMap<String, String>) -> Author
 {
     let path = PathBuf::from(&module.path);
-    if !is_in_folder(&path, game_root)
+    let Some(home) = homes.iter().find(|home| return is_in_folder(&path, home)) else
     {
         return Author::Outside { file: module.name.clone() };
-    }
+    };
     // The folder may be written in another way than the system does, but it is as long either way from its end.
-    let depth = path.components().count().saturating_sub(game_root.components().count()).max(1);
+    let depth = path.components().count().saturating_sub(home.components().count()).max(1);
     let parts: Vec<String> = path.components().rev().take(depth).map(|part| return part.as_os_str().to_string_lossy().into_owned()).collect();
     let file = parts.into_iter().rev().collect::<Vec<_>>().join("/");
     let mod_id = mods.get(&file.to_lowercase()).cloned();
@@ -206,7 +265,7 @@ mod tests
 
     fn place(at: u64, length: usize, author: Author) -> ChangedPlace
     {
-        let change = Change { at, before: None, now: vec![0x90; length], is_code: true, leads_to: None, module: None };
+        let change = Change { at, before: None, now: vec![0x90; length], is_code: true, leads_to: None, module: None, texts: None };
         return ChangedPlace { change, place: format!("game.exe+0x{at:X}"), before: None, now: None, author };
     }
 
@@ -214,13 +273,32 @@ mod tests
     fn a_file_of_the_game_is_told_with_its_mod()
     {
         let mods = BTreeMap::from([("scripts/hook.asi".to_string(), "hook-pack".to_string())]);
+        let homes = [PathBuf::from(r"C:\Games\One\.manager\mine\root"), PathBuf::from(r"C:\Games\One")];
         let module = |path: &str| return Module { name: "Hook.asi".to_string(), path: path.to_string(), base: 0, size: 1 };
-        let of_mod = author_of(&module(r"C:\Games\One\scripts\Hook.asi"), Path::new(r"C:\Games\One"), &mods);
+        let of_mod = author_of(&module(r"C:\Games\One\scripts\Hook.asi"), &homes, &mods);
         assert_eq!(of_mod, author("scripts/Hook.asi", Some("hook-pack")));
-        let by_hand = author_of(&module(r"C:\Games\One\Hook.asi"), Path::new(r"C:\Games\One"), &mods);
+        let put_together = author_of(&module(r"C:\Games\One\.manager\mine\root\scripts\Hook.asi"), &homes, &mods);
+        assert_eq!(put_together, of_mod);
+        let by_hand = author_of(&module(r"C:\Games\One\Hook.asi"), &homes, &mods);
         assert_eq!(by_hand, author("Hook.asi", None));
-        let beside = author_of(&module(r"C:\Games\One More\Hook.asi"), Path::new(r"C:\Games\One"), &mods);
+        let beside = author_of(&module(r"C:\Games\One More\Hook.asi"), &homes, &mods);
         assert_eq!(beside, Author::Outside { file: "Hook.asi".to_string() });
+    }
+
+    #[test]
+    fn numbers_are_told_only_where_it_is_clear_which_they_are()
+    {
+        let told = |before: &[u8], now: &[u8]| return numbers(before, now).map(|(before, now)| return format!("{before} > {now}"));
+        let whole = |numbers: &[i32]| return numbers.iter().flat_map(|one| return one.to_le_bytes()).collect::<Vec<u8>>();
+        let reals = |numbers: &[f32]| return numbers.iter().flat_map(|one| return one.to_le_bytes()).collect::<Vec<u8>>();
+        assert_eq!(told(&whole(&[180, 180]), &whole(&[1080, -1])).as_deref(), Some("180, 180 > 1080, -1"));
+        assert_eq!(told(&reals(&[1.5]), &reals(&[0.0])).as_deref(), Some("1.5 > 0"));
+        assert_eq!(told(&f64::from(1.5f32).to_le_bytes(), &f64::from(1.45f32).to_le_bytes()).as_deref(), Some("1.5 > 1.45"));
+        // Two numbers of four bytes or one of eight: nobody can say, so the bytes are shown.
+        assert_eq!(told(&reals(&[1.1, 1.3]), &reals(&[1.7, 1.9])), None);
+        assert_eq!(told(&[0x8A, 5, 2, 0xB8], &[0x7A, 0x63, 0x5E, 0x4C]), None);
+        assert_eq!(told(&[1, 2, 3], &[1, 2, 4]), None);
+        assert_eq!(told(&[], &[]), None);
     }
 
     #[test]

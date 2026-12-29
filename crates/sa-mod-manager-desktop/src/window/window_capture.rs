@@ -358,6 +358,7 @@ fn apply_view(
             ui.bytes.begin_picture_at(from);
             ui.bytes.picture.zoom = 3.0;
         }
+        "bytes-table" => ui.bytes.use_table(Path::new(value))?,
         "bytes-script" =>
         {
             ui.bytes.look("bytes-side", "script")?;

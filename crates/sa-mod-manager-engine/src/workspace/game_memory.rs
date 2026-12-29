@@ -20,6 +20,7 @@ use std::time::Duration;
 
 pub mod changed_code;
 pub mod kept;
+pub mod named_code;
 mod permission;
 #[cfg(test)]
 mod tests;
@@ -209,13 +210,6 @@ impl GameMemory
 
 impl GameMemory
 {
-    /// The names that are known in the file that stands at a place. It is read anew, so ask once for many places.
-    pub fn code_names_at(&self, at: u64) -> Option<CodeNames>
-    {
-        let module = self.program.modules().iter().find(|module| return module.holds(at))?;
-        return CodeNames::of(&fs::read(&module.path).ok()?, Some(module.base));
-    }
-
     /// As many of the bytes at an address as there are up to the length.
     pub fn bytes_there(&self, at: u64, length: usize) -> Vec<u8>
     {
