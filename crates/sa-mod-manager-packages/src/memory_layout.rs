@@ -419,10 +419,17 @@ fn read_layout(record: &PackageRecord) -> Result<Option<MemoryLayout>, AppError>
         return Ok(None);
     }
     let text = fs::read_to_string(&path).map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_in_package(&text, &record.directory).map(Some).map_err(|err| return record.file_problem(&err));
+}
+
+/// Read the text of a `memory.toml` with the lists of names that the package in this folder
+/// has for its save editor.
+pub(crate) fn parse_in_package(text: &str, directory: &Path) -> Result<MemoryLayout, AppError>
+{
     let names = std::cell::OnceCell::new();
     let names_of = |id: &str| {
-        let named: &BTreeMap<String, Vec<Choice>> = names.get_or_init(|| return named_values(&fs::read_to_string(record.directory.join(NAMES_FILE)).unwrap_or_default()));
+        let named: &BTreeMap<String, Vec<Choice>> = names.get_or_init(|| return named_values(&fs::read_to_string(directory.join(NAMES_FILE)).unwrap_or_default()));
         return named.get(id).cloned();
     };
-    return parse_with_names(&text, &names_of).map(Some).map_err(|err| return record.file_problem(&err));
+    return parse_with_names(text, &names_of);
 }

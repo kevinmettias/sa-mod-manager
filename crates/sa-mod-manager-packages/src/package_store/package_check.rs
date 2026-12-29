@@ -324,7 +324,7 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "save-editor" => crate::save_sheet::parse_save_sheet(&read_text(path)?)
             .map(drop)
             .map_err(|err| return err.to_string()),
-        "memory" => crate::memory_layout::parse_memory_layout(&read_text(path)?).map(drop).map_err(|err| return err.to_string()),
+        "memory" => crate::memory_layout::parse_in_package(&read_text(path)?, directory).map(drop).map_err(|err| return err.to_string()),
         "byte-tools" => crate::byte_tools::parse_byte_tools(&read_text(path)?).map(drop).map_err(|err| return err.to_string()),
         "world-map" => read_world_map(directory, path),
         // Its item lists can come from a codec that needs the game folder.
