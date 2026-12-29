@@ -7,8 +7,13 @@ hints! {
         why: "The map of the game shows few of them, and what is sold has no mark of its own.",
         when: "When you want to buy the rest of a list, look for the nearest barber, or want to do something else.",
     }
+    VENUE_FOLDED = "What is folded" {
+        what: "The kinds of places below this heading. Their marks stay on the map; only the list is short.",
+        why: "You see where to look without going through all of it.",
+        when: "When you do not know under which heading something stands. The search finds it as well.",
+    }
     VENUE_HEADING = "One kind of place" {
-        what: "What the places below this line have in common.",
+        what: "What the places below this line have in common, and how many kinds there are. In a long list a click folds them away or brings them back.",
         why: "You find a shop among the shops, and not among everything else.",
         when: "When the list is long and you look for one kind.",
     }

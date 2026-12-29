@@ -641,6 +641,8 @@ pub(crate) struct MapPanelState
     /// List the markers from where the player saved outwards.
     pub(crate) nearest_first: bool,
     pub(crate) hidden_categories: BTreeSet<String>,
+    /// The headings of the list of places that were folded or unfolded by hand.
+    turned_headings: std::collections::BTreeMap<String, bool>,
     /// Only what this person gives.
     pub(crate) person: Option<String>,
     /// Only what this one of the characters can do.

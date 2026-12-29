@@ -6150,3 +6150,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - What is chosen in the map window that Steam opens, such as the theme or the size of the small window, is no longer taken
   back by another window that is still open. The last change counts, in whichever window it was made.
+
+### 2026-12-29 — the list of places stays short
+
+- The map of San Andreas has 54 kinds of places now. A list of more than 16 begins with its headings: the first is open,
+  and each other one says how many kinds and which of them it has. A click unfolds it, and a search shows everything.
+- A kind says how far its nearest place is: "230 m · 22 on the map". A click opens that one, as before.

@@ -110,6 +110,13 @@ impl ShownMap
         return (index < chain.places.places.len()).then_some((chain, index));
     }
 
+    /// How far the nearest place of a kind is from who can go there; none without a player.
+    pub(crate) fn away_from_nearest(&self, chain: VenueKind<'_>) -> Option<f64>
+    {
+        let players = &self.model.players;
+        return chain.worlds().flat_map(|world| return players.iter().map(move |player| return distance(player.world, world))).min_by(f64::total_cmp);
+    }
+
     /// The shop of a chain that is nearest to who can go there, and all of them in that
     /// order with how far they are. Without a player they stay as the game has them.
     pub(crate) fn by_distance(&self, chain: VenueKind<'_>) -> Vec<(usize, [f64; 2], Option<f64>)>
@@ -266,6 +273,18 @@ impl MapPanelState
         self.venues_wanted = true;
     }
 
+    /// Whether what is below a heading of the list of places is shown. Until somebody turns
+    /// one, the first is open.
+    pub(crate) fn is_heading_open(&self, heading: &str, is_first: bool) -> bool
+    {
+        return self.turned_headings.get(heading).copied().unwrap_or(is_first);
+    }
+
+    pub(crate) fn turn_heading(&mut self, heading: &str, is_open: bool)
+    {
+        self.turned_headings.insert(heading.to_string(), is_open);
+    }
+
     /// Whether the user has these places off the map.
     pub(crate) fn is_venue_off(&self, chain: VenueKind<'_>) -> bool
     {
@@ -395,6 +414,28 @@ pub(crate) mod tests
         };
         map.model.venues = vec![Venue { kind: 0, goods: vec![hat("Top hat", MarkerState::Done), hat("Cap", MarkerState::Missing)] }];
         return map;
+    }
+
+    #[test]
+    fn a_heading_stays_as_somebody_turned_it_and_the_first_one_begins_open()
+    {
+        let mut panel = MapPanelState::default();
+        assert!(panel.is_heading_open("Shops", true) && !panel.is_heading_open("Services", false));
+        panel.turn_heading("Shops", false);
+        panel.turn_heading("Services", true);
+        assert!(!panel.is_heading_open("Shops", true) && panel.is_heading_open("Services", false));
+    }
+
+    #[test]
+    fn the_nearest_place_of_a_kind_is_as_far_as_the_first_by_distance()
+    {
+        let mut map = sample_venues();
+        map.model.players.clear();
+        assert_eq!(map.away_from_nearest(map.venues().next().expect("a shop")), None, "nobody knows from where");
+        map.model.players = vec![map.model.live_player([70.0, 80.0])];
+        let chain = map.venues().next().expect("a shop");
+        assert_eq!(map.away_from_nearest(chain), Some(10.0));
+        assert_eq!(map.by_distance(chain).first().and_then(|(_, _, away)| return *away), Some(10.0));
     }
 
     #[test]

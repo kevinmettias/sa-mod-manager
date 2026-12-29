@@ -5,7 +5,9 @@ use eframe::egui::{self, Rect, Vec2, pos2, vec2};
 use super::MapAction;
 use super::card_beside::said_beside;
 use super::category_list::{Beside, NOW, only_button, shortened_line, tally_line};
+use super::route_line::length_in_words;
 use super::venue_marks::{look_of_places, standing_of};
+use super::super::cards::paint_fold_mark;
 use super::super::hint::{Explained, Hint};
 use super::super::hints::venues as hints;
 use super::super::icons::{Icon, icon_toggle};
@@ -25,6 +27,10 @@ const ROW_HEIGHT: f32 = 46.0;
 const TILE_SIDE: f32 = 27.0;
 const EYE_ROOM: f32 = 28.0;
 const ONLY_ROOM: f32 = 46.0;
+
+/// A list of more kinds than this begins with its headings, each with what is below it.
+const FOLDED_FROM: usize = 16;
+const HEADING_HEIGHT: f32 = 24.0;
 
 /// So many of them stand above the markers that a search finds.
 const MOST_FOUND: usize = 4;
@@ -54,14 +60,20 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let drawn = rows.show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         let heading = |chain: &VenueKind<'_>| return chain.places.spec.listed_under.clone();
-        for of_one in listed.chunk_by(|one, other| return heading(one) == heading(other))
+        let is_long = listed.len() > FOLDED_FROM && panel.search.trim().is_empty();
+        for (at, of_one) in listed.chunk_by(|one, other| return heading(one) == heading(other)).enumerate()
         {
-            if let Some(heading) = of_one.first().and_then(heading)
+            let name = of_one.first().and_then(heading);
+            // What is searched for is never folded away.
+            let is_open = !is_long || name.as_ref().is_none_or(|name| return panel.is_heading_open(name, at == 0));
+            if let Some(heading) = name
             {
                 let is_for_sale = of_one.iter().any(|chain| return chain.left().any(|item| return item.can_be_done_now()));
                 ui.horizontal(|ui| {
-                    let words = theme::strong(ui, heading, theme::SMALL_SIZE).color(colors(ui).muted);
-                    ui.label(words).explained(&hints::VENUE_HEADING);
+                    if heading_name(ui, &heading, of_one, is_long.then_some(is_open))
+                    {
+                        panel.turn_heading(&heading, !is_open);
+                    }
                     if is_for_sale && ui.link(egui::RichText::new(hints::SHOPPING_ROUTE.name).size(theme::SMALL_SIZE)).explained(&hints::SHOPPING_ROUTE).clicked()
                     {
                         action = Some(MapAction::PlanShopping);
@@ -69,7 +81,12 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
                     eye_for(ui, panel, of_one, [&hints::SHOW_HEADING, &hints::HIDE_HEADING]);
                 });
             }
-            for chain in of_one
+            if !is_open
+            {
+                let names: Vec<&str> = of_one.iter().map(|chain| return chain.name()).collect();
+                ui.add(egui::Label::new(theme::muted(ui, names.join(", ")).color(colors(ui).faint)).truncate()).explained(&hints::VENUE_FOLDED);
+            }
+            for chain in of_one.iter().filter(|_| return is_open)
             {
                 action = venue_row(ui, panel, map, *chain).or(action.take());
             }
@@ -78,6 +95,41 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     });
     fade_ends(ui, &drawn);
     return action;
+}
+
+/// The name of a heading with how many kinds are below it, and before it the mark that folds
+/// them, where the list is long. Returns whether it was clicked.
+fn heading_name(ui: &mut egui::Ui, name: &str, kinds: &[VenueKind<'_>], is_open: Option<bool>) -> bool
+{
+    let ink = colors(ui).muted;
+    let words = ui.painter().layout_no_wrap(name.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
+    let count = ui.painter().layout_no_wrap(kinds.len().to_string(), egui::FontId::proportional(theme::TINY_SIZE), colors(ui).faint);
+    let mark = if is_open.is_some() { 16.0 } else { 0.0 };
+    let width = mark + words.size().x + 6.0 + count.size().x;
+    let sense = if is_open.is_some() { egui::Sense::click() } else { egui::Sense::hover() };
+    let (row, response) = ui.allocate_exact_size(vec2(width, HEADING_HEIGHT), sense);
+    let middle = row.center().y;
+    let near = ui.ctx().animate_bool(response.id.with("near"), is_open.is_some() && (response.hovered() || response.has_focus()));
+    let ink = theme::mixed(ink, colors(ui).text, near);
+    if let Some(is_open) = is_open
+    {
+        response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, name));
+        let openness = ui.ctx().animate_bool(egui::Id::new(("map_places_heading", name)), is_open);
+        paint_fold_mark(ui.painter(), pos2(row.left() + 6.0, middle), openness, ink);
+    }
+    let count_at = row.left() + mark + words.size().x + 6.0;
+    let (words_height, count_height) = (words.size().y, count.size().y);
+    ui.painter().galley_with_override_text_color(pos2(row.left() + mark, middle - words_height / 2.0), words, ink);
+    ui.painter().galley(pos2(count_at, middle - count_height / 2.0 + 0.5), count, ink);
+    let is_clicked = response.clicked();
+    let now = match is_open
+    {
+        Some(true) => "A click folds it",
+        Some(false) => "A click unfolds it",
+        None => "",
+    };
+    response.explained(hints::VENUE_HEADING.named(name).now(now));
+    return is_clicked;
 }
 
 /// How many there are, and the eye for all of them.
@@ -188,7 +240,9 @@ pub(super) fn venue_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     if total == 0
     {
         let words = shortened_line(ui, chain.name(), room.width(), colors.text);
-        let count = shortened_line(ui, &count_in_words(panel, chain), room.width(), colors.muted);
+        let nearest = map.away_from_nearest(chain).and_then(|away| return length_in_words(map, away));
+        let told = [nearest, Some(count_in_words(panel, chain))].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
+        let count = shortened_line(ui, &told, room.width(), colors.muted);
         let top = row.center().y - (words.size().y + count.size().y) / 2.0;
         painter.galley(pos2(room.left(), top + words.size().y), count, colors.muted);
         painter.galley(pos2(room.left(), top), words, colors.text);
