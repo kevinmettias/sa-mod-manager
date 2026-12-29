@@ -219,6 +219,11 @@ hints! {
         why: "Much of a save has only a technical name, and is found there alone.",
         when: "When this page has nothing by that name.",
     }
+    ON_CHECKLIST = "Find it on the checklist" {
+        what: "Opens the checklist of this save with what is called like your words. The number says how many things that are.",
+        why: "Missions, stores, upgrades and finds are marked as done or not done there, and this page has only values such as money and weapons.",
+        when: "When you want to change what you have done or own.",
+    }
     NAMED_GROUP = "Values that belong together" {
         what: "A group of values about the same thing, such as one character or one kind of weapon.",
         why: "What you want to change together stands together.",

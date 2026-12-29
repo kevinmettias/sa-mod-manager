@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use super::{BTreeMap, PathBuf, PluginSave, SavePlace, FieldKind};
 use crate::workspace::save_editing::taking_back::WrittenEdit;
-use crate::capabilities::progress::FieldItem;
+use crate::capabilities::progress::{FieldItem, ListedCategory};
 use crate::capabilities::raw_view::RawView;
 use crate::capabilities::save_sheet::SaveSheet;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
@@ -157,6 +157,8 @@ pub(crate) struct SaveEditorLoaded
     /// What the package calls the fields a player looks for, as far as the save
     /// has them.
     pub(crate) sheet: SaveSheet,
+    /// What there is on the checklist of the save, which is marked there and not here.
+    pub(crate) checklist: Vec<ListedCategory>,
     /// When it was read.
     pub(crate) read_unix: u64,
     /// Where each address is in `rows`.

@@ -12,7 +12,8 @@ use super::super::page_parts::{picker, told};
 use super::super::search_field::search_field;
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
-use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT};
+use super::on_checklist::save_editor_on_checklist;
+use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SaveEditorAction};
 use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames, figure, share_of};
 use crate::theme::{self, colors};
 
@@ -62,7 +63,7 @@ enum Part<'s>
     Beside([Vec<&'s SheetGroup>; 2]),
 }
 
-pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEditorState)
+pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
 {
     let Some(loaded) = &editor.loaded else
     {
@@ -70,6 +71,10 @@ pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEdito
     };
     let words = editor.named_search.trim();
     let found = (!words.is_empty()).then(|| return loaded.sheet.matching(words, |address| return held(loaded, address)));
+    if !words.is_empty()
+    {
+        save_editor_on_checklist(ui, loaded, words, action);
+    }
     let sheet = found.as_ref().unwrap_or(&loaded.sheet);
     if sheet.groups.is_empty()
     {

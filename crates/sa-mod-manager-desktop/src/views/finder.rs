@@ -473,7 +473,7 @@ impl ManagerWindow
     }
 
     /// Show what a search finds in the checklist, done or not.
-    fn list_in_checklist(&mut self, search: String)
+    pub(super) fn list_in_checklist(&mut self, search: String)
     {
         self.completion.search = search;
         self.completion.region = None;

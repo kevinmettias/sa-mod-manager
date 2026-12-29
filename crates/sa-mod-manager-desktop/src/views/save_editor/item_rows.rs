@@ -76,6 +76,7 @@ pub(super) fn describe_rows(loaded: &mut SaveEditorLoaded, route: &SaveRoute, by
         };
         *row = described.holding(&items);
     }
+    loaded.checklist = item_fields.into_checklist();
     return Ok(());
 }
 

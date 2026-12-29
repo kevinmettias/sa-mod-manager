@@ -22,6 +22,7 @@ mod compare_tab;
 mod item_rows;
 mod named_values;
 mod newer_save;
+mod on_checklist;
 mod raw_tab;
 mod staging;
 mod value_check;
@@ -61,6 +62,8 @@ pub(super) enum SaveEditorAction
     SaveAs(PathBuf),
     /// Open the file on the Bytes page.
     ShowBytes(PathBuf),
+    /// Open the checklist of the same save, at a category and with these words.
+    ShowOnChecklist { category: String, words: String },
     /// Make the save what it was before the last edit that was written.
     TakeBack,
     /// Say whether the open save may be changed.
@@ -190,6 +193,7 @@ impl ManagerWindow
                 self.close_editor();
                 self.show_bytes_of(&path);
             }
+            Some(SaveEditorAction::ShowOnChecklist { category, words }) => self.show_on_checklist(category, words),
             Some(SaveEditorAction::TurnProtection) =>
             {
                 let shown = self.save_editor.loaded.as_ref().map(|loaded| return (loaded.place.clone(), loaded.path.clone()));
@@ -513,6 +517,7 @@ fn load_package_save_editor(
         }),
         package_id,
         sheet: SaveSheet::default(),
+        checklist: item_fields.into_checklist(),
         read_unix: unix_now(),
         positions: positions_of(&rows),
         rows,
@@ -571,6 +576,7 @@ fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<
         package: None,
         package_id: String::new(),
         sheet: SaveSheet::default(),
+        checklist: Vec::new(),
         read_unix: unix_now(),
         positions: positions_of(&rows),
         rows,

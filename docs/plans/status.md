@@ -5781,3 +5781,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The checklist, the map, its places and `map --search` find a thing when each word is somewhere in what is said of it:
   "ganton tag" finds the tags in Ganton, and found nothing before. Each word is marked where it stands, and a number is
   found where one begins: "tag 3" finds "Tag 36" and not "Tag 13". `search_words.rs` has the one rule for all of them.
+
+### 2026-12-29 — from the save editor to the checklist
+
+- What the search of the save editor finds on the checklist stands above its values, with a click that opens the
+  checklist of the same save there. "Nothing on this page is called that" was all it said of missions, stores and
+  upgrades, which are marked on the checklist.

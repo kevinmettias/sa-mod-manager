@@ -5,7 +5,7 @@ use crate::save_layout::annotated::AnnotatedLayout;
 use crate::prelude::*;
 use super::element_state::ElementSearch;
 use super::save_fields::{ElementMatch, SaveFields, element_path};
-use super::schema::ProgressLayout;
+use super::schema::{ProgressCategory, ProgressLayout};
 use super::state::{ElementKey, ItemState, StateSpec};
 
 /// How many items without a common name are written out.
@@ -21,11 +21,22 @@ pub struct FieldItem
     pub name: String,
 }
 
+/// A category of the checklist with the names of all that it lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedCategory
+{
+    pub id: String,
+    pub name: String,
+    pub items: Vec<String>,
+}
+
 /// The checklist items of one save by the field or the record that holds them.
 #[derive(Clone, Debug, Default)]
 pub struct ItemFields
 {
     by_place: BTreeMap<String, Vec<FieldItem>>,
+    /// The whole checklist, also what the save has no record of.
+    listed: Vec<ListedCategory>,
 }
 
 impl ItemFields
@@ -43,7 +54,9 @@ impl ItemFields
             .flat_map(ItemState::searched_arrays)
             .collect();
         let fields = SaveFields::new(annotated, &searched);
-        let mut found = ItemFields::default();
+        let names = |category: &ProgressCategory| return category.items.iter().map(|item| return item.name.clone()).collect();
+        let listed = progress.categories.iter().map(|category| return ListedCategory { id: category.id.clone(), name: category.name.clone(), items: names(category) });
+        let mut found = ItemFields { listed: listed.collect(), ..ItemFields::default() };
         for category in own()
         {
             let StateSpec::PerItem { states, .. } = &category.state else
@@ -64,6 +77,13 @@ impl ItemFields
             }
         }
         return found;
+    }
+
+    /// The checklist that these are of, for somebody who needs no more than its names.
+    #[must_use]
+    pub fn into_checklist(self) -> Vec<ListedCategory>
+    {
+        return self.listed;
     }
 
     /// The lists of the save in which items of these categories stand by their number,

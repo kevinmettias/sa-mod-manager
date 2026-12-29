@@ -92,7 +92,7 @@ pub(in crate::views) fn save_editor_draw_window(
             SaveEditorTab::Named =>
             {
                 save_editor_preset(&mut page, editor, action);
-                save_editor_named_values(&mut page, editor);
+                save_editor_named_values(&mut page, editor, action);
             }
             SaveEditorTab::Fields =>
             {
