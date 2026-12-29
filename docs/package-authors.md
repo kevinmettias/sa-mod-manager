@@ -152,7 +152,7 @@ do without:
 | `1.5` | `taken_back` in an `[[available]]` table of [`story.toml`](#storytoml) |
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
-| `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note |
+| `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
 
 So a package can be newer than the manager it is used with, and the other way round:
 

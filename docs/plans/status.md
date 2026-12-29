@@ -5651,3 +5651,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - With a save set, the saves of a session that did not end yet are read from the folder of the game, those that the set
   does not have. "Your sessions", the chart over the saves and `progress --history` show an evening while it is played,
   and one that was cut off before the next launch keeps it.
+
+### 2026-12-29 — what is sold stands under its shop, and Health speaks plainly
+
+- A long list of things to buy has a heading for each shop, also where the names do not begin with it: "TransFender 19".
+  Beside it stands the nearest one as a link to the map: "Nearest in Temple, 1.6 km".
+- On the map the places without anything of the checklist, such as doors and weapons that lie about, are smaller,
+  have a dark edge, and come and get their names later than the shops. A door that leads to a shop is told by the shop.
+- Health, "Save sets": what the open profile plays on, each set with its states, what came since a state, and the games
+  that were played on sets, in words and no longer as records. "Trash" calls a removal by what was removed, and "State
+  backups" says before which change a copy was made.
+- The picture tool has `cards=` for cards that fold away.
+- A test that starts a game no longer opens a terminal window, which took the screen from a real game.
