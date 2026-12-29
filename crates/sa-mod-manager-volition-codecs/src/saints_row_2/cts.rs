@@ -29,6 +29,9 @@ pub struct PlacementFile
     pub entry: &'static str,
     /// What the names of the entries that count start with.
     pub prefix: &'static str,
+    /// The places are up in the air over a ramp, so that their height tells nobody where to
+    /// look.
+    pub is_in_the_air: bool,
 }
 
 /// Every placement file with items of the checklist.
@@ -38,30 +41,35 @@ pub const PLACEMENT_FILES: [PlacementFile; 5] = [
         file: CD_FILE,
         entry: NAVPOINT,
         prefix: CD_PREFIX,
+        is_in_the_air: false,
     },
     PlacementFile {
         codec_id: "saints-row-2.tag-positions",
         file: "tagging_spots.cts",
         entry: "$Tagging Spot",
         prefix: "tagging_spots_",
+        is_in_the_air: false,
     },
     PlacementFile {
         codec_id: "saints-row-2.stunt-jump-positions",
         file: "stunt_jumps.cts",
         entry: NAVPOINT,
         prefix: "stunt_jumps_",
+        is_in_the_air: true,
     },
     PlacementFile {
         codec_id: "saints-row-2.secret-area-positions",
         file: "exploration.cts",
         entry: NAVPOINT,
         prefix: "exploration_",
+        is_in_the_air: false,
     },
     PlacementFile {
         codec_id: "saints-row-2.barnstorming-positions",
         file: "barnstorming.cts",
         entry: NAVPOINT,
         prefix: "barnstorming_",
+        is_in_the_air: false,
     },
 ];
 
@@ -73,6 +81,7 @@ pub const PICKUPS: PlacementFile = PlacementFile {
     file: "ultor_base.cts",
     entry: NAVPOINT,
     prefix: "ultor_base_$i",
+    is_in_the_air: false,
 };
 
 impl PlacementFile

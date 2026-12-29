@@ -167,6 +167,8 @@ pub(crate) struct ShownMap
     saved_players: Option<Vec<PlayerPlace>>,
     /// The shops as stops of a route.
     shop_stops: Arc<Vec<MapMarker>>,
+    /// How high something lies, by its place on the picture.
+    heights: Arc<BTreeMap<[u32; 2], f32>>,
 }
 
 /// The menus on the card of a place.
@@ -320,6 +322,7 @@ impl ShownMap
             all_boundaries: Arc::default(),
             land_search: Arc::default(),
             shop_stops: Arc::default(),
+            heights: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -356,6 +359,9 @@ impl ShownMap
             return WHOLE_PICTURE.contains(middle).then(|| return DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
         });
         self.districts = Arc::new(labels.collect());
+        // cast: allow a height is some hundred metres
+        let heights = self.model.landmarks.heights.all().filter_map(|(world, height)| return Some((by_place(self.place_of(world)?), height as f32)));
+        self.heights = Arc::new(heights.collect());
         (self.all_boundaries, self.land_search) = (Arc::default(), Arc::default());
         let districts = self.districts.iter().map(|district| return egui::Rect::from_center_size(district.middle, district.size));
         let markers = self.model.markers.iter().filter_map(|marker| return self.place(marker)).map(|place| return egui::Rect::from_min_max(place, place));
@@ -450,6 +456,7 @@ impl ShownMap
             late_shapes: None,
             saved_players: None,
             shop_stops: Arc::default(),
+            heights: Arc::clone(&self.heights),
         };
         map.lay_overlays();
         return map;
@@ -498,6 +505,12 @@ impl ShownMap
         let [x, y] = self.transform?.world_to_pixel(world);
         let [width, height] = self.picture.as_ref()?.size();
         return Some(egui::pos2(narrow(x / side(width)), narrow(y / side(height))));
+    }
+
+    /// How high something lies that has this place on the picture, when the game's files say so.
+    pub(crate) fn height_at(&self, place: egui::Pos2) -> Option<f32>
+    {
+        return self.heights.get(&by_place(place)).copied();
     }
 
     /// The world position of a picture point given as 0 to 1 on both axes.
@@ -588,6 +601,12 @@ fn explain_missing_map(request: &SaveRequest, marks: &ManualMarks) -> Option<Str
 fn side(length: usize) -> f64
 {
     return u32::try_from(length).map_or(f64::from(u32::MAX), f64::from);
+}
+
+/// What a place on the picture is looked up by.
+fn by_place(place: egui::Pos2) -> [u32; 2]
+{
+    return [place.x.to_bits(), place.y.to_bits()];
 }
 
 fn narrow(value: f64) -> f32
@@ -1492,7 +1511,7 @@ impl MapPanelState
         if let Some(point) = map.place(marker).filter(|_| return map.has_world())
         {
             self.live.is_followed = false;
-            self.flight.visit(point);
+            self.flight.visit(point, map.height_at(point));
         }
     }
 

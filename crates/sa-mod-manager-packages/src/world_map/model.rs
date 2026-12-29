@@ -15,6 +15,7 @@ use sa_mod_manager_foundation::at_once::{answer_of, each_of};
 use super::boundary::AreaGround;
 use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, ExploredSpec, explored_in};
+use super::heights::PlaceHeights;
 use super::icons::{Icons, missing_icons, read_icons};
 use super::tally::{Tally, leaves_some_open, tallies};
 use super::territories::{Territories, territories_in};
@@ -829,12 +830,13 @@ fn read_codec_places<'l>(context: &MarkerContext<'_>, layers: &[&'l LayerSpec]) 
 
 /// One marker for every checklist item that has a layer. A layer whose
 /// positions cannot be read keeps its markers and adds a note with the reason.
-fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<MapMarker>
+fn build_markers(context: &MarkerContext<'_>, heights: &mut PlaceHeights, notes: &mut Vec<String>) -> Vec<MapMarker>
 {
     let mut markers = Vec::new();
     let category_of = |layer: &LayerSpec| return context.progress.categories.iter().find(|category| return category.id == layer.category);
     let listed: Vec<&LayerSpec> = context.layout.layers.iter().filter(|layer| return category_of(layer).is_some()).collect();
     let read = read_codec_places(context, &listed);
+    read.values().flatten().for_each(|places| heights.take_in(places));
     for layer in &context.layout.layers
     {
         let positions = match &layer.positions
@@ -951,12 +953,15 @@ pub struct Landmarks
     pub(super) roads: Option<RoadNetwork>,
     /// Places that are no items but serve some.
     pub useful_places: Vec<UsefulPlaces>,
+    /// How high all of these lie, where the game files say so.
+    pub heights: PlaceHeights,
 }
 
 fn read_ground(context: &MarkerContext<'_>) -> Ground
 {
     let mut notes = Vec::new();
-    let mut markers = build_markers(context, &mut notes);
+    let mut heights = PlaceHeights::default();
+    let mut markers = build_markers(context, &mut heights, &mut notes);
     let districts = read_districts(context).unwrap_or_else(|reason| {
         notes.push(format!("No names of districts: {}", own_words(&reason)));
         return Districts::default();
@@ -1021,14 +1026,14 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
         Some(spec) => spec.ids().borders(spec.category().and_then(category), quarters),
         None => quarters,
     };
-    let useful_places = read_useful_places(context, &mut notes);
-    let landmarks = Landmarks { districts, doors, closed, turf, quarters, roads: None, useful_places };
+    let useful_places = read_useful_places(context, &mut heights, &mut notes);
+    let landmarks = Landmarks { districts, doors, closed, turf, quarters, roads: None, useful_places, heights };
     return Ground { markers, landmarks, notes };
 }
 
 /// The places that serve items of this checklist. Those that cannot be read are left
 /// out with a note.
-fn read_useful_places(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<UsefulPlaces>
+fn read_useful_places(context: &MarkerContext<'_>, heights: &mut PlaceHeights, notes: &mut Vec<String>) -> Vec<UsefulPlaces>
 {
     let wanted: Vec<&UsefulPlacesSpec> = context.layout.useful_places.iter().filter(|spec| return spec.belongs_to(context.progress)).collect();
     // One codec gives the places of many kinds, and is asked once.
@@ -1037,6 +1042,7 @@ fn read_useful_places(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> V
     let codecs: Vec<&str> = codecs.into_iter().collect();
     let read = each_of(&codecs, |codec| return read_positions(context, &PositionSource::Codec((*codec).to_string())));
     let read: BTreeMap<&str, Result<Vec<MarkerPosition>, AppError>> = codecs.iter().copied().zip(read).collect();
+    read.values().flatten().for_each(|places| heights.take_in(places));
     let mut found = Vec::new();
     for spec in wanted
     {

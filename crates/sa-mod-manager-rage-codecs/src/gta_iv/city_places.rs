@@ -53,11 +53,11 @@ pub fn city_places<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces
     for ((kind, name), shop) in CLOTHES.into_iter().zip(shops)
     {
         let own = clothes.iter().filter(|place| return place.shop == shop);
-        told.extend(own.map(|place| return Told { kind, place: place.place, name, note: None }));
+        told.extend(own.map(|place| return Told { kind, place: place.place, height: place.height, name, note: None }));
     }
     for (icon, kind, name) in KINDS
     {
-        told.extend(tables.all_with(icon).into_iter().map(|place| return Told { kind, place: place.place, name, note: None }));
+        told.extend(tables.all_with(icon).into_iter().map(|place| return Told { kind, place: place.place, height: place.height, name, note: None }));
     }
     if told.is_empty()
     {

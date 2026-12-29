@@ -2789,7 +2789,7 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 | `map_icons` | `[icons]` in `world-map.toml` | `names?`: the ones that are wanted | `{"icons": [{"name", "width", "height", "rgba_ptr", "rgba_len"}, …]}` or `{"icons": null}`. The pixels are handed over as in `map_image`, with an alpha that the colours are not multiplied by. A name is in lower case and comes once. Give each picture as large as the game has it, cut to its own box when it lies on a sheet. Without `names`, give all marks of the map; a wanted name that the game does not have is left out. At most 2,048 icons of up to 512 pixels a side, together 64 MiB of pixels. |
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |
-| `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …], "ends"?: [[x, y] or null, …], "choices"?: [number or null, …]}` or `{"positions": null}`. An id that comes again is a further place where the same item can be begun; the map puts its mark at the one nearest to the player. `ends` says where each of them ends, such as the landing of a jump. `choices` needs `ids` and numbers the places of one item, of which only one counts at a time; `chosen_by` of the layer says which. A number comes once for each id. The place with `null` stands for the item while the save has no number. |
+| `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …], "heights"?: [number or null, …], "ends"?: [[x, y] or null, …], "choices"?: [number or null, …]}` or `{"positions": null}`. An id that comes again is a further place where the same item can be begun; the map puts its mark at the one nearest to the player. `heights` says how high each of them lies, in the heights of `world`; `null` is for one that simply lies on the ground, and for one whose height the files do not say. In the 3D view the mark then stands on the roof or the ledge where the thing is. `ends` says where each of them ends, such as the landing of a jump. `choices` needs `ids` and numbers the places of one item, of which only one counts at a time; `chosen_by` of the layer says which. A number comes once for each id. The place with `null` stands for the item while the save has no number. |
 | `roads` | the roads that routes go over | – | `{"roads": [{"ends": [a, b], "kind": "highway", "street" or "lane", "one_way": bool, "line": [[x, y], …]}, …]}` or `{"roads": null}`. `ends` are the numbers of the crossings at the first and the last place of `line`; roads that meet share one. One with `one_way` is driven from the first to the last place only. |
 | `areas` | the districts of the map, and its closed areas | – | `{"areas": [{"name": string, "region"?: string or null, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
 
@@ -2799,7 +2799,7 @@ file. An answer is refused when
 - the pixels are not exactly width × height × 4 bytes, or more than 256 MiB;
 - a hexadecimal text has an odd length or other characters;
 - `positions`, `areas` or `roads` is an empty list (say `null`), or holds a number that is not finite;
-- `ids` has another length than `positions`;
+- `ids`, `heights`, `ends`, `choices`, `names` or `notes` has another length than `positions`;
 - an area has no name or fewer than three corners;
 - a road has an unknown kind or fewer than two places.
 

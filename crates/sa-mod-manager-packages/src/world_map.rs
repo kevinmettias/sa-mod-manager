@@ -9,6 +9,7 @@ mod boundary;
 mod closed;
 pub mod drawing;
 mod explored;
+mod heights;
 mod live;
 pub mod icons;
 pub mod measures;
@@ -48,6 +49,8 @@ pub struct MarkerPosition
     /// the position's place in the list says which item it is.
     pub id: Option<String>,
     pub world: [f64; 2],
+    /// How high it lies in the world, when the game files say so.
+    pub height: Option<f64>,
     /// Where it ends, such as the landing of a jump.
     pub end: Option<[f64; 2]>,
     /// The number by which a save tells it from the other places of the same item.
@@ -70,6 +73,7 @@ pub struct NamedArea
 
 pub use self::areas::DistrictPlace;
 pub use self::boundary::AreaGround;
+pub use self::heights::PlaceHeights;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
 pub use self::numbered_places::{ChosenBy, NumberedPlaces, PlaceNumbers};
 pub use self::live::{LivePlayer, LiveProgram, ProgramMemory};

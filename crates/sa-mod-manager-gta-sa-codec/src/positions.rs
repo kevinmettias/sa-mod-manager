@@ -25,6 +25,7 @@ use entrances::ENTRANCE_CODEC;
 use level::{LEVEL_FILE, LevelFile};
 pub(crate) use level::{ZONE_FILE, Zone, placement_rows, placement_sources, zones};
 use pickups::PICKUP_CODEC;
+use entrances::flat;
 use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };
@@ -48,6 +49,8 @@ pub struct MarkerPositions
     /// The checklist item at each position. Empty when the positions are in
     /// checklist order, because the game numbers the items and names none.
     pub ids: Vec<String>,
+    /// How high each position lies, where the files say so. Empty when they never do.
+    pub heights: Vec<Option<f64>>,
     /// Where the item at each position ends: the landing of a stunt jump. `None`
     /// for an item that ends where it begins. Empty when the items have no end.
     pub ends: Vec<Option<[f64; 2]>>,
@@ -95,6 +98,7 @@ struct Spot
     /// What it is one of.
     id: &'static str,
     place: [f64; 2],
+    height: Option<f64>,
     end: Option<[f64; 2]>,
     name: Option<String>,
     note: Option<String>,
@@ -102,10 +106,24 @@ struct Spot
 
 impl Spot
 {
-    const fn new(id: &'static str, place: [f64; 2]) -> Self
+    fn new(id: &'static str, point: [f64; 3]) -> Self
     {
-        return Self { id, place, end: None, name: None, note: None };
+        return Self { height: height_of(point), ..Self::on_the_ground(id, flat(point)) };
     }
+
+    /// One whose height is not known.
+    const fn on_the_ground(id: &'static str, place: [f64; 2]) -> Self
+    {
+        return Self { id, place, height: None, end: None, name: None, note: None };
+    }
+}
+
+/// The scripts give this height, or a lower one, to what the game is to put on the ground.
+const ON_THE_GROUND: f64 = -99.0;
+
+fn height_of([_, _, height]: [f64; 3]) -> Option<f64>
+{
+    return (height > ON_THE_GROUND).then_some(height);
 }
 
 fn listed_spots(spots: Vec<Spot>) -> MarkerPositions
@@ -114,6 +132,7 @@ fn listed_spots(spots: Vec<Spot>) -> MarkerPositions
     for spot in spots
     {
         listed.positions.push(spot.place);
+        listed.heights.push(spot.height);
         listed.ids.push(spot.id.to_string());
         listed.ends.push(spot.end);
         listed.names.push(spot.name);
@@ -269,10 +288,11 @@ fn named(markers: Vec<Marker>) -> MarkerPositions
     };
 }
 
-fn in_checklist_order(positions: Vec<[f64; 2]>) -> MarkerPositions
+fn in_checklist_order(points: Vec<[f64; 3]>) -> MarkerPositions
 {
     return MarkerPositions {
-        positions,
+        positions: points.iter().copied().map(flat).collect(),
+        heights: points.into_iter().map(height_of).collect(),
         ..MarkerPositions::default()
     };
 }
@@ -339,14 +359,9 @@ pub(crate) fn required(read: ReadFile<'_>, path: &str) -> Result<Vec<u8>, CodecE
 }
 
 /// The place of every such call in the script, in script order.
-fn created_positions(script: &Script, command: &Command) -> Vec<[f64; 2]>
+fn created_positions(script: &Script, command: &Command) -> Vec<[f64; 3]>
 {
-    return script
-        .calls(&[command])
-        .iter()
-        .filter_map(|call| return script.point(call, 0))
-        .map(|[x, y, _]| return [x, y])
-        .collect();
+    return script.calls(&[command]).iter().filter_map(|call| return script.point(call, 0)).collect();
 }
 
 /// The arguments of a stunt jump: the middle of the start box, half its size, and
@@ -356,7 +371,8 @@ const JUMP_LANDING: usize = 6;
 const JUMP_LANDING_REACH: usize = 9;
 
 /// Every stunt jump in script order, from the middle of the box it starts in to
-/// the middle of the box the vehicle has to come down in.
+/// the middle of the box the vehicle has to come down in. They have no height: that of
+/// the boxes is in the air above the ramp.
 fn stunt_jumps(script: &Script) -> Result<MarkerPositions, CodecError>
 {
     let mut jumps = in_checklist_order(Vec::new());
@@ -374,10 +390,8 @@ fn stunt_jumps(script: &Script) -> Result<MarkerPositions, CodecError>
             .zip(landing)
             .zip(reach)
             .all(|((start, landing), reach)| return (start - landing).abs() <= reach);
-        let [x, y, _] = start;
-        let [end_x, end_y, _] = landing;
-        jumps.positions.push([x, y]);
-        jumps.ends.push((!ends_at_start).then_some([end_x, end_y]));
+        jumps.positions.push(flat(start));
+        jumps.ends.push((!ends_at_start).then_some(flat(landing)));
     }
     if jumps.positions.is_empty()
     {

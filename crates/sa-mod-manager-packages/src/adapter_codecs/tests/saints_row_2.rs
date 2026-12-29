@@ -120,7 +120,7 @@ fn cts_text(navpoints: &[(&str, f64, f64)]) -> String
 
 fn place(id: &str, world: [f64; 2]) -> MarkerPosition
 {
-    return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
+    return MarkerPosition { id: Some(id.to_string()), world, height: Some(0.0), ..MarkerPosition::default() };
 }
 
 #[test]

@@ -39,9 +39,10 @@ pub(crate) fn marker_positions() -> Value
     {
         refuse("the zones of the city hold nothing that the save counts");
     }
-    let positions: Vec<[f64; 2]> = places.iter().map(|place| return place.position).collect();
+    let positions: Vec<[f64; 2]> = places.iter().map(|place| return place.spot.position).collect();
+    let heights: Vec<Option<f64>> = places.iter().map(|place| return place.spot.height).collect();
     let ids: Vec<String> = places.iter().map(|place| return place.number.to_string()).collect();
-    return json!({ "positions": positions, "ids": ids });
+    return json!({ "positions": positions, "ids": ids, "heights": heights });
 }
 
 fn texts(files: CityFiles) -> Vec<u8>

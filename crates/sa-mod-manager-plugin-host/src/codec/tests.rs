@@ -29,7 +29,7 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
 {
     let parse = |text: &str| return codec("1.0").marker_positions_in(text);
     let at = |id: Option<&str>, world| {
-        return MarkerPosition { id: id.map(str::to_string), world, end: None, choice: None, name: None, note: None };
+        return MarkerPosition { id: id.map(str::to_string), world, height: None, end: None, choice: None, name: None, note: None };
     };
     assert_eq!(
         parse(r#"{"positions":[[1.5,2.5],[3,4]]}"#),
@@ -42,6 +42,10 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
     assert_eq!(
         parse(r#"{"positions":[[1,2],[3,4]],"ends":[[5,6],null]}"#),
         Ok(Some(vec![MarkerPosition { end: Some([5.0, 6.0]), ..at(None, [1.0, 2.0]) }, at(None, [3.0, 4.0])]))
+    );
+    assert_eq!(
+        parse(r#"{"positions":[[1,2],[3,4]],"heights":[null,-7.5]}"#),
+        Ok(Some(vec![at(None, [1.0, 2.0]), MarkerPosition { height: Some(-7.5), ..at(None, [3.0, 4.0]) }]))
     );
     assert_eq!(
         parse(r#"{"positions":[[1,2],[3,4]],"names":["Bar",null],"notes":[null,"Open at night"]}"#),
@@ -57,6 +61,7 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
         (r#"{"positions":[[1,2]],"notes":[" "]}"#, "one of the notes is empty"),
         (r#"{"positions":[[1,2]],"ids":[]}"#, "0 ids do not fit 1 positions"),
         (r#"{"positions":[[1,2]],"ends":[]}"#, "0 ends do not fit 1 positions"),
+        (r#"{"positions":[[1,2]],"heights":[3,4]}"#, "2 heights do not fit 1 positions"),
     ]
     {
         let error = parse(text).expect_err("refused").to_string();
@@ -68,7 +73,7 @@ fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
 fn choices_number_the_places_of_one_item()
 {
     let parse = |text: &str| return codec("1.0").marker_positions_in(text);
-    let at = |world, choice| return MarkerPosition { id: Some("ann".to_string()), world, end: None, choice, name: None, note: None };
+    let at = |world, choice| return MarkerPosition { id: Some("ann".to_string()), world, height: None, end: None, choice, name: None, note: None };
     assert_eq!(
         parse(r#"{"positions":[[1,2],[3,4]],"ids":["ann","ann"],"choices":[null,7]}"#),
         Ok(Some(vec![at([1.0, 2.0], None), at([3.0, 4.0], Some(7))]))

@@ -8,7 +8,7 @@ use crate::script::{Action, Element, Operand, Place, Root};
 use crate::{CodecError, FileSource};
 
 use super::item_places::{ItemPlaces, Span};
-use super::script_places::{Point, constant_point, element_points, stored_point};
+use super::script_places::{Point, constant_height, constant_point, element_points, stored_point};
 use super::scripts::Scripts;
 
 const STUNT_JUMP_SCRIPT: &str = "stunt.sco";
@@ -109,7 +109,7 @@ fn birds<S: FileSource>(
     bird: &str,
 ) -> Result<ItemPlaces, CodecError>
 {
-    let mut positions: Vec<Point> = Vec::new();
+    let mut positions: Vec<(Point, Option<f64>)> = Vec::new();
     for event in scripts.events(PICKUP_SCRIPT)?
     {
         // Creating a pickup: model, type, a flag, then its position.
@@ -118,19 +118,20 @@ fn birds<S: FileSource>(
             && *model == wanted
             && position.len() >= 3
         {
-            positions.push(constant_point(position).ok_or_else(|| {
+            let place = constant_point(position).ok_or_else(|| {
                 return CodecError::new(format!(
                     "`{PICKUP_SCRIPT}` computes the position of {bird} {}",
                     positions.len()
                 ));
-            })?);
+            })?;
+            positions.push((place, constant_height(position)));
         }
     }
     if positions.is_empty()
     {
         return Err(CodecError::new(format!("`{PICKUP_SCRIPT}` creates no {bird}s")));
     }
-    return Ok(ItemPlaces::Listed(positions));
+    return Ok(ItemPlaces::Raised(positions));
 }
 
 /// The last known address of each most wanted criminal, in the order of the

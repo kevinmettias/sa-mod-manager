@@ -24,6 +24,7 @@ pub(super) fn places(positions: Vec<host::MarkerPosition>) -> Vec<MarkerPosition
             return MarkerPosition {
                 id: position.id,
                 world: position.world,
+                height: position.height,
                 end: position.end,
                 number: position.choice,
                 name: position.name,

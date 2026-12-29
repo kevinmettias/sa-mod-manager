@@ -91,6 +91,7 @@ fn collectibles_keep_the_script_order_and_other_calls_are_skipped()
     .concat();
     let read = |path: &str| return (path == SCRIPT_FILE).then(|| return script.clone());
     assert_eq!(in_order(OYSTER, &read), vec![[10.0, -20.5], [-5.25, 6.0]]);
+    assert_eq!(marker_positions(OYSTER, &read).expect("two oysters").heights, [Some(3.0), Some(0.0)]);
     assert_eq!(in_order(SNAPSHOT, &read), vec![[7.0, 8.0]]);
     assert_eq!(position_sources(OYSTER, &read).expect("sources"), vec![SCRIPT_FILE]);
     let error = refusal("gta-sa.horseshoe-positions", &read);
@@ -113,6 +114,7 @@ fn a_stunt_jump_leads_from_the_middle_of_its_start_box_to_that_of_its_landing_bo
     let found = marker_positions(STUNT_JUMP, &read).expect("three jumps");
     assert_eq!(found.positions, [[10.0, 20.0], [-10.0, 20.0], [-10.0, 20.0]]);
     assert_eq!(found.ends, [Some([60.0, -20.0]), None, Some([-12.0, 21.0])]);
+    assert_eq!(found.heights, Vec::<Option<f64>>::new());
     let empty = |_: &str| return Some(Vec::new());
     assert_eq!(refusal(STUNT_JUMP, &empty), "`data/script/main.scm` creates no stunt jumps");
 }
@@ -160,6 +162,14 @@ fn tag_positions_follow_the_level_file_and_the_model_flag()
         position_sources(TAG, &read).expect("sources"),
         vec!["data/gta.dat", "DATA/A.IDE", "DATA/TWO.IPL", "DATA/ONE.IPL"]
     );
+}
+
+#[test]
+fn what_the_game_puts_on_the_ground_has_no_height()
+{
+    let script = [call(0x095A, &[floats(&[10.0, 20.0, -100.0]), global(9)]), call(0x095A, &[floats(&[1.0, 2.0, -60.5]), global(10)])].concat();
+    let read = |path: &str| return (path == SCRIPT_FILE).then(|| return script.clone());
+    assert_eq!(marker_positions(OYSTER, &read).expect("two oysters").heights, [None, Some(-60.5)]);
 }
 
 #[test]

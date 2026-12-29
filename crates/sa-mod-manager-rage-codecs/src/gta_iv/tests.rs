@@ -357,7 +357,7 @@ fn pigeons_are_the_pickups_with_the_pigeon_model_in_creation_order()
 
     let positions = pigeons(&scripts(&files));
 
-    assert_eq!(positions, Ok(ItemPlaces::Listed(vec![[746.5, -2096.0], [-3.0, 4.25]])));
+    assert_eq!(positions, Ok(ItemPlaces::Raised(vec![([746.5, -2096.0], Some(9.5)), ([-3.0, 4.25], Some(9.5))])));
 }
 
 /// A pickup whose model is on the stack already.
@@ -391,7 +391,7 @@ fn a_pickup_has_the_weapon_that_the_script_asked_a_model_for()
 
     let found = pickups(&scripts(&files));
 
-    let told = |kind, place, name, note: Option<&str>| return Told { kind, place, name, note: note.map(str::to_string) };
+    let told = |kind, place, name, note: Option<&str>| return Told { kind, place, height: Some(9.5), name, note: note.map(str::to_string) };
     assert_eq!(
         found,
         Ok(ItemPlaces::Told(vec![

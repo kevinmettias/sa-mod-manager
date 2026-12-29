@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use crate::{CodecError, FileSource};
 use crate::script::{Action, Element, Operand, Root};
 
-use super::script_places::{Point, constant_point, stored_point};
+use super::script_places::{Point, constant_height, constant_point, stored_point};
 use super::scripts::{Script, Scripts};
 
 const MAIN_SCRIPT: &str = "main.sco";
@@ -104,6 +104,7 @@ pub(super) struct MapPlace
     /// Which shop it is, by a number of the edition's own. Shops of one name share it.
     pub(super) shop: i32,
     pub(super) place: Point,
+    pub(super) height: Option<f64>,
 }
 
 pub(super) struct WorldTables
@@ -232,8 +233,9 @@ fn map_place(arguments: &[Operand]) -> Option<(i32, MapPlace)>
     {
         return None;
     };
-    let place = constant_point(&[x.clone(), y.clone(), z.clone()])?;
-    return Some((*number, MapPlace { picture: *picture, shop: *shop, place }));
+    let point = [x.clone(), y.clone(), z.clone()];
+    let place = constant_point(&point)?;
+    return Some((*number, MapPlace { picture: *picture, shop: *shop, place, height: constant_height(&point) }));
 }
 
 /// The episodes write a record for each random character: its place and, after

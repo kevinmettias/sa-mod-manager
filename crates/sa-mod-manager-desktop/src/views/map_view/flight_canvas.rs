@@ -41,7 +41,7 @@ use super::venue_marks::VenueMarks;
 use super::view_controls::{ControlPlates, OVERLAY_MARGIN, corner_buttons, fold_button, subject_buttons};
 use super::super::hints;
 use super::super::super::theme::colors;
-use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, MarkerKey, ShownMap};
+use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, MarkerKey, SAME_PLACE, ShownMap, VISIT_HIGH};
 use crate::capabilities::world_map::ClosedArea;
 use crate::capabilities::world_map::pins::MapPin;
 use self::by_hand::{fly_by_hand, menu};
@@ -75,12 +75,8 @@ const LONGEST_STEP: f32 = 0.05;
 const STEM_COLOR: Color32 = Color32::from_rgba_premultiplied(10, 12, 16, 170);
 /// Behind the player so many metres are seen from the lower to the upper edge at first.
 const BEHIND_HIGH: f32 = 100.0;
-/// A place that somebody wants to see is shown with so many metres around it.
-const VISIT_HIGH: f32 = 85.0;
 /// From low above the street the numbers of all stops would stand on the horizon like a wall.
 const STOPS_WHILE_DRIVING: usize = 4;
-/// Two places of the map that are no farther apart than this are one.
-const SAME_PLACE: f32 = 1e-5;
 /// A click on several marks comes so much closer.
 const BUBBLE_ZOOM: f32 = 3.5;
 
@@ -143,7 +139,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     }
     if ui.style().animation_time <= 0.0
     {
-        panel.flight.stand_still();
+        panel.flight.go_nowhere();
     }
     let seconds = ui.input(|input| return input.stable_dt).min(LONGEST_STEP);
     let is_turning = panel.flight.step(seconds);
@@ -198,9 +194,9 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let visited = panel.flight.visited();
     // The foot and the head of what stands at a place of the map, and how far away that is.
     let standing = |at: Pos2| {
-        // The place that is visited is on the street, also below a bridge that is cut open.
+        // What stands over the place that is visited is cut open.
         let is_visited = visited.is_some_and(|visited| return visited.distance(at) < SAME_PLACE);
-        let (base, depth) = sight.on_canvas(if is_visited { flown.on_street(at) } else { flown.on_top(at) })?;
+        let (base, depth) = sight.on_canvas(flown.foot(at, map.height_at(at), is_visited))?;
         if depth > camera.distance * MARKED
         {
             return None;

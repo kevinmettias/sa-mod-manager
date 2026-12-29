@@ -13,6 +13,7 @@ mod test_card;
 use std::sync::Arc;
 
 pub use self::still_picture::{StillPicture, Strip};
+pub(crate) use self::sunlight::corners_of;
 use self::look::Look;
 use self::stage::Stage;
 use crate::camera::Camera;

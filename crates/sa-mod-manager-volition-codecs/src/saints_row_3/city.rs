@@ -41,7 +41,23 @@ const DISTRICT_TEXT: u32 = name_hash("district_display_tag");
 pub struct CityPlace
 {
     pub number: u32,
+    pub spot: Spot,
+}
+
+/// Where something is. The middle of a hood or of a block has no height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot
+{
     pub position: [f64; 2],
+    pub height: Option<f64>,
+}
+
+impl Spot
+{
+    const fn middle(position: [f64; 2]) -> Self
+    {
+        return Self { position, height: None };
+    }
 }
 
 /// A block of the city that somebody has, and what it is had by doing.
@@ -74,11 +90,11 @@ struct District
 pub struct City
 {
     /// Where every object stands that stands somewhere.
-    stands: BTreeMap<u64, [f64; 2]>,
+    stands: BTreeMap<u64, Spot>,
     /// What the save counts, with the hash of the name of an activity.
     counted: BTreeMap<u64, Option<u32>>,
     /// Where the points and shops are that the tables of the game name, by the hash of the name.
-    named: BTreeMap<u32, [f64; 2]>,
+    named: BTreeMap<u32, Spot>,
     blocks: BTreeMap<u64, Block>,
     hoods: BTreeMap<u64, Hood>,
     districts: BTreeMap<u64, District>,
@@ -151,40 +167,40 @@ impl City
         let mut places = BTreeMap::new();
         for (handle, name) in &self.counted
         {
-            if let Some(position) = self.stands.get(handle)
+            if let Some(spot) = self.stands.get(handle)
             {
                 for number in [Some(number_of(*handle)), *name].into_iter().flatten()
                 {
-                    places.entry(number).or_insert(*position);
+                    places.entry(number).or_insert(*spot);
                 }
             }
         }
         for (handle, block) in &self.blocks
         {
             let door = block.is_for.and_then(|handle| return self.stands.get(&handle).copied());
-            if let Some(position) = door.or_else(|| return middle(&block.border))
+            if let Some(spot) = door.or_else(|| return middle(&block.border).map(Spot::middle))
             {
-                places.entry(number_of(*handle)).or_insert(position);
+                places.entry(number_of(*handle)).or_insert(spot);
             }
         }
         for (handle, hood) in &self.hoods
         {
             if let Some(position) = middle_of_all(&self.ground_of(*handle, hood))
             {
-                places.entry(number_of(*handle)).or_insert(position);
+                places.entry(number_of(*handle)).or_insert(Spot::middle(position));
             }
         }
-        return places.into_iter().map(|(number, position)| return CityPlace { number, position }).collect();
+        return places.into_iter().map(|(number, spot)| return CityPlace { number, spot }).collect();
     }
 
     /// Where something is that the tables of the game call by a name: a point of the
     /// city, a shop by its room, or a hood by the id of its text, which is in its middle.
     #[must_use]
-    pub fn place_called(&self, name: &str) -> Option<[f64; 2]>
+    pub fn place_called(&self, name: &str) -> Option<Spot>
     {
         let is_called = |hood: &Hood| return hood.text.as_ref().is_some_and(|text| return text.eq_ignore_ascii_case(name));
         let hood = || return self.hoods.iter().find(|(_, hood)| return is_called(hood));
-        let in_hood = || return hood().and_then(|(handle, hood)| return middle_of_all(&self.ground_of(*handle, hood)));
+        let in_hood = || return hood().and_then(|(handle, hood)| return middle_of_all(&self.ground_of(*handle, hood))).map(Spot::middle);
         return self.named.get(&name_hash(name)).copied().or_else(in_hood);
     }
 
@@ -373,7 +389,7 @@ mod tests
     fn at(places: &[CityPlace], number: u32) -> Option<String>
     {
         let place = places.iter().find(|place| return place.number == number)?;
-        return Some(place.position.map(|number| return format!("{number:.1}")).join(" "));
+        return Some(place.spot.position.map(|number| return format!("{number:.1}")).join(" "));
     }
 
     #[test]
@@ -390,7 +406,7 @@ mod tests
     fn what_a_table_of_the_game_names_is_found_by_that_name()
     {
         let city = city();
-        let place = |name: &str| return city.place_called(name).map(|place| return place.map(|number| return format!("{number:.1}")).join(" "));
+        let place = |name: &str| return city.place_called(name).map(|place| return place.position.map(|number| return format!("{number:.1}")).join(" "));
         assert_eq!(place("chop01_spawn").as_deref(), Some("11.0 12.0"), "a point, in whatever case");
         assert_eq!(place("ne_leather").as_deref(), Some("13.0 14.0"), "a shop");
         assert_eq!(place("hood_two").as_deref(), Some("120.0 110.0"), "the middle of a hood");

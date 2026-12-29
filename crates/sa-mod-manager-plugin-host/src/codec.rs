@@ -38,6 +38,8 @@ pub struct MarkerPosition
     /// the position's place in the list says which item it is.
     pub id: Option<String>,
     pub world: [f64; 2],
+    /// How high it lies in the world, when the game files say so.
+    pub height: Option<f64>,
     /// Where it ends, such as the landing of a jump.
     pub end: Option<[f64; 2]>,
     /// The number by which a save tells it from the other places of the same item.
@@ -151,6 +153,8 @@ struct MarkerPositionsResponse
     positions: Option<Vec<[f64; 2]>>,
     #[serde(default)]
     ids: Option<Vec<String>>,
+    #[serde(default)]
+    heights: Option<Vec<Option<f64>>>,
     #[serde(default)]
     ends: Option<Vec<Option<[f64; 2]>>>,
     #[serde(default)]
@@ -451,7 +455,12 @@ impl Codec<'_>
         {
             return Err(refuse(&format!("{} ends do not fit {} positions", ends.len(), positions.len())));
         }
-        if positions.iter().chain(ends.iter().flatten()).flatten().any(|value| return !value.is_finite())
+        let heights = response.heights.unwrap_or_else(|| return vec![None; positions.len()]);
+        if heights.len() != positions.len()
+        {
+            return Err(refuse(&format!("{} heights do not fit {} positions", heights.len(), positions.len())));
+        }
+        if positions.iter().chain(ends.iter().flatten()).flatten().chain(heights.iter().flatten()).any(|value| return !value.is_finite())
         {
             return Err(refuse("positions must be finite numbers"));
         }
@@ -487,11 +496,11 @@ impl Codec<'_>
         }
         return Ok(Some(
             ids.into_iter()
-                .zip(positions)
+                .zip(positions.into_iter().zip(heights))
                 .zip(ends)
                 .zip(choices)
                 .zip(names.into_iter().zip(notes))
-                .map(|((((id, world), end), choice), (name, note))| return MarkerPosition { id, world, end, choice, name, note })
+                .map(|((((id, (world, height)), end), choice), (name, note))| return MarkerPosition { id, world, height, end, choice, name, note })
                 .collect(),
         ));
     }

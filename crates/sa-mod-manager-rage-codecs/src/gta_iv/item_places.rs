@@ -9,6 +9,8 @@ use super::script_places::Point;
 pub enum ItemPlaces
 {
     Listed(Vec<Point>),
+    /// Listed the same way, each with how high it is, where the script says so.
+    Raised(Vec<(Point, Option<f64>)>),
     /// Listed the same way, each with where it ends.
     Spans(Vec<Span>),
     /// An id that comes again has further places for the same item.
@@ -24,6 +26,7 @@ pub struct Told
 {
     pub kind: &'static str,
     pub place: Point,
+    pub height: Option<f64>,
     pub name: &'static str,
     pub note: Option<String>,
 }

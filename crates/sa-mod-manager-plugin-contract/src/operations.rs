@@ -62,8 +62,9 @@ pub enum CodecOperation
     EncryptSave,
     /// `{"positions": [[x, y], ...] | null, "ids": [item id, ...]?}`: where the
     /// items of a checklist are, with one id for each position. Without `ids`
-    /// the positions are in checklist order. An empty list is refused: a codec
-    /// that finds nothing fails and says why.
+    /// the positions are in checklist order. `heights`, one number or null for
+    /// each position, says how high each of them lies. An empty list is refused:
+    /// a codec that finds nothing fails and says why.
     MarkerPositions,
     /// `{"areas": [{"name": string, "outline": [[x, y], ...]}, ...] | null}`:
     /// the districts of the game's world as polygons of three corners or more,

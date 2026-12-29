@@ -6,7 +6,7 @@ use crate::script::{Action, Operand};
 use crate::{CodecError, FileSource};
 
 use super::item_places::{ItemPlaces, Told};
-use super::script_places::constant_point;
+use super::script_places::{constant_height, constant_point};
 use super::script_positions::{CREATE_PICKUP, PICKUP_SCRIPT};
 use super::scripts::Scripts;
 
@@ -81,7 +81,7 @@ pub fn pickups<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, Co
                 Operand::Integer(rounds) if *rounds > 0 && kind == "weapon" => Some(format!("{rounds} rounds")),
                 _ => None,
             };
-            told.push(Told { kind, place, name, note });
+            told.push(Told { kind, place, height: constant_height(position), name, note });
         }
     }
     if told.is_empty()

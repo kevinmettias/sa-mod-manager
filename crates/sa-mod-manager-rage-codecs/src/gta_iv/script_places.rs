@@ -44,6 +44,16 @@ pub(super) fn constant_point(operands: &[Operand]) -> Option<Point>
     return (is_on_map && !is_unused).then(|| [f64::from(*x), f64::from(*y)]);
 }
 
+/// How high the place given by the first operands is, when that is a constant as well.
+pub(super) fn constant_height(operands: &[Operand]) -> Option<f64>
+{
+    return match operands.get(2)
+    {
+        Some(Operand::Float(height)) => Some(f64::from(*height)),
+        _ => None,
+    };
+}
+
 /// The place two following words are read from.
 fn read_place(operands: &[Operand]) -> Option<Place>
 {

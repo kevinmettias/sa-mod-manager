@@ -15,7 +15,7 @@ pub mod vpp;
 pub mod world;
 mod zone_objects;
 
-pub use city::{City, CityPlace};
+pub use city::{City, CityPlace, Spot};
 pub use city_files::{CityFiles, city_identity, read_city};
 pub use vpp::{parse_vpp6_index, read_vpp6_entry_from};
 use crate::MapImage;

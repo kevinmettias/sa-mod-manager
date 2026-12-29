@@ -21,7 +21,7 @@ use super::super::progress_marks::{progress_bar, share_of};
 use super::super::scroll_fade::show_faded_in_card;
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap};
+use super::super::super::window::{HowHigh, MapPanelState, MapRoute, MarkerKey, ShownMap};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::distance;
@@ -89,6 +89,8 @@ pub(super) struct CardFacts<'a>
     pub(super) on_route: OnRoute,
     /// What else can be done around there.
     pub(super) near: &'a [Near],
+    /// How it lies among what stands around it, while the 3D world is there to tell.
+    pub(super) how_high: Option<HowHigh>,
 }
 
 pub(super) fn marker_card(
@@ -137,6 +139,21 @@ pub(super) fn card_head<'a>(ui: &mut egui::Ui, tile: impl FnOnce(&mut egui::Ui),
     return is_closed;
 }
 
+/// Where to look for something, up or down.
+fn how_high_in_words(how_high: HowHigh, is_in_metres: bool) -> String
+{
+    const ABOVE: &str = "above the ground around it";
+    let (words, measured) = match how_high
+    {
+        HowHigh::UnderWater(deep) => ("Under water", Some((deep, "deep"))),
+        HowHigh::Below => ("Below the surface", None),
+        HowHigh::Up(up) => ("Up high", Some((up, ABOVE))),
+        HowHigh::Covered(up) => ("Under a roof or a bridge", up.map(|up| return (up, ABOVE))),
+    };
+    let measured = measured.filter(|_| return is_in_metres);
+    return measured.map_or_else(|| return words.to_string(), |(metres, from)| return format!("{words}, {metres:.0} m {from}"));
+}
+
 /// So many of the other places are named, the nearest first.
 const STARTS_NAMED: usize = 4;
 
@@ -177,7 +194,7 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { wanted, refused, by_hand, note, edition, is_alone, on_route, near, .. } = *card;
+    let CardFacts { wanted, refused, by_hand, note, edition, is_alone, on_route, near, how_high, .. } = *card;
     let mut action = None;
     let whole = Place::of(map, marker);
     let beside = whole.items.len().saturating_sub(1);
@@ -265,6 +282,11 @@ fn card_rows(
             None => explained_value(ui, &hints::POSITION, &format!("{x:.0}, {y:.0}"), quiet),
         },
         (None, _) => explained_value(ui, &hints::POSITION, "The game's files give none.", quiet),
+    }
+    if let Some(how_high) = how_high
+    {
+        let ink = colors(ui).text;
+        explained_value(ui, &hints::HOW_HIGH, &how_high_in_words(how_high, map.model.layout.routes.is_in_metres), ink);
     }
     action = other_starts(ui, marker).or(action.take());
     if let Some((start, end)) = marker.world.zip(marker.end)

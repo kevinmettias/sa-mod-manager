@@ -229,6 +229,11 @@ hints! {
         why: "Tools and other maps use the same numbers.",
         when: "When a place has no district, or you want to compare it with another map.",
     }
+    HOW_HIGH = "Height" {
+        what: "Whether it lies on the ground, up on something, with a roof or a bridge over it, or below the water. It is told while the 3D view is there: the height comes from the game's files, and what stands around it from its world.",
+        why: "You look up or down at once, and do not search the street below a ledge.",
+        when: "When you stand at a place and see nothing there.",
+    }
     OTHER_STARTS = "Or at" {
         what: "Other places at which the same thing can be begun just as well. The nearest ones are named, and the rest is counted.",
         why: "The map marks the one that is nearest to you, and another may lie better on your way.",

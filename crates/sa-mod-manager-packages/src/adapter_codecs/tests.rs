@@ -331,7 +331,7 @@ fn the_official_positions_codec_runs_as_a_sandboxed_wasm_module()
         codecs
             .marker_positions("gta-sa.oyster-positions", &root)
             .expect("embedded wasm codec marker positions"),
-        Some(unnamed(&[[1.5, -2.5]]))
+        Some(vec![MarkerPosition { world: [1.5, -2.5], height: Some(0.0), ..MarkerPosition::default() }])
     );
     for (codec, reason) in [
         ("gta-sa.snapshot-positions", "creates no snapshots"),

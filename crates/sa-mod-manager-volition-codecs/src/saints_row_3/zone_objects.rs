@@ -2,6 +2,7 @@
 //! city, and what it says about itself ("The objects of a zone" in
 //! `docs/formats/saints-row-3-city.md`).
 
+use super::city::Spot;
 use crate::prelude::*;
 
 const SECTION_HEAD_BYTES: usize = 0x20;
@@ -85,11 +86,12 @@ impl<'zone> ZoneObject<'zone>
 
     /// Where it stands on the ground. An object that has no place of its own,
     /// such as a hood, is stored at the very origin.
-    pub(super) fn place(&self) -> Option<[f64; 2]>
+    pub(super) fn place(&self) -> Option<Spot>
     {
         let value = self.property(PLACE)?;
-        let place = [read_f32(value, 0)?, read_f32(value, 8)?];
-        return place.iter().any(|number| return number.abs() > f64::EPSILON).then_some(place);
+        let position = [read_f32(value, 0)?, read_f32(value, 8)?];
+        let is_placed = position.iter().any(|number| return number.abs() > f64::EPSILON);
+        return is_placed.then_some(Spot { position, height: read_f32(value, 4) });
     }
 
     /// The corners of a border, x and z of each.
@@ -280,7 +282,7 @@ mod tests
         let [crib, hood] = objects.as_slice() else { panic!("two objects: {objects:?}") };
         assert_eq!((crib.handle, crib.parent, crib.kind), (7, 0, name_hash("Crib")));
         assert_eq!(crib.text(name_hash("ctg_object_name")), Some("Dock"));
-        assert_eq!(crib.place(), Some([3.5, -2.0]));
+        assert_eq!(crib.place(), Some(Spot { position: [3.5, -2.0], height: Some(7.0) }));
         assert_eq!((hood.handle, hood.parent), (0x1_0000_0008, 7));
         assert_eq!(hood.corners(name_hash("city_takeover_points")), [[1.0, 2.0], [3.0, 4.0]]);
         assert_eq!(hood.link(name_hash("owner")), Some(9));

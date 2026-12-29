@@ -187,6 +187,7 @@ fn a_real_install_gives_the_map_and_every_marker()
             let positions: Vec<[f64; 2]> = match &places
             {
                 ItemPlaces::Listed(positions) => positions.clone(),
+                ItemPlaces::Raised(places) => places.iter().map(|(place, _)| return *place).collect(),
                 ItemPlaces::Spans(spans) => spans.iter().map(|span| return span.start).collect(),
                 ItemPlaces::Named(items) => items.iter().map(|(_, position)| *position).collect(),
                 ItemPlaces::Chosen(choices) => choices.iter().map(|choice| choice.place).collect(),
@@ -213,11 +214,11 @@ fn a_real_install_gives_the_map_and_every_marker()
     assert!(areas.len() > 200 && names.len() > 60, "{names:?}");
     let scripts = Scripts::open(&files, Edition::Base).expect("the base game has scripts");
     let pigeons = script_positions::pigeons(&scripts).expect("read the pigeons");
-    let ItemPlaces::Listed(pigeons) = pigeons else
+    let ItemPlaces::Raised(pigeons) = pigeons else
     {
         panic!("{pigeons:?}");
     };
-    let in_an_area = pigeons.iter().filter(|place| return areas.iter().any(|area| return holds(area, place))).count();
+    let in_an_area = pigeons.iter().filter(|(place, _)| return areas.iter().any(|area| return holds(area, place))).count();
     eprintln!("areas: {in_an_area} of {} pigeons inside one", pigeons.len());
     assert!(in_an_area * 100 >= pigeons.len() * 95, "{in_an_area} pigeons");
 

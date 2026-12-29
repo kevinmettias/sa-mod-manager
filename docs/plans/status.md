@@ -6051,3 +6051,16 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Below "Where it comes from" stand the two categories with most of the missing percentage: "Most of the rest: Activity
   levels 22.8%, Missions 14.3%". The parts of the bar had their names only under the pointer.
 - When the map is asked for something without a known place it says so, and not that it "has no place on this map".
+
+### 2026-12-29 — a mark is as high as its thing
+
+- The position codecs of San Andreas, GTA IV, Saints Row 2 and Saints Row: The Third say how high a thing lies
+  (`heights` in the answer of `marker_positions`). In 3D its mark stands on the roof, the ledge or under the bridge where
+  it is, and "See the place in 3D" goes there and not to the street below.
+- While the world is there, the card says it in words: "Up high, 39 m above the ground around it", "Under a roof or a
+  bridge", "Under water, 7 m deep". Of the world only the top of every four metres is known, so nothing is said where
+  that could deceive: on a slope, and on the wall of a house. Stunt jumps have no height, because theirs is in the air.
+- The sea is at the height the game has it. Saints Row 2 has its streets below nought and its sea at -6.5, and its marks
+  stood four metres above the street.
+- A place that is visited is looked at from a side where no house stands before it, and the round turns back at one. In
+  a yard with walls all around the look is from above.

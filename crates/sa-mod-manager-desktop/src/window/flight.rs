@@ -2,10 +2,13 @@
 //! says which place is seen from how far away; what is added here is the way it looks and how
 //! far it leans, so that all that moves the map moves this view as well.
 
+mod how_high;
+mod open_side;
 mod painted_ground;
 mod picture;
 mod still_view;
 
+pub(crate) use self::how_high::HowHigh;
 pub(crate) use self::painted_ground::{GroundColors, PaintedGround};
 pub(crate) use self::still_view::{StillRows, StillView};
 
@@ -44,11 +47,17 @@ const OPEN_AROUND_PLACE: f32 = 11.0;
 /// in a second.
 const TILT_OF_VISIT: f32 = 1.0;
 const ROUND: f32 = 0.16;
+/// It turns back so far before a house that stands in the way.
+const BEFORE_A_HOUSE: f32 = 0.12;
+/// A place that somebody wants to see is shown with so many metres around it.
+pub(crate) const VISIT_HIGH: f32 = 85.0;
 /// The camera comes to where it was sent this much of the way in a second, over and over.
 const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
 /// the roofs beside it.
 const STREET: f32 = 24.0;
+/// Two points of the map that are closer together are the same place.
+pub(crate) const SAME_PLACE: f32 = 1e-5;
 
 /// The way the camera looks: 0 to the north and growing clockwise, and how far it leans.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -88,10 +97,15 @@ struct Visit
 {
     /// On the map, 0 to 1 on both axes.
     place: Pos2,
+    /// How high it lies, when the game's files say so.
+    height: Option<f32>,
     /// The camera is not on its way there yet.
     is_new: bool,
-    /// So far it still goes around it by itself, as an angle.
+    /// So far it still goes around it by itself, as an angle, and to which side.
     left: f32,
+    side: f32,
+    /// Somebody looks around there, and the camera goes nowhere by itself any more.
+    is_held: bool,
 }
 
 #[derive(Default)]
@@ -109,6 +123,8 @@ pub(crate) struct Flown
 {
     scene: Scene,
     heights: Arc<Heights>,
+    /// The height of the sea.
+    sea: f32,
     loading: Mutex<Loading>,
     drawing: Mutex<Option<Drawing>>,
     /// Where the upper left corner of the map lies in the world, and how far that reaches.
@@ -193,13 +209,13 @@ impl Flight
     }
 
     /// Go close to this place of the map as soon as the world is there, and around it.
-    pub(crate) fn visit(&mut self, place: Pos2)
+    pub(crate) fn visit(&mut self, place: Pos2, height: Option<f32>)
     {
         if !self.is_wanted
         {
             self.turn();
         }
-        self.visit = Some(Visit { place, is_new: true, left: std::f32::consts::TAU });
+        self.visit = Some(Visit { place, height, is_new: true, left: std::f32::consts::TAU, side: 1.0, is_held: false });
     }
 
     /// The place to go to now, told once.
@@ -225,9 +241,47 @@ impl Flight
     /// Stay where it is: somebody looks more closely.
     pub(crate) fn stand_still(&mut self)
     {
+        self.go_nowhere();
+        if let Some(visit) = &mut self.visit
+        {
+            visit.is_held = true;
+        }
+    }
+
+    /// Do not go around the place that is visited.
+    pub(crate) fn go_nowhere(&mut self)
+    {
         if let Some(visit) = &mut self.visit
         {
             visit.left = 0.0;
+        }
+    }
+
+    /// As long as nobody has taken hold of it, a place that is visited is looked at from a side
+    /// where nothing stands before it. The world is still being read then, and a house can
+    /// turn up.
+    fn seek_the_open(&mut self)
+    {
+        let Some(visit) = self.visit.filter(|visit| return !visit.is_new && !visit.is_held && !self.is_along) else
+        {
+            return;
+        };
+        let Some(flown) = self.world().map(Arc::clone) else
+        {
+            return;
+        };
+        let place = flown.foot(visit.place, visit.height, true);
+        let away = Camera::above(place, VISIT_HIGH).distance;
+        if !flown.is_open_from(place, self.wanted, away)
+        {
+            self.wanted = flown.open_pose(place, self.wanted, away);
+        }
+        let is_open = |side: f32| return flown.is_open_from(place, Pose { heading: self.wanted.heading + side * BEFORE_A_HOUSE, ..self.wanted }, away);
+        let side = [visit.side, -visit.side].into_iter().find(|side| return is_open(*side));
+        if let Some(visit) = &mut self.visit
+        {
+            // Between two houses it stands still.
+            (visit.side, visit.left) = side.map_or((visit.side, 0.0), |side| return (side, visit.left));
         }
     }
 
@@ -288,6 +342,16 @@ impl Flight
         return match &self.state
         {
             State::There(flown) if self.is_wanted => Some(flown),
+            _ => None,
+        };
+    }
+
+    /// The world when it was read, also while the flat map is shown.
+    pub(crate) fn known_world(&self) -> Option<&Flown>
+    {
+        return match &self.state
+        {
+            State::There(flown) => Some(flown),
             _ => None,
         };
     }
@@ -418,13 +482,14 @@ impl Flight
     /// Go some of the way to what is wanted. Returns whether there is some left.
     pub(crate) fn step(&mut self, seconds: f32) -> bool
     {
+        self.seek_the_open();
         let part = 1.0 - (-HASTE * seconds).exp();
         self.shown.heading += (self.wanted.heading - self.shown.heading) * part;
         self.shown.tilt += (self.wanted.tilt - self.shown.tilt) * part;
         let round = self.visit.as_mut().filter(|visit| return !visit.is_new && visit.left > 0.0).map(|visit| {
             let round = (ROUND * seconds).min(visit.left);
             visit.left -= round;
-            return round;
+            return round * visit.side;
         });
         self.wanted.heading += round.unwrap_or(0.0);
         self.shown.heading += round.unwrap_or(0.0);
@@ -455,15 +520,15 @@ impl Flight
         let place = [x + side * ahead, y + front * ahead];
         // The street is that of the player: a hill ahead would lift the view.
         let street = flown.street([x, y]);
+        let visited = self.visit.filter(|_| return !self.is_along).map(|visit| return (visit.place, flown.foot(visit.place, visit.height, true)));
+        // What is up on a roof is looked at there, and not at the street below it.
+        let street = visited.filter(|(place, _)| return place.distance(middle) < SAME_PLACE).map_or(street, |(_, [_, _, height])| return height);
         let level = self.level.map_or(street, |level| return level + (street - level) * (1.0 - (-HASTE * 0.5 * seconds).exp()));
         let is_moving = (street - level).abs() > high * 1e-3;
         self.level = Some(if is_moving { level } else { street });
         let above = Camera::above([place[0], place[1], self.level.unwrap_or(street)], high);
         // From close behind them houses would stand in the way.
-        let visited = self.visited().filter(|_| return !self.is_along).map(|place| {
-            let [x, y] = flown.in_world(place);
-            return ([x, y, flown.street([x, y]) + CHEST], OPEN_AROUND_PLACE);
-        });
+        let visited = visited.map(|(_, [x, y, height])| return ([x, y, height + CHEST], OPEN_AROUND_PLACE));
         let open_to = if self.is_along { Some(([x, y, street + CHEST], OPEN_AROUND_PLAYER)) } else { visited };
         return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, open_to, ..above }, is_moving));
     }
@@ -505,7 +570,7 @@ impl Flown
         };
         let is_short = Arc::new(AtomicBool::new(false));
         let loading = scene.read(Arc::new(Parts { satellite, is_short: Arc::clone(&is_short) }), &heights, (middle, Satellite::readers()), tell);
-        return Ok(Self { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner, sides, refusal: OnceLock::new(), is_short });
+        return Ok(Self { sea: scene.sea_level(), scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner, sides, refusal: OnceLock::new(), is_short });
     }
 
     /// Whether some of it was left out because the PC or its graphics card has no room for it.
@@ -542,7 +607,13 @@ impl Flown
     pub(crate) fn on_top(&self, point: Pos2) -> [f32; 3]
     {
         let [x, y] = self.in_world(point);
-        return [x, y, self.heights.at([x, y]).unwrap_or(0.0).max(0.0)];
+        return [x, y, self.top_at([x, y])];
+    }
+
+    /// The same at a place of the world; on the sea it is the water.
+    fn top_at(&self, place: [f32; 2]) -> f32
+    {
+        return self.heights.at(place).map_or(self.sea, |height| return height.max(self.sea));
     }
 
     /// The street at a point of the map, and not the roofs beside it.
@@ -563,7 +634,7 @@ impl Flown
         let around = [[0.0, 0.0], [STREET, 0.0], [-STREET, 0.0], [0.0, STREET], [0.0, -STREET]];
         let heights = around.iter().filter_map(|[aside, ahead]| return self.heights.at([x + aside, y + ahead]));
         let lowest = heights.fold(f32::MAX, f32::min);
-        return if lowest < f32::MAX { lowest.max(0.0) } else { 0.0 };
+        return if lowest < f32::MAX { lowest.max(self.sea) } else { self.sea };
     }
 }
 
@@ -597,7 +668,7 @@ impl Flight
         heights.cover([corner(0.0, 0.0), corner(side, side), corner(0.0, side)]);
         let scene = Scene::of(sa_mod_manager_world_flight::World::default());
         let loading = scene.read(Arc::new(Nothing), &heights, ([0.0; 2], 1), || {});
-        let flown = Flown { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner: [0.0, side], sides: [side; 2], refusal: OnceLock::new(), is_short: Arc::default() };
+        let flown = Flown { sea: 0.0, scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner: [0.0, side], sides: [side; 2], refusal: OnceLock::new(), is_short: Arc::default() };
         return Self { is_wanted: true, state: State::There(Arc::new(flown)), ..Self::default() };
     }
 }
@@ -703,7 +774,7 @@ mod tests
     fn a_place_is_visited_once_around_and_held_open()
     {
         let mut flight = Flight { is_wanted: false, ..Flight::over_a_plain(1000.0) };
-        flight.visit(pos2(0.25, 0.25));
+        flight.visit(pos2(0.25, 0.25), None);
         assert!(flight.is_wanted, "it is opened for that");
         flight.step(1.0);
         assert!(flight.visited().is_some() && flight.wanted.heading.abs() < 1e-6, "nobody is there yet");
@@ -717,8 +788,10 @@ mod tests
             flight.step(1.0);
         }
         assert!((flight.wanted.heading - std::f32::consts::TAU).abs() < 1e-3 && !flight.step(1.0), "once, and then it rests");
-        flight.visit(pos2(0.5, 0.5));
+        flight.visit(pos2(0.5, 0.5), Some(40.0));
         flight.begin_visit();
+        let (above, _) = flight.camera(pos2(0.5, 0.5), 200.0, 60.0).expect("a camera");
+        assert!(above.open_to.is_some_and(|([_, _, height], _)| return (height - 40.0 - CHEST).abs() < 0.1), "it is looked at where it is");
         flight.lean(0.1, 0.0);
         let before = flight.wanted;
         flight.step(1.0);

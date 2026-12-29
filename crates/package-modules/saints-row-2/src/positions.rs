@@ -118,5 +118,14 @@ pub(crate) fn marker_positions(codec_id: &str) -> Value
     }
     let positions: Vec<[f64; 2]> = places.iter().map(|place| return place.position).collect();
     let ids: Vec<&str> = places.iter().map(|place| return place.name.as_str()).collect();
-    return json!({ "positions": positions, "ids": ids });
+    // The middle of a territory has the height of the floor of its hood, which may lie far
+    // below the streets.
+    let has_heights = match source
+    {
+        Places::Territories => false,
+        Places::Placed(file) => !file.is_in_the_air,
+        _ => true,
+    };
+    let heights: Vec<Option<f64>> = places.iter().map(|place| return has_heights.then_some(place.height)).collect();
+    return json!({ "positions": positions, "ids": ids, "heights": heights });
 }

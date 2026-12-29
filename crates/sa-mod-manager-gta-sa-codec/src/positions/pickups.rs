@@ -3,7 +3,7 @@
 //! with one command. Sources and checks: `docs/formats/gta-sa-progress.md`,
 //! "Pickups that come back".
 
-use super::entrances::{Entrance, entrances, flat, street_doors};
+use super::entrances::{Entrance, entrances, street_doors};
 use super::level::placement_sources;
 use super::script::{Argument, CREATE_PICKUP, CREATE_PICKUP_WITH_AMMO, Script};
 use super::{MarkerPositions, ReadFile, SCRIPT_FILE, Spot, listed_spots, required};
@@ -139,7 +139,7 @@ fn spots_of(kind: &'static str, what: &str, place: [f64; 3], notes: [Option<Stri
 {
     let [_, _, height] = place;
     let is_inside = height >= INDOOR_HEIGHT;
-    let places = if is_inside { street_doors(doors, place, None).into_iter().map(|door| return door.on_the_map()).collect() } else { vec![flat(place)] };
+    let places = if is_inside { street_doors(doors, place, None).into_iter().map(|door| return door.place).collect() } else { vec![place] };
     let inside = is_inside.then(|| return "Inside the building".to_string());
     let high = (kind == PARACHUTE).then(|| return format!("{height:.0} m above the sea"));
     let note: Vec<String> = notes.into_iter().chain([inside, high]).flatten().collect();

@@ -18,11 +18,12 @@ fn identity(install: &Install, codec_id: &str) -> String
     .expect("identity present");
 }
 
-fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
+/// Places by their two numbers on the map and their height.
+fn unnamed(places: &[[f64; 3]]) -> Vec<MarkerPosition>
 {
-    return worlds
+    return places
         .iter()
-        .map(|world| return MarkerPosition { id: None, world: *world, ..MarkerPosition::default() })
+        .map(|[x, y, height]| return MarkerPosition { world: [*x, *y], height: Some(*height), ..MarkerPosition::default() })
         .collect();
 }
 
@@ -47,7 +48,7 @@ fn gta_sa_positions_come_from_the_script_and_the_level_files()
     install.write("data/script/main.scm", &script.concat());
     assert_eq!(
         positions(&install, "gta-sa.snapshot-positions"),
-        Ok(unnamed(&[[1.5, -2.5], [-8.0, 4.0]]))
+        Ok(unnamed(&[[1.5, -2.5, 12.0], [-8.0, 4.0, 12.0]]))
     );
     let error = positions(&install, "gta-sa.oyster-positions").expect_err("no oysters");
     assert!(error.contains("creates no oysters"), "{error}");
@@ -64,7 +65,7 @@ fn gta_sa_positions_come_from_the_script_and_the_level_files()
     );
     assert_eq!(
         positions(&install, "gta-sa.tag-positions"),
-        Ok(unnamed(&[[2046.4, -1635.8]]))
+        Ok(unnamed(&[[2046.4, -1635.8, 13.5]]))
     );
     let error = positions(&install, "gta-sa.door-positions").expect_err("no doors yet");
     assert!(error.contains("has a door"), "{error}");
@@ -80,7 +81,7 @@ fn gta_sa_positions_come_from_the_script_and_the_level_files()
     );
     assert_eq!(
         positions(&install, "gta-sa.door-positions"),
-        Ok(unnamed(&[[5.5, -6.5], [7.0, 8.0]])),
+        Ok(unnamed(&[[5.5, -6.5, 1.0], [7.0, 8.0, 1000.0]])),
         "a save numbers the doors in this order"
     );
 }
@@ -109,12 +110,12 @@ fn gta_sa_doors_and_pickups_have_a_name_and_a_note()
     }
     script.extend_from_slice(&[2, 0xd0, 0x2d]);
     install.write("data/script/main.scm", &script);
-    let told = |id: &str, name: Option<&str>, note: &str, world: [f64; 2]| {
-        return MarkerPosition { id: Some(id.to_string()), world, name: name.map(str::to_string), note: Some(note.to_string()), ..MarkerPosition::default() };
+    let told = |id: &str, name: Option<&str>, note: &str, [x, y, height]: [f64; 3]| {
+        return MarkerPosition { id: Some(id.to_string()), world: [x, y], height: Some(height), name: name.map(str::to_string), note: Some(note.to_string()), ..MarkerPosition::default() };
     };
-    assert_eq!(positions(&install, "gta-sa.pickup-positions"), Ok(vec![told("weapon", Some("AK-47"), "60 rounds", [1.5, -2.5])]));
-    let lift = MarkerPosition { end: Some([7.0, 9.0]), ..told("passage", Some("Way up"), "Comes out 300 m further up", [7.0, 8.0]) };
-    let door = MarkerPosition { id: Some("building".to_string()), world: [5.5, -6.5], ..MarkerPosition::default() };
+    assert_eq!(positions(&install, "gta-sa.pickup-positions"), Ok(vec![told("weapon", Some("AK-47"), "60 rounds", [1.5, -2.5, 12.0])]));
+    let lift = MarkerPosition { end: Some([7.0, 9.0]), ..told("passage", Some("Way up"), "Comes out 300 m further up", [7.0, 8.0, 1.0]) };
+    let door = MarkerPosition { id: Some("building".to_string()), world: [5.5, -6.5], height: Some(1.0), ..MarkerPosition::default() };
     assert_eq!(positions(&install, "gta-sa.entrance-positions"), Ok(vec![door, lift]));
     let error = positions(&install, "gta-sa.activity-positions").expect_err("no archive").to_string();
     assert!(error.contains("`models/gta3.img`"), "{error}");
@@ -135,14 +136,15 @@ $Tagging Spot:\t\"tagging_spots_spot00\"\r\n$Pos:\t<1.0 9.0 2.0>\r\n";
             ("exploration.cts", b"#Navpoints\r\n"),
         ]),
     );
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
+    let at = |id: &str, world, height| return MarkerPosition { id: Some(id.to_string()), world, height, ..MarkerPosition::default() };
     assert_eq!(
         positions(&install, "saints-row-2.tag-positions"),
-        Ok(vec![at("tagging_spots_spot00", [1.0, 2.0]), at("tagging_spots_spot01", [4.0, -6.0])])
+        Ok(vec![at("tagging_spots_spot00", [1.0, 2.0], Some(9.0)), at("tagging_spots_spot01", [4.0, -6.0], Some(9.0))])
     );
     assert_eq!(
         positions(&install, "saints-row-2.stunt-jump-positions"),
-        Ok(vec![at("stunt_jumps_$t001", [7.0, 8.0])])
+        Ok(vec![at("stunt_jumps_$t001", [7.0, 8.0], None)]),
+        "a jump is in the air"
     );
     for (codec_id, reason) in [
         ("saints-row-2.secret-area-positions", "found no place in `exploration.cts`"),
@@ -180,12 +182,12 @@ fn saints_row_2_places_what_the_tables_and_the_city_file_say()
             ("sr2_city.city_pc", &city),
         ]),
     );
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
+    let at = |id: &str, world, height| return MarkerPosition { id: Some(id.to_string()), world, height, ..MarkerPosition::default() };
     assert_eq!(
         positions(&install, "saints-row-2.race-positions"),
-        Ok(vec![at("bike", [3.0, 4.0]), at("gold-bike", [3.0, 4.0])])
+        Ok(vec![at("bike", [3.0, 4.0], Some(9.0)), at("gold-bike", [3.0, 4.0], Some(9.0))])
     );
-    assert_eq!(positions(&install, "saints-row-2.territory-positions"), Ok(vec![at("Docks", [5.0, 10.0])]));
+    assert_eq!(positions(&install, "saints-row-2.territory-positions"), Ok(vec![at("Docks", [5.0, 10.0], None)]));
     let error = positions(&install, "saints-row-2.crib-positions").expect_err("no cribs");
     assert!(error.contains("cribs"), "{error}");
 }
@@ -214,7 +216,7 @@ fn gta_iv_and_gta_v_say_what_the_install_lacks()
 #[test]
 fn city_places_are_read_from_a_loose_file_and_from_an_archive()
 {
-    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world, ..MarkerPosition::default() };
+    let at = |id: &str, world, height| return MarkerPosition { id: Some(id.to_string()), world, height: Some(height), ..MarkerPosition::default() };
     let loose = Install::new("sr2-city-loose");
     loose.write(
         "Mods/cds_sr2_city.cts",
@@ -222,7 +224,7 @@ fn city_places_are_read_from_a_loose_file_and_from_an_archive()
 $Navpoint: cds_sr2_city_a\n$Pos: <9 9 9>\n\
 $Navpoint: \"other\"\n$Pos: <4 5 6>\n",
     );
-    assert_eq!(positions(&loose, "saints-row-2.cds-positions"), Ok(vec![at("cds_sr2_city_a", [1.5, 3.5])]));
+    assert_eq!(positions(&loose, "saints-row-2.cds-positions"), Ok(vec![at("cds_sr2_city_a", [1.5, 3.5], 2.5)]));
     assert_eq!(
         identity(&loose, "saints-row-2.cds-positions"),
         "sha256:6695be4b4e838b4f515a8c8fe8c5ee5f83694e30b46d3a34b1c1c2858e7befde"
@@ -234,5 +236,5 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n",
     let archived = Install::new("sr2-city-archived");
     let content = b"$Navpoint: cds_sr2_city_vpp\n$Pos: <7 8 9>\n";
     archived.write("city.vpp_pc", &pack_vpp(&[("cds_sr2_city.cts", content)]));
-    assert_eq!(positions(&archived, "saints-row-2.cds-positions"), Ok(vec![at("cds_sr2_city_vpp", [7.0, 9.0])]));
+    assert_eq!(positions(&archived, "saints-row-2.cds-positions"), Ok(vec![at("cds_sr2_city_vpp", [7.0, 9.0], 8.0)]));
 }

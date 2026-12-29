@@ -144,6 +144,11 @@ fn answer(places: ItemPlaces) -> Value
     return match places
     {
         ItemPlaces::Listed(positions) => json!({ "positions": positions }),
+        ItemPlaces::Raised(places) =>
+        {
+            let (positions, heights): (Vec<[f64; 2]>, Vec<Option<f64>>) = places.into_iter().unzip();
+            json!({ "positions": positions, "heights": heights })
+        }
         ItemPlaces::Spans(spans) =>
         {
             let (positions, ends): (Vec<[f64; 2]>, Vec<[f64; 2]>) = spans.into_iter().map(|span| return (span.start, span.end)).unzip();
@@ -158,6 +163,7 @@ fn answer(places: ItemPlaces) -> Value
         ItemPlaces::Told(told) => json!({
             "positions": told.iter().map(|spot| return spot.place).collect::<Vec<_>>(),
             "ids": told.iter().map(|spot| return spot.kind).collect::<Vec<_>>(),
+            "heights": told.iter().map(|spot| return spot.height).collect::<Vec<_>>(),
             "names": told.iter().map(|spot| return spot.name).collect::<Vec<_>>(),
             "notes": told.iter().map(|spot| return spot.note.as_deref()).collect::<Vec<_>>(),
         }),

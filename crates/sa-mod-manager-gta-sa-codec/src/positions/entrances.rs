@@ -173,7 +173,7 @@ fn spot(door: &Entrance, doors: &[Entrance], text: &TextFile<'_>) -> Spot
     let name = text.text(&door.name).filter(|_| return !door.name.is_empty());
     let Some(exit) = other_end(door, doors) else
     {
-        return Spot { name, note: door.access(), ..Spot::new(kind, door.on_the_map()) };
+        return Spot { name, note: door.access(), ..Spot::new(kind, door.place) };
     };
     let ([_, _, from], [_, _, to]) = (door.place, exit);
     let climb = to - from;
@@ -186,7 +186,7 @@ fn spot(door: &Entrance, doors: &[Entrance], text: &TextFile<'_>) -> Spot
     {
         ("Way through".to_string(), format!("Comes out {:.0} m away", distance(door.place, exit)))
     };
-    return Spot { name: Some(name), note: Some(note), end: Some(flat(exit)), ..Spot::new(PASSAGE, door.on_the_map()) };
+    return Spot { name: Some(name), note: Some(note), end: Some(flat(exit)), ..Spot::new(PASSAGE, door.place) };
 }
 
 /// Where a door comes out that leads into no interior: at the other door of its

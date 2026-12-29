@@ -188,7 +188,7 @@ fn models() -> Vec<&'static str>
 
 fn unnamed(place: [f64; 2]) -> Spot
 {
-    return Spot::new("", place);
+    return Spot::on_the_ground("", place);
 }
 
 fn in_building(door: &Entrance, what: Option<String>, text: &TextFile<'_>) -> Spot
@@ -197,7 +197,7 @@ fn in_building(door: &Entrance, what: Option<String>, text: &TextFile<'_>) -> Sp
     return Spot {
         name: text.text(&door.name),
         note: (!note.is_empty()).then(|| return note.join(". ")),
-        ..Spot::new("", door.on_the_map())
+        ..Spot::new("", door.place)
     };
 }
 
@@ -222,7 +222,7 @@ fn with_objects(things: &[Thing], objects: &[PlacedObject], doors: &[Entrance], 
     }
     let mut spots: Vec<Spot> = groups
         .iter()
-        .filter_map(|group| return Some(Spot { note: Some(told(things, group)), ..Spot::new("", flat(group.first()?.place)) }))
+        .filter_map(|group| return Some(Spot { note: Some(told(things, group)), ..Spot::new("", group.first()?.place) }))
         .collect();
     let mut rooms: Vec<(&Entrance, Vec<&PlacedObject>)> = Vec::new();
     for object in inside

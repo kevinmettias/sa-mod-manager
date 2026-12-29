@@ -5,6 +5,7 @@
 //! or is drawn out anywhere in it is put in the middle of the hood.
 
 use crate::city::{city, files};
+use sa_mod_manager_volition_codecs::saints_row_3::Spot;
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use serde_json::{Value, json};
 
@@ -87,10 +88,12 @@ pub(crate) fn marker_positions() -> Value
 {
     let city = city(files());
     let places = VEHICLES.iter().chain(&TARGETS).filter_map(|(item, name)| return Some((*item, city.place_called(name)?)));
-    let (ids, positions): (Vec<&str>, Vec<[f64; 2]>) = places.unzip();
+    let (ids, spots): (Vec<&str>, Vec<Spot>) = places.unzip();
     if ids.is_empty()
     {
         refuse("the zones of the city hold none of the places that the phone lists");
     }
-    return json!({ "positions": positions, "ids": ids });
+    let positions: Vec<[f64; 2]> = spots.iter().map(|spot| return spot.position).collect();
+    let heights: Vec<Option<f64>> = spots.iter().map(|spot| return spot.height).collect();
+    return json!({ "positions": positions, "ids": ids, "heights": heights });
 }

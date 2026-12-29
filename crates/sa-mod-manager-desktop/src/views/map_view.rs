@@ -385,7 +385,9 @@ impl ManagerWindow
                 let is_alone = self.map_panel.is_alone;
                 let on_route = OnRoute::of(&self.map_panel, marker);
                 let near = near_to(&self.map_panel, &map, marker);
-                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route, near: &near };
+                let world = self.map_panel.flight.known_world();
+                let how_high = map.place(marker).and_then(|place| return world?.how_high(place, map.height_at(place)?));
+                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route, near: &near, how_high };
                 let ground = WindowsOverMap::of(ui.ctx(), &self.map_panel, &map).ground_of_card(canvas);
                 if let Some(menu) = self.map_panel.card_menu_wanted.take()
                 {

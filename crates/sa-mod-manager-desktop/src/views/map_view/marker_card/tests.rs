@@ -113,6 +113,7 @@ fn all_that_can_be_done_with_an_item_fits_in_one_line_of_the_card()
         is_alone: true,
         on_route: OnRoute::NoRoute,
         near: &[],
+        how_high: None,
     };
     let context = egui::Context::default();
     // The first frame does not know yet how large the letters are.
@@ -129,4 +130,16 @@ fn all_that_can_be_done_with_an_item_fits_in_one_line_of_the_card()
             });
         });
     }
+}
+
+#[test]
+fn the_height_of_a_thing_says_whether_to_look_up_or_down()
+{
+    let words = |how_high: HowHigh| return how_high_in_words(how_high, true);
+    assert_eq!(words(HowHigh::UnderWater(7.2)), "Under water, 7 m deep");
+    assert_eq!(words(HowHigh::Below), "Below the surface");
+    assert_eq!(words(HowHigh::Up(39.4)), "Up high, 39 m above the ground around it");
+    assert_eq!(words(HowHigh::Covered(None)), "Under a roof or a bridge");
+    assert_eq!(words(HowHigh::Covered(Some(14.0))), "Under a roof or a bridge, 14 m above the ground around it");
+    assert_eq!(how_high_in_words(HowHigh::Up(39.4), false), "Up high", "nobody says what this game counts in");
 }

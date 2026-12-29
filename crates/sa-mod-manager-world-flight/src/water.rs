@@ -25,7 +25,7 @@ impl Water
     pub(crate) fn of(world: &World, least: [f32; 2], most: [f32; 2]) -> Self
     {
         let whole = (most[0] - least[0]) * (most[1] - least[1]);
-        let level = sea_level(world, whole * POND);
+        let level = level_of_sea(world, (least, most));
         let is_sea = |corners: &[[f32; 3]; 3]| return corners.iter().all(|corner| return (corner[2] - level).abs() < LEVEL);
         let covered: f32 = world.water.iter().filter(|face| return is_sea(&face.corners)).map(|face| return area(&face.corners)).sum();
         let has_sea = covered > whole * COVERED;
@@ -53,9 +53,26 @@ impl Water
     }
 }
 
+/// How high a face of water is at a place that it covers.
+pub(crate) fn level_at([one, two, three]: &[[f32; 3]; 3], [x, y]: [f32; 2]) -> Option<f32>
+{
+    let part = |[from_x, from_y, _]: &[f32; 3], [to_x, to_y, _]: &[f32; 3]| return (to_x - from_x) * (y - from_y) - (to_y - from_y) * (x - from_x);
+    let parts = [part(two, three), part(three, one), part(one, two)];
+    let is_inside = parts.iter().all(|part| return *part >= 0.0) || parts.iter().all(|part| return *part <= 0.0);
+    let whole: f32 = parts.iter().sum();
+    let weighed: f32 = parts.iter().zip([one, two, three]).map(|(part, corner)| return part * corner[2]).sum();
+    return (is_inside && whole.abs() > f32::EPSILON).then(|| return weighed / whole);
+}
+
 fn area([one, two, three]: &[[f32; 3]; 3]) -> f32
 {
     return ((two[0] - one[0]) * (three[1] - one[1]) - (two[1] - one[1]) * (three[0] - one[0])).abs() / 2.0;
+}
+
+/// The height of the sea of a world with these corners.
+pub(crate) fn level_of_sea(world: &World, (least, most): ([f32; 2], [f32; 2])) -> f32
+{
+    return sea_level(world, (most[0] - least[0]) * (most[1] - least[1]) * POND);
 }
 
 /// The height of the water that covers the most, if that is more than `least`; else nought,
@@ -77,6 +94,7 @@ fn sea_level(world: &World, least: f32) -> f32
 mod tests
 {
     use super::*;
+    use crate::Scene;
     use sa_mod_manager_world_scene::WaterFace;
 
     fn square(side: f32, height: f32) -> [WaterFace; 2]
@@ -96,6 +114,22 @@ mod tests
         assert_eq!(water.corners.len(), 4 * 3 + 4 * 6);
         let lowest = water.corners.iter().map(|corner| return corner[2]).fold(f32::MAX, f32::min);
         assert!((lowest - 5.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn what_lies_in_a_lake_has_its_water_over_it()
+    {
+        let world = World { water: [square(1000.0, 0.0), square(100.0, 40.0)].concat(), ..World::default() };
+        let scene = Scene::of(world);
+        let is_level = |place: [f32; 3], level: f32| assert!(scene.water_over(place).is_some_and(|found| return (found - level).abs() < 1e-3), "{place:?}");
+        is_level([50.0, 50.0, 35.0], 40.0);
+        is_level([500.0, 50.0, -7.0], 0.0);
+        assert!(scene.sea_level().abs() < 1e-3);
+        let low = Scene::of(World { water: square(1000.0, -8.0).to_vec(), ..World::default() });
+        assert!((low.sea_level() + 8.0).abs() < 0.2, "a game can have its sea below nought");
+        assert_eq!([scene.water_over([50.0, 50.0, 45.0]), scene.water_over([500.0, 50.0, 3.0]), scene.water_over([2000.0, 50.0, -7.0])], [None; 3]);
+        let slope = [[0.0, 0.0, 0.0], [10.0, 0.0, 10.0], [0.0, 10.0, 0.0]];
+        assert!(level_at(&slope, [5.0, 2.0]).is_some_and(|level| return (level - 5.0).abs() < 1e-3));
     }
 
     #[test]

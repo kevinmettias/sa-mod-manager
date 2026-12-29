@@ -32,6 +32,10 @@ pub(crate) fn listed(found: MarkerPositions) -> Value
     {
         answer.insert("ids".to_string(), json!(found.ids));
     }
+    if found.heights.iter().any(Option::is_some)
+    {
+        answer.insert("heights".to_string(), json!(found.heights));
+    }
     if found.ends.iter().any(Option::is_some)
     {
         answer.insert("ends".to_string(), json!(found.ends));

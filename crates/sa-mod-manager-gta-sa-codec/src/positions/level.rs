@@ -44,7 +44,7 @@ impl LevelFile
 
 /// Every object whose model is a gang tag, in the order the game loads them:
 /// the level file's `IPL` lines, then each file's instances.
-pub(super) fn tag_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
+pub(super) fn tag_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 3]>, CodecError>
 {
     let level = LevelFile::read(read)?;
     let mut models = Vec::new();
@@ -91,9 +91,9 @@ pub(super) fn tag_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecEr
 }
 
 /// An `inst` row: id, model name, interior, x, y, z, rotation (4), lod.
-fn instance_position(row: &[String]) -> Option<[f64; 2]>
+fn instance_position(row: &[String]) -> Option<[f64; 3]>
 {
-    return Some([row.get(3)?.parse().ok()?, row.get(4)?.parse().ok()?]);
+    return Some([row.get(3)?.parse().ok()?, row.get(4)?.parse().ok()?, row.get(5)?.parse().ok()?]);
 }
 
 /// The numbers of the models with these names, given in small letters.
@@ -214,7 +214,7 @@ fn doors(read: ReadFile<'_>) -> Result<Vec<Door>, CodecError>
 /// The place of every door, in the order the game loads them. A save names a
 /// door by its number in this order: the doors the player went through to be
 /// where he is (`enex.path`), the first of them outside.
-pub(super) fn door_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
+pub(super) fn door_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 3]>, CodecError>
 {
     let doors = doors(read)?;
     if doors.is_empty()
@@ -223,7 +223,7 @@ pub(super) fn door_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecE
             "no placement file listed in `{LEVEL_FILE}` has a door"
         )));
     }
-    return Ok(doors.iter().map(Door::place).collect());
+    return Ok(doors.iter().map(|door| return door.point).collect());
 }
 
 /// The place in front of each door outside whose interior has one of these names, given in
