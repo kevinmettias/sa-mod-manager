@@ -270,7 +270,8 @@ mark = { done = 1, undone = 0 }
 early = { level = "fine" }
 item = [
     { id = "bloodring", name = "Blood Ring", state = { field = "script.global[1941]" }, mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 152 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
-    { id = "kickstart", name = "Kickstart", state = { field = "script.global[90]" } },
+    # The game parks the Dune with the first win only, which it knows by this flag.
+    { id = "kickstart", name = "Kickstart", state = { field = "script.global[90]" }, mark = { done = 1, undone = 0, with = [ { array = "car_generator", where = { field = "index", equals = 232 }, field = "cars_to_generate", done = 65535, undone = 0 } ] } },
     { id = "chiliad-challenge", name = "Chiliad Challenge", state = { field = "script.global[1801]" } },
     { id = "bmx-challenge", name = "BMX challenge", state = { field = "script.global[2795]" } },
     { id = "nrg-500-challenge", name = "NRG-500 challenge", state = { field = "script.global[2796]" } },

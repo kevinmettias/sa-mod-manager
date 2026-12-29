@@ -459,6 +459,38 @@ Not proven: guides disagree whether tags count before Tagging Up Turf (nothing i
 locks them, so they are open from the start), and some calls come an hour of game time after the mission
 that is named here.
 
+## What each item brings
+
+The `reward` of [`story.toml`](../../packages/gta-sa/story.toml) is **script** throughout, but for the pay of the
+stunt jumps, which is **reversed**. A later save of the game in save 1 shows four of them (**measured**): with 8-Track
+the Monster and the Hotring Racer are on, and no other car generator has changed; with the jobs CJ is fireproof, never
+tires, and is paid by prostitutes. The sums of money were not checked.
+
+| What | Where it stands |
+|---|---|
+| Money | `ADD_SCORE` (0109) behind the text for a passed mission |
+| Respect | `AWARD_PLAYER_MISSION_RESPECT` (0998). The points are those of the missions alone, which is one part of the total respect. The text on the screen names no number, and the number handed to it is wrong for five missions: Robbing Uncle Sam (10 for 5), Up, Up and Away! (0 for 25), A Home In The Hills (4 for 40), Cut Throat Business (4 for 50) and Beat Down on B Dup (10 for 40) |
+| Vehicles | `SWITCH_CAR_GENERATOR` (014C) with 101. Only those count that the first script switches off (0): a few missions put parked vehicles away and bring them back |
+| Money by the day | `CREATE_PROTECTION_PICKUP`: $10,000 for the airfield, $8,000 for the showroom, $5,000 for Zero's shop, $2,000 each for trucking, the quarry, the valets and the couriers. It piles up to one day's money |
+| Gang districts | the script `TCASH` pays $50 a day for each percent of the 53 districts, and $100 once both other cities are open (stat 181 above 1); a district is 1.9%. The money waits in front of the Johnson House and piles up to $10,000 |
+| Races | each first win of the 25 races on the streets and in the air adds one to `[2330]` and pays $10,000; the one that brings it to 25 pays $1,000,000. High Stakes, Low-Rider pays $1,000, Wu Zi Mu $5,000 and Farewell, My Love nothing, but they count |
+| Schools | the driving school compares the best score of each test with 70, 85 and 100, and so does the pilot school; the other two keep a flag for each medal |
+| Export lists | the price of the car and, with the 10th, 20th and 30th, $50,000, $100,000 and $200,000 more. The ten models of each list are set where the board is filled |
+| Collections | four weapons each, made with `CREATE_PICKUP_WITH_AMMO`; the tags also change the weapons of the gang |
+| Girlfriends | the car at 50%, the gift at 100%. Barbara switches the penalties of an arrest off and Katie those of a death, for as long as they are with CJ |
+| Stunt jumps | $500 each, as the script registers them; the program pays $10,000 for the last (`StuntJumpManager.cpp`) |
+
+- Each of these vehicles stands in the block of car generators of both saves, with the model and the place of the
+  script. In save 1 the Savanna of Cesar Vialpando is on, which is done there, and all others are off; in save 2
+  all are off (measured).
+- **100% of the game** brings $1,000,000, a Rhino and a Hydra in Ganton. No item stands for it.
+- **Aircraft** on roofs, on the water and at the airport of San Fierro, 23 in all, are switched on by the pilot
+  school after a test, once the flying skill is at 180 of 1,000, whatever the medals. Each test that is passed adds
+  60, so three are enough. One of them is the Maverick on the Emerald Isle, which Misappropriation only puts away
+  and brings back.
+- The $30,000 in the scripts of the three gyms are never paid: nothing calls that part.
+- Customs Fast Track pays $5,000 times the health of the car over 1,000.
+
 ## Skills
 
 [`skills.toml`](../../packages/gta-sa/skills.toml) says how each skill is trained. The levels are stats of the
@@ -585,12 +617,12 @@ categories that count.
 | Schools | the flag; the driving school switches on car generators 150 and 151 | driving and cycling skill |
 | Vehicle jobs | the flag and the reward: nitro for taxis, maximum health (stat 24 at 1000, 176 in `player_info`), fireproof, maximum armor 150, money from prostitutes | the $50,000 for freight |
 | Burglary | the flag, `[1790]` and the reward `player_info.infinite_run` | the $3,000 |
-| Stadium events and challenges | the flag; Blood Ring switches on car generator 152 | prize money |
+| Stadium events and challenges | the flag; Blood Ring switches on car generator 152 and Kickstart 232, the Dune. The script parks both with the first win only, so a flag alone would lose them | prize money |
 | Gym fighting styles | the flag and the style of the player: 5 boxing, 6 kung fu, 7 kickboxing | |
 | Shooting range | `[1861]` and stat 174, the rounds won, 3 for each weapon in order. Both hold the same number, also when one of them is edited | weapon skill |
 | Gang territories | the enemy's strength goes to Grove Street, 40 as in the strongest districts; the color on the map, which the game computes from the strengths; stat 236. A district that is given back goes to the gang that has it in a new game, and to the Ballas where that is Grove Street | the number of districts taken over |
 | Girlfriends | the statistic and the script's number, and only for one CJ has met who has not left and is not dead | |
-| Gold medals | the score 100, or the boat school's three flags | |
+| Gold medals | the score 100, or the boat school's three flags | the vehicles for bronze, silver and gold in every test: the script keeps apart whether it has given them, and does so after the next test |
 | Triathlon | the flag | stamina, which the script fills after a win in Las Venturas |
 
 A car generator is switched on when `cars_to_generate` is 65535 (-1) and off at 0.

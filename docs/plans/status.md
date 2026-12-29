@@ -5436,3 +5436,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   of GTA IV or V under any other name was none. The size and the content are checked as before.
 - A file that is no save of a known game is refused with what to do about it, in the same words in the window and in
   the commands. The commands spoke of package save layouts and of save codec editing.
+
+### 2026-12-28 — San Andreas says what everything brings
+
+- More than 220 items of the checklist name what they bring: money, respect, the vehicles that are parked on the map from then
+  on, and what an asset earns a day. 11 entries did. The races say that the last of all 25 pays $1,000,000.
+- The export lists name their ten cars each, where they said "the cars on the board there".
+- It is read from the game's mission script; how, and what was left out, stands in `docs/formats/gta-sa-progress.md`.
+- Marking Kickstart in a save also parks its Dune. The game does that with the first win only, which it knows by the
+  same flag, so the car was lost for good.
+- A gang district says what it earns: about $95 a day, and $190 once the other two cities are open. The hours, days,
+  skills and prices of the whole package were compared with the script; only the lung capacity for Amphibious Assault
+  was vague.

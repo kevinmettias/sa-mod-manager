@@ -150,7 +150,7 @@ every = 250
 [[skill]]
 item = "skills/flying"
 group = "Vehicles"
-good_for = "how steady aircraft fly; at 180 the gates of the airports open"
+good_for = "how steady aircraft fly; at 180 the gates of the airports open, and with the next test of the pilot school 23 aircraft stand on roofs, on the water and at the airports"
 
 [[skill.way]]
 do = "Pass all ten tests of the pilot school"

@@ -1,5 +1,5 @@
 # Grand Theft Auto: San Andreas (PC): when each checklist item opens, and when it is too late.
-# Read from the mission script of the game (main.scm). The evidence stands in
+# Read from the mission script of the game (main.scm), and so is what each brings. The evidence stands in
 # docs/formats/gta-sa-progress.md.
 #
 # Hardly anything in this game can be missed for good: two girlfriends, and nothing else in the checklist.
@@ -263,72 +263,121 @@ state = { field = "script.global[364]", equals = 4294966297 }
 # --------------------
 
 [[available]]
-items = [
-    "missions_los_santos/big-smoke",
-    "missions_los_santos/ryder",
-    "missions_los_santos/tagging-up-turf",
-    "missions_los_santos/cleaning-the-hood",
-    "missions_los_santos/drive-thru",
-    "missions_los_santos/nines-and-aks",
-    "missions_los_santos/drive-by",
-    "missions_los_santos/sweets-girl",
-    "missions_los_santos/cesar-vialpando",
-]
-in_order = true
+items = ["missions_los_santos/big-smoke"]
+reward = "3 respect"
+
+[[available]]
+items = ["missions_los_santos/ryder"]
+after = ["missions_los_santos/big-smoke"]
+reward = "3 respect"
+
+[[available]]
+items = ["missions_los_santos/tagging-up-turf"]
+after = ["missions_los_santos/ryder"]
+reward = "$200 and 3 respect"
+
+[[available]]
+items = ["missions_los_santos/cleaning-the-hood"]
+after = ["missions_los_santos/tagging-up-turf"]
+reward = "3 respect"
+
+[[available]]
+items = ["missions_los_santos/drive-thru"]
+after = ["missions_los_santos/cleaning-the-hood"]
+reward = "$200 and 5 respect"
+
+[[available]]
+items = ["missions_los_santos/nines-and-aks"]
+after = ["missions_los_santos/drive-thru"]
+reward = "4 respect"
+
+[[available]]
+items = ["missions_los_santos/drive-by"]
+after = ["missions_los_santos/nines-and-aks"]
+reward = "$500 and 6 respect"
+
+[[available]]
+items = ["missions_los_santos/sweets-girl"]
+after = ["missions_los_santos/drive-by"]
+reward = "7 respect"
+
+[[available]]
+items = ["missions_los_santos/cesar-vialpando"]
+after = ["missions_los_santos/sweets-girl"]
+reward = "Twice your stake, and a Savanna in Willowfield"
 
 [[available]]
 items = ["missions_los_santos/doberman"]
 after = ["missions_los_santos/cesar-vialpando", "missions_los_santos/burning-desire"]
 call = "Officer Hernandez"
 place = "In front of the Ammu-Nation in Market, not at a house"
+reward = "40 respect"
 
 [[available]]
 items = ["missions_los_santos/los-sepulcros"]
 after = ["missions_los_santos/doberman"]
 hours = ["9:00", "17:00"]
 needs = ["Respect to lead two gang members"]
+reward = "10 respect"
 
 [[available]]
-items = [
-    "missions_los_santos/og-loc",
-    "missions_los_santos/running-dog",
-    "missions_los_santos/wrong-side-of-the-tracks",
-    "missions_los_santos/just-business",
-]
+items = ["missions_los_santos/og-loc"]
 after = ["missions_los_santos/nines-and-aks"]
-in_order = true
+reward = "5 respect"
+
+[[available]]
+items = ["missions_los_santos/running-dog"]
+after = ["missions_los_santos/og-loc"]
+reward = "3 respect"
+
+[[available]]
+items = ["missions_los_santos/wrong-side-of-the-tracks"]
+after = ["missions_los_santos/running-dog"]
+reward = "5 respect"
+
+[[available]]
+items = ["missions_los_santos/just-business"]
+after = ["missions_los_santos/wrong-side-of-the-tracks"]
+reward = "10 respect"
 
 [[available]]
 items = ["missions_los_santos/home-invasion"]
 after = ["missions_los_santos/drive-by"]
 hours = ["12:00", "20:00"]
+reward = "3 respect"
 
 [[available]]
 items = ["missions_los_santos/catalyst"]
 after = ["missions_los_santos/home-invasion"]
+reward = "7 respect"
 
 [[available]]
 items = ["missions_los_santos/robbing-uncle-sam"]
 after = ["missions_los_santos/catalyst"]
+reward = "5 respect"
 
 [[available]]
 items = ["missions_los_santos/lifes-a-beach"]
 after = ["missions_los_santos/og-loc"]
 hours = ["22:00", "6:00"]
+reward = "3 respect"
 
 [[available]]
 items = ["missions_los_santos/madd-doggs-rhymes"]
 after = ["missions_los_santos/lifes-a-beach"]
+reward = "4 respect"
 
 [[available]]
 items = ["missions_los_santos/management-issues"]
 after = ["missions_los_santos/madd-doggs-rhymes"]
 hours = ["12:00", "5:00"]
+reward = "5 respect"
 
 [[available]]
 items = ["missions_los_santos/house-party"]
 after = ["missions_los_santos/management-issues"]
 when = "20:00 to 6:00 for the second part"
+reward = "10 respect"
 note = "It has two parts."
 
 [[available]]
@@ -348,6 +397,7 @@ after = [
     "missions_los_santos/robbing-uncle-sam", "missions_los_santos/house-party",
     "missions_los_santos/gray-imports", "races/high-stakes-low-rider",
 ]
+reward = "15 respect"
 
 [[available]]
 items = ["missions_los_santos/the-green-sabre"]
@@ -365,24 +415,68 @@ after = ["missions_los_santos/the-green-sabre"]
 
 # After the first robbery Catalina waits until Cesar was met at the trailer park, which needs Body Harvest.
 [[available]]
-items = [
-    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
-    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
-]
+items = ["missions_badlands/tanker-commander"]
 after = ["missions_badlands/badlands"]
 until = [
     "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
     "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
 ]
+reward = "$5,000"
 note = "Choose any one of the four; the other three wait until Body Harvest is done and you have met Cesar in Angel Pine."
 
 [[available]]
-items = [
+items = ["missions_badlands/against-all-odds"]
+after = ["missions_badlands/badlands"]
+until = [
     "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
     "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
 ]
+reward = "$2,000"
+note = "Choose any one of the four; the other three wait until Body Harvest is done and you have met Cesar in Angel Pine."
+
+[[available]]
+items = ["missions_badlands/local-liquor-store"]
+after = ["missions_badlands/badlands"]
+until = [
+    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+]
+reward = "$1,000"
+note = "Choose any one of the four; the other three wait until Body Harvest is done and you have met Cesar in Angel Pine."
+
+[[available]]
+items = ["missions_badlands/small-town-bank"]
+after = ["missions_badlands/badlands"]
+until = [
+    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+]
+reward = "$10,000"
+note = "Choose any one of the four; the other three wait until Body Harvest is done and you have met Cesar in Angel Pine."
+
+[[available]]
+items = ["missions_badlands/tanker-commander"]
 after = ["missions_badlands/body-harvest"]
 place = "The trailer park in Angel Pine first, then Catalina's hut"
+reward = "$5,000"
+
+[[available]]
+items = ["missions_badlands/against-all-odds"]
+after = ["missions_badlands/body-harvest"]
+place = "The trailer park in Angel Pine first, then Catalina's hut"
+reward = "$2,000"
+
+[[available]]
+items = ["missions_badlands/local-liquor-store"]
+after = ["missions_badlands/body-harvest"]
+place = "The trailer park in Angel Pine first, then Catalina's hut"
+reward = "$1,000"
+
+[[available]]
+items = ["missions_badlands/small-town-bank"]
+after = ["missions_badlands/body-harvest"]
+place = "The trailer park in Angel Pine first, then Catalina's hut"
+reward = "$10,000"
 
 [[available]]
 items = ["missions_badlands/body-harvest"]
@@ -391,6 +485,7 @@ after = [
     { of = ["missions_badlands/tanker-commander", "missions_badlands/against-all-odds", "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank"], done = 1 },
 ]
 call = "The Truth, after your first robbery with Catalina"
+reward = "5 respect. Combine Harvesters on the fields"
 
 [[available]]
 items = ["races/wu-zi-mu"]
@@ -400,6 +495,7 @@ after = [
 ]
 call = "Cesar, after the second robbery"
 needs = ["A car, not a bike"]
+reward = "$5,000"
 
 [[available]]
 items = ["races/farewell-my-love"]
@@ -411,97 +507,139 @@ after = [
 [[available]]
 items = ["missions_badlands/are-you-going-to-san-fierro"]
 after = ["missions_badlands/body-harvest", "races/farewell-my-love"]
+reward = "15 respect"
 
 # --------------------
 # Missions: San Fierro
 # --------------------
 
 [[available]]
-items = [
-    "missions_san_fierro/wear-flowers-in-your-hair",
-    "missions_san_fierro/555-we-tip",
-    "missions_san_fierro/deconstruction",
-    "missions_san_fierro/photo-opportunity",
-    "missions_san_fierro/jizzy",
-    "missions_san_fierro/t-bone-mendez",
-    "missions_san_fierro/mike-toreno",
-    "missions_san_fierro/outrider",
-    "missions_san_fierro/snail-trail",
-]
+items = ["missions_san_fierro/wear-flowers-in-your-hair"]
 after = ["missions_badlands/are-you-going-to-san-fierro"]
-in_order = true
+
+[[available]]
+items = ["missions_san_fierro/555-we-tip"]
+after = ["missions_san_fierro/wear-flowers-in-your-hair"]
+
+[[available]]
+items = ["missions_san_fierro/deconstruction"]
+after = ["missions_san_fierro/555-we-tip"]
+
+[[available]]
+items = ["missions_san_fierro/photo-opportunity"]
+after = ["missions_san_fierro/deconstruction"]
+reward = "15 respect"
+
+[[available]]
+items = ["missions_san_fierro/jizzy"]
+after = ["missions_san_fierro/photo-opportunity"]
+reward = "$3,000 and 20 respect"
+
+[[available]]
+items = ["missions_san_fierro/t-bone-mendez"]
+after = ["missions_san_fierro/jizzy"]
+reward = "$5,000 and 20 respect"
+
+[[available]]
+items = ["missions_san_fierro/mike-toreno"]
+after = ["missions_san_fierro/t-bone-mendez"]
+reward = "$7,000 and 25 respect"
+
+[[available]]
+items = ["missions_san_fierro/outrider"]
+after = ["missions_san_fierro/mike-toreno"]
+reward = "$9,000 and 25 respect"
+
+[[available]]
+items = ["missions_san_fierro/snail-trail"]
+after = ["missions_san_fierro/outrider"]
 
 [[available]]
 items = ["missions_san_fierro/ice-cold-killa"]
 after = ["missions_san_fierro/snail-trail"]
 hours = ["20:00", "6:00"]
+reward = "$12,000 and 30 respect"
 
 [[available]]
 items = ["missions_san_fierro/pier-69"]
 after = ["missions_san_fierro/ice-cold-killa"]
+reward = "$15,000 and 40 respect"
 
 [[available]]
 items = ["missions_san_fierro/torenos-last-flight"]
 after = ["missions_san_fierro/pier-69"]
+reward = "$18,000 and 50 respect"
 
 [[available]]
 items = ["missions_san_fierro/mountain-cloud-boys"]
 after = ["missions_san_fierro/jizzy"]
 call = "Woozie, some time after Jizzy"
+reward = "$5,000 and 10 respect"
 
 [[available]]
 items = ["missions_san_fierro/ran-fa-li"]
 after = ["missions_san_fierro/mountain-cloud-boys"]
+reward = "$6,000 and 15 respect"
 
 [[available]]
 items = ["missions_san_fierro/lure"]
 after = ["missions_san_fierro/ran-fa-li"]
+reward = "$8,000 and 20 respect"
 
 [[available]]
 items = ["missions_san_fierro/amphibious-assault"]
 after = ["missions_san_fierro/lure"]
 hours = ["20:00", "6:00"]
-needs = ["Some lung capacity"]
-note = "Practise diving first."
+needs = ["More than 5% lung capacity"]
+reward = "$11,000 and 25 respect"
+note = "About a minute of diving gives that."
 
 [[available]]
 items = ["missions_san_fierro/the-da-nang-thang"]
 after = ["missions_san_fierro/amphibious-assault"]
+reward = "$15,000 and 30 respect"
 
 [[available]]
 items = ["missions_san_fierro/yay-ka-boom-boom"]
 after = ["missions_san_fierro/torenos-last-flight", "missions_san_fierro/the-da-nang-thang"]
+reward = "$25,000 and 60 respect"
 
 # Optional: car thefts for Wang Cars, and Zero.
 [[available]]
 items = ["missions_san_fierro/zeroing-in"]
 after = ["properties/wang-cars-showroom"]
+reward = "$5,000 and 5 respect. A Uranus in the showroom"
 
 [[available]]
 items = ["missions_san_fierro/test-drive"]
 after = ["missions_san_fierro/zeroing-in"]
+reward = "$5,000 and 5 respect. An Elegy and a Sultan in the showroom"
 
 [[available]]
 items = ["missions_san_fierro/customs-fast-track"]
 after = ["missions_san_fierro/test-drive"]
-reward = "The import and export board at the docks"
+reward = "Up to $5,000, less for each dent, and 5 respect. A Savanna in the showroom, and the import and export board at the docks"
 
 [[available]]
 items = ["missions_san_fierro/puncture-wounds"]
 after = ["missions_san_fierro/customs-fast-track"]
+reward = "$5,000 and 5 respect. A Stratum in the showroom, which earns $8,000 a day from now on"
 
 [[available]]
 items = ["missions_san_fierro/air-raid"]
 after = ["properties/zeros-rc-shop"]
 call = "Zero, after you have bought his shop"
+reward = "$3,000"
 
 [[available]]
 items = ["missions_san_fierro/supply-lines"]
 after = ["missions_san_fierro/air-raid"]
+reward = "$5,000"
 
 [[available]]
 items = ["missions_san_fierro/new-model-army"]
 after = ["missions_san_fierro/supply-lines"]
+reward = "$7,000. Zero's shop earns $5,000 a day from now on"
 
 # --------------------
 # Missions: The Desert
@@ -511,28 +649,38 @@ after = ["missions_san_fierro/supply-lines"]
 items = ["missions_desert/monster"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
 call = "A call sends you to the house in Tierra Robada"
+reward = "$1,000 to $5,000"
 
 [[available]]
-items = [
-    "missions_desert/highjack",
-    "missions_desert/interdiction",
-    "missions_desert/verdant-meadows",
-]
+items = ["missions_desert/highjack"]
 after = ["missions_desert/monster"]
-in_order = true
+reward = "$7,000"
+
+[[available]]
+items = ["missions_desert/interdiction"]
+after = ["missions_desert/highjack"]
+reward = "$1,000"
+
+[[available]]
+items = ["missions_desert/verdant-meadows"]
+after = ["missions_desert/interdiction"]
+reward = "Two Rhinos in the Restricted Area"
 
 [[available]]
 items = ["missions_desert/learning-to-fly"]
 after = ["properties/verdant-meadows-airfield"]
 needs = ["All ten tests of the pilot school, bronze is enough"]
+reward = "5 respect. A Rustler at the airfield, a Stuntplane once all ten tests are silver, and a Hunter once all are gold"
 
 [[available]]
 items = ["missions_desert/n-o-e"]
 after = ["missions_desert/learning-to-fly"]
+reward = "$15,000"
 
 [[available]]
 items = ["missions_desert/stowaway"]
 after = ["missions_desert/n-o-e"]
+reward = "$20,000"
 
 [[available]]
 items = ["missions_desert/black-project"]
@@ -543,24 +691,50 @@ hours = ["20:00", "6:00"]
 items = ["missions_desert/green-goo"]
 after = ["missions_desert/black-project"]
 call = "The Truth"
+reward = "$20,000. A jetpack at the airfield, which earns $10,000 a day from now on"
 
 # ----------------------
 # Missions: Las Venturas
 # ----------------------
 
 [[available]]
-items = [
-    "missions_las_venturas/fender-ketchup",
-    "missions_las_venturas/explosive-situation",
-    "missions_las_venturas/youve-had-your-chips",
-    "missions_las_venturas/don-peyote",
-    "missions_las_venturas/intensive-care",
-    "missions_las_venturas/the-meat-business",
-    "missions_las_venturas/fish-in-a-barrel",
-    "missions_las_venturas/freefall",
-]
+items = ["missions_las_venturas/fender-ketchup"]
 after = ["missions_desert/learning-to-fly"]
-in_order = true
+reward = "$5,000 and 10 respect"
+
+[[available]]
+items = ["missions_las_venturas/explosive-situation"]
+after = ["missions_las_venturas/fender-ketchup"]
+reward = "$7,000 and 15 respect"
+
+[[available]]
+items = ["missions_las_venturas/youve-had-your-chips"]
+after = ["missions_las_venturas/explosive-situation"]
+reward = "$10,000 and 20 respect"
+
+[[available]]
+items = ["missions_las_venturas/don-peyote"]
+after = ["missions_las_venturas/youve-had-your-chips"]
+reward = "5 respect"
+
+[[available]]
+items = ["missions_las_venturas/intensive-care"]
+after = ["missions_las_venturas/don-peyote"]
+reward = "$5,000 and 5 respect"
+
+[[available]]
+items = ["missions_las_venturas/the-meat-business"]
+after = ["missions_las_venturas/intensive-care"]
+reward = "$8,000 and 25 respect"
+
+[[available]]
+items = ["missions_las_venturas/fish-in-a-barrel"]
+after = ["missions_las_venturas/the-meat-business"]
+
+[[available]]
+items = ["missions_las_venturas/freefall"]
+after = ["missions_las_venturas/fish-in-a-barrel"]
+reward = "$15,000 and 30 respect"
 
 [[available]]
 items = ["missions_las_venturas/misappropriation"]
@@ -573,6 +747,7 @@ after = ["missions_las_venturas/misappropriation", "missions_las_venturas/freefa
 [[available]]
 items = ["missions_las_venturas/madd-dogg"]
 after = ["missions_las_venturas/the-meat-business"]
+reward = "10 respect"
 
 [[available]]
 items = ["missions_las_venturas/saint-marks-bistro"]
@@ -580,26 +755,39 @@ after = [
     "missions_las_venturas/freefall", "missions_las_venturas/high-noon", "missions_las_venturas/madd-dogg",
     "missions_desert/green-goo",
 ]
+reward = "$20,000 and 35 respect"
 
 [[available]]
-items = [
-    "missions_las_venturas/architectural-espionage",
-    "missions_las_venturas/key-to-her-heart",
-    "missions_las_venturas/dam-and-blast",
-    "missions_las_venturas/cop-wheels",
-]
+items = ["missions_las_venturas/architectural-espionage"]
 after = ["missions_las_venturas/explosive-situation"]
-in_order = true
+reward = "10 respect"
+
+[[available]]
+items = ["missions_las_venturas/key-to-her-heart"]
+after = ["missions_las_venturas/architectural-espionage"]
+reward = "15 respect"
+
+[[available]]
+items = ["missions_las_venturas/dam-and-blast"]
+after = ["missions_las_venturas/key-to-her-heart"]
+reward = "5 respect"
+
+[[available]]
+items = ["missions_las_venturas/cop-wheels"]
+after = ["missions_las_venturas/dam-and-blast"]
+reward = "20 respect"
 
 [[available]]
 items = ["missions_las_venturas/up-up-and-away"]
 after = ["missions_las_venturas/cop-wheels"]
 hours = ["20:00", "6:00"]
+reward = "25 respect. A Leviathan at the airfield"
 
 [[available]]
 items = ["missions_las_venturas/breaking-the-bank-at-caligulas"]
 after = ["missions_las_venturas/up-up-and-away", "missions_las_venturas/saint-marks-bistro"]
 needs = ["Millie's key card"]
+reward = "$100,000 and 100 respect"
 note = "She gives it at 35% progress; if she is gone, take it from her house."
 
 # ------------------------------
@@ -607,22 +795,34 @@ note = "She gives it at 35% progress; if she is gone, take it from her house."
 # ------------------------------
 
 [[available]]
-items = [
-    "missions_return/a-home-in-the-hills",
-    "missions_return/vertical-bird",
-    "missions_return/home-coming",
-    "missions_return/cut-throat-business",
-]
+items = ["missions_return/a-home-in-the-hills"]
 after = ["missions_las_venturas/saint-marks-bistro"]
-in_order = true
+reward = "40 respect. A Sparrow at the mansion"
+
+[[available]]
+items = ["missions_return/vertical-bird"]
+after = ["missions_return/a-home-in-the-hills"]
+reward = "$50,000. Hydras at the airfield, in Easter Basin and in the Restricted Area"
+
+[[available]]
+items = ["missions_return/home-coming"]
+after = ["missions_return/vertical-bird"]
+reward = "40 respect"
+
+[[available]]
+items = ["missions_return/cut-throat-business"]
+after = ["missions_return/home-coming"]
+reward = "50 respect. Karts in 15 places and Vortexes in 6, all over the state"
 
 [[available]]
 items = ["missions_return/beat-down-on-b-dup"]
 after = ["missions_return/home-coming"]
+reward = "40 respect"
 
 [[available]]
 items = ["missions_return/grove-4-life"]
 after = ["missions_return/beat-down-on-b-dup"]
+reward = "$10,000 and 40 respect"
 
 [[available]]
 items = ["missions_return/riot"]
@@ -632,11 +832,13 @@ after = ["missions_return/cut-throat-business", "missions_return/grove-4-life"]
 items = ["missions_return/los-desperados"]
 after = ["missions_return/riot"]
 needs = ["Respect to lead two gang members"]
+reward = "60 respect"
 
 [[available]]
 items = ["missions_return/end-of-the-line"]
 after = ["missions_return/los-desperados", { of = ["territories/*"], done = 19 }]
 needs = ["19 of the 53 gang districts"]
+reward = "$250,000 and 150 respect"
 note = "The game asks for more than a third of them."
 
 # -----
@@ -647,6 +849,7 @@ note = "The game asks for more than a third of them."
 items = ["races/high-stakes-low-rider"]
 after = ["missions_los_santos/cesar-vialpando"]
 needs = ["A lowrider"]
+reward = "$1,000"
 
 # One phone call opens all tournaments; within a tournament every race can be chosen at once.
 [[available]]
@@ -656,6 +859,7 @@ items = [
 ]
 after = ["schools/driving-school", "missions_desert/verdant-meadows"]
 place = "The tournament marker in Little Mexico, Los Santos"
+reward = "$10,000, or $1,000,000 for the last of all 25 races"
 
 [[available]]
 items = [
@@ -664,11 +868,13 @@ items = [
 ]
 after = ["schools/driving-school", "missions_desert/verdant-meadows"]
 place = "The tournament marker Downtown in San Fierro, near Wang Cars"
+reward = "$10,000, or $1,000,000 for the last of all 25 races"
 
 [[available]]
 items = ["races/sf-to-lv", "races/dam-rider", "races/desert-tricks", "races/lv-ringroad"]
 after = ["schools/driving-school", "missions_desert/verdant-meadows"]
 place = "The tournament marker by the freight depot in Las Venturas"
+reward = "$10,000, or $1,000,000 for the last of all 25 races"
 
 [[available]]
 items = [
@@ -677,12 +883,14 @@ items = [
 ]
 after = ["schools/driving-school", "missions_desert/verdant-meadows"]
 place = "The tournament marker at the airport of Las Venturas"
+reward = "$10,000, or $1,000,000 for the last of all 25 races"
 note = "These races are flown."
 
 [[available]]
 items = ["races/8-track"]
 place = "The stadium in East Beach"
 needs = ["20% driving skill"]
+reward = "$10,000. A Monster and a Hotring Racer at the stadium"
 
 [[available]]
 items = ["races/dirt-track"]
@@ -690,6 +898,7 @@ after = ["missions_san_fierro/yay-ka-boom-boom"]
 when = "Mondays and Wednesdays"
 place = "The stadium in Las Venturas"
 needs = ["20% bike skill"]
+reward = "$25,000. A BF Injection at the stadium"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 # -----------------------------
@@ -697,21 +906,46 @@ risk = { text = "Police hunt you here with four stars", until = "missions_san_fi
 # -----------------------------
 
 [[available]]
-items = ["schools/driving-school", "school_gold_medals/driving-school-*"]
+items = ["schools/driving-school"]
 after = ["missions_san_fierro/deconstruction"]
 place = "Doherty, San Fierro"
+reward = "A Super GT at the school, a Banshee in Garcia and a Bullet in Juniper Hollow. Another Bullet at the school once all tests are silver"
 note = "Every test can be repeated at any time."
 
 [[available]]
-items = ["schools/boat-school", "school_gold_medals/boat-school-*"]
+items = ["school_gold_medals/driving-school-*"]
+after = ["missions_san_fierro/deconstruction"]
+place = "Doherty, San Fierro"
+reward = "A Hotknife at the school once all are gold"
+note = "Every test can be repeated at any time."
+
+[[available]]
+items = ["schools/boat-school"]
 after = ["missions_san_fierro/deconstruction"]
 place = "Bayside Marina"
+reward = "A Marquis at the school, and a Squalo once all tests are silver"
 note = "Every test can be repeated at any time."
 
 [[available]]
-items = ["schools/bike-school", "school_gold_medals/bike-school-*"]
+items = ["school_gold_medals/boat-school-*"]
+after = ["missions_san_fierro/deconstruction"]
+place = "Bayside Marina"
+reward = "A Jetmax at the school once all are gold"
+note = "Every test can be repeated at any time."
+
+[[available]]
+items = ["schools/bike-school"]
 after = ["missions_san_fierro/deconstruction", "missions_san_fierro/yay-ka-boom-boom"]
 place = "Blackfield, Las Venturas"
+reward = "A Freeway at the school, and an FCR-900 once all tests are silver"
+risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
+note = "Every test can be repeated at any time."
+
+[[available]]
+items = ["school_gold_medals/bike-school-*"]
+after = ["missions_san_fierro/deconstruction", "missions_san_fierro/yay-ka-boom-boom"]
+place = "Blackfield, Las Venturas"
+reward = "An NRG-500 at the school once all are gold"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 note = "Every test can be repeated at any time."
 
@@ -719,6 +953,7 @@ note = "Every test can be repeated at any time."
 items = ["school_gold_medals/pilot-school-*"]
 after = ["properties/verdant-meadows-airfield"]
 place = "The airfield of Verdant Meadows"
+reward = "A Hunter at the airfield and one in Easter Basin once all are gold"
 note = "Every test can be repeated at any time."
 
 # -----------------------------------------
@@ -727,80 +962,87 @@ note = "Every test can be repeated at any time."
 
 [[available]]
 items = ["vehicle_jobs/taxi-driver"]
-needs = ["Any taxi"]
 place = "In traffic, by day most often in the business districts; none is parked"
+needs = ["Any taxi"]
 reward = "Nitro in every taxi"
 note = "The 50 fares need not come in one go."
 
 [[available]]
 items = ["vehicle_jobs/paramedic"]
-needs = ["Any ambulance"]
 place = "Outside every hospital, in the towns too"
-reward = "More health for the rest of the game"
+needs = ["Any ambulance"]
+reward = "More health for the rest of the game, and $5,000"
 note = "Do it early."
 
 [[available]]
 items = ["vehicle_jobs/firefighter"]
-needs = ["A fire truck without a ladder"]
 place = "Outside the fire station of each city"
-reward = "Fire can no longer hurt you"
+needs = ["A fire truck without a ladder"]
+reward = "Fire can no longer hurt you, and $5,000"
 note = "Do it early."
 
 [[available]]
 items = ["vehicle_jobs/vigilante"]
-needs = ["Any police car"]
 place = "Parked at the police station of Las Venturas; elsewhere on patrol"
+needs = ["Any police car"]
 reward = "More armor"
 note = "Do it early."
 
 [[available]]
 items = ["vehicle_jobs/pimping"]
-needs = ["A Broadway"]
 place = "Beside the gas station in Idlewood; in traffic in El Corona and Little Mexico"
+needs = ["A Broadway"]
+reward = "Prostitutes pay you from now on, and $1,000"
 
 # docs/formats/gta-sa-progress.md, Burglary: a load is worth $20 times the number of its items, times that
 # number once more.
 [[available]]
 items = ["burglary/burglar"]
 hours = ["20:00", "6:00"]
-needs = ["The black Boxville van"]
 place = "The van is parked near the gym in Ganton, and beside the lock-up garage in San Fierro and Las Venturas"
+needs = ["The black Boxville van"]
 reward = "You never get tired when you sprint, and $3,000"
 note = "In the van, press the key for vehicle missions. Carry the goods from a house to the van, then drive it into the garage. A big load pays far more than several small ones: 1 item is worth $20, 10 are worth $2,000, and 23 are enough at once. The loot of every night counts."
 
 [[available]]
 items = ["vehicle_jobs/freight-train"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
-needs = ["The engine of any long-distance train, freight or passenger"]
 place = "The railway stations, where the trains stop"
+needs = ["The engine of any long-distance train, freight or passenger"]
+reward = "$50,000"
 
 # Six of the eight deliveries are open after Tanker Commander; the last two wait until Las Venturas is open.
 [[available]]
 items = ["assets/trucking"]
 after = ["missions_badlands/tanker-commander", "missions_san_fierro/yay-ka-boom-boom"]
 place = "The depot in Flint County"
+reward = "The depot earns $2,000 a day from now on"
 note = "The first six deliveries can be driven right after Tanker Commander."
 
 [[available]]
 items = ["assets/quarry"]
 after = ["missions_las_venturas/explosive-situation"]
+reward = "$500 for the first mission and up to $10,000 for the last, $29,000 in all. It earns $2,000 a day from now on"
 
 [[available]]
 items = ["assets/valet-parking"]
 after = ["missions_san_fierro/555-we-tip"]
 place = "The hotel in downtown San Fierro"
 needs = ["The valet uniform from your wardrobe"]
+reward = "The hotel earns $2,000 a day from now on"
 
 [[available]]
 items = ["assets/courier-los-santos"]
 place = "Outside Roboi's Food Mart in Commerce"
 needs = ["The bicycle there"]
+reward = "The shop earns $2,000 a day from now on"
 
 [[available]]
 items = ["assets/courier-san-fierro"]
 after = ["missions_los_santos/the-green-sabre"]
 place = "Queens"
 needs = ["The bike there"]
+reward = "The shop earns $2,000 a day from now on"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
@@ -808,21 +1050,27 @@ items = ["assets/courier-las-venturas"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
 place = "Redsands East"
 needs = ["The scooter there"]
+reward = "The shop earns $2,000 a day from now on"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
 items = ["export_lists/list-1"]
 after = ["missions_san_fierro/customs-fast-track"]
 place = "The ship in Easter Basin"
-needs = ["The cars on the board there"]
+needs = ["Buffalo, Sentinel, Infernus, Camper, Admiral, Patriot, Sanchez, Stretch, Feltzer, Remington"]
+reward = "$50,000 beside the price of the cars, and a Windsor to import"
 
 [[available]]
 items = ["export_lists/list-2"]
 after = ["export_lists/list-1"]
+needs = ["Cheetah, Rancher, Stallion, Tanker, Comet, Slamvan, Blista Compact, Stafford, Sabre, FCR-900"]
+reward = "$100,000 beside the price of the cars, and a Turismo to import"
 
 [[available]]
 items = ["export_lists/list-3"]
 after = ["export_lists/list-2"]
+needs = ["Banshee, Super GT, Journey, Huntley, BF Injection, Blade, Freeway, Mesa, ZR-350, Euros"]
+reward = "$200,000 beside the price of the cars, and a Bullet to import"
 
 # --------------------------------------------
 # Stadium events, challenges and the triathlon
@@ -832,6 +1080,7 @@ after = ["export_lists/list-2"]
 items = ["challenges/bloodring"]
 after = ["missions_los_santos/the-green-sabre"]
 place = "The stadium in Foster Valley, San Fierro"
+reward = "$10,000. A Bloodring Banger at the stadium"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
@@ -839,6 +1088,7 @@ items = ["challenges/kickstart"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
 when = "Not on Mondays or Wednesdays"
 place = "The stadium in Las Venturas"
+reward = "$100 a point. A Dune at the stadium"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
@@ -847,18 +1097,21 @@ after = ["missions_los_santos/the-green-sabre"]
 hours = ["7:00", "18:00"]
 place = "Mount Chiliad"
 needs = ["The mountain bike there", "40% cycling skill"]
+reward = "$500, $1,000 and $2,000 for the three races"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
 items = ["challenges/bmx-challenge"]
 place = "The skate park of Glen Park"
 needs = ["The BMX there", "20% cycling skill"]
+reward = "$1,000"
 
 [[available]]
 items = ["challenges/nrg-500-challenge"]
 after = ["missions_los_santos/the-green-sabre"]
 place = "The docks of San Fierro"
 needs = ["The NRG-500 there"]
+reward = "$1,000"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
@@ -867,6 +1120,7 @@ after = ["missions_san_fierro/yay-ka-boom-boom"]
 when = "Saturdays and Sundays"
 place = "The beach of Santa Maria, or Red County"
 needs = ["50% cycling skill", "50% stamina"]
+reward = "$10,000 for the first race and $20,000 for the second"
 
 # ------
 # Skills
@@ -875,10 +1129,9 @@ needs = ["50% cycling skill", "50% stamina"]
 
 [[available]]
 items = [
-    "skills/lung-capacity", "skills/stamina", "skills/muscle", "skills/max-health",
-    "skills/cycling", "skills/motorbike", "skills/driving", "skills/flying",
-    "skills/pistol", "skills/silenced-pistol", "skills/desert-eagle", "skills/sawn-off-shotgun",
-    "skills/micro-smg", "skills/smg", "skills/ak-47", "skills/m4",
+    "skills/lung-capacity", "skills/stamina", "skills/muscle", "skills/max-health", "skills/cycling",
+    "skills/motorbike", "skills/driving", "skills/flying", "skills/pistol", "skills/silenced-pistol",
+    "skills/desert-eagle", "skills/sawn-off-shotgun", "skills/micro-smg", "skills/smg", "skills/ak-47", "skills/m4",
 ]
 
 [[available]]
@@ -943,35 +1196,42 @@ items = ["gyms/gym-los-santos"]
 after = ["missions_los_santos/drive-thru"]
 call = "The phone rings before the gyms open"
 needs = ["35% muscle"]
+reward = "A new way to fight"
 
 [[available]]
 items = ["gyms/gym-san-fierro"]
 after = ["missions_los_santos/drive-thru", "missions_los_santos/the-green-sabre"]
 needs = ["35% muscle"]
+reward = "A new way to fight"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
 items = ["gyms/gym-las-venturas"]
 after = ["missions_los_santos/drive-thru", "missions_san_fierro/yay-ka-boom-boom"]
 needs = ["35% muscle"]
+reward = "A new way to fight"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
 items = ["shooting_range/pistol"]
 after = ["missions_los_santos/doberman"]
 place = "The larger Ammu-Nation shops, such as the one in Market"
+reward = "Pistol skill"
 
 [[available]]
 items = ["shooting_range/micro-smg"]
 after = ["shooting_range/pistol"]
+reward = "Micro SMG skill"
 
 [[available]]
 items = ["shooting_range/shotgun"]
 after = ["shooting_range/micro-smg", "missions_los_santos/the-green-sabre"]
+reward = "Shotgun skill"
 
 [[available]]
 items = ["shooting_range/ak-47"]
 after = ["shooting_range/shotgun", "missions_san_fierro/yay-ka-boom-boom"]
+reward = "$10,000, AK-47 skill, and the pistol skill at its maximum"
 
 # ----------
 # Properties
@@ -979,8 +1239,8 @@ after = ["shooting_range/shotgun", "missions_san_fierro/yay-ka-boom-boom"]
 
 [[available]]
 items = [
-    "properties/santa-maria-beach", "properties/verdant-bluffs", "properties/mulholland",
-    "properties/verona-beach", "properties/jefferson", "properties/willowfield",
+    "properties/santa-maria-beach", "properties/verdant-bluffs", "properties/mulholland", "properties/verona-beach",
+    "properties/jefferson", "properties/willowfield",
 ]
 
 [[available]]
@@ -1036,20 +1296,39 @@ note = "The story goes on only when you have bought it."
 # there counts as open from then on. Whoever fetches something earlier has it ticked off like everything else.
 
 [[available]]
-items = ["tags/*", "collection_awards/all-tags"]
+items = ["tags/*"]
 needs = ["The spray can from Tagging Up Turf"]
 reward = "Weapons in the Johnson House for all 100"
 note = "That mission wipes the few tags it uses."
 
 [[available]]
-items = ["snapshots/*", "collection_awards/all-snapshots"]
+items = ["collection_awards/all-tags"]
+needs = ["The spray can from Tagging Up Turf"]
+reward = "An AK-47, a Tec-9, a sawn-off shotgun and Molotovs in the Johnson House for all 100, and better weapons for your gang"
+note = "That mission wipes the few tags it uses."
+
+[[available]]
+items = ["snapshots/*"]
 after = ["missions_los_santos/the-green-sabre"]
 needs = ["The camera from the Johnson House"]
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
-items = ["horseshoes/*", "collection_awards/all-horseshoes"]
+items = ["collection_awards/all-snapshots"]
+after = ["missions_los_santos/the-green-sabre"]
+needs = ["The camera from the Johnson House"]
+reward = "A sniper rifle, a Micro SMG, a shotgun and grenades in the Doherty garage for all 50"
+risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
+
+[[available]]
+items = ["horseshoes/*"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
+risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
+
+[[available]]
+items = ["collection_awards/all-horseshoes"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+reward = "An M4, an MP5, a combat shotgun and satchel charges at the Four Dragons for all 50"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
@@ -1086,54 +1365,45 @@ reward = "Full lung capacity, and every girlfriend you lost comes back, except D
 
 [[available]]
 items = [
-    "unique_stunt_jumps/stunt_jump-00", "unique_stunt_jumps/stunt_jump-01",
-    "unique_stunt_jumps/stunt_jump-02", "unique_stunt_jumps/stunt_jump-03",
-    "unique_stunt_jumps/stunt_jump-04", "unique_stunt_jumps/stunt_jump-05",
-    "unique_stunt_jumps/stunt_jump-06", "unique_stunt_jumps/stunt_jump-07",
-    "unique_stunt_jumps/stunt_jump-08", "unique_stunt_jumps/stunt_jump-09",
-    "unique_stunt_jumps/stunt_jump-10", "unique_stunt_jumps/stunt_jump-11",
-    "unique_stunt_jumps/stunt_jump-12", "unique_stunt_jumps/stunt_jump-32",
-    "unique_stunt_jumps/stunt_jump-37", "unique_stunt_jumps/stunt_jump-38",
-    "unique_stunt_jumps/stunt_jump-39", "unique_stunt_jumps/stunt_jump-40",
-    "unique_stunt_jumps/stunt_jump-41", "unique_stunt_jumps/stunt_jump-43",
-    "unique_stunt_jumps/stunt_jump-44", "unique_stunt_jumps/stunt_jump-45",
-    "unique_stunt_jumps/stunt_jump-54", "unique_stunt_jumps/stunt_jump-55",
-    "unique_stunt_jumps/stunt_jump-56", "unique_stunt_jumps/stunt_jump-57",
-    "unique_stunt_jumps/stunt_jump-58", "unique_stunt_jumps/stunt_jump-59",
-    "unique_stunt_jumps/stunt_jump-60", "unique_stunt_jumps/stunt_jump-61",
-    "unique_stunt_jumps/stunt_jump-62", "unique_stunt_jumps/stunt_jump-63",
-    "unique_stunt_jumps/stunt_jump-64", "unique_stunt_jumps/stunt_jump-65",
-    "unique_stunt_jumps/stunt_jump-66",
+    "unique_stunt_jumps/stunt_jump-00", "unique_stunt_jumps/stunt_jump-01", "unique_stunt_jumps/stunt_jump-02",
+    "unique_stunt_jumps/stunt_jump-03", "unique_stunt_jumps/stunt_jump-04", "unique_stunt_jumps/stunt_jump-05",
+    "unique_stunt_jumps/stunt_jump-06", "unique_stunt_jumps/stunt_jump-07", "unique_stunt_jumps/stunt_jump-08",
+    "unique_stunt_jumps/stunt_jump-09", "unique_stunt_jumps/stunt_jump-10", "unique_stunt_jumps/stunt_jump-11",
+    "unique_stunt_jumps/stunt_jump-12", "unique_stunt_jumps/stunt_jump-32", "unique_stunt_jumps/stunt_jump-37",
+    "unique_stunt_jumps/stunt_jump-38", "unique_stunt_jumps/stunt_jump-39", "unique_stunt_jumps/stunt_jump-40",
+    "unique_stunt_jumps/stunt_jump-41", "unique_stunt_jumps/stunt_jump-43", "unique_stunt_jumps/stunt_jump-44",
+    "unique_stunt_jumps/stunt_jump-45", "unique_stunt_jumps/stunt_jump-54", "unique_stunt_jumps/stunt_jump-55",
+    "unique_stunt_jumps/stunt_jump-56", "unique_stunt_jumps/stunt_jump-57", "unique_stunt_jumps/stunt_jump-58",
+    "unique_stunt_jumps/stunt_jump-59", "unique_stunt_jumps/stunt_jump-60", "unique_stunt_jumps/stunt_jump-61",
+    "unique_stunt_jumps/stunt_jump-62", "unique_stunt_jumps/stunt_jump-63", "unique_stunt_jumps/stunt_jump-64",
+    "unique_stunt_jumps/stunt_jump-65", "unique_stunt_jumps/stunt_jump-66",
 ]
+reward = "$500, or $10,000 for the last of all 70"
 
 [[available]]
 items = [
-    "unique_stunt_jumps/stunt_jump-13", "unique_stunt_jumps/stunt_jump-14",
-    "unique_stunt_jumps/stunt_jump-15", "unique_stunt_jumps/stunt_jump-16",
-    "unique_stunt_jumps/stunt_jump-17", "unique_stunt_jumps/stunt_jump-18",
-    "unique_stunt_jumps/stunt_jump-31", "unique_stunt_jumps/stunt_jump-33",
-    "unique_stunt_jumps/stunt_jump-34", "unique_stunt_jumps/stunt_jump-46",
-    "unique_stunt_jumps/stunt_jump-47", "unique_stunt_jumps/stunt_jump-48",
-    "unique_stunt_jumps/stunt_jump-49", "unique_stunt_jumps/stunt_jump-50",
-    "unique_stunt_jumps/stunt_jump-51", "unique_stunt_jumps/stunt_jump-52",
-    "unique_stunt_jumps/stunt_jump-53", "unique_stunt_jumps/stunt_jump-69",
+    "unique_stunt_jumps/stunt_jump-13", "unique_stunt_jumps/stunt_jump-14", "unique_stunt_jumps/stunt_jump-15",
+    "unique_stunt_jumps/stunt_jump-16", "unique_stunt_jumps/stunt_jump-17", "unique_stunt_jumps/stunt_jump-18",
+    "unique_stunt_jumps/stunt_jump-31", "unique_stunt_jumps/stunt_jump-33", "unique_stunt_jumps/stunt_jump-34",
+    "unique_stunt_jumps/stunt_jump-46", "unique_stunt_jumps/stunt_jump-47", "unique_stunt_jumps/stunt_jump-48",
+    "unique_stunt_jumps/stunt_jump-49", "unique_stunt_jumps/stunt_jump-50", "unique_stunt_jumps/stunt_jump-51",
+    "unique_stunt_jumps/stunt_jump-52", "unique_stunt_jumps/stunt_jump-53", "unique_stunt_jumps/stunt_jump-69",
 ]
 after = ["missions_los_santos/the-green-sabre"]
+reward = "$500, or $10,000 for the last of all 70"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
 items = [
-    "unique_stunt_jumps/stunt_jump-19", "unique_stunt_jumps/stunt_jump-20",
-    "unique_stunt_jumps/stunt_jump-21", "unique_stunt_jumps/stunt_jump-22",
-    "unique_stunt_jumps/stunt_jump-23", "unique_stunt_jumps/stunt_jump-24",
-    "unique_stunt_jumps/stunt_jump-25", "unique_stunt_jumps/stunt_jump-26",
-    "unique_stunt_jumps/stunt_jump-27", "unique_stunt_jumps/stunt_jump-28",
-    "unique_stunt_jumps/stunt_jump-29", "unique_stunt_jumps/stunt_jump-30",
-    "unique_stunt_jumps/stunt_jump-35", "unique_stunt_jumps/stunt_jump-36",
-    "unique_stunt_jumps/stunt_jump-42", "unique_stunt_jumps/stunt_jump-67",
-    "unique_stunt_jumps/stunt_jump-68",
+    "unique_stunt_jumps/stunt_jump-19", "unique_stunt_jumps/stunt_jump-20", "unique_stunt_jumps/stunt_jump-21",
+    "unique_stunt_jumps/stunt_jump-22", "unique_stunt_jumps/stunt_jump-23", "unique_stunt_jumps/stunt_jump-24",
+    "unique_stunt_jumps/stunt_jump-25", "unique_stunt_jumps/stunt_jump-26", "unique_stunt_jumps/stunt_jump-27",
+    "unique_stunt_jumps/stunt_jump-28", "unique_stunt_jumps/stunt_jump-29", "unique_stunt_jumps/stunt_jump-30",
+    "unique_stunt_jumps/stunt_jump-35", "unique_stunt_jumps/stunt_jump-36", "unique_stunt_jumps/stunt_jump-42",
+    "unique_stunt_jumps/stunt_jump-67", "unique_stunt_jumps/stunt_jump-68",
 ]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
+reward = "$500, or $10,000 for the last of all 70"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 # --------------
@@ -1149,6 +1419,7 @@ items = [
 ]
 after = ["missions_los_santos/doberman"]
 until = ["missions_los_santos/the-green-sabre"]
+reward = "About $95 a day in front of the Johnson House"
 risk = "The Green Sabre takes it away"
 note = "Grove Street's from the start, so it counts once Doberman opens the gang wars. You win it back after Home Coming."
 
@@ -1161,11 +1432,12 @@ items = [
     "territories/jef2", "territories/jef3b", "territories/jef3c", "territories/chc1a", "territories/chc1b",
     "territories/chc2a", "territories/chc2b", "territories/chc3", "territories/chc4a", "territories/chc4b",
     "territories/lfl1a", "territories/lfl1b", "territories/vero1", "territories/vero2", "territories/vero3",
-    "territories/vero4a", "territories/vero4b", "territories/lind1a", "territories/lind1b",
-    "territories/lind2a", "territories/lind2b", "territories/lind3",
+    "territories/vero4a", "territories/vero4b", "territories/lind1a", "territories/lind1b", "territories/lind2a",
+    "territories/lind2b", "territories/lind3",
 ]
 after = ["missions_los_santos/doberman"]
 until = ["missions_los_santos/the-green-sabre"]
+reward = "About $95 a day in front of the Johnson House"
 risk = "The Green Sabre takes every district away again"
 note = "Not worth it for the checklist yet."
 
@@ -1179,22 +1451,25 @@ items = [
     "territories/chc4a", "territories/chc4b", "territories/lfl1a", "territories/lfl1b", "territories/pls",
     "territories/smb1", "territories/smb2", "territories/sun1", "territories/sun3a", "territories/sun3b",
     "territories/sun3c", "territories/sun4", "territories/vero1", "territories/vero2", "territories/vero3",
-    "territories/vero4a", "territories/vero4b", "territories/vin2", "territories/lind1a",
-    "territories/lind1b", "territories/lind2a", "territories/lind2b", "territories/lind3",
+    "territories/vero4a", "territories/vero4b", "territories/vin2", "territories/lind1a", "territories/lind1b",
+    "territories/lind2a", "territories/lind2b", "territories/lind3",
 ]
 after = ["missions_return/home-coming"]
+reward = "About $190 a day in front of the Johnson House"
 risk = "Enemy gangs can attack it later"
 note = "Go there and defend it, or take it again."
 
 [[available]]
 items = ["territories/gln1"]
 after = ["missions_return/home-coming"]
+reward = "About $190 a day in front of the Johnson House"
 risk = "Beat Down on B Dup gives it to the Ballas once more"
 note = "Leave it alone until then. Later, defend it or take it again."
 
 [[available]]
 items = ["territories/iwd1", "territories/iwd3a", "territories/iwd3b", "territories/iwd4"]
 after = ["missions_return/home-coming"]
+reward = "About $190 a day in front of the Johnson House"
 risk = "Grove 4 Life gives it to the Ballas once more"
 note = "Leave it alone until then. Later, defend it or take it again."
 
@@ -1203,12 +1478,14 @@ note = "Leave it alone until then. Later, defend it or take it again."
 [[available]]
 items = ["territories/gln1"]
 after = ["missions_return/beat-down-on-b-dup"]
+reward = "About $190 a day in front of the Johnson House"
 risk = "Enemy gangs can attack it later"
 note = "Go there and defend it, or take it again."
 
 [[available]]
 items = ["territories/iwd1", "territories/iwd3a", "territories/iwd3b", "territories/iwd4"]
 after = ["missions_return/grove-4-life"]
+reward = "About $190 a day in front of the Johnson House"
 risk = "Enemy gangs can attack it later"
 note = "Go there and defend it, or take it again."
 
@@ -1220,6 +1497,7 @@ note = "Go there and defend it, or take it again."
 items = ["girlfriends/girlfriend-denise"]
 after = ["missions_los_santos/burning-desire"]
 until = ["event/denise-left", "event/denise-dead"]
+reward = "Her car keys at 50%, a gift in your wardrobe at 100%"
 risk = "If she leaves you or dies, she never comes back"
 note = "Do not neglect or hurt her, and drive safely on dates."
 
@@ -1227,6 +1505,7 @@ note = "Do not neglect or hurt her, and drive safely on dates."
 items = ["girlfriends/girlfriend-millie"]
 after = ["missions_las_venturas/key-to-her-heart"]
 until = ["event/millie-left", "event/millie-dead"]
+reward = "Her car keys at 50%"
 risk = "If she leaves you or dies, she never comes back"
 note = "The key card for the heist can still be had then."
 
@@ -1235,6 +1514,7 @@ items = ["girlfriends/girlfriend-michelle"]
 after = ["missions_los_santos/the-green-sabre"]
 place = "At first the driving school in Doherty; the marker is her home"
 needs = ["A heavy build"]
+reward = "Her car keys at 50%, a gift in your wardrobe at 100%"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 note = "All 50 oysters bring her back when you lose her."
 
@@ -1243,6 +1523,7 @@ items = ["girlfriends/girlfriend-katie"]
 after = ["missions_los_santos/the-green-sabre"]
 place = "At first the country club in San Fierro; the marker is her home"
 needs = ["Muscles"]
+reward = "The hospital costs you no weapons and no money. Her car keys at 50%, a gift in your wardrobe at 100%"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 note = "All 50 oysters bring her back when you lose her."
 
@@ -1251,6 +1532,7 @@ items = ["girlfriends/girlfriend-barbara"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
 place = "At first the police station of El Quebrados; the marker is her home"
 needs = ["A heavy build"]
+reward = "An arrest costs you no weapons and no money. Her car keys at 50%, a gift in your wardrobe at 100%"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 note = "All 50 oysters bring her back when you lose her."
 
@@ -1259,4 +1541,5 @@ items = ["girlfriends/girlfriend-helena"]
 after = ["missions_los_santos/the-green-sabre"]
 place = "At first the Ammu-Nation in Blueberry; the marker is her home"
 needs = ["A slim build"]
+reward = "A chainsaw, a flamethrower, a pistol and Molotovs at her farm. Her car keys at 50%, a gift in your wardrobe at 100%"
 note = "All 50 oysters bring her back when you lose her."
