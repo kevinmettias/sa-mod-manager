@@ -112,8 +112,9 @@ mod tests
     fn a_removal_is_called_by_what_was_removed()
     {
         let batch = |places: &[&str]| -> TrashBatch {
-            let entries: Vec<serde_json::Value> = places.iter().map(|place| return serde_json::json!({ "original": place, "trashed": "", "kind": "file" })).collect();
-            return serde_json::from_value(serde_json::json!({ "name": "1797-1", "path": "", "created_unix": 1, "in_progress": false, "entries": entries, "bytes": 1 })).expect("a batch");
+            let entry = |place: &&str| return serde_json::from_value(serde_json::json!({ "original": place, "trashed": "", "kind": "file" })).expect("an entry");
+            let entries = places.iter().map(entry).collect();
+            return TrashBatch { name: "1797-1".to_string(), path: String::new(), created_unix: 1, in_progress: false, entries, bytes: 1, error: None };
         };
         assert_eq!(name_of(&batch(&["mods/sky/"])), "sky");
         assert_eq!(name_of(&batch(&["C:\\game\\sky.asi", "b", "c"])), "sky.asi and 2 more");
