@@ -49,6 +49,9 @@ const MARK_HEIGHT: f32 = 24.0;
 const MARK_GAP: f32 = 6.0;
 const MARK_TILE: f32 = 15.0;
 
+/// The room of the word that stands for the marks which one line has no room for.
+const REST_ROOM: f32 = 44.0;
+
 /// How many names a hint lists before it counts the rest.
 const NAMES_LISTED: usize = 12;
 
@@ -264,6 +267,22 @@ fn place_marks<'a, 'm>(ui: &egui::Ui, marks: &'m [Mark<'a>], width: f32) -> (Vec
     }
     let height = if placed.is_empty() { 0.0 } else { at.y + MARK_HEIGHT };
     return (placed, height);
+}
+
+/// The marks of the first line, and how many are left out for that. The last ones of the line
+/// give way to the word that says so.
+fn first_line<'a, 'm>(placed: Vec<PlacedMark<'a, 'm>>, width: f32) -> (Vec<PlacedMark<'a, 'm>>, usize)
+{
+    let all = placed.len();
+    if placed.iter().all(|mark| return mark.place.top() <= 0.0)
+    {
+        return (placed, 0);
+    }
+    let fits = |(index, mark): (usize, &PlacedMark<'_, '_>)| return mark.place.top() <= 0.0 && (index == 0 || mark.place.right() + REST_ROOM <= width);
+    let kept = placed.iter().enumerate().take_while(|(index, mark)| return fits((*index, mark))).count();
+    let mut placed = placed;
+    placed.truncate(kept);
+    return (placed, all.saturating_sub(kept));
 }
 
 impl PlacedMark<'_, '_>
@@ -499,6 +518,11 @@ fn mission_row(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding, 
     let marks_from = if is_beside { width * MARKS_FROM } else { TILE + 18.0 };
     let marks_room = width - marks_from - if is_beside { END_ROOM } else { 10.0 };
     let (placed, marks_height) = place_marks(ui, &marks, marks_room);
+    // A mission that opens a lot does not push the next ones out of sight.
+    let whole = egui::Id::new(("story-marks", mission.category_id.as_str(), mission.id.as_str()));
+    let is_whole = ui.data(|data| return data.get_temp::<bool>(whole)).unwrap_or_default();
+    let (placed, rest) = if is_whole { (placed, 0) } else { first_line(placed, marks_room) };
+    let marks_height = if rest > 0 { MARK_HEIGHT } else { marks_height };
     let height = match (placed.is_empty(), is_beside)
     {
         (true, _) => ROW_HEIGHT,
@@ -548,6 +572,21 @@ fn mission_row(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding, 
     let origin = pos2(cell.left() + marks_from, if is_beside { cell.top() + 6.0 } else { cell.top() + ROW_HEIGHT });
     let row = response.id;
     let (mut asked, mut is_on_mark) = (None, false);
+    if rest > 0
+    {
+        let after = placed.last().map_or(0.0, |mark| return mark.place.right() + 4.0);
+        let word = Rect::from_min_size(pos2(origin.x + after, origin.y), vec2(REST_ROOM - 4.0, MARK_HEIGHT));
+        let more = ui.interact(word, whole.with("more"), egui::Sense::click());
+        more.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{rest} more")));
+        let color = if more.hovered() || more.has_focus() { ink.text } else { ink.accent };
+        ui.painter().text(word.center(), Align2::CENTER_CENTER, format!("+{rest}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, color));
+        let more = more.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::story::MORE_OPENS.named(format!("{rest} more")));
+        if more.clicked()
+        {
+            ui.data_mut(|data| data.insert_temp(whole, true));
+        }
+        is_on_mark = more.hovered();
+    }
     for (index, mark) in placed.into_iter().enumerate()
     {
         let (asks, is_pointed) = mark.show(ui, origin, row.with(index), checklist);
@@ -804,6 +843,9 @@ mod tests
                     assert!(next.place.top() > one.place.top() || next.place.left() > one.place.right(), "they do not lie on each other");
                 }
                 assert_eq!(place_marks(ui, &[], 130.0).1, 0.0);
+                let (kept, rest) = first_line(rows, 130.0);
+                assert!(rest > 0 && kept.len() + rest == marks.len() && kept.iter().all(|mark| return mark.place.top() == 0.0), "{} and {rest}", kept.len());
+                assert_eq!(first_line(one_row, 2000.0).1, 0, "all of them have room");
             });
         });
     }

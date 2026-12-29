@@ -33,7 +33,7 @@ hints! {
         why: "You see at once whether a folder lies in the shade of another one.",
         when: "When a mod that the loader brings in has no effect.",
     }
-    NOTHING_SHARED = "No shared files" {
+    NOTHING_SHARED = "No conflicts" {
         what: "No two mods of this profile bring the same file, so none of them can cancel another one out.",
         why: "It rules out one of the most common reasons for a mod that does not work.",
         when: "When you look for the reason of a problem: it is not this one.",

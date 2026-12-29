@@ -72,6 +72,11 @@ hints! {
         why: "The way by road is longer, but the order of near and far is mostly the same.",
         when: "When a distance looks wrong: you may have moved since this save was written.",
     }
+    MORE_OPENS = "More that this mission changes" {
+        what: "This mission opens or ends more than one line has room for. A click shows all of it below each other.",
+        why: "The road of the story stays short, and nothing is kept from you.",
+        when: "When you want to know what a mission is worth before you play it.",
+    }
     NEXT_SHOP = "To buy nearby" {
         what: "A shop close by that has something of the checklist which you can buy now, with how many things that are and what all of them cost. Of shops about equally near the one where your money is enough for the most comes first. A click shows it on the map with the whole list.",
         why: "What is sold has no place of its own, so it would never stand among the nearest things.",

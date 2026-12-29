@@ -143,12 +143,14 @@ fn stop_row(ui: &mut egui::Ui, checklist: &Checklist, map: &ShownMap, stop: &Sto
     }
     let is_next = stop.on_way.standing == StopStanding::Next;
     let along = distance_in_words(stop.on_way.way.0, checklist.is_in_metres).unwrap_or_default();
+    // From stop to stop, as the list beside the map says it.
+    let leg = stop.on_way.leg.and_then(|leg| return distance_in_words(leg.length, checklist.is_in_metres)).unwrap_or_default();
     let row = ItemRow {
         sign: sign_of_item(checklist, &of.category, &of.item_id, When::Now),
         name: &marker.item_name,
         person: marker.giver(),
         below,
-        end: along.clone(),
+        end: leg,
         end_color: if is_next { colors.text } else { colors.muted },
         is_open: None,
     };

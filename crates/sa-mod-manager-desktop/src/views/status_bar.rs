@@ -108,7 +108,7 @@ impl ManagerWindow
             0 if in_folders > 0 =>
             {
                 let loader = self.content_categories().loader_folders().label().to_string();
-                let words = counted(in_folders, "shared file", "shared files");
+                let words = counted(in_folders, "conflict", "conflicts");
                 if leads_on(ui, &words, colors(ui).warning, hints::SHARED_IN_FOLDERS.named(&words).now(format!("In the folders of {loader}")))
                 {
                     self.tab = UiTab::Loader;
@@ -117,11 +117,11 @@ impl ManagerWindow
             }
             0 =>
             {
-                ui.weak("No shared files").explained(&hints::NOTHING_SHARED);
+                ui.weak("No conflicts").explained(&hints::NOTHING_SHARED);
                 return;
             }
-            1 => "1 shared file".to_string(),
-            count => format!("{count} shared files"),
+            1 => "1 conflict".to_string(),
+            count => format!("{count} conflicts"),
         };
         if leads_on(ui, &words, colors(ui).warning, hints::SHARED_FILES.named(&words))
         {

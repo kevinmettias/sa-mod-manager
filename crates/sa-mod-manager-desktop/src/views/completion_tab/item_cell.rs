@@ -337,7 +337,9 @@ impl ItemCell<'_>
             if self.has_sign()
             {
                 let refused = format!("It cannot be marked in the save: {reason}");
-                state_sign(ui, self.item.state).explained(hints::completion::STATE_SIGN.now(self.state_in_words()).refused(refused));
+                // Among boxes that can be ticked, one that cannot is a pale box and no point.
+                let sign = if self.has_boxes { checklist_box(ui, self.item.state, false, false) } else { state_sign(ui, self.item.state) };
+                sign.explained(hints::completion::STATE_SIGN.now(self.state_in_words()).refused(refused));
             }
             return None;
         }

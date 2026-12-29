@@ -132,7 +132,7 @@ hints! {
         why: "Everything that the story still keeps shut is out of the way.",
         when: "When you sit down to play and want something you can really start.",
     }
-    ENDING = "Ending" {
+    ENDING = "Soon missed" {
         what: "Lists what you can do now and will lose for good later in the story. What only pauses for a while and comes back is not listed.",
         why: "It is a warning in time, before a mission takes something away for ever.",
         when: "Before you play the next story mission, or before you save over an old save.",

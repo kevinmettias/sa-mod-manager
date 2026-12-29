@@ -276,7 +276,8 @@ impl ManagerWindow
             return;
         }
         self.completion.follow(context, &self.save_source, install_root);
-        self.map_panel.pace = crate::workspace::seconds_for_one(&self.play_sessions());
+        let pace = crate::workspace::seconds_for_one(&self.play_sessions());
+        self.map_panel.take_pace(pace);
     }
 
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui)

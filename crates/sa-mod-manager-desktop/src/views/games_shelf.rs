@@ -197,7 +197,7 @@ fn paint_line(ui: &egui::Ui, line: Rect, words: &Arc<Galley>, color: Color32)
 fn paint_open_mark(ui: &egui::Ui, cover: Rect, ink: &Colors)
 {
     let font = theme::strong_font(ui.style(), theme::SMALL_SIZE);
-    let words = ui.painter().layout_no_wrap("Open".to_string(), font, ink.on_accent);
+    let words = ui.painter().layout_no_wrap("Shown now".to_string(), font, ink.on_accent);
     let place = Rect::from_min_size(pos2(cover.left() + 10.0, cover.top() + 10.0), vec2(words.size().x + 18.0, 24.0));
     ui.painter().rect_filled(place, CornerRadius::same(12), ink.accent);
     ui.painter().galley(pos2(place.left() + 9.0, place.center().y - words.size().y / 2.0), words, ink.on_accent);

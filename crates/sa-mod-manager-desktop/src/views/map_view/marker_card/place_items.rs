@@ -56,7 +56,9 @@ pub(super) fn place_items(ui: &mut egui::Ui, map: &ShownMap, place: &Place<'_>, 
             let mut headed: Option<&str> = None;
             for (index, item) in items
             {
-                if !is_of_one_category && headed != Some(item.category.as_str())
+                // The same name in two categories: these tell them apart, and are the names here.
+                let is_twin = place.items.iter().any(|(_, other)| return other.item_name == item.item_name && other.category != item.category);
+                if !is_of_one_category && !is_twin && headed != Some(item.category.as_str())
                 {
                     headed = Some(&item.category);
                     ui.add_space(3.0);
@@ -65,7 +67,8 @@ pub(super) fn place_items(ui: &mut egui::Ui, map: &ShownMap, place: &Place<'_>, 
                     words.explained(hints::PLACE_KIND.named(category));
                 }
                 let is_selected = std::ptr::eq(*item, selected);
-                let row = item_row(ui, map, item, own_part(&item.item_name, name), is_selected);
+                let text = if is_twin { map.category_name(&item.category) } else { own_part(&item.item_name, name) };
+                let row = item_row(ui, map, item, text, is_selected);
                 let row = row.explained(hints::PLACE_ITEM.named(&item.item_name).now(as_sentence(&standing_words(item))));
                 if is_selected && is_new
                 {

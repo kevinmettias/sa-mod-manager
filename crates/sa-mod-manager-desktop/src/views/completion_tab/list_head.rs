@@ -92,6 +92,11 @@ impl HeadOf<'_>
                 {
                     action = Some(ChecklistAction::Goal(group.key.clone()));
                 }
+                // What it is comes before how it is listed.
+                if is_offered || self.has_numbers.is_some()
+                {
+                    ui.separator();
+                }
             }
             if is_offered
             {

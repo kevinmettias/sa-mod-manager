@@ -202,7 +202,9 @@ fn card_rows(
         });
         action = place_items(ui, map, &place, marker, canvas.height() * ITEMS_SHARE).or(action.take());
         ui.separator();
-        let name = egui::Label::new(theme::strong(ui, marker.item_name.as_str(), theme::BODY_SIZE)).wrap();
+        // The card has the name already where all of the place shares it.
+        let own = if marker.item_name == place.name(marker) { category } else { marker.item_name.as_str() };
+        let name = egui::Label::new(theme::strong(ui, own, theme::BODY_SIZE)).wrap();
         ui.add(name).explained(hints::SELECTED.named(&marker.item_name));
     }
     else if beside > 0 && ui.link(format!("and {beside} more at this place")).explained(&hints::MORE_HERE).clicked()

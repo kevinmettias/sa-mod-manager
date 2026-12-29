@@ -189,7 +189,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             }
             Picker::Character =>
             {
-                let picker = NamePicker { id: "completion_character", width, any: "As anyone", before: "" };
+                let picker = NamePicker { id: "completion_character", width, any: "As anyone", before: "As " };
                 let shown = picker.show(ui, character, &offered.characters);
                 shown.explained(hints::completion::CHARACTER.now(character.as_deref().unwrap_or(picker.any)));
             }

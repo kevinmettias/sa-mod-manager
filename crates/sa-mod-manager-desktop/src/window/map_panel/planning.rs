@@ -237,6 +237,22 @@ impl MapPanelState
         return self.pace.unwrap_or(USUAL_PACE).clamp(FASTEST_PACE, SLOWEST_PACE);
     }
 
+    /// How many seconds one thing takes the player, now that the saves tell it. A route for
+    /// some minutes that was planned without that is planned once more.
+    pub(crate) fn take_pace(&mut self, pace: Option<f64>)
+    {
+        let is_news = self.pace.is_none() && pace.is_some();
+        self.pace = pace;
+        if !is_news || self.route_minutes.is_none() || self.route.is_none()
+        {
+            return;
+        }
+        if let Some(map) = self.map.clone()
+        {
+            self.take_time(&map, self.route_minutes);
+        }
+    }
+
     /// Lead the route through as much as fits into so many minutes, or through all of it.
     /// With the time it has already it goes on from here.
     pub(crate) fn take_time(&mut self, map: &ShownMap, minutes: Option<u16>)
@@ -379,6 +395,15 @@ mod tests
         plan_to_the_end(&mut panel, &context);
         let route = panel.route.as_ref().expect("the next stretch");
         assert_eq!((route.here(), route.stops().len(), route.next_stop().map(|stop| return stop.world)), ([30.0, 0.0], 1, Some([30.0, 0.0])));
+        // The saves tell a slower pace than was reckoned with.
+        panel.take_time(&map, Some(4));
+        plan_to_the_end(&mut panel, &context);
+        assert_eq!(count(&panel).map(|(stops, _)| return stops), Some(2), "two minutes are reckoned for each");
+        panel.take_pace(Some(240.0));
+        plan_to_the_end(&mut panel, &context);
+        assert_eq!(count(&panel).map(|(stops, _)| return stops), Some(1));
+        panel.take_pace(Some(60.0));
+        assert!(!panel.is_planning(), "a pace that changes a little plans nothing anew");
         // The time holds for the next route as well.
         panel.take_time(&map, Some(0));
         panel.want_route_through(map.model.markers.iter().take(3).map(MarkerKey::of).collect());

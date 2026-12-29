@@ -273,7 +273,7 @@ fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, w
         return map.model.tally(map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person)));
     };
     let people: Vec<(&str, Tally)> = people.into_iter().map(|person| return (person, done_for(person))).collect();
-    let picker = NamePicker { id: "map_person", width, any: "From anyone", before: "From " };
+    let picker = NamePicker { id: "map_person", width, any: "Any giver", before: "From " };
     let shown = picker.show(ui, &mut panel.person, &people);
     shown.explained(hints::PERSON.now(picked_in_words(panel.person.as_ref())));
     if panel.person != chosen
@@ -295,7 +295,7 @@ fn character_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
         return map.model.tally(map.model.markers.iter().filter(|marker| return marker.can_be_done_by(name)));
     };
     let characters: Vec<(&str, Tally)> = characters.iter().map(|name| return (name.as_str(), done_by(name))).collect();
-    let picker = NamePicker { id: "map_character", width, any: "As anyone", before: "" };
+    let picker = NamePicker { id: "map_character", width, any: "As anyone", before: "As " };
     let chosen = picker.show(ui, &mut panel.character, &characters);
     chosen.explained(hints::CHARACTER.now(picked_in_words(panel.character.as_ref())));
 }

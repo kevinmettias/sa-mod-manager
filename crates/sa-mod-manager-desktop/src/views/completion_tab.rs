@@ -411,7 +411,7 @@ impl ManagerWindow
         self.map_panel.pointed = None;
         self.completion.follow(ui.ctx(), &self.save_source, &install_root);
         let sessions = self.play_sessions();
-        self.map_panel.pace = crate::workspace::seconds_for_one(&sessions);
+        self.map_panel.take_pace(crate::workspace::seconds_for_one(&sessions));
         let shown = self.completion.checklist.as_ref().map(|checklist| return checklist.save.clone());
         kept_in_width(ui, |ui| {
             self.save_picker(ui, &PickerStatus {

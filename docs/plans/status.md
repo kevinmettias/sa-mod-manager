@@ -5851,3 +5851,14 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   their sizes. "It was cut off, or it is no save of that game" stood for all three, with the id of the package.
 - The 3D view asks Windows for the free memory before it reads a world, which takes up to 3 GB, and keeps 1 GB free while
   it reads. On a PC that was short of memory the whole program ended; now the view says how much is missing.
+
+### 2026-12-29 — a second look with fresh eyes
+
+- A mission of the story road has one line for what it opens, and "+3" for the rest, which a click shows. One mission
+  took the room of three.
+- The card "Your route" says how far each stop is from the one before, as the list beside the map does; it added them up.
+  A route for some minutes that was planned before the saves told the pace is planned once more when they do.
+- "Next up" says that what matters most stands first, where the first thing is not the nearest.
+- "Soon missed" was "Ending", "Any giver" was "From anyone", and files that mods share are conflicts in the bar at the
+  foot as well. What cannot be ticked off among things that can has a pale box, and no point.
+- Where several things of one name lie at one place, the card of the map names them by their categories.

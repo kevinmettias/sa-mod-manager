@@ -124,7 +124,7 @@ fn what_can_be_mended_here_comes_first()
 fn a_warning_that_was_put_aside_no_longer_counts_and_can_be_told_again()
 {
     let (root, mut window) = window_with("put-aside", vec![finding("a warning", Severity::Warning, false)]);
-    press(|context| draw(&mut window, context), "Put aside");
+    press(|context| draw(&mut window, context), "Hide this");
     let words = shown_words(|context| draw(&mut window, context));
     assert!(words.contains("Everything is in order") && words.contains("1 finding that does not count"), "{words}");
     let report = window.doctor.as_ref().fixture("there is a report");

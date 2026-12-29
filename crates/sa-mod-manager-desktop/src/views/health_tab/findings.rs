@@ -290,7 +290,7 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
             ask = Some(FindingAsk::ShowFile(file));
         }
         if finding.severity != Severity::Error
-            && labeled_button(ui, Icon::EyeOff, "Put aside", Weight::Plain).explained(&hints::health::PUT_ASIDE).clicked()
+            && labeled_button(ui, Icon::EyeOff, "Hide this", Weight::Plain).explained(&hints::health::PUT_ASIDE).clicked()
         {
             ask = Some(FindingAsk::PutAside(place, true));
         }

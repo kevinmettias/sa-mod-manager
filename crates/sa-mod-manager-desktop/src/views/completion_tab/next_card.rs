@@ -75,6 +75,16 @@ fn next_items<'l>(nearest: &'l [ListedItem], goals: &BTreeSet<String>, story: Op
     return goals;
 }
 
+/// What the order of the list is. The story stands first however far it is, and that would
+/// look like a mistake if nothing said so.
+fn caption(kinds: &[NextItem<'_>], from: &str) -> String
+{
+    let away = |next: &NextItem<'_>| return next.item.place.as_ref().and_then(|place| return place.distance);
+    let first = kinds.first().and_then(away);
+    let is_nearest = kinds.iter().skip(1).filter_map(away).all(|other| return first.is_none_or(|first| return first <= other));
+    return if is_nearest { format!("Nearest of its kind to {from}") } else { "What matters most first, then by distance".to_string() };
+}
+
 /// How much money or which skill is missing, where the hint tells an ending instead.
 fn shortage_beside_an_ending(standing: &ItemStanding) -> Option<String>
 {
@@ -221,7 +231,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         }
         if is_by_distance
         {
-            ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where()))).explained(&hints::story::NEAREST_FROM);
+            ui.label(theme::muted(ui, caption(&kinds, checklist.from_where()))).explained(&hints::story::NEAREST_FROM);
         }
         else
         {

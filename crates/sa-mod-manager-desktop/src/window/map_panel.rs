@@ -1647,7 +1647,7 @@ impl MapPanelState
         }
         let Some(marker) = marker else
         {
-            self.notice = Some(format!("This map has no marker `{link}`."));
+            self.notice = Some("What was asked for has no place on this map.".to_string());
             return;
         };
         // The filters stay when they let the marker through.
