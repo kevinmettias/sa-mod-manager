@@ -1419,6 +1419,7 @@ items = [
 ]
 after = ["missions_los_santos/doberman"]
 until = ["missions_los_santos/the-green-sabre"]
+taken_back = true
 reward = "About $95 a day in front of the Johnson House"
 risk = "The Green Sabre takes it away"
 note = "Grove Street's from the start, so it counts once Doberman opens the gang wars. You win it back after Home Coming."
@@ -1437,6 +1438,7 @@ items = [
 ]
 after = ["missions_los_santos/doberman"]
 until = ["missions_los_santos/the-green-sabre"]
+taken_back = true
 reward = "About $95 a day in front of the Johnson House"
 risk = "The Green Sabre takes every district away again"
 note = "Not worth it for the checklist yet."

@@ -104,6 +104,8 @@ pub(crate) struct MapRoute
     closed_off: Vec<RouteStop>,
     /// What needs more money or skill than the save has.
     beyond: Vec<RouteStop>,
+    /// How many places were left out because the story takes back what is done there now.
+    in_vain: usize,
     next: usize,
     /// The way behind: from the start over every stop before the next one.
     behind: Vec<Arc<Leg>>,
@@ -128,14 +130,15 @@ impl MapRoute
     }
 
     /// The same route, which knows what it does not lead to: what is closed off,
-    /// and what needs more money or skill.
+    /// what needs more money or skill, and how much would be done in vain.
     pub(crate) fn without<'m>(
         mut self,
         closed: impl Iterator<Item = &'m MapMarker>,
         beyond: impl Iterator<Item = &'m MapMarker>,
+        in_vain: usize,
     ) -> Self
     {
-        (self.closed_off, self.beyond) = (Self::stops_of(closed), Self::stops_of(beyond));
+        (self.closed_off, self.beyond, self.in_vain) = (Self::stops_of(closed), Self::stops_of(beyond), in_vain);
         return self;
     }
 
@@ -153,7 +156,13 @@ impl MapRoute
         {
             left.push(format!("{beyond} that need more money or skill than you have"));
         }
-        return (!left.is_empty()).then(|| return format!("Planned without {}.", left.join(" and ")));
+        if self.in_vain > 0
+        {
+            left.push(format!("{} that the story takes back again", self.in_vain));
+        }
+        let last = left.pop()?;
+        let told = if left.is_empty() { last } else { format!("{} and {last}", left.join(", ")) };
+        return Some(format!("Planned without {told}."));
     }
 
     /// How many places the route does not lead to because they are closed off.
@@ -185,6 +194,7 @@ impl MapRoute
             stops: Vec::new(),
             closed_off: Vec::new(),
             beyond: Vec::new(),
+            in_vain: 0,
             next: 0,
             behind: Vec::new(),
             ahead: Vec::new(),
@@ -753,7 +763,7 @@ mod tests
         let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = markers.iter().partition(|marker| return marker.item_id == "at-40");
         let by = (Travel::Air, StopOrder::Mixed);
         let route = MapRoute::plan(&model, by, [0.0, 0.0], open.into_iter()).expect("something is missing");
-        let mut route = route.without(closed.into_iter(), std::iter::empty());
+        let mut route = route.without(closed.into_iter(), std::iter::empty(), 0);
         route.leave_out(&model, 1);
         assert_eq!((first_items(&route), route.closed_off()), (vec!["at-10", "at-30"], 1));
         route.go_on_by(&model, by, |_| return false);
@@ -764,11 +774,11 @@ mod tests
         assert_eq!(route.leaves_out().as_deref(), Some("Planned without 2 where the police hunts you now."));
         let dear = marker("at-50", 50.0, MarkerState::Missing);
         let route_and_dear = MapRoute::plan(&model, by, [0.0, 0.0], markers.iter().take(1)).expect("something is missing");
-        let mut route_and_dear = route_and_dear.without(markers.iter().skip(3), std::iter::once(&dear));
-        let both = "Planned without 1 where the police hunts you now and 1 that need more money or skill than you have.";
-        assert_eq!(route_and_dear.leaves_out().as_deref(), Some(both));
+        let mut route_and_dear = route_and_dear.without(markers.iter().skip(3), std::iter::once(&dear), 2);
+        let all = "Planned without 1 where the police hunts you now, 1 that need more money or skill than you have and 2 that the story takes back again.";
+        assert_eq!(route_and_dear.leaves_out().as_deref(), Some(all));
         route_and_dear.go_on_by(&model, by, |_| return false);
-        assert_eq!(route_and_dear.leaves_out().as_deref(), Some("Planned without 1 that need more money or skill than you have."));
+        assert_eq!(route_and_dear.leaves_out().as_deref(), Some("Planned without 1 that need more money or skill than you have and 2 that the story takes back again."));
         route.go_on_by(&model, by, |_| return true);
         assert!(route.next_stop().is_none() && route.closed_off() == 3);
         route.go_on_by(&model, by, |_| return false);

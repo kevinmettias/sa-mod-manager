@@ -44,16 +44,6 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
         let left = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished).count();
         let count = if left == stops.len() { counted(left, "stop", "stops") } else { format!("{left} of {} stops left", stops.len()) };
         ui.label(theme::muted(ui, count)).explained(&hints::STOPS_COUNT);
-        let mut goes_in = panel.through_closed;
-        if route.closed_off() > 0
-        {
-            let text = format!("{} closed off", route.closed_off());
-            is_turned = toggle(ui, &mut goes_in, Icon::Warning, &text).explained(hints::CLOSED_OFF.named(text)).clicked();
-        }
-        else if goes_in && can_hold_up_a_route(map)
-        {
-            is_turned = toggle(ui, &mut goes_in, Icon::Warning, "Into closed areas").explained(&hints::INTO_CLOSED).clicked();
-        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The rows end before the scroll bar.
             ui.add_space(10.0 + ui.spacing().scroll.allocated_width());
@@ -63,6 +53,17 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
             }
         });
     });
+    // On a line of its own: the way takes the other one to its end.
+    let mut goes_in = panel.through_closed;
+    if route.closed_off() > 0
+    {
+        let text = format!("{} closed off", route.closed_off());
+        is_turned = toggle(ui, &mut goes_in, Icon::Warning, &text).explained(hints::CLOSED_OFF.named(text)).clicked();
+    }
+    else if goes_in && can_hold_up_a_route(map)
+    {
+        is_turned = toggle(ui, &mut goes_in, Icon::Warning, "Into closed areas").explained(&hints::INTO_CLOSED).clicked();
+    }
     let has_moved_on = has_moved_on(ui, route);
     let mut clicked = None;
     let mut pointed = None;
@@ -180,6 +181,8 @@ fn stop_row(
         StopStanding::Next | StopStanding::Ahead => colors.text,
         StopStanding::Passed | StopStanding::Finished => colors.faint,
     };
+    // On the ground of the chosen row the faintest ink could hardly be read.
+    let quiet = if is_next { colors.muted } else { colors.faint };
     let mut left = row.left() + RAIL + PLATE + 10.0;
     if let Some(marker) = marker
     {
@@ -205,9 +208,9 @@ fn stop_row(
         if let Some(seconds) = leg.seconds.filter(|seconds| return *seconds >= TOLD_SECONDS)
         {
             let font = egui::FontId::proportional(theme::TINY_SIZE + 0.5);
-            let time = ui.painter().layout_no_wrap(time_in_words(seconds), font, colors.faint);
+            let time = ui.painter().layout_no_wrap(time_in_words(seconds), font, quiet);
             widest = widest.max(time.size().x);
-            ui.painter().galley(pos2(right - time.size().x, row.center().y + 2.0), time, colors.faint);
+            ui.painter().galley(pos2(right - time.size().x, row.center().y + 2.0), time, quiet);
         }
         right -= widest + 10.0;
     }
@@ -219,8 +222,8 @@ fn stop_row(
     let title = shortened_line(ui, name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 5.0), title, ink);
     let words = about(map, stop, marker);
-    let words = whole_words(ui, &words.iter().map(String::as_str).collect::<Vec<_>>(), right - left, colors.faint);
-    ui.painter().galley(pos2(left, row.center().y + 2.0), words, colors.faint);
+    let words = whole_words(ui, &words.iter().map(String::as_str).collect::<Vec<_>>(), right - left, quiet);
+    ui.painter().galley(pos2(left, row.center().y + 2.0), words, quiet);
     let way = way_in_words(map, stop.way).filter(|_| return stop.standing == StopStanding::Ahead);
     let way = way.map(|way| return format!("{way} until there"));
     let Some(marker) = marker else

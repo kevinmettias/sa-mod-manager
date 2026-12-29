@@ -493,6 +493,7 @@ mod tests
                 missions: away,
                 at_any_time: false,
                 again_after: Vec::new(),
+                takes_back: false,
                 then: None,
             },
             items: vec![item("Ann"); items],

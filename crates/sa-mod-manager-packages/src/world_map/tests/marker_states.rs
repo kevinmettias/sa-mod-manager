@@ -1,6 +1,6 @@
 //! What the markers take over from the checklist of a save.
 
-use crate::progress::{Availability, Facts, ItemStanding, LowSkill, PlacedItems, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
+use crate::progress::{Availability, Ending, Facts, ItemStanding, LowSkill, PlacedItems, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::world_map::model::{ChecklistPlaces, Grounded, Landmarks, MapMarker, MarkerState, PlayerPlace, StartPlace, WorldMapModel, player_places};
 use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
@@ -206,6 +206,35 @@ fn a_route_leads_to_what_needs_no_money_or_skill_first()
         home.world = None;
     }
     assert_eq!(told(&RouteChoice::among(all.iter(), is_car)), "home-1 | car-0 car-1 car-2 |  | 1");
+}
+
+/// What the story takes back again is no stop either, unless there is nothing else at all.
+#[test]
+fn a_route_leaves_out_what_is_done_in_vain()
+{
+    let (_, progress, report) = read(&[0, 1, 0, 0]);
+    let mut all = markers(&progress, &report);
+    let ending = Ending {
+        key: "missions/raid".to_string(),
+        name: "The Raid".to_string(),
+        decided_in: None,
+        away: 1,
+        missions: 1,
+        at_any_time: false,
+        again_after: vec!["Coming Home".to_string()],
+        takes_back: true,
+        then: None,
+    };
+    let standing = ItemStanding { availability: Availability::Now { ends: Some(ending) }, facts: Facts::default(), name: "Home".to_string(), category: "Homes".to_string() };
+    for home in all.iter_mut().filter(|marker| return marker.category == "homes")
+    {
+        home.standing = Some(standing.clone());
+    }
+    let ids = |found: &[&MapMarker]| return found.iter().map(|marker| return marker.item_id.as_str()).collect::<Vec<_>>().join(" ");
+    let choice = RouteChoice::among(all.iter(), |_| return false);
+    assert_eq!((ids(&choice.open), ids(&choice.in_vain)), ("car-0 car-1 car-2".to_string(), "home-1 home-2".to_string()));
+    let homes = RouteChoice::among(all.iter().filter(|marker| return marker.category == "homes"), |_| return false);
+    assert_eq!((ids(&homes.open), ids(&homes.in_vain)), ("home-1 home-2".to_string(), String::new()), "who asks for these alone gets them");
 }
 
 /// The figures of the whole map, of a region and of a place are the same wherever

@@ -1313,6 +1313,7 @@ mod tests
             missions: 1,
             at_any_time: false,
             again_after: Vec::new(),
+            takes_back: false,
             then: None,
         };
     }

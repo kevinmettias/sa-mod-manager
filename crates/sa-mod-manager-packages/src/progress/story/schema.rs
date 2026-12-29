@@ -75,6 +75,9 @@ struct WindowSchema
     after_any: Vec<NeedSchema>,
     #[serde(default)]
     until: Vec<String>,
+    /// What closes this window takes back what was done in it as well.
+    #[serde(default)]
+    taken_back: bool,
     /// Each of the items opens after the one before it.
     #[serde(default)]
     in_order: bool,
@@ -183,6 +186,7 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
             after: references.needs(&window.after)?,
             after_any: references.needs(&window.after_any)?,
             until: references.all(&window.until)?,
+            is_taken_back: window.taken_back,
             facts: checked_facts(window)?,
             risk: window.risk.as_ref().map(|risk| return references.risk(risk)).transpose()?,
         };
@@ -268,6 +272,10 @@ fn checked_facts(window: &WindowSchema) -> Result<Facts, AppError>
     if lone.into_iter().flatten().chain(&facts.needs).any(|text| return text.trim().is_empty())
     {
         return Err(invalid(&format!("a fact about `{}` is empty; leave it out", window.items.join("`, `"))));
+    }
+    if window.taken_back && window.until.is_empty()
+    {
+        return Err(invalid(&format!("`{}` is `taken_back`, and no `until` says by what", window.items.join("`, `"))));
     }
     return Ok(facts);
 }

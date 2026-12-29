@@ -304,6 +304,7 @@ mod tests
             missions: 2,
             at_any_time: false,
             again_after: Vec::new(),
+            takes_back: false,
             then: None,
         };
     }

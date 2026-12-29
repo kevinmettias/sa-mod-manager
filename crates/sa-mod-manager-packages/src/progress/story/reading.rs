@@ -550,6 +550,7 @@ impl<'a> StoryReading<'a>
                     missions: steps.filter(|key| return self.story.is_mission(key)).count(),
                     at_any_time: event.is_some_and(|event| return event.decided_in.is_empty()),
                     again_after: Vec::new(),
+                    takes_back: window.is_taken_back,
                     then: None,
                 };
                 return Some(Closing { key: closer, decided_in, ending });

@@ -418,6 +418,19 @@ items = ["dates/bea", "tags/*"]
 }
 
 #[test]
+fn what_the_story_takes_back_is_done_in_vain_until_then()
+{
+    let story = STORY.replace("note = \"She moves away.\"", "taken_back = true");
+    assert_ne!(story, STORY);
+    let is_in_vain = |story: &str, done: &[&str]| return standing_of(story, done, None).of("dates", "ann").is_some_and(ItemStanding::is_in_vain);
+    assert!(is_in_vain(&story, &["missions/first"]));
+    assert!(!is_in_vain(STORY, &["missions/first"]), "an ending alone takes nothing back");
+    assert!(!is_in_vain(&story, &["missions/first", "missions/second", "missions/bridge"]), "afterwards it counts, or is missed");
+    let endless = story.replace("until = [\"missions/bridge\"]\ntaken_back", "taken_back");
+    assert!(endless != story && refused(&endless).contains("no `until` says by what"), "{}", refused(&endless));
+}
+
+#[test]
 fn what_opens_only_after_a_choice_is_not_told_as_open_before_it()
 {
     let story = with_rules("\n[[available]]\nitems = [\"dates/*\", \"tags/*\"]\nafter = [\"missions/third\"]\nuntil = [\"event/bea-gone\"]\n");

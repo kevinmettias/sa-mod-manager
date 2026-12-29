@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.4`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.5`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -149,6 +149,7 @@ do without:
 | `1.2` | `drawings` in the `[icons]` table of [`world-map.toml`](#world-maptoml) |
 | `1.3` | the files [`memory.toml`](#memorytoml) and [`byte-tools.toml`](#byte-toolstoml) |
 | `1.4` | `satellite` in the `[image]` table of [`world-map.toml`](#world-maptoml) |
+| `1.5` | `taken_back` in an `[[available]]` table of [`story.toml`](#storytoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2118,6 +2119,7 @@ any characters: `missions/*` is the whole category.
 | `[[available]] after` | list | – | All of these have to be done first. |
 | `[[available]] after_any` | list | – | One of these is enough. |
 | `[[available]] until` | list of items and events | – | The first of these that is done closes it. |
+| `[[available]] taken_back` | true/false | false | What closes it also takes back what was done in it. Routes leave these items out while there is anything else to do, and they stand last under Next up. Needs an `until`. |
 | `[[available]] in_order` | true/false | false | Each item of the list opens after the one before it. |
 | `[[available]] hours` | list of two times | – | From when to when of a day it can be started: `["20:00", "6:00"]`. The second may be earlier than the first; then it goes past midnight. |
 | `[[available]] when` | string | – | When it can be started, where that is no span of hours: "Saturdays and Sundays". Not beside `hours`. |

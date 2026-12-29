@@ -34,11 +34,12 @@ fn replace_failure(staging: &Path, destination: &Path, err: io::Error) -> io::Er
 }
 
 /// How many times to retry a rename that a concurrent reader or scanner has
-/// transiently refused, and how long to wait between attempts.
-pub(super) const REPLACE_ATTEMPTS: usize = 50;
+/// transiently refused, and how long to wait between attempts. Two seconds in all: on a
+/// busy computer a scanner lets go of a file a good deal later than on an idle one.
+pub(super) const REPLACE_ATTEMPTS: usize = 80;
 
 pub(super) const REPLACE_RETRY_DELAY: std::time::Duration =
-    std::time::Duration::from_millis(10);
+    std::time::Duration::from_millis(25);
 
 /// Rename the synchronized staging file over the destination. Windows can
 /// refuse a replace while another handle holds the target without delete

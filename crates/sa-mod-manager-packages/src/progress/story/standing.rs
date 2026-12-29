@@ -83,6 +83,9 @@ pub struct Ending
     /// this is a pause, and nothing is lost by it, only by what comes `then`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub again_after: Vec<String>,
+    /// It takes back what was done until then: doing it now is in vain.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub takes_back: bool,
     /// What ends it once it can be done again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub then: Option<Box<Ending>>,

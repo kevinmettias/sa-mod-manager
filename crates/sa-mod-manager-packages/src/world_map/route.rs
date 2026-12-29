@@ -147,6 +147,9 @@ pub struct RouteChoice<'m>
     /// They need more money or skill than the save has. A route leads to them where
     /// there is nothing else to go to.
     pub beyond: Vec<&'m MapMarker>,
+    /// The story takes back what is done there now. A route leads to them where there is
+    /// nothing else at all.
+    pub in_vain: Vec<&'m MapMarker>,
     /// How many have no place on the map.
     pub unplaced: usize,
 }
@@ -159,6 +162,11 @@ impl<'m> RouteChoice<'m>
         let mut closed_beyond = Vec::new();
         for marker in markers.filter(|marker| return marker.is_open() && !marker.is_shut())
         {
+            if marker.world.is_some() && !is_closed(marker) && marker.standing.as_ref().is_some_and(ItemStanding::is_in_vain)
+            {
+                choice.in_vain.push(marker);
+                continue;
+            }
             let is_within_reach = marker.standing.as_ref().is_none_or(ItemStanding::is_within_reach);
             match (marker.world.is_some(), is_closed(marker), is_within_reach)
             {
@@ -173,6 +181,10 @@ impl<'m> RouteChoice<'m>
         {
             choice.open = std::mem::take(&mut choice.beyond);
             choice.closed.append(&mut closed_beyond);
+        }
+        if choice.open.is_empty()
+        {
+            choice.open = std::mem::take(&mut choice.in_vain);
         }
         choice.beyond.append(&mut closed_beyond);
         return choice;

@@ -9,8 +9,9 @@ pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 0);
 ///
 /// 1.1 added `run_in_window` to the `[game]` table of `game.toml`, 1.2 `drawings` to
 /// the `[icons]` of `world-map.toml`, 1.3 the files `memory.toml` and `byte-tools.toml`,
-/// and 1.4 `satellite` to the `[image]` of `world-map.toml`.
-pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 4);
+/// 1.4 `satellite` to the `[image]` of `world-map.toml`, and 1.5 `taken_back` to the
+/// `[[available]]` of `story.toml`.
+pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Stage

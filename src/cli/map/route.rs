@@ -76,7 +76,7 @@ pub(super) fn print_route(
         asked => asked.unwrap_or_default(),
     };
     let is_closed = |marker: &MapMarker| return !arguments.through_closed && is_in_closed_area(model, marker);
-    let RouteChoice { open, closed, beyond, unplaced } = RouteChoice::among(shown.iter().copied(), is_closed);
+    let RouteChoice { open, closed, beyond, in_vain, unplaced } = RouteChoice::among(shown.iter().copied(), is_closed);
     let ways = model.ways(travel);
     let unordered = open_stops(open.iter().copied());
     let places: Vec<([f64; 2], &str)> = unordered.iter().map(|stop| return (stop.world, stop.kind())).collect();
@@ -119,6 +119,7 @@ pub(super) fn print_route(
             "seconds": seconds,
             "in_closed_areas": closed.len(),
             "beyond_reach": beyond.len(),
+            "in_vain": in_vain.len(),
             "stops": rows,
         }));
     }
@@ -137,6 +138,10 @@ pub(super) fn print_route(
     {
         let need = if beyond.len() == 1 { "needs" } else { "need" };
         println!("without {} that {need} more money or skill than this save has", beyond.len());
+    }
+    if !in_vain.is_empty()
+    {
+        println!("without {} that the story takes back again", in_vain.len());
     }
     if stops.is_empty()
     {

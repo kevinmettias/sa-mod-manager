@@ -196,6 +196,12 @@ impl ItemStanding
         return Some(hours.from.to_string());
     }
 
+    /// Whether the story takes back what is done of it now.
+    pub fn is_in_vain(&self) -> bool
+    {
+        return matches!(&self.availability, Availability::Now { ends: Some(ending) } if ending.takes_back);
+    }
+
     /// Whether nothing has to be earned for it first: neither money nor a skill.
     pub fn is_within_reach(&self) -> bool
     {

@@ -103,6 +103,8 @@ struct Window
     after_any: Vec<Need>,
     /// It closes with the first of these.
     until: Vec<String>,
+    /// What closes it takes back what was done in it as well.
+    is_taken_back: bool,
     /// What to know about the items; its risk is only here while it lasts.
     facts: Facts,
     risk: Option<Risk>,

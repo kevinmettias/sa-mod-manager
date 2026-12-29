@@ -858,7 +858,7 @@ impl MapPanelState
         let choice = RouteChoice::among(shown, is_closed);
         let left = choice.closed.len();
         let route = MapRoute::plan(&map.model, (self.travel, self.order), start, choice.open.into_iter());
-        self.route = route.map(|route| return route.without(choice.closed.into_iter(), choice.beyond.into_iter()));
+        self.route = route.map(|route| return route.without(choice.closed.into_iter(), choice.beyond.into_iter(), choice.in_vain.len()));
         self.listing = MapListing::Stops;
         self.look_at_stop(map);
         self.notice = match (&self.route, left)
