@@ -273,7 +273,7 @@ pub(super) fn put_in_order(groups: &mut Vec<&ItemGroup>, order: CardOrder)
         CardOrder::Game => {}
         // Of those with nothing to do now, the ones that open next come first.
         CardOrder::MostNow => groups.sort_by_cached_key(|group| {
-            return (std::cmp::Reverse(group.open.now), Opening::of(group).map_or(usize::MAX, |opening| return opening.away));
+            return (std::cmp::Reverse(group.open.for_good()), Opening::of(group).map_or(usize::MAX, |opening| return opening.away));
         }),
         CardOrder::NearlyDone => groups.sort_by(|one, other| return other.percent.total_cmp(&one.percent)),
         CardOrder::Nearest =>

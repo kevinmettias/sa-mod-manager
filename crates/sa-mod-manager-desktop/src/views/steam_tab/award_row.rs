@@ -8,6 +8,7 @@ use super::super::hint::{Explained, Said};
 use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::{lasting, when};
+use super::super::page_parts::thousands;
 use super::super::progress_marks::progress_bar;
 use crate::capabilities::progress::{AchievementStanding, LeftForAchievement};
 use crate::theme::{self, colors};
@@ -20,8 +21,9 @@ const SIDE_WIDTH: f32 = 216.0;
 const PICTURE_GROUND: Color32 = Color32::from_rgb(28, 34, 43);
 const LEAST_WORDS: f32 = 160.0;
 
-/// How long the bar is at the most.
-const LONGEST_BAR: f32 = 320.0;
+/// How long the bar is at the most, and its part of the line: the words behind it say more.
+const LONGEST_BAR: f32 = 190.0;
+const BAR_SHARE: f32 = 0.4;
 
 /// How many of the things that are left are named.
 const NAMED_LEFT: usize = 4;
@@ -136,7 +138,7 @@ fn standing_lines(ui: &mut egui::Ui, award: &Award<'_>)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
             let words = award.standing.map_or_else(|| return reported_in_words(award), standing_in_words);
-            let width = (ui.available_width() * 0.5).min(LONGEST_BAR);
+            let width = (ui.available_width() * BAR_SHARE).min(LONGEST_BAR);
             progress_bar(ui, width, share).explained(hints::steam::AWARD_PROGRESS.now(words.as_str()));
             ui.add(egui::Label::new(theme::muted(ui, words.as_str())).wrap()).explained(&hints::steam::AWARD_PROGRESS);
         });
@@ -186,7 +188,8 @@ fn standing_in_words(standing: &AchievementStanding) -> String
         return "This save has everything it asks for".to_string();
     }
     let unknown = if standing.unknown == 0 { String::new() } else { format!(", {} not known", standing.unknown) };
-    return format!("{} of {} {} in this save{unknown}", standing.done, standing.needed, standing.what);
+    let figure = |count: u64| return thousands(usize::try_from(count).unwrap_or(usize::MAX));
+    return format!("{} of {} {} in this save{unknown}", figure(standing.done), figure(standing.needed), standing.what);
 }
 
 fn reported_in_words(award: &Award<'_>) -> String

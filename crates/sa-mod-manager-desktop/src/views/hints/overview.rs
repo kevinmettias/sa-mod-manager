@@ -182,7 +182,7 @@ hints! {
         when: "When you sit down to play and want to get on with what you set out to do.",
     }
     NEAREST_TO_DONE = "Nearest to done" {
-        what: "Kinds of things that you have begun, with the one that is closest to complete at the top. What counts is the share that is done, not how many are left.",
+        what: "Kinds of things that you have begun, with the one that is closest to complete at the top. What counts is the share that is done. Kinds that wait for the story, or that it takes back again, are left out.",
         why: "The ones at the top often take just one more evening.",
         when: "When you want to get something finished and do not mind what it is.",
     }

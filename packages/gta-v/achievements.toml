@@ -169,7 +169,7 @@ why = "it asks for a vehicle with every part there is for its model. The save kn
 id = "ACH50"
 fields = [{ of = "map.uncovered_whole_squares", sum = 15975 }]
 what = "squares of the map uncovered"
-also = "97.5 % of the map, the sea with it. The game measures it by itself, so its figure can differ a little"
+also = "97.5% of the map, the sea with it. The game measures it by itself, so its figure can differ a little"
 
 [[achievement]]
 id = "ACH51"

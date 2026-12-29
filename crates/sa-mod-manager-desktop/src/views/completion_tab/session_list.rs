@@ -97,36 +97,73 @@ pub(in crate::views) fn time_in_words(session: &SessionProgress) -> [String; 2]
     return [moment_named(session.started_unix()), length];
 }
 
-/// The line of a session.
-fn session_row<'a>(ui: &egui::Ui, checklist: &'a Checklist, session: &SessionProgress, [began, length]: &'a [String; 2]) -> ItemRow<'a>
+/// One time that the game ran, for a page that lists them: also one without a save.
+pub(in crate::views) struct PlayedTime<'a>
 {
-    let colors = colors(ui);
-    return ItemRow {
-        sign: Some(sign_of_session(checklist, session).unwrap_or(GroupSign::Icon(Icon::Clock))),
-        name: began,
-        person: Some(length.as_str()).filter(|length| return !length.is_empty()),
-        below: vec![Piece::new(&brought_in_words(session), &small_font(), colors.muted)],
-        end: gained_in_figures(session).unwrap_or_default(),
-        end_color: colors.done,
-        is_open: None,
-    };
+    /// When it began and how long it took.
+    pub(in crate::views) time: &'a [String; 2],
+    /// What its saves brought, where it has any.
+    pub(in crate::views) brought: Option<(&'a Checklist, &'a SessionProgress)>,
+    /// The mark of one that brought nothing by its saves.
+    pub(in crate::views) icon: Icon,
+    /// What is said below, what matters most first. What does not fit is left out.
+    pub(in crate::views) below: Vec<Piece>,
+}
+
+impl<'a> PlayedTime<'a>
+{
+    fn row(self, ui: &egui::Ui) -> ItemRow<'a>
+    {
+        let [began, length] = self.time;
+        let sign = self.brought.and_then(|(checklist, session)| return sign_of_session(checklist, session));
+        return ItemRow {
+            sign: Some(sign.unwrap_or(GroupSign::Icon(self.icon))),
+            name: began,
+            person: Some(length.as_str()).filter(|length| return !length.is_empty()),
+            below: self.below,
+            end: self.brought.and_then(|(_, session)| return gained_in_figures(session)).unwrap_or_default(),
+            end_color: colors(ui).done,
+            is_open: None,
+        };
+    }
+
+    /// The row, which opens to `inside`.
+    pub(in crate::views) fn show_fold(self, ui: &mut egui::Ui, key: impl std::hash::Hash, inside: impl FnOnce(&mut egui::Ui)) -> egui::Response
+    {
+        return self.row(ui).show_fold(ui, key, inside);
+    }
+
+    /// The row of a time of which nothing more is known: it opens to nothing.
+    pub(in crate::views) fn show_still(self, ui: &mut egui::Ui) -> egui::Response
+    {
+        return self.row(ui).show_still(ui);
+    }
+}
+
+/// The line of a session.
+fn session_row<'a>(ui: &egui::Ui, checklist: &'a Checklist, session: &'a SessionProgress, time: &'a [String; 2]) -> ItemRow<'a>
+{
+    let below = vec![Piece::new(&brought_in_words(session), &small_font(), colors(ui).muted)];
+    return PlayedTime { time, brought: Some((checklist, session)), icon: Icon::Clock, below }.row(ui);
 }
 
 /// One line of what opens: how many of a kind, and which.
-fn told_line(ui: &mut egui::Ui, kind: &str, names: &str, said: Said<'_>)
+pub(in crate::views) fn told_line(ui: &mut egui::Ui, kind: &str, names: &str, said: Said<'_>)
 {
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = egui::vec2(6.0, 2.0);
+    ui.scope(|ui| {
         // No button stands in it, so it is as high as its words.
         ui.spacing_mut().interact_size.y = theme::SMALL_SIZE;
-        let kind = ui.label(theme::strong(ui, kind, theme::SMALL_SIZE));
-        kind.union(ui.label(theme::muted(ui, names))).explained(said);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(6.0, 2.0);
+            let kind = ui.label(theme::strong(ui, kind, theme::SMALL_SIZE));
+            kind.union(ui.label(theme::muted(ui, names))).explained(said);
+        });
     });
 }
 
 /// What somebody wants to see of a session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Asked
+pub(in crate::views) enum Asked
 {
     /// What changed since the save from before it.
     Since,
@@ -134,10 +171,9 @@ enum Asked
     OnMap,
 }
 
-/// Everything a session brought.
-fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) -> Option<Asked>
+/// Everything a session brought, a line for each kind of thing.
+pub(in crate::views) fn lines_of_session(ui: &mut egui::Ui, session: &SessionProgress)
 {
-    ui.spacing_mut().item_spacing.y = 4.0;
     for group in kinds_done(session)
     {
         let kind = kind_in_words(&group);
@@ -155,6 +191,11 @@ fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) ->
     let saves = if session.saves == 1 { "One save".to_string() } else { format!("{} saves, the last", session.saves) };
     let at = time_of(session.last_unix).map(|time| return format!(" at {time}")).unwrap_or_default();
     ui.label(theme::muted(ui, format!("{saves}{at}"))).explained(&hints::story::SESSION_SAVES);
+}
+
+/// What one can do with a session.
+pub(in crate::views) fn session_commands(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) -> Option<Asked>
+{
     let mut asked = None;
     let has_places = has_map && (session.done().next().is_some() || !session.moved.is_empty());
     if session.before.is_none() && !has_places
@@ -176,6 +217,14 @@ fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) ->
     });
     ui.add_space(4.0);
     return asked;
+}
+
+/// Both of it.
+fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) -> Option<Asked>
+{
+    ui.spacing_mut().item_spacing.y = 4.0;
+    lines_of_session(ui, session);
+    return session_commands(ui, session, has_map);
 }
 
 /// The card with every session that has a save, the last one first.

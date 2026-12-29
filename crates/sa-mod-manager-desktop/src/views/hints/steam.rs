@@ -181,7 +181,7 @@ hints! {
     }
 
     PLAY_MONTHS = "Hours played in each month" {
-        what: "A bar for each month from the first session that is known until the last. The higher it is, the longer you played. Rest on a bar for the exact hours.",
+        what: "A bar for each month from the first session that is known until the last. The higher it is, the longer you played. The longest has its hours above it. Rest on any other for its own.",
         why: "You see when you were in the game and when it lay idle.",
         when: "When you want to look back on a playthrough.",
     }
@@ -207,14 +207,29 @@ hints! {
     }
 
     SESSIONS = "Sessions" {
-        what: "Each time the game ran, the last one first: when, how long, with which profile and what you unlocked. Times when only the manager was open are not in it, nor those of less than a minute.",
+        what: "Each time the game ran, the last one first: when, how long, what you got done and unlocked, and with which profile. Times when only the manager was open are not in it, nor those of less than a minute.",
         why: "It is a diary that you did not have to write.",
         when: "When you want to know when a certain thing happened, or with which mods you played.",
     }
     SESSION = "One session" {
-        what: "One time from the start of the game to its end. A green clock means that you unlocked something, a red one that it ended with an error, and a grey one that neither is known.",
-        why: "Crashes and good evenings are told apart at a glance.",
-        when: "When the game began to crash and you look for the day on which it started.",
+        what: "One time from the start of the game to its end, and what your saves tell of it. The green figure counts the items that got done. A click unfolds the rest: each thing, the achievements and the mods.",
+        why: "Good evenings and crashes are told apart at a glance.",
+        when: "When the game began to crash and you look for the day, and the mods, with which it started.",
+    }
+    BARE_SESSION = "A session without more" {
+        what: "One time from the start of the game to its end. No save was written in it that is still here, no achievement was unlocked, and nobody noted the mods.",
+        why: "It still counts as time that you played.",
+        when: "When you add up your hours. Start the game from here or with the prompt, and the next one says more.",
+    }
+    SESSION_AWARDS = "Unlocked in this session" {
+        what: "The achievements that Steam gave you between the start and the end of this session, by their names.",
+        why: "It ties an achievement to the evening on which you earned it.",
+        when: "When you wonder how long something took you.",
+    }
+    SESSION_MODS = "Mods of this session" {
+        what: "The mods that the profile had switched on when the game started. Of a long list the first ones are named. A mod that you have removed since stands here by its short name.",
+        why: "You can compare a session that went well with one that crashed.",
+        when: "When the game fails and you want to know what was different before.",
     }
     CHANGES = "What changed" {
         what: "What the manager noticed about the game at Steam from one look to the next: achievements, new builds, figures that the game reports, and screenshots.",

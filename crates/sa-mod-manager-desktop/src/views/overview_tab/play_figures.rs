@@ -14,7 +14,7 @@ const DAYS: usize = 14;
 const DAY: u64 = 24 * 60 * 60;
 
 /// The room it takes, which the first card has beside its words when it is wide.
-pub(super) const FIGURES_SIZE: Vec2 = vec2(286.0, 90.0);
+pub(super) const FIGURES_SIZE: Vec2 = vec2(312.0, 90.0);
 
 const BARS_HEIGHT: f32 = 44.0;
 /// Between two bars, and how low a day without playing is drawn.
@@ -123,16 +123,22 @@ impl PlayFigures
         let bars = Rect::from_min_size(area.min, vec2(area.width(), BARS_HEIGHT));
         let pointed_day = self.bars(ui, bars, pointer);
         let ink = if response.hovered() || response.has_focus() { colors(ui).accent } else { colors(ui).text };
-        // cast: allow there are three figures
-        let width = area.width() / figures.len() as f32;
+        // Each figure is as wide as its words, and the same gap lies between them all.
+        let painter = ui.painter();
+        let (large, small) = (theme::strong_font(ui.style(), theme::SUBTITLE_SIZE), egui::FontId::proportional(theme::TINY_SIZE));
+        let width_of = |words: &str, font: &egui::FontId| return painter.layout_no_wrap(words.to_string(), font.clone(), ink).size().x;
+        let widths = figures.each_ref().map(|(value, label)| return width_of(value, &large).max(width_of(label, &small)));
+        let gap = ((area.width() - widths.iter().sum::<f32>()) / 2.0).max(8.0);
         let mut start = area.left();
-        for (value, label) in figures
+        let mut ends = Vec::new();
+        for ((value, label), width) in figures.into_iter().zip(widths)
         {
             let cell = Rect::from_min_max(pos2(start, bars.bottom() + 8.0), pos2(start + width, area.bottom()));
-            start += width;
+            start += width + gap;
+            ends.push(start - gap / 2.0);
             let painter = ui.painter();
-            painter.text(cell.left_top(), egui::Align2::LEFT_TOP, value, theme::strong_font(ui.style(), theme::SUBTITLE_SIZE), ink);
-            painter.text(cell.left_bottom(), egui::Align2::LEFT_BOTTOM, label, egui::FontId::proportional(theme::TINY_SIZE), colors(ui).muted);
+            painter.text(cell.left_top(), egui::Align2::LEFT_TOP, value, large.clone(), ink);
+            painter.text(cell.left_bottom(), egui::Align2::LEFT_BOTTOM, label, small.clone(), colors(ui).muted);
         }
         let is_clicked = response.clicked();
         let mut near = response;
@@ -144,9 +150,12 @@ impl PlayFigures
                 near.rect = cell;
                 hints::overview::PLAYED_DAY.now(as_sentence(&day.in_words()))
             }
-            (None, Some(pointer)) if pointer.x < area.left() + width => Said::from(&hints::overview::PLAYED_LATELY),
-            (None, Some(pointer)) if pointer.x < area.left() + width * 2.0 => Said::from(&hints::overview::PLAYED_IN_ALL),
-            (None, Some(_)) => left.map_or(Said::from(&hints::overview::TIMES_PLAYED), TimeLeft::said),
+            (None, Some(pointer)) => match ends.iter().position(|end| return pointer.x < *end)
+            {
+                Some(0) => Said::from(&hints::overview::PLAYED_LATELY),
+                Some(1) => Said::from(&hints::overview::PLAYED_IN_ALL),
+                _ => left.map_or(Said::from(&hints::overview::TIMES_PLAYED), TimeLeft::said),
+            },
             (None, None) => Said::from(&hints::overview::PLAY_FIGURES),
         };
         near.explained(said);

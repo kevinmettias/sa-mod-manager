@@ -19,14 +19,17 @@ const NEWS_SHOWN: usize = 4;
 pub(super) fn web_card(ui: &mut egui::Ui, game: &SteamGame)
 {
     titled_card(ui, Icon::Link, &hints::steam::ON_THE_WEB, |ui| {
-        for (site, links) in by_site(&game.links)
+        // Pages about achievements lead nowhere for a game that has none.
+        let is_empty_page = |link: &&SteamLink| return super::has_no_awards(game) && (link.id.contains("achievements") || link.id.starts_with("steamhunters"));
+        let links: Vec<&SteamLink> = game.links.iter().filter(|link| return !is_empty_page(link)).collect();
+        for (site, links) in by_site(&links)
         {
             ui.label(theme::strong(ui, site, theme::BODY_SIZE)).explained(about_site(site));
             ui.horizontal_wrapped(|ui| {
                 for link in links
                 {
                     let hint = about_page(link.id).named(link.name).about(link.url.as_str());
-                    if labeled_button(ui, Icon::Link, short_name(link), Weight::Plain).explained(hint).clicked()
+                    if labeled_button(ui, Icon::Link, &short_name(link), Weight::Plain).explained(hint).clicked()
                     {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(&link.url));
                     }
@@ -41,11 +44,11 @@ pub(super) fn web_card(ui: &mut egui::Ui, game: &SteamGame)
 }
 
 /// The pages of each site together, Steam's own first.
-fn by_site(links: &[SteamLink]) -> Vec<(&'static str, Vec<&SteamLink>)>
+fn by_site<'l>(links: &[&'l SteamLink]) -> Vec<(&'static str, Vec<&'l SteamLink>)>
 {
     let site_of = |link: &SteamLink| return SITES.into_iter().find(|site| return link.name.starts_with(site)).unwrap_or("Steam");
     return ["Steam"].into_iter().chain(SITES).map(|site| {
-        return (site, links.iter().filter(|link| return site_of(link) == site).collect::<Vec<_>>());
+        return (site, links.iter().copied().filter(|link| return site_of(link) == site).collect::<Vec<_>>());
     }).filter(|(_, links)| return !links.is_empty()).collect();
 }
 
@@ -85,9 +88,11 @@ fn about_page(id: &str) -> &'static Hint
 }
 
 /// Its name without the site, which stands over it: `Players` for `SteamDB: players`.
-fn short_name(link: &SteamLink) -> &str
+fn short_name(link: &SteamLink) -> String
 {
-    return link.name.split_once(": ").map_or(link.name, |(_, page)| return page);
+    let page = link.name.split_once(": ").map_or(link.name, |(_, page)| return page);
+    let mut letters = page.chars();
+    return letters.next().map(|first| return first.to_uppercase().chain(letters).collect()).unwrap_or_default();
 }
 
 fn news(ui: &mut egui::Ui, news: &[NewsItem])
@@ -132,7 +137,9 @@ mod tests
     {
         let link = |id: &'static str, name: &'static str| return SteamLink { id, name, url: format!("https://example.org/{id}"), is_personal: false };
         let links = [link("a", "Steam store"), link("b", "SteamDB: players"), link("c", "Steam Hunters"), link("d", "SteamDB")];
-        let told: Vec<(&str, Vec<&str>)> = by_site(&links).into_iter().map(|(site, links)| return (site, links.into_iter().map(short_name).collect())).collect();
-        assert_eq!(told, [("Steam", vec!["Steam store"]), ("SteamDB", vec!["players", "SteamDB"]), ("Steam Hunters", vec!["Steam Hunters"])]);
+        let links: Vec<&SteamLink> = links.iter().collect();
+        let told: Vec<(&str, Vec<String>)> = by_site(&links).into_iter().map(|(site, links)| return (site, links.into_iter().map(short_name).collect())).collect();
+        let names = |names: &[&str]| return names.iter().map(|name| return (*name).to_string()).collect::<Vec<_>>();
+        assert_eq!(told, [("Steam", names(&["Steam store"])), ("SteamDB", names(&["Players", "SteamDB"])), ("Steam Hunters", names(&["Steam Hunters"]))]);
     }
 }

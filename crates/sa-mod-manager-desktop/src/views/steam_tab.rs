@@ -10,7 +10,8 @@ use super::hint::{Explained, Said};
 use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::moments::{ago, lasting, when};
-use super::page_columns::{PageColumn, page_columns};
+use super::completion_tab::session_list::Asked;
+use super::page_columns::{PageColumn, columns_from};
 use super::page_parts::{Figure, figure_tiles, notice, page_head, thousands};
 use super::super::state::UiTab;
 use super::super::window::ManagerWindow;
@@ -31,8 +32,15 @@ const TWO_WEEKS: u64 = 14 * 24 * 60 * SECONDS_PER_MINUTE;
 /// How long after a program ended Steam may write down that it did.
 const SLACK_SECONDS: u64 = 120;
 
-/// The achievements are what the page is mostly about.
+/// The least a column takes. Its lines are cut where they do not fit, so two of them
+/// stand beside each other in a window of half a screen as well.
+const LEAST_COLUMN: f32 = 440.0;
+
+/// The achievements are what the page of a game with some is mostly about.
 const AWARDS_SHARE: f32 = 0.62;
+
+/// Of a game without any it is when it was played.
+const PLAYS_SHARE: f32 = 0.6;
 
 impl ManagerWindow
 {
@@ -70,19 +78,55 @@ impl ManagerWindow
         {
             play_record::note(ui, &text).explained(&hints::steam::STEAM_COUNTS);
         }
-        let beside = &game;
-        // The plays name their profile as the rest of the window does.
-        let labels: BTreeMap<String, String> = self.state.profiles.iter().map(|profile| return (profile.clone(), self.profile_label(profile))).collect();
-        page_columns(ui, self, [
-            PageColumn::new(AWARDS_SHARE, |window, ui| window.award_card(ui, &game, &standings)),
-            PageColumn::new(1.0 - AWARDS_SHARE, move |_, ui| {
-                play_months::play_card(ui, &beside.days);
-                play_record::sessions_card(ui, &beside.history, &labels);
-                play_record::changes_card(ui, &beside.history);
-                installed::installed_card(ui, &beside.app);
-                web_links::web_card(ui, beside);
+        let (awards, beside) = (&game, &game);
+        if game.app.achievements.is_empty()
+        {
+            columns_from(LEAST_COLUMN, ui, self, [
+                PageColumn::new(PLAYS_SHARE, |window, ui| window.plays_at_steam(ui, beside)),
+                PageColumn::new(1.0 - PLAYS_SHARE, |window, ui| {
+                    about_the_game(ui, beside);
+                    window.award_card(ui, awards, &standings);
+                }),
+            ]);
+            return;
+        }
+        columns_from(LEAST_COLUMN, ui, self, [
+            PageColumn::new(AWARDS_SHARE, |window, ui| window.award_card(ui, awards, &standings)),
+            PageColumn::new(1.0 - AWARDS_SHARE, |window, ui| {
+                window.plays_at_steam(ui, beside);
+                about_the_game(ui, beside);
             }),
         ]);
+    }
+
+    /// When the game was played: by month, and each time with what it brought.
+    fn plays_at_steam(&mut self, ui: &mut egui::Ui, game: &SteamGame)
+    {
+        play_months::play_card(ui, &game.days);
+        let sessions = self.play_sessions();
+        // The plays name their profile as the rest of the window does.
+        let labels: BTreeMap<String, String> = self.state.profiles.iter().map(|profile| return (profile.clone(), self.profile_label(profile))).collect();
+        let record = play_record::PlayRecord {
+            history: &game.history,
+            labels: &labels,
+            sessions: &sessions,
+            checklist: self.completion.checklist.as_ref(),
+            title_of_mod: &|id| return self.title_of_mod(id),
+        };
+        match record.sessions_card(ui)
+        {
+            Some((Asked::OnMap, session)) =>
+            {
+                self.map_panel.open_session(session.first_unix);
+                self.tab = UiTab::Map;
+            }
+            Some((Asked::Since, session)) =>
+            {
+                self.completion.since.choose(session.before.clone());
+                self.tab = UiTab::Completion;
+            }
+            None => {}
+        }
     }
 
     /// The page of a game that Steam knows nothing about, or has not told yet.
@@ -134,6 +178,22 @@ impl ManagerWindow
             }
         });
     }
+}
+
+/// Whether the game has no achievements at all. Steam fetches the list of them when it
+/// starts a game, so one that was played and has no list has none.
+fn has_no_awards(game: &SteamGame) -> bool
+{
+    let was_played = game.app.played.as_ref().and_then(|played| return played.minutes).is_some_and(|minutes| return minutes > 0);
+    return was_played && game.app.achievements.is_empty();
+}
+
+/// What else Steam keeps about it.
+fn about_the_game(ui: &mut egui::Ui, game: &SteamGame)
+{
+    play_record::changes_card(ui, &game.history);
+    installed::installed_card(ui, &game.app);
+    web_links::web_card(ui, game);
 }
 
 /// Steam counts the time with only the manager open as well, when it was opened
@@ -224,6 +284,8 @@ mod tests
         assert_eq!(last_play(NOW + 5_000, &game.history), NOW + 5_000, "played since, elsewhere");
         let shown: Vec<String> = figures(&game, NOW).into_iter().take(2).map(|figure| return figure.value).collect();
         assert_eq!(shown, ["2 h 40 min", "1 h"]);
+        assert!(has_no_awards(&game), "it was played, and there is no list of them");
+        assert!(!has_no_awards(&SteamGame::default()), "Steam fetches the list with the first start");
         assert_eq!(counted_besides(&SteamGame { manager_minutes: 0, ..game }), None);
     }
 }

@@ -328,6 +328,7 @@ fn about_group(ui: &mut egui::Ui, group: &ItemGroup, sign: &GroupSign<'_>, openi
     let now = match group.open.now
     {
         0 => group.open.now_in_words().map(|_| return "Nothing of it can be done at this point of the story".to_string()),
+        now if let Some(mission) = group.taken_back_by() => Some(format!("{now} can be done, but “{mission}” takes them back. Wait until after it")),
         now => Some(format!("{now} can be done at this point of the story")),
     };
     let opens = opening.map(|opening| return match &opening.missions
@@ -482,6 +483,8 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     pieces.extend(group.open.now_in_words().filter(|_| return opening.is_none()).map(|now| match group.open.now
     {
         0 => return Piece::new(now, &small, theme::mixed(colors.muted, colors.faint, 0.6)),
+        _ if let Some(mission) = group.taken_back_by() => return Piece::new(format!("better after “{mission}”"), &small, colors.muted).or_shorter(now),
+        _ if group.open.is_in_vain() => return Piece::new(now, &small, colors.muted),
         // Where something waits to be done, the eye finds it first.
         _ => return Piece::new(now, &strong, theme::ink(ui, colors.accent)),
     }));

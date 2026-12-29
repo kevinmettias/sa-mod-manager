@@ -76,6 +76,10 @@ categories and items of the checklist, its cities and districts, the mods, the p
 line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
 checklist instead. An item is also found by what is said of it: where it is, what it needs and what it brings. Without a word typed, the search offers what you opened with it last.
 
+Rest the pointer on anything in the window, and a card says what it is, what it does, why it is useful and when you
+would want it. The search finds these explanations as well, under "What things do". Once you know your way around, the
+"?" in the top bar cuts the cards down to the name, the keys and how a thing stands.
+
 - **Saves:** each save shows the piece of the map where it was made, how far it is, how long you had played and the
   district; a click on the picture opens the map with that save. The save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
   ammunition, friends, the clock. In GTA V each of the three characters has weapons and ammunition of his own,

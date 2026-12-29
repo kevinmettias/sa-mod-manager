@@ -2,76 +2,190 @@
 //! achievements of that time, and what else changed at Steam.
 
 use eframe::egui;
-use super::super::compact_text::as_sentence;
-use super::super::hint::Explained;
+use super::super::compact_text::{Piece, as_sentence};
+use super::super::completion_tab::session_list::{Asked, PlayedTime, brought_in_words, lines_of_session, session_commands, told_line};
+use super::super::hint::{Explained, Said};
 use super::super::hints;
 use super::super::icons::Icon;
-use super::super::moments::{lasting, when};
-use super::super::page_parts::{ListLine, LongList, list_lines, titled_card};
+use super::super::moments::{lasting, moment_named, when};
+use super::super::page_parts::{ListLine, LongList, counted, list_lines, titled_card};
+use super::super::super::window::Checklist;
 use crate::theme::{self, colors};
 use std::collections::BTreeMap;
+use crate::workspace::SessionProgress;
 use crate::workspace::steam_play::{Change, Event, PlaySession, SteamHistory};
 
 const FIRST_SESSIONS: usize = 6;
 const FIRST_CHANGES: usize = 6;
+/// So many mods of a session are named. Somebody who plays with a hundred knows the rest.
+const MODS_NAMED: usize = 12;
 const SECONDS_PER_MINUTE: u64 = 60;
 
-/// Each time the game ran. The times with only the manager's window are none.
-pub(super) fn sessions_card(ui: &mut egui::Ui, history: &SteamHistory, labels: &BTreeMap<String, String>)
+/// The times the game ran, with all that is known of them.
+pub(super) struct PlayRecord<'a>
 {
-    let count = history.plays().count();
-    if count == 0
-    {
-        return;
-    }
-    titled_card(ui, Icon::Play, &hints::steam::SESSIONS, |ui| {
-        let list = LongList::new(ui, "steam_sessions", [count, FIRST_SESSIONS]);
-        list_lines(ui, |ui| {
-            for session in history.plays().rev().take(list.shown(ui))
-            {
-                let awards = history.unlocked_in(session);
-                let names: Vec<&str> = awards.iter().map(|(_, name, _)| return *name).collect();
-                let color = if session.failed == Some(true) { colors(ui).danger } else if names.is_empty() { colors(ui).muted } else { colors(ui).done };
-                let title = format!("{} · {}", when(session.started_unix), lasting(session.seconds()));
-                let told = session_in_words(session, labels, &names);
-                let line = ListLine { icon: Icon::Clock, color, title: &title, told: &told, is_chosen: false };
-                // One achievement is named in the line already.
-                let unlocked = if names.len() > 1 { format!("\nUnlocked: {}", names.join(", ")) } else { String::new() };
-                line.show(ui, |_| {}).explained(hints::steam::SESSION.named(title.as_str()).about(format!("{told}{unlocked}")));
-            }
-        });
-        list.more_button(ui);
-    });
+    pub(super) history: &'a SteamHistory,
+    /// The name of each profile there is.
+    pub(super) labels: &'a BTreeMap<String, String>,
+    /// What the saves tell of a time.
+    pub(super) sessions: &'a [SessionProgress],
+    pub(super) checklist: Option<&'a Checklist>,
+    pub(super) title_of_mod: &'a dyn Fn(&str) -> String,
 }
 
-/// `Main with 12 mods, 2 achievements`. The profile goes by its name in `labels`.
-fn session_in_words(session: &PlaySession, labels: &BTreeMap<String, String>, awards: &[&str]) -> String
+impl PlayRecord<'_>
+{
+    /// Each time the game ran, the last one first. The times with only the manager's
+    /// window are none. Returns what somebody wants to see of one.
+    pub(super) fn sessions_card(&self, ui: &mut egui::Ui) -> Option<(Asked, &SessionProgress)>
+    {
+        let count = self.history.plays().count();
+        if count == 0
+        {
+            return None;
+        }
+        return titled_card(ui, Icon::Play, &hints::steam::SESSIONS, |ui| {
+            let mut asked = None;
+            let list = LongList::new(ui, "steam_sessions", [count, FIRST_SESSIONS]);
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for session in self.history.plays().rev().take(list.shown(ui))
+                {
+                    asked = self.session_line(ui, session).or(asked);
+                }
+            });
+            list.more_button(ui);
+            return asked;
+        });
+    }
+
+    fn session_line(&self, ui: &mut egui::Ui, session: &PlaySession) -> Option<(Asked, &SessionProgress)>
+    {
+        let awards = self.history.unlocked_in(session);
+        let awards: Vec<&str> = awards.iter().map(|(_, name, _)| return *name).collect();
+        let began_then = |progress: &&SessionProgress| return progress.time.is_some_and(|time| return time.started_unix == session.started_unix);
+        let brought = self.sessions.iter().find(began_then);
+        let time = [moment_named(session.started_unix), lasting(session.seconds())];
+        let told = told_of(session, self.labels, &awards, brought);
+        let said = told.iter().map(|part| return as_sentence(&part.words)).collect::<Vec<_>>().join("\n");
+        let row = PlayedTime {
+            time: &time,
+            brought: self.checklist.zip(brought),
+            icon: if session.failed == Some(true) { Icon::Warning } else if awards.is_empty() { Icon::Clock } else { Icon::Award },
+            below: pieces(ui, told),
+        };
+        let mut asked = None;
+        let knows_more = brought.is_some() || !awards.is_empty() || session.mods.as_ref().is_some_and(|mods| return !mods.is_empty());
+        let row = if knows_more
+        {
+            row.show_fold(ui, ("steam_session", session.started_unix), |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                self.whole_session(ui, session, &awards, brought);
+                asked = brought.and_then(|progress| {
+                    let has_map = self.checklist.is_some_and(|checklist| return !checklist.mapped.is_empty());
+                    return session_commands(ui, progress, has_map).map(|asked| return (asked, progress));
+                });
+            })
+        }
+        else
+        {
+            row.show_still(ui)
+        };
+        let hint = if knows_more { &hints::steam::SESSION } else { &hints::steam::BARE_SESSION };
+        row.explained(hint.named(time.join(", ")).about(said));
+        return asked;
+    }
+
+    /// What opens: what was done, the achievements, and with which mods.
+    fn whole_session(&self, ui: &mut egui::Ui, session: &PlaySession, awards: &[&str], brought: Option<&SessionProgress>)
+    {
+        if let Some(progress) = brought
+        {
+            lines_of_session(ui, progress);
+        }
+        if !awards.is_empty()
+        {
+            let count = counted(awards.len(), "achievement", "achievements");
+            told_line(ui, &count, &awards.join(", "), hints::steam::SESSION_AWARDS.named(count.as_str()));
+        }
+        if let Some(mods) = session.mods.as_ref().filter(|mods| return !mods.is_empty())
+        {
+            let count = counted(mods.len(), "mod", "mods");
+            let names: Vec<String> = mods.iter().take(MODS_NAMED).map(|id| return (self.title_of_mod)(id)).collect();
+            let rest = mods.len().saturating_sub(names.len());
+            let more = if rest == 0 { String::new() } else { format!(" and {rest} more") };
+            told_line(ui, &count, &format!("{}{more}", names.join(", ")), Said::from(&hints::steam::SESSION_MODS));
+        }
+    }
+}
+
+/// Something that is said of a session in its line.
+struct Told
+{
+    words: String,
+    /// The same where there is no room for all of it.
+    shorter: Option<String>,
+    is_bad: bool,
+}
+
+impl Told
+{
+    fn new(words: impl Into<String>) -> Self
+    {
+        return Self { words: words.into(), shorter: None, is_bad: false };
+    }
+}
+
+/// `Oysters, 2 achievements, Main with 12 mods`, what matters most first. The profile
+/// goes by its name in `labels`.
+fn told_of(session: &PlaySession, labels: &BTreeMap<String, String>, awards: &[&str], brought: Option<&SessionProgress>) -> Vec<Told>
 {
     let mut parts = Vec::new();
-    match (&session.profile, session.without_mods)
+    if session.failed == Some(true)
     {
-        (_, true) => parts.push("Without mods".to_string()),
-        (Some(profile), false) =>
-        {
-            let mods = session.mods.as_ref().map(|mods| return if mods.len() == 1 { " with one mod".to_string() } else { format!(" with {} mods", mods.len()) });
-            let label = labels.get(profile).unwrap_or(profile);
-            parts.push(format!("Profile {label}{}", mods.unwrap_or_default()));
-        }
-        (None, false) if session.through_manager == Some(false) => parts.push("Started outside the manager".to_string()),
-        (None, false) if session.through_manager == Some(true) => parts.push("Started with the manager".to_string()),
-        (None, false) => {}
+        parts.push(Told { is_bad: true, ..Told::new("Ended with an error") });
     }
+    parts.extend(brought.map(|progress| return Told::new(brought_in_words(progress))));
     match awards
     {
         [] => {}
-        [one] => parts.push(format!("unlocked “{one}”")),
-        more => parts.push(format!("{} achievements", more.len())),
+        [one] => parts.push(Told { shorter: Some("1 achievement".to_string()), ..Told::new(format!("Unlocked “{one}”")) }),
+        more => parts.push(Told::new(format!("{} achievements", more.len()))),
     }
-    if session.failed == Some(true)
+    match (&session.profile, session.without_mods)
     {
-        parts.push("ended with an error".to_string());
+        (_, true) => parts.push(Told::new("Without mods")),
+        (Some(profile), false) =>
+        {
+            let label = labels.get(profile).unwrap_or(profile);
+            let mods = session.mods.as_ref().map(|mods| return format!(" with {}", counted(mods.len(), "mod", "mods")));
+            parts.push(Told { shorter: Some(label.clone()), ..Told::new(format!("{label}{}", mods.unwrap_or_default())) });
+        }
+        (None, false) if session.through_manager == Some(false) => parts.push(Told::new("Started outside the manager")),
+        (None, false) if session.through_manager == Some(true) => parts.push(Told::new("Started with the manager")),
+        (None, false) => {}
     }
-    return parts.join(", ");
+    if parts.is_empty()
+    {
+        parts.push(Told::new("Only the time is known"));
+    }
+    return parts;
+}
+
+fn pieces(ui: &egui::Ui, told: Vec<Told>) -> Vec<Piece>
+{
+    let (font, colors) = (egui::FontId::proportional(theme::SMALL_SIZE), colors(ui));
+    return told
+        .into_iter()
+        .map(|part| {
+            let piece = Piece::new(part.words, &font, if part.is_bad { colors.danger } else { colors.muted });
+            return match part.shorter
+            {
+                Some(shorter) => piece.or_shorter(shorter),
+                None => piece,
+            };
+        })
+        .collect();
 }
 
 /// What changed besides the play time, which the sessions tell already.
@@ -148,17 +262,20 @@ mod tests
     {
         let mut session = PlaySession { started_unix: 100, ended_unix: 4000, ..PlaySession::default() };
         let labels = BTreeMap::from([("main".to_string(), "My own".to_string())]);
-        let words = |session: &PlaySession, awards: &[&str]| return session_in_words(session, &labels, awards);
-        assert_eq!(words(&session, &[]), "", "what is not known is not said");
+        let words = |session: &PlaySession, awards: &[&str]| {
+            let told = told_of(session, &labels, awards, None);
+            return told.into_iter().map(|part| return part.words).collect::<Vec<_>>().join(", ");
+        };
+        assert_eq!(words(&session, &[]), "Only the time is known");
         session.through_manager = Some(false);
         assert_eq!(words(&session, &[]), "Started outside the manager");
         session.profile = Some("main".to_string());
         session.mods = Some(vec!["a".to_string(), "b".to_string()]);
-        assert_eq!(words(&session, &["Low Point"]), "Profile My own with 2 mods, unlocked “Low Point”");
+        assert_eq!(words(&session, &["Low Point"]), "Unlocked “Low Point”, My own with 2 mods");
         session.profile = Some("gone".to_string());
-        assert_eq!(words(&session, &[]), "Profile gone with 2 mods", "a profile that is no more keeps its name");
+        assert_eq!(words(&session, &[]), "gone with 2 mods", "a profile that is no more keeps its name");
         (session.without_mods, session.failed) = (true, Some(true));
-        assert_eq!(words(&session, &["a", "b"]), "Without mods, 2 achievements, ended with an error");
+        assert_eq!(words(&session, &["a", "b"]), "Ended with an error, 2 achievements, Without mods");
     }
 
     #[test]

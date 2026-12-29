@@ -217,6 +217,17 @@ impl ItemGroup
         return self.key.strip_prefix(PERSON_KEY).filter(|name| return !name.is_empty());
     }
 
+    /// The mission that takes back all that can be done of it now.
+    pub(super) fn taken_back_by(&self) -> Option<&str>
+    {
+        let in_vain = self.items.iter().filter_map(|item| return item.standing.as_ref()).find(|standing| return standing.is_in_vain());
+        return match in_vain.filter(|_| return self.open.is_in_vain()).map(|standing| return &standing.availability)
+        {
+            Some(Availability::Now { ends: Some(ending) }) => Some(ending.name.as_str()),
+            _ => None,
+        };
+    }
+
     /// When what is left of it can be done.
     pub(super) fn when(&self) -> When
     {
@@ -861,7 +872,9 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
 pub(super) struct OpenNow
 {
     pub(super) now: usize,
-    /// How many of those end.
+    /// How many of those the story takes back again.
+    in_vain: usize,
+    /// How many of them end.
     ending: usize,
     /// How many have to wait or were missed.
     shut: usize,
@@ -881,6 +894,7 @@ impl OpenNow
                 Availability::Now { .. } =>
                 {
                     open.now = open.now.saturating_add(1);
+                    open.in_vain = open.in_vain.saturating_add(usize::from(standing.is_in_vain()));
                     open.ending = open.ending.saturating_add(usize::from(standing.availability.ending().is_some()));
                 }
                 Availability::Later(_) | Availability::Missed { .. } => open.shut = open.shut.saturating_add(1),
@@ -890,9 +904,25 @@ impl OpenNow
         return open;
     }
 
+    /// Whether the story takes back all that can be done now.
+    pub(super) fn is_in_vain(&self) -> bool
+    {
+        return self.now > 0 && self.in_vain == self.now;
+    }
+
+    /// How many can be done now and stay done.
+    pub(super) fn for_good(&self) -> usize
+    {
+        return self.now.saturating_sub(self.in_vain);
+    }
+
     /// `12 now`, `all now` or `none now`; nothing where the package says nothing.
     pub(super) fn now_in_words(&self) -> Option<String>
     {
+        if self.is_in_vain()
+        {
+            return Some("better later".to_string());
+        }
         return match (self.now, self.shut)
         {
             (0, 0) => None,
@@ -1400,6 +1430,23 @@ mod tests
         let untold = seen("Untold", MarkerState::Missing, None);
         assert_eq!(left(&[&untold, pier]), When::Unsaid, "a game without a story tells nothing of waiting");
         assert_eq!(left(&[tower, quay, &untold]), When::Now);
+    }
+
+    #[test]
+    fn what_the_story_takes_back_is_better_done_later()
+    {
+        let open = standing(Availability::Now { ends: None });
+        let in_vain = standing(Availability::Now { ends: Some(Ending { again_after: vec!["The Quay".to_string()], takes_back: true, ..ending() }) });
+        let group_of = |standings: [&ItemStanding; 2]| {
+            let items = standings.map(|told| return Seen { standing: Some(told), ..seen("Item", MarkerState::Missing, None) });
+            return mixed_group("cds".to_string(), "CDs".to_string(), &request(ChecklistGrouping::Category, ""), &items.iter().collect::<Vec<_>>());
+        };
+        let all = group_of([&in_vain, &in_vain]);
+        assert_eq!((all.taken_back_by(), all.open.for_good()), (Some("The Bridge"), 0));
+        assert_eq!(all.left_in_words(), "2 missing, better later");
+        let some = group_of([&open, &in_vain]);
+        assert_eq!((some.taken_back_by(), some.open.for_good()), (None, 1), "there is something to do that stays done");
+        assert_eq!(some.left_in_words(), "2 missing, all now");
     }
 
     #[test]

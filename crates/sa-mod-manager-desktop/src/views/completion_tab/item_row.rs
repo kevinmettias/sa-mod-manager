@@ -119,15 +119,26 @@ impl ItemRow<'_>
 
     pub(super) fn show(&self, ui: &mut egui::Ui) -> egui::Response
     {
-        let height = if self.below.is_empty() { LOW_ROW_HEIGHT } else { ROW_HEIGHT };
-        let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), egui::Sense::click());
         let kind = if self.is_open.is_some() { egui::WidgetType::CollapsingHeader } else { egui::WidgetType::Button };
+        return self.drawn(ui, egui::Sense::click(), kind).on_hover_cursor(egui::CursorIcon::PointingHand);
+    }
+
+    /// Draw it as a row that only tells: a click on it does nothing.
+    pub(super) fn show_still(&self, ui: &mut egui::Ui) -> egui::Response
+    {
+        return self.drawn(ui, egui::Sense::hover(), egui::WidgetType::Label);
+    }
+
+    fn drawn(&self, ui: &mut egui::Ui, sense: egui::Sense, kind: egui::WidgetType) -> egui::Response
+    {
+        let height = if self.below.is_empty() { LOW_ROW_HEIGHT } else { ROW_HEIGHT };
+        let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), sense);
         response.widget_info(|| return egui::WidgetInfo::labeled(kind, true, self.name));
         if ui.is_rect_visible(row)
         {
             self.paint(ui, row, &response);
         }
-        return response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        return response;
     }
 
     fn paint(&self, ui: &egui::Ui, row: Rect, response: &egui::Response)

@@ -17,7 +17,7 @@ use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_outline::come_out_of_outline;
 use super::super::progress_marks::{paint_bar, share_of};
 use super::super::state_marks::CategoryLook;
-use crate::capabilities::progress::{CategoryProgress, ItemStanding, PartState, StoryItem};
+use crate::capabilities::progress::{CategoryProgress, ItemStanding, PartState, StoryItem, StoryStanding};
 use crate::theme::{self, colors};
 use std::collections::BTreeSet;
 
@@ -58,10 +58,24 @@ enum Asked
     Story,
 }
 
-/// The categories that are begun and not finished, the nearest to its end first.
-fn nearly_done(categories: &[CategoryProgress]) -> Vec<&CategoryProgress>
+/// Whether some of what is left can be done now and stays done. A category that has to
+/// wait for the story, or that the story takes back again, is not near its end.
+fn can_go_on(category: &CategoryProgress, story: Option<&StoryStanding>) -> bool
 {
-    let mut begun: Vec<&CategoryProgress> = categories.iter().filter(|category| return category.done > 0 && category.done < category.total).collect();
+    let left: Vec<_> = category.missing_items.iter().chain(&category.unknown_items).collect();
+    let is_open = |id: &str| {
+        let standing = story.and_then(|story| return story.of(&category.id, id));
+        return standing.is_none_or(|standing| return !standing.availability.is_shut() && !standing.is_in_vain());
+    };
+    return left.is_empty() || left.iter().any(|item| return is_open(&item.id));
+}
+
+/// The categories that are begun, not finished, and can go on now. The nearest to its end
+/// comes first.
+fn nearly_done<'c>(categories: &'c [CategoryProgress], story: Option<&StoryStanding>) -> Vec<&'c CategoryProgress>
+{
+    let is_begun = |category: &&CategoryProgress| return category.done > 0 && category.done < category.total;
+    let mut begun: Vec<&CategoryProgress> = categories.iter().filter(is_begun).filter(|category| return can_go_on(category, story)).collect();
     begun.sort_by(|left, right| return share_of(right.done, right.total).total_cmp(&share_of(left.done, left.total)));
     return begun;
 }
@@ -329,7 +343,7 @@ fn unfinished(ui: &mut egui::Ui, checklist: &Checklist, goals: &BTreeSet<String>
     // A low card names as many as before, goals or not.
     let others = CATEGORIES_NAMED.saturating_sub(wanted.len());
     let wanted = category_list(ui, checklist, &hints::overview::GOALS, wanted, foot, CATEGORIES_NAMED);
-    let begun: Vec<&CategoryProgress> = nearly_done(categories).into_iter().filter(|category| return !is_goal(category)).collect();
+    let begun: Vec<&CategoryProgress> = nearly_done(categories, checklist.report.story.as_ref()).into_iter().filter(|category| return !is_goal(category)).collect();
     let begun = if others > 0 { category_list(ui, checklist, &hints::overview::NEAREST_TO_DONE, begun, foot, others) } else { None };
     let begun = wanted.or(begun);
     let not_begun = categories.iter().filter(|category| return category.done == 0 && category.total > 0 && !is_goal(category));
@@ -456,7 +470,7 @@ mod tests
     fn each_line_leads_to_its_own_category()
     {
         let checklist = fixture_checklist(&ManualMarks::default());
-        let begun: Vec<Asked> = nearly_done(&checklist.report.categories).iter().take(CATEGORIES_NAMED).map(|category| return Asked::Category(category.id.clone())).collect();
+        let begun: Vec<Asked> = nearly_done(&checklist.report.categories, checklist.report.story.as_ref()).iter().take(CATEGORIES_NAMED).map(|category| return Asked::Category(category.id.clone())).collect();
         assert!(!begun.is_empty(), "the fixture has begun something");
         assert_eq!(asked_down_the_side(|ui| return unfinished(ui, &checklist, &BTreeSet::new(), 0.0)), begun, "a low card names a few of what is begun");
     }
@@ -526,7 +540,7 @@ mod tests
     fn what_is_begun_is_listed_with_the_nearest_to_its_end_first()
     {
         let all = [category("tags", 10, 100), category("races", 0, 27), category("missions", 18, 26), category("gyms", 3, 3)];
-        let names: Vec<&str> = nearly_done(&all).iter().map(|category| return category.name.as_str()).collect();
+        let names: Vec<&str> = nearly_done(&all, None).iter().map(|category| return category.name.as_str()).collect();
         assert_eq!(names, ["missions", "tags"]);
     }
 }

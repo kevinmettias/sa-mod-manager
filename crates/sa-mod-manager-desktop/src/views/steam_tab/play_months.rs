@@ -9,14 +9,14 @@ use super::super::page_parts::titled_card;
 use crate::theme::{self, colors};
 use crate::workspace::steam_play::DayOfPlay;
 
-const CHART_HEIGHT: f32 = 132.0;
+const CHART_HEIGHT: f32 = 148.0;
 const AXIS_WIDTH: f32 = 40.0;
 const MONTHS_HEIGHT: f32 = 20.0;
-/// The room over the longest bar.
-const HEADROOM: f32 = 8.0;
-const MOST_BAR: f32 = 24.0;
+/// The room over the longest bar, for its hours.
+const HEADROOM: f32 = 22.0;
+const MOST_BAR: f32 = 44.0;
 const LEAST_STEP: f32 = 12.0;
-const MOST_STEP: f32 = 64.0;
+const MOST_STEP: f32 = 140.0;
 const BAR_SHARE: f32 = 0.7;
 /// A month with a few minutes is still to be seen.
 const LEAST_BAR: f32 = 3.0;
@@ -85,6 +85,32 @@ fn hours_between_lines(longest: u64) -> u64
     return STEPS.into_iter().find(|step| return hours.div_ceil(*step) <= MOST_LINES).unwrap_or_else(|| return hours.div_ceil(MOST_LINES));
 }
 
+/// So many months lie between two names: a part of a year, or whole years.
+const NAMES_APART: [usize; 7] = [1, 2, 3, 6, 12, 24, 48];
+
+/// The months that have their name below them, by their place, with that name. The last one
+/// is always among them, for it is what one looks for, and the others follow at the same
+/// distance; the year stands where it is another than that of the name before.
+fn names_below(months: &[Month], step: f32, width_of: impl Fn(&str) -> f32) -> Vec<(usize, String)>
+{
+    let with_year = |month: &Month| return format!("{} {}", month.name(), month.year);
+    let widest = months.iter().map(|month| return width_of(&with_year(month))).fold(0.0, f32::max);
+    // cast: allow a name is a few steps wide at the most
+    let fits = |apart: &usize| return *apart as f32 * step >= widest + NAME_ROOM;
+    let apart = NAMES_APART.into_iter().find(fits).unwrap_or(months.len().max(1));
+    let last = months.len().saturating_sub(1);
+    let mut year = None;
+    return months
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| return last.saturating_sub(*index).is_multiple_of(apart))
+        .map(|(index, month)| {
+            let is_new = year.replace(month.year) != Some(month.year);
+            return (index, if is_new { with_year(month) } else { month.name().to_string() });
+        })
+        .collect();
+}
+
 pub(super) fn play_card(ui: &mut egui::Ui, days: &[DayOfPlay])
 {
     let months = months(days);
@@ -131,7 +157,8 @@ fn bars(ui: &mut egui::Ui, area: Rect, months: &[Month])
     // cast: allow as above
     let step = (ground.width() / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
     let half = (step * BAR_SHARE).min(MOST_BAR) / 2.0;
-    let mut names_end = f32::NEG_INFINITY;
+    // Of two that are as long the later one has its hours over it.
+    let longest_at = shown.iter().enumerate().max_by_key(|(_, month)| return month.seconds).map_or(0, |(index, _)| return index);
     let mut left = ground.left();
     for (index, month) in shown.iter().enumerate()
     {
@@ -149,17 +176,24 @@ fn bars(ui: &mut egui::Ui, area: Rect, months: &[Month])
             let bar = Rect::from_x_y_ranges((place.center().x - half)..=(place.center().x + half), (ground.bottom() - height)..=ground.bottom());
             // Rounded at the top only: a bar stands on the line.
             painter.rect_filled(bar, CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, theme::mixed(colors.accent, colors.text, 0.25 * near));
+            if index == longest_at
+            {
+                let words = painter.layout_no_wrap(lasting(month.seconds), theme::strong_font(ui.style(), theme::TINY_SIZE), colors.text);
+                let reach = (area.right() - words.size().x).max(ground.left());
+                let start = (bar.center().x - words.size().x / 2.0).clamp(ground.left(), reach);
+                painter.galley(pos2(start, bar.top() - words.size().y - 3.0), words, colors.text);
+            }
         }
         response.explained(about_month(month));
-        // The year stands at its first month.
-        let name = if index == 0 || month.month == 1 { format!("{} {}", month.name(), month.year) } else { month.name().to_string() };
+    }
+    let width_of = |name: &str| return painter.layout_no_wrap(name.to_string(), font.clone(), colors.muted).size().x;
+    for (index, name) in names_below(shown, step, width_of)
+    {
         let words = painter.layout_no_wrap(name, font.clone(), colors.muted);
-        let start = place.center().x - half;
-        if start > names_end + NAME_ROOM && start + words.size().x <= area.right()
-        {
-            names_end = start + words.size().x;
-            painter.galley(pos2(start, ground.bottom() + 5.0), words, colors.muted);
-        }
+        // cast: allow as above
+        let bar_start = ground.left() + (index as f32 + 0.5) * step - half;
+        // The name of the last month moves left where it would be cut off.
+        painter.galley(pos2(bar_start.min(area.right() - words.size().x), ground.bottom() + 5.0), words, colors.muted);
     }
 }
 
@@ -201,6 +235,22 @@ mod tests
         let told: Vec<_> = months.iter().map(|month| return (month.year, month.name(), month.seconds, month.days)).collect();
         assert_eq!(told, [(2025, "Nov", 660, 2), (2025, "Dec", 0, 0), (2026, "Jan", 0, 0), (2026, "Feb", HOUR, 1)]);
         assert!(super::months(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_last_month_is_always_named_and_the_year_where_it_changes()
+    {
+        let of_days = |first: (i64, u32), last: (i64, u32)| return months(&[day(first.0, first.1, 1, HOUR), day(last.0, last.1, 1, HOUR)]);
+        let named = |months: &[Month], step: f32| {
+            // Six points for a letter, a little like the font of the page.
+            let names = names_below(months, step, |name| return f32::from(u8::try_from(name.len()).expect("a short name")) * 6.0);
+            return names.into_iter().map(|(_, name)| return name).collect::<Vec<_>>();
+        };
+        assert_eq!(named(&of_days((2025, 11), (2026, 2)), 100.0), ["Nov 2025", "Dec", "Jan 2026", "Feb"]);
+        let half_years = ["Dec 2023", "Jun 2024", "Dec", "Jun 2025", "Dec", "Jun 2026", "Dec"];
+        assert_eq!(named(&of_days((2023, 12), (2026, 12)), 14.0), half_years);
+        assert_eq!(named(&of_days((2025, 11), (2026, 1)), 10.0), ["Jan 2026"]);
+        assert!(names_below(&[], 14.0, |_| return 1.0).is_empty());
     }
 
     #[test]

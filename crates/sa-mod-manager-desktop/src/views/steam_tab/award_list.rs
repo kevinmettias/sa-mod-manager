@@ -141,7 +141,8 @@ impl ManagerWindow
         titled_card(ui, Icon::Award, &hints::steam::AWARDS, |ui| {
             if all.is_empty()
             {
-                ui.label(theme::muted(ui, "Steam keeps no achievements of this game on this PC. Either it has none, or it was not started yet.")).explained(&hints::steam::NO_AWARDS);
+                let told = if super::has_no_awards(game) { "This game has none at Steam." } else { "Steam has not fetched them yet. It does when it starts the game for the first time." };
+                ui.add(egui::Label::new(theme::muted(ui, told)).wrap()).explained(&hints::steam::NO_AWARDS);
                 return;
             }
             let has = all.iter().filter(|award| return award.achievement.unlocked).count();

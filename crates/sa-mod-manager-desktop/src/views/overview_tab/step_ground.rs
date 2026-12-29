@@ -13,7 +13,14 @@ const LEAST_PICTURE: f32 = 320.0;
 
 /// How much of the picture's width it takes to come out of the card, and to go back.
 const COMING_OUT: f32 = 0.42;
-const GOING_BACK: f32 = 0.2;
+const GOING_BACK: f32 = 0.28;
+
+/// The figures do not touch what is left of the picture.
+const BEFORE_FIGURES: f32 = 20.0;
+
+/// The last pixels of the picture are covered whole: its edge is drawn a little beyond its
+/// place, and would be a line beside the figures.
+const EDGE: f32 = 2.0;
 
 /// So long the picture takes to show, once it was read.
 const APPEARING: f32 = 0.18;
@@ -60,7 +67,7 @@ impl StepGround
     {
         // The line around the card stays.
         let inner = card.shrink(1.0);
-        let area = Rect::from_min_max(pos2(words_end.max(inner.left()), inner.top()), pos2(figures_from.unwrap_or(inner.right()), inner.bottom()));
+        let area = Rect::from_min_max(pos2(words_end.max(inner.left()), inner.top()), pos2(figures_from.map_or(inner.right(), |from| return from - BEFORE_FIGURES), inner.bottom()));
         if area.width() < LEAST_PICTURE
         {
             return;
@@ -76,8 +83,11 @@ impl StepGround
         let mut shapes = vec![picture, fade_shape(coming_out, [self.fill, clear], false)];
         if figures_from.is_some()
         {
-            let going_back = Rect::from_min_max(pos2(area.right() - area.width() * GOING_BACK, area.top()), area.max);
+            let end = area.right() - EDGE;
+            let going_back = Rect::from_min_max(pos2(end - area.width() * GOING_BACK, area.top()), pos2(end, area.bottom()));
             shapes.push(fade_shape(going_back, [clear, self.fill], false));
+            // It begins under the end of the fade, or a line would be left between the two.
+            shapes.push(Shape::rect_filled(Rect::from_x_y_ranges((end - EDGE)..=(area.right() + EDGE), area.y_range()), 0.0, self.fill));
         }
         ui.painter().set(self.place, Shape::Vec(shapes));
     }
@@ -122,7 +132,7 @@ mod tests
     {
         let card = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 160.0));
         let between = picture_on(card, 500.0, Some(900.0), true).expect("there is room");
-        assert_eq!((between.left(), between.right()), (500.0, 900.0));
+        assert_eq!((between.left(), between.right()), (500.0, 900.0 - BEFORE_FIGURES));
         assert!(between.top() > card.top() && between.bottom() < card.bottom(), "the line around the card is seen");
         let to_the_end = picture_on(card, 500.0, None, true).expect("there is room");
         assert_eq!(to_the_end.right(), card.right() - 1.0);

@@ -5483,3 +5483,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   who gives missions from then on, and the things to do by their kind, the largest first. What can no longer be done
   after it stands there as a warning. It is what the story card of the checklist knew, and the next missions besides.
 - A mission that waits for several others is named by the last of them on the way through the story.
+
+### 2026-12-28 — the Steam page tells what each session brought
+
+- A session names what the saves say was done in it, with its length, the achievements and the mods, and opens to all
+  of it: also the way to its places on the map and to what changed since. It is the row that the Overview has.
+- The page has two columns in a window of half a screen too. The chart of the months fills its width, gives the hours of
+  the longest one and always names the last.
+- A game without achievements says so, and offers no pages about them.
+- "Nearest to done" leaves out what waits for the story, and what the story takes back again. The
+  checklist says "better later" of such a category, where it said "all now".
