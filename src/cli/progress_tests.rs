@@ -337,6 +337,7 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         install_root: &root,
         marks: &ManualMarks::default(),
         held_picture: None,
+        counts: None,
     });
     let map = map.expect("load the map").expect("a package knows the save");
     assert_eq!(figures(category(&map.progress, "diversion_levels")), (24, 52, 0, 76), "the map reads the profile too");

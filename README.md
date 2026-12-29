@@ -241,11 +241,14 @@ would want it. The search finds these explanations as well, under "What things d
   While San Andreas (version 1.0 US), GTA IV (1.2.0.59) or Saints Row 2 runs, the map shows where you are at that
   moment and which way you face, and "Next up" and the distances count from there. A route leads on from where you
   are: it gets shorter as you follow it, finds another way when you leave it, and goes on to the next stop once you
-  were at one. Your save still says what is done. The button with the cross hairs,
+  were at one. Your save still says what is done, in every game but Saints Row 2. The button with the cross hairs,
   or `F`, lets the map go along with you until you look at something else. In the 3D view the camera goes behind you then and
   turns with you; the needle turns north up and back again. With a route over the roads a sign says where to turn next and how
   far it is until there, on the map and in the small window beside the game. For this the manager reads your place out of the running
-  game several times a second while the map, the checklist or the small window is open; it never writes there. "Where you are while you play" under
+  game several times a second while the map, the checklist or the small window is open; it never writes there. In
+  Saints Row 2 it also counts along: a CD, a tag, a mission or a territory counts on the map, in the lists and for a
+  planned route as soon as you have it, and "3 not saved yet" beside the save says what your newest save does not have.
+  "Where you are while you play" under
   the layers turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
   `Ctrl+B`, the button in the top bar, or "Small window" on the Overview while a game runs, turns the manager into
   a small window beside the game: how far your save is, the map around you, what lies nearest of each kind, and the

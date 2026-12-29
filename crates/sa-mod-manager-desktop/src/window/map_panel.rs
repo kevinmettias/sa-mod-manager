@@ -269,6 +269,7 @@ impl ShownMap
             install_root: &files_root,
             marks,
             held_picture: held_picture.as_ref().map(|picture| return picture_size(picture)),
+            counts: request.counts.as_deref(),
         });
         let mut model = match loaded
         {
@@ -440,6 +441,7 @@ impl ShownMap
         model.begin_near_the_players();
         model.read_overlays(&checklist.data.progress, &checklist.report, &checklist.data.annotated);
         model.unmarkable = checklist.unmarkable;
+        model.beside_save = checklist.beside;
         model.progress = checklist.report;
         let mut map = Self {
             save: checklist.save,

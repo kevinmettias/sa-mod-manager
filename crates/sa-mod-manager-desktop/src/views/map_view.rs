@@ -304,6 +304,7 @@ impl ManagerWindow
         let map = self.map_panel.map.clone();
         self.save_picker(ui, &PickerStatus {
             shown: map.as_ref().map(|map| return &map.save),
+            beside: map.as_ref().and_then(|map| return map.model.beside_save),
             is_loading: self.map_panel.is_loading(),
             // Without a map its ground says so.
             reading: map.as_ref().map(|_| return "Reading the save..."),

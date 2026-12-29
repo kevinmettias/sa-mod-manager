@@ -79,6 +79,28 @@ impl ItemFields
         return found;
     }
 
+    /// Every name in a save that says what is done: the fields and the records of the items,
+    /// the totals beside them, and the lists that are searched for an item. In those a new one
+    /// stands where none was before.
+    #[must_use]
+    pub fn names(&self, progress: &ProgressLayout) -> BTreeSet<String>
+    {
+        let mut names: BTreeSet<String> = self.by_place.keys().cloned().collect();
+        for category in progress.categories.iter().filter(|category| return category.companion.is_none())
+        {
+            match &category.state
+            {
+                StateSpec::Count { field, .. } => names.extend([field.clone()]),
+                StateSpec::PerItem { states, verify_count } =>
+                {
+                    names.extend(verify_count.clone());
+                    names.extend(states.iter().flat_map(ItemState::searched_arrays).map(|(list, _)| return list.to_string()));
+                }
+            }
+        }
+        return names;
+    }
+
     /// The checklist that these are of, for somebody who needs no more than its names.
     #[must_use]
     pub fn into_checklist(self) -> Vec<ListedCategory>

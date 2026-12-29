@@ -213,6 +213,7 @@ fn since(changes: &MapChanges) -> String
     return match (changes.since, changes.is_of_several)
     {
         (Some(unix), _) => format!("Since {}", local_datetime(unix)),
+        (None, _) if changes.is_unsaved => "While you play, not saved yet".to_string(),
         (None, false) => "In your new save".to_string(),
         (None, true) => "In your last saves".to_string(),
     };
@@ -274,6 +275,8 @@ mod tests
         let mut several = MapChanges::default();
         several.is_of_several = true;
         assert_eq!(since(&several), "In your last saves");
+        several.is_unsaved = true;
+        assert_eq!(since(&several), "While you play, not saved yet");
     }
 
     /// Draw the card for two frames with the pointer there, and press it in the second.

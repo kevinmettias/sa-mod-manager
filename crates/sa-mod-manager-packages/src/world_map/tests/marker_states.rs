@@ -106,6 +106,7 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
 fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
 {
     return WorldMapModel {
+        beside_save: None,
         package: UsedPackage { id: "demo".to_string(), version: "1".to_string(), content_identity: "sha256:0".to_string() },
         layout: parse_world_map(MAP).expect("the map parses"),
         progress: report,

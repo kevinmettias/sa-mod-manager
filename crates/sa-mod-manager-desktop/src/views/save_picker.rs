@@ -9,7 +9,7 @@ use super::chips::{Segment, badge, segments};
 use super::fact_table::warning_ink;
 use super::hint::{Explained, Said};
 use super::hints;
-use crate::capabilities::progress::Campaign;
+use crate::capabilities::progress::{BesideSave, Campaign};
 use crate::prelude::local_datetime;
 use crate::workspace::SetRevisionSaves;
 use super::icons::{ICON_SIDE, Icon, icon_button};
@@ -55,6 +55,8 @@ enum SaveChoice
 pub(super) struct PickerStatus<'a>
 {
     pub(super) shown: Option<&'a SaveLabel>,
+    /// How the running game stands beside it.
+    pub(super) beside: Option<BesideSave>,
     pub(super) is_loading: bool,
     /// What is being read, for the text beside the spinner.
     pub(super) reading: Option<&'static str>,
@@ -285,6 +287,11 @@ impl ManagerWindow
                 {
                     let warning = egui::RichText::new("Damaged or changed by another program").color(warning_ink(ui));
                     ui.label(warning).explained(hints::saves::DAMAGED.now(as_sentence(doubt)));
+                }
+                if let Some(beside) = status.beside
+                {
+                    let color = colors(ui).accent;
+                    ui.label(egui::RichText::new(told_beside(beside)).color(color)).explained(&hints::saves::COUNTED_ALONG);
                 }
                 let time = offered.as_ref().filter(|save| return save.unix != 0).map(|save| return ago(save.unix));
                 // The origin is written to stand in a sentence; here it stands alone.
@@ -530,6 +537,12 @@ fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], 
     let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));
     side.add(egui::Label::new(theme::muted(&side, when)).selectable(false));
     return response.on_hover_cursor(egui::CursorIcon::PointingHand);
+}
+
+/// How the running game stands beside its save: `3 not saved yet`.
+fn told_beside(beside: BesideSave) -> String
+{
+    return if beside.only_saved == 0 { format!("{} not saved yet", beside.not_saved) } else { "As the game stands now".to_string() };
 }
 
 /// Why this save is shown, to stand by itself: `Newest save in the game's save folder`.

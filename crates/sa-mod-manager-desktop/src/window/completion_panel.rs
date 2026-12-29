@@ -15,7 +15,7 @@ use super::venue_goods::VenueGoods;
 use crate::capabilities::package_store::platform_packages;
 pub(crate) use crate::capabilities::progress::KnownPlace;
 use crate::capabilities::progress::{
-    Gains, ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
+    BesideSave, Gains, ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
 };
 use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
@@ -36,6 +36,8 @@ pub(crate) struct Checklist
     pub(crate) gains: Gains,
     /// The report counts marks of the user that no save holds.
     pub(crate) has_own_marks: bool,
+    /// How the running game stands beside its save, when the checklist counts along with it.
+    pub(crate) beside: Option<BesideSave>,
     /// The categories whose items the package also puts on its map.
     pub(crate) mapped: BTreeSet<String>,
     /// Where the things are to be had that have no place of their own there.
@@ -84,11 +86,16 @@ impl Checklist
         let beside = |name: &str| return opened.read_beside(name);
         let save = SaveToCheck { path: &opened.label.path, bytes: &opened.bytes, beside: &beside };
         let loaded = load_checklist(&save, &codec_root).map_err(|err| return err.to_string())?;
-        let Some(data) = loaded else
+        let Some(mut data) = loaded else
         {
             return Err(no_package_reads(&opened));
         };
+        if let Some(counts) = &request.counts
+        {
+            data.count_along(counts);
+        }
         let report = data.report(marks);
+        let beside = data.beside_save(&report, marks);
         let has_own_marks = has_own_marks(&data, &report, marks);
         let on_map = data
             .annotated
@@ -105,6 +112,7 @@ impl Checklist
             gains: data.progress.gains(&report),
             report,
             has_own_marks,
+            beside,
             mapped: on_map.categories,
             venues: VenueGoods::of(&on_map.useful_places, &data.progress),
             symbols: on_map.symbols,
@@ -188,15 +196,16 @@ impl Checklist
         self.report = self.data.report(marks);
         self.gains = self.data.progress.gains(&self.report);
         self.has_own_marks = has_own_marks(&self.data, &self.report, marks);
+        self.beside = self.data.beside_save(&self.report, marks);
         self.kept = KeptLists::default();
     }
 
     /// What the save itself says, to be held against other saves.
     pub(super) fn reading(&self) -> SaveReading
     {
-        if self.has_own_marks
+        if self.has_own_marks || self.data.counts_along()
         {
-            return SaveReading::of_shown(&self.data, &self.data.report(&ManualMarks::default()));
+            return SaveReading::of_shown(&self.data, &self.data.report_of_save(&ManualMarks::default()));
         }
         return SaveReading::of_shown(&self.data, &self.report);
     }

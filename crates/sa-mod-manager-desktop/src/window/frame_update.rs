@@ -144,6 +144,12 @@ impl ManagerWindow
         {
             self.completion.stand_at(live);
         }
+        // Nobody asks the game while its map is not looked at: what was counted last holds.
+        let counts = self.map_panel.live.counts().filter(|_| return is_running);
+        if counts.is_some() || !is_running
+        {
+            self.save_source.count_along(counts);
+        }
     }
 
     /// Track the live window size and persist preferences at most once per

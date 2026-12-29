@@ -78,6 +78,141 @@ position = [0x21703D4, 0x14]
 forward = [0x21703D4, 0x38]
 axes = ["x", "z"]
 
+# What the running game has of a save, for the checklist and the map to count along before
+# it is written. Each list was read off the function that writes it into a save; "In the
+# running game" in docs/formats/saints-row-2-save.md names them and what was compared.
+
+[[live.number]]
+fills = "collectibles.cds_found"
+at = [0x21703D4, 0x14B0]
+
+[[live.number]]
+fills = "collectibles.secret_areas_found"
+at = [0x21703D4, 0x14B8]
+
+[[live.number]]
+fills = "collectibles.stunt_jumps_found"
+at = [0x21703D4, 0x14C0]
+
+[[live.number]]
+fills = "collectibles.barnstorms_found"
+at = [0x21703D4, 0x14C8]
+
+[[live.list]]
+fills = "collectibles.cds"
+at = [0x21703D4, 0x13C0]
+count = { at = [0x21703D4, 0x14B0] }
+stride = 0x4
+value = [{ at = [0x0] }]
+
+[[live.list]]
+fills = "diversions.tags"
+key = "name_hash"
+at = [0x27A3FB4, 0x0]
+next = 0x10
+value = [
+    { field = "name_hash", at = [0x4, 0x0] },
+    { field = "done", at = [0x0], type = "u8", bit = 1 },
+]
+
+# Stunt jumps, secret areas and barnstorming. The list has every trigger of the city.
+[[live.list]]
+fills = "triggers.records"
+key = "name_hash"
+at = [0x2F8E88C, 0x0]
+next = 0x188
+value = [
+    { field = "name_hash", at = [0xC0] },
+    { field = "done", at = [0x110], type = "u8", bit = 4 },
+]
+
+[[live.list]]
+fills = "missions.records"
+key = "name_hash"
+at = [0x27AC860]
+count = { at = [0x1450384] }
+stride = 0xE8
+value = [
+    { field = "name_hash", at = [0x4] },
+    { field = "unlocked", at = [0x8], type = "u8", bit = 0 },
+    { field = "completed", at = [0x8], type = "u8", bit = 1, bits = 2 },
+    { field = "together", at = [0x8], type = "u8", bit = 3 },
+]
+
+[[live.list]]
+fills = "activities.progress"
+key = "name_hash"
+at = [0x2796E9C]
+count = { at = [0x279719C] }
+stride = 0xC
+value = [
+    { field = "name_hash", at = [0x0] },
+    { field = "levels_done", at = [0x4] },
+    { field = "level_mask", at = [0x8], type = "u8" },
+    { field = "together_mask", at = [0x9], type = "u8" },
+]
+
+[[live.list]]
+fills = "territories.hoods"
+key = "name_hash"
+at = [0x2526C94, 0x0]
+count = { at = [0x2526C90] }
+stride = 0xA8
+value = [
+    { field = "name_hash", at = [0x40] },
+    { field = "owner", at = [0x4C] },
+    { field = "explored", at = [0x58], type = "u8", bit = 6 },
+]
+
+[[live.list]]
+fills = "diversions.races"
+key = "name_hash"
+at = [0x27A5EF8]
+count = { at = [0x2527B2C] }
+stride = 0x24
+value = [
+    { field = "name_hash", at = [0x4] },
+    { field = "medal", at = [0x10] },
+    { field = "best_time", at = [0x14] },
+]
+
+# Each one on a list has a byte that says whether he is dead.
+[[live.list]]
+fills = "diversions.hitman_lists"
+at = [0xEA1214]
+count = { at = [0xEA1210] }
+stride = 0xC
+value = [
+    { field = "killed_mask", at = [0x0, 0x74], type = "u8", each = { stride = 0x3CC, count = { at = [0x0, 0x173C] } } },
+]
+
+[[live.list]]
+fills = "diversions.chop_shops"
+at = [0x140B178, 0x1288]
+count = { at = [0x140B178, 0x133C] }
+stride = 0x24
+value = [
+    { field = "vehicle_1_wanted", at = [0x5], type = "u8" },
+    { field = "vehicle_2_wanted", at = [0x6], type = "u8" },
+    { field = "vehicle_3_wanted", at = [0x7], type = "u8" },
+    { field = "vehicle_4_wanted", at = [0x8], type = "u8" },
+    { field = "vehicle_5_wanted", at = [0x9], type = "u8" },
+    { field = "vehicle_6_wanted", at = [0xA], type = "u8" },
+    { field = "vehicle_7_wanted", at = [0xB], type = "u8" },
+    { field = "vehicle_8_wanted", at = [0xC], type = "u8" },
+]
+
+[[live.list]]
+fills = "cribs.records"
+key = "name_hash"
+at = [0x25274C0, 0x0]
+count = { at = [0x25274B8], type = "u16" }
+stride = 0x19C
+value = [
+    { field = "name_hash", at = [0x0] },
+    { field = "locked", at = [0x198], type = "u8", bit = 1 },
+]
+
 [[layer]]
 category = "cds"
 position = { codec = "saints-row-2.cds-positions" }

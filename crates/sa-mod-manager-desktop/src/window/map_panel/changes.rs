@@ -80,6 +80,8 @@ pub(crate) struct MapChanges
     pub(crate) since: Option<u64>,
     /// More than one save came since somebody last closed this.
     pub(crate) is_of_several: bool,
+    /// The running game has done it, and no save has it yet.
+    pub(crate) is_unsaved: bool,
     /// The game's own percentage, before and after.
     pub(crate) percent: Option<(String, String)>,
     /// All of it by its name, where the two saves are more than two maps.
@@ -143,6 +145,7 @@ impl MapChanges
             further,
             opened: opened.into_iter().map(|item| return MarkerKey { category: item.category_id, item: item.id }).collect(),
             percent: then.model.progress.game_percent_text().zip(now.model.progress.game_percent_text()),
+            is_unsaved: is_ahead_of_save(now),
             ..Self::default()
         });
     }
@@ -302,6 +305,12 @@ fn goes_on(then: &ShownMap, now: &ShownMap) -> bool
     return then.files_root == now.files_root && (is_followed || then.save.place == now.save.place);
 }
 
+/// Whether the running game has done more than its save.
+fn is_ahead_of_save(map: &ShownMap) -> bool
+{
+    return map.model.beside_save.is_some_and(|beside| return beside.not_saved > 0);
+}
+
 impl MapPanelState
 {
     /// See what the save of `map` did since the one that was shown before.
@@ -332,6 +341,11 @@ impl MapPanelState
             // Another save is shown now: only what was asked about it stays.
             None => open.filter(|open| return open.is_ahead),
         };
+        if let Some(changes) = &mut self.changes
+        {
+            // Saving it is no news, but it is saved then.
+            changes.is_unsaved &= is_ahead_of_save(map);
+        }
         self.settle_changes(map);
     }
 
@@ -402,7 +416,7 @@ mod tests
 {
     use super::*;
     use super::super::tests::sample_map;
-    use crate::capabilities::progress::{ItemSteps, item_key};
+    use crate::capabilities::progress::{BesideSave, ItemSteps, item_key};
 
     /// The sample map with these of its markers done.
     fn with_done(done: &[&str]) -> ShownMap
@@ -446,6 +460,20 @@ mod tests
         panel.changes = None;
         panel.show(Ok(with_done(&["tag-1", "tag-2", "jump-1", "jump-2"])));
         assert_eq!(told(&panel), [3]);
+    }
+
+    #[test]
+    fn what_was_done_in_the_game_is_told_as_not_saved_until_it_is()
+    {
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(with_done(&["tag-1"])));
+        let mut playing = with_done(&["tag-1", "tag-2"]);
+        playing.model.beside_save = Some(BesideSave { not_saved: 1, only_saved: 0 });
+        panel.show(Ok(playing));
+        let is_unsaved = |panel: &MapPanelState| return panel.changes.as_ref().map(|changes| return changes.is_unsaved);
+        assert_eq!((told(&panel), is_unsaved(&panel)), (vec![1], Some(true)));
+        panel.show(Ok(with_done(&["tag-1", "tag-2"])));
+        assert_eq!((told(&panel), is_unsaved(&panel)), (vec![1], Some(false)), "the save has it now, and it is still what was done last");
     }
 
     #[test]

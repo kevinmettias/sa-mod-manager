@@ -10,7 +10,7 @@ use super::{MARKER_ZOOM, MapPanelState, ShownMap};
 use super::super::completion_panel::from_where;
 use super::super::graphics_memory::is_covered;
 use super::super::map_camera::MapCamera;
-use crate::capabilities::world_map::{LivePlayer, LiveProgram};
+use crate::capabilities::world_map::{LiveCounts, LivePlayer, LiveProgram};
 use crate::game_launch::RunningGame;
 
 /// How often the game is asked, and how often a game is looked for that was not found.
@@ -25,6 +25,9 @@ const LEFT_ALONE: Duration = Duration::from_secs(10);
 /// window: nobody sees them then, but a route still has to go on.
 const FRAME: Duration = Duration::from_millis(33);
 const FRAME_BEHIND: Duration = Duration::from_secs(1);
+
+/// How often it is asked what it has counted.
+const COUNT: Duration = Duration::from_secs(1);
 
 /// How fast the mark goes to where the player was seen last: the larger, the sooner.
 const FOLLOW_SPEED: f64 = 9.0;
@@ -41,6 +44,7 @@ struct Watched
 {
     until: Instant,
     player: Option<LivePlayer>,
+    counts: Option<Arc<LiveCounts>>,
     /// The least way that can be seen on the screen, in units of the world.
     least: f64,
     /// The time until the next picture of something new.
@@ -64,6 +68,7 @@ pub(crate) struct LiveState
 {
     watched: Option<Arc<Mutex<Watched>>>,
     seen: Option<LivePlayer>,
+    counts: Option<Arc<LiveCounts>>,
     mark: Option<LiveMark>,
     /// The place the lists count from.
     stand: Option<[f64; 2]>,
@@ -90,16 +95,44 @@ fn find_game(root: &Path, programs: &[LiveProgram]) -> Option<(RunningGame, Live
     });
 }
 
+/// What a game has counted, looked at now and then.
+#[derive(Default)]
+struct Counting
+{
+    looked: Option<Instant>,
+    last: Option<LiveCounts>,
+}
+
+impl Counting
+{
+    /// What it has counted, once it says the same twice: while it loads a save it has a part
+    /// of that. Nothing where it is not time yet or nothing is known.
+    fn look(&mut self, count: impl FnOnce() -> Option<LiveCounts>) -> Option<LiveCounts>
+    {
+        if self.looked.is_some_and(|looked| return looked.elapsed() < COUNT)
+        {
+            return None;
+        }
+        self.looked = Some(Instant::now());
+        let now = count();
+        let is_settled = now.is_some() && now == self.last;
+        self.last.clone_from(&now);
+        return now.filter(|_| return is_settled);
+    }
+}
+
 /// Look into the game until nobody wants to know any more.
 fn watch(watched: &Mutex<Watched>, root: &Path, programs: &[LiveProgram], context: &egui::Context)
 {
     let mut game = None;
+    let mut counting = Counting::default();
     loop
     {
         if game.is_none()
         {
             game = find_game(root, programs);
         }
+        let counts = game.as_ref().and_then(|(game, program)| return counting.look(|| return program.counts(game)));
         let player = game.as_ref().and_then(|(game, program)| return program.player(game));
         // A game that was closed can no longer be read.
         if player.is_none() && game.as_ref().is_some_and(|(game, program)| return !program.is_it(game))
@@ -116,6 +149,11 @@ fn watch(watched: &Mutex<Watched>, root: &Path, programs: &[LiveProgram], contex
             if is_other(watched.player, player, watched.least)
             {
                 watched.player = player;
+                context.request_repaint_after(watched.pause);
+            }
+            if counts.is_some() && watched.counts.as_deref() != counts.as_ref()
+            {
+                watched.counts = counts.map(Arc::new);
                 context.request_repaint_after(watched.pause);
             }
         }
@@ -175,11 +213,12 @@ impl LiveState
             if !watched.is_over
             {
                 watched.until = Instant::now().checked_add(LEFT_ALONE).unwrap_or(watched.until);
+                self.counts.clone_from(&watched.counts);
                 return watched.player;
             }
         }
         let until = Instant::now().checked_add(LEFT_ALONE)?;
-        let watched = Arc::new(Mutex::new(Watched { until, player: None, least: 1.0, pause: Duration::ZERO, is_over: false }));
+        let watched = Arc::new(Mutex::new(Watched { until, player: None, counts: None, least: 1.0, pause: Duration::ZERO, is_over: false }));
         self.watched = Some(Arc::clone(&watched));
         let (root, programs, context) = (root.to_path_buf(), programs.to_vec(), context.clone());
         std::thread::spawn(move || watch(&watched, &root, &programs, &context));
@@ -252,6 +291,12 @@ impl LiveState
             self.stand = Some(world);
         }
         return self.stand;
+    }
+
+    /// What the running game has counted by now, once it was asked.
+    pub(crate) fn counts(&self) -> Option<Arc<LiveCounts>>
+    {
+        return self.counts.clone();
     }
 
     pub(crate) fn mark(&self) -> Option<LiveMark>

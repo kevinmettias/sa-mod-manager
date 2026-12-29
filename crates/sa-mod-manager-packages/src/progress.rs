@@ -41,6 +41,7 @@ use crate::adapter_codecs::CodecSet;
 use crate::AnnotatedLayout;
 use crate::package_store::{PackageOutcome, PackageRecord, platform_packages};
 use crate::save_layout::{UsedPackage, unique_package_layout};
+use crate::world_map::LiveCounts;
 use crate::prelude::{AppError, Path, fs};
 
 pub use self::achievements::{AchievementStanding, AchievementTies, LeftForAchievement};
@@ -87,10 +88,75 @@ pub struct SaveChecklist
     pub annotated: AnnotatedLayout,
     pub progress: ProgressLayout,
     companions: self::companions::Companions,
+    /// The save as it was read, once `annotated` counts along with the running game.
+    saved: Option<AnnotatedLayout>,
+}
+
+/// How the running game stands beside its save, in things of the checklist.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BesideSave
+{
+    /// Done in the game and not in the save.
+    pub not_saved: usize,
+    /// Done in the save and not in the game, which has loaded another one then.
+    pub only_saved: usize,
 }
 
 impl SaveChecklist
 {
+    /// Have the checklist say how the running game stands. Whatever the game was not asked
+    /// for stays as the save has it.
+    pub fn count_along(&mut self, counts: &LiveCounts)
+    {
+        let mut now = self.annotated.clone();
+        if counts.put_into(&mut now)
+        {
+            let saved = std::mem::replace(&mut self.annotated, now);
+            self.saved.get_or_insert(saved);
+        }
+    }
+
+    /// Whether the running game stands otherwise than its save.
+    #[must_use]
+    pub fn counts_along(&self) -> bool
+    {
+        return self.saved.is_some();
+    }
+
+    /// What the save alone says, without the running game.
+    #[must_use]
+    pub fn saved(&self) -> &AnnotatedLayout
+    {
+        return self.saved.as_ref().unwrap_or(&self.annotated);
+    }
+
+    /// The report of the save alone; [`Self::report`] is that of the running game when the
+    /// checklist counts along with it.
+    #[must_use]
+    pub fn report_of_save(&self, marks: &ManualMarks) -> ProgressReport
+    {
+        return self::report::evaluate_with_companions(&self.progress, self.saved(), &self.companions, marks);
+    }
+
+    /// How the game stands beside the save; `None` while nothing is different.
+    #[must_use]
+    pub fn beside_save(&self, now: &ProgressReport, marks: &ManualMarks) -> Option<BesideSave>
+    {
+        self.saved.as_ref()?;
+        let saved = self.report_of_save(marks);
+        let states = |report: &ProgressReport| -> Vec<bool> {
+            let states = report.categories.iter().flat_map(|category| return category.item_states.iter());
+            return states.map(|state| return *state == Some(true)).collect();
+        };
+        let mut beside = BesideSave::default();
+        for (is_done, was_done) in states(now).into_iter().zip(states(&saved))
+        {
+            beside.not_saved = beside.not_saved.saturating_add(usize::from(is_done && !was_done));
+            beside.only_saved = beside.only_saved.saturating_add(usize::from(was_done && !is_done));
+        }
+        return (beside != BesideSave::default()).then_some(beside);
+    }
+
     /// The checklist report, with `marks` for the items the save leaves unknown.
     pub fn report(&self, marks: &ManualMarks) -> ProgressReport
     {
@@ -180,6 +246,7 @@ pub fn load_checklist(
         annotated,
         progress,
         companions,
+        saved: None,
     }));
 }
 

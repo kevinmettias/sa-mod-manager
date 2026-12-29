@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.9`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.10`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -154,6 +154,7 @@ do without:
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
 | `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
 | `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter; `percent` in [`save-editor.toml`](#save-editortoml); `optional` in a `[[format.anchor]]` of `save-layout.toml`, and `order` beside a `count_field` in `progress.toml` |
+| `1.10` | `[[live.list]]` and `[[live.number]]` in [`world-map.toml`](#world-maptoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2457,6 +2458,14 @@ An unknown field is an error in this file.
 | `[[live]] axes` | two of `x`, `y`, `z`, with `-` when turned | `["x", "y"]` | Which of the three go across the map and up it, in the units of `[transform]`. |
 | `[[live]] playing` | `{ at = […], is = … }` | – | Holds while the player is in the game, and not in its main menu. |
 | `[[live]] outdoors` | `{ at = […], is = … }` | – | Holds in the open, in a game that keeps its houses elsewhere. Else the mark stays at the door. |
+| `[[live.list]] fills` | string | **required** in the table | The array of the save layout that this list of the running game fills. While the game runs the checklist and the map then count along with it, on top of its newest save. Nothing is taken when a list that has three or more things in the save has none in the game, which has not loaded one yet. |
+| `[[live.list]] at` | list of numbers | **required** in the table | The way to the first entry, as in `position`. |
+| `[[live.list]] stride` | number | this or `next` | So many bytes from one entry to the next. |
+| `[[live.list]] next` | number | this or `stride` | Where an entry has the pointer to the next one, in a list that ends with 0 or goes round. |
+| `[[live.list]] count` | number, or `{ at = […], type = … }` | **required** beside `stride` | How many entries there are, or the way to that number. |
+| `[[live.list]] key` | string | – | The one of its values that says which entry of the save it is. Without it they stand in the same order, and what the save has beyond them is empty. |
+| `[[live.list]] value` | list of tables | **required** in the table | What each entry has: `field`, the field of the entry in the save, or none where the entry is a number itself; `at`, so many bytes into the entry, and for each further number the pointer that stands there, that many bytes on; `type`, `u8`, `u16` or `u32` (without it); `bit` and `bits`, the lowest bit and how many, one without it; or `is`, so that the field is 1 where this number stands and else 0; and `each = { stride = …, count = … }`, where many such numbers are the bits of the field. |
+| `[[live.number]]` | `{ fills = …, at = […], type = … }` | – | The same for a field of the save that stands alone, such as a total. |
 | `[icons] codec` | string | **required** in the table | The codec that gives the marks of the game's own map with [`map_icons`](#codec-operations). |
 | `[icons] player` | name of an icon | – | The mark of the player. |
 | `[icons] categories` | table from category id to icon | none | The mark for the items of a category. |

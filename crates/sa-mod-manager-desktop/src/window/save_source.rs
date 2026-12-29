@@ -2,6 +2,7 @@
 //! of the open game and profile, or one the user picked.
 
 use super::{Path, PathBuf};
+use crate::capabilities::world_map::LiveCounts;
 use crate::prelude::{AppError, SaveRootLookup};
 pub(crate) use crate::workspace::SavePlace;
 use crate::workspace::package_problems::missing_support_for;
@@ -9,6 +10,7 @@ use crate::workspace::{
     DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, read_active_profile, resolve_profile_default_save,
     resolve_save_policy,
 };
+use std::sync::Arc;
 
 /// Which save the panels show. `revision` grows whenever a panel that already
 /// read the save has to read it again.
@@ -20,10 +22,26 @@ pub(crate) struct SaveSource
     picked_unix: Option<u64>,
     revision: u64,
     opened_for: Option<(PathBuf, String)>,
+    /// What the running game has counted since its newest save.
+    counts: Option<Arc<LiveCounts>>,
 }
 
 impl SaveSource
 {
+    /// Have the panels say how the running game stands, or its save alone without one. They
+    /// read the save again when that is something else than before.
+    pub(crate) fn count_along(&mut self, counts: Option<Arc<LiveCounts>>)
+    {
+        if self.counts != counts
+        {
+            self.counts = counts;
+            if self.picked.is_none()
+            {
+                self.read_again();
+            }
+        }
+    }
+
     /// Whether the panels read the saves of this game folder.
     pub(crate) fn is_open_for(&self, game_root: &Path) -> bool
     {
@@ -50,6 +68,7 @@ impl SaveSource
         }
         self.opened_for = Some((game_root.to_path_buf(), profile.to_string()));
         self.picked = None;
+        self.counts = None;
         self.read_again();
         return true;
     }
@@ -102,6 +121,8 @@ impl SaveSource
             install_root: install_root.to_path_buf(),
             profile: self.opened_for.as_ref().map(|(_, profile)| return profile.clone()),
             picked: self.picked.clone(),
+            // A save that somebody picked is looked at as it is.
+            counts: self.counts.clone().filter(|_| return self.picked.is_none()),
         };
     }
 
@@ -124,6 +145,7 @@ pub(crate) struct SaveRequest
     /// The profile the window shows; the active one before it shows any.
     profile: Option<String>,
     picked: Option<SavePlace>,
+    pub(crate) counts: Option<Arc<LiveCounts>>,
 }
 
 /// One save as read from disk or from the profile's save set.
@@ -306,6 +328,27 @@ mod tests
         source.pick(PathBuf::from("X:/saves/two"));
         assert!(source.open_for(Path::new("X:/second"), "other"), "another profile has its own saves");
         assert_eq!(source.picked(), None);
+    }
+
+    #[test]
+    fn what_the_running_game_counts_goes_to_the_newest_save_alone()
+    {
+        let (mut source, root) = (SaveSource::default(), Path::new("X:/game"));
+        source.open_for(root, "default");
+        let before = source.revision();
+        let counts = || return Some(Arc::new(LiveCounts::default()));
+        source.count_along(counts());
+        assert_ne!(source.revision(), before, "the save is read again with it");
+        let before = source.revision();
+        source.count_along(counts());
+        assert_eq!(source.revision(), before, "nothing new was counted");
+        assert!(source.request(root).counts.is_some());
+        source.pick(PathBuf::from("X:/saves/one"));
+        assert!(source.request(root).counts.is_none(), "that is an older save, and is looked at as it is");
+        source.follow_newest();
+        assert!(source.request(root).counts.is_some());
+        source.open_for(Path::new("X:/other"), "default");
+        assert!(source.request(root).counts.is_none(), "it was another game");
     }
 
     #[test]

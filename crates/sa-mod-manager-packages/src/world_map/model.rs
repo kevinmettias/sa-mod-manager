@@ -7,7 +7,7 @@ use crate::progress::{
     unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
-use crate::progress::Facts;
+use crate::progress::{BesideSave, Facts};
 use crate::search_words::SearchWords;
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
@@ -17,6 +17,7 @@ use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, ExploredSpec, explored_in};
 use super::heights::PlaceHeights;
 use super::icons::{Icons, missing_icons, read_icons};
+use super::live::LiveCounts;
 use super::tally::{Tally, leaves_some_open, tallies};
 use super::territories::{Territories, territories_in};
 use super::own_files::OtherInstalls;
@@ -350,6 +351,8 @@ pub struct WorldMapModel
     /// The game's own marks, by the names of their textures. A marker that has
     /// none is drawn with the symbol of its category.
     pub icons: Arc<Icons>,
+    /// How the running game stands beside its save, when the map counts along with it.
+    pub beside_save: Option<BesideSave>,
 }
 
 impl WorldMapModel
@@ -611,6 +614,8 @@ pub struct WorldMapLoadRequest<'a>
     /// The size of the picture the caller already holds from an earlier load of
     /// this game's map. It is then not read again, and the model has none.
     pub held_picture: Option<[u32; 2]>,
+    /// What the running game has counted since, for the map to say how that stands.
+    pub counts: Option<&'a LiveCounts>,
 }
 
 pub(super) fn codecs_of_package(id: &str) -> Result<CodecSet, AppError>
@@ -626,17 +631,25 @@ pub fn load_world_map_model(
 ) -> Result<Option<WorldMapModel>, AppError>
 {
     let install_root = request.install_root;
-    let Some(checklist) = load_checklist(&request.save, install_root)? else
+    let Some(mut checklist) = load_checklist(&request.save, install_root)? else
     {
         return Ok(None);
     };
+    if let Some(counts) = request.counts
+    {
+        checklist.count_along(counts);
+    }
     let report = checklist.report(request.marks);
+    let beside_save = checklist.beside_save(&report, request.marks);
     let (annotated, progress) = (checklist.annotated, checklist.progress);
     let Some(used) = annotated.package.clone() else
     {
         return Ok(None);
     };
     let mut world_map = load_map_layout(&used.id, request.game_root, request.other_installs)?;
+    let names = ItemFields::read(&progress, &annotated).names(&progress);
+    let names = names.iter().map(String::as_str).collect();
+    world_map.live.iter_mut().for_each(|program| return program.count_only(&names));
     let context = MarkerContext {
         package_id: &used.id,
         layout: &world_map,
@@ -704,6 +717,7 @@ pub fn load_world_map_model(
         image,
         image_source_identity,
         icons: Arc::new(icons),
+        beside_save,
     };
     model.read_overlays(&progress, &report, &annotated);
     model.begin_near_the_players();

@@ -2,7 +2,11 @@
 //! package says for each version of the program where that keeps it. Nothing is ever
 //! written there: the memory that is handed in can only be read.
 
+mod counts;
+
 use crate::prelude::*;
+use self::counts::{Counted, ListSchema, NumberSchema};
+pub use self::counts::LiveCounts;
 
 /// The memory of a running program.
 pub trait ProgramMemory
@@ -35,6 +39,12 @@ pub(super) struct LiveSchema
     playing: Option<ValueSchema>,
     /// Holds in the open. The place inside of a house can be anywhere.
     outdoors: Option<ValueSchema>,
+    /// The lists of a save, where the running game keeps them.
+    #[serde(default)]
+    list: Vec<ListSchema>,
+    /// The fields of a save that stand alone.
+    #[serde(default)]
+    number: Vec<NumberSchema>,
 }
 
 /// A whole number of four bytes, and what it has to be.
@@ -82,6 +92,7 @@ pub struct LiveProgram
     forward: Option<Path>,
     playing: Option<Condition>,
     outdoors: Option<Condition>,
+    counted: Counted,
 }
 
 /// Where the player is at this moment.
@@ -114,13 +125,7 @@ impl Path
 
     fn find(&self, memory: &dyn ProgramMemory) -> Option<u64>
     {
-        let mut at = memory.base().checked_add(self.first)?;
-        for step in &self.then
-        {
-            let pointer = u64::from(u32::from_le_bytes(read(memory, at)?));
-            at = Some(pointer).filter(|pointer| return *pointer >= FIRST_PLACE)?.checked_add(*step)?;
-        }
-        return Some(at);
+        return follow(memory, memory.base().checked_add(self.first)?, &self.then);
     }
 
     /// The three numbers that stand there.
@@ -130,6 +135,18 @@ impl Path
         let numbers = [[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3]].map(|bytes| return f64::from(f32::from_le_bytes(bytes)));
         return Some(numbers).filter(|numbers| return numbers.iter().all(|number| return number.is_finite()));
     }
+}
+
+/// Go on from a place: by the pointer that stands there, so many bytes on, and again.
+fn follow(memory: &dyn ProgramMemory, from: u64, then: &[u64]) -> Option<u64>
+{
+    let mut at = from;
+    for step in then
+    {
+        let pointer = u64::from(u32::from_le_bytes(read(memory, at)?));
+        at = Some(pointer).filter(|pointer| return *pointer >= FIRST_PLACE)?.checked_add(*step)?;
+    }
+    return Some(at);
 }
 
 fn read<const LENGTH: usize>(memory: &dyn ProgramMemory, at: u64) -> Option<[u8; LENGTH]>
@@ -187,7 +204,15 @@ impl LiveProgram
             forward: schema.forward.as_deref().map(path).transpose()?,
             playing: schema.playing.as_ref().map(condition).transpose()?,
             outdoors: schema.outdoors.as_ref().map(condition).transpose()?,
+            counted: Counted::parse(&schema.list, &schema.number, base).map_err(refused)?,
         });
+    }
+
+    /// Ask the running game only for what has one of these names in the save, which are those
+    /// that a checklist reads.
+    pub(super) fn count_only(&mut self, names: &BTreeSet<&str>)
+    {
+        self.counted.read_only(names);
     }
 
     /// Whether the running program is this version.
@@ -195,6 +220,15 @@ impl LiveProgram
     pub fn is_it(&self, memory: &dyn ProgramMemory) -> bool
     {
         return self.known_by.holds(memory);
+    }
+
+    /// What the game has counted by now, while there is a player in it. Nothing where the
+    /// package does not say how to read it.
+    #[must_use]
+    pub fn counts(&self, memory: &dyn ProgramMemory) -> Option<LiveCounts>
+    {
+        let _ = self.player(memory)?;
+        return self.counted.read(memory);
     }
 
     /// The player, while there is one in the game.

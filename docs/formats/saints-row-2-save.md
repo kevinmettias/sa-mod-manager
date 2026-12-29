@@ -414,6 +414,34 @@ the table's `DisplayName` (missions: `MSN_<name>_DISPLAY_NAME`).
 Tags, stunt jumps, barnstorming stunts, CDs and races have no name in the game;
 the checklist numbers them as the game's files do.
 
+## In the running game
+
+The functions that write a save say where the running game keeps each of these lists. The addresses are those of the
+Steam version, which has 0x0A2DDA9A at 0xE66944 (`[[live]]` of `packages/saints-row-2/world-map.toml`); `[x]` is the
+pointer that stands at x. The player is `[0x21703D4]`.
+
+| In the save | Function | First entry | From one to the next | How many | What an entry has |
+|---|---|---|---|---|---|
+| CDs | `0x692110` | player + 0x13C0 | 4 | player + 0x14B0 | the hash itself |
+| totals | `0x692110` | – | – | – | stunt jumps player + 0x14C0, secret areas + 0x14B8, barnstorming + 0x14C8 |
+| tags | `0x692760` | `[0x27A3FB4]` | pointer at 0x10, in a ring | – | hash at `[0x4]`; bit 1 of the byte at 0 when tagged |
+| script triggers | `0x692B80`, `0xA6EA00` | `[0x2F8E88C]` | pointer at 0x188, in a ring | – | hash 0xC0; bit 4 of the byte at 0x110 when found |
+| missions | `0x692A00` | 0x27AC860 | 0xE8 | 0x1450384 | hash 0x4; at 0x8 the byte of the save |
+| activities | `0x53C960` | 0x2796E9C | 0xC | 0x279719C | as in the save |
+| hoods | `0x692590` | `[0x2526C94]` | 0xA8 | 0x2526C90 | hash 0x40; team 0x4C; bit 6 of the byte at 0x58 when explored |
+| races | `0x680A50` | 0x27A5EF8 | 0x24 | 0x2527B2C | hash 0x4; medal 0x10; best time 0x14 |
+| hitman lists | `0x63FBE0` | 0xEA1214 | 0xC | 0xEA1210 | `[0]` is the list: its length at 0x173C, and for each target, 0x3CC apart, a byte at 0x74 that is 1 when he is dead |
+| chop shops | `0x601260` | `[0x140B178]` + 0x1288 | 0x24 | `[0x140B178]` + 0x133C | from 0x5 on a byte for each vehicle that is still wanted |
+| cribs | `0x692D60` | `[0x25274C0]` | 0x19C | u16 at 0x25274B8 | hash 0; bit 1 of the byte at 0x198 while it is locked |
+
+- *Verified* on 2026-12-29 by reading them in a game that was being played, beside its save of seven minutes before: 40
+  CDs, 85 missions, 26 activities, 50 tags, 250 triggers, 53 hoods, 28 races, 5 hitman lists, 5 chop shops and 14 cribs
+  were the same but for one tag, and the save that was written five minutes later has that tag.
+- Seen only at rest: no mission, race, crib or territory changed while it was looked at. That these change at once in the
+  game is inferred from the functions, which write what stands there.
+- Two players at once have a second set of mission bytes at 0xC and 0x10 of an entry, which `0x692A00` takes instead while
+  they play together. It is not read.
+
 ## Completion percentage
 
 **The game recomputes it; nothing restores it.** `0x696B50` returns the

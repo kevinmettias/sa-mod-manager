@@ -419,9 +419,11 @@ impl ManagerWindow
         let sessions = self.play_sessions();
         self.map_panel.take_pace(crate::workspace::seconds_for_one(&sessions));
         let shown = self.completion.checklist.as_ref().map(|checklist| return checklist.save.clone());
+        let beside = self.completion.checklist.as_ref().and_then(|checklist| return checklist.beside);
         kept_in_width(ui, |ui| {
             self.save_picker(ui, &PickerStatus {
                 shown: shown.as_ref(),
+                beside,
                 is_loading: self.completion.is_loading(),
                 reading: Some("Reading the save..."),
             });

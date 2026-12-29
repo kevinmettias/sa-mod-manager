@@ -76,7 +76,7 @@ pub use self::boundary::AreaGround;
 pub use self::heights::PlaceHeights;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
 pub use self::numbered_places::{ChosenBy, NumberedPlaces, PlaceNumbers};
-pub use self::live::{LivePlayer, LiveProgram, ProgramMemory};
+pub use self::live::{LiveCounts, LivePlayer, LiveProgram, ProgramMemory};
 pub use self::explored::{Explored, ExploredPart, ExploredParts, ExploredSquares};
 pub(crate) use self::model::district_in_words;
 pub use self::model::{

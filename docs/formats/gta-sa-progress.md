@@ -874,3 +874,22 @@ houses for sale only the two that were bought have it unset.*
 
 The editor puts a new vehicle into the part of the garage that is farthest from the others, without parts and with the
 flags of its model. *How the game takes it has not been tried.*
+
+## In the running game
+
+Where version 1.0 US keeps what stands in a save, read off the functions of `gta_sa.exe` (5,189,632 bytes, 0x94BF at
+0x82457C) that write each block, on 2026-12-29. *Inferred:* no list was compared with a running game yet, so
+`packages/gta-sa/world-map.toml` does not name them.
+
+| In the save | Function | First entry | Apart | How many | What an entry has |
+|---|---|---|---|---|---|
+| `script.global` | `0x5D4C40` | 0xA49960 | 4 | the size in bytes at 0xA49963 | the number itself |
+| `tags` | `0x5D3D60` | 0xA9A8C4 | 8 | 0xA9AD70 | a byte |
+| `pickup` | `0x5D3540` | 0x9788C0 | 0x20 | 620 | as in the save |
+| `stunt_jump` | `0x5D5570` | `[[0xA9A888]]` | 0x44 | 0xA9A89C | as in the save; a place that is free, by the flags at `[[0xA9A888] + 4]`, is left out there |
+| `zone.pop` | `0x5D2F40` | 0xBA1DF0 | 0x11 | u16 at 0xBA1DE8 | as in the save |
+| `zone.opened_map_sectors` | `0x5D2F40` | 0xBA372C | – | – | the number itself |
+| `shopping.flag` | `0x5D3E40` | 0xA972A0 | 1 | 0xA9A310 | a byte |
+| `stats.float`, `stats.int` | `0x5D3B6A` | 0xB79380, 0xB79000 | 4 | 82, 223 | the number itself |
+
+A mod that raises the limits of the game can keep a list elsewhere, and what stands here is empty then.

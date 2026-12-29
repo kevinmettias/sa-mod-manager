@@ -217,6 +217,11 @@ hints! {
         why: "What the page reads out of such a save may be wrong, and the game may refuse to load it.",
         when: "Go to the Saves page and restore a copy if the game does not load it.",
     }
+    COUNTED_ALONG = "Counted along with the game" {
+        what: "The game runs, and this page says how it stands at this moment: what you have just done counts, before it is saved. The number is how many things the newest save does not have yet.",
+        why: "You never go back for something that you have already, and you see what you would lose if the game stopped now.",
+        when: "When the number grows, save in the game. Pick a save by hand to see how that one stands.",
+    }
     ORIGIN = "Why this save is shown" {
         what: "Says where the save on this page comes from, and how long ago it was written: the newest one of the game's folder, one of the profile, or one that you picked.",
         why: "An old date explains why something you did today is not marked as done.",

@@ -81,6 +81,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         install_root: &codec_root,
         marks: &marks,
         held_picture: None,
+        counts: None,
     };
     let Some(model) = load_world_map_model(&request)?
     else
@@ -705,6 +706,7 @@ position = { codec = "demo.positions" }
         )
         .expect("sample map layout parses");
         return WorldMapModel {
+            beside_save: None,
             package: crate::capabilities::save_layout::UsedPackage {
                 id: "gta-sa".to_string(),
                 version: "0.1.0".to_string(),

@@ -6188,3 +6188,16 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   the stops of a route. On a bridge it stays on that. The camera behind the player follows a bridge as well.
 - While a game runs, its own number says how high the player is, so the camera behind them is on the bridge or below it as
   they are. It was the third of the numbers that were read already.
+
+### 2026-12-29 — the checklist of Saints Row 2 counts along with the running game
+
+- What was done since the last save counts at once on the map, in the lists, the next steps and a planned route: CDs, tags,
+  stunt jumps, secret areas, barnstorming, missions, activities, territories, races, hitman targets, chop shops and cribs.
+  The line of the save says "3 not saved yet". The game is only read, once a second, and nothing is taken from one that
+  has loaded no save.
+- `[[live.list]]` and `[[live.number]]` of `world-map.toml` say where a game keeps the lists of a save (package contract
+  1.10). The places and what was compared stand in `docs/formats/saints-row-2-save.md`, "In the running game".
+- Tried from end to end with a program that holds the recorded memory of the game: a CD that it picked up was on the map
+  within seconds. Not tried yet with the game itself.
+- San Andreas is prepared (`docs/formats/gta-sa-progress.md`, "In the running game") and waits for a comparison with the
+  running game.

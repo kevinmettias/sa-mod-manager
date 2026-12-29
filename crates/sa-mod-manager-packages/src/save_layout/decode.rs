@@ -436,6 +436,45 @@ fn read_bits_raw(raw: &[u8], endian: Endian) -> u64
     return value;
 }
 
+/// Have a field of a save that was read hold another number, given as the bits that would
+/// stand in the save. Says whether that is another value. A text stays as it is.
+pub(crate) fn put_number(field: &mut AnnotatedField, number: u32, endian: Endian) -> bool
+{
+    let raw = match (field.kind, field.bits.and_then(|bits| return Some((bits, bits.mask()?))))
+    {
+        (FieldType::Bits, Some((bits, mask))) =>
+        {
+            let others = read_bits_raw(&field.raw_bytes, endian) & !mask;
+            others | (u64::from(number).checked_shl(bits.from).unwrap_or_default() & mask)
+        }
+        (FieldType::Bits | FieldType::Bytes | FieldType::Ascii | FieldType::Utf16le, _) => return false,
+        _ => u64::from(number),
+    };
+    let mut bytes: Vec<u8> = raw.to_le_bytes().into_iter().take(field.raw_bytes.len()).collect();
+    if endian == Endian::Big
+    {
+        bytes.reverse();
+    }
+    let value = match field.kind
+    {
+        FieldType::I8 => signed_json(i64::from(read_i8(&bytes)), f64::from(read_i8(&bytes)), field.scale),
+        FieldType::I16 => signed_json(i64::from(read_i16(&bytes, endian)), f64::from(read_i16(&bytes, endian)), field.scale),
+        FieldType::I32 => signed_json(i64::from(read_i32(&bytes, endian)), f64::from(read_i32(&bytes, endian)), field.scale),
+        FieldType::F32 => float_json(f64::from(f32::from_bits(number)), field.scale),
+        FieldType::Bool8 => serde_json::json!(number != 0),
+        FieldType::Bits =>
+        {
+            let from = field.bits.map_or(0, |bits| return bits.from);
+            let mask = field.bits.and_then(super::annotated::BitRange::mask).unwrap_or_default();
+            unsigned_json((raw & mask).checked_shr(from).unwrap_or_default(), field.scale)
+        }
+        _ => unsigned_json(read_bits_raw(&bytes, endian), field.scale),
+    };
+    let is_another = value != field.value;
+    (field.raw_bytes, field.value) = (bytes, value);
+    return is_another;
+}
+
 fn unsigned_json(value: u64, scale: Option<f64>) -> serde_json::Value
 {
     return match scale

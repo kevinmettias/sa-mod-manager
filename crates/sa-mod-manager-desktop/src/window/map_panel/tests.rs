@@ -57,6 +57,7 @@ const SAMPLE_SIZE: [u32; 2] = [200, 200];
 pub(crate) fn sample_map() -> ShownMap
 {
     let model = WorldMapModel {
+        beside_save: None,
         package: UsedPackage {
             id: "demo".to_string(),
             version: "0.1.0".to_string(),

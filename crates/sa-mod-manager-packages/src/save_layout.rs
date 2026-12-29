@@ -24,6 +24,7 @@ use crate::prelude::*;
 use self::schema::{FormatSchema, parse_and_validate};
 
 pub use self::annotated::{AnnotatedLayout, UsedPackage};
+pub(crate) use self::decode::put_number;
 pub use self::encode::encode_field_value;
 pub use self::presets::{FittedPreset, PresetChange, PresetText, UNPROVEN, WantedValue};
 pub use self::transfer::Transfer;
