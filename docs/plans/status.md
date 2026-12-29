@@ -5942,3 +5942,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The 3D view reads with up to 12 threads instead of 6. Measured with a development build while other work ran on the same
   PC, from the beginning of reading to the first view and to the end: San Andreas 2.7 and 19 s before, 1.2 and 9.5 s now;
   Saints Row 2 48 and 87 s before, 7 and 11 s now. The figures of a release build on a quiet PC are still to be taken.
+
+### 2026-12-29 — a dark picture makes the first card dark
+
+- On a light page the first card of the Overview takes the dark colours when the picture of the game is mostly dark. Its
+  black edge lay in the light card like a smear. A bright picture leaves the card light.

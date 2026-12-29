@@ -15,7 +15,7 @@ use super::play_figures::{FIGURES_SIZE, PlayFigures};
 use super::step_ground::StepGround;
 use super::{enabled_profile_count, findings_to_mend, has_cleanable_pending_run};
 use crate::prelude::{Finding, Severity, unix_now};
-use crate::theme::{self, colors};
+use crate::theme::{self, Colors, colors};
 
 const TILE_SIDE: f32 = 52.0;
 const TITLE_SIZE: f32 = 23.0;
@@ -218,7 +218,10 @@ impl ManagerWindow
         let said = step.hint.named(step.title.clone());
         // A page does not lead to itself.
         step.other = step.other.filter(|button| return button.act != StepAct::Open(self.tab));
-        let colors = colors(ui);
+        // A dark picture makes the whole card dark, also on a light page, as it would be a
+        // smear on a light one. The words then have the colours for that.
+        let is_dark = art.as_ref().is_some_and(|art| return art.is_dark);
+        let colors = if is_dark { Colors::of_theme(true) } else { colors(ui) };
         let ink = if step.is_warning { colors.warning } else { colors.accent };
         let fill = theme::mixed(colors.surface, ink, 0.09);
         let frame = egui::Frame::new()
@@ -229,6 +232,10 @@ impl ManagerWindow
         let is_wide = ui.available_width() - 40.0 >= LEAST_WORDS + BEFORE_FIGURES + FIGURES_SIZE.x;
         let figures = if is_wide { PlayFigures::of(&self.every_run(), unix_now()) } else { None };
         frame.show(ui, |ui| {
+            if is_dark
+            {
+                theme::darken(ui);
+            }
             ui.set_min_width(ui.available_width());
             let height = (least - f32::from(EDGE) * 2.0).max(0.0);
             ui.set_min_height(height);

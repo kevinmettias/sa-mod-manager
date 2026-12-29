@@ -95,7 +95,7 @@ impl Colors
         return Self::of_theme(visuals.dark_mode);
     }
 
-    fn of_theme(is_dark: bool) -> &'static Self
+    pub(crate) fn of_theme(is_dark: bool) -> &'static Self
     {
         return if is_dark { &DARK } else { &LIGHT };
     }
@@ -220,6 +220,13 @@ fn style(is_dark: bool, has_faces: bool) -> egui::Style
     return style;
 }
 
+/// Draw what follows on this part of the page in the dark colours, whatever the page has:
+/// it lies on something dark.
+pub(crate) fn darken(ui: &mut egui::Ui)
+{
+    *ui.visuals_mut() = visuals(true);
+}
+
 fn visuals(is_dark: bool) -> egui::Visuals
 {
     let colors = Colors::of_theme(is_dark);
@@ -283,7 +290,7 @@ fn deepened(mark: Color32) -> Color32
 }
 
 /// How bright a colour looks, as the contrast rules of the web measure it.
-fn luminance(color: Color32) -> f32
+pub(crate) fn luminance(color: Color32) -> f32
 {
     let linear = egui::Rgba::from(color);
     return 0.2126 * linear.r() + 0.7152 * linear.g() + 0.0722 * linear.b();

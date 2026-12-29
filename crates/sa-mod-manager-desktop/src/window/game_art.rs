@@ -33,6 +33,8 @@ pub(crate) struct GameArt
 {
     wide: Option<TextureHandle>,
     name: Option<TextureHandle>,
+    /// The wide picture is dark: on a light card it would be a smear.
+    pub(crate) is_dark: bool,
 }
 
 /// Has the pictures of the game that is open.
@@ -43,6 +45,10 @@ pub(crate) struct ArtShelf
     load: PanelLoad<ReadArt>,
     art: Option<Arc<GameArt>>,
 }
+
+/// Every so many pixels are looked at to tell whether a picture is dark, and below this it is.
+const LOOKED_AT: usize = 37;
+const DARK: f32 = 0.15;
 
 /// The pictures of a game are read once.
 const REVISION: u64 = 1;
@@ -79,7 +85,8 @@ impl GameArt
         let load = |name: &str, picture: Option<ColorImage>| {
             return picture.map(|picture| return context.load_texture(name, picture, TextureOptions::LINEAR));
         };
-        return Self { wide: load("game_art_wide", read.wide), name: load("game_art_name", read.name) };
+        let is_dark = read.wide.as_ref().is_some_and(is_mostly_dark);
+        return Self { wide: load("game_art_wide", read.wide), name: load("game_art_name", read.name), is_dark };
     }
 
     /// Pictures of one colour, for tests.
@@ -181,6 +188,14 @@ pub(crate) fn fade_shape(area: Rect, [from, to]: [Color32; 2], is_downward: bool
     return fade.into();
 }
 
+/// Whether more of a picture is dark than not, told from a pixel here and there.
+fn is_mostly_dark(picture: &ColorImage) -> bool
+{
+    let seen = || return picture.pixels.iter().step_by(LOOKED_AT);
+    let dark = seen().filter(|pixel| return crate::theme::luminance(**pixel) < DARK).count();
+    return dark.saturating_mul(2) > seen().count();
+}
+
 fn read_art(pictures: &[Picture]) -> ReadArt
 {
     let read = |kind: PictureKind| {
@@ -276,6 +291,19 @@ mod tests
         let name = without_edges(&sheet).expect("something is drawn on it");
         assert_eq!(name.dimensions(), (31, 16));
         assert!(without_edges(&RgbaImage::new(8, 8)).is_none(), "nothing is no name");
+    }
+
+    #[test]
+    fn a_picture_is_dark_when_most_of_it_is()
+    {
+        let two = |dark: usize, light: usize| {
+            let row = std::iter::repeat_n(Color32::from_rgb(20, 24, 30), dark).chain(std::iter::repeat_n(Color32::from_rgb(220, 220, 210), light));
+            let row: Vec<Color32> = row.collect();
+            return ColorImage { size: [row.len(), 100], pixels: std::iter::repeat_n(row, 100).flatten().collect() };
+        };
+        assert!(is_mostly_dark(&two(70, 30)));
+        assert!(!is_mostly_dark(&two(30, 70)));
+        assert!(!is_mostly_dark(&two(0, 0)), "nothing is not dark");
     }
 
     #[test]
