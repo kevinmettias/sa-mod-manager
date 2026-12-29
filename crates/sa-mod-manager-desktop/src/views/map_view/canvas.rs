@@ -149,7 +149,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
-    let landings = Landings::lay_out(canvas, panel, map, |place| return marks.point_of(place), marks.radius());
+    let landings = Landings::lay_out(canvas, panel, map, |place| return Some(marks.point_of(place)), marks.radius());
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
     let mut venues = VenueMarks::lay_out(canvas, panel, map, (placed, shown.zoom), marks.radius());
@@ -315,7 +315,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     draw_closed_labels(&painter, closed_words);
     players.draw_names(&painter);
     changed.draw(ui, &painter, map);
-    draw_pointed(&painter, panel, map, &marks);
+    draw_pointed(&painter, panel, map, |place| return marks.point_of(place), marks.radius());
     MapOnScreen { canvas, placed, small: small.as_ref().map(SmallMap::plate), radius: marks.radius(), has_route: panel.route.is_some() }.remember(ui.ctx());
     numbers.draw(&painter);
     if let Some((route, (leg, presence))) = panel.route.as_ref().zip(asked_leg.now())
@@ -449,7 +449,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
 }
 
 /// The items that the pointer is on. A group is none of them: its ring names each.
-fn items_under(marks: &Marks, held: Option<Held>, hovered: Option<Hit>) -> Vec<usize>
+pub(super) fn items_under(marks: &Marks, held: Option<Held>, hovered: Option<Hit>) -> Vec<usize>
 {
     return match (held, hovered)
     {
@@ -461,7 +461,7 @@ fn items_under(marks: &Marks, held: Option<Held>, hovered: Option<Hit>) -> Vec<u
 
 /// Let the list beside the map know what the pointer is on, and find the way that leads
 /// there or to what it is on in that list.
-fn follow_pointer(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (canvas, placed): (Rect, Rect), items: Vec<usize>) -> AskedLeg
+pub(super) fn follow_pointer(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (canvas, placed): (Rect, Rect), items: Vec<usize>) -> AskedLeg
 {
     let items: Vec<MarkerKey> = items.into_iter().filter_map(|index| return map.model.markers.get(index)).map(MarkerKey::of).collect();
     let leg = panel.route.as_ref().and_then(|route| {

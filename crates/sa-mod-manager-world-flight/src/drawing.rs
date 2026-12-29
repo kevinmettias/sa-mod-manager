@@ -7,6 +7,8 @@ mod stage;
 mod still_picture;
 mod stock;
 mod sunlight;
+#[cfg(test)]
+mod test_card;
 
 use std::sync::Arc;
 
@@ -73,6 +75,13 @@ impl Drawing
             self.drawn = None;
         }
         return is_new;
+    }
+
+    /// Whether something of the world is left out because the graphics card has no room for it.
+    #[must_use]
+    pub fn is_full(&self) -> bool
+    {
+        return self.stage.is_full();
     }
 
     /// Draw the world as this camera sees it, unless the picture shows that already.

@@ -5,7 +5,6 @@ use eframe::egui::{self, Rect, Vec2, vec2};
 
 use super::super::MapAction;
 use super::super::canvas::wheel_factor;
-use super::super::markers::Hit;
 use super::super::own_pins::{marker_menu, place_menu};
 use super::super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
 use super::sight::{Sight, away};
@@ -16,13 +15,12 @@ const TURN: f32 = 0.0055;
 const LEAN: f32 = 0.0045;
 
 /// What the other button offers where it is clicked without a drag, as on the map.
-pub(super) fn menu(panel: &mut MapPanelState, map: &ShownMap, response: &egui::Response, sight: &Sight<'_>, hovered: Option<Hit>) -> Option<MapAction>
+pub(super) fn menu(panel: &mut MapPanelState, map: &ShownMap, response: &egui::Response, sight: &Sight<'_>, marker: Option<usize>) -> Option<MapAction>
 {
     if response.secondary_clicked()
     {
         panel.menu_place = response.interact_pointer_pos().and_then(|pointer| return sight.under(pointer)).and_then(|place| return map.world_at(place));
-        let hit = if let Some(Hit::Marker(marker)) = hovered { map.model.markers.get(marker) } else { None };
-        panel.menu_marker = hit.map(MarkerKey::of);
+        panel.menu_marker = marker.and_then(|marker| return map.model.markers.get(marker)).map(MarkerKey::of);
     }
     let place = panel.menu_place?;
     let marker = panel.menu_marker.as_ref().and_then(|key| return map.model.markers.iter().find(|marker| return key.is(marker)));

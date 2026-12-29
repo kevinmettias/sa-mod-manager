@@ -36,6 +36,12 @@ impl FurtherPlaces
 {
     pub(super) fn lay_out(panel: &MapPanelState, map: &ShownMap, placed: Rect, zoom: f32, radius: f32) -> Self
     {
+        return Self::lay_out_where(panel, map, |place| return Some(placed.lerp_inside(place.to_vec2())), (zoom, radius));
+    }
+
+    /// The same where `on_screen` says at which point of the screen a place of the map is seen.
+    pub(super) fn lay_out_where(panel: &MapPanelState, map: &ShownMap, on_screen: impl Fn(Pos2) -> Option<Pos2>, (zoom, radius): (f32, f32)) -> Self
+    {
         let key = |world: [f64; 2]| return world.map(f64::to_bits);
         let is_asked = |marker: &MapMarker| return [&panel.selected, &panel.pointed].into_iter().flatten().any(|key| return key.is(marker));
         let shown = || return map.model.markers.iter().enumerate().filter(|(_, marker)| return is_asked(marker) || panel.shows(map, marker));
@@ -46,11 +52,11 @@ impl FurtherPlaces
         {
             for world in marker.others.iter().map(|other| return other.world).filter(|world| return !marked.contains(&key(*world)))
             {
-                let Some(at) = map.place_of(world) else
+                let Some(at) = map.place_of(world).and_then(&on_screen) else
                 {
                     continue;
                 };
-                let place = FurtherPlace { world, at: placed.lerp_inside(at.to_vec2()), marker: index };
+                let place = FurtherPlace { world, at, marker: index };
                 let known = places.entry(key(world)).or_insert(place);
                 let urgency = map.model.markers.get(known.marker).map_or(0, urgency_of);
                 if urgency_of(marker) > urgency

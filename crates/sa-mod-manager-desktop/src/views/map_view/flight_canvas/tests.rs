@@ -219,3 +219,52 @@ fn a_shaded_world_has_the_shades_on_its_ground_and_no_marks_to_click()
     }
     assert!(!matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(_))), "from afar the shades stand for the marks");
 }
+
+#[test]
+fn what_lies_outside_of_the_picture_is_pointed_to_the_right_way()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    for (heading, east) in [(0.0, vec2(1.0, 0.0)), (std::f32::consts::FRAC_PI_2, vec2(0.0, -1.0))]
+    {
+        let mut panel = panel_in_flight(Pose { heading, tilt: 0.8 });
+        frame(&context, &mut panel, &map, Vec::new());
+        let flown = Arc::clone(panel.flight.world().expect("it is there"));
+        let (camera, _) = panel.flight.camera(pos2(0.5, 0.5), 200.0, 0.0).expect("a camera");
+        let sight = Sight { flown: &flown, camera, seen: camera.seen(1.0), canvas: SCREEN };
+        let way = away(SCREEN.center(), sight.toward(pos2(0.9, 0.5))).normalized();
+        assert!(away(way.to_pos2(), east.to_pos2()).length() < 1e-3, "{heading}: {way:?}");
+        assert!(!SCREEN.contains(sight.toward(pos2(0.9, 0.5))));
+    }
+}
+
+#[test]
+fn a_group_opens_its_ring_here_too_and_closes_it_when_the_view_is_turned()
+{
+    let context = egui::Context::default();
+    let mut map = map_with_a_world();
+    let world = map.model.markers.get(1).expect("the sample has markers").world;
+    map.model.markers.first_mut().expect("the sample has markers").world = world;
+    let mut panel = panel_in_flight(Pose { heading: 0.5, tilt: 0.9 });
+    frame(&context, &mut panel, &map, Vec::new());
+    (panel.camera.center, panel.camera.zoom) = (SECOND_MARKER, 4.0);
+    let rest = |panel: &mut MapPanelState| {
+        for _ in 0..60
+        {
+            frame(&context, panel, &map, Vec::new());
+        }
+    };
+    rest(&mut panel);
+    // The mark stands on its stem above the place in the middle.
+    let mark = pos2(SCREEN.center().x, SCREEN.center().y - STEM * 0.9_f32.sin());
+    let above = pos2(mark.x, mark.y - 40.0);
+    assert!(!matches!(click(&context, &mut panel, &map, above), Some(MapAction::SelectAlone(_))), "no ring is open yet");
+    frame(&context, &mut panel, &map, vec![egui::Event::PointerMoved(mark)]);
+    rest(&mut panel);
+    assert!(matches!(click(&context, &mut panel, &map, above), Some(MapAction::SelectAlone(0))));
+    assert!(matches!(click(&context, &mut panel, &map, mark), Some(MapAction::Select(_))), "the mark still opens all of them");
+    panel.flight.lean(0.8, 0.0);
+    frame(&context, &mut panel, &map, vec![egui::Event::PointerMoved(pos2(390.0, 200.0))]);
+    rest(&mut panel);
+    assert!(!matches!(click(&context, &mut panel, &map, above), Some(MapAction::SelectAlone(_))), "it is closed");
+}

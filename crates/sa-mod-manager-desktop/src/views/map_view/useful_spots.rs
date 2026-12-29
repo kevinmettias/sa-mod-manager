@@ -46,6 +46,12 @@ impl UsefulSpots
 {
     pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &ShownMap, placed: Rect, radius: f32) -> Self
     {
+        return Self::lay_out_where(canvas, panel, map, |place| return Some(placed.lerp_inside(place.to_vec2())), radius);
+    }
+
+    /// The same where `on_screen` says at which point of the screen a place of the map is seen.
+    pub(super) fn lay_out_where(canvas: Rect, panel: &MapPanelState, map: &ShownMap, on_screen: impl Fn(Pos2) -> Option<Pos2>, radius: f32) -> Self
+    {
         let asked = [&panel.selected, &panel.pointed].into_iter().flatten();
         let mut asked: Vec<&MapMarker> = asked.filter_map(|key| return map.model.markers.iter().find(|marker| return key.is(marker))).collect();
         // The selected one is often pointed at too.
@@ -66,7 +72,7 @@ impl UsefulSpots
                 for world in useful.of(marker)
                 {
                     let is_known = spots.iter().take(earlier).any(|(spot, _)| return spot.kind == kind && spot.world.map(f64::to_bits) == world.map(f64::to_bits));
-                    let at = map.place_of(world).map(|place| return placed.lerp_inside(place.to_vec2()));
+                    let at = map.place_of(world).and_then(&on_screen);
                     if let Some(at) = at.filter(|at| return !is_known && room.contains(*at))
                     {
                         spots.push((UsefulSpot { world, at, kind }, color));

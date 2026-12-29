@@ -45,6 +45,17 @@ impl Sight<'_>
         return ((-3.0..4.0).contains(&x) && (-3.0..4.0).contains(&y)).then(|| return self.canvas.lerp_inside(vec2(x, y)));
     }
 
+    /// A point far off the canvas in the direction in which a place of the map lies, for one that
+    /// is not in the picture.
+    pub(super) fn toward(&self, place: Pos2) -> Pos2
+    {
+        let ([x, y], [target_x, target_y, _]) = (self.flown.in_world(place), self.camera.target);
+        let (side, ahead) = self.camera.heading.sin_cos();
+        let (east, north) = (x - target_x, y - target_y);
+        let way = vec2(east * ahead - north * side, -(east * side + north * ahead)).normalized();
+        return along(self.canvas.center(), way, self.canvas.size().length() * 2.0);
+    }
+
     /// The place of the map under a point of the screen: what stands there, or the flat ground.
     pub(super) fn under(&self, screen: Pos2) -> Option<Pos2>
     {

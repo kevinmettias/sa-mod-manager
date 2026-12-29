@@ -9,32 +9,38 @@ use std::sync::Arc;
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
 use super::MapAction;
-use super::canvas::{PLAYER_MARK, PlayerMarks, TopNote, Under, glided_camera, ground_at, hover_text, place_note};
+use super::canvas::{PLAYER_MARK, PlayerMarks, TopNote, Under, follow_pointer, glided_camera, ground_at, hover_text, items_under, place_note};
 use super::category_spotlight::opacity_behind;
 use super::changed_places::ChangedPlaces;
 use super::closed_areas::{closed_color, closed_labels_where, closed_sign_among, draw_barrier, draw_closed_labels};
 use super::colored_ground::ground_paint;
 use super::district_shares::{DistrictShares, SharesLegend, shaded_ground};
 use super::floating_windows::WindowsOverMap;
+use super::further_places::FurtherPlaces;
 use super::ground_overlays::{draw_turf_legend, is_turf_in_view, turf_legend};
 use super::ground_switch::ground_switch;
+use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
 use super::laid_land::draw_laid_on_ground;
+use super::landings::Landings;
 use super::lettering::{NameChoice, draw_district_names, note};
 use super::name_motion::NameMotion;
-use super::markers::{Hit, Marks};
+use super::markers::{Hit, Marks, at_opacity};
 use super::name_room::Obstacles;
+use super::next_tag::NextTag;
 use super::on_the_ground::{draw_outlines_on_ground, draw_pointed_on_ground, draw_route_on_ground};
 use super::own_pins::{draw_pins_where, pin_at_where, pin_text};
 use super::painted_sign::PaintedSign;
 use super::person_names::PersonNames;
+use super::pointed::draw_pointed;
 use super::small_map::SmallMap;
 use super::stop_numbers::StopNumbers;
+use super::useful_spots::UsefulSpots;
+use super::venue_marks::VenueMarks;
 use super::view_controls::{ControlPlates, corner_buttons, fold_button, subject_buttons};
-use super::asked_leg::AskedLeg;
 use super::super::hints;
 use super::super::super::theme::colors;
-use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, ShownMap};
+use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, MarkerKey, ShownMap};
 use crate::capabilities::world_map::ClosedArea;
 use crate::capabilities::world_map::pins::MapPin;
 use self::by_hand::{fly_by_hand, menu};
@@ -59,6 +65,8 @@ const ABOVE_PLAYER: f32 = 34.0;
 /// would stand on each other below the horizon.
 const MARKED: f32 = 4.0;
 const NAMED: f32 = 6.0;
+/// Shops are for somebody who is there: far away their signs would only cover the ground.
+const SHOPS_SEEN: f32 = 1.8;
 /// A step of the camera is no longer than this, however long the last picture took.
 const LONGEST_STEP: f32 = 0.05;
 const STEM_COLOR: Color32 = Color32::from_rgba_premultiplied(10, 12, 16, 170);
@@ -199,17 +207,37 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         painter.line_segment([on_screen(base), on_screen(top)], Stroke::new(2.0_f32, stem_color));
         painter.circle_filled(on_screen(base), 2.5, stem_color);
     }
-    let changed = ChangedPlaces::lay_out_where(canvas, panel, map, |at| return standing(at).map(|(_, top, _)| return on_screen(top)), marks.radius());
+    let head = |at: Pos2| return standing(at).map(|(_, top, _)| return on_screen(top));
+    let foot = |at: Pos2| return standing(at).filter(|(_, _, away)| return *away < SHOPS_SEEN).map(|(base, _, _)| return on_screen(base));
+    let changed = ChangedPlaces::lay_out_where(canvas, panel, map, head, marks.radius());
+    let further = FurtherPlaces::lay_out_where(panel, map, head, (shown.zoom, marks.radius()));
+    let landings = Landings::lay_out(canvas, panel, map, head, marks.radius());
+    let useful = UsefulSpots::lay_out_where(canvas, panel, map, foot, marks.radius());
+    let mut venues = VenueMarks::lay_out_where(canvas, panel, map, foot, (shown.zoom, marks.radius()));
+    let in_the_way: Vec<Rect> = marks.covered(canvas).into_iter().chain(dots.iter().map(|dot| return Rect::from_center_size(*dot, Vec2::splat(PLAYER_MARK * 3.0)))).collect();
+    venues.step_aside(&in_the_way);
     // Names need not go around marks that nobody sees.
     let covered = if are_marks_seen { marks.covered(canvas) } else { Vec::new() };
     let mut obstacles = Obstacles { marks: covered, plates, faint: marks.below_names(canvas).collect() };
     obstacles.marks.extend(changed.covered());
+    if are_marks_seen
+    {
+        obstacles.marks.extend(venues.covered());
+        obstacles.marks.extend(further.covered().chain(landings.covered()).chain(useful.covered()));
+    }
+    let next = if are_marks_seen { NextTag::lay_out(&painter, &marks, map, &obstacles) } else { None };
+    obstacles.plates.extend(next.iter().map(NextTag::plate));
     // The player's mark lies over the names, so they stand beside it.
     let without_players = obstacles.marks.len();
     obstacles.marks.extend(dots.iter().map(|dot| return Rect::from_center_size(*dot, Vec2::splat(BESIDE_PLAYER * 1.5))));
     let people = PersonNames::lay_out(&painter, &marks, map, &obstacles);
     obstacles.marks.truncate(without_players);
-    obstacles.marks.extend(people.covered().filter(|_| return are_marks_seen));
+    if are_marks_seen
+    {
+        obstacles.marks.extend(people.covered());
+        venues.name_them(&painter, &obstacles);
+        obstacles.marks.extend(venues.covered());
+    }
     let players = PlayerMarks::lay_out_where(&painter, (map, live), on_ground, (&obstacles.marks, &[], &obstacles.plates));
     obstacles.plates.extend(players.covered());
     let numbers = panel.route.as_ref().map(|route| {
@@ -228,11 +256,35 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let shaded = place.filter(|_| return !are_marks_seen && !is_picking && !panel.takes_a_place()).and_then(|place| return shaded_ground(map, &shares, place));
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || panel.boundaries_shown).or(shaded);
     draw_pointed_on_ground(&painter, map, pointed_ground, &sight);
-    let hovered = pointer.filter(|_| return !is_picking && are_marks_seen).and_then(|pointer| return marks.at(pointer));
     let pin_place = |pin: &MapPin| return sight.on_screen(flown.on_top(map.place_of(pin.world)?));
-    let pin = pointer.filter(|_| return !is_picking).and_then(|pointer| return pin_at_where(&panel.pins, pointer, pin_place)).map(|pin| return Under::Pin(pin.id, pin_text(pin)));
-    let under = pin.or(hovered.map(Under::Mark));
+    let under = pointer.filter(|_| return !is_picking).and_then(|pointer| {
+        if let Some(pin) = pin_at_where(&panel.pins, pointer, pin_place)
+        {
+            return Some(Under::Pin(pin.id, pin_text(pin)));
+        }
+        if !are_marks_seen
+        {
+            return None;
+        }
+        let named = next.as_ref().and_then(|next| return next.at(pointer, &marks));
+        let mark = named.or_else(|| return marks.at(pointer)).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further));
+        let useful_spot = useful.at(pointer).map(Under::Useful);
+        let venue = venues.at(pointer);
+        let asked = venue.filter(|venue| return venues.is_first(*venue)).map(Under::Venue);
+        let found = if useful.are_few() { useful_spot.or(mark) } else { mark.or(useful_spot) };
+        return asked.or(found).or(venue.map(Under::Venue));
+    });
+    let on = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
+    let is_busy = is_picking || panel.takes_a_place() || response.dragged() || is_turning || is_moving;
+    let (ring, is_ring_coming) = ItemRing::follow(&painter, &marks, map, &Pointing { at: pointer, on, is_busy });
+    let held = ring.as_ref().zip(pointer).and_then(|(ring, pointer)| return ring.held(pointer));
+    let under = held.map(Under::Ring).or(under);
+    let hovered = if held.is_some() { None } else { on };
+    let asked_leg = follow_pointer(ui, panel, map, (canvas, placed), items_under(&marks, held, hovered));
 
+    let behind = at_opacity(&painter, panel.marks_seen);
+    let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
+    landings.draw(if asked.is_some() { &painter } else { &behind }, map, asked);
     // Below the names, as on the map.
     marks.draw_done(&painter, panel, map, hovered);
     let names = names_in_sight(map, &sight);
@@ -252,15 +304,38 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         None => shaded.map(|name| return Under::Shaded(name.to_string())),
         under => under,
     };
+    let useful_spot = if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None };
+    let venue = if let Some(Under::Venue(venue)) = &under { Some(*venue) } else { None };
+    if !useful.are_few()
+    {
+        useful.draw(&behind, useful_spot);
+    }
+    further.draw(&behind, map);
+    let spotlight = marks.spotlight(ui.ctx(), panel, map);
+    if are_marks_seen
+    {
+        venues.draw(&painter, map, (&spotlight, venue), false);
+    }
     marks.draw(&painter, panel, map, &people, hovered);
+    if useful.are_few()
+    {
+        useful.draw(&behind, useful_spot);
+    }
+    venues.draw(&painter, map, (&spotlight, venue), true);
+    if let Some(next) = &next
+    {
+        next.draw(&painter, panel.marks_seen);
+    }
+    let of_place = pointer.filter(|_| return under.is_none()).and_then(|pointer| return landings.sign_at(pointer).or_else(|| return changed.sign_at(pointer)));
     changed.draw(ui, &painter, map);
+    draw_pointed(&painter, panel, map, |place| return head(place).unwrap_or_else(|| return sight.toward(place)), marks.radius());
     if let Some(numbers) = &numbers
     {
         numbers.draw(&painter);
     }
     let of_closed = pointer.filter(|_| return !matches!(under, Some(Under::Mark(_) | Under::Pin(..)))).and_then(|pointer| return closed_sign_among(&notices, barriers.iter().copied(), pointer));
     draw_closed_labels(&painter, notices);
-    let at_player = pointer.filter(|_| return hovered.is_none());
+    let at_player = pointer.filter(|_| return hovered.is_none() && held.is_none());
     let told = players.draw(&painter, false, at_player).or(players.draw(&painter, true, at_player));
     players.draw_names(&painter);
     if let Some((point, text)) = told
@@ -268,6 +343,10 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
     }
     draw_pins_where(&painter, &panel.pins, pin_place);
+    if let Some(ring) = &ring
+    {
+        ring.draw(&painter, panel, map, &marks, held);
+    }
     if let Some(world) = place.and_then(|place| return map.world_at(place))
     {
         let share = shares.told(panel, map, map.model.district_at(world));
@@ -278,8 +357,9 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         let of_gangs = gangs.as_ref().zip(turf).and_then(|(legend, turf)| return legend.sign_at(turf, pointer));
         let of_shades = || return PaintedSign::among(shades.iter().map(|legend| return legend.plate), pointer, &hints::map::SHARES_SCALE);
         let of_note = || return top_note.as_ref().and_then(|note| return note.sign_at(&painter, pointer));
+        let of_next = || return next.as_ref().and_then(|next| return next.sign_at(map, pointer));
         let of_name = || return name.filter(|_| return matches!(under, Some(Under::Name(_)))).map(|name| return shares.sign_of_name(map, name));
-        return of_gangs.or_else(of_shades).or_else(of_note).or(of_closed).or_else(of_name);
+        return of_gangs.or_else(of_shades).or_else(of_next).or_else(of_note).or(of_closed).or(of_place).or_else(of_name);
     });
     if let Some(note) = top_note
     {
@@ -300,14 +380,21 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     }
     else
     {
-        hover_text(response, panel, map, (&marks, None, None), under.clone());
+        // Where a ring is about to open, a card would only flash.
+        let is_told = !is_ring_coming || !matches!(under, Some(Under::Mark(_)));
+        hover_text(response, panel, map, (&marks, ring.as_ref(), Some(&venues)), under.clone().filter(|_| return is_told));
     }
     compass(ui, panel, needle);
     if let Some(small) = small
     {
-        small.show(ui, panel, map, (look, AskedLeg::default()), canvas);
+        small.show(ui, panel, map, (look, asked_leg), canvas);
     }
-    let chosen = menu(panel, map, response, &sight, hovered);
+    let on_marker = match &under
+    {
+        Some(Under::Mark(Hit::Marker(index)) | Under::Ring(Held::Item(index) | Held::Mark(Hit::Marker(index)))) => Some(*index),
+        _ => None,
+    };
+    let chosen = menu(panel, map, response, &sight, on_marker);
     if !response.clicked()
     {
         return chosen;
@@ -320,8 +407,13 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     return match under
     {
         Some(Under::Pin(id, _)) => Some(MapAction::SelectPin(id)),
-        Some(Under::Mark(Hit::Marker(marker))) => Some(MapAction::Select(marker)),
-        Some(Under::Mark(Hit::Bubble(index))) =>
+        Some(Under::Mark(Hit::Marker(marker)) | Under::Ring(Held::Mark(Hit::Marker(marker)))) => Some(MapAction::Select(marker)),
+        Some(Under::Ring(Held::Item(item))) => Some(MapAction::SelectAlone(item)),
+        Some(Under::Further(place)) => map.model.markers.get(place.marker).map(|marker| {
+            return MapAction::BeginAt { place: place.world, marker: MarkerKey::of(marker), goes_there: false };
+        }),
+        Some(Under::Venue(venue)) => venues.spots.get(venue).map(|spot| return MapAction::SelectVenue(spot.key())),
+        Some(Under::Mark(Hit::Bubble(index)) | Under::Ring(Held::Mark(Hit::Bubble(index)))) =>
         {
             if let Some(bubble) = marks.bubbles.get(index)
             {
@@ -332,8 +424,11 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         Some(Under::Name(name)) => Some(MapAction::Outline(name)),
         Some(Under::Ground(name)) => Some(MapAction::OutlineToo(name)),
         Some(Under::Shaded(name)) => Some(MapAction::Visit(name)),
+        // Beside an icon of the ring, or on the sea with Ctrl held, is no wish, and a click on a
+        // useful place would take all of them away.
+        Some(Under::Ring(_) | Under::Useful(_)) => None,
         None if is_picking => None,
-        _ => Some(MapAction::Deselect),
+        None => Some(MapAction::Deselect),
     };
 }
 

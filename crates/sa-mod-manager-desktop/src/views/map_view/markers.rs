@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::{BTreeSet, HashMap};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 use super::bubble::draw_bubble;
 use super::category_spotlight::Spotlight;
@@ -259,6 +260,8 @@ pub(super) struct Marks
     /// How far the single marks go aside for each other.
     asides: Asides,
     travel: Travel,
+    /// Told from their places, for marks that a camera sees.
+    seen_as: Option<u64>,
 }
 
 /// What of the marks is at one point of the screen.
@@ -327,7 +330,7 @@ impl Marks
         let closeness = if are_few { 1.0 } else { ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0) };
         // The way of a route leads to the places themselves, and so does a mark that is moved.
         let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), (&standing_out, &players)) };
-        return Self { spots, bubbles, placed, radius, closeness, is_named: are_few || zoom >= NAMED_ZOOM, are_few, chosen, next, asides, travel: Travel::default() };
+        return Self { spots, bubbles, placed, radius, closeness, is_named: are_few || zoom >= NAMED_ZOOM, are_few, chosen, next, asides, travel: Travel::default(), seen_as: None };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -387,12 +390,18 @@ impl Marks
             }
         }
         spots.sort_by(|(one, _), (other, _)| return one.total_cmp(other));
-        // Far away what has to wait is left out where it would only be an empty ring.
-        spots.retain(|(away, spot)| return *away <= IN_THE_DISTANCE || !spot.is_waiting || kept_anyway.contains(&spot.at) || says_what_waits(self.radius * spot.size));
+        // Behind the middle what has to wait is left out where it would only be an empty ring.
+        spots.retain(|(away, spot)| return *away <= 1.0 || !spot.is_waiting || kept_anyway.contains(&spot.at) || says_what_waits(self.radius * spot.size));
         self.spots = spots.into_iter().filter(|(away, spot)| return has_room(spot.at, *away, (spot.is_done, spot.is_waiting))).map(|(_, spot)| return spot).collect();
         // What is near is drawn last, over the rest.
         self.spots.reverse();
         self.bubbles.reverse();
+        let mut places = DefaultHasher::new();
+        for at in self.spots.iter().map(|spot| return spot.at).chain(self.bubbles.iter().map(|bubble| return bubble.middle))
+        {
+            [at.x.to_bits(), at.y.to_bits()].hash(&mut places);
+        }
+        self.seen_as = Some(places.finish());
         return self;
     }
 
@@ -480,10 +489,15 @@ impl Marks
         return self.asides.aside(at, self.on_screen(at));
     }
 
-    /// How large the whole picture is on the screen.
-    pub(super) fn size(&self) -> Vec2
+    /// Another number whenever a mark could be another one than a moment ago, though it goes by
+    /// the same place in the list: on a map of another size, or when the camera moved.
+    pub(super) fn drawn_as(&self) -> u64
     {
-        return self.placed.size();
+        return self.seen_as.unwrap_or_else(|| {
+            let mut size = DefaultHasher::new();
+            [self.placed.width().to_bits(), self.placed.height().to_bits()].hash(&mut size);
+            return size.finish();
+        });
     }
 
     /// The items of a mark, in the order of the checklist. Single places that lie
@@ -1318,6 +1332,17 @@ mod tests
     }
 
     #[test]
+    fn marks_for_another_camera_are_told_from_those_before()
+    {
+        let canvas = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 1000.0));
+        let map = sample_map();
+        let marks = || return Marks::lay_out(&MapPanelState::default(), &map, canvas, 1.0);
+        assert_eq!(marks().drawn_as(), marks().drawn_as());
+        let moved = |by: f32| return marks().seen_through(canvas, |at| return Some((pos2(at.x + by, at.y), 1.0))).drawn_as();
+        assert!(moved(0.1) == moved(0.1) && moved(0.1) != moved(0.2), "an open ring closes when the camera moves");
+    }
+
+    #[test]
     fn an_empty_ring_in_the_distance_is_left_out()
     {
         let canvas = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 1000.0));
@@ -1326,12 +1351,12 @@ mod tests
             let map = sample_map();
             let marks = Marks { radius, spots, bubbles: Vec::new(), chosen: None, next: None, ..Marks::lay_out(&MapPanelState::default(), &map, canvas, 1.0) };
             // What lies further up is further away.
-            let seen = marks.seen_through(canvas, |at| return Some((at, if at.y < 0.5 { 3.0 } else { 1.0 })));
+            let seen = marks.seen_through(canvas, |at| return Some((at, if at.y < 0.5 { 1.3 } else { 1.0 })));
             let mut fronts: Vec<usize> = seen.spots.iter().map(|spot| return spot.front).collect();
             fronts.sort_unstable();
             return fronts;
         };
-        assert_eq!(marks(8.0), [1, 2], "from high up only what can be done is seen far away");
+        assert_eq!(marks(8.0), [1, 2], "from high up only what can be done is seen there");
         assert_eq!(marks(16.0), [0, 1, 2], "it is large enough to say what it is");
     }
 

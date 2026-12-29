@@ -2,6 +2,8 @@
 //! the bodies that came together in a block each.
 
 use std::collections::HashMap;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 
 use crate::loading::{Loading, Ready};
 use crate::mesh::{CORNER_BYTES, Mesh, Part};
@@ -33,13 +35,16 @@ struct StoredPage
 
 pub(super) struct Stock
 {
-    pages: HashMap<u32, StoredPage>,
+    /// Without a page there was no room for it.
+    pages: HashMap<u32, Option<StoredPage>>,
     blocks: HashMap<u64, Block>,
     /// The number of the next block.
     next: u64,
     pub(super) bodies: HashMap<u32, Stored>,
     pub(super) layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
+    /// The card had no room for something, which is left out.
+    pub(super) is_full: bool,
 }
 
 /// The card and the way to it.
@@ -48,6 +53,25 @@ pub(super) struct Card<'a>
 {
     pub(super) device: &'a wgpu::Device,
     pub(super) queue: &'a wgpu::Queue,
+}
+
+/// What is made on the graphics card, or nothing when that has no room for it. Without this a
+/// full card would end the program.
+fn made<T>(device: &wgpu::Device, make: impl FnOnce() -> T) -> Option<T>
+{
+    // A texture without room is told as one that was asked for in a wrong way.
+    let kinds = [wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Validation];
+    for kind in kinds
+    {
+        device.push_error_scope(kind);
+    }
+    let made = make();
+    let failures = kinds.map(|_| {
+        let mut failure = pin!(device.pop_error_scope());
+        // It is known at once here; only in a browser one has to wait for it.
+        return matches!(failure.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Some(_)));
+    });
+    return (!failures.contains(&true)).then_some(made);
 }
 
 impl Stock
@@ -70,7 +94,7 @@ impl Stock
             anisotropy_clamp: 8,
             ..wgpu::SamplerDescriptor::default()
         });
-        return Self { pages: HashMap::new(), blocks: HashMap::new(), next: 0, bodies: HashMap::new(), layout, sampler };
+        return Self { pages: HashMap::new(), blocks: HashMap::new(), next: 0, bodies: HashMap::new(), layout, sampler, is_full: false };
     }
 
     /// Take what is ready, up to about so many bytes. Returns whether anything came.
@@ -101,14 +125,14 @@ impl Stock
 
     pub(super) fn skins(&self, page: u32) -> Option<&wgpu::BindGroup>
     {
-        return self.pages.get(&page).map(|page| return &page.group);
+        return self.pages.get(&page)?.as_ref().map(|page| return &page.group);
     }
 
     fn lay(&mut self, card: Card<'_>, slot: Slot, page: Page, texture: &Prepared) -> usize
     {
         let kind = page.kind;
         let stored = self.pages.entry(slot.page).or_insert_with(|| {
-            let texture = card.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = made(card.device, || return card.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("page"),
                 size: wgpu::Extent3d { width: kind.width, height: kind.height, depth_or_array_layers: page.layers },
                 mip_level_count: kind.sizes(),
@@ -117,7 +141,7 @@ impl Stock
                 format: kind.format(),
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
-            });
+            }))?;
             let view = texture.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..wgpu::TextureViewDescriptor::default() });
             let group = card.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("page"),
@@ -127,8 +151,13 @@ impl Stock
                     wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
                 ],
             });
-            return StoredPage { texture, group };
+            return Some(StoredPage { texture, group });
         });
+        let Some(stored) = stored else
+        {
+            self.is_full = true;
+            return 0;
+        };
         let block = kind.format().block_dimensions().0;
         for (size, bytes) in (0..kind.sizes()).zip(&texture.sizes)
         {
@@ -155,7 +184,7 @@ impl Stock
         let mut corners: Vec<u8> = Vec::with_capacity(bodies.iter().map(|(_, mesh)| return mesh.corners.len()).sum());
         let mut numbers: Vec<u8> = Vec::with_capacity(bodies.iter().map(|(_, mesh)| return mesh.numbers.len().saturating_mul(4)).sum());
         let block = self.next;
-        let mut count = 0_usize;
+        let mut stored: Vec<(u32, Stored)> = Vec::with_capacity(bodies.len());
         for (number, mesh) in bodies.iter().filter(|(_, mesh)| return !mesh.numbers.is_empty())
         {
             let before = u32::try_from(numbers.len() / 4).unwrap_or(u32::MAX);
@@ -163,21 +192,25 @@ impl Stock
             let corner = i32::try_from(corners.len().checked_div(CORNER_BYTES).unwrap_or(0)).unwrap_or(i32::MAX);
             corners.extend(&mesh.corners);
             numbers.extend(mesh.numbers.iter().flat_map(|number| return number.to_le_bytes()));
-            self.bodies.insert(*number, Stored { block, corner, parts });
-            count = count.saturating_add(1);
+            stored.push((*number, Stored { block, corner, parts }));
         }
-        if count == 0
+        if stored.is_empty()
         {
             return 0;
         }
         let buffer = |label: &str, bytes: &[u8], usage: wgpu::BufferUsages| {
             let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-            let buffer = card.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            let buffer = made(card.device, || return card.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }))?;
             card.queue.write_buffer(&buffer, 0, bytes);
-            return buffer;
+            return Some(buffer);
         };
-        let stored = Block { corners: buffer("corners", &corners, wgpu::BufferUsages::VERTEX), numbers: buffer("numbers", &numbers, wgpu::BufferUsages::INDEX), bodies: count };
-        self.blocks.insert(block, stored);
+        let Some((corners_there, numbers_there)) = buffer("corners", &corners, wgpu::BufferUsages::VERTEX).zip(buffer("numbers", &numbers, wgpu::BufferUsages::INDEX)) else
+        {
+            self.is_full = true;
+            return 0;
+        };
+        self.blocks.insert(block, Block { corners: corners_there, numbers: numbers_there, bodies: stored.len() });
+        self.bodies.extend(stored);
         self.next = self.next.saturating_add(1);
         return corners.len().saturating_add(numbers.len());
     }
@@ -204,5 +237,38 @@ impl Stock
     pub(super) fn block(&self, number: u64) -> Option<&Block>
     {
         return self.blocks.get(&number);
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::test_card::card;
+
+    #[test]
+    fn a_card_without_room_gives_nothing_and_goes_on()
+    {
+        let Some((device, _queue)) = card() else
+        {
+            eprintln!("skipped: this PC has no graphics card that can draw a world");
+            return;
+        };
+        let texture = |side: u32, layers: u32| {
+            return made(&device, || return device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("page"),
+                size: wgpu::Extent3d { width: side, height: side, depth_or_array_layers: layers },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba32Float,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            }));
+        };
+        let most = device.limits().max_texture_dimension_2d.min(16_384);
+        assert!(texture(64, 1).is_some());
+        assert!(texture(most, 256).is_none(), "a thousand gigabytes at the most");
+        assert!(texture(64, 1).is_some(), "it goes on with what has room");
     }
 }

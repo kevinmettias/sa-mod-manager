@@ -133,6 +133,12 @@ impl Stage
         return Card { device: &self.device, queue: &self.queue };
     }
 
+    /// Whether the graphics card had no room for something of the world.
+    pub(super) fn is_full(&self) -> bool
+    {
+        return self.stock.is_full;
+    }
+
     /// Take what was read, up to about so many bytes. Returns whether anything came.
     pub(super) fn take(&mut self, loading: &Loading, most: usize) -> bool
     {

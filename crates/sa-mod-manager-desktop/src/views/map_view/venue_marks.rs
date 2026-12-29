@@ -151,6 +151,12 @@ impl<'m> VenueMarks<'m>
 {
     pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, (placed, zoom): (Rect, f32), radius: f32) -> Self
     {
+        return Self::lay_out_where(canvas, panel, map, |place| return Some(placed.lerp_inside(place.to_vec2())), (zoom, radius));
+    }
+
+    /// The same where `on_screen` says at which point of the screen a place of the map is seen.
+    pub(super) fn lay_out_where(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, on_screen: impl Fn(Pos2) -> Option<Pos2>, (zoom, radius): (f32, f32)) -> Self
+    {
         let side = (radius * SIDE).max(LEAST_SIDE);
         let room = canvas.expand(side);
         let are_meant = panel.are_venues_asked_for(map);
@@ -180,7 +186,7 @@ impl<'m> VenueMarks<'m>
             };
             for (index, world) in chain.worlds().enumerate().filter(|spot| return chosen == Some(spot.0) || panel.is_spot_shown(map, chain, *spot))
             {
-                let at = map.place_of(world).map(|place| return placed.lerp_inside(place.to_vec2()));
+                let at = map.place_of(world).and_then(&on_screen);
                 let Some(at) = at.filter(|at| return room.contains(*at)) else
                 {
                     continue;

@@ -102,8 +102,8 @@ impl Rest
 #[derive(Clone, Copy, Default)]
 struct Kept
 {
-    /// How large the map was drawn: at another size its marks are others.
-    size: Vec2,
+    /// How the marks were drawn: on a map of another size, or for another camera, they are others.
+    drawn_as: u64,
     rest: Rest,
     /// The mark whose ring is seen, also while it closes.
     seen: Option<Hit>,
@@ -159,9 +159,9 @@ impl ItemRing
     {
         let context = painter.ctx();
         let id = egui::Id::new("map_item_ring");
-        let size = marks.size();
+        let drawn_as = marks.drawn_as();
         let kept: Kept = context.data(|data| return data.get_temp(id)).unwrap_or_default();
-        let kept = if kept.size == size { kept } else { Kept { size, ..Kept::default() } };
+        let kept = if kept.drawn_as == drawn_as { kept } else { Kept { drawn_as, ..Kept::default() } };
         let is_held = !pointing.is_busy && kept.rest.is_open && {
             let open = kept.rest.mark.and_then(|mark| return Self::around(painter, marks, map, mark));
             open.zip(pointing.at).is_some_and(|(ring, pointer)| return ring.holds(pointer))
@@ -172,7 +172,7 @@ impl ItemRing
         let seconds = if context.style().animation_time > 0.0 { OPENING } else { 0.0 };
         let shown = context.animate_bool_with_time(id.with("open"), rest.is_open, seconds);
         let seen = if rest.is_open { rest.mark } else { kept.seen.filter(|_| return shown > 0.0) };
-        context.data_mut(|data| data.insert_temp(id, Kept { size, rest, seen }));
+        context.data_mut(|data| data.insert_temp(id, Kept { drawn_as, rest, seen }));
         if let Some(wait) = rest.wakes_in(now)
         {
             context.request_repaint_after(wait);

@@ -11,6 +11,7 @@ pub(crate) use self::still_view::{StillRows, StillView};
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -86,23 +87,40 @@ pub(crate) struct Flown
     sides: [f32; 2],
     /// Why the graphics card cannot draw it.
     refusal: OnceLock<&'static str>,
+    /// Something of it was left out because the PC had too little memory.
+    is_short: Arc<AtomicBool>,
 }
 
-/// Reads the world out of the game's files.
-struct Parts(Satellite);
+/// Reads the world out of the game's files, as long as the PC has memory for it.
+struct Parts
+{
+    satellite: Satellite,
+    /// Set once something was left out because there was too little.
+    is_short: Arc<AtomicBool>,
+}
+
+impl Parts
+{
+    fn has_room(&self) -> Result<(), String>
+    {
+        let room = is_enough_free(LEFT_FREE, free_memory());
+        self.is_short.fetch_or(room.is_err(), Ordering::Relaxed);
+        return room;
+    }
+}
 
 impl WorldParts for Parts
 {
     fn shapes(&self, names: &[&str], least: f32) -> Result<Vec<Shape>, String>
     {
-        is_enough_free(LEFT_FREE, free_memory())?;
-        return self.0.shapes(names, least).map_err(|reason| return reason.to_string());
+        self.has_room()?;
+        return self.satellite.shapes(names, least).map_err(|reason| return reason.to_string());
     }
 
     fn textures(&self, places: &[&str]) -> Result<Vec<Vec<PackedTexture>>, String>
     {
-        is_enough_free(LEFT_FREE, free_memory())?;
-        return self.0.textures(places).map_err(|reason| return reason.to_string());
+        self.has_room()?;
+        return self.satellite.textures(places).map_err(|reason| return reason.to_string());
     }
 }
 
@@ -137,7 +155,8 @@ impl Flight
         {
             // It begins as the map is seen, and leans over from there.
             (self.shown, self.wanted) = (Pose::default(), Pose { heading: 0.0, tilt: FIRST_TILT });
-            if matches!(self.state, State::Failed(_))
+            let is_incomplete = matches!(&self.state, State::There(flown) if flown.lacks_something());
+            if is_incomplete || matches!(self.state, State::Failed(_))
             {
                 (self.state, self.of) = (State::None, None);
             }
@@ -233,6 +252,7 @@ impl Flight
         return match self.progress()?
         {
             Progress::FromAfar(share) => Some(format!("The 3D view comes as soon as the world is read from the game's files: {:.0}%", share * 100.0)),
+            _ if self.world().is_some_and(|flown| return flown.lacks_something()) => Some("Parts of the world are missing: this PC has too little memory for them. Close another program, and press T twice to read it again.".to_string()),
             Progress::Near => Some("Reading what is near\u{2026}".to_string()),
             Progress::Done => None,
         };
@@ -353,8 +373,15 @@ impl Flown
             let context = context.clone();
             move || context.request_repaint()
         };
-        let loading = scene.read(Arc::new(Parts(satellite)), &heights, (middle, Satellite::threads()), tell);
-        return Ok(Self { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner, sides, refusal: OnceLock::new() });
+        let is_short = Arc::new(AtomicBool::new(false));
+        let loading = scene.read(Arc::new(Parts { satellite, is_short: Arc::clone(&is_short) }), &heights, (middle, Satellite::threads()), tell);
+        return Ok(Self { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner, sides, refusal: OnceLock::new(), is_short });
+    }
+
+    /// Whether some of it was left out because the PC or its graphics card has no room for it.
+    fn lacks_something(&self) -> bool
+    {
+        return self.is_short.load(Ordering::Relaxed) || locked(&self.drawing).as_ref().is_some_and(Drawing::is_full);
     }
 
     /// Where a point of the map lies in the world.
@@ -439,7 +466,7 @@ impl Flight
         heights.cover([corner(0.0, 0.0), corner(side, side), corner(0.0, side)]);
         let scene = Scene::of(sa_mod_manager_world_flight::World::default());
         let loading = scene.read(Arc::new(Nothing), &heights, ([0.0; 2], 1), || {});
-        let flown = Flown { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner: [0.0, side], sides: [side; 2], refusal: OnceLock::new() };
+        let flown = Flown { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner: [0.0, side], sides: [side; 2], refusal: OnceLock::new(), is_short: Arc::default() };
         return Self { is_wanted: true, state: State::There(Arc::new(flown)), ..Self::default() };
     }
 }
@@ -539,6 +566,18 @@ mod tests
         assert_eq!(flight.wanted, Pose { heading: 0.4, tilt: MOST_TILT });
         flight.lean(0.0, -9.0);
         assert_eq!(flight.wanted.tilt.to_bits(), LEAST_TILT.to_bits());
+    }
+
+    #[test]
+    fn a_world_with_gaps_says_so_and_is_read_again()
+    {
+        let mut flight = Flight::over_a_plain(1000.0);
+        assert!(flight.in_words().is_none_or(|words| return !words.contains("missing")));
+        flight.world().expect("it is there").is_short.store(true, Ordering::Relaxed);
+        assert!(flight.is_ready() && flight.in_words().is_some_and(|words| return words.starts_with("Parts of the world are missing")));
+        flight.turn();
+        flight.turn();
+        assert!(!flight.is_ready(), "it is read once more");
     }
 
     #[test]

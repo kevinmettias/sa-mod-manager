@@ -1,14 +1,13 @@
 #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
-use std::pin::pin;
 use std::sync::Arc;
-use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
 use sa_mod_manager_world_scene::{Face, Model, PackedTexture, Placed, Shape, Surface, WaterFace, World};
 
 use super::*;
-use crate::{Heights, Loading, Progress, Scene, WorldParts, can_draw, wanted_features};
+use super::super::test_card::card;
+use crate::{Heights, Loading, Progress, Scene, WorldParts};
 
 /// Blocks of houses in plain colours on a green field.
 struct Village;
@@ -63,30 +62,10 @@ fn village() -> World
     return World { models: vec![model("field", 570.0), model("house", 64.0)], placed, water, ..World::default() };
 }
 
-/// What is asked of the graphics card is there at once.
-fn now<T>(asked: impl Future<Output = T>) -> T
-{
-    let mut asked = pin!(asked);
-    loop
-    {
-        if let Poll::Ready(answer) = asked.as_mut().poll(&mut Context::from_waker(Waker::noop()))
-        {
-            return answer;
-        }
-        std::thread::sleep(Duration::from_millis(1));
-    }
-}
-
 /// A PC without a graphics card that can draw the world has none.
 fn drawn_village() -> Option<(Drawing, Loading)>
 {
-    let adapter = now(wgpu::Instance::default().request_adapter(&wgpu::RequestAdapterOptions::default()))?;
-    let asked = wgpu::DeviceDescriptor { required_features: adapter.features() & wanted_features(), required_limits: adapter.limits(), ..wgpu::DeviceDescriptor::default() };
-    let (device, queue) = now(adapter.request_device(&asked, None)).ok()?;
-    if !can_draw(&device)
-    {
-        return None;
-    }
+    let (device, queue) = card()?;
     let scene = Scene::of(village());
     let heights = Arc::new(Heights::over([-900.0; 2], [900.0; 2]));
     let loading = scene.read(Arc::new(Village), &heights, ([0.0; 2], 2), || {});

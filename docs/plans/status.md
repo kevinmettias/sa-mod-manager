@@ -5801,8 +5801,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   on the flat map. Marks far away are smaller, and what is done lies below the names.
 - The rest of what the map can do is there as well: the small map, with the ground that the camera sees, the shades of
   what is done in each district, the land of another game, the notices of closed areas, what a time of playing brought,
-  and a click on a name or, with Ctrl, on the ground. The map stays until the world can be seen. Open: the ring that a
-  group of marks opens, shops and useful places are only on the flat map.
+  and a click on a name or, with Ctrl, on the ground. The map stays until the world can be seen. The ring that a group
+  of marks opens, shops, useful places, the further places of an item and where a jump ends are there too, and what the
+  pointer is on in the list has its ring, or an arrow at the edge that points the right way however the view is turned.
+- A graphics card without room for a part of the world leaves it out, as a PC without memory does, and the note at the
+  top says that parts are missing. Pressing T twice reads the world again.
 - "Save as a picture" writes the world from where the camera stands, in 4K, 8K or 16K. It is drawn in parts, so it needs
   little memory, and a test compares them with the picture of the window where there is a graphics card.
 

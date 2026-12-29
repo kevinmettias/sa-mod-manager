@@ -36,7 +36,7 @@ pub(super) struct Landings<'m>
 
 impl<'m> Landings<'m>
 {
-    pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, point_of: impl Fn(Pos2) -> Pos2, radius: f32) -> Self
+    pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, point_of: impl Fn(Pos2) -> Option<Pos2>, radius: f32) -> Self
     {
         let is_asked = |marker: &MapMarker| return [&panel.selected, &panel.pointed].into_iter().flatten().any(|key| return key.is(marker));
         let mut ways = Vec::new();
@@ -50,7 +50,11 @@ impl<'m> Landings<'m>
             {
                 continue;
             };
-            let [from, to] = [start, end].map(&point_of);
+            // A camera over the world may see only one of them.
+            let [Some(from), Some(to)] = [start, end].map(&point_of) else
+            {
+                continue;
+            };
             if canvas.intersects(Rect::from_two_pos(from, to))
             {
                 let is_long_enough = from.distance(to) >= SHORTEST_WAY.max(radius * 2.5);
@@ -206,7 +210,7 @@ mod tests
             marker.end = marker.world.map(|[x, y]| return [x + 40.0, y]);
         }
         let picture = Rect::from_min_size(pos2(0.0, 0.0), vec2(2000.0, 2000.0));
-        let landings = Landings::lay_out(picture, &MapPanelState::default(), &map, |place| return picture.lerp_inside(place.to_vec2()), 10.0);
+        let landings = Landings::lay_out(picture, &MapPanelState::default(), &map, |place| return Some(picture.lerp_inside(place.to_vec2())), 10.0);
         let ends = |pointed: Option<usize>| return landings.drawn(pointed).iter().map(|way| return way.index).collect::<Vec<_>>();
         assert_eq!(ends(None), [1], "the first one is done");
         assert_eq!(ends(Some(0)), [0, 1]);
