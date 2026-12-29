@@ -1,6 +1,7 @@
 //! The map of a game written to a picture file, in 4K, 8K or another size. It is
 //! painted as the window paints it, so it stays sharp when it is larger than the
-//! picture the game has. The world seen from above is written in the same way.
+//! picture the game has. The world seen from above is written in the same way, and so is the
+//! 3D view of it, from where the camera stands.
 
 use std::fs;
 use std::path::Path;
@@ -11,8 +12,8 @@ use eframe::egui;
 use crate::capabilities::world_map::MapImage;
 use crate::capabilities::world_map::drawing::MapDrawing;
 use crate::prelude::AppError;
-use crate::window::{ManagerWindow, MapPicture, ShownMap, TaskResult, WorldAsked, painted_world};
-use self::picture_formats::PictureFormat;
+use crate::window::{ManagerWindow, MapPicture, ShownMap, StillView, TaskResult, WorldAsked, painted_world};
+use self::picture_formats::{PictureFormat, PictureRows};
 
 mod picture_formats;
 
@@ -63,20 +64,37 @@ fn is_new(output: &Path) -> Result<(), AppError>
 /// name once it is whole.
 fn write_picture(picture: &MapPicture, output: &Path, longest: usize, told: &dyn Fn(f32)) -> Result<[u32; 2], AppError>
 {
-    let Some(format) = PictureFormat::of(output) else
-    {
-        return Err(AppError::Usage(format!("the map is written as a PNG or a JPEG; {} ends in neither .png nor .jpg", output.display())));
-    };
     let most = picture.longest_side().min(LONGEST_SIDE);
     if !(SHORTEST_SIDE..=most).contains(&longest)
     {
         return Err(AppError::Usage(format!("the longer side of this map can have {SHORTEST_SIDE} to {most} pixels, not {longest}")));
     }
     let size = picture.size_with(longest);
+    return write_rows(sides_of(size)?, output, told, || return Ok(picture.whole(size)));
+}
+
+fn sides_of([width, height]: [usize; 2]) -> Result<[u32; 2], AppError>
+{
     let side = |length: usize| return u32::try_from(length).map_err(|err| return AppError::Usage(err.to_string()));
-    let sides = [side(size[0])?, side(size[1])?];
+    return Ok([side(width)?, side(height)?]);
+}
+
+/// Write the 3D view as it was shown, in a picture whose longer side is `longest`.
+fn write_still(view: &StillView, output: &Path, longest: usize, told: &dyn Fn(f32)) -> Result<[u32; 2], AppError>
+{
+    let sides = sides_of(view.size_with(longest.clamp(SHORTEST_SIDE, LONGEST_SIDE)))?;
+    return write_rows(sides, output, told, || return view.rows(sides).ok_or_else(|| return AppError::Usage("the graphics card has not drawn the world yet".to_string())));
+}
+
+fn write_rows<R: PictureRows>(sides: [u32; 2], output: &Path, told: &dyn Fn(f32), rows: impl FnOnce() -> Result<R, AppError>) -> Result<[u32; 2], AppError>
+{
+    let Some(format) = PictureFormat::of(output) else
+    {
+        return Err(AppError::Usage(format!("the map is written as a PNG or a JPEG; {} ends in neither .png nor .jpg", output.display())));
+    };
+    let rows = rows()?;
     let unfinished = output.with_extension(format!("{}.part", format.ending()));
-    let written = format.write(picture.whole(size), &unfinished, sides, told).and_then(|()| return fs::rename(&unfinished, output).map_err(|err| return err.to_string()));
+    let written = format.write(rows, &unfinished, sides, told).and_then(|()| return fs::rename(&unfinished, output).map_err(|err| return err.to_string()));
     if let Err(reason) = written
     {
         // Half a picture is of no use; that it is left over is no second error to tell.
@@ -97,13 +115,19 @@ impl ManagerWindow
         };
         let picture = self.map_panel.satellite.over(own);
         let is_world = !Arc::ptr_eq(&picture, own);
+        let still = self.map_panel.flight.still().cloned();
         if let Some(task) = &self.task
         {
             self.last_error = Some(format!("The map can be saved when this is done: {}", task.label));
             return;
         }
         let (png, jpeg) = (("PNG, exact", ["png"].as_slice()), ("JPEG, smaller", ["jpg", "jpeg"].as_slice()));
-        let (what, kind, formats) = if is_world { ("the satellite view", "satellite", [jpeg, png]) } else { ("the map", "map", [png, jpeg]) };
+        let (what, kind, formats) = match &still
+        {
+            Some(_) => ("the 3D view", "3d", [jpeg, png]),
+            None if is_world => ("the satellite view", "satellite", [jpeg, png]),
+            None => ("the map", "map", [png, jpeg]),
+        };
         let name = format!("{}-{kind}-{}k.{}", map.model.package.id, longest.div_euclid(1024), formats[0].1.first().copied().unwrap_or_default());
         let dialog = rfd::FileDialog::new().set_title(format!("Save {what} as a picture")).set_file_name(name);
         let dialog = formats.into_iter().fold(dialog, |dialog, (name, endings)| return dialog.add_filter(name, endings));
@@ -112,7 +136,8 @@ impl ManagerWindow
             return;
         };
         self.spawn_told_task(context, &format!("saving {what} as a picture"), move |share| {
-            let size = write_picture(&picture, &output, longest, &|done| share.tell(done));
+            let told = |done| return share.tell(done);
+            let size = still.as_ref().map_or_else(|| return write_picture(&picture, &output, longest, &told), |view| return write_still(view, &output, longest, &told));
             picture.rest();
             return TaskResult::MapWritten(size.map(|size| return (output, size)));
         });

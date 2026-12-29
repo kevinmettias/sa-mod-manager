@@ -1,6 +1,8 @@
 //! The buttons over the map: folding the list, zooming, going to where the
 //! player saved, what is drawn on the map, and saving it as a picture.
 
+use std::sync::Arc;
+
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
@@ -405,7 +407,7 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
             if let Some(own) = &map.picture
             {
                 ui.separator();
-                action = picture_sizes(ui, &panel.satellite.over(own)).or(action.take());
+                action = pictures(ui, panel, own).or(action.take());
             }
         });
     });
@@ -417,17 +419,35 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
     return action;
 }
 
-/// The sizes in which the map that is seen can be saved as a picture.
-fn picture_sizes(ui: &mut egui::Ui, picture: &MapPicture) -> Option<MapAction>
+/// What is seen can be saved as a picture: the map, the world from above or the 3D view.
+fn pictures(ui: &mut egui::Ui, panel: &MapPanelState, own: &Arc<MapPicture>) -> Option<MapAction>
+{
+    if !panel.flight.is_wanted
+    {
+        let picture = panel.satellite.over(own);
+        return picture_sizes(ui, picture.longest_side(), "", |longest| return picture.size_with(longest));
+    }
+    let still = panel.flight.still();
+    let why_not = match still
+    {
+        Some(_) if panel.flight.is_coming() => "The world is still being read. It takes less than a minute",
+        Some(_) => "",
+        None => "There is no 3D view to save",
+    };
+    return picture_sizes(ui, usize::MAX, why_not, |longest| return still.map_or([longest; 2], |still| return still.size_with(longest)));
+}
+
+/// The sizes up to `most` in which something can be saved, unless there is a reason not to.
+fn picture_sizes(ui: &mut egui::Ui, most: usize, why_not: &str, size_with: impl Fn(usize) -> [usize; 2]) -> Option<MapAction>
 {
     let mut chosen = None;
     ui.horizontal(|ui| {
         ui.label("Save as a picture").explained(&hints::map::SAVE_PICTURE);
-        for (name, longest) in PICTURE_SIZES.into_iter().filter(|(_, longest)| return *longest <= picture.longest_side())
+        for (name, longest) in PICTURE_SIZES.into_iter().filter(|(_, longest)| return *longest <= most)
         {
-            let [width, height] = picture.size_with(longest);
-            let said = Said::from(&hints::map::PICTURE_SIZE).named(format!("Save it in {name}")).now(format!("{width} x {height} pixels"));
-            if ui.button(name).explained(said).clicked()
+            let [width, height] = size_with(longest);
+            let said = Said::from(&hints::map::PICTURE_SIZE).named(format!("Save it in {name}")).now(format!("{width} x {height} pixels")).refused(why_not);
+            if ui.add_enabled(why_not.is_empty(), egui::Button::new(name)).explained(said).clicked()
             {
                 chosen = Some(MapAction::SavePicture(longest));
             }

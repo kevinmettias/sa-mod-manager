@@ -47,16 +47,16 @@ impl CallbackTrait for FlightPicture
         };
         let mut drawing = locked(&self.flown.drawing);
         let drawing = drawing.get_or_insert_with(|| return Drawing::new(device, queue, &self.flown.scene, form));
-        drawing.paint(device, queue, self.paint.as_ref());
+        drawing.paint(self.paint.as_ref());
         let loading = locked(&self.flown.loading);
-        if drawing.take(device, queue, &loading)
+        if drawing.take(&loading)
         {
             // More may wait already.
             self.context.request_repaint();
         }
         // cast: allow a window has some thousand points a side
         let size = [self.sides.x, self.sides.y].map(|side| return (side * screen.pixels_per_point).round().max(1.0) as u32);
-        drawing.draw(device, queue, encoder, (&self.camera, size), &loading);
+        drawing.draw(encoder, (&self.camera, size), &loading);
         return Vec::new();
     }
 

@@ -8,7 +8,8 @@ struct View {
     // How far the picture opens to the side and upwards stands in the last number.
     right: vec4<f32>,
     up: vec4<f32>,
-    // The last number is the closest distance that is drawn.
+    // The way to the middle of the picture, one step deep. The last number is the closest
+    // distance that is drawn.
     forward: vec4<f32>,
     toward_sun: vec4<f32>,
     // The colour of the air at the horizon, and how far one sees in it.

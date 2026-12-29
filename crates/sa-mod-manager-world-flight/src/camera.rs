@@ -36,6 +36,9 @@ pub struct Seen
     pub forward: Place,
     /// How far the picture reaches to the side and upwards, one step away from the eye.
     pub reach: [f32; 2],
+    /// Where its middle lies from the way straight ahead, measured like the reach. Only a part
+    /// of a picture has it somewhere else.
+    pub(crate) aside: [f32; 2],
     pub(crate) nearest: f32,
 }
 
@@ -70,6 +73,7 @@ impl Camera
             up: [side * down, ahead * down, lean],
             forward,
             reach: [high * aspect, high],
+            aside: [0.0; 2],
             nearest: (self.distance * NEAREST).max(0.05),
         };
     }
@@ -105,6 +109,26 @@ impl Camera
 
 impl Seen
 {
+    /// The same look for a part of the picture alone, from its upper left to its lower right
+    /// corner, 0 to 1 on both axes. It may go beyond the edges.
+    #[must_use]
+    pub(crate) fn part(&self, [left, top]: [f32; 2], [right, bottom]: [f32; 2]) -> Self
+    {
+        let ([wide, high], [aside, above]) = (self.reach, self.aside);
+        return Self {
+            aside: [aside + (left + right - 1.0) * wide, above + (1.0 - top - bottom) * high],
+            reach: [wide * (right - left), high * (bottom - top)],
+            ..*self
+        };
+    }
+
+    /// The direction to the middle of the picture, one step deep.
+    #[must_use]
+    pub(crate) fn to_middle(&self) -> Place
+    {
+        return plus(plus(self.forward, self.right, self.aside[0]), self.up, self.aside[1]);
+    }
+
     /// Where a place lies on the picture, 0 to 1 from its upper left corner, and how far away
     /// it is. `None` for one behind the eye.
     #[must_use]
@@ -116,8 +140,8 @@ impl Seen
         {
             return None;
         }
-        let [wide, high] = self.reach;
-        let (x, y) = (along(away, self.right) / (depth * wide), along(away, self.up) / (depth * high));
+        let ([wide, high], [aside, above]) = (self.reach, self.aside);
+        let (x, y) = ((along(away, self.right) / depth - aside) / wide, (along(away, self.up) / depth - above) / high);
         return Some(([0.5 + x / 2.0, 0.5 - y / 2.0], depth));
     }
 
@@ -126,7 +150,7 @@ impl Seen
     pub fn through(&self, [x, y]: [f32; 2]) -> Place
     {
         let [wide, high] = self.reach;
-        return plus(plus(self.forward, self.right, (x * 2.0 - 1.0) * wide), self.up, (1.0 - y * 2.0) * high);
+        return plus(plus(self.to_middle(), self.right, (x * 2.0 - 1.0) * wide), self.up, (1.0 - y * 2.0) * high);
     }
 
     /// Where the look through a point of the picture meets the flat ground of this height.
@@ -144,21 +168,27 @@ impl Seen
     {
         let away = minus(middle, self.eye);
         let depth = along(away, self.forward);
-        let is_within = |aside: f32, opening: f32| return aside.abs() <= depth * opening + reach * (1.0 + opening * opening).sqrt();
-        let [wide, high] = self.reach;
-        return depth > self.nearest - reach && is_within(along(away, self.right), wide) && is_within(along(away, self.up), high);
+        // How far the ball may be beyond an edge that opens so much.
+        let beyond = |edge: f32| return reach * (1.0 + edge * edge).sqrt();
+        let is_within = |place: f32, middle: f32, opening: f32| {
+            let (first, last) = (middle - opening, middle + opening);
+            return place >= depth * first - beyond(first) && place <= depth * last + beyond(last);
+        };
+        let ([wide, high], [aside, above]) = (self.reach, self.aside);
+        return depth > self.nearest - reach && is_within(along(away, self.right), aside, wide) && is_within(along(away, self.up), above, high);
     }
 
     /// The columns of the matrix that brings a place onto the picture. What is nearest gets
     /// the depth 1 and what is endlessly far away 0, which keeps far things apart.
     pub(crate) fn matrix(&self) -> [[f32; 4]; 4]
     {
-        let [wide, high] = self.reach;
+        let ([wide, high], [aside, above]) = (self.reach, self.aside);
         let row = |way: Place, size: f32| {
             let [x, y, z] = way.map(|number| return number / size);
             return [x, y, z, -along(way, self.eye) / size];
         };
-        return columns([row(self.right, wide), row(self.up, high), [0.0, 0.0, 0.0, self.nearest], row(self.forward, 1.0)]);
+        let (across, upwards) = (plus(self.right, self.forward, -aside), plus(self.up, self.forward, -above));
+        return columns([row(across, wide), row(upwards, high), [0.0, 0.0, 0.0, self.nearest], row(self.forward, 1.0)]);
     }
 }
 
@@ -271,6 +301,22 @@ mod tests
         assert!((sum(3) - depth).abs() < 0.01);
         assert!(is_near([0.5 + sum(0) / sum(3) / 2.0, 0.5 - sum(1) / sum(3) / 2.0], [x, y]));
         assert!((sum(2) / sum(3) - seen.nearest / depth).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_part_of_a_picture_shows_what_the_whole_one_shows_there()
+    {
+        let seen = Camera { target: [1.0, 2.0, 3.0], distance: 50.0, heading: 2.0, tilt: 0.6 }.seen(1.5);
+        let part = seen.part([0.5, 0.25], [1.0, 0.5]);
+        let place = plus(seen.eye, seen.through([0.625, 0.3]), 40.0);
+        let ([x, y], depth) = part.on_picture(place).expect("in front");
+        assert!(is_near([x, y], [0.25, 0.2]) && (depth - 40.0).abs() < 0.01);
+        let (one, other) = (part.through([0.25, 0.2]), seen.through([0.625, 0.3]));
+        assert!(one.iter().zip(other).all(|(one, other)| return (one - other).abs() < 1e-5));
+        let [first, _, third, fourth] = part.matrix();
+        assert!(((first[0] * place[0] + part.matrix()[1][0] * place[1] + third[0] * place[2] + fourth[0]) / depth - (x * 2.0 - 1.0)).abs() < 1e-3);
+        assert!(part.holds(place, 0.5) && !seen.part([0.0, 0.25], [0.5, 0.5]).holds(place, 0.5), "each part has its own things");
+        assert!(seen.part([0.0, 0.25], [0.5, 0.5]).holds(place, 30.0), "a large one reaches into both");
     }
 
     #[test]

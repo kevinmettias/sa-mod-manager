@@ -9,11 +9,34 @@ use std::path::Path;
 use image::codecs::jpeg::JpegEncoder;
 use image::{GenericImageView, Rgb};
 
-use crate::window::WholeRows;
+use crate::window::{StillRows, WholeRows};
 
 /// Of 100. Streets and names of a map stay clean with it, and a picture of the world gets
 /// a tenth as large as its PNG.
 const QUALITY: u8 = 92;
+
+/// A picture that comes from top to bottom: some rows of red, green, blue and alpha at a time.
+pub(super) trait PictureRows: Iterator<Item = Result<Vec<u8>, String>>
+{
+    /// How much of it came, 0 to 1.
+    fn share(&self) -> f32;
+}
+
+impl PictureRows for WholeRows<'_>
+{
+    fn share(&self) -> f32
+    {
+        return Self::share(self);
+    }
+}
+
+impl PictureRows for StillRows
+{
+    fn share(&self) -> f32
+    {
+        return Self::share(self);
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PictureFormat
@@ -44,14 +67,14 @@ impl PictureFormat
     }
 
     /// Write all rows of a picture with these sides. `told` hears how much is written.
-    pub(super) fn write(self, rows: WholeRows<'_>, output: &Path, sides: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
+    pub(super) fn write(self, rows: impl PictureRows, output: &Path, sides: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
     {
         let file = BufWriter::new(File::create(output).map_err(|err| return err.to_string())?);
         return if self == Self::Png { write_png(rows, file, sides, told) } else { write_jpeg(rows, file, sides, told) };
     }
 }
 
-fn write_png(mut rows: WholeRows<'_>, file: BufWriter<File>, [width, height]: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
+fn write_png(mut rows: impl PictureRows, file: BufWriter<File>, [width, height]: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
 {
     let mut encoder = png::Encoder::new(file, width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -69,7 +92,7 @@ fn write_png(mut rows: WholeRows<'_>, file: BufWriter<File>, [width, height]: [u
     return writer.finish().map_err(|err| return err.to_string());
 }
 
-fn write_jpeg(rows: WholeRows<'_>, mut file: BufWriter<File>, sides: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
+fn write_jpeg(rows: impl PictureRows, mut file: BufWriter<File>, sides: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
 {
     let picture = RowsInTurn { sides, at_hand: RefCell::new(AtHand { rows, told, strip: Vec::new(), top: 0, failure: None }) };
     JpegEncoder::new_with_quality(&mut file, QUALITY).encode_image(&picture).map_err(|err| return err.to_string())?;
@@ -82,15 +105,15 @@ fn write_jpeg(rows: WholeRows<'_>, mut file: BufWriter<File>, sides: [u32; 2], t
 
 /// A picture for an encoder that asks for one point after the other. It goes from top to
 /// bottom, so only the rows it is at are there.
-struct RowsInTurn<'a>
+struct RowsInTurn<'a, R>
 {
     sides: [u32; 2],
-    at_hand: RefCell<AtHand<'a>>,
+    at_hand: RefCell<AtHand<'a, R>>,
 }
 
-struct AtHand<'a>
+struct AtHand<'a, R>
 {
-    rows: WholeRows<'a>,
+    rows: R,
     told: &'a dyn Fn(f32),
     strip: Vec<u8>,
     /// The row that the strip begins with.
@@ -98,7 +121,7 @@ struct AtHand<'a>
     failure: Option<String>,
 }
 
-impl AtHand<'_>
+impl<R: PictureRows> AtHand<'_, R>
 {
     /// Red, green, blue and alpha of a point; none when its row could not be painted.
     fn point(&mut self, column: usize, row: usize, width: usize) -> Option<[u8; 4]>
@@ -119,7 +142,7 @@ impl AtHand<'_>
     }
 }
 
-impl GenericImageView for RowsInTurn<'_>
+impl<R: PictureRows> GenericImageView for RowsInTurn<'_, R>
 {
     type Pixel = Rgb<u8>;
 

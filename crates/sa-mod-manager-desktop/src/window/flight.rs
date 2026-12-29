@@ -4,8 +4,10 @@
 
 mod painted_ground;
 mod picture;
+mod still_view;
 
 pub(crate) use self::painted_ground::{GroundColors, PaintedGround};
+pub(crate) use self::still_view::{StillRows, StillView};
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -53,6 +55,8 @@ pub(crate) struct Flight
     seen: Option<Instant>,
     /// What is painted on the ground.
     pub(crate) ground: PaintedGround,
+    /// What was shown the last time, for a picture of it.
+    still: Option<StillView>,
 }
 
 #[derive(Default)]
@@ -165,7 +169,7 @@ impl Flight
     /// Let the world go, because another game is opened. The way it is looked at stays.
     pub(super) fn forget(&mut self)
     {
-        (self.state, self.of, self.level, self.seen) = (State::None, None, None, None);
+        (self.state, self.of, self.level, self.seen, self.still) = (State::None, None, None, None, None);
     }
 
     /// The world, once there is something of it to draw.
@@ -176,6 +180,18 @@ impl Flight
             State::There(flown) if self.is_wanted => Some(flown),
             _ => None,
         };
+    }
+
+    /// The view that is shown now, for a picture of it.
+    pub(crate) fn still(&self) -> Option<&StillView>
+    {
+        return self.still.as_ref().filter(|_| return self.world().is_some() && self.failure().is_none());
+    }
+
+    /// The camera that is shown now, in a part of the window with these sides.
+    pub(crate) fn show_as(&mut self, camera: Camera, sides: Vec2)
+    {
+        self.still = self.world().map(|flown| return StillView { flown: Arc::clone(flown), camera, sides });
     }
 
     /// Why there is none, when it was asked for.
@@ -385,6 +401,20 @@ mod tests
         assert!(flown.on_map([250.0, 750.0]).distance(pos2(0.25, 0.25)) < 1e-5);
         assert!((flown.on_top(pos2(0.5, 0.5))[2] - 10.0).abs() < 0.1 && (flown.on_street(pos2(0.5, 0.5))[2] - 10.0).abs() < 0.1);
         assert!(!matches!(flight.progress(), Some(Progress::FromAfar(_))), "there is nothing to read");
+    }
+
+    #[test]
+    fn a_picture_of_it_has_the_shape_of_the_window()
+    {
+        let mut flight = Flight::over_a_plain(1000.0);
+        assert!(flight.still().is_none(), "nobody saw it yet");
+        let (camera, _) = flight.camera(pos2(0.5, 0.5), 500.0, 0.1).expect("a camera");
+        flight.show_as(camera, egui::vec2(1200.0, 800.0));
+        let still = flight.still().expect("it is shown");
+        assert_eq!((still.size_with(8192), still.size_with(300)), ([8192, 5461], [300, 200]));
+        assert!(still.rows([300, 200]).is_none(), "the graphics card has drawn nothing");
+        flight.turn();
+        assert!(flight.still().is_none(), "the map is shown again");
     }
 
     #[test]

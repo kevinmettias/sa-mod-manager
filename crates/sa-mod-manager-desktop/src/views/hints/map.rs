@@ -160,9 +160,9 @@ hints! {
         when: "When you open the map for the first time, or meet a mark you do not know.",
     }
     SAVE_PICTURE = "Save the map as a picture" {
-        what: "Writes the map as you see it now into a picture file, without markers: drawn as in the game, or the world from above while the satellite view is on. The buttons below are the sizes that it is sharp enough for.",
+        what: "Writes what you see now into a picture file, without markers and colours: the map as the game draws it, the satellite view, or the 3D view from where the camera stands. The buttons beside it are the sizes that it is sharp enough for.",
         why: "A picture can be printed, sent to somebody or kept open on another device.",
-        when: "When you want the map as a wallpaper, on paper or on your phone.",
+        when: "When you want the map or the city as a wallpaper, on paper or on your phone.",
     }
     PICTURE_SIZE = "Size of the picture" {
         what: "Asks where the picture goes and writes it there in this size, as a PNG or a smaller JPEG file, while you go on with something else. A file that is there already is replaced only when you agree.",

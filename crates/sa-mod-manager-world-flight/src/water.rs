@@ -7,8 +7,9 @@ const FAR_OUT: f32 = 60_000.0;
 /// A game has its sea at one height; faces this close to it belong to it.
 const LEVEL: f32 = 0.3;
 /// When the sea covers less than this share of the world by itself, the game leaves it to
-/// whoever draws it, and it lies under everything.
-const COVERED: f32 = 0.5;
+/// whoever draws it, and it lies under everything. A country can be mostly land, and has
+/// fields below the sea that would be under water then.
+const COVERED: f32 = 0.1;
 /// Water that covers less than this share of the world is no sea.
 const POND: f32 = 0.02;
 
@@ -95,6 +96,24 @@ mod tests
         assert_eq!(water.corners.len(), 4 * 3 + 4 * 6);
         let lowest = water.corners.iter().map(|corner| return corner[2]).fold(f32::MAX, f32::min);
         assert!((lowest - 5.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_country_with_little_sea_is_not_put_under_water()
+    {
+        let world = World { water: square(500.0, 0.0).to_vec(), ..World::default() };
+        let water = Water::of(&world, [0.0; 2], [1000.0; 2]);
+        let is_wet = |[x, y]: [f32; 2]| {
+            return water.corners.chunks(3).any(|face| {
+                let edge = |one: [f32; 3], other: [f32; 3]| return (other[0] - one[0]) * (y - one[1]) - (other[1] - one[1]) * (x - one[0]);
+                let sides = [edge(face[0], face[1]), edge(face[1], face[2]), edge(face[2], face[0])];
+                return sides.iter().all(|side| return *side >= 0.0) || sides.iter().all(|side| return *side <= 0.0);
+            });
+        };
+        assert!(is_wet([200.0, 100.0]) && is_wet([5000.0, 200.0]), "a quarter of it is sea, and that goes on outside");
+        let field = World { water: square(500.0, 0.0).into_iter().chain([WaterFace { corners: [[900.0, 900.0, 0.0], [1000.0, 900.0, 0.0], [1000.0, 1000.0, 0.0]] }]).collect(), ..World::default() };
+        let water = Water::of(&field, [0.0; 2], [1000.0; 2]);
+        assert_eq!(water.corners.len(), 3 * 3 + 4 * 6, "nothing lies under the land between them");
     }
 
     #[test]

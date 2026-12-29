@@ -186,6 +186,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         ui.ctx().request_repaint();
     }
     let paint = ground_paint(panel, map, flown);
+    panel.flight.show_as(camera, canvas.size());
     painter.add(flown.picture(ui.ctx(), canvas, camera, paint));
     let sight = Sight { flown, camera, seen: camera.seen(canvas.width() / canvas.height()), canvas };
     fly_by_hand(ui, panel, response, &sight, picture);
