@@ -3,6 +3,8 @@
 use eframe::egui;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::mod_texts::mod_texts;
 use super::super::page_parts::{titled_card, told};
@@ -14,11 +16,11 @@ impl ManagerWindow
         let conflicts = &item.config.readme_conflicts;
         if !conflicts.is_empty()
         {
-            titled_card(ui, Icon::Warning, "What it does not go with", |ui| {
+            titled_card(ui, Icon::Warning, &hints::mods::NOT_WITH, |ui| {
                 told(ui, "These are the words of its author. Before a start you are warned when another mod that is on has such a name.");
                 for conflict in conflicts
                 {
-                    ui.add(egui::Label::new(&conflict.text).wrap()).on_hover_text(&conflict.evidence);
+                    ui.add(egui::Label::new(&conflict.text).wrap()).explained(hints::mods::IN_ITS_TEXTS.now(&conflict.evidence));
                 }
             });
         }

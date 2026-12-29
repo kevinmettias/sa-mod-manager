@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, Align, CornerRadius, Layout, Rect, Sense, UiBuilder, Vec2, pos2, vec2};
 use super::super::chips::{badge, badge_width};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::local_datetime;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::map_view::saved_spot::{SpotPictures, told_spot};
@@ -115,9 +117,9 @@ impl SaveLine<'_>
         {
             let spot = known.spots.of(&self.place, self.written_unix).flatten();
             let is_drawn = pictures.draw(ui, parts.picture, spot, ground);
-            let hint = spot.filter(|_| return is_drawn).map(|spot| return format!("{}\nShow this save on the map", told_spot(spot)));
+            let place = spot.filter(|_| return is_drawn).map(told_spot).unwrap_or_default();
             let button = ui.interact(parts.picture, response.id.with("picture"), Sense::click());
-            let button = button.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint.unwrap_or_else(|| return "Show this save on the map".to_string()));
+            let button = button.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::saves::SAVE_PLACE.now(place));
             if button.clicked()
             {
                 action = Some(SaveAction::Show { place: self.place.clone(), tab: UiTab::Map });
@@ -131,9 +133,13 @@ impl SaveLine<'_>
         let district = known.spots.of(&self.place, self.written_unix).flatten().and_then(|spot| return spot.area.as_deref());
         let words = SaveWords::of((self.name, &local_datetime(self.written_unix)), title, &self.told, district);
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &words.title));
-        words.show(ui, parts.words, title, is_followed);
-        let unread = title.and_then(|title| return title.unread.as_ref());
-        response.on_hover_text(unread.map_or(self.hint.clone(), |reason| return format!("{}\n{reason}", self.hint)));
+        let is_on_sign = words.show(ui, parts.words, title, is_followed);
+        // A sign has something of its own to say, and one card at a time is enough.
+        if !is_on_sign
+        {
+            let unread = title.and_then(|title| return title.unread.as_deref()).unwrap_or_default();
+            response.explained(hints::saves::SAVE.named(words.title.as_str()).about(self.hint.as_str()).now(unread));
+        }
         return action;
     }
 
@@ -144,26 +150,26 @@ impl SaveLine<'_>
         let has_words = area.width() >= WITH_WORDS;
         let mut right = ui.new_child(UiBuilder::new().max_rect(area).layout(Layout::right_to_left(Align::Center)));
         right.spacing_mut().item_spacing.x = if has_words { 6.0 } else { 4.0 };
-        let button = |ui: &mut egui::Ui, icon: Icon, text: &str, hint: &str| {
-            let button = if has_words { labeled_button(ui, icon, text, Weight::Plain).on_hover_text(hint) } else { icon_button(ui, icon, hint) };
+        let button = |ui: &mut egui::Ui, icon: Icon, hint: &'static Hint| {
+            let button = if has_words { labeled_button(ui, icon, hint.name, Weight::Plain).explained(hint) } else { icon_button(ui, icon, hint) };
             return button.clicked();
         };
-        for (icon, text, hint, tab) in [
-            (Icon::Map, "Map", "Show this save on the map", UiTab::Map),
-            (Icon::Completion, "Checklist", "What this save has left to do", UiTab::Completion),
+        for (icon, hint, tab) in [
+            (Icon::Map, &hints::saves::ON_MAP, UiTab::Map),
+            (Icon::Completion, &hints::saves::ON_CHECKLIST, UiTab::Completion),
         ]
         {
-            if button(&mut right, icon, text, hint)
+            if button(&mut right, icon, hint)
             {
                 action = Some(SaveAction::Show { place: self.place.clone(), tab });
             }
         }
-        if self.can_edit && button(&mut right, Icon::Edit, "Edit", "Open it in the save editor")
+        if self.can_edit && button(&mut right, Icon::Edit, &hints::saves::EDIT)
         {
             action = Some(SaveAction::Edit { place: self.place.clone(), shown: self.shown.to_path_buf() });
         }
         if let Some([set, revision]) = self.earlier
-            && button(&mut right, Icon::Clock, "Go back to it", "Go back to it: the next launch goes on from this revision. The newer ones stay in the list")
+            && button(&mut right, Icon::Clock, &hints::saves::GO_BACK)
         {
             action = Some(SaveAction::GoBack { set: set.to_string(), revision: revision.to_string() });
         }
@@ -210,19 +216,20 @@ impl SaveWords
         return Self { title: heading, percent, told: parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ") };
     }
 
-    /// One below the other, in the middle of the height.
-    fn show(&self, ui: &mut egui::Ui, area: Rect, title: Option<&SaveTitle>, is_followed: bool)
+    /// One below the other, in the middle of the height. Returns whether the pointer rests
+    /// on one of the signs beside the title.
+    fn show(&self, ui: &mut egui::Ui, area: Rect, title: Option<&SaveTitle>, is_followed: bool) -> bool
     {
         let colors = colors(ui);
         let mut signs = Vec::new();
         // The saves of a game and its episodes lie together, and are told apart by this.
         if let Some(campaign) = title.and_then(|title| return title.campaign.as_ref())
         {
-            signs.push((campaign.name.as_str(), theme::ink(ui, campaign_color(campaign)), ""));
+            signs.push((campaign.name.as_str(), theme::ink(ui, campaign_color(campaign)), &hints::saves::STORY));
         }
         if is_followed
         {
-            signs.push(("Shown now", colors.accent, "Completion and Map show this save"));
+            signs.push(("Shown now", colors.accent, &hints::saves::SHOWN_NOW));
         }
         let taken: f32 = signs.iter().map(|(text, ..)| return badge_width(ui, text) + 8.0).sum();
         let color = if title.is_some_and(|title| return title.unread.is_some()) { colors.danger } else { colors.text };
@@ -240,13 +247,11 @@ impl SaveWords
         let beside = Rect::from_min_max(pos2(area.left() + across + 8.0, top), pos2(area.right().max(area.left() + across + 8.0), top + down));
         let mut row = ui.new_child(UiBuilder::new().max_rect(beside).layout(Layout::left_to_right(Align::Center)));
         row.spacing_mut().item_spacing.x = 8.0;
+        let mut is_on_sign = false;
         for (text, color, hint) in signs
         {
-            let sign = badge(&mut row, text, color);
-            if !hint.is_empty()
-            {
-                sign.on_hover_text(hint);
-            }
+            let sign = badge(&mut row, text, color).explained(hint.named(text));
+            is_on_sign |= sign.hovered();
         }
         top += down + BETWEEN_LINES;
         if let Some((percent, share)) = percent
@@ -259,6 +264,7 @@ impl SaveWords
             top += height + BETWEEN_LINES;
         }
         ui.painter().galley(pos2(area.left(), top), told, colors.muted);
+        return is_on_sign;
     }
 }
 

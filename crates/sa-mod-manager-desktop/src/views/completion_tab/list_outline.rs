@@ -4,6 +4,7 @@
 use eframe::egui::{self, Margin, Rect, Vec2, pos2, vec2};
 use super::{CARD_GAP, FIGURES_SHARE, FIGURES_WIDTH, PageShape};
 use super::super::cards::{card, heading};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_outline::PageOutline;
 use super::super::super::theme;
@@ -131,7 +132,7 @@ fn next_lines(outline: &PageOutline, room: Rect)
 pub(super) fn next_outline(ui: &mut egui::Ui, most: usize)
 {
     card(ui, |ui| {
-        ui.horizontal(|ui| heading(ui, Icon::Locate, "Next up"));
+        ui.horizontal(|ui| heading(ui, Icon::Locate, &hints::story::NEXT_UP));
         let outline = PageOutline::begin(ui, NEXT_CARD);
         // cast: allow a handful of lines
         let lines = most.min(USUAL_KINDS) as f32;

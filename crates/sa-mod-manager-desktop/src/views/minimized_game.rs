@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, CornerRadius, Frame, Margin, RichText, Stroke};
 use super::game_facts::GameFacts;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, icon_button};
 use super::super::state::UiTab;
 use super::super::theme::{self, Colors, mixed};
@@ -39,13 +41,14 @@ impl ManagerWindow
                     ui.spacing_mut().item_spacing.x = 9.0;
                     Icon::SmallWindow.show(ui, 17.0, colors.accent);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                        if icon_button(ui, Icon::Close, "Do not say this again until the manager is opened anew").clicked()
+                        if icon_button(ui, Icon::Close, &hints::map::CLOSE_MINIMIZED).clicked()
                         {
                             context.data_mut(|data| data.insert_temp(closed, true));
                         }
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
-                            ui.add(egui::Label::new(RichText::new(format!("{} is minimized", facts.name)).strong()).wrap());
+                            let title = format!("{} is minimized", facts.name);
+                            ui.add(egui::Label::new(RichText::new(title.as_str()).strong()).wrap()).explained(hints::map::MINIMIZED.named(title.as_str()));
                             ui.add(egui::Label::new(theme::muted(ui, REASON)).wrap());
                             ui.add(egui::Label::new(facts.run_in_window.as_deref().unwrap_or(ELSEWHERE)).wrap());
                         });

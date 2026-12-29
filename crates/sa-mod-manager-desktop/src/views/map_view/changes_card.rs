@@ -12,6 +12,8 @@ use super::marker_list::{BADGE_COLUMN, ROW_HEIGHT, RowLook, TEXT_COLUMN, marker_
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 use super::super::cards::{floating_frame, overline};
 use super::super::gain_line::gain_line;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::local_datetime;
 use super::super::scroll_fade::show_faded_in_card;
@@ -85,7 +87,7 @@ pub(super) fn listed(ui: &mut egui::Ui, canvas: Rect, panel: &mut MapPanelState,
     if changes.all().len() > 1
     {
         ui.add_space(2.0);
-        if labeled_button(ui, Icon::WholeMap, "Show them all", Weight::Plain).on_hover_text("Bring all of these places into view").clicked()
+        if labeled_button(ui, Icon::WholeMap, "Show them all", Weight::Plain).explained(&hints::map::ALL_CHANGES).clicked()
         {
             panel.changes_in_view = true;
         }
@@ -104,11 +106,11 @@ fn without_places(ui: &mut egui::Ui, changes: &MapChanges)
     {
         ui.add_space(8.0);
     }
-    overline(ui, "Not on the map");
+    overline(ui, &hints::map::CHANGES_ELSEWHERE);
     ui.add_space(2.0);
     for item in changes.elsewhere()
     {
-        ui.horizontal(|ui| {
+        let row = ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(BADGE_COLUMN - SMALL_SIGN / 2.0);
             let (sign, color) = if item.gained.is_none() { (Icon::Check, colors(ui).done) } else { (Icon::Telemetry, colors(ui).accent) };
@@ -128,6 +130,7 @@ fn without_places(ui: &mut egui::Ui, changes: &MapChanges)
                 });
             });
         });
+        row.response.explained(hints::map::CHANGE_ELSEWHERE_ROW.named(item.name.as_str()));
         ui.add_space(4.0);
     }
 }
@@ -146,6 +149,7 @@ fn fits_beside_a_card(width: f32) -> bool
 fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
 {
     let counts = changes.counts();
+    let title = title(counts);
     let mut is_closed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -156,19 +160,20 @@ fn head(ui: &mut egui::Ui, changes: &MapChanges) -> bool
             [0, ..] => (Icon::Telemetry, colors(ui).accent),
             _ => (Icon::Check, colors(ui).done),
         };
-        let (tile, _) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), egui::Sense::hover());
+        let (tile, on_tile) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), egui::Sense::hover());
+        on_tile.explained(hints::map::NEWS.named(title.as_str()));
         ui.painter().circle_filled(tile.center(), SIGN_SIDE / 2.0, color.gamma_multiply(0.22));
         sign.paint(ui.painter(), tile.center(), SIGN_SIDE * 0.72, color);
         ui.add_space(TEXT_COLUMN - BADGE_COLUMN - SIGN_SIDE / 2.0);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.horizontal(|ui| {
-                ui.label(theme::strong(ui, title(counts), theme::SUBTITLE_SIZE));
+                ui.label(theme::strong(ui, title.as_str(), theme::SUBTITLE_SIZE)).explained(hints::map::NEWS.named(title.as_str()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    is_closed = icon_button(ui, Icon::Close, "Close").clicked();
+                    is_closed = icon_button(ui, Icon::Close, &hints::map::CLOSE_NEWS).clicked();
                 });
             });
-            ui.label(theme::muted(ui, since(changes)));
+            ui.label(theme::muted(ui, since(changes))).explained(&hints::map::NEWS);
         });
     });
     if let Some((before, after)) = changes.percent.as_ref().filter(|(before, after)| return before != after)
@@ -191,13 +196,13 @@ fn title(counts: [usize; 3]) -> String
 }
 
 /// What stands above the rows of one kind.
-fn heading(news: News) -> &'static str
+fn heading(news: News) -> &'static Hint
 {
     return match news
     {
-        News::Done => "Done",
-        News::Further { .. } => "Further along",
-        News::Opened => "Can be done now",
+        News::Done => &hints::map::CHANGES_DONE,
+        News::Further { .. } => &hints::map::CHANGES_FURTHER,
+        News::Opened => &hints::map::CHANGES_OPENED,
     };
 }
 

@@ -7,7 +7,9 @@ use super::group_cards::{GroupSign, paint_sign};
 use super::sections::When;
 use super::super::cards::paint_fold_mark;
 use super::super::compact_text::{Piece, fits_in, is_named_after, line_of_pieces, with_its_end};
-use super::super::fact_table::{HINT_WIDTH, fact_table, row, value};
+use super::super::fact_table::{fact_table, row, value};
+use super::super::hint::{hint_below, title_of_card};
+use super::super::hints;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, MarkerKey};
 use crate::capabilities::progress::{ItemStanding, NextGain};
@@ -71,25 +73,18 @@ pub(super) fn place_asked(row: &egui::Response, checklist: &Checklist, category_
     return row.hovered().then(|| return ChecklistAction::Point(MarkerKey { category, item }));
 }
 
-/// Whether the hint of an item says more than its name.
-pub(super) fn has_hint(standing: Option<&ItemStanding>, worth: Option<&NextGain>) -> bool
-{
-    return worth.is_some() || standing.is_some_and(ItemStanding::says_more);
-}
-
-/// The hint of a row, which leads to the map.
+/// The hint of a row, which leads to the map: the whole name of the item, what is known
+/// of it, and what a click does.
 pub(super) fn about_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemStanding>, worth: Option<&NextGain>)
 {
-    facts_of_item(ui, name, standing, worth);
-    ui.label(theme::muted(ui, "Click to see where it is"));
+    title_of_card(ui, name);
+    facts_of_item(ui, standing, worth);
+    hint_below(ui, &hints::completion::ITEM_ON_MAP);
 }
 
-/// The hint of an item: its whole name, when it can be done, what it needs, and what
-/// it is worth in the game's own percentage.
-pub(super) fn facts_of_item(ui: &mut egui::Ui, name: &str, standing: Option<&ItemStanding>, worth: Option<&NextGain>)
+/// When an item can be done, what it needs, and what it is worth in the game's own percentage.
+pub(super) fn facts_of_item(ui: &mut egui::Ui, standing: Option<&ItemStanding>, worth: Option<&NextGain>)
 {
-    ui.set_width(HINT_WIDTH);
-    ui.label(theme::strong(ui, name, theme::BODY_SIZE));
     if let Some(standing) = standing.filter(|standing| return standing.says_more())
     {
         fact_table(ui, standing, |_| return false);

@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Frame, Margin, RichText, Stroke, Vec2};
 use super::cards::card;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::state::UiTab;
 use super::super::theme::{self, colors, mixed};
@@ -64,36 +66,36 @@ enum WayOn
 fn failure_card(ui: &mut egui::Ui, title: &str, reason: &str, instead: Option<&[String; 2]>) -> Option<WayOn>
 {
     let danger = colors(ui).danger;
-    return lone_card(ui, Icon::Warning, danger, title, |ui| {
+    return lone_card(ui, Icon::Warning, danger, hints::launch::PAGE_FAILED.named(title), |ui| {
         ui.add(egui::Label::new(theme::muted(ui, "Something it needs could not be read. Your saves are as they were.")).wrap());
         let ground = Frame::new().fill(colors(ui).sunken).corner_radius(CornerRadius::same(theme::CONTROL_CORNER)).inner_margin(Margin::symmetric(12, 10));
-        ground.stroke(Stroke::new(1.0_f32, colors(ui).line)).show(ui, |ui| {
+        let box_of_words = ground.stroke(Stroke::new(1.0_f32, colors(ui).line)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::ScrollArea::vertical().max_height(REASON_HEIGHT).show(ui, |ui| {
                 ui.add(egui::Label::new(RichText::new(reason.trim_end()).monospace().size(theme::SMALL_SIZE)).wrap());
             });
         });
+        box_of_words.response.explained(&hints::launch::FAILURE_REASON);
         if let Some([name, when]) = instead
         {
             ui.add(egui::Label::new(format!("The newest save that can be read is {name}, {when}.")).wrap());
         }
         let mut way_on = None;
         ui.horizontal_wrapped(|ui| {
-            let hint = "It stays until you choose The newest save in the list at the top";
-            if instead.is_some() && labeled_button(ui, Icon::Saves, "Show that save", Weight::Main).on_hover_text(hint).clicked()
+            if instead.is_some() && labeled_button(ui, Icon::Saves, "Show that save", Weight::Main).explained(&hints::launch::SHOW_THAT_SAVE).clicked()
             {
                 way_on = Some(WayOn::Instead);
             }
             let weight = if instead.is_some() { Weight::Plain } else { Weight::Main };
-            if labeled_button(ui, Icon::Reload, "Read again", weight).clicked()
+            if labeled_button(ui, Icon::Reload, "Read again", weight).explained(&hints::launch::READ_AGAIN).clicked()
             {
                 way_on = Some(WayOn::ReadAgain);
             }
-            if labeled_button(ui, Icon::Clock, "All saves", Weight::Plain).on_hover_text("The saves, the snapshots and the history of saves").clicked()
+            if labeled_button(ui, Icon::Clock, "All saves", Weight::Plain).explained(&hints::launch::ALL_SAVES).clicked()
             {
                 way_on = Some(WayOn::Saves);
             }
-            if labeled_button(ui, Icon::Copy, "Copy the text", Weight::Plain).on_hover_text("To send it to somebody who can help").clicked()
+            if labeled_button(ui, Icon::Copy, "Copy the text", Weight::Plain).explained(&hints::launch::COPY_REASON).clicked()
             {
                 ui.ctx().copy_text(reason.to_string());
             }
@@ -106,17 +108,18 @@ fn failure_card(ui: &mut egui::Ui, title: &str, reason: &str, instead: Option<&[
 fn no_save_card(ui: &mut egui::Ui, reason: &str) -> bool
 {
     let accent = colors(ui).accent;
-    return lone_card(ui, Icon::Saves, accent, "There is no save to read yet", |ui| {
+    return lone_card(ui, Icon::Saves, accent, &hints::launch::NO_SAVE, |ui| {
         ui.add(egui::Label::new("Play the game and save once. After that, what you have done shows here by itself.").wrap());
         ui.add(egui::Label::new(theme::muted(ui, reason)).wrap());
-        return labeled_button(ui, Icon::Saves, "See where the saves are looked for", Weight::Plain).clicked();
+        return labeled_button(ui, Icon::Saves, "See where the saves are looked for", Weight::Plain).explained(&hints::launch::SAVE_PLACES).clicked();
     });
 }
 
 /// A card in the upper middle of an empty page: a sign on a tile, the title beside
 /// it, and what `draw` has to say below.
-pub(super) fn lone_card<Drawn>(ui: &mut egui::Ui, sign: Icon, color: Color32, title: &str, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Drawn
+pub(super) fn lone_card<'a, Drawn>(ui: &mut egui::Ui, sign: Icon, color: Color32, title: impl Into<Said<'a>>, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Drawn
 {
+    let title = title.into();
     ui.add_space(ui.available_height() * ROOM_ABOVE);
     let width = CARD_WIDTH.min(ui.available_width());
     let side = ((ui.available_width() - width) / 2.0).max(0.0);
@@ -128,10 +131,11 @@ pub(super) fn lone_card<Drawn>(ui: &mut egui::Ui, sign: Icon, color: Color32, ti
                 ui.spacing_mut().item_spacing.y = 12.0;
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 14.0;
-                    let (tile, _) = ui.allocate_exact_size(Vec2::splat(SIGN_SIDE), egui::Sense::hover());
+                    let (tile, mark) = ui.allocate_exact_size(Vec2::splat(SIGN_SIDE), egui::Sense::hover());
+                    mark.titled(title.clone());
                     ui.painter().rect_filled(tile, CornerRadius::same(theme::CONTROL_CORNER), mixed(colors(ui).surface, color, 0.2));
                     sign.paint(ui.painter(), tile.center(), SIGN_SIDE * 0.5, color);
-                    ui.add(egui::Label::new(theme::strong(ui, title, theme::SUBTITLE_SIZE)).wrap());
+                    ui.add(egui::Label::new(theme::strong(ui, title.name(), theme::SUBTITLE_SIZE)).wrap()).titled(title);
                 });
                 return draw(ui);
             });
@@ -154,18 +158,18 @@ pub(super) fn failure_strip(ui: &mut egui::Ui, message: &str, closes: Option<&st
         let mut is_closed = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 9.0;
-            Icon::Warning.show(ui, 17.0, colors.danger);
+            Icon::Warning.show(ui, 17.0, colors.danger).explained(hints::launch::MESSAGE_LINE.about(message.trim()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(hint) = closes
                 {
-                    is_closed = icon_button(ui, Icon::Close, hint).clicked();
+                    is_closed = icon_button(ui, Icon::Close, hints::window::ERROR_CLOSE.named(hint)).clicked();
                 }
-                if icon_button(ui, Icon::Copy, "Copy the whole message").clicked()
+                if icon_button(ui, Icon::Copy, &hints::launch::COPY_MESSAGE).clicked()
                 {
                     ui.ctx().copy_text(message.to_string());
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(RichText::new(first).color(colors.text)).truncate()).on_hover_text(message.trim());
+                    ui.add(egui::Label::new(RichText::new(first).color(colors.text)).truncate()).explained(hints::launch::MESSAGE_LINE.about(message.trim()));
                 });
             });
         });

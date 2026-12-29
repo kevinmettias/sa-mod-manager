@@ -2,6 +2,8 @@
 
 use eframe::egui::{self, Align, Layout};
 use std::path::{Component, Path, PathBuf};
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{Icon, icon_button};
 use super::mod_tile::cut;
 use super::page_parts::{FACT_NAME, left_label};
@@ -11,29 +13,29 @@ use crate::theme;
 const PATH_LABEL: f32 = 72.0;
 
 /// A path that can be copied, or opened in the file browser.
-pub(super) fn path_line(ui: &mut egui::Ui, name: &str, path: &Path)
+pub(super) fn path_line<'a>(ui: &mut egui::Ui, name: impl Into<Said<'a>>, path: &Path)
 {
     path_after(ui, name, PATH_LABEL, path);
 }
 
 /// A path among facts, with its name in their column.
-pub(super) fn path_fact(ui: &mut egui::Ui, name: &str, path: &Path)
+pub(super) fn path_fact<'a>(ui: &mut egui::Ui, name: impl Into<Said<'a>>, path: &Path)
 {
     path_after(ui, name, FACT_NAME, path);
 }
 
-fn path_after(ui: &mut egui::Ui, name: &str, name_width: f32, path: &Path)
+fn path_after<'a>(ui: &mut egui::Ui, name: impl Into<Said<'a>>, name_width: f32, path: &Path)
 {
     let path: PathBuf = path.components().collect();
     let text = path.display().to_string();
     ui.horizontal(|ui| {
         left_label(ui, name, name_width);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if icon_button(ui, Icon::Folder, "Show it in its folder").clicked()
+            if icon_button(ui, Icon::Folder, hints::window::SHOW_IN_FOLDER.now(&text)).clicked()
             {
                 show_in_folder(&path);
             }
-            if icon_button(ui, Icon::Copy, "Copy the path").clicked()
+            if icon_button(ui, Icon::Copy, hints::window::COPY_PATH.now(&text)).clicked()
             {
                 ui.ctx().copy_text(text.clone());
             }
@@ -41,7 +43,7 @@ fn path_after(ui: &mut egui::Ui, name: &str, name_width: f32, path: &Path)
                 let font = egui::FontId::proportional(theme::SMALL_SIZE);
                 let (room, color) = (ui.available_width(), theme::colors(ui).text);
                 let shown = shortened(&path, |text| return cut(ui, text, font.clone(), color, f32::INFINITY).size().x <= room);
-                ui.add(egui::Label::new(egui::RichText::new(shown).size(theme::SMALL_SIZE)).truncate()).on_hover_text(&text);
+                ui.add(egui::Label::new(egui::RichText::new(shown).size(theme::SMALL_SIZE)).truncate()).explained(&text);
             });
         });
     });

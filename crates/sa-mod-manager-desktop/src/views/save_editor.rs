@@ -334,16 +334,24 @@ fn package_note(field: &AnnotatedField) -> String
     };
 }
 
-/// All the package says about one field.
-fn package_details(field: &AnnotatedField) -> String
+/// How sure the package is of what a field means.
+fn certainty(confidence: Confidence) -> &'static str
 {
-    let confidence = match field.confidence
+    return match confidence
     {
         Confidence::Verified => "verified",
         Confidence::Documented => UNPROVEN,
-        Confidence::Inferred => "inferred, so it cannot be edited",
-        Confidence::Unknown => "not established, so it cannot be edited",
+        Confidence::Inferred => "inferred",
+        Confidence::Unknown => "not established",
     };
+}
+
+/// All the package says about one field. A built-in reader changes fields too of
+/// which the package does not say how sure it is.
+fn package_details(field: &AnnotatedField, can_be_edited: bool) -> String
+{
+    let is_unsure = matches!(field.confidence, Confidence::Inferred | Confidence::Unknown);
+    let confidence = format!("{}{}", certainty(field.confidence), if is_unsure && !can_be_edited { ", so it cannot be edited" } else { "" });
     let bounds = field.edit.as_ref().filter(|_| return field.is_editable()).map_or_else(String::new, |edit| {
         let shown = |bound: &serde_json::Number| return field.shown_bound(bound);
         return match (edit.min.as_ref().map(shown), edit.max.as_ref().map(shown))
@@ -380,7 +388,7 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
         value: field.shown(),
         block: group,
         kind: if is_flag(field) { FieldKind::Bool } else { FieldKind::Text },
-        details: package_details(field),
+        details: package_details(field, field.is_editable()),
         note: package_note(field),
         items: Vec::new(),
         editable: field.is_editable(),

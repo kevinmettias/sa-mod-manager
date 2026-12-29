@@ -5,6 +5,8 @@ use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Rect, Sense, Strok
 use super::{LoaderAsk, LoaderLook, MOST_KINDS, told_files};
 use super::super::cards::overline;
 use super::super::drag_reorder::{CarriedMod, draw_carried, landing_on, place_after_move};
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon};
 use super::super::mod_tile::cut;
 use super::super::page_parts::{counted, thousands};
@@ -28,6 +30,8 @@ const MENU_ROOM: f32 = 34.0;
 const NUMBER_ROOM: f32 = 58.0;
 const BAR_ROOM: f32 = 92.0;
 const BAR_HEIGHT: f32 = 5.0;
+/// The pointer meets the bar also this far above and below it.
+const AROUND_BAR: f32 = 8.0;
 /// Narrower rows have no bar.
 const WITH_BAR: f32 = 560.0;
 
@@ -59,7 +63,7 @@ fn rows(ui: &mut egui::Ui, look: &LoaderLook<'_>, asks: &mut Vec<LoaderAsk>)
         if place == loaded
         {
             ui.add_space(8.0);
-            overline(ui, "Not loaded");
+            overline(ui, &hints::loader::OUT_OF_USE);
         }
         let response = ladder_row(ui, look, row, (place, loaded), top, asks);
         if row.is_loaded()
@@ -109,8 +113,8 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
         Icon::Grip.paint(ui.painter(), pos2(area.left() + 14.0, area.center().y), ICON_SIDE, ink);
     }
     let cell = |from: f32, width: f32| return Rect::from_min_size(pos2(area.left() + from, area.top()), vec2(width, area.height()));
-    let hint = if row.is_loaded() { "Do not load it. Its files stay installed" } else { "Load it again" };
-    if switch(ui, cell(SWITCH_AT, SWITCH_ROOM), id.with("switch"), row.is_loaded(), &row.name).on_hover_text(hint).clicked()
+    let hint = hints::loader::LOADED.now(if row.is_loaded() { "It is loaded" } else { "It is not loaded" });
+    if switch(ui, cell(SWITCH_AT, SWITCH_ROOM), id.with("switch"), row.is_loaded(), &row.name).explained(hint).clicked()
     {
         asks.push(if row.is_loaded() { LoaderAsk::Numbers(vec![(row.folder.clone(), NOT_LOADED)]) } else { LoaderAsk::FollowOrder(row.folder.clone()) });
     }
@@ -123,10 +127,12 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
     let menu = egui::menu::menu_custom_button(&mut menu_ui, button, |ui| row_menu(ui, look, row, (place, loaded), asks)).response;
     let menu_ink = if menu.hovered() || menu.has_focus() { colors.text } else if is_near { colors.muted } else { colors.faint };
     Icon::More.paint(ui.painter(), menu_area.center(), ICON_SIDE, menu_ink);
-    menu.on_hover_text("What can be done with it");
+    menu.explained(&hints::loader::MENU);
 
     let number_from = area.right() - MENU_ROOM - NUMBER_ROOM;
     let has_bar = area.width() >= WITH_BAR;
+    // The bar and the figure lie on the row, and of two hints for one place the first would never be seen.
+    let mut is_on_figure = false;
     let words_to = if row.is_loaded()
     {
         let number_area = Rect::from_center_size(pos2(number_from + NUMBER_ROOM / 2.0, area.center().y), vec2(NUMBER_ROOM, 26.0));
@@ -137,7 +143,10 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
         }
         if has_bar
         {
-            paint_bar(ui, Rect::from_center_size(pos2(number_from - 12.0 - BAR_ROOM / 2.0, area.center().y), vec2(BAR_ROOM, BAR_HEIGHT)), row, look.limit);
+            let bar = Rect::from_center_size(pos2(number_from - 12.0 - BAR_ROOM / 2.0, area.center().y), vec2(BAR_ROOM, BAR_HEIGHT));
+            paint_bar(ui, bar, row, look.limit);
+            let hint = hints::loader::BAR.now(format!("{} of {}", row.priority, look.limit));
+            is_on_figure |= ui.interact(bar.expand2(vec2(0.0, AROUND_BAR)), id.with("bar"), Sense::hover()).explained(hint).contains_pointer();
             number_from - BAR_ROOM - 26.0
         }
         else
@@ -149,7 +158,11 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
     {
         area.right() - MENU_ROOM - 10.0
     };
-    paint_words(ui, row, Rect::from_min_max(pos2(area.left() + NAME_AT, area.top()), pos2(words_to, area.bottom())));
+    if let Some(figure) = paint_words(ui, row, Rect::from_min_max(pos2(area.left() + NAME_AT, area.top()), pos2(words_to, area.bottom())))
+    {
+        let hint = hints::loader::WINS.now(format!("It wins {} of {}", thousands(row.won), thousands(row.shared)));
+        is_on_figure |= ui.interact(figure, id.with("wins"), Sense::hover()).explained(hint).contains_pointer();
+    }
     response.context_menu(|ui| row_menu(ui, look, row, (place, loaded), asks));
     if response.clicked()
     {
@@ -159,7 +172,18 @@ fn ladder_row(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place,
     {
         asks.push(LoaderAsk::Details(row.mod_id.clone()));
     }
-    return response;
+    return if is_on_figure { response } else { response.explained(hints::loader::FOLDER.named(&row.name).now(where_it_stands(row, place, loaded))) };
+}
+
+/// The place and the number of a folder, where that comes from, and how the folder is called.
+fn where_it_stands(row: &LadderRow, place: usize, loaded: usize) -> String
+{
+    if !row.is_loaded()
+    {
+        return format!("Not loaded\nIts folder is {}", row.folder);
+    }
+    let given = if row.is_pinned { "you gave it" } else { "the order of the mods gives it" };
+    return format!("Place {} of {loaded}, with the number {}: {given}\nIts folder is {}", place.saturating_add(1), row.priority, row.folder);
 }
 
 /// Where the row is on the way to its place in the list.
@@ -181,19 +205,22 @@ fn paint_ground(ui: &egui::Ui, area: Rect, id: egui::Id, (is_loaded, is_picked):
 }
 
 /// The name of the mod, its folder and what is in it, and at the right end how it
-/// fares where others have the same files.
-fn paint_words(ui: &egui::Ui, row: &LadderRow, area: Rect)
+/// fares where others have the same files. Gives the place of that figure.
+fn paint_words(ui: &egui::Ui, row: &LadderRow, area: Rect) -> Option<Rect>
 {
     let colors = colors(ui);
     let small = FontId::proportional(theme::SMALL_SIZE);
     let mut name_to = area.right();
+    let mut figure = None;
     if row.shared > 0
     {
         let color = if row.won == row.shared { colors.done } else { colors.warning };
         let told = format!("wins {} of {}", thousands(row.won), thousands(row.shared));
         let told = cut(ui, &told, small.clone(), theme::ink(ui, color), area.width() / 2.0);
         name_to = area.right() - told.size().x - 12.0;
-        ui.painter().galley(pos2(area.right() - told.size().x, area.center().y - told.size().y / 2.0), told, color);
+        let place = Rect::from_min_size(pos2(area.right() - told.size().x, area.center().y - told.size().y / 2.0), told.size());
+        ui.painter().galley(place.min, told, color);
+        figure = Some(place);
     }
     let ink = if row.is_loaded() { colors.text } else { colors.muted };
     let room = name_to - area.left();
@@ -202,6 +229,7 @@ fn paint_words(ui: &egui::Ui, row: &LadderRow, area: Rect)
     let middle = area.center().y;
     ui.painter().galley(pos2(area.left(), middle - name.size().y), name, ink);
     ui.painter().galley(pos2(area.left(), middle + 1.0), about, colors.muted);
+    return figure;
 }
 
 /// How high the number is, in colour when the user gave it.
@@ -225,17 +253,10 @@ fn priority_field(ui: &mut egui::Ui, row: &LadderRow, limit: i32) -> Option<i32>
     let in_change = ui.data(|data| return data.get_temp::<i32>(kept));
     let mut value = in_change.unwrap_or(row.priority);
     let ink = colors(ui);
-    let hint = if row.is_pinned
-    {
-        "You gave this number. Drag it sideways, or click and type"
-    }
-    else
-    {
-        "Given by the order of the mods. Drag it sideways, or click and type, to give another"
-    };
+    let hint = hints::loader::NUMBER.now(if row.is_pinned { "You gave this number" } else { "Given by the order of the mods" });
     ui.visuals_mut().override_text_color = Some(if row.is_pinned || in_change.is_some() { theme::ink(ui, ink.accent) } else { ink.muted });
     let number = egui::DragValue::new(&mut value).range(NOT_LOADED..=limit.max(row.priority)).speed(PRIORITY_DRAG_STEP);
-    let response = ui.add_sized(ui.available_size(), number).on_hover_text(hint);
+    let response = ui.add_sized(ui.available_size(), number).explained(hint);
     if response.dragged() || response.has_focus()
     {
         if response.changed()
@@ -252,34 +273,38 @@ fn priority_field(ui: &mut egui::Ui, row: &LadderRow, limit: i32) -> Option<i32>
     return Some(value).filter(|chosen| return is_chosen && *chosen != row.priority);
 }
 
+/// One line of the menu of a row.
+fn entry<'a>(ui: &mut egui::Ui, said: impl Into<Said<'a>>, ask: impl FnOnce() -> LoaderAsk, asks: &mut Vec<LoaderAsk>)
+{
+    let said = said.into();
+    if ui.button(said.name()).explained(said).clicked()
+    {
+        asks.push(ask());
+        ui.close_menu();
+    }
+}
+
 fn row_menu(ui: &mut egui::Ui, look: &LoaderLook<'_>, row: &LadderRow, (place, loaded): (usize, usize), asks: &mut Vec<LoaderAsk>)
 {
     ui.set_min_width(MENU_WIDTH);
     ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
-        let mut entry = |ui: &mut egui::Ui, text: &str, ask: &dyn Fn() -> LoaderAsk| {
-            if ui.button(text).clicked()
-            {
-                asks.push(ask());
-                ui.close_menu();
-            }
-        };
         if row.is_loaded()
         {
             if place > 0
             {
-                entry(ui, "Win over all others", &|| return LoaderAsk::Numbers(look.ladder.moved(place, 0, look.limit)));
+                entry(ui, &hints::loader::WIN_ALL, || return LoaderAsk::Numbers(look.ladder.moved(place, 0, look.limit)), asks);
             }
             if place.saturating_add(1) < loaded
             {
-                entry(ui, "Give way to all others", &|| return LoaderAsk::Numbers(look.ladder.moved(place, loaded, look.limit)));
+                entry(ui, &hints::loader::GIVE_WAY, || return LoaderAsk::Numbers(look.ladder.moved(place, loaded, look.limit)), asks);
             }
             if row.is_pinned
             {
-                entry(ui, "Follow the order of the mods again", &|| return LoaderAsk::FollowOrder(row.folder.clone()));
+                entry(ui, &hints::loader::FOLLOW, || return LoaderAsk::FollowOrder(row.folder.clone()), asks);
             }
             ui.separator();
         }
-        entry(ui, &format!("Its {}", counted(row.files, "file", "files")), &|| return LoaderAsk::Files(row.name.clone()));
-        entry(ui, "Details of the mod\u{2026}", &|| return LoaderAsk::Details(row.mod_id.clone()));
+        entry(ui, hints::loader::FILES.named(format!("Its {}", counted(row.files, "file", "files"))), || return LoaderAsk::Files(row.name.clone()), asks);
+        entry(ui, hints::loader::DETAILS.named("Details of the mod\u{2026}"), || return LoaderAsk::Details(row.mod_id.clone()), asks);
     });
 }

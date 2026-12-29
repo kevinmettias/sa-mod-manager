@@ -5,6 +5,8 @@
 use eframe::egui::{self, Frame, Margin};
 use super::super::super::window::ManagerWindow;
 use super::super::chips::Chip;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::ProfileModEntry;
 
@@ -52,13 +54,13 @@ impl ManagerWindow
                 let (setup, is_whole) = self.setup_in_words();
                 let setup_icon = if is_whole { Icon::Check } else { Icon::Warning };
                 for (drawer, icon, text, hint) in [
-                    (Drawer::Setup, setup_icon, setup.as_str(), "What the game needs to load mods, and what its loaders last said"),
-                    (Drawer::Pairs, Icon::Content, "Shared files", "The pairs of mods that bring the same files, and which one wins"),
-                    (Drawer::Folders, Icon::Folder, "Folders", "Leave out or redirect single folders of a mod, for this profile only"),
-                    (Drawer::Profile, Icon::Sliders, "Profile", "Copy, rename, compare or delete the profile, and how it starts the game"),
+                    (Drawer::Setup, setup_icon, setup.as_str(), &hints::mods::DRAWER_SETUP),
+                    (Drawer::Pairs, Icon::Content, "Shared files", &hints::mods::DRAWER_SHARED),
+                    (Drawer::Folders, Icon::Folder, "Folders", &hints::mods::DRAWER_FOLDERS),
+                    (Drawer::Profile, Icon::Sliders, "Profile", &hints::mods::DRAWER_PROFILE),
                 ]
                 {
-                    let chip = Chip::new(text, open == Some(drawer)).icon(icon).show(ui).on_hover_text(hint);
+                    let chip = Chip::new(text, open == Some(drawer)).icon(icon).show(ui).explained(hint.named(text));
                     if chip.clicked()
                     {
                         open = if open == Some(drawer) { None } else { Some(drawer) };

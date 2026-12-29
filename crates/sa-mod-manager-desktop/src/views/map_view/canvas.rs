@@ -7,9 +7,9 @@ use super::MapAction;
 use super::next_tag::NextTag;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
 use super::category_spotlight::opacity_behind;
-use super::changed_places::ChangedPlaces;
+use super::changed_places::{ChangedPlaces, changed_line};
 use super::district_shares::{DistrictShares, SharesLegend, shaded_ground};
-use super::closed_areas::{barrier_marks, closed_labels, draw_barriers, draw_closed_areas, draw_closed_labels};
+use super::closed_areas::{barrier_marks, closed_labels, closed_sign_at, draw_barriers, draw_closed_areas, draw_closed_labels};
 use super::floating_windows::WindowsOverMap;
 use super::found_places::follow_search;
 use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
@@ -24,6 +24,7 @@ use super::markers::{Hit, Marks, at_opacity};
 use super::no_map::no_picture_card;
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
+use super::painted_sign::{PaintedSign, at_pointer, said_in_lines};
 use super::person_names::PersonNames;
 use super::pointed::draw_pointed;
 use super::name_motion::NameMotion;
@@ -33,6 +34,8 @@ use super::stop_numbers::{StopNumbers, draw_ends};
 use super::small_map::SmallMap;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
 use super::view_controls::{ControlPlates, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
@@ -127,11 +130,13 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
     let mut obstacles = Obstacles { marks: covered, plates: controls.all().to_vec(), faint: marks.below_names(canvas).collect() };
     let mut numbers = StopNumbers::default();
+    let mut way: Vec<Rect> = Vec::new();
     if let Some(route) = &panel.route
     {
         numbers = StopNumbers::lay_out(&painter, map, route, placed, (marks.radius(), usize::MAX));
+        way = along_the_route(canvas, map, route, placed, usize::MAX);
         obstacles.marks.extend(numbers.covered());
-        obstacles.faint.extend(along_the_route(canvas, map, route, placed, usize::MAX));
+        obstacles.faint.extend(way.iter().copied());
     }
     obstacles.plates.extend(marks.chosen().map(|(point, reach)| return Rect::from_center_size(point, Vec2::splat(reach * 2.0))));
     let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
@@ -220,7 +225,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     // Names lie over the ways: they can be read there, and the way is found again beside them.
     let motion = NameMotion::follow(ui.ctx(), ui.id().with("district_names"), Arc::as_ptr(&picture).addr());
     let name = draw_district_names(&painter, &map.districts, placed, &obstacles, look, (choice, motion));
-    let under = under.or_else(|| return name.map(|name| return Under::Name(name.to_string())));
+    let under = under.or_else(|| return name.map(|(name, _)| return Under::Name(name.to_string())));
     let under = match under
     {
         Some(Under::Name(name)) if is_picking => Some(Under::Ground(name)),
@@ -228,6 +233,34 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         None => shaded.map(|name| return Under::Shaded(name.to_string())),
         under => under,
     };
+    let is_told = !is_ring_coming || !matches!(under, Some(Under::Mark(_)));
+    let sign = pointer.filter(|_| return is_told && !is_busy).and_then(|pointer| {
+        // The legends lie over all else, and what is next is named beside its mark.
+        let of_gangs = legend.as_ref().zip(turf).and_then(|(legend, turf)| return legend.sign_at(turf, pointer));
+        let of_shades = || return PaintedSign::among(shares_legend.iter().map(|legend| return legend.plate), pointer, &hints::map::SHARES_SCALE);
+        let on_plate = of_gangs.or_else(of_shades).or_else(|| return next.as_ref().and_then(|next| return next.sign_at(map, pointer)));
+        // Whatever else can be clicked has a card of its own.
+        if on_plate.is_some() || !matches!(under, None | Some(Under::Name(_)))
+        {
+            return on_plate;
+        }
+        let closed_ground = if are_closed_shown { map.closed.as_slice() } else { &[] };
+        let above = closed_sign_at(&closed_words, closed_ground, placed, pointer)
+            .or_else(|| return top_note.as_ref().and_then(|note| return note.sign_at(&painter, pointer)))
+            .or_else(|| return players.sign_at(pointer))
+            .or_else(|| return PaintedSign::among(numbers.covered(), pointer, &hints::map::STOP_NUMBER))
+            .or_else(|| return changed.sign_at(pointer));
+        let among_marks = || {
+            // From afar the shades of the districts stand for the marks.
+            let is_seen = !shares.is_instead_of_marks();
+            let giver = PaintedSign::among(people.covered().filter(|_| return is_seen), pointer, &hints::map::GIVER_NAME);
+            return giver.or_else(|| return landings.sign_at(pointer).filter(|_| return is_seen));
+        };
+        return above
+            .or_else(among_marks)
+            .or_else(|| return name.map(|name| return shares.sign_of_name(map, name)))
+            .or_else(|| return PaintedSign::among(way.iter().copied(), pointer, &hints::map::ROUTE_LINE));
+    });
     let at_player = pointer.filter(|_| return held.is_none());
     let player = players.draw(&painter, false, at_player);
     useful.draw(&behind, if let Some(Under::Useful(spot)) = &under { Some(*spot) } else { None });
@@ -340,8 +373,16 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         legend.draw(ui, &painter);
     }
-    let is_told = !is_ring_coming || !matches!(under, Some(Under::Mark(_)));
-    hover_text(&response, panel, map, (&marks, ring.as_ref()), under.filter(|_| return is_told));
+    if let Some(sign) = sign
+    {
+        // A click is still one on what lies under the sign.
+        let cursor = if under.is_some() { egui::CursorIcon::PointingHand } else { egui::CursorIcon::Help };
+        sign.explain(&response.clone().on_hover_cursor(cursor));
+    }
+    else
+    {
+        hover_text(&response, panel, map, (&marks, ring.as_ref()), under.filter(|_| return is_told));
+    }
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
     {
         action = Some(clicked);
@@ -449,17 +490,20 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
     };
     match under
     {
-        Under::Pin(_, text) =>
+        Under::Pin(id, text) =>
         {
-            response.on_hover_text_at_pointer(text);
+            at_pointer(&response, ("own pin", id)).explained(said_in_lines(&hints::map::OWN_PIN, &text));
         }
         Under::Further(place) =>
         {
-            response.on_hover_text_at_pointer(further_text(map, &place));
+            // The hint itself says what a click does.
+            let text = further_text(map, &place);
+            let name = text.lines().next().unwrap_or_default();
+            at_pointer(&response, "further place").explained(Said::from(&hints::map::FURTHER_PLACE).named(name));
         }
         Under::Useful(spot) =>
         {
-            response.on_hover_text_at_pointer(useful_text(map, &spot));
+            at_pointer(&response, "useful place").explained(said_in_lines(&hints::map::USEFUL_PLACE, &useful_text(map, &spot)));
         }
         Under::Mark(Hit::Marker(index)) =>
         {
@@ -470,6 +514,7 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
                 hint_at_mark(&response, egui::Id::new(("marker", index)), mark, |ui| {
                     hint(ui, map, marker, note);
                     stop_line(ui, map, panel.route.as_ref(), &panel.under_pointer);
+                    changed_line(ui, panel, map, marker);
                 });
             }
         }
@@ -489,6 +534,7 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
                 hint_at_mark(&response, egui::Id::new(("ring item", index)), room, |ui| {
                     item_hint(ui, map, marker, note);
                     stop_line(ui, map, panel.route.as_ref(), &panel.under_pointer);
+                    changed_line(ui, panel, map, marker);
                 });
             }
         }
@@ -623,6 +669,8 @@ struct TopNote
     corner: Pos2,
     widest: f32,
     text: String,
+    /// What explains it, where it is more than an answer to what was just clicked.
+    hint: Option<&'static Hint>,
 }
 
 impl TopNote
@@ -631,6 +679,7 @@ impl TopNote
     fn of(panel: &MapPanelState, map: &ShownMap, (canvas, corner): (Rect, Pos2), windows: &WindowsOverMap) -> Option<Self>
     {
         let markers = &map.model.markers;
+        let mut hint = None;
         let text = if let Some(notice) = &panel.notice
         {
             notice.clone()
@@ -644,10 +693,12 @@ impl TopNote
         }
         else if !panel.outlined.is_empty()
         {
+            hint = Some(&hints::map::PICKED_PLACES);
             boundary_note(map, &panel.outlined)
         }
         else if !markers.is_empty() && !markers.iter().any(|marker| return marker.world.is_some())
         {
+            hint = Some(&hints::map::NO_POSITIONS);
             // Without any marker the sidebar gives the package's own reason.
             "Nothing gives positions for these markers, so they are only listed. The notes on the left say more.".to_string()
         }
@@ -660,7 +711,12 @@ impl TopNote
             return None;
         };
         let (corner, room) = windows.place_beside_card(corner, canvas);
-        return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text });
+        return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text, hint });
+    }
+
+    fn sign_at(&self, painter: &egui::Painter, pointer: Pos2) -> Option<PaintedSign>
+    {
+        return PaintedSign::among(std::iter::once(self.plate(painter)), pointer, self.hint?);
     }
 
     fn plate(&self, painter: &egui::Painter) -> Rect

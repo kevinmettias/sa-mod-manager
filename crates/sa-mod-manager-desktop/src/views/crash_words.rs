@@ -1,5 +1,7 @@
 //! What is said about a crash: whose file it was in, and what follows from that.
 
+use super::hint::Hint;
+use super::hints;
 use super::moments::{day_named, moment_named};
 use super::paths::show_in_folder;
 use crate::game_launch::{CrashFiles, CrashedIn};
@@ -72,11 +74,15 @@ pub(super) fn how_often(there: &[&KnownCrash]) -> String
     return format!("It crashed {} times at this place{since}. Before: {}{more}.", there.len(), days.join(", "));
 }
 
-/// The files that a crash left, each with the words of its button.
-pub(super) fn files_left(files: &CrashFiles) -> Vec<(&'static str, &Path)>
+/// The files that a crash left, each with the hint of its button, which has its words.
+pub(super) fn files_left(files: &CrashFiles) -> Vec<(&'static Hint, &Path)>
 {
-    let each = [("Its report", &files.report), ("Memory dump", &files.dump), ("Dump of when it hung", &files.hang_dump)];
-    return each.into_iter().filter_map(|(words, path)| return path.as_deref().map(|path| return (words, path))).collect();
+    let each: [(&'static Hint, _); 3] = [
+        (&hints::launch::CRASH_REPORT, &files.report),
+        (&hints::launch::CRASH_DUMP, &files.dump),
+        (&hints::launch::CRASH_HANG_DUMP, &files.hang_dump),
+    ];
+    return each.into_iter().filter_map(|(hint, path)| return path.as_deref().map(|path| return (hint, path))).collect();
 }
 
 /// Open the report, and show anything else in its folder: nothing opens a dump.

@@ -8,6 +8,7 @@ use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
 use super::{ManagerWindow, load_telemetry_summary};
 use super::game_art::{as_drawn, at_most};
 use super::panel_load::PanelLoad;
+use crate::capabilities::progress::ProgressReport;
 use crate::launch_dialog::{ProfilesAtHand, last_time_played};
 use crate::game::{GameInstall, discover_installs};
 use crate::workspace::game_standings::{GameStanding, game_folders, standings_of};
@@ -33,9 +34,24 @@ pub(crate) enum GameProgress
     Refused(String),
     Known
     {
+        /// The game's own percentage as a share, or that of the checklist where the game has none.
+        share: f32,
+        /// How much of the checklist is done.
         done: usize,
         total: usize,
     },
+}
+
+impl GameProgress
+{
+    /// The same figure as on the Completion page of the game, with these many things done.
+    pub(crate) fn of(report: &ProgressReport, (done, total): (usize, usize)) -> Self
+    {
+        let of_game = report.game_percent.as_ref().and_then(serde_json::Value::as_f64);
+        // cast: allow a share is between 0 and 1
+        let share = (of_game.unwrap_or(report.true_percent_by_item) / 100.0) as f32;
+        return Self::Known { share, done, total };
+    }
 }
 
 /// Both sizes of one cover.
@@ -197,7 +213,7 @@ impl GameShelf
             profile: Some(("Default".to_string(), 3)),
             last_played: Some(1),
             played: 7200,
-            progress: GameProgress::Known { done: 1, total: 4 },
+            progress: GameProgress::Known { share: 0.25, done: 1, total: 4 },
             asks_before: Some(true),
             registered: None,
             is_there: true,
@@ -216,10 +232,10 @@ fn progress_of(standing: &GameStanding) -> GameProgress
         Ok(None) => GameProgress::Unknown,
         Ok(Some(save)) =>
         {
-            let (done, total) = save.report.categories.iter().fold((0_usize, 0_usize), |(done, total), category| {
+            let counts = save.report.categories.iter().fold((0_usize, 0_usize), |(done, total), category| {
                 return (done.saturating_add(category.done), total.saturating_add(category.total));
             });
-            GameProgress::Known { done, total }
+            GameProgress::of(&save.report, counts)
         }
     };
 }
@@ -403,7 +419,7 @@ mod tests
         };
         shelf.take(&context, Found { games: vec![game("Two"), game("Three")], installs: Vec::new() });
         let told: Vec<(&str, &GameProgress)> = shelf.games().iter().map(|game| return (game.name.as_str(), &game.progress)).collect();
-        assert_eq!(told, [("Two", &GameProgress::Known { done: 1, total: 4 }), ("Three", &GameProgress::Reading)]);
+        assert_eq!(told, [("Two", &GameProgress::Known { share: 0.25, done: 1, total: 4 }), ("Three", &GameProgress::Reading)]);
         assert!(shelf.games().iter().all(|game| return game.cover.is_some()));
         assert!(!shelf.is_loading() && shelf.installs.is_some(), "the saves are read once somebody sees the shelf");
     }

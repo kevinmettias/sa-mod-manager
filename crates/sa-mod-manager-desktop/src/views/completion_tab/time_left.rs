@@ -1,7 +1,8 @@
 //! How long the rest of the game's own 100% takes, at the pace of the player.
 
 use eframe::egui;
-use super::super::fact_table::HINT_WIDTH;
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::moments::lasting;
 use super::super::super::theme;
 use crate::capabilities::progress::ProgressReport;
@@ -29,13 +30,11 @@ impl TimeLeft
     }
 
     /// The hint: where the figure comes from, and what it is worth.
-    pub(in crate::views) fn explain(&self, ui: &mut egui::Ui)
+    pub(in crate::views) fn said(&self) -> Said<'static>
     {
         let Self { hours, pace } = self;
-        ui.set_max_width(HINT_WIDTH);
-        ui.label(theme::strong(ui, format!("{hours} to 100% at your pace"), theme::BODY_SIZE));
-        ui.label(format!("In the last {} you played and saved, the game's percentage went up by {:.1}%.", lasting(pace.seconds), pace.points));
-        ui.label(theme::muted(ui, "The rest at that speed is a rough guess. The last things to find can take much longer."));
+        let now = format!("In the last {} you played and saved, the game's percentage went up by {:.1}%.", lasting(pace.seconds), pace.points);
+        return hints::story::TIME_LEFT.named(format!("{hours} to 100% at your pace")).now(now);
     }
 }
 
@@ -44,7 +43,7 @@ pub(super) fn time_left_line(ui: &mut egui::Ui, report: &ProgressReport, session
 {
     if let Some(left) = TimeLeft::of(report, sessions)
     {
-        ui.label(theme::muted(ui, format!("{} to 100% at your pace", left.hours))).on_hover_ui(|ui| left.explain(ui));
+        ui.label(theme::muted(ui, format!("{} to 100% at your pace", left.hours))).explained(left.said());
     }
 }
 

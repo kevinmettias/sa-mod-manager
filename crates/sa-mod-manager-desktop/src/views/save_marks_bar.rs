@@ -3,6 +3,8 @@
 //! back from it.
 
 use eframe::egui::{self, CornerRadius, Margin, Stroke};
+use super::hint::Explained;
+use super::hints;
 use super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use crate::theme::{self, colors};
 use super::super::window::{ManagerWindow, ReviewFrom, SaveLabel, SavePlace};
@@ -34,29 +36,30 @@ impl ManagerWindow
             return;
         };
         let count = marks.count();
-        let hint = match &save.place
+        let target = match &save.place
         {
-            SavePlace::File(path) => format!("Shows what would change in {}, and what could break, before anything is written", path.display()),
+            SavePlace::File(path) => format!("The marks are meant for {}", path.display()),
             SavePlace::InSet(save) => format!(
-                "Shows what would change, and what could break, before anything is written. It becomes a revision of the save \
-                 set `{}`, which the next launch of the profile puts in the game's folder",
+                "The marks become a revision of the save set `{}`, which the next launch of the profile puts in the game's folder",
                 save.set
             ),
         };
         let name = save.file_name();
         let refused = self.marks_refused(save);
+        let why_not = refused.map(|reason| return format!("These marks are for {name}: {reason}")).unwrap_or_default();
         let note = self.completion.checklist.as_ref().and_then(|checklist| return checklist.data.progress.mark_note.as_ref());
         let (mut write, mut discard) = (false, false);
         let colors = colors(ui);
         bar(ui, colors.accent).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                Icon::Edit.show(ui, ICON_SIDE, colors.accent);
+                let sign = Icon::Edit.show(ui, ICON_SIDE, colors.accent);
                 let text = if count == 1 { format!("1 item to mark in {name}") } else { format!("{count} items to mark in {name}") };
-                ui.label(theme::strong(ui, text, theme::BODY_SIZE));
+                let words = ui.label(theme::strong(ui, text.as_str(), theme::BODY_SIZE));
+                sign.union(words).explained(hints::saves::MARKS_WAITING.named(text));
                 let button = ui.add_enabled_ui(refused.is_none(), |ui| return labeled_button(ui, Icon::Saves, "Apply to save\u{2026}", Weight::Main));
-                write = button.inner.on_hover_text(hint).clicked();
-                discard = labeled_button(ui, Icon::Close, "Discard", Weight::Plain).clicked();
+                write = button.inner.explained(hints::saves::MARKS_APPLY.now(target).refused(why_not)).clicked();
+                discard = labeled_button(ui, Icon::Close, "Discard", Weight::Plain).explained(&hints::saves::MARKS_DISCARD).clicked();
                 if matches!(self.tab, UiTab::Map)
                 {
                     ui.label(theme::muted(ui, "The Completion page lists them all."));
@@ -94,11 +97,12 @@ impl ManagerWindow
         bar(ui, colors.done).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                Icon::Check.show(ui, ICON_SIDE, colors.done);
-                ui.label(theme::strong(ui, text, theme::BODY_SIZE));
+                let sign = Icon::Check.show(ui, ICON_SIDE, colors.done);
+                let words = ui.label(theme::strong(ui, text.as_str(), theme::BODY_SIZE));
+                sign.union(words).explained(hints::saves::MARKS_WRITTEN.named(text));
                 let back = labeled_button(ui, Icon::Undo, "Put the save back", Weight::Plain);
-                takes_back = back.on_hover_text("Make the save what it was before these marks. The save as it is now is kept too").clicked();
-                closes = icon_button(ui, Icon::Close, "Hide this line").clicked();
+                takes_back = back.explained(&hints::saves::MARKS_BACK).clicked();
+                closes = icon_button(ui, Icon::Close, &hints::saves::HIDE_LINE).clicked();
             });
         });
         if takes_back

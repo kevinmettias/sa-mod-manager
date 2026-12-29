@@ -7,11 +7,11 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind,
 use super::ChecklistAction;
 use super::group_cards::columns_in;
 use super::item_cell::ItemCell;
-use super::item_row::facts_of_item;
 use super::listing::{ItemGroup, ListedItem};
 use super::numbered::{Block, Count, Line, Numbered, blocks_of, is_numbered, on_the_board, shared_wait};
 use super::sections::{When, when_of};
-use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::mod_tile::cut;
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::state_marks::availability_color;
@@ -219,7 +219,9 @@ impl NumberBoard
             let corner = pos2(area.left() + column * (shape.width + DISTRICT_GAP), area.top() + above);
             let here: Vec<&ItemCell<'_>> = line.items.iter().filter_map(|index| return cells.get(*index)).collect();
             seen(ui, Rect::from_min_size(corner, vec2(shape.width, name + TILE.y)), line);
-            self.name(ui, Rect::from_min_size(corner, vec2(shape.width, name)), (&line.name, theme::SMALL_SIZE), &here);
+            let named = Rect::from_min_size(corner, vec2(shape.width, name));
+            self.name(ui, named, (&line.name, theme::SMALL_SIZE), &here);
+            self.explain_name(ui, named, &line.name, &here);
             // cast: allow a name and a row of tiles are some points high
             let tiles = Tiles { corner: pos2(corner.x, corner.y + name), across: shape.across, row: DISTRICT_ROW as f32 };
             action = tiles.show(ui, &here).0.or(action.take());
@@ -238,29 +240,33 @@ impl NumberBoard
         ui.spacing_mut().item_spacing.x = 10.0;
         let colors = colors(ui);
         let words = |text: egui::RichText| return egui::Label::new(text).selectable(false);
-        ui.add(words(theme::strong(ui, region, theme::BODY_SIZE)));
+        let mut head = ui.add(words(theme::strong(ui, region, theme::BODY_SIZE)));
         let has_bar = self.is_whole && area.width() >= HEAD_WITH_BAR;
         if has_bar
         {
             ui.add_space((area.left() + HEAD_NAME - ui.cursor().left()).max(0.0));
-            progress_bar(ui, HEAD_BAR, share_of(count.done, count.total));
+            head = head.union(progress_bar(ui, HEAD_BAR, share_of(count.done, count.total)));
         }
-        if self.is_whole
+        let (figures, meant) = if self.is_whole
         {
-            ui.add(words(theme::muted(ui, format!("{} of {}", count.done, count.total))));
+            (format!("{} of {}", count.done, count.total), format!("{} of {} done", count.done, count.total))
         }
         else
         {
-            ui.add(words(theme::muted(ui, count.total.to_string())));
-        }
+            (count.total.to_string(), format!("{} listed", count.total))
+        };
+        let figures = ui.add(words(theme::muted(ui, figures)));
+        head.union(figures).explained(hints::completion::NUMBERS_OF_REGION.named(region).now(meant));
         if count.now > 0
         {
-            let now = theme::strong(ui, format!("{} now", count.now), theme::SMALL_SIZE);
-            ui.add(words(now.color(theme::ink(ui, colors.accent))));
+            let now = format!("{} now", count.now);
+            let written = theme::strong(ui, now.as_str(), theme::SMALL_SIZE).color(theme::ink(ui, colors.accent));
+            ui.add(words(written)).explained(hints::completion::NUMBERS_NOW.named(now));
         }
         if let Some(wait) = shared_wait(items())
         {
-            ui.add(words(theme::muted(ui, wait)).truncate());
+            let shown = ui.add(words(theme::muted(ui, wait.as_str())).truncate());
+            shown.explained(hints::completion::NUMBERS_WAIT.now(wait));
         }
     }
 
@@ -277,16 +283,41 @@ impl NumberBoard
         }
         named.max.x -= NAME_GAP;
         self.name(ui, named, (&line.name, theme::BODY_SIZE), &here);
+        self.explain_name(ui, Rect::from_min_max(room.min, named.max), &line.name, &here);
         let tiles = Tiles { corner: pos2(room.left() + before, room.top() + (LINE_HEIGHT - TILE.y) / 2.0), across, row: LINE_HEIGHT };
         let (action, end) = tiles.show(ui, &here);
         let behind = room.right() - end.x - NAME_GAP;
         if let Some(wait) = shared_wait(here.iter().map(|cell| return cell.item)).filter(|_| return behind >= LEAST_REASON)
         {
-            let wait = cut(ui, &wait, egui::FontId::proportional(theme::SMALL_SIZE), colors(ui).faint, behind);
-            let place = pos2(end.x + NAME_GAP, end.y - wait.size().y / 2.0);
-            ui.painter().galley(place, wait, Color32::PLACEHOLDER);
+            let shown = cut(ui, &wait, egui::FontId::proportional(theme::SMALL_SIZE), colors(ui).faint, behind);
+            let place = Rect::from_min_size(pos2(end.x + NAME_GAP, end.y - shown.size().y / 2.0), shown.size());
+            ui.painter().galley(place.min, shown, Color32::PLACEHOLDER);
+            if let Some(first) = here.first()
+            {
+                let id = ui.id().with(("number_wait", &first.item.category_id, &first.item.id));
+                ui.interact(place, id, Sense::hover()).explained(hints::completion::NUMBERS_WAIT.now(wait));
+            }
         }
         return action;
+    }
+
+    /// What the pointer on the name of a line tells: the whole of it, how its numbers stand,
+    /// and how far the nearest of them is.
+    fn explain_name(&self, ui: &egui::Ui, area: Rect, name: &str, here: &[&ItemCell<'_>])
+    {
+        let Some(first) = here.first() else
+        {
+            return;
+        };
+        let done = here.iter().filter(|cell| return when(cell) == When::Done).count();
+        let count = if self.is_whole { format!("{done} of {} done", here.len()) } else { format!("{} listed", here.len()) };
+        let now = match nearest_way(here).filter(|way| return !way.is_empty())
+        {
+            Some(way) => format!("{count}, the nearest {way} away"),
+            None => count,
+        };
+        let id = ui.id().with(("number_line", &first.item.category_id, &first.item.id));
+        ui.interact(area, id, Sense::hover()).explained(hints::completion::NUMBERS_OF_LINE.named(name).now(now));
     }
 
     fn name(&self, ui: &egui::Ui, area: Rect, (name, size): (&str, f32), here: &[&ItemCell<'_>])
@@ -298,20 +329,20 @@ impl NumberBoard
         if self.is_nearest_first
         {
             room -= DISTANCE_WIDTH;
-            // Of all its numbers, also of one that is done: how far it is does not change with that.
-            let way = |cell: &&&ItemCell<'_>| return cell.item.distance().unwrap_or(f64::INFINITY);
-            let nearest = here.iter().min_by(|one, other| return way(one).total_cmp(&way(other))).and_then(|cell| return cell.distance.as_deref());
             let place = area.right_center();
-            ui.painter().text(place, egui::Align2::RIGHT_CENTER, nearest.unwrap_or_default(), egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);
+            ui.painter().text(place, egui::Align2::RIGHT_CENTER, nearest_way(here).unwrap_or_default(), egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);
         }
         let words = cut(ui, name, egui::FontId::proportional(size), color, room);
-        if words.elided
-        {
-            let id = ui.id().with(("number_line", name, area.top().to_bits()));
-            ui.interact(Rect::from_min_size(area.min, vec2(room, area.height())), id, Sense::hover()).on_hover_text(name);
-        }
         ui.painter().galley(pos2(area.left(), area.center().y - words.size().y / 2.0), words, Color32::PLACEHOLDER);
     }
+}
+
+/// How far the nearest of these is, in a list that says so. It is of all of them, also of one
+/// that is done: how far it is does not change with that.
+fn nearest_way<'c>(here: &[&'c ItemCell<'_>]) -> Option<&'c str>
+{
+    let way = |cell: &&&ItemCell<'_>| return cell.item.distance().unwrap_or(f64::INFINITY);
+    return here.iter().min_by(|one, other| return way(one).total_cmp(&way(other))).and_then(|cell| return cell.distance.as_deref());
 }
 
 /// The numbers of one line, so many across.
@@ -470,7 +501,8 @@ fn tile(ui: &egui::Ui, area: Rect, cell: &ItemCell<'_>) -> Option<ChecklistActio
     });
     let can_click = cell.can_be_ticked() || cell.is_mapped;
     let response = if can_click { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
-    response.on_hover_ui(|ui| about_number(ui, cell));
+    let click = cell.click_in_words().unwrap_or_default();
+    response.explained_by(|ui| cell.about(ui, click, &hints::completion::NUMBER));
     return action;
 }
 
@@ -492,41 +524,33 @@ fn paint_number(ui: &egui::Ui, area: Rect, cell: &ItemCell<'_>, when: When, is_n
     ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, number, theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
 }
 
-/// What the pointer on a number tells: what it is, where, when it can be done, and what a click does.
-fn about_number(ui: &mut egui::Ui, cell: &ItemCell<'_>)
-{
-    facts_of_item(ui, &cell.item.name, cell.item.standing.as_ref(), cell.item.worth.as_ref());
-    let place = [cell.item.hint.as_str(), cell.distance.as_deref().unwrap_or_default()];
-    let place: Vec<&str> = place.into_iter().filter(|words| return !words.is_empty()).collect();
-    if !place.is_empty()
-    {
-        row(ui, "Where", |ui| value(ui, &place.join(", "), colors(ui).text));
-    }
-    if let Some(words) = cell.click_in_words()
-    {
-        ui.label(theme::muted(ui, words));
-    }
-}
-
 /// What the looks of the numbers stand for, as far as the board has them, and what a click does.
 fn legend(ui: &mut egui::Ui, cells: &[ItemCell<'_>])
 {
-    let kinds = [(When::Now, "can be done now"), (When::Unsaid, "to do"), (When::Later, "opens later"), (When::Missed, "missed"), (When::Done, "done")];
+    let kinds: [(When, &str, &Hint); 5] = [
+        (When::Now, "can be done now", &hints::completion::LOOK_NOW),
+        (When::Unsaid, "to do", &hints::completion::LOOK_TO_DO),
+        (When::Later, "opens later", &hints::completion::LOOK_LATER),
+        (When::Missed, "missed", &hints::completion::LOOK_MISSED),
+        (When::Done, "done", &hints::completion::LOOK_DONE),
+    ];
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
-        for (kind, words) in kinds.into_iter().filter(|(kind, _)| return cells.iter().any(|cell| return when(cell) == *kind))
+        for (kind, words, hint) in kinds.into_iter().filter(|(kind, ..)| return cells.iter().any(|cell| return when(cell) == *kind))
         {
-            let (area, _) = ui.allocate_exact_size(SAMPLE, Sense::hover());
+            let (area, sample) = ui.allocate_exact_size(SAMPLE, Sense::hover());
             let (ground, edge, _) = look_of(ui, kind);
             ui.painter().rect(area, CornerRadius::same(4), ground, edge, StrokeKind::Inside);
-            ui.label(theme::muted(ui, words));
+            let told = ui.label(theme::muted(ui, words));
+            let number = cells.iter().filter(|cell| return when(cell) == kind).count();
+            sample.union(told).explained(hint.now(format!("{number} on this board")));
             ui.add_space(8.0);
         }
         let can_be_ticked = cells.iter().any(ItemCell::can_be_ticked);
-        let click = if can_be_ticked { "Click to tick off, right-click for more" } else { "Click to see where it is" };
-        let click = egui::RichText::new(click).size(theme::SMALL_SIZE).color(colors(ui).faint);
+        let words = if can_be_ticked { "Click to tick off, right-click for more" } else { "Click to see where it is" };
+        let click = egui::RichText::new(words).size(theme::SMALL_SIZE).color(colors(ui).faint);
         // It goes to the next line as a whole.
-        ui.add(egui::Label::new(click).extend());
+        ui.add(egui::Label::new(click).extend()).explained(hints::completion::NUMBER_CLICK.named(words));
     });
     ui.add_space(4.0);
 }

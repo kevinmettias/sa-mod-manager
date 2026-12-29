@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::ANALYSIS_NOTES_MAX_HEIGHT;
 
 /// Conflict pairs the center panel lists before pointing at the CLI for the
@@ -36,28 +38,25 @@ impl ManagerWindow
         let mut choose: Option<(String, String)> = None;
         let mut clear_choice: Option<String> = None;
         ui.vertical(|ui| {
-                load = ui
-                    .button("Show pairs")
-                    .on_hover_text(
-                        "Winner/loser pairs across shared files; moving the loser after the winner flips which copy lands (`conflicts --diff` shows what actually differs)",
-                    )
-                    .clicked();
+                load = ui.button("Show pairs").explained(&hints::mods::SHOW_PAIRS).clicked();
                 let Some(report) = self.conflict_report.as_ref() else {
                     return;
                 };
                 if report.steps.shared > 0
                 {
                     ui.weak(format!(
-                        "{} shared external-tool target(s): {} decided, {} undecided (steps are decided in the Steps tab)",
+                        "{} files are written by the steps of several mods: {} decided, {} open. Choose the mod under By hand in its details",
                         report.steps.shared, report.steps.decided, report.steps.undecided
-                    ));
+                    ))
+                    .explained(&hints::mods::STEP_TARGETS);
                 }
                 if !report.cross_kind.is_empty()
                 {
                     ui.weak(format!(
                         "{} file(s) are copied and also written by an external-tool step (the step overwrites the copy; apply one)",
                         report.cross_kind.len()
-                    ));
+                    ))
+                    .explained(&hints::mods::STEP_OVER_COPY);
                     for collision in report.cross_kind.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
                     {
                         let chosen = collision
@@ -70,7 +69,8 @@ impl ManagerWindow
                             collision.target,
                             collision.copies.join(", "),
                             collision.steps.join(", ")
-                        ));
+                        ))
+                        .explained(hints::mods::UNDECIDED_FILE.named(&collision.target));
                         Self::provider_choice_row(
                             ui,
                             &collision.target,
@@ -97,7 +97,8 @@ impl ManagerWindow
                     ui.weak(format!(
                         "{} runtime/bootstrap file(s) are provided by more than one mod (runs never copy them; install one provider)",
                         report.bootstrap.len()
-                    ));
+                    ))
+                    .explained(&hints::mods::ONCE_BEFORE);
                     for collision in report.bootstrap.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
                     {
                         let chosen = collision
@@ -109,7 +110,8 @@ impl ManagerWindow
                             "  {} (providers: {}){chosen}",
                             collision.target,
                             collision.providers.join(", ")
-                        ));
+                        ))
+                        .explained(hints::mods::UNDECIDED_FILE.named(&collision.target));
                         Self::provider_choice_row(
                             ui,
                             &collision.target,
@@ -134,7 +136,7 @@ impl ManagerWindow
                 let pairs = &report.pairs;
                 if pairs.is_empty()
                 {
-                    ui.weak("No conflicting file pairs in this profile.");
+                    ui.weak("No conflicting file pairs in this profile.").explained(&hints::mods::NO_PAIRS);
                     return;
                 }
                 egui::ScrollArea::vertical()
@@ -144,12 +146,8 @@ impl ManagerWindow
                         for pair in pairs.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
                         {
                             ui.horizontal(|ui| {
-                                let clicked = ui
-                                    .small_button(format!("Prefer {}", pair.loser))
-                                    .on_hover_text(
-                                        "Move the losing mod after the winning one so its copies win the pair's shared files",
-                                    )
-                                    .clicked();
+                                let text = format!("Prefer {}", pair.loser);
+                                let clicked = ui.small_button(&text).explained(hints::mods::PREFER.named(&text)).clicked();
                                 if clicked
                                 {
                                     prefer = Some((pair.winner.clone(), pair.loser.clone()));
@@ -157,7 +155,8 @@ impl ManagerWindow
                                 ui.monospace(format!(
                                     "{} lands over {} for {} shared file(s)",
                                     pair.winner, pair.loser, pair.files
-                                ));
+                                ))
+                                .explained(&hints::mods::PAIR);
                             });
                         }
                         let hidden_pairs = pairs.len().saturating_sub(CONFLICT_PAIR_ROWS_SHOWN);
@@ -165,7 +164,8 @@ impl ManagerWindow
                         {
                             ui.weak(format!(
                                 "{hidden_pairs} more pair(s); `conflicts --by-mod` lists all"
-                            ));
+                            ))
+                            .explained(&hints::mods::MORE_PAIRS);
                         }
                     });
             });
@@ -203,10 +203,8 @@ impl ManagerWindow
         ui.horizontal(|ui| {
             for (index, provider) in providers.iter().enumerate()
             {
-                let clicked = ui
-                    .small_button(format!("Use {}", index.saturating_add(1)))
-                    .on_hover_text(provider)
-                    .clicked();
+                let text = format!("Use {}", index.saturating_add(1));
+                let clicked = ui.small_button(&text).explained(hints::mods::USE_PROVIDER.named(&text).now(provider)).clicked();
                 if clicked
                 {
                     *choice = Some((target.to_string(), provider.clone()));
@@ -231,7 +229,7 @@ impl ManagerWindow
         {
             return;
         }
-        let clicked = ui.small_button("clear").clicked();
+        let clicked = ui.small_button("clear").explained(&hints::mods::CLEAR_CHOICE).clicked();
         if clicked
         {
             *clear = Some(target.to_string());

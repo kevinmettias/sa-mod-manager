@@ -2,10 +2,29 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{ListLine, told};
 use crate::theme::colors;
 use super::{collect_dependency_status, DependencyStatus, fetch_dependency, DependencyFetch};
+
+/// Everything that is known about it: how it stands, who asks for it, and where it was found.
+fn all_about(status: &DependencyStatus, about: &str) -> String
+{
+    let mut lines = vec![about.to_string()];
+    if !status.required_by.is_empty()
+    {
+        lines.push(format!("Needed by {}", status.required_by.join(", ")));
+    }
+    if !status.evidence.is_empty()
+    {
+        lines.push(format!("Found: {}", status.evidence.join(", ")));
+    }
+    lines.push(status.notes.clone());
+    lines.retain(|line| return !line.trim().is_empty());
+    return lines.join("\n");
+}
 
 impl ManagerWindow
 {
@@ -49,16 +68,15 @@ impl ManagerWindow
         };
         let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
         let mut is_asked = false;
-        line.show(ui, |ui| {
+        let response = line.show(ui, |ui| {
             if status.found || !status.has_source
             {
                 return;
             }
-            let (label, weight) = if confirming { ("Confirm fetch", Weight::Main) } else { ("Fetch", Weight::Plain) };
-            is_asked = labeled_button(ui, Icon::Import, label, weight)
-                .on_hover_text("Downloads only after a second click; HTTPS and SHA-256 verified")
-                .clicked();
+            let (hint, weight) = if confirming { (&hints::health::CONFIRM_FETCH, Weight::Main) } else { (&hints::health::FETCH, Weight::Plain) };
+            is_asked = labeled_button(ui, Icon::Import, hint.name, weight).explained(hint).clicked();
         });
+        response.explained(hints::health::DEPENDENCY.named(&status.name).now(all_about(status, about)));
         if is_asked
         {
             self.confirm_dependency_fetch(

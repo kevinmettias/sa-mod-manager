@@ -5,6 +5,9 @@
 use eframe::egui::{self, Align, CornerRadius, Layout, Sense, UiBuilder, vec2};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::CardOrder;
+use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, hint_below, title_of_card};
+use super::super::hints;
 use super::super::icons::{Icon, icon_button};
 use super::super::progress_marks::{progress_bar, share_of, whole_percent};
 use super::card_sections::{Opening, waits};
@@ -104,7 +107,7 @@ impl<'a> Region<'a>
         return whole_percent(f64::from(share_of(self.done, self.total)) * 100.0);
     }
 
-    /// The whole line, for the hint and for who does not see it.
+    /// The whole line, for who does not see it.
     fn in_words(&self) -> String
     {
         let done = format!("{} of {} done", self.done, self.total);
@@ -113,6 +116,27 @@ impl<'a> Region<'a>
         let words = [Some(self.name.to_string()), self.districts_in_words(), Some(done), now, worth];
         return words.into_iter().flatten().collect::<Vec<_>>().join(", ");
     }
+}
+
+/// The card of the line over a region: each figure of it in words, and what a click does.
+fn about_region(ui: &mut egui::Ui, region: &Region<'_>)
+{
+    let ink = colors(ui).text;
+    title_of_card(ui, region.name);
+    let known = [
+        ("Done", Some(format!("{} of {}, {}", region.done, region.total, region.share()))),
+        ("Left in", region.districts_in_words()),
+        ("Now", (region.now > 0).then(|| return format!("{} can be done at this point of the story", region.now))),
+        ("Worth", worth_in_figures(region.worth).map(|worth| return format!("What is left adds {worth} to the game's own percentage"))),
+    ];
+    for (label, words) in known
+    {
+        if let Some(words) = words
+        {
+            row(ui, label, |ui| value(ui, &words, ink));
+        }
+    }
+    hint_below(ui, &hints::completion::REGION_LINE);
 }
 
 /// Where a district lies. What has no known place lies elsewhere.
@@ -171,14 +195,19 @@ pub(super) fn region_line(ui: &mut egui::Ui, region: &Region<'_>, is_open: bool)
     }
     let mut inside = ui.new_child(UiBuilder::new().max_rect(line.shrink2(vec2(6.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
     inside.spacing_mut().item_spacing.x = 10.0;
-    let is_map_wanted = told_in_line(&mut inside, region, is_open);
-    let turn = if is_open { "Click to fold its districts away" } else { "Click to show its districts" };
-    response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!("{}\n{turn}", region.in_words()));
+    let to_the_map = told_in_line(&mut inside, region, is_open);
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    // The button has words of its own, which those of the line would keep away.
+    if !to_the_map.as_ref().is_some_and(egui::Response::hovered)
+    {
+        response.explained_by(|ui| about_region(ui, region));
+    }
+    let is_map_wanted = to_the_map.is_some_and(|button| return button.clicked());
     return if is_map_wanted { Some(RegionLineClick::ShowOnMap) } else { turned };
 }
 
-/// Returns whether the button to the map was clicked.
-fn told_in_line(ui: &mut egui::Ui, region: &Region<'_>, is_open: bool) -> bool
+/// Returns the button to the map, where the region has one.
+fn told_in_line(ui: &mut egui::Ui, region: &Region<'_>, is_open: bool) -> Option<egui::Response>
 {
     let colors = colors(ui);
     let has_bar = ui.available_width() >= WITH_BAR;
@@ -213,10 +242,11 @@ fn told_in_line(ui: &mut egui::Ui, region: &Region<'_>, is_open: bool) -> bool
     }
     if !region.has_map
     {
-        return false;
+        return None;
     }
-    let show = |ui: &mut egui::Ui| return icon_button(ui, Icon::Map, &format!("Show {} on the map", region.name)).clicked();
-    return ui.with_layout(Layout::right_to_left(Align::Center), show).inner;
+    let name = format!("Show {} on the map", region.name);
+    let show = |ui: &mut egui::Ui| return icon_button(ui, Icon::Map, hints::completion::MAP_OF_REGION.named(name));
+    return Some(ui.with_layout(Layout::right_to_left(Align::Center), show).inner);
 }
 
 #[cfg(test)]

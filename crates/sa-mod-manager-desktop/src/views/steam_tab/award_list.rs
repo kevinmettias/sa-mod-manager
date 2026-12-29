@@ -4,6 +4,8 @@
 use eframe::egui;
 use super::award_row::{Asked, award_row};
 use super::super::chips::choice;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_parts::{picker, titled_card};
 use super::super::progress_marks::{progress_bar, share_of};
@@ -117,14 +119,15 @@ fn compared(left: &Award<'_>, right: &Award<'_>, order: AwardOrder) -> Ordering
     };
 }
 
-fn order_name(order: AwardOrder) -> &'static str
+/// The hint of an order, which has the words of its entry.
+fn order_hint(order: AwardOrder) -> &'static Hint
 {
     return match order
     {
-        AwardOrder::Nearest => "Nearest first",
-        AwardOrder::Easiest => "Most players have it",
-        AwardOrder::Rarest => "Rarest first",
-        AwardOrder::Name => "By name",
+        AwardOrder::Nearest => &hints::steam::ORDER_NEAREST,
+        AwardOrder::Easiest => &hints::steam::ORDER_EASIEST,
+        AwardOrder::Rarest => &hints::steam::ORDER_RAREST,
+        AwardOrder::Name => &hints::steam::ORDER_BY_NAME,
     };
 }
 
@@ -135,26 +138,29 @@ impl ManagerWindow
         let mapped = self.completion.checklist.as_ref().map(|checklist| return &checklist.mapped);
         let all = awards(game, standings, mapped);
         let mut asked = None;
-        titled_card(ui, Icon::Award, "Achievements", |ui| {
+        titled_card(ui, Icon::Award, &hints::steam::AWARDS, |ui| {
             if all.is_empty()
             {
-                ui.label(theme::muted(ui, "Steam keeps no achievements of this game on this PC. Either it has none, or it was not started yet."));
+                ui.label(theme::muted(ui, "Steam keeps no achievements of this game on this PC. Either it has none, or it was not started yet.")).explained(&hints::steam::NO_AWARDS);
                 return;
             }
             let has = all.iter().filter(|award| return award.achievement.unlocked).count();
-            progress_bar(ui, ui.available_width(), share_of(has, all.len()));
+            progress_bar(ui, ui.available_width(), share_of(has, all.len())).explained(hints::steam::AWARDS_BAR.now(format!("{has} of {}", all.len())));
             ui.horizontal_wrapped(|ui| {
                 let steam = &mut self.steam;
-                search_field(ui, &mut steam.search, SEARCH_WIDTH, "Search the achievements");
-                choice(ui, &mut steam.filter, AwardFilter::All, "All", Some(all.len()));
-                choice(ui, &mut steam.filter, AwardFilter::ToGet, "To get", Some(all.len().saturating_sub(has)));
-                choice(ui, &mut steam.filter, AwardFilter::Unlocked, "Unlocked", Some(has));
-                picker("award_order").selected_text(order_name(steam.order)).show_ui(ui, |ui| {
+                search_field(ui, &mut steam.search, SEARCH_WIDTH, &hints::steam::AWARD_SEARCH);
+                choice(ui, &mut steam.filter, AwardFilter::All, "All", Some(all.len())).explained(&hints::steam::AWARDS_ALL);
+                choice(ui, &mut steam.filter, AwardFilter::ToGet, "To get", Some(all.len().saturating_sub(has))).explained(&hints::steam::AWARDS_TO_GET);
+                choice(ui, &mut steam.filter, AwardFilter::Unlocked, "Unlocked", Some(has)).explained(&hints::steam::AWARDS_UNLOCKED);
+                let chosen = order_hint(steam.order).name;
+                let orders = picker("award_order").selected_text(chosen).show_ui(ui, |ui| {
                     for order in [AwardOrder::Nearest, AwardOrder::Easiest, AwardOrder::Rarest, AwardOrder::Name]
                     {
-                        ui.selectable_value(&mut steam.order, order, order_name(order));
+                        let hint = order_hint(order);
+                        ui.selectable_value(&mut steam.order, order, hint.name).explained(hint);
                     }
                 });
+                orders.response.explained(hints::steam::AWARD_ORDER.now(chosen));
             });
             let shown = listed(all, self.steam.filter, self.steam.order, &self.steam.search);
             if shown.is_empty()

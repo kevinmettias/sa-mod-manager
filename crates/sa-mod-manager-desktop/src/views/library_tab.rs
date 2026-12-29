@@ -5,6 +5,8 @@ use eframe::egui::{self, vec2};
 use super::super::state::UiTab;
 use super::super::window::{LibrarySide, ManagerWindow};
 use super::chips::choice;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{nothing_here, page_head};
 use super::scroll_fade::show_faded;
@@ -32,8 +34,8 @@ impl ManagerWindow
             1 => "One imported mod".to_string(),
             _ => format!("{all} imported mods, {inside} of them in {}", self.profile_label(&self.selected_profile)),
         };
-        page_head(ui, "Library", &about, |ui| {
-            if labeled_button(ui, Icon::Import, "Import", Weight::Plain).on_hover_text("Add a mod from a package or a folder").clicked()
+        page_head(ui, &hints::mods::LIBRARY, &about, |ui| {
+            if labeled_button(ui, Icon::Import, "Import", Weight::Plain).explained(hints::mods::IMPORT_A_MOD.named("Import")).clicked()
             {
                 self.tab = UiTab::Import;
             }
@@ -45,13 +47,13 @@ impl ManagerWindow
         }
         // The field draws its margin outside of the width it is given.
         let width = ui.available_width() - SEARCH_MARGIN;
-        search_field(ui, &mut self.library.search, width, "Search the library");
+        search_field(ui, &mut self.library.search, width, &hints::mods::SEARCH_LIBRARY);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             let side = &mut self.library.side;
-            choice(ui, side, LibrarySide::All, "All", Some(all));
-            choice(ui, side, LibrarySide::InProfile, "In the profile", Some(inside));
-            choice(ui, side, LibrarySide::Outside, "Not in it", Some(all.saturating_sub(inside)));
+            choice(ui, side, LibrarySide::All, "All", Some(all)).explained(&hints::mods::WHOLE_LIBRARY);
+            choice(ui, side, LibrarySide::InProfile, "In the profile", Some(inside)).explained(&hints::mods::IN_THE_PROFILE);
+            choice(ui, side, LibrarySide::Outside, "Not in it", Some(all.saturating_sub(inside))).explained(&hints::mods::NOT_IN_IT);
         });
         ui.add_space(6.0);
         self.library_list(ui);

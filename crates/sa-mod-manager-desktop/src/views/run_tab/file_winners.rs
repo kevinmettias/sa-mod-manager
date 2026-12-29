@@ -1,6 +1,8 @@
 //! The per-file winner editor.
 
 use eframe::egui;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::rules_in_words;
 use super::super::page_parts::{fold_card, kept_line, told, text_field};
@@ -34,7 +36,7 @@ impl ManagerWindow
             self.content_categories().loader_folders().folder().unwrap_or("folder")
         );
         let count = rules_in_words(winners.len(), "Which mod provides a file that several mods bring");
-        fold_card(Icon::Flag, "Per-file winners", &count).show(ui, |ui| {
+        fold_card(Icon::Flag, &hints::launch::WINNERS, &count).show(ui, |ui| {
             told(ui, "The order of the mods decides, unless a file is given to one of them here.");
             let enabled_ids: BTreeSet<String> = self
                 .state
@@ -55,8 +57,8 @@ impl ManagerWindow
                 let is_enabled = enabled_ids.iter().any(|id| id.eq_ignore_ascii_case(winner));
                 let warning = (!is_enabled).then_some([
                     "Not enabled",
-                    "No enabled mod by this id copies the file, so preflight blocks \
-                     the run until the winner is enabled or cleared.",
+                    "No mod with this id is turned on in the profile, so Play stops here until \
+                     it is turned on or this rule is taken away.",
                 ]);
                 if kept_line(ui, &format!("{pattern}  →  {winner}"), warning)
                 {
@@ -72,13 +74,15 @@ impl ManagerWindow
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
                     text_field(&mut self.inputs.winner_pattern)
                         .hint_text(&example),
-                );
+                )
+                .explained(&hints::launch::WINNER_FILE);
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
                     text_field(&mut self.inputs.winner_mod)
                         .hint_text("mod-id"),
-                );
-                if ui.button("Set winner").clicked()
+                )
+                .explained(&hints::launch::WINNER_MOD);
+                if ui.button("Set winner").explained(&hints::launch::WINNER_SET).clicked()
                 {
                     self.add_file_winner();
                 }

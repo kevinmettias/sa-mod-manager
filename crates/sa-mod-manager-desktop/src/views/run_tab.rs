@@ -3,6 +3,7 @@
 use eframe::egui;
 use super::cards::CARD_GAP;
 use super::game_facts::GameFacts;
+use super::hints;
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{card_group, page_head};
 use super::moments::lasting;
@@ -41,7 +42,7 @@ impl ManagerWindow
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         let top = ui.cursor().top();
-        page_head(ui, "Play", "How the selected profile is launched, and which of its files take part", |_| {});
+        page_head(ui, &hints::window::PAGE_PLAY, "How the selected profile is launched, and which of its files take part", |_| {});
         self.next_step_card(ui, 0.0);
         self.last_crash_card(ui);
         let has_loader = GameFacts::of(ui.ctx(), &self.inputs.game_root).loader.is_some();
@@ -55,7 +56,7 @@ impl ManagerWindow
                 window.before_play(ui, has_loader);
             }),
             PageColumn::new(1.0, |window, ui| {
-                card_group(ui, "Files and settings of this profile", |ui| {
+                card_group(ui, &hints::launch::FILES_AND_SETTINGS, |ui| {
                     window.run_panel_skipped_files(ui);
                     // Rules that somebody wrote are not lost from sight with the loader.
                     if has_loader || !window.ignore_patterns().is_empty()
@@ -66,7 +67,7 @@ impl ManagerWindow
                     window.run_panel_patches(ui);
                     window.run_panel_preset_remix(ui);
                 });
-                card_group(ui, "Other ways to play", |ui| {
+                card_group(ui, &hints::launch::OTHER_WAYS, |ui| {
                     // The way that is chosen has its state with the choice.
                     let mode = window.deployment_mode();
                     if mode != DeploymentMode::Environment
@@ -88,12 +89,13 @@ impl ManagerWindow
         let of_this: Vec<_> = self.every_run().into_iter().filter(|run| return run.profile == self.selected_profile).map(|run| return self.with_name_of_profile(run)).collect();
         // Measured from the top of the page, so that scrolling changes nothing.
         let room = ui.clip_rect().height() - (ui.cursor().top() - top) - CARD_GAP;
-        run_chart(ui, &format!("{} played with {}", lasting(whole_time(&of_this)), self.profile_label(&self.selected_profile)), room, &of_this, &brought);
+        let title = format!("{} played with {}", lasting(whole_time(&of_this)), self.profile_label(&self.selected_profile));
+        run_chart(ui, hints::telemetry::RUN_CHART.named(title), room, &of_this, &brought);
     }
 
     fn what_is_in_the_folder(&mut self, ui: &mut egui::Ui)
     {
-        card_group(ui, "In the game folder", |ui| {
+        card_group(ui, &hints::launch::GAME_FOLDER_NOW, |ui| {
             if !self.state.infrastructure.is_empty()
             {
                 self.run_panel_infrastructure(ui);

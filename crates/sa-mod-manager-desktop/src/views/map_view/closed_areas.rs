@@ -3,12 +3,15 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::super::compact_text::as_sentence;
+use super::super::hint::{Hint, Said};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::MapAction;
 use super::canvas::picture_point;
 use super::closed_line::closed_line;
 use super::ground_overlays::{glow, on_canvas, tint_part};
 use super::name_room::{Obstacles, covered_share};
+use super::painted_sign::PaintedSign;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ClosedShape, MapPanelState, ShownMap};
 use crate::capabilities::world_map::{ClosedArea, Danger};
@@ -62,8 +65,9 @@ const TWO_LINES_WEIGHT: f32 = 0.1;
 const MARK_ROOM: f32 = 28.0;
 const PLATE_ROOM: [f32; 2] = [MARK_ROOM + 10.0, 10.0];
 
-/// Half the size of a barrier's mark.
+/// Half the size of a barrier's mark, and how far beside it the pointer still means it.
 const BARRIER: f32 = 5.5;
+const BARRIER_REACH: f32 = 2.0;
 
 /// Red is for good and orange until the story opens it; a star or two is no
 /// reason to stay away, and yellow.
@@ -91,10 +95,11 @@ pub(super) fn turn_through_closed(panel: &mut MapPanelState) -> Option<MapAction
     return panel.route.as_ref().map(|route| return MapAction::TravelBy(route.travel(), route.order()));
 }
 
-/// What the colours of these areas mean, for the legend.
-pub(super) fn closed_legend(shapes: &[ClosedShape]) -> Vec<(Color32, &'static str)>
+/// What the colours of these areas mean, for the legend: the name of the hint is what
+/// stands there.
+pub(super) fn closed_legend(shapes: &[ClosedShape]) -> Vec<(Color32, &'static Hint)>
 {
-    let meanings = [(ORANGE, "Closed until the story opens it"), (RED, "Always guarded"), (YELLOW, "Take care: a wanted star or two, or somebody waits")];
+    let meanings: [(Color32, &'static Hint); 3] = [(ORANGE, &hints::map::CLOSED_FOR_NOW), (RED, &hints::map::ALWAYS_GUARDED), (YELLOW, &hints::map::TAKE_CARE)];
     let is_used = |color: Color32| return shapes.iter().any(|shape| return closed_color(&shape.area) == color);
     return meanings.into_iter().filter(|(color, _)| return is_used(*color)).collect();
 }
@@ -156,6 +161,7 @@ pub(super) struct ClosedLabel
     pub(super) plate: Rect,
     letters: Arc<egui::Galley>,
     color: Color32,
+    area: Arc<ClosedArea>,
 }
 
 /// A word for every closed part that is large enough, beside what the marks
@@ -180,7 +186,7 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
             let best = forms.into_iter().flatten().filter_map(placed_in).min_by(|one, other| return one.0.total_cmp(&other.0));
             if let Some((_, plate, letters)) = best
             {
-                labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area) });
+                labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area), area: Arc::clone(&shape.area) });
             }
         }
     }
@@ -267,6 +273,29 @@ pub(super) fn barrier_marks(shapes: &[ClosedShape], placed: Rect) -> impl Iterat
     return barriers.map(move |barrier| return Rect::from_center_size(placed.lerp_inside(barrier.to_vec2()), Vec2::splat(BARRIER * 2.0)));
 }
 
+/// The word or the barrier that the pointer is on, with what waits in its area.
+pub(super) fn closed_sign_at(labels: &[ClosedLabel], shapes: &[ClosedShape], placed: Rect, pointer: Pos2) -> Option<PaintedSign>
+{
+    if let Some(label) = labels.iter().find(|label| return label.plate.contains(pointer))
+    {
+        let said = Said::from(&hints::map::CLOSED_AREA).named(label_of(&label.area)).now(what_waits_in(&label.area));
+        return Some(PaintedSign::new(label.plate, said));
+    }
+    let barred = |shape: &ClosedShape| {
+        let mut marks = barrier_marks(std::slice::from_ref(shape), placed).map(|mark| return mark.expand(BARRIER_REACH));
+        return marks.find(|mark| return mark.contains(pointer));
+    };
+    let (mark, area) = shapes.iter().find_map(|shape| return Some((barred(shape)?, &shape.area)))?;
+    return Some(PaintedSign::new(mark, Said::from(&hints::map::BARRED_ROAD).now(label_of(area))));
+}
+
+/// What happens to the player in an area, in whole sentences.
+fn what_waits_in(area: &ClosedArea) -> String
+{
+    let effect = as_sentence(&area.effect_in_words());
+    return area.note.as_ref().map_or_else(|| return effect.clone(), |note| return format!("{effect}\n{note}"));
+}
+
 /// The barriers. They lie over the names of the districts and under the markers.
 pub(super) fn draw_barriers(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect)
 {
@@ -309,7 +338,7 @@ fn words_of(area: &ClosedArea) -> (String, Option<String>)
     return (what, Some(area.end_in_words()));
 }
 
-fn draw_label(painter: &egui::Painter, ClosedLabel { plate, letters, color }: ClosedLabel)
+fn draw_label(painter: &egui::Painter, ClosedLabel { plate, letters, color, .. }: ClosedLabel)
 {
     painter.rect(plate, CornerRadius::same(12), LABEL_PLATE, Stroke::new(1.2_f32, color), egui::StrokeKind::Inside);
     Icon::Warning.paint(painter, pos2(plate.left() + 16.0, plate.center().y), 14.0, color);

@@ -111,7 +111,13 @@ pub(super) fn text_field(text: &mut String) -> egui::TextEdit<'_>
 /// Words that tell what something is for, over the whole width.
 pub(super) fn told(ui: &mut egui::Ui, text: &str)
 {
-    ui.add(egui::Label::new(theme::muted(ui, text)).wrap());
+    told_line(ui, text);
+}
+
+/// The same for words that a hint explains.
+pub(super) fn told_line(ui: &mut egui::Ui, text: &str) -> Response
+{
+    return ui.add(egui::Label::new(theme::muted(ui, text)).wrap());
 }
 
 /// Words in a column of `width`, at its left side.
@@ -129,9 +135,10 @@ pub(super) fn left_label<'a>(ui: &mut egui::Ui, said: impl Into<Said<'a>>, width
 /// A fact with its name before it. What does not fit is told on hovering.
 pub(super) fn fact_line<'a>(ui: &mut egui::Ui, name: impl Into<Said<'a>>, value: &str)
 {
+    let name = name.into();
     low_line(ui, FACT_HEIGHT, |ui| {
-        left_label(ui, name, FACT_NAME);
-        ui.add(egui::Label::new(egui::RichText::new(value).size(theme::SMALL_SIZE)).truncate());
+        left_label(ui, name.clone(), FACT_NAME);
+        ui.add(egui::Label::new(egui::RichText::new(value).size(theme::SMALL_SIZE)).truncate()).titled(name);
     });
 }
 
@@ -408,7 +415,7 @@ impl LongList
         }
         let is_whole = self.is_whole(ui);
         let (icon, text) = if is_whole { (Icon::ChevronUp, "Show fewer".to_string()) } else { (Icon::ChevronDown, format!("Show all {}", self.count)) };
-        if labeled_button(ui, icon, &text, Weight::Plain).clicked()
+        if labeled_button(ui, icon, &text, Weight::Plain).explained(hints::window::SHOW_MORE.named(&text)).clicked()
         {
             ui.data_mut(|data| data.insert_temp(self.id, !is_whole));
         }

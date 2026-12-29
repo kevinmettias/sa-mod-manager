@@ -6,6 +6,8 @@ use super::super::state::ModConfigItem;
 use super::super::window::{ManagerWindow, ModDetailsTab};
 use super::cards::CARD_GAP;
 use super::chips::choice;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::scroll_fade::show_faded;
 use super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
@@ -78,7 +80,7 @@ impl ManagerWindow
             {
                 return;
             };
-            if labeled_button(ui, Icon::Link, "Its page", Weight::Plain).on_hover_text(page).clicked()
+            if labeled_button(ui, Icon::Link, "Its page", Weight::Plain).explained(hints::mods::ITS_PAGE.now(page)).clicked()
             {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(page));
             }
@@ -144,23 +146,23 @@ impl ManagerWindow
         let by_hand = config.manual_payloads.len();
         let is_told = texts > 0 || !config.readme_conflicts.is_empty();
         let tabs = [
-            (ModDetailsTab::Overview, "Overview", None, true),
-            (ModDetailsTab::Files, "Files", Some(details.files.len()), true),
-            (ModDetailsTab::Conflicts, "Conflicts", shared, true),
-            (ModDetailsTab::Roots, "Where it goes", Some(config.install_roots.len()), true),
-            (ModDetailsTab::Steps, "By hand", Some(by_hand), by_hand > 0),
-            (ModDetailsTab::Readme, "Readme", Some(texts), is_told),
-            (ModDetailsTab::Versions, "Versions", versions, true),
-            (ModDetailsTab::Notes, "Notes", None, true),
+            (ModDetailsTab::Overview, &hints::mods::TAB_OVERVIEW, None, true),
+            (ModDetailsTab::Files, &hints::mods::TAB_FILES, Some(details.files.len()), true),
+            (ModDetailsTab::Conflicts, &hints::mods::TAB_CONFLICTS, shared, true),
+            (ModDetailsTab::Roots, &hints::mods::TAB_ROOTS, Some(config.install_roots.len()), true),
+            (ModDetailsTab::Steps, &hints::mods::TAB_STEPS, Some(by_hand), by_hand > 0),
+            (ModDetailsTab::Readme, &hints::mods::TAB_README, Some(texts), is_told),
+            (ModDetailsTab::Versions, &hints::mods::TAB_VERSIONS, versions, true),
+            (ModDetailsTab::Notes, &hints::mods::TAB_NOTES, None, true),
         ];
         sheet_strip(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                for (own, name, count, is_offered) in tabs
+                for (own, hint, count, is_offered) in tabs
                 {
                     if is_offered || *tab == own
                     {
-                        choice(ui, tab, own, name, count);
+                        choice(ui, tab, own, hint.name, count).explained(hint);
                     }
                 }
             });

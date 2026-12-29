@@ -5,6 +5,8 @@ use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Margin, Rect, Sens
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::{LibraryEntry, ManagerWindow};
 use super::super::cards::overline;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::mod_tile::{cut, paint_mod_tile};
 use super::super::mod_words::{about_mod, places_in_words};
@@ -114,24 +116,33 @@ impl ManagerWindow
         side.add_space(2.0);
         if item.in_selected_profile
         {
-            if has_words
+            let words = has_words.then(|| return side.label(theme::muted(&side, "In the profile")));
+            let check = Icon::Check.show(&mut side, ICON_SIDE, colors.done);
+            let sign = match words
             {
-                side.label(theme::muted(&side, "In the profile"));
+                Some(words) => words | check,
+                None => check,
+            };
+            // The sign speaks for itself, and two hints at once would hide each other.
+            if sign.explained(&hints::mods::IN_PROFILE_SIGN).contains_pointer()
+            {
+                return line.on_hover_cursor(egui::CursorIcon::PointingHand);
             }
-            Icon::Check.show(&mut side, ICON_SIDE, colors.done).on_hover_text("In the profile");
-            return line.on_hover_cursor(egui::CursorIcon::PointingHand);
         }
-        const HINT: &str = "Put it at the end of the profile's order";
-        let add = match has_words
+        else
         {
-            true => labeled_button(&mut side, Icon::Plus, "Add", Weight::Plain).on_hover_text(HINT),
-            false => icon_button(&mut side, Icon::Plus, HINT),
-        };
-        if add.clicked()
-        {
-            self.add_mod_to_profile(&entry.id);
+            let add = match has_words
+            {
+                true => labeled_button(&mut side, Icon::Plus, "Add", Weight::Plain).explained(&hints::mods::ADD_TO_PROFILE),
+                false => icon_button(&mut side, Icon::Plus, &hints::mods::ADD_TO_PROFILE),
+            };
+            if add.clicked()
+            {
+                self.add_mod_to_profile(&entry.id);
+            }
         }
-        return line.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let now = if item.in_selected_profile { "It is in the open profile" } else { "It is not in the open profile" };
+        return line.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::mods::IMPORTED_MOD.named(title).now(now));
     }
 
     fn opened_mod(&mut self, ui: &mut egui::Ui, entry: &LibraryEntry, item: &ModConfigItem)
@@ -143,29 +154,27 @@ impl ManagerWindow
             ui.add(egui::Label::new(theme::muted(ui, text.trim())).wrap());
         }
         ui.add_space(4.0);
-        overline(ui, "Where its files go");
+        overline(ui, hints::mods::INTO_THE_GAME.named("Where its files go"));
         self.install_locations(ui, item);
         ui.add_space(4.0);
-        overline(ui, "Where they are kept");
-        path_line(ui, "Package", &item.config.package);
+        overline(ui, hints::mods::WHERE_KEPT.named("Where they are kept"));
+        path_line(ui, &hints::mods::KEPT_PACKAGE, &item.config.package);
         if let Some(files) = &item.config.source_root
         {
-            path_line(ui, "Files", files);
+            path_line(ui, &hints::mods::KEPT_FILES, files);
         }
-        path_line(ui, "Settings", &item.path);
+        path_line(ui, &hints::mods::KEPT_SETTINGS, &item.path);
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).on_hover_text("Its files, texts, conflicts and notes").clicked()
+            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(hints::mods::DETAILS.named("Details")).clicked()
             {
                 self.open_mod_details(&entry.id);
             }
-            let hint = "Write its files and where they go into one package that can be imported again as it is";
-            if labeled_button(ui, Icon::Export, "Export as .wrap", Weight::Plain).on_hover_text(hint).clicked()
+            if labeled_button(ui, Icon::Export, "Export as .wrap", Weight::Plain).explained(&hints::mods::EXPORT_WRAP).clicked()
             {
                 self.export_mod_wrap(&entry.id);
             }
-            let hint = "Take it out of the library. Its folders go to the trash";
-            if labeled_button(ui, Icon::Remove, "Remove from the library", Weight::Plain).on_hover_text(hint).clicked()
+            if labeled_button(ui, Icon::Remove, "Remove from the library", Weight::Plain).explained(&hints::mods::REMOVE_FROM_LIBRARY).clicked()
             {
                 self.request_remove_library_mod(&entry.id);
             }

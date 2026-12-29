@@ -1,6 +1,8 @@
 //! How long the game was played in each month, from the sessions that are known.
 
 use eframe::egui::{self, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::moments::lasting;
 use super::super::page_parts::titled_card;
@@ -90,11 +92,11 @@ pub(super) fn play_card(ui: &mut egui::Ui, days: &[DayOfPlay])
     {
         return;
     };
-    titled_card(ui, Icon::Telemetry, "Hours played in each month", |ui| {
+    titled_card(ui, Icon::Telemetry, &hints::steam::PLAY_MONTHS, |ui| {
         let whole = months.iter().fold(0_u64, |sum, month| return sum.saturating_add(month.seconds));
         let from = format!("{} {}", first.name(), first.year);
         let told = if months.len() == 1 { format!("{} in {from}", lasting(whole)) } else { format!("{} from {from} to {} {}", lasting(whole), last.name(), last.year) };
-        ui.label(theme::muted(ui, told)).on_hover_text("From the sessions that Steam and the manager wrote down. What was played before that is only in the total.");
+        ui.label(theme::muted(ui, told)).explained(&hints::steam::MONTHS_SUM);
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), CHART_HEIGHT), Sense::hover());
         bars(ui, area, &months);
     });
@@ -122,6 +124,10 @@ fn bars(ui: &mut egui::Ui, area: Rect, months: &[Month])
             painter.text(pos2(ground.left() - 8.0, height), egui::Align2::RIGHT_CENTER, format!("{hours} h"), font.clone(), colors.muted);
         }
     }
+    let hours = Rect::from_x_y_ranges(area.left()..=(ground.left() - 1.0), ground.y_range());
+    ui.interact(hours, ui.id().with("play_month_hours"), Sense::hover()).explained(&hints::steam::MONTHS_HOURS);
+    let names = Rect::from_x_y_ranges(ground.x_range(), (ground.bottom() + 1.0)..=area.bottom());
+    ui.interact(names, ui.id().with("play_month_names"), Sense::hover()).explained(&hints::steam::MONTHS_NAMES);
     // cast: allow as above
     let step = (ground.width() / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
     let half = (step * BAR_SHARE).min(MOST_BAR) / 2.0;
@@ -144,7 +150,7 @@ fn bars(ui: &mut egui::Ui, area: Rect, months: &[Month])
             // Rounded at the top only: a bar stands on the line.
             painter.rect_filled(bar, CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, theme::mixed(colors.accent, colors.text, 0.25 * near));
         }
-        response.on_hover_ui(|ui| month_hint(ui, month));
+        response.explained(about_month(month));
         // The year stands at its first month.
         let name = if index == 0 || month.month == 1 { format!("{} {}", month.name(), month.year) } else { month.name().to_string() };
         let words = painter.layout_no_wrap(name, font.clone(), colors.muted);
@@ -157,20 +163,25 @@ fn bars(ui: &mut egui::Ui, area: Rect, months: &[Month])
     }
 }
 
-fn month_hint(ui: &mut egui::Ui, month: &Month)
+/// The month by its name, with what is known of it.
+fn about_month(month: &Month) -> Said<'static>
 {
-    ui.strong(format!("{} {}", month.name(), month.year));
-    if month.seconds == 0
+    let awards = match month.unlocked
     {
-        ui.label("Not played");
-        return;
-    }
-    let days = if month.days == 1 { "one day".to_string() } else { format!("{} days", month.days) };
-    ui.label(format!("{} on {days}", lasting(month.seconds)));
-    if month.unlocked > 0
+        0 => String::new(),
+        1 => ", one achievement".to_string(),
+        several => format!(", {several} achievements"),
+    };
+    let played = if month.seconds == 0
     {
-        ui.label(if month.unlocked == 1 { "One achievement".to_string() } else { format!("{} achievements", month.unlocked) });
+        "Not played".to_string()
     }
+    else
+    {
+        let days = if month.days == 1 { "one day".to_string() } else { format!("{} days", month.days) };
+        format!("{} on {days}", lasting(month.seconds))
+    };
+    return Said::from(&hints::steam::MONTH).named(format!("{} {}", month.name(), month.year)).about(format!("{played}{awards}"));
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@
 
 use eframe::egui::{self, vec2};
 use std::borrow::Cow;
-use super::fact_table::{row, value, warning_ink};
+use super::fact_table::{HINT_WIDTH as FACTS_WIDTH, row, value, warning_ink};
 use super::finder::key_cap;
 use super::super::theme::{self, colors};
 
@@ -15,6 +15,9 @@ pub(crate) mod log;
 const CARD_WIDTH: f32 = 380.0;
 /// Free at both sides of it in a window that is hardly wider.
 const FREE_BESIDE: f32 = 24.0;
+
+/// Under this name the window keeps which of the things under the pointer speaks.
+const INNERMOST: &str = "innermost_hint";
 
 /// Under this name the window keeps whether only the names are wanted.
 const NAMES_ONLY: &str = "hints_say_names_only";
@@ -55,6 +58,12 @@ impl Hint
     {
         return Said::from(self).named(name);
     }
+
+    /// With what there is to say about this one of many, such as what a category holds.
+    pub(crate) fn about<'a>(&'a self, about: impl Into<Cow<'a, str>>) -> Said<'a>
+    {
+        return Said::from(self).about(about);
+    }
 }
 
 /// A hint with what holds at the moment, or plain words where there is nothing to
@@ -65,6 +74,7 @@ pub(crate) struct Said<'a>
     name: Cow<'a, str>,
     hint: Option<&'a Hint>,
     keys: Cow<'a, str>,
+    about: Option<Cow<'a, str>>,
     now: Option<Cow<'a, str>>,
     refused: Option<Cow<'a, str>>,
 }
@@ -79,13 +89,19 @@ impl<'a> Said<'a>
     /// Whether it says more than a name.
     fn explains(&self) -> bool
     {
-        return self.hint.is_some() || self.now.is_some() || self.refused.is_some();
+        return self.hint.is_some() || self.about.is_some() || self.now.is_some() || self.refused.is_some();
     }
 
     /// Nothing is said where this is empty, so that a caller needs no case for it.
     pub(crate) fn now(mut self, now: impl Into<Cow<'a, str>>) -> Self
     {
         self.now = Some(now.into()).filter(|now| return !now.trim().is_empty());
+        return self;
+    }
+
+    pub(crate) fn about(mut self, about: impl Into<Cow<'a, str>>) -> Self
+    {
+        self.about = Some(about.into()).filter(|about| return !about.trim().is_empty());
         return self;
     }
 
@@ -112,6 +128,8 @@ impl<'a> Said<'a>
     {
         let widest = (ui.ctx().screen_rect().width() - FREE_BESIDE).max(FREE_BESIDE);
         ui.set_max_width(CARD_WIDTH.min(widest));
+        // A card with words that can be marked would stay open while the pointer goes over it.
+        ui.style_mut().interaction.selectable_labels = false;
         if !self.explains()
         {
             ui.label(self.name.as_ref());
@@ -123,6 +141,10 @@ impl<'a> Said<'a>
         if let Some(hint) = hint
         {
             ui.add(egui::Label::new(egui::RichText::new(hint.what).color(colors(ui).text)).wrap());
+        }
+        if let Some(about) = &self.about
+        {
+            ui.add(egui::Label::new(theme::muted(ui, about.as_ref())).wrap());
         }
         if hint.is_none() && self.refused.is_none() && self.now.is_none()
         {
@@ -174,7 +196,7 @@ impl<'a> From<&'a Hint> for Said<'a>
 {
     fn from(hint: &'a Hint) -> Self
     {
-        return Self { name: hint.name.into(), hint: Some(hint), keys: hint.keys.into(), now: None, refused: None };
+        return Self { name: hint.name.into(), hint: Some(hint), keys: hint.keys.into(), about: None, now: None, refused: None };
     }
 }
 
@@ -182,7 +204,7 @@ impl<'a> From<&'a str> for Said<'a>
 {
     fn from(words: &'a str) -> Self
     {
-        return Self { name: words.into(), hint: None, keys: "".into(), now: None, refused: None };
+        return Self { name: words.into(), hint: None, keys: "".into(), about: None, now: None, refused: None };
     }
 }
 
@@ -198,8 +220,32 @@ impl From<String> for Said<'_>
 {
     fn from(words: String) -> Self
     {
-        return Self { name: words.into(), hint: None, keys: "".into(), now: None, refused: None };
+        return Self { name: words.into(), hint: None, keys: "".into(), about: None, now: None, refused: None };
     }
+}
+
+/// The whole name of the thing that a card under the pointer tells of.
+pub(super) fn title_of_card(ui: &mut egui::Ui, name: &str)
+{
+    ui.set_width(FACTS_WIDTH);
+    ui.label(theme::strong(ui, name, theme::BODY_SIZE));
+}
+
+/// What there is to say about every thing of a kind, below what is known of the one under
+/// the pointer. Who wants no more than names in the hints knows it already.
+pub(super) fn hint_below(ui: &mut egui::Ui, hint: &Hint)
+{
+    if are_names_only(ui.ctx())
+    {
+        return;
+    }
+    ui.add_space(3.0);
+    let line = ui.available_rect_before_wrap();
+    ui.painter().hline(line.x_range(), line.top(), egui::Stroke::new(1.0_f32, colors(ui).line));
+    ui.add_space(5.0);
+    value(ui, hint.what, colors(ui).text);
+    row(ui, "Good for", |ui| value(ui, hint.why, colors(ui).text));
+    row(ui, "Use it", |ui| value(ui, hint.when, colors(ui).text));
 }
 
 /// A thing that says something about itself under the pointer.
@@ -223,6 +269,10 @@ impl Explained for egui::Response
     {
         let said = said.into();
         log::note(&self, said.hint.is_some());
+        if !is_innermost(&self)
+        {
+            return self;
+        }
         ask_with_the_pointer(&self);
         return self.on_hover_ui(|ui| said.show(ui)).on_disabled_hover_ui(|ui| said.show(ui));
     }
@@ -236,8 +286,60 @@ impl Explained for egui::Response
     fn explained_by(self, mut draw: impl FnMut(&mut egui::Ui)) -> Self
     {
         log::note(&self, true);
+        if !is_innermost(&self)
+        {
+            return self;
+        }
         return self.on_hover_ui(&mut draw).on_disabled_hover_ui(&mut draw);
     }
+}
+
+/// Of the things under the pointer that lie in each other, the one that speaks.
+#[derive(Clone, Copy, Debug, Default)]
+struct Innermost
+{
+    pass: u64,
+    /// The smallest of those that were drawn so far, and its size.
+    found: Option<(egui::Id, f32)>,
+    /// The smallest of the frame before, when all were drawn.
+    speaks: Option<egui::Id>,
+}
+
+/// Whether the pointer rests on this thing, and on none within it that says something
+/// about itself: a badge on a row speaks for itself, and the row beside it.
+fn is_innermost(thing: &egui::Response) -> bool
+{
+    if !thing.hovered() && (thing.enabled() || !thing.contains_pointer())
+    {
+        return false;
+    }
+    let context = &thing.ctx;
+    let (pass, size) = (context.cumulative_pass_nr(), thing.interact_rect.area());
+    let speaks = context.data_mut(|data| {
+        let innermost: &mut Innermost = data.get_temp_mut_or_default(egui::Id::new(INNERMOST));
+        if innermost.pass != pass
+        {
+            let is_next = innermost.pass.saturating_add(1) == pass;
+            let speaks = innermost.found.filter(|_| return is_next).map(|(id, _)| return id);
+            *innermost = Innermost { pass, found: None, speaks };
+        }
+        if innermost.found.is_none_or(|(_, least)| return size <= least)
+        {
+            innermost.found = Some((thing.id, size));
+        }
+        return innermost.speaks;
+    });
+    if speaks == Some(thing.id)
+    {
+        return true;
+    }
+    // Which one it is shows in the next frame, and none may come once the pointer rests.
+    let (delay, rested) = (context.style().interaction.tooltip_delay, context.input(|input| return input.pointer.time_since_last_movement()));
+    if speaks.is_none() || rested <= delay
+    {
+        context.request_repaint_after_secs((delay - rested).max(0.0));
+    }
+    return false;
 }
 
 /// Over a word or a figure, which nothing else marks as something to rest on, the
@@ -308,6 +410,31 @@ mod tests
         assert_eq!(card(Said::from(&FIT), true).lines().collect::<Vec<_>>(), [FIT.name, "F"]);
         assert!(card(FIT.refused("It is read"), true).contains("It is read"));
         assert_eq!(card(Said::from("C:/Games"), true), "C:/Games", "plain words are what they are");
+    }
+
+    #[test]
+    fn what_lies_in_a_row_speaks_for_itself_and_the_row_beside_it()
+    {
+        const ROW: Hint = Hint { name: "Row", what: "Opens the mod.", why: "To see more.", when: "When you wonder.", keys: "" };
+        let mut draw = |context: &egui::Context| {
+            egui::CentralPanel::default().show(context, |ui| {
+                let (area, row) = ui.allocate_exact_size(vec2(400.0, 30.0), egui::Sense::click());
+                ui.painter().text(area.left_center(), egui::Align2::LEFT_CENTER, "A mod", egui::FontId::default(), egui::Color32::WHITE);
+                let mut end = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::right_to_left(egui::Align::Center)));
+                end.add(egui::Label::new("badge").selectable(false)).explained(&FIT);
+                row.explained(&ROW);
+            });
+        };
+        let (badge, row) = (pointed_words(&mut draw, "badge"), pointed_words(&mut draw, "A mod"));
+        assert!(badge.contains(FIT.what) && !badge.contains(ROW.what), "{badge}");
+        assert!(row.contains(ROW.what) && !row.contains(FIT.what), "{row}");
+    }
+
+    #[test]
+    fn what_is_said_of_one_of_many_stands_below_what_it_is()
+    {
+        let words = card(FIT.about("Three kinds of cars"), false);
+        assert!(words.lines().any(|line| return line == "Three kinds of cars"), "{words}");
     }
 
     #[test]

@@ -4,6 +4,8 @@ use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Rect, Sen
 use super::{Around, ImportAsk, size_in_words};
 use super::super::cards::card;
 use super::super::compact_text::as_sentence;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::mod_tile::{cut, paint_mod_tile};
 use super::super::page_parts::counted;
@@ -26,13 +28,13 @@ pub(super) fn brought_packages(ui: &mut egui::Ui, tray: &ImportTray, around: &Ar
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.horizontal(|ui| {
-            ui.label(theme::strong(ui, counted(tray.packages.len(), "package", "packages"), theme::SUBTITLE_SIZE));
+            let count = theme::strong(ui, counted(tray.packages.len(), "package", "packages"), theme::SUBTITLE_SIZE);
+            ui.label(count).explained(&hints::import::PACKAGES);
             let is_over = |package: &&TrayPackage| return matches!(package.step, TrayStep::Done(_) | TrayStep::Refused(_));
             if tray.packages.iter().any(|package| return is_over(&package))
             {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let hint = "Take those that are in the library, or that cannot be imported, off this page. Their files stay where they are";
-                    if ui.link("Clear the finished ones").on_hover_text(hint).clicked()
+                    if ui.link("Clear the finished ones").explained(&hints::import::CLEAR_DONE).clicked()
                     {
                         asks.push(ImportAsk::PutDoneAway);
                     }
@@ -88,7 +90,7 @@ fn package_line(ui: &mut egui::Ui, package: &TrayPackage, is_picked: bool, aroun
     let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));
     side.spacing_mut().item_spacing.x = 4.0;
     let is_on_its_way = matches!(package.step, TrayStep::Importing { .. });
-    if !is_on_its_way && icon_button(&mut side, Icon::Close, "Take it off this page. The file stays where it is").clicked()
+    if !is_on_its_way && icon_button(&mut side, Icon::Close, &hints::import::PUT_AWAY).clicked()
     {
         asks.push(ImportAsk::PutAway(package.path.clone()));
     }
@@ -96,15 +98,15 @@ fn package_line(ui: &mut egui::Ui, package: &TrayPackage, is_picked: bool, aroun
     {
         TrayStep::Ready if !package.is_settled() =>
         {
-            if labeled_button(&mut side, Icon::Eye, "Choose", Weight::Plain).on_hover_text("Nothing of it gets into the game until one of its parts is chosen").clicked()
+            if labeled_button(&mut side, Icon::Eye, "Choose", Weight::Plain).explained(&hints::import::CHOOSE_PART).clicked()
             {
                 asks.push(ImportAsk::Pick(package.path.clone()));
             }
         }
         TrayStep::Ready =>
         {
-            let hint = format!("Put it into the library, and switch it on in {}", around.profile);
-            if labeled_button(&mut side, Icon::Import, "Import", Weight::Plain).on_hover_text(hint).clicked()
+            let said = hints::import::IMPORT_ONE.now(format!("It will be on in {}", around.profile));
+            if labeled_button(&mut side, Icon::Import, "Import", Weight::Plain).explained(said).clicked()
             {
                 asks.push(ImportAsk::Import { path: package.path.clone(), switch_on: true });
             }
@@ -126,7 +128,12 @@ fn package_line(ui: &mut egui::Ui, package: &TrayPackage, is_picked: bool, aroun
             Icon::Check.show(&mut side, 16.0, colors.done);
         }
     }
-    if line.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(package.path.display().to_string()).clicked()
+    let now: Vec<String> = [Some(words), shared.as_ref().map(|shared| return as_sentence(&format!("it {shared}"))), Some(package.path.display().to_string())]
+        .into_iter()
+        .flatten()
+        .collect();
+    let said = hints::import::PACKAGE_LINE.named(&title).now(now.join("\n"));
+    if line.on_hover_cursor(egui::CursorIcon::PointingHand).explained(said).clicked()
     {
         asks.push(ImportAsk::Pick(package.path.clone()));
     }

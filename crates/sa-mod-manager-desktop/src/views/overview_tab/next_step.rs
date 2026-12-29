@@ -6,6 +6,8 @@ use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2, vec2};
 use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::game_facts::GameFacts;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::completion_tab::TimeLeft;
 use super::super::moments::{ago, lasting};
@@ -46,17 +48,18 @@ enum StepAct
 struct StepButton
 {
     icon: Icon,
-    text: &'static str,
+    /// Its name stands on the button.
+    hint: &'static Hint,
     act: StepAct,
 }
 
-const PLAY: StepButton = StepButton { icon: Icon::Play, text: "Play", act: StepAct::Play };
+const PLAY: StepButton = StepButton { icon: Icon::Play, hint: &hints::overview::STEP_PLAY, act: StepAct::Play };
 
 impl StepButton
 {
-    const fn open(icon: Icon, text: &'static str, tab: UiTab) -> Self
+    const fn open(icon: Icon, hint: &'static Hint, tab: UiTab) -> Self
     {
-        return Self { icon, text, act: StepAct::Open(tab) };
+        return Self { icon, hint, act: StepAct::Open(tab) };
     }
 }
 
@@ -65,6 +68,8 @@ struct NextStep
     icon: Icon,
     title: String,
     about: String,
+    /// What the card says of the game, for the pointer on its words.
+    hint: &'static Hint,
     /// Something is not as it should be, which the card shows by its colour.
     is_warning: bool,
     button: StepButton,
@@ -97,7 +102,7 @@ fn last_run(window: &ManagerWindow) -> String
 /// game from working.
 fn mending_step(finding: &Finding, profile: &str) -> NextStep
 {
-    let look = StepButton::open(Icon::Health, "Look at it", UiTab::Health);
+    let look = StepButton::open(Icon::Health, &hints::overview::STEP_LOOK, UiTab::Health);
     let about = finding.title.clone();
     if finding.severity == Severity::Error
     {
@@ -105,18 +110,20 @@ fn mending_step(finding: &Finding, profile: &str) -> NextStep
             icon: Icon::Warning,
             title: format!("Something needs a look before you play {profile}"),
             about,
+            hint: &hints::overview::IS_BROKEN,
             is_warning: true,
             button: look,
             other: Some(PLAY),
         };
     }
     let install = finding.install_from.clone().map(|mod_id| {
-        return StepButton { icon: Icon::Import, text: "Install what is missing", act: StepAct::InstallFrom(mod_id) };
+        return StepButton { icon: Icon::Import, hint: &hints::overview::STEP_INSTALL, act: StepAct::InstallFrom(mod_id) };
     });
     return NextStep {
         icon: Icon::Warning,
         title: format!("{profile} can be played, but something is missing"),
         about,
+        hint: &hints::overview::LACKS_SOMETHING,
         is_warning: true,
         button: PLAY,
         other: Some(install.unwrap_or(look)),
@@ -134,9 +141,10 @@ fn playing_step(window: &ManagerWindow, game: &str) -> NextStep
         icon: Icon::Play,
         title: format!("{game} is running"),
         about: format!("{started}The map and the checklist follow it. The small window can stay above the game and shows what is near you."),
+        hint: &hints::overview::IS_RUNNING,
         is_warning: false,
-        button: StepButton { icon: Icon::SmallWindow, text: "Small window", act: StepAct::BesideGame },
-        other: Some(StepButton::open(Icon::Map, "Open the map", UiTab::Map)),
+        button: StepButton { icon: Icon::SmallWindow, hint: &hints::overview::STEP_SMALL_WINDOW, act: StepAct::BesideGame },
+        other: Some(StepButton::open(Icon::Map, &hints::overview::OPEN_MAP, UiTab::Map)),
     };
 }
 
@@ -155,9 +163,10 @@ fn next_step(window: &ManagerWindow, game: &str) -> NextStep
             icon: Icon::Warning,
             title: "The last run is not cleaned up".to_string(),
             about: "Files of a finished run are still in the game's folder. Take them out before you start another profile.".to_string(),
+            hint: &hints::overview::IS_UNCLEAN,
             is_warning: true,
-            button: StepButton { icon: Icon::Remove, text: "Clean up", act: StepAct::CleanRuns },
-            other: Some(StepButton::open(Icon::Play, "Look at the runs", UiTab::Run)),
+            button: StepButton { icon: Icon::Remove, hint: &hints::overview::STEP_CLEAN, act: StepAct::CleanRuns },
+            other: Some(StepButton::open(Icon::Play, &hints::overview::STEP_RUNS, UiTab::Run)),
         };
     }
     if !window.state.has_game_program
@@ -166,8 +175,9 @@ fn next_step(window: &ManagerWindow, game: &str) -> NextStep
             icon: Icon::Game,
             title: "The game was not found in this folder".to_string(),
             about: window.inputs.game_root.trim().to_string(),
+            hint: &hints::overview::IS_NOT_FOUND,
             is_warning: true,
-            button: StepButton::open(Icon::Game, "Choose a game", UiTab::Game),
+            button: StepButton::open(Icon::Game, &hints::overview::STEP_CHOOSE_GAME, UiTab::Game),
             other: None,
         };
     }
@@ -177,17 +187,21 @@ fn next_step(window: &ManagerWindow, game: &str) -> NextStep
         return mending_step(finding, if has_mods { &profile } else { game });
     }
     let on = enabled_profile_count(window);
+    let import = StepButton::open(Icon::Import, &hints::overview::IMPORT_MOD, UiTab::Import);
+    let choose = StepButton::open(Icon::Library, &hints::overview::STEP_MODS, UiTab::Mods);
+    let options = StepButton::open(Icon::Sliders, &hints::overview::STEP_OPTIONS, UiTab::Run);
     let (name, mods, other) = match on
     {
-        _ if !has_mods => (game, "There are no mods yet, so the game starts as it is.".to_string(), StepButton::open(Icon::Import, "Import a mod", UiTab::Import)),
-        0 => (profile.as_str(), "No mod is on in it, so the game starts as it is.".to_string(), StepButton::open(Icon::Library, "Choose mods", UiTab::Mods)),
-        1 => (profile.as_str(), "One mod is on.".to_string(), StepButton::open(Icon::Sliders, "Launch options", UiTab::Run)),
-        _ => (profile.as_str(), format!("{on} mods are on."), StepButton::open(Icon::Sliders, "Launch options", UiTab::Run)),
+        _ if !has_mods => (game, "There are no mods yet, so the game starts as it is.".to_string(), import),
+        0 => (profile.as_str(), "No mod is on in it, so the game starts as it is.".to_string(), choose),
+        1 => (profile.as_str(), "One mod is on.".to_string(), options),
+        _ => (profile.as_str(), format!("{on} mods are on."), options),
     };
     return NextStep {
         icon: Icon::Play,
         title: format!("{name} is ready"),
         about: format!("{mods}{}{}", if window.is_first_check_running() { " The game is still being checked." } else { "" }, last_run(window)),
+        hint: &hints::overview::IS_READY,
         is_warning: false,
         button: PLAY,
         other: Some(other),
@@ -201,6 +215,7 @@ impl ManagerWindow
     {
         let art = self.art.follow(ui.ctx(), Path::new(&self.inputs.game_root));
         let mut step = next_step(self, &GameFacts::of(ui.ctx(), &self.inputs.game_root).name);
+        let said = step.hint.named(step.title.clone());
         // A page does not lead to itself.
         step.other = step.other.filter(|button| return button.act != StepAct::Open(self.tab));
         let colors = colors(ui);
@@ -233,13 +248,14 @@ impl ManagerWindow
                 // A warning is seen by its sign; otherwise the game stands for itself.
                 if whole.width() < LEAST_WORDS + NAME_ROOM.x || step.is_warning || !ground.show_name(ui, NAME_ROOM)
                 {
-                    let (tile, _) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), egui::Sense::hover());
+                    let (tile, sign) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), egui::Sense::hover());
+                    sign.explained(said.clone());
                     ui.painter().rect_filled(tile, CornerRadius::same(theme::CARD_CORNER), theme::mixed(colors.surface, ink, 0.24));
                     step.icon.paint(ui.painter(), tile.center(), TILE_SIDE * 0.5, ink);
                 }
                 ui.vertical(|ui| {
-                    ui.add(egui::Label::new(theme::strong(ui, step.title, TITLE_SIZE)).wrap());
-                    ui.add(egui::Label::new(theme::muted(ui, step.about)).wrap());
+                    ui.add(egui::Label::new(theme::strong(ui, step.title, TITLE_SIZE)).wrap()).explained(said.clone());
+                    ui.add(egui::Label::new(theme::muted(ui, step.about)).wrap()).explained(said);
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
@@ -248,8 +264,8 @@ impl ManagerWindow
                         {
                             // A running task does not get in the way of looking at something.
                             let is_idle = matches!(button.act, StepAct::Open(_) | StepAct::BesideGame) || !self.is_busy();
-                            let response = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, button.icon, button.text, weight)).inner;
-                            if response.on_disabled_hover_text("A background task is running").clicked()
+                            let response = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, button.icon, button.hint.name, weight)).inner;
+                            if response.explained(button.hint.refused(if is_idle { "" } else { "A background task is running." })).clicked()
                             {
                                 self.take_step(ui.ctx(), button.act);
                             }
@@ -284,7 +300,7 @@ impl ManagerWindow
         {
             StepAct::Open(tab) => self.tab = tab,
             StepAct::BesideGame => self.go_beside_game(context),
-            StepAct::CleanRuns => self.cleanup_stale_pending_runs(),
+            StepAct::CleanRuns => self.request_cleanup_finished(),
             StepAct::InstallFrom(mod_id) => self.request_install_loader_files(&mod_id),
             StepAct::Play =>
             {

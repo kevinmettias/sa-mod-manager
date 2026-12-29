@@ -3,14 +3,16 @@
 //! games. Ctrl+K opens it over any page.
 
 use eframe::egui::{self, Align, Align2, CornerRadius, Key, Layout, Margin, Modifiers, Rect, Sense, Stroke, Vec2, pos2, vec2};
-use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_files, of_library, of_save};
+use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_files, of_hints, of_library, of_save};
 use self::matching::{found_letters, plain};
 use super::cards::overline;
 use super::completion_tab::map_link;
 use super::game_facts::GameFacts;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::Icon;
 use super::mod_tile::paint_mod_tile;
-use super::navigation::{page_look, shortcut_of};
+use super::navigation::{page_hint, page_look, shortcut_of};
 use crate::state::UiTab;
 use crate::theme::{self, colors};
 use crate::window::{ChecklistFilter, ChecklistGrouping, LibrarySide, ManagerWindow, SavePlace};
@@ -320,6 +322,7 @@ impl ManagerWindow
             entry.end = if entry.is_done { "open".to_string() } else { String::new() };
             entries.push(entry);
         }
+        entries.extend(of_hints());
         return entries;
     }
 
@@ -372,7 +375,7 @@ impl ManagerWindow
         }
         match goal
         {
-            Goal::Page(tab) => self.tab = tab,
+            Goal::Page(tab) | Goal::Explained(tab, _) => self.tab = tab,
             Goal::Command(Command::StartGame) => self.run_selected_target(context),
             Goal::Command(Command::PlanRoute) =>
             {
@@ -507,7 +510,8 @@ impl ManagerWindow
         let (start, whole) = (area.left() + 32.0, words("Search everything"));
         let line = if start + whole.size().x + 8.0 <= cap.left() { whole } else { words("Search") };
         ui.painter().galley(pos2(start, area.center().y - line.size().y / 2.0), line, colors.muted);
-        if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.can_find()
+        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(&hints::window::SEARCH_EVERYTHING);
+        if response.clicked() && self.can_find()
         {
             self.open_finder();
         }
@@ -525,7 +529,7 @@ fn with_lists(mut found: Vec<Found>) -> Vec<Found>
             Kind::Value => (Icon::Edit, "in the save editor"),
             Kind::Mod => (Icon::Library, "in the library"),
             Kind::Files => (Icon::Content, "on the Content page"),
-            Kind::Recent | Kind::Page | Kind::Command | Kind::Place | Kind::Profile | Kind::Game => continue,
+            Kind::Recent | Kind::Page | Kind::Command | Kind::Place | Kind::Profile | Kind::Game | Kind::Explanation => continue,
         };
         if kind.more > 0
         {
@@ -588,7 +592,13 @@ fn entry_line(ui: &mut egui::Ui, entry: &Entry, search: &str, is_chosen: bool) -
     words.wrap = egui::text::TextWrapping::truncate_at_width((right - left).max(0.0));
     let words = ui.fonts(|fonts| return fonts.layout_job(words));
     ui.painter().galley(pos2(left, middle - words.size().y / 2.0), words, colors.text);
-    return response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let said = match &entry.goal
+    {
+        Goal::Page(tab) => page_hint(*tab).named(&entry.name).keyed(&entry.end),
+        Goal::Explained(_, hint) => Said::from(*hint),
+        _ => hints::window::FOUND.named(&entry.name).now(&entry.told).keyed("Enter"),
+    };
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(said);
 }
 
 /// The name, with the letters that were found in another colour.

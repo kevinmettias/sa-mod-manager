@@ -2,6 +2,9 @@
 //! head of a column, and that opens a mod by a click on its line.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Response, Sense, Vec2, pos2, vec2};
+use super::super::fact_table::HINT_WIDTH;
+use super::super::hint::{Explained, Hint, hint_below};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::local_datetime;
 use super::super::mod_tile::{cut, paint_mod_tile};
@@ -32,21 +35,22 @@ const GONE: f32 = 0.45;
 /// A column of figures.
 struct Column
 {
-    title: &'static str,
-    /// The same in a sentence of the hint.
-    hint: &'static str,
+    /// What it counts. The name is the title of the column.
+    about: &'static Hint,
+    /// The same in a line about one mod.
+    told: &'static str,
     figure: fn(&ModTelemetry) -> usize,
 }
 
 /// The columns, the one that tells the most first: a narrow window leaves out the last ones.
 const COLUMNS: [Column; 7] = [
-    Column { title: "Runs", hint: "Runs it took part in", figure: |row| return row.runs },
-    Column { title: "Copied", hint: "Files copied into the game", figure: |row| return row.copied_files },
-    Column { title: "Overwritten", hint: "Files of the game it stood in for", figure: |row| return row.overwritten_files },
-    Column { title: "Held back", hint: "Files held back, as they belong to a loader", figure: |row| return row.blocked_bootstrap },
-    Column { title: "Missing", hint: "Files that were not there to copy", figure: |row| return row.missing_sources },
-    Column { title: "Imports", hint: "Times it was imported", figure: |row| return row.imports },
-    Column { title: "Installs", hint: "Times it was installed for good", figure: |row| return row.installs },
+    Column { about: &hints::telemetry::COLUMN_RUNS, told: "Runs it took part in", figure: |row| return row.runs },
+    Column { about: &hints::telemetry::COLUMN_COPIED, told: "Files copied into the game", figure: |row| return row.copied_files },
+    Column { about: &hints::telemetry::COLUMN_OVERWRITTEN, told: "Files of the game it stood in for", figure: |row| return row.overwritten_files },
+    Column { about: &hints::telemetry::COLUMN_HELD_BACK, told: "Files held back, as they belong to a loader", figure: |row| return row.blocked_bootstrap },
+    Column { about: &hints::telemetry::COLUMN_MISSING, told: "Files that were not there to copy", figure: |row| return row.missing_sources },
+    Column { about: &hints::telemetry::COLUMN_IMPORTS, told: "Times it was imported", figure: |row| return row.imports },
+    Column { about: &hints::telemetry::COLUMN_INSTALLS, told: "Times it was installed for good", figure: |row| return row.installs },
 ];
 
 /// What the lines are put in order by.
@@ -85,7 +89,7 @@ impl Sorted
             Order::Name => rows.sort_by_cached_key(|row| return name_of(&row.id).to_lowercase()),
             Order::Figure(title) =>
             {
-                let figure = COLUMNS.iter().find(|column| return column.title == title).map(|column| return column.figure);
+                let figure = COLUMNS.iter().find(|column| return column.about.name == title).map(|column| return column.figure);
                 rows.sort_by_key(|row| return std::cmp::Reverse(figure.map_or(0, |figure| return figure(row))));
             }
         }
@@ -102,7 +106,7 @@ fn telling_columns(rows: &[ModTelemetry]) -> Vec<&'static Column>
 {
     let tells = |column: &&Column| {
         let most = rows.iter().map(column.figure).max().unwrap_or(0);
-        return most > usize::from(column.title == "Imports");
+        return most > usize::from(column.about.name == hints::telemetry::COLUMN_IMPORTS.name);
     };
     return COLUMNS.iter().filter(tells).collect();
 }
@@ -127,7 +131,7 @@ fn placed(ui: &egui::Ui, columns: &[&'static Column], rows: &[ModTelemetry], wid
     for column in columns
     {
         let most = rows.iter().map(column.figure).max().unwrap_or(0);
-        let needed = (width_of(column.title.to_string(), theme::SMALL_SIZE) + SIGN_SIDE + 2.0).max(width_of(thousands(most), theme::BODY_SIZE));
+        let needed = (width_of(column.about.name.to_string(), theme::SMALL_SIZE) + SIGN_SIDE + 2.0).max(width_of(thousands(most), theme::BODY_SIZE));
         spare -= needed + BETWEEN;
         if spare < 0.0
         {
@@ -147,8 +151,9 @@ fn placed(ui: &egui::Ui, columns: &[&'static Column], rows: &[ModTelemetry], wid
 }
 
 /// The head of a column. The one the lines are in order by has a sign beside it.
-fn head(ui: &mut egui::Ui, area: Rect, [title, hint]: [&str; 2], is_at_the_left: bool, sorted: Option<bool>) -> Response
+fn head(ui: &mut egui::Ui, area: Rect, about: &Hint, is_at_the_left: bool, sorted: Option<bool>) -> Response
 {
+    let title = about.name;
     let response = ui.interact(area, ui.id().with(("mods_table_head", title)), Sense::click());
     response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Button, true, sorted.is_some(), format!("Sort by {title}")));
     let colors = colors(ui);
@@ -161,7 +166,13 @@ fn head(ui: &mut egui::Ui, area: Rect, [title, hint]: [&str; 2], is_at_the_left:
         let beside = if is_at_the_left { words.right() + SIGN_SIDE / 2.0 + 2.0 } else { words.left() - SIGN_SIDE / 2.0 - 2.0 };
         icon.paint(ui.painter(), pos2(beside, area.center().y), SIGN_SIDE, ink);
     }
-    return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint);
+    let order = match sorted
+    {
+        None => "",
+        Some(false) => "The table is in this order",
+        Some(true) => "The table is in this order, turned round",
+    };
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(about.now(order));
 }
 
 /// The line with the titles. Returns the order that was asked for.
@@ -172,19 +183,19 @@ fn heads(ui: &mut egui::Ui, places: &[Placed], sorted: Sorted) -> Option<Sorted>
     let part = |from: f32, to: f32| return Rect::from_x_y_ranges((area.left() + from)..=(area.left() + to), area.y_range());
     let names_end = places.first().map_or(area.width() - SEEN_WIDTH - BETWEEN, |first| return first.right - first.width - BETWEEN);
     let mut asked = None;
-    if head(ui, part(0.0, names_end), ["Mod", "Put them in order by name"], true, state(Order::Name)).clicked()
+    if head(ui, part(0.0, names_end), &hints::telemetry::COLUMN_MOD, true, state(Order::Name)).clicked()
     {
         asked = Some(Order::Name);
     }
     for place in places
     {
-        let by = Order::Figure(place.column.title);
-        if head(ui, part(place.right - place.width, place.right), [place.column.title, place.column.hint], false, state(by)).clicked()
+        let by = Order::Figure(place.column.about.name);
+        if head(ui, part(place.right - place.width, place.right), place.column.about, false, state(by)).clicked()
         {
             asked = Some(by);
         }
     }
-    if head(ui, part(area.width() - SEEN_WIDTH, area.width()), ["Last seen", "When it was last run, imported or installed"], false, state(Order::Seen)).clicked()
+    if head(ui, part(area.width() - SEEN_WIDTH, area.width()), &hints::telemetry::COLUMN_SEEN, false, state(Order::Seen)).clicked()
     {
         asked = Some(Order::Seen);
     }
@@ -235,17 +246,22 @@ impl Shown<'_>
     /// Everything that is known of it, also what a narrow window has no column for.
     fn hint(&self, ui: &mut egui::Ui)
     {
-        ui.strong(&self.name);
+        ui.set_max_width(HINT_WIDTH);
+        ui.label(theme::strong(ui, self.name.as_str(), theme::BODY_SIZE));
         if self.name != self.row.id
         {
-            ui.weak(&self.row.id);
+            ui.label(theme::muted(ui, self.row.id.as_str()));
         }
         for column in COLUMNS.iter().filter(|column| return (column.figure)(self.row) > 0)
         {
-            ui.label(format!("{}: {}", column.hint, thousands((column.figure)(self.row))));
+            ui.label(format!("{}: {}", column.told, thousands((column.figure)(self.row))));
         }
-        ui.weak(format!("Last seen {}", local_datetime(self.row.last_seen_unix)));
-        ui.weak(if self.is_here { "Click to open it" } else { "It is no longer in the library" });
+        ui.label(theme::muted(ui, format!("Last seen {}", local_datetime(self.row.last_seen_unix))));
+        if !self.is_here
+        {
+            ui.label(theme::muted(ui, "It is no longer in the library"));
+        }
+        hint_below(ui, &hints::telemetry::MOD_ROW);
     }
 }
 
@@ -262,7 +278,7 @@ impl ManagerWindow
         let sorted: Sorted = ui.data(|data| return data.get_temp(kept)).unwrap_or_default();
         sorted.put_in_order(&mut rows, |id| return self.name_of_mod(id));
         let mut opened = None;
-        titled_card(ui, Icon::Content, "By mod", |ui| {
+        titled_card(ui, Icon::Content, &hints::telemetry::MODS_TABLE, |ui| {
             if rows.is_empty()
             {
                 told(ui, if self.telemetry.mod_history.is_empty() { "No mod took part in a run yet." } else { "No mod matches." });
@@ -284,7 +300,7 @@ impl ManagerWindow
                     {
                         opened = Some(row.id.clone());
                     }
-                    line.on_hover_ui(|ui| shown.hint(ui));
+                    line.explained_by(|ui| shown.hint(ui));
                 }
             });
             list.more_button(ui);
@@ -340,7 +356,7 @@ mod tests
     #[test]
     fn a_column_that_says_nothing_is_left_out()
     {
-        let titles = |rows: &[ModTelemetry]| return telling_columns(rows).iter().map(|column| return column.title).collect::<Vec<_>>();
+        let titles = |rows: &[ModTelemetry]| return telling_columns(rows).iter().map(|column| return column.about.name).collect::<Vec<_>>();
         assert_eq!(titles(&[row("a", 1, 0), row("b", 0, 0)]), ["Runs"], "each was imported once");
         let twice = ModTelemetry { imports: 2, missing_sources: 4, ..row("a", 1, 0) };
         assert_eq!(titles(&[twice]), ["Runs", "Missing", "Imports"]);
@@ -354,7 +370,7 @@ mod tests
         let _ = context.run(egui::RawInput::default(), |context| {
             egui::CentralPanel::default().show(context, |ui| {
                 let columns = telling_columns(&rows);
-                let titles = |width: f32| return placed(ui, &columns, &rows, width).iter().map(|place| return place.column.title).collect::<Vec<_>>();
+                let titles = |width: f32| return placed(ui, &columns, &rows, width).iter().map(|place| return place.column.about.name).collect::<Vec<_>>();
                 assert_eq!(titles(800.0), ["Runs", "Copied", "Overwritten"]);
                 assert_eq!(titles(410.0), ["Runs"]);
                 assert!(titles(200.0).is_empty());

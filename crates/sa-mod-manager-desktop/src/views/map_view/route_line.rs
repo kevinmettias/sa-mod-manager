@@ -9,6 +9,8 @@ use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
 use super::super::compact_text::distance_in_words;
+use super::super::hint::{Explained, Hint};
+use super::super::hints::map_lists as hints;
 pub(super) use crate::capabilities::world_map::measures::travel_time_in_words as time_in_words;
 use super::super::icons::{Icon, icon_button, icon_toggle};
 use super::super::super::theme;
@@ -261,11 +263,12 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                         Some(stop) => action = stop_controls(ui, map, route, stop),
                         None =>
                         {
-                            ui.label(match route.closed_off()
+                            let (words, hint) = match route.closed_off()
                             {
-                                0 => "Nothing on this route is missing in this save.",
-                                _ => "What is left of this route lies where the police hunts you now.",
-                            });
+                                0 => ("Nothing on this route is missing in this save.", &hints::ROUTE_DONE),
+                                _ => ("What is left of this route lies where the police hunts you now.", &hints::ROUTE_CLOSED),
+                            };
+                            ui.label(words).explained(hint);
                         }
                     }
                     action = bar_buttons(ui, is_wide, open_id, &mut is_open).or(action.take());
@@ -285,7 +288,7 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                             if let Some(marker) = marker_of(map, stop)
                             {
                                 let name = egui::Label::new(theme::strong(ui, &marker.item_name, theme::BODY_SIZE)).truncate();
-                                ui.add(name).on_hover_text(&marker.item_name);
+                                ui.add(name).explained(hints::NEXT_STOP.named(&marker.item_name));
                             }
                         });
                     });
@@ -324,14 +327,14 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
 fn bar_buttons(ui: &mut egui::Ui, is_wide: bool, open_id: egui::Id, is_open: &mut bool) -> Option<MapAction>
 {
     // The words stand on the button beside the filters.
-    let remove = |ui: &mut egui::Ui| return icon_button(ui, Icon::Remove, "Remove route").clicked().then_some(MapAction::EndRoute);
+    let remove = |ui: &mut egui::Ui| return icon_button(ui, Icon::Remove, &hints::REMOVE_ROUTE).clicked().then_some(MapAction::EndRoute);
     if is_wide
     {
         return remove(ui);
     }
     // From right to left, the last one comes first.
     let action = remove(ui);
-    if icon_toggle(ui, Icon::Sliders, "How the route is travelled", *is_open).clicked()
+    if icon_toggle(ui, Icon::Sliders, &hints::HOW_TRAVELLED, *is_open).clicked()
     {
         *is_open = !*is_open;
         ui.data_mut(|data| data.insert_temp(open_id, *is_open));
@@ -342,10 +345,13 @@ fn bar_buttons(ui: &mut egui::Ui, is_wide: bool, open_id: egui::Id, is_open: &mu
 /// How long all of the way ahead is.
 fn whole_way(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
 {
-    Icon::Route.show(ui, 15.0, LINE_COLOR);
+    let sign = Icon::Route.show(ui, 15.0, LINE_COLOR);
     let left = route.stops().len().saturating_sub(route.next_index());
-    let all = way_left(map, route).map_or_else(|| return format!("{left} left"), |way| return way);
-    ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
+    match way_left(map, route)
+    {
+        Some(way) => sign.union(ui.label(theme::muted(ui, way))).explained(hints::WAY_LEFT.now(how_long(map, route.travel()))),
+        None => sign.union(ui.label(theme::muted(ui, format!("{left} left")))).explained(&hints::STOPS_COUNT),
+    };
 }
 
 /// `46.4 km, about 42 min`.
@@ -383,7 +389,7 @@ fn order_buttons(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<
 }
 
 /// What the time of a way is reckoned from.
-fn how_long(map: &ShownMap, travel: Travel) -> String
+pub(super) fn how_long(map: &ShownMap, travel: Travel) -> String
 {
     let routes = &map.model.layout.routes;
     let kilometres = |speed: f64| return format!("{:.0} km/h", speed * 3.6);
@@ -415,21 +421,19 @@ pub(super) fn travel_choice(ui: &mut egui::Ui, map: &ShownMap, travel: Travel) -
     ui.spacing_mut().item_spacing.x = 4.0;
     let aim = if let Travel::Road(aim) = travel { aim } else { Aim::default() };
     let is_by_road = matches!(travel, Travel::Road(_));
-    if Chip::new("By land", is_by_road).show(ui).on_hover_text("Over the roads, in a car or on a bike").clicked()
+    if Chip::new("By land", is_by_road).show(ui).explained(&hints::BY_LAND).clicked()
     {
         chosen = Travel::Road(aim);
     }
-    if Chip::new("By air", !is_by_road).show(ui).on_hover_text("In straight lines, in a plane or a helicopter").clicked()
+    if Chip::new("By air", !is_by_road).show(ui).explained(&hints::BY_AIR).clicked()
     {
         chosen = Travel::Air;
     }
     if is_by_road
     {
         ui.separator();
-        choice(ui, &mut chosen, Travel::Road(Aim::Fastest), "Fastest", None)
-            .on_hover_text("The least time: it takes the highways even when they are a detour");
-        choice(ui, &mut chosen, Travel::Road(Aim::Shortest), "Shortest", None)
-            .on_hover_text("The fewest metres: it takes the small roads through towns");
+        choice(ui, &mut chosen, Travel::Road(Aim::Fastest), "Fastest", None).explained(&hints::FASTEST);
+        choice(ui, &mut chosen, Travel::Road(Aim::Shortest), "Shortest", None).explained(&hints::SHORTEST);
     }
     return (chosen != travel).then_some(chosen);
 }
@@ -440,26 +444,17 @@ pub(super) fn order_choice(ui: &mut egui::Ui, map: &ShownMap, order: StopOrder, 
 {
     let mut chosen = None;
     ui.spacing_mut().item_spacing.x = 4.0;
-    for (own, name, hint) in [
-        (StopOrder::Mixed, "Mixed", "The least travel: whatever lies next to each other is done together."),
-        (StopOrder::KindByKind, "One kind at a time", "All of one category, then all of the next: more travel, and you stay with one activity."),
-    ]
+    for (own, hint) in [(StopOrder::Mixed, &hints::MIXED_ORDER), (StopOrder::KindByKind, &hints::KIND_BY_KIND)]
     {
         let figures = figures.iter().find(|figures| return figures.order == own);
-        let mut chip = Chip::new(name, order == own);
+        let mut chip = Chip::new(hint.name, order == own);
         if let Some(OrderFigures { length, seconds, .. }) = figures
         {
             let count = seconds.map(time_in_words).or_else(|| return length_in_words(map, *length));
             chip = if let Some(count) = count { chip.count(count) } else { chip };
         }
-        let response = chip.show(ui).on_hover_ui(|ui| {
-            ui.label(hint);
-            if let Some(figures) = figures
-            {
-                ui.label(theme::muted(ui, order_in_words(map, figures)));
-            }
-        });
-        if response.clicked() && order != own
+        let now = figures.map_or_else(String::new, |figures| return order_in_words(map, figures));
+        if chip.show(ui).explained(hint.now(now)).clicked() && order != own
         {
             chosen = Some(own);
         }
@@ -485,14 +480,14 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     let action = step_controls(ui, map, route);
     if let Some(marker) = marker_of(map, stop)
     {
-        ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).on_hover_text(&marker.item_name);
+        ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).explained(hints::NEXT_STOP.named(&marker.item_name));
         if stop.missing.len() > 1
         {
-            ui.label(format!("and {} more", stop.missing.len().saturating_sub(1)));
+            ui.label(format!("and {} more", stop.missing.len().saturating_sub(1))).explained(&hints::MORE_AT_STOP);
         }
         if let Some(area) = &marker.area
         {
-            ui.weak(shortened(area));
+            ui.weak(shortened(area)).explained(hints::STOP_DISTRICT.named(area));
         }
     }
     if route.next_leg().is_some_and(|leg| return length_in_words(map, leg.length).is_some())
@@ -507,17 +502,17 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
 fn step_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
 {
     let mut action = None;
-    if step_button(ui, route.can_step(false), Icon::ChevronLeft, "The stop before (P)")
+    if step_button(ui, route.can_step(false), Icon::ChevronLeft, (&hints::STOP_BEFORE, "Nothing is left to do at a stop before this one."))
     {
         action = Some(MapAction::StepRoute(false));
     }
     let text = format!("Stop {} of {}", route.next_index().saturating_add(1), route.stops().len());
-    let all = way_left(map, route).map_or_else(String::new, |way| return format!(". {way}"));
-    if ui.button(text).on_hover_text(format!("Show this stop{all}")).clicked()
+    let left = way_left(map, route).map_or_else(String::new, |way| return format!("{way} until the last stop"));
+    if ui.button(text).explained(hints::SHOW_STOP.now(left)).clicked()
     {
         action = Some(MapAction::ShowStop);
     }
-    if step_button(ui, route.can_step(true), Icon::ChevronRight, "The stop after (N)")
+    if step_button(ui, route.can_step(true), Icon::ChevronRight, (&hints::STOP_AFTER, "This is the last stop with something left to do."))
     {
         action = Some(MapAction::StepRoute(true));
     }
@@ -539,12 +534,12 @@ fn way_to_next(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
     {
         words.append(&time_in_words(seconds), 8.0, egui::TextFormat { color: theme::colors(ui).muted, ..plain });
     }
-    ui.label(words);
+    ui.label(words).explained(&hints::WAY_TO_NEXT);
 }
 
 fn skip_button(ui: &mut egui::Ui, route: &MapRoute) -> Option<MapAction>
 {
-    let is_clicked = ui.button("Skip").on_hover_text("Leave this stop out").clicked();
+    let is_clicked = ui.button("Skip").explained(hints::SKIP.named("Skip")).clicked();
     return is_clicked.then(|| return MapAction::LeaveOut(route.next_index()));
 }
 
@@ -560,9 +555,10 @@ pub(super) fn way_to(map: &ShownMap, marker: &MapMarker) -> Option<String>
     return map.distance(marker).and_then(|distance| return length_in_words(map, distance));
 }
 
-fn step_button(ui: &mut egui::Ui, can_step: bool, icon: Icon, hint: &str) -> bool
+fn step_button(ui: &mut egui::Ui, can_step: bool, icon: Icon, (hint, why_not): (&'static Hint, &str)) -> bool
 {
-    return ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, hint).clicked()).inner;
+    let refused = if can_step { "" } else { why_not };
+    return ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, hint.refused(refused)).clicked()).inner;
 }
 
 /// The start of a long name.

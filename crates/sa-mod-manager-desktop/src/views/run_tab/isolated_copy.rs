@@ -3,6 +3,8 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
 use super::super::page_parts::{counted, fold_card, notice, told};
@@ -75,7 +77,7 @@ impl ManagerWindow
         {
             return;
         };
-        fold_card(Icon::Folder, "Isolated copy", "Made for this profile, which is not played from it now").show(ui, |ui| {
+        fold_card(Icon::Folder, &hints::launch::ISOLATED_COPY, "Made for this profile, which is not played from it now").show(ui, |ui| {
             self.state_of_copy(ui, Some(&status), false);
             self.copy_commands(ui, Some(&status), true);
         });
@@ -89,7 +91,7 @@ impl ManagerWindow
         {
             told(ui, &format!("{}: {} of {} files", progress.phase, progress.files_done, progress.files_total));
             let width = ui.available_width();
-            progress_bar(ui, width, share_of(progress.files_done, progress.files_total));
+            progress_bar(ui, width, share_of(progress.files_done, progress.files_total)).explained(&hints::launch::COPY_PROGRESS);
             return;
         }
         match state_of(status)
@@ -98,14 +100,15 @@ impl ManagerWindow
             CopyState::Behind(why) =>
             {
                 let then = if is_used { " The next launch makes it anew, which can take some minutes." } else { "" };
-                notice(ui, Icon::Clock, colors.warning, &format!("{why}{then}"));
+                notice(ui, Icon::Clock, colors.warning, &format!("{why}{then}")).explained(&hints::launch::COPY_BEHIND);
             }
             CopyState::Ready =>
             {
                 let made = status.and_then(|status| return status.manifest.as_ref()).map(|manifest| return ago(manifest.created_unix));
                 ui.horizontal(|ui| {
-                    Icon::Check.show(ui, 16.0, colors.done);
-                    ui.label(made.map_or_else(|| return "The copy is ready".to_string(), |made| return format!("The copy is ready, made {made}")));
+                    Icon::Check.show(ui, 16.0, colors.done).explained(&hints::launch::COPY_READY);
+                    let words = made.map_or_else(|| return "The copy is ready".to_string(), |made| return format!("The copy is ready, made {made}"));
+                    ui.label(words).explained(&hints::launch::COPY_READY);
                 });
             }
         }
@@ -115,11 +118,11 @@ impl ManagerWindow
         };
         if let Some(made_of) = made_of(status)
         {
-            told(ui, &made_of);
+            ui.add(egui::Label::new(crate::theme::muted(ui, made_of)).wrap()).explained(&hints::launch::COPY_PARTS);
         }
         if !status.write_isolated
         {
-            notice(ui, Icon::Warning, colors.warning, &shared_files(status));
+            notice(ui, Icon::Warning, colors.warning, &shared_files(status)).explained(&hints::launch::COPY_SHARES);
         }
         match &self.summaries.environment_verify
         {
@@ -131,7 +134,7 @@ impl ManagerWindow
                     counted(report.missing.len(), "file is", "files are"),
                     counted(report.changed.len(), "is", "are")
                 );
-                notice(ui, Icon::Warning, colors.danger, &words);
+                notice(ui, Icon::Warning, colors.danger, &words).explained(&hints::launch::COPY_DIFFERS);
             }
             None => {}
         }
@@ -141,17 +144,11 @@ impl ManagerWindow
     {
         let is_built = status.is_some_and(|status| return status.built);
         let is_idle = !self.is_busy();
+        let why_not = if is_idle { "" } else { "Something else is still being done. Wait until that has ended." };
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(is_idle, |ui| {
-                let [name, about] = if is_built
-                {
-                    ["Make it anew", "Copy the game and the mods again. The old copy goes to the manager's trash"]
-                }
-                else
-                {
-                    ["Make the copy", "Copy the game and the mods now, and not at the first launch"]
-                };
-                if labeled_button(ui, Icon::Copy, name, Weight::Plain).on_hover_text(about).clicked()
+                let make = if is_built { &hints::launch::COPY_MAKE_ANEW } else { &hints::launch::COPY_MAKE };
+                if labeled_button(ui, Icon::Copy, make.name, Weight::Plain).explained(make.refused(why_not)).clicked()
                 {
                     self.build_environment_now(ui.ctx());
                 }
@@ -159,25 +156,26 @@ impl ManagerWindow
                 {
                     return;
                 }
-                if labeled_button(ui, Icon::Check, "Check its files", Weight::Plain).on_hover_text("Compare each with how it was made").clicked()
+                if labeled_button(ui, Icon::Check, "Check its files", Weight::Plain).explained(hints::launch::COPY_CHECK.refused(why_not)).clicked()
                 {
                     self.verify_environment_now(ui.ctx());
                 }
                 if can_launch
                 {
-                    let is_allowed = self.steam_launcher().is_none();
-                    let launch = ui.add_enabled_ui(is_allowed, |ui| return labeled_button(ui, Icon::Play, "Play from it once", Weight::Plain)).inner;
-                    if self.steam_play_only(launch).clicked() && !self.try_request_managed_environment_launch(ui.ctx())
+                    let steam_only = self.why_only_steam();
+                    let launch = ui.add_enabled_ui(steam_only.is_empty(), |ui| return labeled_button(ui, Icon::Play, "Play from it once", Weight::Plain)).inner;
+                    let why_not = if is_idle { steam_only } else { why_not };
+                    if launch.explained(hints::launch::COPY_PLAY_ONCE.refused(why_not)).clicked() && !self.try_request_managed_environment_launch(ui.ctx())
                     {
                         self.launch_environment_now();
                     }
                 }
                 if let Some(root) = status.map(|status| return status.environment_root.as_str())
-                    && labeled_button(ui, Icon::Folder, "Show it", Weight::Plain).on_hover_text(root).clicked()
+                    && labeled_button(ui, Icon::Folder, "Show it", Weight::Plain).explained(hints::launch::COPY_SHOW.about(root).refused(why_not)).clicked()
                 {
                     show_in_folder(Path::new(root));
                 }
-                if labeled_button(ui, Icon::Remove, "Delete…", Weight::Plain).on_hover_text("Move the copy to the manager's trash").clicked()
+                if labeled_button(ui, Icon::Remove, "Delete…", Weight::Plain).explained(hints::launch::COPY_DELETE.refused(why_not)).clicked()
                 {
                     self.request_delete_environment();
                 }

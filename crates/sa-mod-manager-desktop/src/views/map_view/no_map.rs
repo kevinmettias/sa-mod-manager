@@ -5,6 +5,8 @@ use eframe::egui;
 use super::own_map::own_map_hint;
 use super::super::cards::{card, heading};
 use super::super::compact_text::as_sentence;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
@@ -44,7 +46,7 @@ pub(super) fn no_map_card(ui: &mut egui::Ui, map: &ShownMap, game_root: &Path) -
             ui.set_width(width);
             card(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
-                ui.horizontal(|ui| heading(ui, Icon::Map, "There is no map of this game yet"));
+                ui.horizontal(|ui| heading(ui, Icon::Map, &hints::map::NO_MAP_YET));
                 for note in map.model.notes()
                 {
                     ui.horizontal_top(|ui| {
@@ -52,12 +54,12 @@ pub(super) fn no_map_card(ui: &mut egui::Ui, map: &ShownMap, game_root: &Path) -
                         ui.add(egui::Label::new(theme::muted(ui, as_sentence(reason_of(note)))).wrap());
                     });
                 }
-                if labeled_button(ui, Icon::Completion, "See what is left in the checklist", Weight::Main).clicked()
+                if labeled_button(ui, Icon::Completion, "See what is left in the checklist", Weight::Main).explained(&hints::map::SEE_CHECKLIST).clicked()
                 {
                     wants_checklist = true;
                 }
                 ui.separator();
-                ui.label(theme::strong(ui, "A map of your own", theme::BODY_SIZE));
+                ui.label(theme::strong(ui, "A map of your own", theme::BODY_SIZE)).explained(&hints::map::OWN_MAP);
                 own_map_hint(ui, "You can add places and a picture yourself, in this file:", game_root);
             });
         });
@@ -74,7 +76,7 @@ pub(super) fn no_picture_card(ui: &mut egui::Ui, canvas: egui::Rect, map: &Shown
     let mut over = ui.new_child(egui::UiBuilder::new().id_salt("no_map_picture").max_rect(area).layout(egui::Layout::top_down(egui::Align::Min)));
     card(&mut over, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        ui.horizontal(|ui| heading(ui, Icon::Map, "There is no map picture"));
+        ui.horizontal(|ui| heading(ui, Icon::Map, &hints::map::NO_PICTURE));
         let reasons = map.model.notes().iter().filter_map(|note| return note.strip_prefix(NO_PICTURE));
         for reason in reasons
         {

@@ -9,6 +9,8 @@ use super::sections::When;
 use super::since::{Group, in_short, turned};
 use super::super::cards::{card, heading};
 use super::super::compact_text::Piece;
+use super::super::hint::{Explained, Hint, Said, hint_below, title_of_card};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::{lasting, moment_named, time_of};
 use super::super::page_parts::{LongList, thousands};
@@ -111,14 +113,14 @@ fn session_row<'a>(ui: &egui::Ui, checklist: &'a Checklist, session: &SessionPro
 }
 
 /// One line of what opens: how many of a kind, and which.
-fn told_line(ui: &mut egui::Ui, kind: &str, names: &str)
+fn told_line(ui: &mut egui::Ui, kind: &str, names: &str, said: Said<'_>)
 {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 2.0);
         // No button stands in it, so it is as high as its words.
         ui.spacing_mut().interact_size.y = theme::SMALL_SIZE;
-        ui.label(theme::strong(ui, kind, theme::SMALL_SIZE));
-        ui.label(theme::muted(ui, names));
+        let kind = ui.label(theme::strong(ui, kind, theme::SMALL_SIZE));
+        kind.union(ui.label(theme::muted(ui, names))).explained(said);
     });
 }
 
@@ -138,23 +140,21 @@ fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) ->
     ui.spacing_mut().item_spacing.y = 4.0;
     for group in kinds_done(session)
     {
-        match group.items.as_slice()
-        {
-            [(_, name)] => told_line(ui, name, group.category),
-            items => told_line(ui, &format!("{} {}", items.len(), group.category), &in_short(items)),
-        }
+        let kind = kind_in_words(&group);
+        let names = if group.items.len() == 1 { group.category.to_string() } else { in_short(&group.items) };
+        told_line(ui, &kind, &names, hints::story::SESSION_DONE.named(kind.as_str()));
     }
     for item in &session.moved
     {
-        told_line(ui, &item.name, &MovedItem::in_words(item));
+        told_line(ui, &item.name, &MovedItem::in_words(item), hints::story::SESSION_MOVED.named(item.name.as_str()));
     }
     if let Some(points) = points_in_figures(session)
     {
-        told_line(ui, "The game's percentage", &points);
+        told_line(ui, hints::story::SESSION_POINTS.name, &points, Said::from(&hints::story::SESSION_POINTS));
     }
     let saves = if session.saves == 1 { "One save".to_string() } else { format!("{} saves, the last", session.saves) };
     let at = time_of(session.last_unix).map(|time| return format!(" at {time}")).unwrap_or_default();
-    ui.label(theme::muted(ui, format!("{saves}{at}")));
+    ui.label(theme::muted(ui, format!("{saves}{at}"))).explained(&hints::story::SESSION_SAVES);
     let mut asked = None;
     let has_places = has_map && (session.done().next().is_some() || !session.moved.is_empty());
     if session.before.is_none() && !has_places
@@ -164,12 +164,12 @@ fn whole_session(ui: &mut egui::Ui, session: &SessionProgress, has_map: bool) ->
     ui.add_space(2.0);
     ui.horizontal_wrapped(|ui| {
         if has_places
-            && labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Mark where all of this was").clicked()
+            && labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).explained(&hints::story::SESSION_ON_MAP).clicked()
         {
             asked = Some(Asked::OnMap);
         }
-        let hint = "Compare the shown save with the one from before this session";
-        if session.before.is_some() && labeled_button(ui, Icon::Clock, "What changed since", Weight::Plain).on_hover_text(hint).clicked()
+        if session.before.is_some()
+            && labeled_button(ui, Icon::Clock, "What changed since", Weight::Plain).explained(&hints::story::SINCE_SESSION).clicked()
         {
             asked = Some(Asked::Since);
         }
@@ -189,7 +189,7 @@ pub(super) fn sessions_card(ui: &mut egui::Ui, checklist: &Checklist, sessions: 
     }
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.horizontal(|ui| heading(ui, Icon::Play, "Your sessions"));
+        ui.horizontal(|ui| heading(ui, Icon::Play, &hints::story::SESSIONS));
         let list = LongList::new(ui, "play_sessions", [sessions.len(), FIRST_SESSIONS]);
         for session in sessions.iter().rev().take(list.shown(ui))
         {
@@ -197,7 +197,8 @@ pub(super) fn sessions_card(ui: &mut egui::Ui, checklist: &Checklist, sessions: 
             let mut asked = None;
             let row = session_row(ui, checklist, session, &time);
             let has_map = !checklist.mapped.is_empty();
-            row.show_fold(ui, ("play_session", session.first_unix), |ui| asked = whole_session(ui, session, has_map));
+            let row = row.show_fold(ui, ("play_session", session.first_unix), |ui| asked = whole_session(ui, session, has_map));
+            row.explained_by(|ui| about_session(ui, session, &hints::story::SESSION));
             match asked
             {
                 Some(Asked::Since) => since.choose(session.before.clone()),
@@ -220,10 +221,20 @@ pub(super) fn last_sessions(ui: &mut egui::Ui, checklist: &Checklist, sessions: 
         {
             let time = time_in_words(session);
             let row = session_row(ui, checklist, session, &time).show(ui);
-            is_clicked |= row.on_hover_ui(|ui| session_hint(ui, session)).clicked();
+            is_clicked |= row.explained_by(|ui| about_session(ui, session, &hints::story::LAST_SESSION)).clicked();
         }
     });
     return is_clicked;
+}
+
+/// The card of a row: when the session was, what it brought, and what a click does.
+fn about_session(ui: &mut egui::Ui, session: &SessionProgress, hint: &Hint)
+{
+    let time = time_in_words(session);
+    let told: Vec<&str> = time.iter().map(String::as_str).filter(|part| return !part.is_empty()).collect();
+    title_of_card(ui, &told.join(", "));
+    session_hint(ui, session);
+    hint_below(ui, hint);
 }
 
 /// What a session brought, for the pointer on it.

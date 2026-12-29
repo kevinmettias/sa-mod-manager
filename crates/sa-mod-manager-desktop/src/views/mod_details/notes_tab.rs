@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
 use super::super::chips::Chip;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{fold_card, text_field, titled_card, told};
 use super::MOD_COLORS;
@@ -28,7 +30,7 @@ impl ManagerWindow
         if !notes.is_empty()
         {
             let count = if notes.len() == 1 { "1 line".to_string() } else { format!("{} lines", notes.len()) };
-            fold_card(Icon::Clock, "What the import wrote down", &count).keyed("import_notes").show(ui, |ui| {
+            fold_card(Icon::Clock, &hints::mods::IMPORT_NOTES, &count).keyed("import_notes").show(ui, |ui| {
                 for note in notes
                 {
                     ui.add(egui::Label::new(egui::RichText::new(note).size(theme::SMALL_SIZE)).wrap());
@@ -41,7 +43,7 @@ impl ManagerWindow
     {
         let chosen = self.mod_meta.get(id).and_then(|meta| return meta.color.clone());
         let mut asked: Option<Option<String>> = None;
-        titled_card(ui, Icon::Flag, "Colour in the list", |ui| {
+        titled_card(ui, Icon::Flag, &hints::mods::COLOUR, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 for (name, color) in MOD_COLORS
@@ -71,7 +73,7 @@ impl ManagerWindow
             return;
         };
         let mut asked = None;
-        titled_card(ui, Icon::Library, "Categories", |ui| {
+        titled_card(ui, Icon::Library, &hints::mods::CATEGORIES, |ui| {
             if known.is_empty()
             {
                 told(ui, "None yet. A category you make here can be given to other mods too.");
@@ -82,7 +84,8 @@ impl ManagerWindow
                     ui.spacing_mut().item_spacing = Vec2::splat(6.0);
                     for category in &known
                     {
-                        if Chip::new(category, own.contains(category)).show(ui).clicked()
+                        let chip = Chip::new(category, own.contains(category)).show(ui);
+                        if chip.explained(hints::mods::HAS_CATEGORY.named(category)).clicked()
                         {
                             asked = Some(category.clone());
                         }
@@ -90,10 +93,14 @@ impl ManagerWindow
                 });
             }
             ui.horizontal(|ui| {
-                let field = ui.add(text_field(&mut details.new_category).hint_text("A new category").desired_width(CATEGORY_WIDTH));
+                let field = text_field(&mut details.new_category).hint_text("A new category").desired_width(CATEGORY_WIDTH);
+                let field = ui.add(field).explained(&hints::mods::NEW_CATEGORY);
                 let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
                 let name = details.new_category.trim();
-                let add = ui.add_enabled_ui(!name.is_empty(), |ui| return labeled_button(ui, Icon::Plus, "Add", Weight::Plain).clicked());
+                let why_not = if name.is_empty() { "No word is typed yet" } else { "" };
+                let add = ui.add_enabled_ui(!name.is_empty(), |ui| {
+                    return labeled_button(ui, Icon::Plus, "Add", Weight::Plain).explained(hints::mods::ADD_CATEGORY.refused(why_not)).clicked();
+                });
                 if (is_entered || add.inner) && !name.is_empty()
                 {
                     // One it has already would be taken away by adding it.
@@ -116,11 +123,15 @@ impl ManagerWindow
             return;
         };
         let mut is_saved = false;
-        titled_card(ui, Icon::Edit, "Note", |ui| {
+        titled_card(ui, Icon::Edit, &hints::mods::NOTE, |ui| {
             let field = egui::TextEdit::multiline(&mut details.edits.note).margin(Margin::symmetric(9, 7));
-            ui.add(field.hint_text("What you want to remember about it").desired_rows(NOTE_ROWS).desired_width(f32::INFINITY));
+            let field = field.hint_text("What you want to remember about it").desired_rows(NOTE_ROWS).desired_width(f32::INFINITY);
+            ui.add(field).explained(&hints::mods::NOTE);
             ui.horizontal(|ui| {
-                let save = ui.add_enabled_ui(is_changed, |ui| return labeled_button(ui, Icon::Check, "Save", Weight::Plain).clicked());
+                let why_not = if is_changed { "" } else { "The note is saved as it is" };
+                let save = ui.add_enabled_ui(is_changed, |ui| {
+                    return labeled_button(ui, Icon::Check, "Save", Weight::Plain).explained(hints::mods::SAVE_NOTE.refused(why_not)).clicked();
+                });
                 is_saved = save.inner;
                 ui.label(theme::muted(ui, "It is also saved when you close this window"));
             });
@@ -161,5 +172,6 @@ fn color_mark(ui: &mut egui::Ui, name: &str, color: Color32, is_chosen: bool) ->
         let ring = if is_chosen { colors(ui).text } else { colors(ui).faint };
         ui.painter().circle_stroke(area.center(), 12.0, Stroke::new(1.6_f32, ring));
     }
-    return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(name);
+    let now = if is_chosen { "The mod has this colour" } else { "" };
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::mods::COLOUR_MARK.named(name).now(now));
 }

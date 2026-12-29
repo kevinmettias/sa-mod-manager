@@ -9,6 +9,8 @@ use super::group_cards::columns_in;
 use super::item_cell::PART_GAP;
 use super::item_table::{ItemTable, RowWidths, ample_width, enough_width, whole_width};
 use super::sections::Section;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::super::theme;
 
 /// The narrowest column an item's name still reads well in.
@@ -124,7 +126,7 @@ impl<'c> NamedList<'c>
             }
             if rows.is_empty()
             {
-                ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
+                ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.").explained(&hints::completion::NOT_DRAWN);
             }
             rows.iter_mut().for_each(|row| row.set_width(width));
             // Down each column, as a list is read.

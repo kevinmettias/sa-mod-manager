@@ -7,6 +7,8 @@ use super::item_row::{ItemRow, sign_of_item};
 use super::listing::{ListedItem, MapPart};
 use super::next_card::NextItem;
 use super::sections::When;
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ManagerWindow, MarkerKey};
@@ -77,14 +79,14 @@ pub(super) fn route_menu(ui: &mut egui::Ui, checklist: &Checklist, (nearest, kin
     egui::popup_below_widget(ui, menu, &button, egui::PopupCloseBehavior::CloseOnClick, |ui| {
         ui.set_width(MENU_WIDTH);
         ui.spacing_mut().item_spacing.y = 2.0;
-        ui.label(theme::muted(ui, "A route through what can be done now"));
+        ui.label(theme::muted(ui, hints::story::ROUTE_MENU.name)).explained(&hints::story::ROUTE_MENU);
         egui::ScrollArea::vertical().max_height(TALLEST_MENU).show(ui, |ui| {
-            if offer(ui, Icon::Completion, "Everything", nearest.len())
+            if offer(ui, Icon::Completion, &hints::story::ROUTE_ALL, nearest.len())
             {
                 wish = RouteWish::through(&checklist.mapped, nearest.iter(), BesideRoute::Everything);
             }
             if let Some((region, count)) = region_around(nearest)
-                && offer(ui, Icon::Pin, &format!("Everything in {region}"), count)
+                && offer(ui, Icon::Pin, hints::story::ROUTE_REGION.named(format!("Everything in {region}")), count)
             {
                 let is_there = |item: &&ListedItem| return item.place.as_ref().is_some_and(|place| return place.region.as_deref() == Some(region));
                 wish = RouteWish::through(&checklist.mapped, nearest.iter().filter(is_there), BesideRoute::Region(region.to_string()));
@@ -93,7 +95,7 @@ pub(super) fn route_menu(ui: &mut egui::Ui, checklist: &Checklist, (nearest, kin
             if goals.len() > 1
             {
                 let count = nearest.iter().filter(|item| return goals.contains(&item.category_id)).count();
-                if offer(ui, Icon::StarFilled, "Your goals", count)
+                if offer(ui, Icon::StarFilled, &hints::story::ROUTE_GOALS, count)
                 {
                     wish = of_kinds(goals.clone());
                 }
@@ -109,7 +111,7 @@ pub(super) fn route_menu(ui: &mut egui::Ui, checklist: &Checklist, (nearest, kin
                     end_color: colors(ui).muted,
                     is_open: None,
                 };
-                if row.show(ui).clicked()
+                if row.show(ui).explained(hints::story::ROUTE_KIND.named(kind.item.category.as_str())).clicked()
                 {
                     wish = of_kinds(vec![kind.item.category_id.clone()]);
                 }
@@ -118,16 +120,18 @@ pub(super) fn route_menu(ui: &mut egui::Ui, checklist: &Checklist, (nearest, kin
     });
     if !ui.memory(|memory| return memory.is_popup_open(menu))
     {
-        button.on_hover_text("Choose what a route leads through. What needs more money or skill than you have stays out of it");
+        button.explained(&hints::story::PLAN_ROUTE);
     }
     return wish;
 }
 
 /// One line of the menu that stands for several kinds.
-fn offer(ui: &mut egui::Ui, icon: Icon, name: &str, count: usize) -> bool
+fn offer<'a>(ui: &mut egui::Ui, icon: Icon, said: impl Into<Said<'a>>, count: usize) -> bool
 {
-    let row = ItemRow { sign: None, name, person: None, below: Vec::new(), end: count.to_string(), end_color: colors(ui).muted, is_open: None };
-    let row = row.show(ui);
+    let said = said.into();
+    let end = count.to_string();
+    let row = ItemRow { sign: None, name: said.name(), person: None, below: Vec::new(), end, end_color: colors(ui).muted, is_open: None };
+    let row = row.show(ui).explained(said);
     let middle = egui::pos2(row.rect.left() + 11.0, row.rect.center().y);
     icon.paint(ui.painter(), middle, 17.0, colors(ui).accent);
     return row.clicked();

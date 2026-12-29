@@ -3,6 +3,8 @@
 
 use eframe::egui;
 use super::play_record::note;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::day_of;
 use super::super::page_parts::titled_card;
@@ -16,19 +18,15 @@ const NEWS_SHOWN: usize = 4;
 
 pub(super) fn web_card(ui: &mut egui::Ui, game: &SteamGame)
 {
-    titled_card(ui, Icon::Link, "On the web", |ui| {
+    titled_card(ui, Icon::Link, &hints::steam::ON_THE_WEB, |ui| {
         for (site, links) in by_site(&game.links)
         {
-            ui.label(theme::strong(ui, site, theme::BODY_SIZE));
+            ui.label(theme::strong(ui, site, theme::BODY_SIZE)).explained(about_site(site));
             ui.horizontal_wrapped(|ui| {
                 for link in links
                 {
-                    let mut hint = link.url.clone();
-                    if link.is_personal
-                    {
-                        hint.push_str("\nShows your own page when you are signed in at Steam in the browser");
-                    }
-                    if labeled_button(ui, Icon::Link, short_name(link), Weight::Plain).on_hover_text(hint).clicked()
+                    let hint = about_page(link.id).named(link.name).about(link.url.as_str());
+                    if labeled_button(ui, Icon::Link, short_name(link), Weight::Plain).explained(hint).clicked()
                     {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(&link.url));
                     }
@@ -51,6 +49,41 @@ fn by_site(links: &[SteamLink]) -> Vec<(&'static str, Vec<&SteamLink>)>
     }).filter(|(_, links)| return !links.is_empty()).collect();
 }
 
+fn about_site(site: &str) -> &'static Hint
+{
+    return match site
+    {
+        "SteamDB" => &hints::steam::SITE_STEAMDB,
+        "Steam Hunters" => &hints::steam::SITE_STEAM_HUNTERS,
+        _ => &hints::steam::SITE_STEAM,
+    };
+}
+
+/// What a page is good for, by the name that the command line has for it.
+fn about_page(id: &str) -> &'static Hint
+{
+    return match id
+    {
+        "store" => &hints::steam::WEB_STORE,
+        "community" => &hints::steam::WEB_COMMUNITY,
+        "guides" => &hints::steam::WEB_GUIDES,
+        "news" => &hints::steam::WEB_NEWS,
+        "achievements" => &hints::steam::WEB_ALL_PLAYERS,
+        "my-achievements" => &hints::steam::WEB_YOUR_AWARDS,
+        "my-screenshots" => &hints::steam::WEB_YOUR_SCREENSHOTS,
+        "steamdb" => &hints::steam::WEB_DB,
+        "steamdb-charts" => &hints::steam::WEB_DB_PLAYERS,
+        "steamdb-patches" => &hints::steam::WEB_DB_PATCHES,
+        "steamdb-achievements" => &hints::steam::WEB_DB_AWARDS,
+        "steamdb-depots" => &hints::steam::WEB_DB_DEPOTS,
+        "steamdb-dlc" => &hints::steam::WEB_DB_EXTRAS,
+        "steamdb-history" => &hints::steam::WEB_DB_HISTORY,
+        "steamhunters" => &hints::steam::WEB_HUNTERS_AWARDS,
+        "steamhunters-app" => &hints::steam::WEB_HUNTERS,
+        _ => &hints::steam::PAGE_ON_THE_WEB,
+    };
+}
+
 /// Its name without the site, which stands over it: `Players` for `SteamDB: players`.
 fn short_name(link: &SteamLink) -> &str
 {
@@ -65,16 +98,17 @@ fn news(ui: &mut egui::Ui, news: &[NewsItem])
         return;
     }
     ui.add_space(4.0);
-    ui.label(theme::strong(ui, "News from its maker", theme::BODY_SIZE));
+    ui.label(theme::strong(ui, hints::steam::MAKER_NEWS.name, theme::BODY_SIZE)).explained(&hints::steam::MAKER_NEWS);
     for item in official
     {
+        let about = hints::steam::NEWS_ITEM.named(item.title.as_str()).about(item.text.as_str());
         let title = egui::RichText::new(item.title.as_str()).color(theme::ink(ui, colors(ui).accent));
         let response = ui.add(egui::Label::new(title).wrap().sense(egui::Sense::click()));
-        if response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&item.text).clicked()
+        if response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(about.clone()).clicked()
         {
             ui.ctx().open_url(egui::OpenUrl::new_tab(&item.address));
         }
-        note(ui, &day_of(item.unix));
+        note(ui, &day_of(item.unix)).explained(about);
     }
 }
 
@@ -82,6 +116,16 @@ fn news(ui: &mut egui::Ui, news: &[NewsItem])
 mod tests
 {
     use super::*;
+    use crate::workspace::steam_play::web_pages;
+
+    #[test]
+    fn every_page_is_explained_by_the_hint_with_its_name()
+    {
+        for page in web_pages()
+        {
+            assert_eq!(about_page(page.id).name, page.name, "{}", page.id);
+        }
+    }
 
     #[test]
     fn the_pages_stand_under_their_site()

@@ -32,6 +32,8 @@ use super::super::theme;
 use super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, GameIcon, HistoryPanelState, ManagerWindow, MarkWish, MarkerKey, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::distance_in_words;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::map_view::rows_in_sight::RowsInSight;
@@ -551,8 +553,9 @@ impl ManagerWindow
                 None =>
                 {
                     ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.weak("Reading from the game's files where the items are...");
+                        let turning = ui.spinner();
+                        let words = ui.weak("Reading from the game's files where the items are...");
+                        turning.union(words).explained(&hints::completion::PLACING);
                 });
                     }
                 }
@@ -761,8 +764,10 @@ impl ManagerWindow
         let mut shown: Vec<&ItemGroup> = groups.iter().filter(|group| return asked.shows(group)).collect();
         if shown.is_empty() && asked.is_picked()
         {
-            ui.weak(if is_searching { nothing_found(filter, found) } else { nothing_listed(filter).to_string() });
-            if is_searching && found > 0 && labeled_button(ui, Icon::Search, "Show what is found", Weight::Plain).clicked()
+            let words = if is_searching { nothing_found(filter, found) } else { nothing_listed(filter).to_string() };
+            ui.weak(words).explained(&hints::completion::NOTHING_LISTED);
+            let hint = &hints::completion::SHOW_FOUND;
+            if is_searching && found > 0 && labeled_button(ui, Icon::Search, hint.name, Weight::Plain).explained(hint).clicked()
             {
                 action = Some(ChecklistAction::ListEveryHit);
             }
@@ -831,7 +836,9 @@ impl ManagerWindow
                     if let Some(opening) = &opening
                     {
                         let sign = sign_of_standing(ui, When::Later);
-                        head_line(ui, sign, &opening.over_the_cards(), waiting.len(), |_| {});
+                        let words = opening.over_the_cards();
+                        let said = Said::from(&hints::completion::CARDS_AFTER).named(words).now(cards_in_words(waiting.len()));
+                        head_line(ui, sign, said, waiting.len(), |_| {});
                     }
                     let row = CardRow { is_low: true, is_opening_told: opening.is_some(), ..row };
                     action = self.card_rows(ui, checklist, &waiting, row, maps).or(action);
@@ -929,13 +936,14 @@ impl ManagerWindow
             action = line.show(ui, head);
             if let Some(note) = &group.note
             {
-                ui.weak(format!("{note}."));
+                ui.weak(format!("{note}.")).explained(&hints::completion::STORY_NOTE);
             }
             if group.items.is_empty() && board.is_none()
             {
                 if group.note.is_none()
                 {
-                    ui.weak(nothing_listed(self.completion.filter.where_told(checklist.report.story.is_some())));
+                    let words = nothing_listed(self.completion.filter.where_told(checklist.report.story.is_some()));
+                    ui.weak(words).explained(&hints::completion::NOTHING_LISTED);
                 }
                 return;
             }
@@ -1113,7 +1121,13 @@ fn figure_of(checklist: &Checklist, group: &ItemGroup, order: CardOrder) -> Opti
 fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
 {
     let sign = sign_of_standing(ui, head.when);
-    head_line(ui, sign, &head.text, count, |_| {});
+    let items = if count == 1 { "1 item".to_string() } else { format!("{count} items") };
+    head_line(ui, sign, head.hint().named(head.text.as_str()).now(items), count, |_| {});
+}
+
+fn cards_in_words(count: usize) -> String
+{
+    return if count == 1 { "1 card".to_string() } else { format!("{count} cards") };
 }
 
 /// What stands over the cards of one section, and how many they are. Returns
@@ -1129,12 +1143,12 @@ fn card_section_head(ui: &mut egui::Ui, head: CardHead, count: usize, has_map_bu
         CardHead::NeededLater | CardHead::ExtraLater => sign_of_standing(ui, When::Later),
     };
     let mut is_map_wanted = false;
-    head_line(ui, sign, head.text(), count, |ui| {
+    head_line(ui, sign, head.hint().now(cards_in_words(count)), count, |ui| {
         if has_map_button
         {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let button = labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain);
-                is_map_wanted = button.on_hover_text("Open the map with only your goals").clicked();
+                let hint = &hints::completion::MAP_OF_GOALS;
+                is_map_wanted = labeled_button(ui, Icon::Map, hint.name, Weight::Plain).explained(hint).clicked();
             });
         }
     });
@@ -1154,21 +1168,23 @@ fn sign_of_standing(ui: &egui::Ui, when: When) -> (Icon, egui::Color32)
     };
 }
 
-/// A sign, some words, how many they stand for, and what is at the end of the line.
-fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), text: &str, count: usize, end: impl FnOnce(&mut egui::Ui))
+/// A sign, the words of what is said about them, how many they stand for, and what is at the
+/// end of the line.
+fn head_line(ui: &mut egui::Ui, (icon, color): (Icon, egui::Color32), said: Said<'_>, count: usize, end: impl FnOnce(&mut egui::Ui))
 {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 7.0;
-        icon.show(ui, 14.0, color);
+        let sign = icon.show(ui, 14.0, color);
         let count = theme::muted(ui, count.to_string());
         // The count keeps its place behind a reason that is cut off.
         let room = ui.available_width() - 40.0;
-        ui.scope(|ui| {
+        let words = ui.scope(|ui| {
             ui.set_max_width(room);
-            ui.add(egui::Label::new(theme::strong(ui, text, theme::SMALL_SIZE)).truncate()).on_hover_text(text);
+            return ui.add(egui::Label::new(theme::strong(ui, said.name(), theme::SMALL_SIZE)).truncate());
         });
-        ui.label(count);
+        let count = ui.label(count);
+        words.inner.union(sign).union(count).explained(said);
         end(ui);
     });
 }

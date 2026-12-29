@@ -4,6 +4,8 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::super::theme::{self, colors};
 use super::super::window::GameIcon;
+use super::hint::Hint;
+use super::hints;
 use super::icons::Icon;
 use super::progress_marks::{INK, paint_sign, paint_tile};
 use crate::capabilities::progress::{Availability, Urgency};
@@ -144,6 +146,19 @@ impl Standing
             Self::Missed => "missed",
         };
     }
+
+    /// What there is to say about an item that stands like this.
+    pub(super) fn hint(self) -> &'static Hint
+    {
+        return match self
+        {
+            Self::Open => &hints::marker_card::MISSING,
+            Self::Done => &hints::marker_card::DONE,
+            Self::Unknown => &hints::marker_card::NOT_RECORDED,
+            Self::Later => &hints::marker_card::COMES_LATER,
+            Self::Missed => &hints::marker_card::MISSED,
+        };
+    }
 }
 
 /// The ring around a marker whose time ends; none around the others.
@@ -170,15 +185,6 @@ pub(super) fn availability_color(availability: &Availability) -> Option<Color32>
     };
 }
 
-pub(super) fn state_word(state: MarkerState) -> &'static str
-{
-    return match state
-    {
-        MarkerState::Done => "done",
-        MarkerState::Missing => "missing",
-        MarkerState::Unknown => "not recorded",
-    };
-}
 
 /// The part of a mark's radius that what is inside it takes.
 const CORE_SHARE: f32 = 0.42;
@@ -479,7 +485,8 @@ impl<'a> CategoryLook<'a>
     }
 }
 
-/// A mark with the word that explains it, which stay on one line.
+/// A mark with the word that explains it, which stay on one line. What there is to say
+/// about it is told by who draws it.
 pub(super) fn legend_entry(ui: &mut egui::Ui, color: Color32, word: &str)
 {
     let ink = colors(ui).muted;
@@ -492,7 +499,7 @@ pub(super) fn legend_entry(ui: &mut egui::Ui, color: Color32, word: &str)
 }
 
 /// The checklist's own box, framed when the user asked for another state: filled with a tick when done, empty when
-/// missing, a dash when the save does not say.
+/// missing, a dash when the save does not say. Its state is told by who draws it, together with what a click does.
 pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bool, is_asked: bool) -> egui::Response
 {
     let sense = if can_click { egui::Sense::click() } else { egui::Sense::hover() };
@@ -528,7 +535,7 @@ pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bo
             Icon::Minus.paint(painter, square.center(), square.width() * 0.7, UNKNOWN);
         }
     }
-    return response.on_hover_text(state_word(state));
+    return response;
 }
 
 /// What stands before an item without a box: a tick when it is done, a dash when the save does
@@ -546,7 +553,7 @@ pub(super) fn state_sign(ui: &mut egui::Ui, state: MarkerState) -> egui::Respons
         }
         MarkerState::Unknown => Icon::Minus.paint(painter, cell.center(), MARK_CELL * 0.6, colors.faint),
     }
-    return response.on_hover_text(state_word(state));
+    return response;
 }
 
 #[cfg(test)]

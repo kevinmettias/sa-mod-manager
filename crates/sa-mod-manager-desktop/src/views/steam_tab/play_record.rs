@@ -2,6 +2,9 @@
 //! achievements of that time, and what else changed at Steam.
 
 use eframe::egui;
+use super::super::compact_text::as_sentence;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::moments::{lasting, when};
 use super::super::page_parts::{ListLine, LongList, list_lines, titled_card};
@@ -21,7 +24,7 @@ pub(super) fn sessions_card(ui: &mut egui::Ui, history: &SteamHistory, labels: &
     {
         return;
     }
-    titled_card(ui, Icon::Play, "Sessions", |ui| {
+    titled_card(ui, Icon::Play, &hints::steam::SESSIONS, |ui| {
         let list = LongList::new(ui, "steam_sessions", [count, FIRST_SESSIONS]);
         list_lines(ui, |ui| {
             for session in history.plays().rev().take(list.shown(ui))
@@ -30,12 +33,11 @@ pub(super) fn sessions_card(ui: &mut egui::Ui, history: &SteamHistory, labels: &
                 let names: Vec<&str> = awards.iter().map(|(_, name, _)| return *name).collect();
                 let color = if session.failed == Some(true) { colors(ui).danger } else if names.is_empty() { colors(ui).muted } else { colors(ui).done };
                 let title = format!("{} · {}", when(session.started_unix), lasting(session.seconds()));
-                let line = ListLine { icon: Icon::Clock, color, title: &title, told: &session_in_words(session, labels, &names), is_chosen: false };
-                let response = line.show(ui, |_| {});
-                if !names.is_empty()
-                {
-                    response.on_hover_text(names.join("\n"));
-                }
+                let told = session_in_words(session, labels, &names);
+                let line = ListLine { icon: Icon::Clock, color, title: &title, told: &told, is_chosen: false };
+                // One achievement is named in the line already.
+                let unlocked = if names.len() > 1 { format!("\nUnlocked: {}", names.join(", ")) } else { String::new() };
+                line.show(ui, |_| {}).explained(hints::steam::SESSION.named(title.as_str()).about(format!("{told}{unlocked}")));
             }
         });
         list.more_button(ui);
@@ -82,14 +84,15 @@ pub(super) fn changes_card(ui: &mut egui::Ui, history: &SteamHistory)
     {
         return;
     }
-    titled_card(ui, Icon::Undo, "What changed", |ui| {
+    titled_card(ui, Icon::Undo, &hints::steam::CHANGES, |ui| {
         let list = LongList::new(ui, "steam_changes", [told.len(), FIRST_CHANGES]);
         list_lines(ui, |ui| {
             for (event, icon, text) in told.iter().take(list.shown(ui))
             {
                 let color = if matches!(event.what, Change::Unlocked { .. }) { colors(ui).done } else { colors(ui).muted };
-                let line = ListLine { icon: *icon, color, title: text, told: &moment_of(event), is_chosen: false };
-                let _ = line.show(ui, |_| {});
+                let moment = moment_of(event);
+                let line = ListLine { icon: *icon, color, title: text, told: &moment, is_chosen: false };
+                line.show(ui, |_| {}).explained(hints::steam::CHANGE.named(text).about(as_sentence(&moment)));
             }
         });
         list.more_button(ui);
@@ -130,9 +133,9 @@ pub(super) fn play_time_in_words(minutes: u64) -> String
 }
 
 /// A quiet note, over the whole width.
-pub(super) fn note(ui: &mut egui::Ui, text: &str)
+pub(super) fn note(ui: &mut egui::Ui, text: &str) -> egui::Response
 {
-    ui.add(egui::Label::new(theme::muted(ui, text)).wrap());
+    return ui.add(egui::Label::new(theme::muted(ui, text)).wrap());
 }
 
 #[cfg(test)]

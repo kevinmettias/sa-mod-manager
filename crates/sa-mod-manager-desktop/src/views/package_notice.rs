@@ -5,6 +5,8 @@
 use eframe::egui;
 use super::cards::fold;
 use super::failure_card::lone_card;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::super::theme::{self, Colors, colors};
 use super::super::window::ManagerWindow;
@@ -55,7 +57,7 @@ impl ManagerWindow
         let color = Colors::of(&ctx.style().visuals).danger;
         let heading = egui::RichText::new(format!("Game packages that are not loaded: {}", names.join(", "))).color(color);
         egui::TopBottomPanel::top("unloaded_packages").show(ctx, |ui| {
-            fold(heading).id_salt("unloaded_packages_reasons").show(ui, |ui| {
+            let folded = fold(heading).id_salt("unloaded_packages_reasons").show(ui, |ui| {
                 egui::ScrollArea::vertical().max_height(REASONS_MAX_HEIGHT).show(ui, |ui| {
                     for problem in &unloaded
                     {
@@ -63,6 +65,7 @@ impl ManagerWindow
                     }
                 });
             });
+            folded.header_response.explained(&hints::window::PACKAGES_REFUSED);
         });
     }
 
@@ -81,7 +84,7 @@ impl ManagerWindow
         lone_card(ui, Icon::Warning, warning, "No game packages are loaded", |ui| {
             let about = "The manager reads saves, checklists and maps with the data in game packages. Without them it cannot open the saves of any game.";
             ui.add(egui::Label::new(about).wrap());
-            if labeled_button(ui, Icon::Folder, "Choose the packages folder\u{2026}", Weight::Main).clicked()
+            if labeled_button(ui, Icon::Folder, "Choose the packages folder\u{2026}", Weight::Main).explained(&hints::window::PACKAGES_FOLDER).clicked()
             {
                 chosen = rfd::FileDialog::new().set_title("Select the folder that holds the game packages").pick_folder();
             }
@@ -93,7 +96,8 @@ impl ManagerWindow
                     ui.add(egui::Label::new(theme::muted(ui, problem.line())).wrap());
                 }
             }
-            fold("Do it by hand").id_salt("packages_by_hand").show(ui, by_hand);
+            let folded = fold("Do it by hand").id_salt("packages_by_hand").show(ui, by_hand);
+            folded.header_response.explained(&hints::window::PACKAGES_BY_HAND);
         });
         if let Some(folder) = chosen
         {

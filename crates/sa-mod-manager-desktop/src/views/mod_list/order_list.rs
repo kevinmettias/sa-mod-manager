@@ -5,6 +5,8 @@ use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
 use super::super::scroll_fade::show_faded;
 use super::super::drag_reorder::{CarriedMod, draw_carried, landing_on, move_in_list, place_after_move};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::flags::FlagSources;
 use super::row::{ModRow, ROW_GAP, RowAsk};
 use super::separators::{Divider, DividerAsk, folded_places, group_of};
@@ -173,7 +175,7 @@ fn no_match(ui: &mut egui::Ui) -> bool
             ui.label(theme::strong(ui, "No mod matches", theme::SUBTITLE_SIZE));
             ui.label(theme::muted(ui, "Nothing in this profile fits the search and the filters."));
             ui.add_space(6.0);
-            return ui.button("Show all mods").clicked();
+            return ui.button("Show all mods").explained(&hints::mods::SHOW_ALL_MODS).clicked();
         })
         .inner;
 }

@@ -8,10 +8,12 @@ use super::readme_advice::readme_advice;
 use super::super::cards::{card, overline};
 use super::super::chips::{Chip, choice, toggle};
 use super::super::compact_text::as_sentence;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::mod_texts::mod_texts;
 use super::super::mod_tile::paint_mod_tile;
-use super::super::page_parts::{LongList, counted, fact_line, notice, notice_with, told, text_field};
+use super::super::page_parts::{LongList, counted, fact_line, notice, notice_with, told, told_line, text_field};
 use super::super::scroll_fade::show_faded;
 use super::super::tree_list::{TreeAsk, TreeLook, tree_list};
 use crate::model::ManualPayload;
@@ -31,6 +33,9 @@ const FIRST_LEFT_OUT: usize = 60;
 
 /// So many kinds of files are named.
 const MOST_KINDS: usize = 5;
+
+/// So many mods are named that share files with the package.
+const MOST_SHARING: usize = 8;
 
 /// The longest text about a mod that stands here; its texts have the rest.
 const LONGEST_TEXT: usize = 320;
@@ -73,7 +78,7 @@ fn about_package(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Around, 
         let text = display.summary.as_ref().or(display.description.as_ref()).map(|text| return text.trim()).filter(|text| return !text.is_empty());
         if let Some(text) = text
         {
-            told(ui, &super::super::clip_text(text, LONGEST_TEXT));
+            told_line(ui, &super::super::clip_text(text, LONGEST_TEXT)).explained(&hints::import::ABOUT_MOD);
         }
     }
     commands_for(ui, package, around, asks);
@@ -94,12 +99,13 @@ fn package_head(ui: &mut egui::Ui, package: &TrayPackage)
     let id = package.known.as_ref().map_or_else(|| return title.to_lowercase(), |known| return known.outline.mod_id.clone());
     let file = package.path.file_name().unwrap_or_default().to_string_lossy().to_string();
     ui.horizontal_top(|ui| {
-        let (tile, _) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), Sense::hover());
+        let (tile, picture) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), Sense::hover());
         paint_mod_tile(ui, tile, [&id, &title], None, 1.0);
+        picture.explained(&hints::import::PACKAGE_NAME);
         ui.add_space(4.0);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
-            ui.add(egui::Label::new(theme::strong(ui, title.as_str(), theme::TITLE_SIZE)).truncate());
+            ui.add(egui::Label::new(theme::strong(ui, title.as_str(), theme::TITLE_SIZE)).truncate()).explained(&hints::import::PACKAGE_NAME);
             let known = package.known.as_ref();
             let display = known.map(|known| return &known.outline.display);
             let author = display.and_then(|display| return display.author.as_ref()).map(|author| return format!("by {author}"));
@@ -108,11 +114,11 @@ fn package_head(ui: &mut egui::Ui, package: &TrayPackage)
             let facts: Vec<String> = [author, version, size].into_iter().flatten().collect();
             if !facts.is_empty()
             {
-                ui.add(egui::Label::new(theme::muted(ui, facts.join("  \u{b7}  "))).truncate());
+                ui.add(egui::Label::new(theme::muted(ui, facts.join("  \u{b7}  "))).truncate()).explained(&hints::import::PACKAGE_FACTS);
             }
             // A name that was made of the file's has nothing more to tell.
             let line = egui::RichText::new(file.as_str()).size(theme::SMALL_SIZE).color(colors(ui).faint);
-            ui.add(egui::Label::new(line).truncate()).on_hover_text(package.path.display().to_string());
+            ui.add(egui::Label::new(line).truncate()).explained(hints::import::PACKAGE_FILE.now(package.path.display().to_string()));
         });
     });
 }
@@ -123,14 +129,14 @@ fn commands_for(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Around, a
     let path = package.path.clone();
     match package.step.clone()
     {
-        TrayStep::Waiting | TrayStep::Reading => working(ui, "Reading what it brings\u{2026}"),
-        TrayStep::Importing { .. } => working(ui, "Putting it into the library\u{2026}"),
+        TrayStep::Waiting | TrayStep::Reading => working(ui, "Reading what it brings\u{2026}", &hints::import::READING_PACKAGE),
+        TrayStep::Importing { .. } => working(ui, "Putting it into the library\u{2026}", &hints::import::PUTTING_IN),
         TrayStep::Asked { .. } =>
         {
             ui.horizontal(|ui| {
-                Icon::Clock.show(ui, 16.0, colors(ui).muted);
-                ui.label(waiting_in_words(around));
-                if labeled_button(ui, Icon::Close, "Not yet", Weight::Plain).on_hover_text("Do not import it for now").clicked()
+                Icon::Clock.show(ui, 16.0, colors(ui).muted).explained(&hints::import::WAITS);
+                ui.label(waiting_in_words(around)).explained(&hints::import::WAITS);
+                if labeled_button(ui, Icon::Close, "Not yet", Weight::Plain).explained(&hints::import::NOT_YET).clicked()
                 {
                     asks.push(ImportAsk::NotYet(path));
                 }
@@ -140,25 +146,20 @@ fn commands_for(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Around, a
         {
             if !package.is_settled()
             {
-                notice(ui, Icon::Sliders, colors(ui).accent, "Choose which part of it you want. Nothing of it gets into the game until then.");
+                let words = "Choose which part of it you want. Nothing of it gets into the game until then.";
+                notice(ui, Icon::Sliders, colors(ui).accent, words).explained(&hints::import::NEEDS_CHOICE);
                 return;
             }
             let is_known = package.known.as_ref().is_some_and(|known| return known.outline.is_known);
             ui.horizontal_wrapped(|ui| {
-                let hint = format!("Put it into the library, and have it on in {} from the next start", around.profile);
-                if labeled_button(ui, Icon::Import, "Import and switch on", Weight::Main).on_hover_text(hint).clicked()
+                let replaced = if is_known { ". It replaces the version you have, which is kept" } else { "" };
+                let said = hints::import::IMPORT_ON.now(format!("It will be on in {}{replaced}", around.profile));
+                if labeled_button(ui, Icon::Import, "Import and switch on", Weight::Main).explained(said).clicked()
                 {
                     asks.push(ImportAsk::Import { path: path.clone(), switch_on: true });
                 }
-                let (text, hint) = if is_known
-                {
-                    ("Replace the one you have", "Renew it in the library. Each profile keeps it on or off as it is")
-                }
-                else
-                {
-                    ("Only into the library", "Keep it for later. No profile is changed")
-                };
-                if labeled_button(ui, Icon::Library, text, Weight::Plain).on_hover_text(hint).clicked()
+                let hint = if is_known { &hints::import::REPLACE } else { &hints::import::ONLY_LIBRARY };
+                if labeled_button(ui, Icon::Library, hint.name, Weight::Plain).explained(hint).clicked()
                 {
                     asks.push(ImportAsk::Import { path, switch_on: false });
                 }
@@ -169,11 +170,11 @@ fn commands_for(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Around, a
     }
 }
 
-fn working(ui: &mut egui::Ui, text: &str)
+fn working(ui: &mut egui::Ui, text: &str, hint: &Hint)
 {
     ui.horizontal(|ui| {
-        ui.spinner();
-        ui.label(theme::muted(ui, text));
+        ui.spinner().explained(hint);
+        ui.label(theme::muted(ui, text)).explained(hint);
     });
 }
 
@@ -183,16 +184,16 @@ fn refusal(ui: &mut egui::Ui, package: &mut TrayPackage, reason: &str)
     let mut again = false;
     let danger = colors(ui).danger;
     notice_with(ui, Icon::Warning, danger, |ui| {
-        ui.label(theme::strong(ui, "This cannot be imported", theme::BODY_SIZE));
-        ui.add(egui::Label::new(as_sentence(reason)).wrap());
+        ui.label(theme::strong(ui, "This cannot be imported", theme::BODY_SIZE)).explained(&hints::import::REFUSED);
+        ui.add(egui::Label::new(as_sentence(reason)).wrap()).explained(&hints::import::REFUSED);
         ui.horizontal(|ui| {
             if !package.path.is_dir()
             {
                 let field = text_field(&mut package.wish.password).password(true).hint_text("Password, if it has one").desired_width(PASSWORD_WIDTH);
-                let field = ui.add(field).on_hover_text("It stays in memory and is never written down");
+                let field = ui.add(field).explained(&hints::import::PASSWORD);
                 again = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
             }
-            again |= labeled_button(ui, Icon::Reload, "Read it again", Weight::Plain).clicked();
+            again |= labeled_button(ui, Icon::Reload, "Read it again", Weight::Plain).explained(&hints::import::READ_PACKAGE_AGAIN).clicked();
         });
     });
     if again
@@ -207,13 +208,14 @@ fn done(ui: &mut egui::Ui, package: &TrayPackage, id: &str, around: &Around, ask
     let colors = colors(ui);
     let is_on = around.is_on(id) == Some(true);
     let text = if is_on { format!("It is in the library, and on in {}.", around.profile) } else { "It is in the library. No profile was changed.".to_string() };
-    notice(ui, Icon::Check, colors.done, &text);
+    notice(ui, Icon::Check, colors.done, &text).explained(&hints::import::IN_LIBRARY);
     let outline = package.known.as_ref().map(|known| return &known.outline);
     if outline.is_some_and(|outline| return outline.needs_review)
     {
         notice_with(ui, Icon::Warning, colors.warning, |ui| {
-            ui.add(egui::Label::new("Have a look at its files: the game does not start with a package like this one until you agree.").wrap());
-            if labeled_button(ui, Icon::Check, "Let it run", Weight::Plain).on_hover_text("You have looked at it, and the game may start with it").clicked()
+            let words = egui::Label::new("Have a look at its files: the game does not start with a package like this one until you agree.");
+            ui.add(words.wrap()).explained(&hints::import::WAITS_FOR_YOU);
+            if labeled_button(ui, Icon::Check, "Let it run", Weight::Plain).explained(&hints::import::LET_IT_RUN).clicked()
             {
                 asks.push(ImportAsk::Approve(id.to_string()));
             }
@@ -222,18 +224,19 @@ fn done(ui: &mut egui::Ui, package: &TrayPackage, id: &str, around: &Around, ask
     if let Some(steps) = outline.map(|outline| return outline.steps.len()).filter(|steps| return *steps > 0)
     {
         let text = format!("{} left for you to do by hand; they are listed below.", counted(steps, "step is", "steps are"));
-        notice(ui, Icon::Dumbbell, colors.warning, &text);
+        notice(ui, Icon::Dumbbell, colors.warning, &text).explained(&hints::import::STEPS_LEFT);
     }
     ui.horizontal_wrapped(|ui| {
-        if !is_on && labeled_button(ui, Icon::Plus, "Switch it on", Weight::Main).on_hover_text(format!("Have it on in {}", around.profile)).clicked()
+        let now = format!("It will be on in {}", around.profile);
+        if !is_on && labeled_button(ui, Icon::Plus, "Switch it on", Weight::Main).explained(hints::import::SWITCH_ON.now(now)).clicked()
         {
             asks.push(ImportAsk::SwitchOn(id.to_string()));
         }
-        if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).on_hover_text("Its files, texts, conflicts and notes").clicked()
+        if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::import::DETAILS).clicked()
         {
             asks.push(ImportAsk::Details(id.to_string()));
         }
-        if labeled_button(ui, Icon::Close, "Take it off this page", Weight::Plain).on_hover_text("It stays in the library").clicked()
+        if labeled_button(ui, Icon::Close, "Take it off this page", Weight::Plain).explained(&hints::import::PUT_AWAY).clicked()
         {
             asks.push(ImportAsk::PutAway(package.path.clone()));
         }
@@ -246,7 +249,8 @@ fn what_to_know(ui: &mut egui::Ui, known: &KnownPackage, around: &Around)
     let colors = colors(ui);
     if known.outline.needs_review
     {
-        notice(ui, Icon::Warning, colors.warning, "Have a look at its files: a package like this one waits for your word after the import, before the game starts with it.");
+        let words = "Have a look at its files: a package like this one waits for your word after the import, before the game starts with it.";
+        notice(ui, Icon::Warning, colors.warning, words).explained(&hints::import::WAITS_FOR_YOU);
     }
     if let Some(shared) = shared_in_words(known, around)
     {
@@ -259,7 +263,10 @@ fn what_to_know(ui: &mut egui::Ui, known: &KnownPackage, around: &Around)
             0 => "This one would win them.".to_string(),
             lost => format!("This one would lose {}.", counted(lost, "of them", "of them")),
         };
-        notice(ui, Icon::Warning, colors.warning, &format!("{}. {end}", as_sentence(&format!("it {shared}")).trim_end_matches('.')));
+        let shared_with = known.comparison.iter().flat_map(|comparison| return &comparison.shared).take(MOST_SHARING);
+        let now: Vec<String> = shared_with.map(|(id, count)| return format!("{} with {}", counted(*count, "file", "files"), around.name(id))).collect();
+        let text = format!("{}. {end}", as_sentence(&format!("it {shared}")).trim_end_matches('.'));
+        notice(ui, Icon::Warning, colors.warning, &text).explained(hints::import::SHARES.now(now.join("\n")));
     }
     if !known.outline.warnings.is_empty()
     {
@@ -267,7 +274,7 @@ fn what_to_know(ui: &mut egui::Ui, known: &KnownPackage, around: &Around)
             let list = LongList::new(ui, "package_warnings", [known.outline.warnings.len(), FIRST_WARNINGS]);
             for warning in known.outline.warnings.iter().take(list.shown(ui))
             {
-                ui.add(egui::Label::new(as_sentence(warning)).wrap());
+                ui.add(egui::Label::new(as_sentence(warning)).wrap()).explained(&hints::import::PACKAGE_WARNING);
             }
             list.more_button(ui);
         });
@@ -289,7 +296,7 @@ fn options_of(ui: &mut egui::Ui, package: &mut TrayPackage)
     let groups = groups_of(options);
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = CONTROL_GAP;
-        overline(ui, &format!("Parts to choose from  \u{b7}  {taken} of {}", options.len()));
+        overline(ui, hints::import::PARTS.named(format!("Parts to choose from  \u{b7}  {taken} of {}", options.len())));
         ui.add_enabled_ui(can_choose, |ui| {
             for group in &groups
             {
@@ -299,14 +306,15 @@ fn options_of(ui: &mut egui::Ui, package: &mut TrayPackage)
                     ui.spacing_mut().item_spacing = Vec2::splat(CONTROL_GAP);
                     if is_one_of
                     {
-                        ui.label(theme::muted(ui, "One of")).on_hover_text("They bring the same files, so only one of them can count");
+                        ui.label(theme::muted(ui, "One of")).explained(&hints::import::ONE_OF);
                     }
                     for option in group.iter().take(list.shown(ui))
                     {
                         let mut is_on = package.is_chosen(option);
                         let icon = if is_on { Icon::Check } else { Icon::Plus };
-                        let hint = format!("{}\n{}", option.source, counted(option.files, "file", "files"));
-                        if toggle(ui, &mut is_on, icon, short_name(option, options)).on_hover_text(hint).clicked()
+                        let now = format!("{}, {}", counted(option.files, "file", "files"), if is_on { "chosen" } else { "left out" });
+                        let said = hints::import::PART.named(&option.source).now(now).refused(if can_choose { "" } else { "Parts can be chosen only before the import" });
+                        if toggle(ui, &mut is_on, icon, short_name(option, options)).explained(said).clicked()
                         {
                             chosen = Some((option.source.clone(), is_on));
                         }
@@ -367,11 +375,11 @@ fn sides_of_package(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Aroun
     };
     let brought = known.comparison.as_ref().map_or(0, |comparison| return comparison.entries.len());
     let sides = [
-        (PackageSide::Files, "Goes into the game", brought),
-        (PackageSide::Steps, "To do by hand", known.outline.steps.len()),
-        (PackageSide::Texts, "Texts", known.outline.texts.len()),
-        (PackageSide::Advice, "What the texts say", known.proposals.len()),
-        (PackageSide::LeftOut, "Stays in the library", known.left_out()),
+        (PackageSide::Files, &hints::import::SIDE_FILES, brought),
+        (PackageSide::Steps, &hints::import::SIDE_STEPS, known.outline.steps.len()),
+        (PackageSide::Texts, &hints::import::SIDE_TEXTS, known.outline.texts.len()),
+        (PackageSide::Advice, &hints::import::SIDE_ADVICE, known.proposals.len()),
+        (PackageSide::LeftOut, &hints::import::SIDE_LEFT_OUT, known.left_out()),
     ];
     // What it had may be gone after another choice of its parts.
     if sides.iter().any(|(own, _, count)| return own == side && *count == 0)
@@ -381,21 +389,21 @@ fn sides_of_package(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Aroun
     let mut fold = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::splat(CONTROL_GAP);
-        for (own, name, count) in sides
+        for (own, hint, count) in sides
         {
             if count > 0 || own == PackageSide::Files
             {
-                choice(ui, side, own, name, Some(count));
+                choice(ui, side, own, hint.name, Some(count)).explained(hint);
             }
         }
         if *side == PackageSide::Files && brought > 0
         {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if icon_button(ui, Icon::CloseAll, "Close all folders").clicked()
+                if icon_button(ui, Icon::CloseAll, &hints::content::CLOSE_ALL).clicked()
                 {
                     fold = Some(false);
                 }
-                if icon_button(ui, Icon::OpenAll, "Open all folders").clicked()
+                if icon_button(ui, Icon::OpenAll, &hints::content::OPEN_ALL).clicked()
                 {
                     fold = Some(true);
                 }
@@ -421,7 +429,7 @@ fn sides_of_package(ui: &mut egui::Ui, package: &mut TrayPackage, around: &Aroun
         {
             let kinds: Vec<String> =
                 comparison.kinds.iter().take(MOST_KINDS).map(|(kind, count)| return format!("{count} {}", kind.short_label())).collect();
-            told(ui, &kinds.join("  \u{b7}  "));
+            told_line(ui, &kinds.join("  \u{b7}  ")).explained(&hints::import::KINDS);
         }
         let id = known.outline.mod_id.clone();
         let look = TreeLook { entries: &comparison.entries, names: &comparison.names, pictures: &around.pictures, rules: &[], newcomer: Some(&id) };
@@ -475,13 +483,13 @@ fn steps_by_hand(ui: &mut egui::Ui, steps: &[ManualPayload])
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.horizontal(|ui| {
-                Chip::new(&step.tool, false).icon(Icon::Dumbbell).show(ui);
-                ui.add(egui::Label::new(theme::strong(ui, step.path.as_str(), theme::BODY_SIZE)).truncate());
+                Chip::new(&step.tool, false).icon(Icon::Dumbbell).show(ui).explained(hints::import::STEP_TOOL.now(&step.tool));
+                ui.add(egui::Label::new(theme::strong(ui, step.path.as_str(), theme::BODY_SIZE)).truncate()).explained(&hints::import::STEP_FILE);
             });
             told(ui, &as_sentence(&step.reason));
             if let Some(evidence) = &step.readme_evidence
             {
-                told(ui, &format!("\u{201c}{evidence}\u{201d}"));
+                told_line(ui, &format!("\u{201c}{evidence}\u{201d}")).explained(&hints::import::STEP_WORDS);
             }
         });
     }
@@ -498,8 +506,8 @@ fn left_out(ui: &mut egui::Ui, known: &KnownPackage)
         for file in files.iter().take(list.shown(ui))
         {
             let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
-            let size = human_bytes(file.bytes);
-            fact_line(ui, &size, &if folder.is_empty() { name.to_string() } else { format!("{name}  \u{b7}  {folder}") });
+            let size = hints::import::LEFT_OUT_FILE.named(human_bytes(file.bytes));
+            fact_line(ui, size, &if folder.is_empty() { name.to_string() } else { format!("{name}  \u{b7}  {folder}") });
         }
     });
     list.more_button(ui);

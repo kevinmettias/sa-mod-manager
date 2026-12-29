@@ -7,6 +7,8 @@ use std::collections::HashSet;
 use super::super::MapAction;
 use super::super::markers::{draw_count, look_of_marker};
 use super::super::super::compact_text::distance_in_words;
+use super::super::super::hint::Explained;
+use super::super::super::hints::marker_card as hints;
 use super::super::super::super::theme::colors;
 use super::super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
 use crate::capabilities::world_map::MapMarker;
@@ -111,8 +113,8 @@ pub(super) fn near_tiles(ui: &mut egui::Ui, map: &ShownMap, near: &[Near]) -> Op
             }
             let far = distance_in_words(*away, map.model.layout.routes.is_in_metres).map(|far| return format!(", {far} from here")).unwrap_or_default();
             let more = count.checked_sub(1).filter(|more| return *more > 0).map(|more| return format!("\nand {more} more around here"));
-            let hint = format!("{}\n{}{far}{}", marker.item_name, map.category_name(&marker.category), more.unwrap_or_default());
-            tile.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint);
+            let now = format!("{}{far}{}", map.category_name(&marker.category), more.unwrap_or_default());
+            tile.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::NEAR_TILE.named(&marker.item_name).now(now));
         }
     });
     return action;

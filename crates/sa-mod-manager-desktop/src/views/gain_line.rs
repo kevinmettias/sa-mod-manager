@@ -2,6 +2,8 @@
 //! keeps quiet, and what came grows on at its end when its card is new.
 
 use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
+use super::hint::Explained;
+use super::hints;
 use super::super::theme::{self, colors};
 
 const HEIGHT: f32 = 6.0;
@@ -24,7 +26,7 @@ const GROWS: f64 = 0.8;
 pub(super) fn gain_line(ui: &mut egui::Ui, [left, right]: [f32; 2], [before, after]: [&str; 2])
 {
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), egui::Sense::hover());
-    let response = response.on_hover_text("The game's own percentage, before and after");
+    let response = response.explained(hints::story::GAIN_LINE.now(format!("{before}% before, {after}% after.")));
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("From {before}% to {after}%")));
     let colors = colors(ui);
     let quiet = egui::FontId::proportional(theme::SMALL_SIZE);

@@ -5,6 +5,8 @@ use eframe::egui;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
 use super::super::chips::{Chip, badge};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{ListLine, list_lines, titled_card, told};
 use super::ManualStepTarget;
@@ -31,7 +33,7 @@ impl ManagerWindow
         let id = item.config.id.as_str();
         if item.config.manual_payloads.is_empty()
         {
-            titled_card(ui, Icon::Check, "Nothing to do", |ui| told(ui, "The manager puts all of this mod into the game by itself."));
+            titled_card(ui, Icon::Check, &hints::mods::NOTHING_TO_DO, |ui| told(ui, "The manager puts all of this mod into the game by itself."));
             return;
         }
         self.steps_card(ui, item);
@@ -46,12 +48,12 @@ impl ManagerWindow
         };
         let mut is_read = false;
         let mut asked = None;
-        titled_card(ui, Icon::Game, "What they write in the game", |ui| match &details.step_targets
+        titled_card(ui, Icon::Game, &hints::mods::WHAT_THEY_WRITE, |ui| match &details.step_targets
         {
             None =>
             {
                 told(ui, "The packages for the tools say which files of the game they write. Reading them shows where two mods write the same one.");
-                is_read = labeled_button(ui, Icon::Reload, "Read them", Weight::Plain).clicked();
+                is_read = labeled_button(ui, Icon::Reload, "Read them", Weight::Plain).explained(&hints::mods::READ_THEM).clicked();
             }
             Some(targets) if targets.is_empty() => told(ui, "None of them says which file it writes."),
             Some(targets) => asked = written_files(ui, targets, id),
@@ -74,7 +76,7 @@ impl ManagerWindow
     {
         let peers = self.mod_info.as_ref().map(|details| return &details.manual_step_peers);
         let warning = colors(ui).warning;
-        titled_card(ui, Icon::Edit, "To do by hand", |ui| {
+        titled_card(ui, Icon::Edit, &hints::mods::STEPS_BY_HAND, |ui| {
             told(ui, "The manager does not copy these files. Each line says what to do with it.");
             list_lines(ui, |ui| {
                 for step in &item.config.manual_payloads
@@ -89,18 +91,25 @@ impl ManagerWindow
                         .map(String::as_str)
                         .filter(|other| return *other != item.config.id)
                         .collect();
+                    let mut is_at_badge = false;
                     let response = line.show(ui, |ui| {
                         if let Some(group) = &step.choice_group
                         {
-                            badge(ui, "Choose one", warning).on_hover_text(format!("Use only one of the files for {group}"));
+                            let one = badge(ui, "Choose one", warning).explained(hints::mods::CHOOSE_ONE.now(format!("For {group}")));
+                            is_at_badge |= one.contains_pointer();
                         }
                         if !others.is_empty()
                         {
-                            badge(ui, "Shared", warning).on_hover_text(format!("{} has it too. Use it only once", others.join(", ")));
+                            let shared = badge(ui, "Shared", warning).explained(hints::mods::ONLY_ONCE.now(format!("Also in {}", others.join(", "))));
+                            is_at_badge |= shared.contains_pointer();
                         }
                     });
-                    let evidence = step.readme_evidence.as_ref().map(|evidence| return format!("\n{evidence}")).unwrap_or_default();
-                    response.on_hover_text(format!("{}{evidence}", step.path));
+                    // A badge speaks for itself, and two hints at once would hide each other.
+                    if !is_at_badge
+                    {
+                        let evidence = step.readme_evidence.as_ref().map(|evidence| return format!("\n{evidence}")).unwrap_or_default();
+                        response.explained(hints::mods::STEP_LINE.named(name).now(format!("{}{evidence}", step.path)));
+                    }
                     ui.horizontal(|ui| {
                         ui.add_space(REASON_INDENT);
                         ui.add(egui::Label::new(theme::muted(ui, as_sentence(&step.reason))).wrap());
@@ -138,15 +147,14 @@ fn written_files(ui: &mut egui::Ui, targets: &[ManualStepTarget], id: &str) -> O
     let open = targets.iter().filter(is_open).count();
     if open > 0
     {
-        let hint = "Where several mods write a file and nothing is chosen, use the one that is furthest down in the list";
-        if labeled_button(ui, Icon::Check, "Choose by the order of the mods", Weight::Plain).on_hover_text(hint).clicked()
+        if labeled_button(ui, Icon::Check, "Choose by the order of the mods", Weight::Plain).explained(&hints::mods::USE_ORDER).clicked()
         {
             asked = Some(Ask::UseOrder);
         }
     }
     for target in targets
     {
-        ui.add(egui::Label::new(egui::RichText::new(&target.target).monospace()).truncate()).on_hover_text(&target.target);
+        ui.add(egui::Label::new(egui::RichText::new(&target.target).monospace()).truncate()).explained(hints::mods::WRITTEN_FILE.now(&target.target));
         if target.providers.len() < LEAST_TO_CHOOSE
         {
             continue;
@@ -156,7 +164,8 @@ fn written_files(ui: &mut egui::Ui, targets: &[ManualStepTarget], id: &str) -> O
             {
                 let is_used = target.chosen.as_ref().is_some_and(|chosen| return chosen.eq_ignore_ascii_case(provider));
                 let name = if provider == id { "This mod" } else { provider.as_str() };
-                if Chip::new(name, is_used).show(ui).on_hover_text("Use the file of this one").clicked()
+                let now = if is_used { "Its version is chosen" } else { "" };
+                if Chip::new(name, is_used).show(ui).explained(hints::mods::WRITTEN_BY.named(name).now(now)).clicked()
                 {
                     // A second click takes the choice back.
                     asked = Some(if is_used

@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
 use super::super::page_parts::{ListLine, counted, list_lines, titled_card, told};
@@ -16,7 +18,7 @@ impl ManagerWindow
         let versions = self.mod_info.as_ref().and_then(|details| return details.versions.as_ref());
         let is_busy = self.is_busy();
         let mut wanted: Option<String> = None;
-        titled_card(ui, Icon::Clock, "Earlier versions", |ui| {
+        titled_card(ui, Icon::Clock, &hints::mods::EARLIER, |ui| {
             let Some(versions) = versions else
             {
                 ui.spinner();
@@ -35,13 +37,17 @@ impl ManagerWindow
                     let about = format!("Kept {} {}  ·  {}, {}", ago(version.captured_unix), occasion(&version.reason), counted(version.files, "file", "files"), human_bytes(version.bytes));
                     let line = ListLine { icon: Icon::Clock, color: colors(ui).muted, title: &title, told: &about, is_chosen: false };
                     let response = line.show(ui, |ui| {
-                        let is_clicked = ui.add_enabled_ui(!is_busy, |ui| return labeled_button(ui, Icon::Reload, "Go back to it", Weight::Plain).clicked()).inner;
-                        if is_clicked
+                        let why_not = if is_busy { "The manager is still busy with something else" } else { "" };
+                        let button = ui.add_enabled_ui(!is_busy, |ui| {
+                            return labeled_button(ui, Icon::Reload, "Go back to it", Weight::Plain).explained(hints::mods::GO_BACK.refused(why_not));
+                        });
+                        if button.inner.clicked()
                         {
                             wanted = Some(version.key.clone());
                         }
                     });
-                    response.on_hover_text(format!("{}\n{}", local_datetime(version.captured_unix), version.key));
+                    let now = format!("{}, stored as {}", local_datetime(version.captured_unix), version.key);
+                    response.explained(hints::mods::KEPT_VERSION.named(&title).now(now));
                 }
             });
         });

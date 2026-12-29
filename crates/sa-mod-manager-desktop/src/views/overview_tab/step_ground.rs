@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 use eframe::egui::{self, Color32, CornerRadius, Rect, Shape, Vec2, pos2};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::super::window::{GameArt, fade_shape};
 use crate::theme;
 
@@ -47,7 +49,8 @@ impl StepGround
         {
             return false;
         }
-        let (place, _) = ui.allocate_exact_size(room, egui::Sense::hover());
+        let (place, sign) = ui.allocate_exact_size(room, egui::Sense::hover());
+        sign.explained(&hints::overview::OPEN_GAME);
         return name.is_none_or(|(art, size)| return art.paint_name(ui.painter(), Rect::from_center_size(place.center(), size), self.strength));
     }
 

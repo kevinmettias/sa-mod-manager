@@ -5,6 +5,8 @@ use eframe::egui::{self, CornerRadius, Margin, Sense, Stroke, Vec2, vec2};
 use super::super::super::window::ManagerWindow;
 use super::super::cards::{CARD_GAP, overline};
 use super::super::crash_words::{crash_meaning, crash_place, files_left, how_often, open_left_file};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::mod_tile::paint_mod_tile;
 use super::super::moments::{day_named, lasting, moment_named};
@@ -49,7 +51,7 @@ impl ManagerWindow
             columns_from(LEAST_COLUMN, ui, self, [
                 PageColumn::new(1.0, |window, ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    overline(ui, "What it says");
+                    overline(ui, &hints::launch::CRASH_MEANING);
                     ui.add(egui::Label::new(crash_meaning(&known)).wrap());
                     let history = window.crash_watch.shown();
                     told(ui, &how_often(&history.at_place_of(&known.crash)));
@@ -69,14 +71,16 @@ impl ManagerWindow
     {
         let colors = colors(ui);
         ui.horizontal(|ui| {
-            let (sign, _) = ui.allocate_exact_size(Vec2::splat(SIGN_SIDE), Sense::hover());
+            let (sign, mark) = ui.allocate_exact_size(Vec2::splat(SIGN_SIDE), Sense::hover());
+            mark.explained(&hints::launch::LAST_CRASH);
             ui.painter().rect_filled(sign, CornerRadius::same(theme::CONTROL_CORNER), theme::mixed(colors.surface, colors.danger, 0.24));
             Icon::Warning.paint(ui.painter(), sign.center(), SIGN_SIDE * 0.5, colors.danger);
             ui.add_space(4.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 let place = crash_place(known, |id| return self.title_of_mod(id));
-                ui.add(egui::Label::new(theme::strong(ui, format!("The last run crashed {place}"), theme::SUBTITLE_SIZE)).wrap());
+                let title = format!("The last run crashed {place}");
+                ui.add(egui::Label::new(theme::strong(ui, title.as_str(), theme::SUBTITLE_SIZE)).wrap()).explained(hints::launch::LAST_CRASH.named(title));
                 let length = known.crash.ran_for_seconds.map(|seconds| return format!(", after {}", lasting(seconds))).unwrap_or_default();
                 let facts = format!(
                     "{}{length}  \u{b7}  {} at {}",
@@ -84,7 +88,7 @@ impl ManagerWindow
                     known.crash.exception(),
                     known.crash.place()
                 );
-                ui.add(egui::Label::new(theme::muted(ui, facts)).wrap());
+                ui.add(egui::Label::new(theme::muted(ui, facts)).wrap()).explained(&hints::launch::CRASH_FACTS);
             });
         });
     }
@@ -95,11 +99,11 @@ impl ManagerWindow
     {
         let Some(since) = self.since_it_ran_well(known) else
         {
-            overline(ui, "Since it last ran well");
+            overline(ui, &hints::launch::SINCE_GOOD_RUN);
             told(ui, "There is no record of a run with this profile that went well before.");
             return;
         };
-        overline(ui, &format!("Since it last ran well, {} for {}", day_named(since.ended_unix), lasting(since.lasted)));
+        overline(ui, hints::launch::SINCE_GOOD_RUN.named(format!("Since it last ran well, {} for {}", day_named(since.ended_unix), lasting(since.lasted))));
         match since.mods
         {
             None => told(ui, "Which mods were on in that run was not noted yet, so what changed since cannot be told."),
@@ -149,7 +153,8 @@ impl ManagerWindow
         let room = state_at - 26.0 - tile.right() - 10.0;
         let name = super::super::mod_tile::cut(ui, &title, egui::FontId::proportional(theme::BODY_SIZE), colors.text, room);
         ui.painter().galley(egui::pos2(tile.right() + 10.0, line.center().y - name.size().y / 2.0), name, colors.text);
-        if response.clicked()
+        let why_not = if is_there { "" } else { "It is no longer in the library, so there are no details to open." };
+        if response.explained(hints::launch::CHANGED_MOD.named(&title).now(&words).refused(why_not)).clicked()
         {
             self.open_mod_details(id);
         }
@@ -159,23 +164,23 @@ impl ManagerWindow
     {
         ui.horizontal_wrapped(|ui| {
             if let Some(id) = known.of_mod.as_deref()
-                && labeled_button(ui, Icon::Edit, "Look at the mod", Weight::Plain).clicked()
+                && labeled_button(ui, Icon::Edit, "Look at the mod", Weight::Plain).explained(&hints::launch::CRASH_MOD).clicked()
             {
                 self.open_mod_details(id);
             }
-            for (words, path) in files_left(&known.crash.files)
+            for (hint, path) in files_left(&known.crash.files)
             {
-                if labeled_button(ui, Icon::File, words, Weight::Plain).on_hover_text(path.display().to_string()).clicked()
+                if labeled_button(ui, Icon::File, hint.name, Weight::Plain).explained(hint.about(path.display().to_string())).clicked()
                 {
                     open_left_file(path);
                 }
             }
-            if labeled_button(ui, Icon::Health, "Check the health", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Health, "Check the health", Weight::Plain).explained(&hints::launch::CRASH_HEALTH).clicked()
             {
                 self.tab = UiTab::Health;
             }
             if self.crash_watch.shown().crashes.len() > 1
-                && labeled_button(ui, Icon::Telemetry, "Every crash", Weight::Plain).on_hover_text("By place and day, on the Telemetry page").clicked()
+                && labeled_button(ui, Icon::Telemetry, "Every crash", Weight::Plain).explained(&hints::launch::EVERY_CRASH).clicked()
             {
                 self.tab = UiTab::Telemetry;
             }

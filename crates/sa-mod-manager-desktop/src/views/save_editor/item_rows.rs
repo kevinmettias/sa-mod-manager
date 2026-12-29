@@ -68,7 +68,7 @@ pub(super) fn describe_rows(loaded: &mut SaveEditorLoaded, route: &SaveRoute, by
         let described = SaveEditorRow {
             limited: limited.map(|(field, _)| return Box::new((*field).clone())),
             note: first.description.trim().to_string(),
-            details: package_details(first),
+            details: package_details(first, row.editable && !is_closed),
             transfer: transfer.clone(),
             editable: row.editable && !is_closed,
             is_closed,

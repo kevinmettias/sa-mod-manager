@@ -3,6 +3,8 @@
 use eframe::egui::{self, Align, Layout};
 use super::super::chips::badge;
 use super::super::clip_text;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::compact_text::as_sentence;
 use super::super::page_parts::{LongList, counted, fold_card, told};
@@ -33,7 +35,7 @@ pub(super) fn readme_advice<'a>(ui: &mut egui::Ui, proposals: &'a [ReadmeProposa
     list.more_button(ui);
     if !notes.is_empty()
     {
-        fold_card(Icon::Eye, "How they were followed", &counted(notes.len(), "note", "notes")).show(ui, |ui| {
+        fold_card(Icon::Eye, &hints::import::HOW_FOLLOWED, &counted(notes.len(), "note", "notes")).show(ui, |ui| {
             for note in notes
             {
                 told(ui, &as_sentence(note));
@@ -58,29 +60,30 @@ fn is_readme_proposal_accepted(ui: &mut egui::Ui, proposal: &ReadmeProposal, is_
         ui.set_min_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 5.0;
         ui.horizontal(|ui| {
-            let mut hint = format!("Read with {:.0}% certainty", proposal.confidence * PERCENT_SCALE);
+            let mut now = format!("Read with {:.0}% certainty", proposal.confidence * PERCENT_SCALE);
             for reason in &proposal.reasons
             {
-                hint.push('\n');
-                hint.push_str(&as_sentence(reason));
+                now.push('\n');
+                now.push_str(&as_sentence(reason));
             }
-            badge(ui, action_in_words(&proposal.action), color).on_hover_text(hint);
+            let action = action_in_words(&proposal.action);
+            badge(ui, action, color).explained(hints::import::ADVICE_KIND.named(action).now(now));
             if let (Some(source), Some(target)) = (&proposal.source, &proposal.target)
             {
-                ui.label(theme::strong(ui, format!("{source}  \u{2192}  {target}"), theme::BODY_SIZE));
+                ui.label(theme::strong(ui, format!("{source}  \u{2192}  {target}"), theme::BODY_SIZE)).explained(&hints::import::ADVICE_MOVE);
             }
             // It is written into the settings of the mod, which there are after the import.
             if is_imported && is_readme_proposal_actionable(proposal)
             {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let hint = "Put these files there from now on, beside what the mod brings already";
-                    is_accepted = labeled_button(ui, Icon::Plus, "Follow this", Weight::Plain).on_hover_text(hint).clicked();
+                    is_accepted = labeled_button(ui, Icon::Plus, "Follow this", Weight::Plain).explained(&hints::import::FOLLOW).clicked();
                 });
             }
         });
         let quote = format!("\u{201c}{}\u{201d}", clip_text(proposal.evidence.trim(), README_EVIDENCE_CLIP));
-        ui.add(egui::Label::new(quote).wrap()).on_hover_text(&proposal.evidence);
-        told(ui, &format!("{}, line {}", proposal.source_readme, proposal.line_number));
+        ui.add(egui::Label::new(quote).wrap()).explained(hints::import::ADVICE_QUOTE.now(proposal.evidence.trim()));
+        let place = theme::muted(ui, format!("{}, line {}", proposal.source_readme, proposal.line_number));
+        ui.add(egui::Label::new(place).wrap()).explained(&hints::import::ADVICE_PLACE);
     });
     return is_accepted;
 }

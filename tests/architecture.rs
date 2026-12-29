@@ -1253,3 +1253,36 @@ fn the_package_guide_names_everything_a_package_can_use()
     assert!(names > 80, "the lists were not found: {names} names");
     assert!(missing.is_empty(), "docs/package-authors.md does not name: {missing:?}");
 }
+
+/// The window explains everything with one card, which says what a thing is, what it
+/// is good for and when to use it. The drawing library's own hints say less, and
+/// the list of what is not explained yet does not know them.
+#[test]
+fn the_window_explains_itself_with_one_card()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let card = "crates/sa-mod-manager-desktop/src/views/hint.rs";
+    // Pages whose explanations are still to be written. One that has them comes off this list.
+    let unexplained = ["views/bytes_tab", "views/memory_tab"];
+    let mut waiting = std::collections::BTreeSet::new();
+    let others = [" on hover text ", " on hover ui ", " on disabled hover text ", " on disabled hover ui ", " show tooltip "];
+    let mut found = Vec::new();
+    for (name, file) in program_files(root).iter().filter(|(name, _)| return name.contains("sa-mod-manager-desktop") && name.as_str() != card)
+    {
+        let text = fs::read_to_string(file).expect("a source file");
+        for (line, words) in lines_of_the_program(&text)
+        {
+            if others.iter().any(|other| return words_of_code(words).contains(other))
+            {
+                if let Some(page) = unexplained.iter().find(|page| return name.contains(**page))
+                {
+                    waiting.insert(*page);
+                    continue;
+                }
+                found.push(format!("{name}:{line}: {}", words.trim()));
+            }
+        }
+    }
+    assert_eq!(waiting.into_iter().collect::<Vec<_>>(), unexplained, "a page that explains itself now comes off the list");
+    assert!(found.is_empty(), "say it with `.explained(&hints::...)` or `.explained_by(...)`:\n{}", found.join("\n"));
+}

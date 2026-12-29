@@ -199,7 +199,7 @@ impl ManagerWindow
                     ui.selectable_value(&mut bytes.search_kind, id.to_string(), words);
                 }
             });
-            let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, ["Find in the file", "Bytes in hex with ?? for any, a text, a number, or two numbers with .. between them"]);
+            let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, super::hint::Said::from("Find in the file").about("Bytes in hex with ?? for any, a text, a number, or two numbers with .. between them"));
             if std::mem::take(&mut bytes.wants_search)
             {
                 field.request_focus();

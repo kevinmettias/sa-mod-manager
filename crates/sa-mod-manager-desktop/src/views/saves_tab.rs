@@ -5,6 +5,8 @@ use eframe::egui;
 use crate::views::switch::switch_line;
 use super::cards::{CARD_GAP, fold};
 use super::chips::choice;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::moments::ago;
 use super::map_view::saved_spot::SpotPictures;
@@ -151,11 +153,11 @@ impl ManagerWindow
 
     fn more_about_saves(&mut self, ui: &mut egui::Ui)
     {
-        card_group(ui, "More about saves", |ui| {
-            fold_card(Icon::Sliders, "Backups and save folder", "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
-            fold_card(Icon::Search, "Which mods was a save made with?", "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));
+        card_group(ui, &hints::saves::MORE, |ui| {
+            fold_card(Icon::Sliders, &hints::saves::POLICY, "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
+            fold_card(Icon::Search, &hints::saves::RECONSTRUCT, "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));
             let count = format!("{} kept", self.save_panel.provenance.len());
-            fold_card(Icon::Clock, "History of saves", &count).show(ui, |ui| self.save_provenance(ui));
+            fold_card(Icon::Clock, &hints::saves::HISTORY, &count).show(ui, |ui| self.save_provenance(ui));
         });
     }
 
@@ -163,22 +165,22 @@ impl ManagerWindow
     {
         let root = self.save_panel.policy.as_ref().and_then(|policy| return policy.save_root.as_ref());
         let folder = root.map_or_else(|| return "The saves of this game and their copies".to_string(), |root| return root.display().to_string());
-        page_head(ui, "Saves", &folder, |ui| {
-            if icon_button(ui, Icon::Reload, "Look at the save folder again").clicked()
+        let copies_nothing = self.save_panel.policy.as_ref().is_some_and(|policy| return policy.mode.label() == "off");
+        let no_copy = if copies_nothing { "Do nothing is chosen under Backups and save folder, so no copy would be made" } else { "" };
+        page_head(ui, &hints::saves::SAVES, &folder, |ui| {
+            if icon_button(ui, Icon::Reload, &hints::saves::LOOK_AGAIN).clicked()
             {
                 self.refresh_saves();
             }
-            if labeled_button(ui, Icon::Edit, "Save editor", Weight::Plain).on_hover_text("Inspect and edit every field of a compatible save").clicked()
+            if labeled_button(ui, Icon::Edit, "Save editor", Weight::Plain).explained(&hints::saves::OPEN_EDITOR).clicked()
             {
                 self.reopen_save_editor();
             }
-            if labeled_button(ui, Icon::Flag, "Record", Weight::Plain)
-                .on_hover_text("Record current saves under the selected profile (for manual launches)")
-                .clicked()
+            if labeled_button(ui, Icon::Flag, "Record", Weight::Plain).explained(&hints::saves::RECORD).clicked()
             {
                 self.record_saves_now();
             }
-            if labeled_button(ui, Icon::Copy, "Snapshot now", Weight::Main).on_hover_text("Copy the current saves to the backup folder").clicked()
+            if labeled_button(ui, Icon::Copy, "Snapshot now", Weight::Main).explained(hints::saves::SNAPSHOT_NOW.refused(no_copy)).clicked()
             {
                 self.snapshot_saves_now();
             }
@@ -208,7 +210,7 @@ impl ManagerWindow
             Some(Err(reason)) =>
             {
                 let warning = colors(ui).warning;
-                titled_card(ui, Icon::Person, "Saves of this profile", |ui| {
+                titled_card(ui, Icon::Person, &hints::saves::OF_PROFILE, |ui| {
                     ui.colored_label(warning, format!("The save set could not be read: {reason}"));
                 });
                 None
@@ -216,7 +218,7 @@ impl ManagerWindow
             Some(Ok(Some(history))) =>
             {
                 let mut action = None;
-                titled_card(ui, Icon::Person, "Saves of this profile", |ui| {
+                titled_card(ui, Icon::Person, &hints::saves::OF_PROFILE, |ui| {
                     told(ui, &format!("The next launch of this profile puts these in the game's folder. Save set: {}", history.set));
                     match history.active()
                     {
@@ -227,9 +229,8 @@ impl ManagerWindow
                 let earlier = history.others().count();
                 if earlier > 0
                 {
-                    let title = "Saves of this profile from before";
                     let count = format!("{earlier} kept; any of them can be gone back to");
-                    fold_card(Icon::Clock, title, &count).show(ui, |ui| {
+                    fold_card(Icon::Clock, &hints::saves::OF_PROFILE_BEFORE, &count).show(ui, |ui| {
                         let list = LongList::new(ui, "set_history", [earlier, FIRST_SAVES]);
                         for revision in history.others().take(list.shown(ui))
                         {
@@ -263,7 +264,6 @@ impl ManagerWindow
     /// one line says so and opens them.
     fn save_slots(&mut self, ui: &mut egui::Ui, pictures: &mut Option<SpotPictures<'_>>)
     {
-        const TITLE: &str = "Saves in the game's folder";
         let above = match &self.save_panel.set
         {
             Some(Ok(Some(history))) => history.active(),
@@ -274,11 +274,11 @@ impl ManagerWindow
         {
             let count = self.save_panel.files.len();
             let about = if count == 1 { "The save above".to_string() } else { format!("The same {count} saves as above") };
-            fold_card(Icon::Saves, TITLE, &about).show(ui, |ui| action = self.save_slot_lines(ui, pictures));
+            fold_card(Icon::Saves, &hints::saves::IN_FOLDER, &about).show(ui, |ui| action = self.save_slot_lines(ui, pictures));
         }
         else
         {
-            titled_card(ui, Icon::Saves, TITLE, |ui| action = self.save_slot_lines(ui, pictures));
+            titled_card(ui, Icon::Saves, &hints::saves::IN_FOLDER, |ui| action = self.save_slot_lines(ui, pictures));
         }
         self.apply_save_action(action);
     }
@@ -324,23 +324,23 @@ impl ManagerWindow
     fn save_snapshots(&mut self, ui: &mut egui::Ui)
     {
         let mut restored = None;
-        titled_card(ui, Icon::Copy, "Snapshots", |ui| {
+        titled_card(ui, Icon::Copy, &hints::saves::SNAPSHOTS, |ui| {
             if self.save_panel.snapshots.is_empty()
             {
                 told(ui, "No copy of the saves was made yet. Snapshot now makes one, and so does each launch unless that is switched off below.");
                 return;
             }
-            switch_line(ui, &mut self.save_panel.force_restore, "Allow overwriting newer saves")
-                .on_hover_text("Without this, restoring a snapshot refuses when the live save is newer");
+            switch_line(ui, &mut self.save_panel.force_restore, "Allow overwriting newer saves").explained(&hints::saves::OVERWRITE_NEWER);
             let days = days_of(&self.save_panel.snapshots, unix_now());
             let list = LongList::new(ui, "save_snapshots", [days.len(), FIRST_DAYS]);
             for (index, (day, snapshots)) in days.iter().take(list.shown(ui)).enumerate()
             {
                 let count = if snapshots.len() == 1 { "1 snapshot".to_string() } else { format!("{} snapshots", snapshots.len()) };
                 let title = theme::strong(ui, format!("{day}  ·  {count}"), theme::BODY_SIZE);
-                fold(title).id_salt(("snapshots_of", day)).default_open(index == 0).show_unindented(ui, |ui| {
+                let folded = fold(title).id_salt(("snapshots_of", day)).default_open(index == 0).show_unindented(ui, |ui| {
                     restored = self.snapshot_lines(ui, snapshots).or(restored.take());
                 });
+                folded.header_response.explained(hints::saves::SNAPSHOT_DAY.named(day.as_str()).now(count));
             }
             list.more_button(ui);
         });
@@ -373,13 +373,14 @@ impl ManagerWindow
                 let taken = local_datetime(snapshot.created_unix);
                 let line = ListLine { icon: Icon::Copy, color, title: time_of(&taken), told: &about, is_chosen: false };
                 let response = line.show(ui, |ui| {
-                    if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).on_hover_text("Put these saves back in the game's folder").clicked()
+                    if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).explained(&hints::saves::RESTORE).clicked()
                     {
                         restored = Some(snapshot.id.clone());
                     }
                 });
-                let saved = newest.map(|save| return format!("\nIts newest save is {}, from {}", save.name, local_datetime(save.mtime_unix)));
-                response.on_hover_text(format!("Taken {taken}{}\n{}", saved.unwrap_or_default(), snapshot.id));
+                let saved = newest.map(|save| return format!("Its newest save is {}, from {}\n", save.name, local_datetime(save.mtime_unix)));
+                let known = format!("{}{}", saved.unwrap_or_default(), snapshot.id);
+                response.explained(hints::saves::SNAPSHOT.named(format!("Snapshot of {taken}")).about(known));
             }
         });
         return restored;
@@ -388,40 +389,44 @@ impl ManagerWindow
     fn save_policy(&mut self, ui: &mut egui::Ui)
     {
         egui::Grid::new("save_policy_grid").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-            ui.label("Before each launch");
+            ui.label("Before each launch").explained(&hints::saves::BEFORE_LAUNCH);
             ui.horizontal(|ui| {
-                for (mode, text) in [("snapshot", "Copy the saves"), ("prompt", "Ask"), ("off", "Do nothing")]
+                // Asking does the same as copying, so it stands here only where it was chosen once.
+                let asks = (self.inputs.save.mode == "prompt").then_some(("prompt", &hints::saves::ASK));
+                for (mode, hint) in [("snapshot", &hints::saves::COPY_SAVES), ("off", &hints::saves::DO_NOTHING)].into_iter().chain(asks)
                 {
-                    choice(ui, &mut self.inputs.save.mode, mode.to_string(), text, None);
+                    choice(ui, &mut self.inputs.save.mode, mode.to_string(), hint.name, None).explained(hint);
                 }
             });
             ui.end_row();
-            ui.label("Snapshots to keep");
+            ui.label("Snapshots to keep").explained(&hints::saves::KEEP);
             ui.add_sized(
                 [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
                 text_field(&mut self.inputs.save.retention_input),
             )
-            .on_hover_text("The newest ones. The last one of each of the 30 days before stays too, for \"Progress over the saves\"");
+            .explained(&hints::saves::KEEP);
             ui.end_row();
-            ui.label("Save folder");
+            ui.label("Save folder").explained(&hints::saves::SAVE_FOLDER);
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 text_field(&mut self.inputs.save.root_input),
-            );
+            )
+            .explained(&hints::saves::SAVE_FOLDER);
             ui.end_row();
-            ui.label("Backup folder");
+            ui.label("Backup folder").explained(&hints::saves::BACKUP_FOLDER);
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 text_field(&mut self.inputs.save.backup_dir_input),
-            );
+            )
+            .explained(&hints::saves::BACKUP_FOLDER);
             ui.end_row();
         });
         ui.horizontal(|ui| {
-            if labeled_button(ui, Icon::Check, "Save for this profile", Weight::Main).on_hover_text("Store these four for the selected profile").clicked()
+            if labeled_button(ui, Icon::Check, "Save for this profile", Weight::Main).explained(&hints::saves::KEEP_POLICY).clicked()
             {
                 self.save_profile_save_policy_from_ui();
             }
-            if ui.button("Use the general settings").on_hover_text("Forget what this profile says, and follow the settings again").clicked()
+            if ui.button("Use the general settings").explained(&hints::saves::GENERAL_POLICY).clicked()
             {
                 self.clear_profile_save_policy();
             }
@@ -437,8 +442,9 @@ impl ManagerWindow
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 text_field(&mut self.inputs.save.query)
                     .hint_text("save path or file name (blank = newest)"),
-            );
-            reconstruct = ui.button("Find out").clicked();
+            )
+            .explained(&hints::saves::WHICH_SAVE);
+            reconstruct = ui.button("Find out").explained(&hints::saves::FIND_OUT).clicked();
         });
         if reconstruct
         {
@@ -446,7 +452,7 @@ impl ManagerWindow
         }
         if let Some(summary) = &self.summaries.reconstruction
         {
-            ui.monospace(summary);
+            ui.monospace(summary).explained(&hints::saves::FOUND_MODS);
         }
     }
 
@@ -462,9 +468,8 @@ impl ManagerWindow
         for record in records.iter().rev().take(list.shown(ui))
         {
             let (when, what) = provenance_line(record);
-            ui.scope(|ui| fact_line(ui, &when.map(ago).unwrap_or_default(), &what))
-                .response
-                .on_hover_text(format!("{}\n{record}", when.map(local_datetime).unwrap_or_default()));
+            let whole = format!("{}\n{record}", when.map(local_datetime).unwrap_or_default());
+            fact_line(ui, hints::saves::HISTORY_NOTE.named(when.map(ago).unwrap_or_default()).about(whole), &what);
         }
         list.more_button(ui);
     }

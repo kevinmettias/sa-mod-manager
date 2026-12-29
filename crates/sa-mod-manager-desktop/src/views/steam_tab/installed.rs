@@ -3,6 +3,8 @@
 
 use eframe::egui;
 use super::play_record::{note, play_time_in_words};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::moments::{day_of, when};
 use super::super::page_parts::{fact_line, fold_card, notice};
@@ -18,35 +20,37 @@ pub(super) fn installed_card(ui: &mut egui::Ui, app: &SteamApp)
     };
     if install.is_update_waiting
     {
-        notice(ui, Icon::Warning, colors(ui).warning, "Steam wants to put another build of the game in. Mods that need this build may stop working after it.");
+        notice(ui, Icon::Warning, colors(ui).warning, "Steam wants to put another build of the game in. Mods that need this build may stop working after it.")
+            .explained(&hints::steam::UPDATE_WAITING);
     }
     let told = install.updated_unix.map(|unix| return format!("Last updated {}", day_of(unix))).unwrap_or_default();
-    fold_card(Icon::Folder, "What is installed", &told).show(ui, |ui| {
-        for (name, value) in facts(app, install)
+    fold_card(Icon::Folder, &hints::steam::INSTALLED, &told).show(ui, |ui| {
+        for (hint, value) in facts(app, install)
         {
-            fact_line(ui, name, &value);
+            fact_line(ui, hint, &value);
         }
         for gap in &app.gaps
         {
-            note(ui, &format!("Not known: {} ({})", gap.about, gap.reason));
+            note(ui, &format!("Not known: {} ({})", gap.about, gap.reason)).explained(&hints::steam::INSTALL_GAP);
         }
     });
 }
 
-fn facts(app: &SteamApp, install: &Install) -> Vec<(&'static str, String)>
+/// What is known, each with the hint that has its name.
+fn facts(app: &SteamApp, install: &Install) -> Vec<(&'static Hint, String)>
 {
-    let mut facts = vec![("Folder", install.folder.display().to_string())];
-    let mut add = |name: &'static str, value: Option<String>| facts.extend(value.map(|value| return (name, value)));
-    add("Build", install.build_id.map(|build| return build.to_string()));
+    let mut facts = vec![(&hints::steam::INSTALL_FOLDER, install.folder.display().to_string())];
+    let mut add = |hint: &'static Hint, value: Option<String>| facts.extend(value.map(|value| return (hint, value)));
+    add(&hints::steam::INSTALL_BUILD, install.build_id.map(|build| return build.to_string()));
     let public = app.catalog.as_ref().and_then(|catalog| return catalog.public_build_id);
-    add("Newest build", public.filter(|public| return Some(*public) != install.build_id).map(|build| return build.to_string()));
-    add("Branch", install.branch.clone());
-    add("Size", install.size_bytes.map(human_bytes));
-    add("Language", install.language.clone());
-    add("Updated", install.updates.map(str::to_string));
+    add(&hints::steam::INSTALL_NEWEST, public.filter(|public| return Some(*public) != install.build_id).map(|build| return build.to_string()));
+    add(&hints::steam::INSTALL_BRANCH, install.branch.clone());
+    add(&hints::steam::INSTALL_SIZE, install.size_bytes.map(human_bytes));
+    add(&hints::steam::INSTALL_LANGUAGE, install.language.clone());
+    add(&hints::steam::INSTALL_UPDATES, install.updates.map(str::to_string));
     let offline = app.played.as_ref().map_or(0, |played| return played.minutes_offline);
-    add("Played offline", (offline > 0).then(|| return play_time_in_words(offline)));
-    add("Started with", app.played.as_ref().and_then(|played| return played.launch_options.clone()));
+    add(&hints::steam::INSTALL_OFFLINE, (offline > 0).then(|| return play_time_in_words(offline)));
+    add(&hints::steam::INSTALL_OPTIONS, app.played.as_ref().and_then(|played| return played.launch_options.clone()));
     if !app.dlc.is_empty()
     {
         let named = app.dlc.iter().map(|dlc| {
@@ -59,13 +63,13 @@ fn facts(app: &SteamApp, install: &Install) -> Vec<(&'static str, String)>
             };
             return format!("{name} ({state})");
         });
-        facts.push(("Extra content", named.collect::<Vec<String>>().join(", ")));
+        facts.push((&hints::steam::INSTALL_EXTRAS, named.collect::<Vec<String>>().join(", ")));
     }
     if let Some(cloud) = &app.cloud
     {
         let files = if cloud.files == 1 { "one file".to_string() } else { format!("{} files", cloud.files) };
         let newest = cloud.newest_unix.map(|unix| return format!(", the newest {}", when(unix))).unwrap_or_default();
-        facts.push(("Steam cloud", format!("{files}, {}{newest}", human_bytes(cloud.bytes))));
+        facts.push((&hints::steam::INSTALL_CLOUD, format!("{files}, {}{newest}", human_bytes(cloud.bytes))));
     }
     return facts;
 }
@@ -81,7 +85,7 @@ mod tests
     {
         let mut app = SteamApp::default();
         let install = Install { build_id: Some(5), ..Install::default() };
-        let named = |app: &SteamApp, wanted: &str| return facts(app, &install).into_iter().find(|(name, _)| return *name == wanted).map(|(_, value)| return value);
+        let named = |app: &SteamApp, wanted: &str| return facts(app, &install).into_iter().find(|(hint, _)| return hint.name == wanted).map(|(_, value)| return value);
         assert_eq!(named(&app, "Newest build"), None);
         app.catalog = Some(crate::workspace::steam_play::CatalogEntry { public_build_id: Some(5), ..Default::default() });
         assert_eq!(named(&app, "Newest build"), None, "it is the newest");

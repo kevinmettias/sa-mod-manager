@@ -5,6 +5,8 @@ use crate::views::switch::switch_line;
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
+use super::hint::Explained;
+use super::hints;
 use super::{LAUNCH_ARGS_FIELD_WIDTH, OnlinePolicy, is_profile_online_risk_acknowledged};
 
 impl ManagerWindow
@@ -41,7 +43,7 @@ impl ManagerWindow
             .unwrap_or("unspecified")
             .to_string();
         ui.horizontal(|ui| {
-            ui.label("Launch args");
+            ui.label("Launch args").explained(&hints::profiles::LAUNCH_ARGS);
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.launch_args).hint_text(
@@ -54,17 +56,15 @@ impl ManagerWindow
                         format!("saved: {saved_args}")
                     },
                 ),
-            );
-            if ui
-                .button("Save args")
-                .on_hover_text("Set this profile's launch arguments")
-                .clicked()
+            )
+            .explained(hints::profiles::LAUNCH_ARGS.now(in_words(&saved_args)));
+            if ui.button("Save args").explained(&hints::profiles::SAVE_ARGS).clicked()
             {
                 self.save_launch_args();
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Launcher");
+            ui.label("Launcher").explained(&hints::profiles::LAUNCHER);
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.launch_executable).hint_text(
@@ -77,17 +77,15 @@ impl ManagerWindow
                         format!("saved: {saved_launcher}")
                     },
                 ),
-            );
-            if ui
-                .button("Save launcher")
-                .on_hover_text("Launch this executable under the install root instead of the variant default")
-                .clicked()
+            )
+            .explained(hints::profiles::LAUNCHER.now(in_words(&saved_launcher)));
+            if ui.button("Save launcher").explained(&hints::profiles::SAVE_LAUNCHER).clicked()
             {
                 self.save_launch_executable();
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Variant");
+            ui.label("Variant").explained(&hints::profiles::VARIANT);
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(&mut self.inputs.profiles.variant).hint_text(
@@ -100,34 +98,25 @@ impl ManagerWindow
                         format!("saved: {saved_variant}")
                     },
                 ),
-            );
-            if ui
-                .button("Save variant")
-                .on_hover_text(
-                    "Bind this profile to a launch variant; an explicit --variant at launch still wins",
-                )
-                .clicked()
+            )
+            .explained(hints::profiles::VARIANT.now(in_words(&saved_variant)));
+            if ui.button("Save variant").explained(&hints::profiles::SAVE_VARIANT).clicked()
             {
                 self.save_profile_variant();
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Online policy");
-            ui.monospace(&saved_policy);
-            if ui
-                .button("Single-player")
-                .on_hover_text(
-                    "Managed launches require a verified offline mode; otherwise the launch is refused",
-                )
-                .clicked()
+            ui.label("Online policy").explained(&hints::profiles::ONLINE_POLICY);
+            ui.monospace(&saved_policy).explained(hints::profiles::ONLINE_POLICY.now(&saved_policy));
+            if ui.button("Single-player").explained(&hints::profiles::SINGLE_PLAYER).clicked()
             {
                 self.set_profile_online_policy_from_ui(OnlinePolicy::SinglePlayer);
             }
-            if ui.button("Online").clicked()
+            if ui.button("Online").explained(&hints::profiles::ONLINE).clicked()
             {
                 self.set_profile_online_policy_from_ui(OnlinePolicy::Online);
             }
-            if ui.button("Clear").clicked()
+            if ui.button("Clear").explained(&hints::profiles::NO_POLICY).clicked()
             {
                 self.set_profile_online_policy_from_ui(OnlinePolicy::Unspecified);
             }
@@ -139,14 +128,17 @@ impl ManagerWindow
                 &self.selected_profile,
             );
             if switch_line(ui, &mut acknowledged, "Acknowledge online play with this profile's mods")
-                .on_hover_text(
-                    "Online play with mods can violate the game's terms or fail anti-cheat; \
-                     the manager cannot verify a modded profile is clean",
-                )
+                .explained(&hints::profiles::ONLINE_RISK)
                 .changed()
             {
                 self.acknowledge_online_risk_from_ui(acknowledged);
             }
         }
     }
+}
+
+/// What the profile has saved for a field, said beside the field.
+fn in_words(saved: &str) -> String
+{
+    return if saved.is_empty() { "Nothing is saved".to_string() } else { format!("Saved: {saved}") };
 }

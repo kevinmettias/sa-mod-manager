@@ -3,8 +3,10 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use super::super::super::window::ManagerWindow;
-use super::super::crash_words::{crash_line, crash_meaning, crash_place, files_left, open_left_file};
-use super::super::icons::Icon;
+use super::super::crash_words::{crash_line, crash_meaning, crash_place, files_left, how_often, open_left_file};
+use super::super::hint::Explained;
+use super::super::hints;
+use super::super::icons::{Icon, icon_button};
 use super::super::mod_tile::cut;
 use super::super::moments::{AxisDays, ago, day_named, day_of};
 use super::super::page_parts::{LongList, counted, titled_card};
@@ -23,6 +25,8 @@ const WORDS_SHARE: f32 = 0.36;
 const LEAST_LANE: f32 = 260.0;
 /// What stands at the end of a line: how often, and the last time.
 const END_WIDTH: f32 = 132.0;
+/// The part of that which the button for the files takes.
+const FILES_WIDTH: f32 = 30.0;
 const SIGN_ROOM: f32 = 30.0;
 
 const DOT: f32 = 5.0;
@@ -111,7 +115,7 @@ fn paint_lane(ui: &egui::Ui, days: &Days, middle: f32, there: &[&KnownCrash], [i
         let response = ui.interact(Rect::from_center_size(dot, Vec2::splat(DOT * 3.0)), id, Sense::hover());
         let size = if response.hovered() { DOT * 1.4 } else { DOT };
         ui.painter().circle(dot, size, ink, Stroke::new(1.5_f32, ground));
-        response.on_hover_text(crash_line(known));
+        response.explained(hints::telemetry::CRASH_DOT.about(crash_line(known)));
     }
 }
 
@@ -132,7 +136,7 @@ impl ManagerWindow
             counted(places.len(), "place", "places"),
             day_named(oldest.crash.at_unix)
         );
-        titled_card(ui, Icon::Warning, &title, |ui| {
+        titled_card(ui, Icon::Warning, hints::telemetry::CRASH_PLACES.named(title.as_str()), |ui| {
             ui.label(theme::muted(ui, "From what Windows keeps of them. Dots on one line are the same crash again."));
             ui.spacing_mut().item_spacing.y = 0.0;
             let list = LongList::new(ui, "crash-places", [places.len(), FIRST_PLACES]);
@@ -150,7 +154,8 @@ impl ManagerWindow
             }
             if has_lanes
             {
-                let (axis, _) = ui.allocate_exact_size(vec2(width, DAYS_HEIGHT), Sense::hover());
+                let (axis, below) = ui.allocate_exact_size(vec2(width, DAYS_HEIGHT), Sense::hover());
+                below.explained(&hints::telemetry::CRASH_DAYS);
                 paint_days(ui, &days, Rect::from_min_max(pos2(left, top), axis.max), ground);
             }
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -176,15 +181,17 @@ impl ManagerWindow
         let from = line.left() + SIGN_ROOM;
         let room = if days.is_some() { words - SIGN_ROOM - DOT * 3.0 } else { line.width() - SIGN_ROOM - END_WIDTH };
         let named = cut(ui, &title, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, room);
-        let exact = format!("{}  \u{b7}  {}", newest.crash.place(), newest.crash.exception());
-        let exact = cut(ui, &exact, FontId::proportional(theme::SMALL_SIZE), colors.muted, room);
+        let whole = format!("{}  \u{b7}  {}", newest.crash.place(), newest.crash.exception());
+        let exact = cut(ui, &whole, FontId::proportional(theme::SMALL_SIZE), colors.muted, room);
         let height = named.size().y + exact.size().y;
         let at = line.center().y - height / 2.0;
         let below = at + named.size().y;
-        let words_area = Rect::from_min_size(pos2(from, at), vec2(room, height));
+        // The sign belongs to the words.
+        let words_area = Rect::from_min_max(pos2(line.left(), at), pos2(from + room, at + height));
         ui.painter().galley(pos2(from, at), named, colors.text);
         ui.painter().galley(pos2(from, below), exact, colors.muted);
-        ui.interact(words_area, response.id.with("words"), Sense::hover()).on_hover_text(crash_meaning(newest));
+        let about = hints::telemetry::CRASH_PLACE.named(title.as_str()).about(format!("{whole}\n{}", crash_meaning(newest)));
+        ui.interact(words_area, response.id.with("words"), Sense::hover()).explained(about);
         if let Some(days) = days
         {
             paint_lane(ui, days, line.center().y, there, [ink, colors.surface]);
@@ -194,26 +201,26 @@ impl ManagerWindow
         ui.painter().text(pos2(end.left(), line.center().y - 1.0), Align2::LEFT_BOTTOM, often, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text);
         let last = ago(newest.crash.at_unix);
         ui.painter().text(pos2(end.left(), line.center().y + 1.0), Align2::LEFT_TOP, last, FontId::proportional(theme::SMALL_SIZE), colors.muted);
+        let often_area = end.with_max_x(line.right() - FILES_WIDTH);
+        ui.interact(often_area, response.id.with("count"), Sense::hover()).explained(hints::telemetry::CRASH_COUNT.about(how_often(there)));
         // The newest crash that left something behind is the one to look at.
         let left_files = there.iter().map(|known| return files_left(&known.crash.files)).find(|files| return !files.is_empty());
         if let Some(files) = left_files
         {
             let spot = Rect::from_center_size(pos2(line.right() - 14.0, line.center().y), Vec2::splat(26.0));
-            let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(spot));
-            super::super::icons::icon_button(&mut inside, Icon::File, "What the last of them left on the disk");
-            let button = inside.min_rect();
-            let clicked = ui.interact(button, response.id.with("files"), Sense::click());
-            clicked.context_menu(|ui| {
-                for (words, path) in &files
+            let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(spot).id_salt(response.id.with("files")));
+            let button = icon_button(&mut inside, Icon::File, &hints::telemetry::CRASH_FILES);
+            button.context_menu(|ui| {
+                for (hint, path) in &files
                 {
-                    if ui.button(*words).on_hover_text(path.display().to_string()).clicked()
+                    if ui.button(hint.name).explained(hint.about(path.display().to_string())).clicked()
                     {
                         open_left_file(path);
                         ui.close_menu();
                     }
                 }
             });
-            if clicked.clicked() && let Some((_, path)) = files.first()
+            if button.clicked() && let Some((_, path)) = files.first()
             {
                 open_left_file(path);
             }

@@ -51,6 +51,7 @@ mod no_map;
 mod open_sea;
 mod own_map;
 mod own_pins;
+mod painted_sign;
 mod person_names;
 mod pointed;
 mod place;

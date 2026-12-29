@@ -417,6 +417,12 @@ impl StoryStanding
         return self.parts.iter().zip(self.road.iter().map(Vec::as_slice));
     }
 
+    /// Whether an item is a mission that can be played now, with which the story goes on.
+    pub fn goes_on_with(&self, category: &str, item: &str) -> bool
+    {
+        return self.parts.iter().flat_map(|part| return &part.next).any(|next| return next.category_id == category && next.id == item);
+    }
+
     /// Who gives the player an item, done or not.
     pub fn giver_of(&self, category: &str, item: &str) -> Option<&str>
     {

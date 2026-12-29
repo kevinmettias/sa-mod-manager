@@ -4,6 +4,8 @@
 use eframe::egui::{self, CornerRadius, Margin, Stroke, vec2};
 use super::super::window::{ApplyReview, ManagerWindow, ReviewRow};
 use super::cards::{fold, overline};
+use super::hint::{Explained, Hint, Said};
+use super::hints;
 use super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::page_parts::{fact_line, notice, told};
 use super::save_editor::changes;
@@ -38,7 +40,7 @@ impl ManagerWindow
             return;
         };
         review.watch_the_game();
-        let title = if review.output.is_some() { "Save a changed copy" } else { "Apply to save" };
+        let title = Said::from(if review.output.is_some() { &hints::saves::REVIEW_COPY } else { &hints::saves::REVIEW });
         let (answer, is_left) = dialog(context, ("apply_review", REVIEW_WIDTH), (Icon::Saves, title), |ui| return draw_review(ui, review));
         match answer
         {
@@ -62,11 +64,11 @@ impl ManagerWindow
 fn draw_review(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAnswer>
 {
     let mut answer = None;
-    fact_line(ui, "Written", &review.target_words());
-    fact_line(ui, "Backup", &review.backup_words());
+    fact_line(ui, &hints::saves::TARGET, &review.target_words());
+    fact_line(ui, &hints::saves::BACKUP, &review.backup_words());
     if review.output.is_none()
     {
-        fact_line(ui, "The game", if review.running.is_some() { "It is running, and has to be closed first" } else { "It must be closed, and it is" });
+        fact_line(ui, &hints::saves::GAME_STATE, if review.running.is_some() { "It is running, and has to be closed first" } else { "It must be closed, and it is" });
     }
     let [danger, warning] = [colors(ui).danger, colors(ui).warning];
     if let Some(root) = &review.running
@@ -81,7 +83,8 @@ fn draw_review(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAnsw
     if review.stopped() > 0
     {
         notice(ui, Icon::Warning, danger, "Something here would break the save or the game, so it cannot be written. Leave it out to write the rest.");
-        if review.can_leave_out_stopped() && labeled_button(ui, Icon::Close, "Leave out what cannot be written", Weight::Plain).clicked()
+        if review.can_leave_out_stopped()
+            && labeled_button(ui, Icon::Close, "Leave out what cannot be written", Weight::Plain).explained(&hints::saves::DROP_STOPPED).clicked()
         {
             answer = Some(ReviewAnswer::LeaveOutStopped);
         }
@@ -97,30 +100,31 @@ fn draw_review(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAnsw
     {
         let mut agrees = review.open_risks() == 0;
         let text = format!("I know that all {risks} risky changes above can break something, and want them written");
-        if ui.checkbox(&mut agrees, text).changed()
+        if ui.checkbox(&mut agrees, text).explained(&hints::saves::ALL_RISKS).changed()
         {
             review.agreed = if agrees { review.risky().map(|finding| return finding.id.clone()).collect() } else { BTreeSet::new() };
         }
     }
     let why_not = review.why_not();
     ui.horizontal(|ui| {
-        let words = if review.output.is_some() { "Save the copy" } else { "Apply to save" };
-        let button = ui.add_enabled_ui(why_not.is_none(), |ui| return labeled_button(ui, Icon::Saves, words, Weight::Main)).inner;
-        if button.on_disabled_hover_text(why_not.as_deref().unwrap_or_default()).clicked()
+        let hint = if review.output.is_some() { &hints::saves::WRITE_COPY } else { &hints::saves::WRITE };
+        let button = ui.add_enabled_ui(why_not.is_none(), |ui| return labeled_button(ui, Icon::Saves, hint.name, Weight::Main)).inner;
+        if button.explained(hint.refused(why_not.as_deref().unwrap_or_default())).clicked()
         {
             answer = Some(ReviewAnswer::Apply);
         }
-        if labeled_button(ui, Icon::Edit, "Go on changing", Weight::Plain).on_hover_text("Nothing is written, and the changes stay staged").clicked()
+        if labeled_button(ui, Icon::Edit, "Go on changing", Weight::Plain).explained(&hints::saves::REVIEW_STAY).clicked()
         {
             answer = Some(ReviewAnswer::GoOn);
         }
         if let Some(why_not) = &why_not
         {
-            ui.label(egui::RichText::new(format!("{why_not}.")).size(theme::SMALL_SIZE).color(warning));
+            let reason = ui.label(egui::RichText::new(format!("{why_not}.")).size(theme::SMALL_SIZE).color(warning));
+            reason.explained(hints::saves::REVIEW_BLOCKED.now(why_not.as_str()));
         }
         else
         {
-            ui.label(theme::muted(ui, format!("Writes {}.", changes(review.rows.len()))));
+            ui.label(theme::muted(ui, format!("Writes {}.", changes(review.rows.len())))).explained(&hints::saves::REVIEW_COUNT);
         }
     });
     return answer;
@@ -144,7 +148,7 @@ fn draw_changes(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAns
         if group != Some(&row.group)
         {
             ui.add_space(4.0);
-            overline(ui, &row.group);
+            overline(ui, hints::saves::REVIEW_GROUP.named(row.group.as_str()));
             group = Some(&row.group);
             if let Some(note) = review.note_of_all(&row.group)
             {
@@ -170,7 +174,7 @@ fn draw_changes(ui: &mut egui::Ui, review: &mut ApplyReview) -> Option<ReviewAns
     if !beside.is_empty()
     {
         ui.add_space(4.0);
-        overline(ui, "What follows from it");
+        overline(ui, &hints::saves::FOLLOWS);
         for finding in beside
         {
             change_frame(ui, Some(finding.level)).show(ui, |ui| {
@@ -192,12 +196,13 @@ fn change_line(ui: &mut egui::Ui, row: &ReviewRow) -> bool
         ui.set_min_width(ui.available_width());
         return ui
             .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let is_left_out = icon_button(ui, Icon::Close, &format!("Leave {} out", row.name)).clicked();
-                ui.label(theme::strong(ui, &row.new, theme::BODY_SIZE));
+                let is_left_out = icon_button(ui, Icon::Close, hints::saves::LEAVE_OUT.named(format!("Leave {} out", row.name))).clicked();
+                ui.label(theme::strong(ui, &row.new, theme::BODY_SIZE)).explained(&hints::saves::NEW_VALUE);
                 ui.label(theme::muted(ui, "\u{2192}"));
-                ui.label(theme::muted(ui, row.old.as_str()));
+                ui.label(theme::muted(ui, row.old.as_str())).explained(&hints::saves::OLD_VALUE);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(&row.name).truncate()).on_hover_text(&row.name);
+                    let name = ui.add(egui::Label::new(&row.name).truncate());
+                    name.explained(hints::saves::CHANGED_VALUE.named(row.name.as_str()).now(format!("{} \u{2192} {}", row.old, row.new)));
                 });
                 return is_left_out;
             })
@@ -209,18 +214,19 @@ fn change_line(ui: &mut egui::Ui, row: &ReviewRow) -> bool
 /// Why a change matters. A risky one is ticked here.
 fn draw_finding(ui: &mut egui::Ui, finding: &ChangeFinding, agreed: &mut BTreeSet<String>)
 {
-    let (icon, color, word) = look(ui, finding.level);
+    let (icon, color, hint) = look(ui, finding.level);
     ui.horizontal_top(|ui| {
-        icon.show(ui, ICON_SIDE, color);
+        icon.show(ui, ICON_SIDE, color).explained(hint);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
-            ui.add(egui::Label::new(egui::RichText::new(format!("{word}: {}", finding.why.join(" "))).size(theme::SMALL_SIZE)).wrap());
+            let reason = egui::RichText::new(format!("{}: {}", hint.name, finding.why.join(" "))).size(theme::SMALL_SIZE);
+            ui.add(egui::Label::new(reason).wrap()).explained(hint);
             if finding.level == FindingLevel::Risky
             {
                 let mut agrees = agreed.contains(&finding.id);
                 // On the tinted ground the box of the theme can hardly be seen.
                 ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0_f32, color);
-                if ui.checkbox(&mut agrees, "I know, and want it written").changed()
+                if ui.checkbox(&mut agrees, "I know, and want it written").explained(&hints::saves::AGREE).changed()
                 {
                     if agrees
                     {
@@ -236,14 +242,14 @@ fn draw_finding(ui: &mut egui::Ui, finding: &ChangeFinding, agreed: &mut BTreeSe
     });
 }
 
-fn look(ui: &egui::Ui, level: FindingLevel) -> (Icon, egui::Color32, &'static str)
+fn look(ui: &egui::Ui, level: FindingLevel) -> (Icon, egui::Color32, &'static Hint)
 {
     let colors = colors(ui);
     return match level
     {
-        FindingLevel::Stops => (Icon::Warning, colors.danger, "Cannot be written"),
-        FindingLevel::Risky => (Icon::Warning, colors.warning, "Risky"),
-        FindingLevel::Note => (Icon::Text, colors.muted, "Good to know"),
+        FindingLevel::Stops => (Icon::Warning, colors.danger, &hints::saves::STOPS),
+        FindingLevel::Risky => (Icon::Warning, colors.warning, &hints::saves::RISKY),
+        FindingLevel::Note => (Icon::Text, colors.muted, &hints::saves::NOTE),
     };
 }
 
@@ -272,7 +278,7 @@ fn draw_consequences(ui: &mut egui::Ui, review: &ApplyReview)
     if !items.is_empty()
     {
         ui.add_space(4.0);
-        overline(ui, "The checklist follows");
+        overline(ui, &hints::saves::CHECKLIST_FOLLOWS);
         for item in items
         {
             told(ui, &item);
@@ -283,12 +289,13 @@ fn draw_consequences(ui: &mut egui::Ui, review: &ApplyReview)
     {
         ui.add_space(4.0);
         let title = if fields.len() == 1 { "1 value of the save is written for it".to_string() } else { format!("{} values of the save are written for it", fields.len()) };
-        fold(title).id_salt("review-fields").show(ui, |ui| {
+        let folded = fold(title.as_str()).id_salt("review-fields").show(ui, |ui| {
             for field in fields
             {
                 told(ui, &field);
             }
         });
+        folded.header_response.explained(hints::saves::VALUES_FOLLOW.named(title.as_str()));
     }
     for note in review.notes()
     {

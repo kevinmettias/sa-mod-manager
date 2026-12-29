@@ -9,6 +9,8 @@ use crate::model::{ContentViewer, ViewerBadge, ViewerColumn, ViewerGrouping};
 use crate::planning::{LoaderFolders, SectionRows, viewer_sections};
 use eframe::egui;
 use super::super::cards::fold;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::page_parts::{counted, thousands, told};
 use crate::theme;
 
@@ -61,13 +63,36 @@ pub(in crate::views) fn declared_viewer(
     for group in groups
     {
         let id = format!("{}_{}", style.key, group.label);
-        fold(group_header(viewer, &group))
+        let folded = fold(group_header(viewer, &group))
             .id_salt(format!("content_group_{id}"))
             .default_open(default_open)
             .show(ui, |ui| {
                 section_tables(ui, viewer, &group.rows, style);
             });
+        folded.header_response.explained(hints::content::GROUP.named(group.label.as_str()).now(told_of_group(viewer, &group)));
     }
+}
+
+/// In words: what the files of a group have in common, and the number the loader goes by.
+fn told_of_group(viewer: &ContentViewer, group: &ViewerGroup<'_>) -> String
+{
+    let mut told = match viewer.group_by
+    {
+        ViewerGrouping::None => "",
+        ViewerGrouping::Winner => "The files that this mod wins",
+        ViewerGrouping::Folder => "The files in this folder of the game",
+        ViewerGrouping::RuntimeFolder => "The files in this folder of the mod loader",
+    }
+    .to_string();
+    if viewer.badges.contains(&ViewerBadge::Priority)
+    {
+        told.push_str(&match group.priority
+        {
+            Some(priority) => format!("\nPriority {priority}: where two folders have the same file, the higher number wins"),
+            None => "\nThe number that the loader goes by could not be read".to_string(),
+        });
+    }
+    return told;
 }
 
 /// The viewer's groups by label, or by priority where the viewer names a
@@ -151,8 +176,9 @@ fn section_head(ui: &mut egui::Ui, title: &str, count: usize)
     let mut letters = title.chars();
     let title: String = letters.next().map(|first| return first.to_uppercase().chain(letters).collect()).unwrap_or_default();
     ui.horizontal(|ui| {
-        ui.label(theme::strong(ui, &title, theme::SUBTITLE_SIZE));
-        ui.label(theme::muted(ui, thousands(count)));
+        let name = ui.label(theme::strong(ui, &title, theme::SUBTITLE_SIZE));
+        let figure = ui.label(theme::muted(ui, thousands(count)));
+        name.union(figure).explained(hints::content::SECTION.named(title.as_str()));
     });
 }
 

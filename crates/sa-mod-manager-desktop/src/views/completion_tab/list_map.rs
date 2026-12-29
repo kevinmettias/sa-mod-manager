@@ -6,6 +6,8 @@
 use eframe::egui::{self, Color32, CornerRadius, Rangef, Rect, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashSet;
 use super::named_list::ITEM_COLUMN_WIDTH;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::map_view::land_around::Land;
 use super::super::map_view::rows_in_sight::RowsInSight;
 use super::super::super::theme::{self, colors};
@@ -164,6 +166,7 @@ impl<'a> ListMaps<'a>
         {
             ui.painter().rect_filled(area, CornerRadius::same(theme::CONTROL_CORNER), colors(&ui).sunken);
             ui.put(Rect::from_center_size(area.center(), Vec2::splat(32.0)), egui::Spinner::new().size(24.0).color(Color32::GRAY));
+            response.explained(hints::completion::LIST_MAP.now("The map is still being read"));
             return None;
         };
         if !std::mem::replace(&mut self.is_begun, true)
@@ -175,7 +178,13 @@ impl<'a> ListMaps<'a>
         {
             self.drawn.pointed.clone_from(&under);
         }
-        return response.clicked().then(|| return under.map_or(MapClick::Ground, MapClick::Place));
+        let is_clicked = response.clicked();
+        // Over a place there is the card of what is there.
+        if under.is_none()
+        {
+            response.explained(&hints::completion::LIST_MAP);
+        }
+        return is_clicked.then(|| return under.map_or(MapClick::Ground, MapClick::Place));
     }
 
     pub(super) fn finish(self) -> DrawnMaps

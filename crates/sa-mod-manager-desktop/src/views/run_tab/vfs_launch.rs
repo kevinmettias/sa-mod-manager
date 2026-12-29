@@ -1,7 +1,9 @@
-//! Launching through the USVFS provider, and the Steam-window guard on launch buttons.
+//! Launching through the USVFS provider, and why a window opened from Steam does not launch by itself.
 
 use eframe::egui;
 use crate::views::switch::switch_line;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{fold_card, notice, told};
 use super::super::super::window::ManagerWindow;
@@ -19,7 +21,7 @@ impl ManagerWindow
         {
             return;
         }
-        fold_card(Icon::Content, "Virtual files", "Lays the mods over the game without copying them. Experimental").show(ui, |ui| {
+        fold_card(Icon::Content, &hints::launch::VIRTUAL_FILES, "Lays the mods over the game without copying them. Experimental").show(ui, |ui| {
             self.virtual_files(ui, true);
         });
     }
@@ -34,8 +36,8 @@ impl ManagerWindow
         if is_complete
         {
             ui.horizontal(|ui| {
-                Icon::Check.show(ui, 16.0, colors.done);
-                ui.label("The provider that lays the files over the game is there");
+                Icon::Check.show(ui, 16.0, colors.done).explained(&hints::launch::VIRTUAL_READY);
+                ui.label("The provider that lays the files over the game is there").explained(&hints::launch::VIRTUAL_READY);
             });
         }
         else
@@ -53,7 +55,7 @@ impl ManagerWindow
                 "The provider that is installed cannot start a game, so this profile cannot be played this way."
             };
             let reason = provider.reason.as_ref().map(|reason| return format!("\n{reason}")).unwrap_or_default();
-            notice(ui, Icon::Warning, colors.warning, &format!("{missing}{reason}"));
+            notice(ui, Icon::Warning, colors.warning, &format!("{missing}{reason}")).explained(&hints::launch::VIRTUAL_MISSING);
         }
         if !provider.available
         {
@@ -61,7 +63,8 @@ impl ManagerWindow
         }
         if !provider.write_isolation_supported
         {
-            switch_line(ui, &mut self.vfs_accept_writes, "The game may change its own files and those of the mods");
+            switch_line(ui, &mut self.vfs_accept_writes, "The game may change its own files and those of the mods")
+                .explained(&hints::launch::VIRTUAL_WRITES);
             told(
                 ui,
                 "New files that the game writes go to a folder of the manager. One that is there already can be changed in its place, in the game \
@@ -73,25 +76,33 @@ impl ManagerWindow
             return;
         }
         let is_accepted = provider.write_isolation_supported || self.vfs_accept_writes;
-        // A window the Steam prompt opened launches only through its Play.
-        let is_allowed = is_complete && is_accepted && self.steam_launcher().is_none();
-        let launch = ui.add_enabled_ui(is_allowed, |ui| return labeled_button(ui, Icon::Play, "Play with them once", Weight::Plain)).inner;
-        if self.steam_play_only(launch).clicked()
+        let why_not = if !is_complete
+        {
+            "The provider on this computer cannot do it."
+        }
+        else if !is_accepted
+        {
+            "Turn on the switch above first. It allows the game to change files."
+        }
+        else
+        {
+            self.why_only_steam()
+        };
+        let launch = ui.add_enabled_ui(why_not.is_empty(), |ui| return labeled_button(ui, Icon::Play, "Play with them once", Weight::Plain)).inner;
+        if launch.explained(hints::launch::VIRTUAL_PLAY.refused(why_not)).clicked()
         {
             self.start_vfs_launch(ui.ctx());
         }
     }
 
-    /// Explain a launch button that a window the Steam prompt opened disables:
-    /// a game started from this window keeps Steam's session open after it.
-    pub(in crate::views) fn steam_play_only(&self, response: egui::Response) -> egui::Response
+    /// Why a window that the Steam prompt opened launches only through its Play: a game
+    /// started from this window keeps Steam's session open after it. Empty in any other.
+    pub(in crate::views) fn why_only_steam(&self) -> &'static str
     {
         if self.steam_launcher().is_none()
         {
-            return response;
+            return "";
         }
-        return response.on_disabled_hover_text(
-            "Opened from Steam: use Play through Steam, so Steam's session ends when the game does",
-        );
+        return "The manager was opened from Steam. Use “Play through Steam”, so that Steam's session ends when the game does.";
     }
 }

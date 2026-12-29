@@ -170,7 +170,7 @@ fn typed_over(ui: &mut egui::Ui, name: &str, at: u64, text: &str) -> Option<Stri
 
 fn fields(ui: &mut egui::Ui, panel: &mut BytesPanelState)
 {
-    search_field(ui, &mut panel.field_search, ui.available_width() - 8.0, ["Search the named places", "Search"]);
+    search_field(ui, &mut panel.field_search, ui.available_width() - 8.0, "Search the named places");
     let sought = panel.field_search.to_lowercase();
     let mut goes_to = None;
     if let Some(open) = &panel.open

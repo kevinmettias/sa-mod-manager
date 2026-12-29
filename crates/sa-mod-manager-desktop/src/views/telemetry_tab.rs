@@ -4,7 +4,10 @@
 use eframe::egui;
 use super::cards::CARD_GAP;
 use super::chips::choice;
-use super::completion_tab::session_list::{gained_in_figures, session_hint};
+use super::completion_tab::session_list::{brought_in_words, gained_in_figures, session_hint};
+use super::fact_table::HINT_WIDTH;
+use super::hint::{Explained, Hint, hint_below};
+use super::hints;
 use super::local_datetime;
 use super::icons::{Icon, Weight, labeled_button};
 use super::moments::{ago, day_named, lasting};
@@ -44,12 +47,16 @@ fn lines_in_view(ui: &egui::Ui, height: f32, least: usize) -> usize
     return fitting.max(least);
 }
 
-/// The kinds of events, each with the words of its filter and its icon.
-const KINDS: [(&str, &str, Icon); 3] = [("run", "Runs", Icon::Play), ("import", "Imports", Icon::Import), ("install", "Installs", Icon::Export)];
+/// The kinds of events, each with the words of its filter, its icon and what the filter does.
+const KINDS: [(&str, &str, Icon, &Hint); 3] = [
+    ("run", "Runs", Icon::Play, &hints::telemetry::ONLY_RUNS),
+    ("import", "Imports", Icon::Import, &hints::telemetry::ONLY_IMPORTS),
+    ("install", "Installs", Icon::Export, &hints::telemetry::ONLY_INSTALLS),
+];
 
 fn kind_icon(kind: &str) -> Icon
 {
-    return KINDS.iter().find(|(own, _, _)| return *own == kind).map_or(Icon::Clock, |(_, _, icon)| return *icon);
+    return KINDS.iter().find(|(own, ..)| return *own == kind).map_or(Icon::Clock, |(_, _, icon, _)| return *icon);
 }
 
 /// The day over the events of that day.
@@ -59,7 +66,7 @@ fn day_head(ui: &mut egui::Ui, day: &str, is_first: bool)
     {
         ui.add_space(DAY_ROOM);
     }
-    ui.label(theme::strong(ui, day, theme::SMALL_SIZE).color(colors(ui).muted));
+    ui.label(theme::strong(ui, day, theme::SMALL_SIZE).color(colors(ui).muted)).explained(hints::telemetry::ONE_DAY.named(day));
 }
 
 impl ManagerWindow
@@ -67,17 +74,12 @@ impl ManagerWindow
     pub(crate) fn telemetry_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        page_head(ui, "Telemetry", "When you played, and what the manager did. Nothing of it is sent anywhere", |ui| {
-            if labeled_button(ui, Icon::Export, "Figures", Weight::Plain).on_hover_text("Write these figures and lists as JSON").clicked()
+        page_head(ui, &hints::telemetry::TELEMETRY, "When you played, and what the manager did. Nothing of it is sent anywhere", |ui| {
+            if labeled_button(ui, Icon::Export, "Figures", Weight::Plain).explained(&hints::telemetry::EXPORT_FIGURES).clicked()
             {
                 self.export_telemetry();
             }
-            if labeled_button(ui, Icon::Export, "State report…", Weight::Plain)
-                .on_hover_text(
-                    "Write `report state` (profile, mods, preflight, conflicts, dependencies, \
-                     baseline, trash) as Markdown or JSON",
-                )
-                .clicked()
+            if labeled_button(ui, Icon::Export, "State report…", Weight::Plain).explained(&hints::telemetry::STATE_REPORT).clicked()
             {
                 self.export_state_report();
             }
@@ -90,14 +92,14 @@ impl ManagerWindow
         self.telemetry_figures(ui, &runs);
         let events = self.events_with(&runs);
         let runs: Vec<PlayedRun> = runs.into_iter().map(|run| return self.with_name_of_profile(run)).collect();
-        self::run_chart::run_chart(ui, "How long you played", 0.0, &runs, &brought);
+        self::run_chart::run_chart(ui, &hints::telemetry::RUN_CHART, 0.0, &runs, &brought);
         self.crash_places_card(ui);
         ui.horizontal_wrapped(|ui| {
-            search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, "Search the telemetry");
-            choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
-            for (kind, words, _) in KINDS
+            search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, &hints::telemetry::TELEMETRY_SEARCH);
+            choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None).explained(&hints::telemetry::EVERYTHING_HAPPENED);
+            for (kind, words, _, about) in KINDS
             {
-                choice(ui, &mut self.filters.telemetry_kind, kind.to_string(), words, None);
+                choice(ui, &mut self.filters.telemetry_kind, kind.to_string(), words, None).explained(about);
             }
         });
         page_columns(ui, self, [
@@ -142,23 +144,23 @@ impl ManagerWindow
         let told = &self.telemetry;
         let bad_ends = runs.iter().filter(|run| return run.has_failed).count();
         let mut figures = vec![
-            Figure::new("Times played", runs.len()),
-            Figure::new("Time played", lasting(self::run_chart::whole_time(&runs))),
-            Figure::new("Imports", told.imports),
+            Figure::new(&hints::telemetry::TIMES_PLAYED, runs.len()),
+            Figure::new(&hints::telemetry::TIME_PLAYED, lasting(self::run_chart::whole_time(&runs))),
+            Figure::new(&hints::telemetry::IMPORTED, told.imports),
         ];
         // What did not happen needs no tile.
         let seldom = [
-            ("Ended badly", bad_ends, danger),
-            ("Files copied", told.copied_files, colors(ui).text),
-            ("Files overwritten", told.overwritten_files, colors(ui).text),
-            ("Files held back", told.blocked_bootstrap, colors(ui).text),
-            ("Did not start", told.failed_launches, danger),
-            ("Installs", told.install_journals, colors(ui).text),
-            ("Runs to clean up", told.pending_cleanup, warning),
-            ("Files missing", told.missing_sources, warning),
+            (&hints::telemetry::ENDED_BADLY, bad_ends, danger),
+            (&hints::telemetry::FILES_COPIED, told.copied_files, colors(ui).text),
+            (&hints::telemetry::FILES_OVERWRITTEN, told.overwritten_files, colors(ui).text),
+            (&hints::telemetry::FILES_HELD_BACK, told.blocked_bootstrap, colors(ui).text),
+            (&hints::telemetry::DID_NOT_START, told.failed_launches, danger),
+            (&hints::telemetry::INSTALLED_FOR_GOOD, told.install_journals, colors(ui).text),
+            (&hints::telemetry::RUNS_TO_CLEAN, told.pending_cleanup, warning),
+            (&hints::telemetry::FILES_MISSING, told.missing_sources, warning),
         ];
-        figures.extend(seldom.into_iter().filter(|(_, count, _)| return *count > 0).map(|(name, count, color)| {
-            return Figure::new(name, thousands(count)).colored_if(true, color);
+        figures.extend(seldom.into_iter().filter(|(_, count, _)| return *count > 0).map(|(hint, count, color)| {
+            return Figure::new(hint, thousands(count)).colored_if(true, color);
         }));
         figure_tiles(ui, &figures);
     }
@@ -170,7 +172,7 @@ impl ManagerWindow
             search: &self.telemetry_search,
             kind_filter: &self.filters.telemetry_kind,
         });
-        titled_card(ui, Icon::Clock, "Recent activity", |ui| {
+        titled_card(ui, Icon::Clock, &hints::telemetry::RECENT, |ui| {
             if events.is_empty()
             {
                 told(ui, if every.is_empty() { "Nothing was run or imported yet." } else { "Nothing matches." });
@@ -221,21 +223,26 @@ impl ManagerWindow
         };
         let line = ListLine { icon, color, title: &title, told: &told, is_chosen: false };
         let response = line.show(ui, |ui| {
-            ui.label(theme::muted(ui, ago(event.created_unix)));
-            if let Some(gained) = session.and_then(gained_in_figures)
+            let exact = local_datetime(event.created_unix);
+            ui.label(theme::muted(ui, ago(event.created_unix))).explained(hints::telemetry::EVENT_AGE.about(exact));
+            if let Some((session, gained)) = session.and_then(|session| return gained_in_figures(session).map(|gained| return (session, gained)))
             {
                 ui.add_space(4.0);
-                ui.label(theme::strong(ui, gained, theme::SMALL_SIZE).color(colors(ui).done));
+                let figure = theme::strong(ui, gained, theme::SMALL_SIZE).color(colors(ui).done);
+                ui.label(figure).explained(hints::telemetry::RUN_BROUGHT.about(brought_in_words(session)));
             }
         });
-        response.on_hover_ui(|ui| {
-            ui.label(event.told());
-            ui.weak(local_datetime(event.created_unix));
+        response.explained_by(|ui| {
+            ui.set_max_width(HINT_WIDTH);
+            ui.label(theme::strong(ui, title.as_str(), theme::BODY_SIZE));
+            ui.label(theme::muted(ui, told.as_str()));
+            ui.label(theme::muted(ui, local_datetime(event.created_unix)));
             if let Some(session) = session
             {
                 ui.separator();
                 session_hint(ui, session);
             }
+            hint_below(ui, &hints::telemetry::EVENT);
         });
     }
 

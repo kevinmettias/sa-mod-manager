@@ -6,6 +6,8 @@ use super::super::super::window::{
     LaunchSaveSet, ManagerWindow,
 };
 use super::super::chips::choice;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_parts::{picker, titled_card, told};
 use super::DeploymentMode;
@@ -32,14 +34,25 @@ fn mode_in_words(mode: DeploymentMode) -> [&'static str; 2]
     };
 }
 
+/// What is said about a way to launch.
+fn mode_hint(mode: DeploymentMode) -> &'static Hint
+{
+    return match mode
+    {
+        DeploymentMode::Native => &hints::launch::MODE_IN_GAME_FOLDER,
+        DeploymentMode::Environment => &hints::launch::MODE_ISOLATED,
+        DeploymentMode::Vfs => &hints::launch::MODE_VIRTUAL,
+    };
+}
+
 /// An option with its name in the column at the left.
-fn option_line(ui: &mut egui::Ui, name: &str, draw: impl FnOnce(&mut egui::Ui))
+fn option_line(ui: &mut egui::Ui, option: &Hint, draw: impl FnOnce(&mut egui::Ui))
 {
     ui.horizontal(|ui| {
         let line = egui::vec2(OPTION_NAME, OPTION_HEIGHT);
         ui.allocate_ui_with_layout(line, egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(OPTION_NAME);
-            ui.label(name);
+            ui.label(option.name).explained(option);
         });
         draw(ui);
     });
@@ -52,12 +65,12 @@ impl ManagerWindow
         let previous = self.deployment_mode();
         let mut mode = previous;
         let mut allow_cloud = self.allow_cloud;
-        titled_card(ui, Icon::Play, "How it is launched", |ui| {
-            option_line(ui, "Mods", |ui| {
+        titled_card(ui, Icon::Play, &hints::launch::LAUNCH_OPTIONS, |ui| {
+            option_line(ui, &hints::launch::WAY_OF_MODS, |ui| {
                 for own in [DeploymentMode::Native, DeploymentMode::Environment, DeploymentMode::Vfs]
                 {
-                    let [name, about] = mode_in_words(own);
-                    choice(ui, &mut mode, own, name, None).on_hover_text(format!("{}\n{about}", own.label()));
+                    let [name, _] = mode_in_words(own);
+                    choice(ui, &mut mode, own, name, None).explained(mode_hint(own));
                 }
             });
             told(ui, mode_in_words(mode)[1]);
@@ -68,13 +81,9 @@ impl ManagerWindow
                 DeploymentMode::Vfs => self.virtual_files(ui, false),
             }
             ui.add_space(4.0);
-            option_line(ui, "Saves", |ui| self.launch_save_picker(ui));
+            option_line(ui, &hints::launch::SAVES_OF_LAUNCH, |ui| self.launch_save_picker(ui));
             told(ui, "For the next launch. In the game folder, the saves are shared unless a save set is chosen.");
-            switch_line(ui, &mut allow_cloud, "Allow a save folder that a cloud service keeps in step").on_hover_text(
-                "OneDrive and similar clients can race the managed save session. Enable this only \
-                 after pausing sync or accepting the risk. The choice is saved for the Steam \
-                 launch prompt too.",
-            );
+            switch_line(ui, &mut allow_cloud, "Allow a save folder that a cloud service keeps in step").explained(&hints::launch::CLOUD_SAVES);
         });
         if mode != previous
         {
@@ -96,24 +105,25 @@ impl ManagerWindow
             LaunchSaveSet::Shared => "Shared (unmanaged)".to_string(),
             LaunchSaveSet::Named(name) => name.clone(),
         };
-        picker("launch_save_set").selected_text(current).show_ui(ui, |ui| {
+        let shown = picker("launch_save_set").selected_text(current.as_str()).show_ui(ui, |ui| {
             let launch = &mut self.save_panel.launch;
-            if ui.selectable_label(matches!(launch, LaunchSaveSet::Default), "Default vault (first use prompts)").clicked()
+            if ui.selectable_label(matches!(launch, LaunchSaveSet::Default), "Default vault (first use prompts)").explained(&hints::launch::SAVES_DEFAULT).clicked()
             {
                 *launch = LaunchSaveSet::Default;
             }
-            if ui.selectable_label(matches!(launch, LaunchSaveSet::Shared), "Shared (no managed saves)").clicked()
+            if ui.selectable_label(matches!(launch, LaunchSaveSet::Shared), "Shared (no managed saves)").explained(&hints::launch::SAVES_SHARED).clicked()
             {
                 *launch = LaunchSaveSet::Shared;
             }
             for name in names
             {
                 let is_chosen = matches!(&*launch, LaunchSaveSet::Named(current) if *current == name);
-                if ui.selectable_label(is_chosen, &name).clicked()
+                if ui.selectable_label(is_chosen, &name).explained(hints::launch::SAVES_NAMED.named(&name)).clicked()
                 {
                     *launch = LaunchSaveSet::Named(name);
                 }
             }
         });
+        shown.response.explained(hints::launch::SAVES_OF_LAUNCH.now(current));
     }
 }

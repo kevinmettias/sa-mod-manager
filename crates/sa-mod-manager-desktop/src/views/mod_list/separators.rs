@@ -2,6 +2,8 @@
 //! folded, renamed, moved and removed.
 
 use eframe::egui::{self, Align, CornerRadius, Layout, Rangef, Rect, Stroke, pos2, vec2};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::page_parts::text_field;
 use super::super::icons::{Icon, icon_button};
 use super::{BTreeSet, Separator};
@@ -55,11 +57,11 @@ impl Divider<'_>
         ui.allocate_ui_with_layout(place.size(), Layout::left_to_right(Align::Center), |ui| {
             let (icon, hint) = if self.is_folded
             {
-                (Icon::ChevronRight, "Show the mods of this part")
+                (Icon::ChevronRight, &hints::mods::UNFOLD_PART)
             }
             else
             {
-                (Icon::ChevronDown, "Fold this part away")
+                (Icon::ChevronDown, &hints::mods::FOLD_PART)
             };
             if icon_button(ui, icon, hint).clicked()
             {
@@ -70,8 +72,10 @@ impl Divider<'_>
                 Some((_, name)) => ask = name_field(ui, name).or(ask.take()),
                 None =>
                 {
-                    ui.label(theme::strong(ui, &self.separator.name, theme::BODY_SIZE));
-                    ui.label(theme::muted(ui, format!("{} of {} on", self.group.on, self.group.all)));
+                    let name = ui.label(theme::strong(ui, &self.separator.name, theme::BODY_SIZE));
+                    name.explained(hints::mods::DIVIDER.named(&self.separator.name));
+                    let on = format!("{} of {} on", self.group.on, self.group.all);
+                    ui.label(theme::muted(ui, &on)).explained(hints::mods::PART_ON.now(&on));
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -98,10 +102,10 @@ impl Divider<'_>
         let mut ask = None;
         let position = self.separator.position;
         for (icon, hint, own) in [
-            (Icon::Remove, "Remove the divider; its mods stay", DividerAsk::Remove),
-            (Icon::ChevronDown, "Move the divider down", DividerAsk::MoveTo(position.saturating_add(1).min(self.count))),
-            (Icon::ChevronUp, "Move the divider up", DividerAsk::MoveTo(position.saturating_sub(1))),
-            (Icon::Edit, "Rename the divider", DividerAsk::StartRename),
+            (Icon::Remove, &hints::mods::REMOVE_DIVIDER, DividerAsk::Remove),
+            (Icon::ChevronDown, &hints::mods::DIVIDER_DOWN, DividerAsk::MoveTo(position.saturating_add(1).min(self.count))),
+            (Icon::ChevronUp, &hints::mods::DIVIDER_UP, DividerAsk::MoveTo(position.saturating_sub(1))),
+            (Icon::Edit, &hints::mods::RENAME_DIVIDER, DividerAsk::StartRename),
         ]
         {
             if icon_button(ui, icon, hint).clicked()
@@ -116,9 +120,9 @@ impl Divider<'_>
 /// The name while it is typed. Enter and the tick keep it.
 fn name_field(ui: &mut egui::Ui, name: &mut String) -> Option<DividerAsk>
 {
-    let field = ui.add(text_field(name).desired_width(NAME_FIELD_WIDTH));
+    let field = ui.add(text_field(name).desired_width(NAME_FIELD_WIDTH)).explained(&hints::mods::DIVIDER_NAME);
     let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
-    let is_kept = icon_button(ui, Icon::Check, "Keep this name").clicked();
+    let is_kept = icon_button(ui, Icon::Check, &hints::mods::KEEP_NAME).clicked();
     let (left, right, bottom) = (field.rect.left(), field.rect.right(), field.rect.bottom());
     let under = Rect::from_min_max(pos2(left, bottom), pos2(right, bottom + 2.0));
     ui.painter().rect_filled(under, CornerRadius::same(1), colors(ui).accent);

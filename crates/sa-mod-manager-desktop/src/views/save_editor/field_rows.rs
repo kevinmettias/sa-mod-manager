@@ -3,6 +3,8 @@
 use eframe::egui::{self, Color32, CornerRadius, FontId, Margin, Sense, vec2};
 use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
 use super::super::cards::card_frame;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::thousands;
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
@@ -44,7 +46,7 @@ pub(in crate::views) fn save_editor_rows(ui: &mut egui::Ui, editor: &mut SaveEdi
     };
     if let Some(told) = told
     {
-        ui.label(theme::muted(ui, told));
+        ui.label(theme::muted(ui, told)).explained(&hints::save_editor::FIELD_COUNT);
     }
     let mut sought = None;
     save_editor_list(ui, "save_editor_rows", total, |ui, range| {
@@ -122,7 +124,8 @@ fn number_field(ui: &mut egui::Ui, number: egui::DragValue<'_>) -> egui::Respons
 }
 
 /// An address in the letters of code. The groups it lies in are quieter than its
-/// own name.
+/// own name. What is said of it is left to the list that it stands in, and has to
+/// name it in full: a long one is cut off.
 pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<Color32>) -> egui::Response
 {
     let colors = colors(ui);
@@ -138,7 +141,7 @@ pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, address));
     let top = area.center().y - words.size().y / 2.0;
     ui.painter().galley(egui::pos2(area.left(), top), words, colors.text);
-    return response.on_hover_text(address);
+    return response;
 }
 
 pub(in crate::views) fn save_editor_refilter(editor: &mut SaveEditorState, signature: &str)
@@ -183,14 +186,14 @@ fn address_menu(address: &egui::Response, row: &SaveEditorRow) -> bool
 {
     let mut is_asked = false;
     address.context_menu(|ui| {
-        if ui.button("Show its bytes").clicked()
+        if ui.button("Show its bytes").explained(&hints::save_editor::SHOW_BYTES).clicked()
         {
             is_asked = true;
             ui.close_menu();
         }
-        for (label, words) in [("Copy the address", &row.address), ("Copy the value in the save", &row.value)]
+        for (hint, words) in [(&hints::save_editor::COPY_ADDRESS, &row.address), (&hints::save_editor::COPY_VALUE, &row.value)]
         {
-            if ui.button(label).clicked()
+            if ui.button(hint.name).explained(hint.now(words.as_str())).clicked()
             {
                 ui.ctx().copy_text(words.clone());
                 ui.close_menu();
@@ -216,26 +219,22 @@ pub(in crate::views) fn save_editor_row(
         let ink = edits.contains(&row.address).then(|| return colors(ui).accent);
         let address = save_editor_address(ui, &row.address, ink);
         is_asked = address_menu(&address, row);
-        if !row.details.is_empty()
-        {
-            address.on_hover_text(&row.details);
-        }
+        address.explained(hints::save_editor::FIELD.named(row.address.as_str()).about(row.details.as_str()));
         let effective = edits.get(&row.address).unwrap_or(&row.value).to_string();
         if !row.editable
         {
             let words = theme::muted(ui, &effective);
-            save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, words).on_hover_text(&effective);
+            save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, words).explained(hints::save_editor::LOOK_ONLY.now(effective.as_str()));
             save_editor_note(ui, row);
             return;
         }
         let control = save_editor_value(&mut value_area(ui, &row.address, SAVE_EDITOR_VALUE_WIDTH), row, effective, problem.is_some());
         control.stage(row, along, edits);
-        let response = control.response;
+        control.response.explained(control.hint.refused(problem.unwrap_or_default()));
         if let Some(problem) = problem
         {
-            response.on_hover_text(problem);
             let color = colors(ui).danger;
-            Icon::Warning.show(ui, 15.0, color).on_hover_text(problem);
+            Icon::Warning.show(ui, 15.0, color).explained(hints::save_editor::VALUE_UNFIT.refused(problem));
         }
         save_editor_reset(ui, row, along, edits);
         save_editor_note(ui, row);
@@ -268,6 +267,8 @@ pub(super) struct ValueControl
     /// Each change is a step of its own, as with a switch. Otherwise it goes on
     /// until the control is left.
     pub(super) is_step: bool,
+    /// How a control of this kind is used.
+    pub(super) hint: &'static Hint,
 }
 
 impl ValueControl
@@ -308,7 +309,7 @@ pub(super) fn save_editor_value(ui: &mut egui::Ui, row: &SaveEditorRow, effectiv
     {
         let response = number_field(ui, egui::DragValue::new(&mut number).range(range).speed(1.0));
         let typed = response.changed().then(|| return number.to_string());
-        return ValueControl { response, typed, is_step: false };
+        return ValueControl { response, typed, is_step: false, hint: &hints::save_editor::NUMBER };
     }
     let mut text = effective;
     let mut field = egui::TextEdit::singleline(&mut text)
@@ -322,7 +323,7 @@ pub(super) fn save_editor_value(ui: &mut egui::Ui, row: &SaveEditorRow, effectiv
     }
     let response = ui.add(field);
     let typed = response.changed().then_some(text);
-    return ValueControl { response, typed, is_step: false };
+    return ValueControl { response, typed, is_step: false, hint: &hints::save_editor::TEXT };
 }
 
 /// A switch. Every turn of it is a step of its own.
@@ -341,7 +342,7 @@ pub(super) fn save_editor_flag(ui: &mut egui::Ui, row: &SaveEditorRow, effective
         (_, false) => "false",
     };
     let typed = response.clicked().then(|| return turned.to_string());
-    return ValueControl { response, typed, is_step: true };
+    return ValueControl { response, typed, is_step: true, hint: &hints::save_editor::SWITCH };
 }
 
 /// Text in a column of its own width, cut short with dots when it is longer.
@@ -360,7 +361,7 @@ fn save_editor_note(ui: &mut egui::Ui, row: &SaveEditorRow)
 {
     if !row.note.is_empty()
     {
-        ui.add(egui::Label::new(theme::muted(ui, &row.note)).truncate()).on_hover_text(&row.details);
+        ui.add(egui::Label::new(theme::muted(ui, &row.note)).truncate()).explained(hints::save_editor::MEANING.about(row.details.as_str()));
     }
 }
 
@@ -372,7 +373,8 @@ fn save_editor_reset(ui: &mut egui::Ui, row: &SaveEditorRow, along: &[&SaveEdito
         return;
     }
     let label = format!("Back to {}", shown_value(&row.value));
-    if labeled_button(ui, Icon::Undo, &label, Weight::Plain).on_hover_text(format!("The save has: {}", row.value)).clicked()
+    let said = hints::save_editor::BACK.named(label.as_str()).now(format!("The save has: {}", row.value));
+    if labeled_button(ui, Icon::Undo, &label, Weight::Plain).explained(said).clicked()
     {
         edits.take_back(row, along);
     }

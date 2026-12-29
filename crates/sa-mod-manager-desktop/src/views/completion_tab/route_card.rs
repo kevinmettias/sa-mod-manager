@@ -7,10 +7,14 @@ use super::item_row::{ItemRow, TILE_SIDE, facts_of_item, sign_of_item, small_fon
 use super::sections::When;
 use super::super::cards::{card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
+use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, hint_below, title_of_card};
+use super::super::hints;
 use super::super::icons::{Icon, icon_button};
 use super::super::map_view::route_line::{LINE_COLOR, NUMBER_COLOR, way_left};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ManagerWindow, MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding};
+use crate::capabilities::world_map::MapMarker;
 
 /// How many of the stops ahead are listed.
 const STOPS: usize = 4;
@@ -74,10 +78,10 @@ pub(super) fn route_card(ui: &mut egui::Ui, checklist: &Checklist, way: PlannedW
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal(|ui| {
-            heading(ui, Icon::Route, "Your route");
+            heading(ui, Icon::Route, &hints::story::YOUR_ROUTE);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                if icon_button(ui, Icon::Remove, "Remove route").clicked()
+                if icon_button(ui, Icon::Remove, &hints::story::ROUTE_END).clicked()
                 {
                     action = Some(ChecklistAction::EndRoute);
                 }
@@ -87,19 +91,20 @@ pub(super) fn route_card(ui: &mut egui::Ui, checklist: &Checklist, way: PlannedW
                     return;
                 }
                 let steps = [
-                    (Icon::ChevronRight, "Go on to the stop after this one", can_go_on, true),
-                    (Icon::ChevronLeft, "Go back to the stop before this one", can_go_back, false),
+                    (Icon::ChevronRight, &hints::story::ROUTE_ON, "Nothing is left to do after this stop.", can_go_on, true),
+                    (Icon::ChevronLeft, &hints::story::ROUTE_BACK, "Nothing is left to do before this stop.", can_go_back, false),
                 ];
-                for (icon, hint, can_step, forward) in steps
+                for (icon, hint, why_not, can_step, forward) in steps
                 {
-                    if ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, hint).clicked()).inner
+                    let said = hint.refused(if can_step { "" } else { why_not });
+                    if ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, said).clicked()).inner
                     {
                         action = Some(ChecklistAction::StepRoute(forward));
                     }
                 }
             });
         });
-        ui.label(theme::muted(ui, way.in_words(ahead.len())));
+        ui.label(theme::muted(ui, way.in_words(ahead.len()))).explained(&hints::story::ROUTE_LEFT);
         for stop in ahead.iter().take(STOPS)
         {
             action = stop_row(ui, checklist, way.map, stop).or(action.take());
@@ -107,7 +112,7 @@ pub(super) fn route_card(ui: &mut egui::Ui, checklist: &Checklist, way: PlannedW
         let more = ahead.len().saturating_sub(STOPS);
         if more > 0
         {
-            ui.label(theme::muted(ui, format!("{more} more after {}", if more == 1 { "that" } else { "these" })));
+            ui.label(theme::muted(ui, format!("{more} more after {}", if more == 1 { "that" } else { "these" }))).explained(&hints::story::ROUTE_REST);
         }
     });
     return action;
@@ -124,24 +129,47 @@ fn stop_row(ui: &mut egui::Ui, checklist: &Checklist, map: &ShownMap, stop: &Sto
         below.push(Piece::new(format!("{others} more there"), &small, colors.faint));
     }
     let is_next = stop.on_way.standing == StopStanding::Next;
+    let along = distance_in_words(stop.on_way.way.0, checklist.is_in_metres).unwrap_or_default();
     let row = ItemRow {
         sign: sign_of_item(checklist, &marker.category, &marker.item_id, When::Now),
         name: &marker.item_name,
         person: marker.giver(),
         below,
-        end: distance_in_words(stop.on_way.way.0, checklist.is_in_metres).unwrap_or_default(),
+        end: along.clone(),
         end_color: if is_next { colors.text } else { colors.muted },
         is_open: None,
     };
     let row = row.show(ui);
     number_beside_tile(ui, row.rect, stop.number);
-    let row = row.on_hover_ui(|ui| facts_of_item(ui, &marker.item_name, marker.standing.as_ref(), None));
+    let row = row.explained_by(|ui| about_stop(ui, map, (stop, marker), &along));
     let key = MarkerKey::of(marker);
     if row.clicked()
     {
         return Some(ChecklistAction::ShowOnMap { category: key.category, item: key.item });
     }
     return row.hovered().then_some(ChecklistAction::Point(key));
+}
+
+/// The card of a stop: what is to be done there, which stop it is, and how far along the way.
+fn about_stop(ui: &mut egui::Ui, map: &ShownMap, (stop, marker): (&StopAhead<'_>, &MapMarker), along: &str)
+{
+    title_of_card(ui, &marker.item_name);
+    facts_of_item(ui, marker.standing.as_ref(), None);
+    let ink = colors(ui).text;
+    let is_next = stop.on_way.standing == StopStanding::Next;
+    let which = format!("Number {} of the route{}", stop.number, if is_next { ", and the next one" } else { "" });
+    row(ui, "Stop", |ui| value(ui, &which, ink));
+    if !along.is_empty()
+    {
+        row(ui, "Distance", |ui| value(ui, &format!("{along} along the way from where it goes on"), ink));
+    }
+    let others = stop.on_way.stop.missing.iter().skip(1).filter_map(|key| return map.marker(key));
+    let others: Vec<&str> = others.map(|other| return other.item_name.as_str()).collect();
+    if !others.is_empty()
+    {
+        row(ui, "Also there", |ui| value(ui, &others.join(", "), ink));
+    }
+    hint_below(ui, &hints::story::ROUTE_STOP);
 }
 
 /// The number of the stop at the corner of its tile, as it stands at the mark on the map.

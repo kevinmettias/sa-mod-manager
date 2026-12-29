@@ -7,7 +7,10 @@ use std::sync::Arc;
 use super::super::lettering::{PLATE, PLATE_TEXT};
 use super::super::name_room::covered_share;
 use super::super::mark_motion::beat;
+use super::super::painted_sign::PaintedSign;
 use super::super::person_names::name_places;
+use super::super::super::hint::Said;
+use super::super::super::hints;
 use super::super::super::super::theme;
 use super::super::super::super::window::{LiveMark, ShownMap};
 use crate::capabilities::world_map::PlayerPlace;
@@ -128,6 +131,24 @@ impl<'m> PlayerMarks<'m>
             }
         }
         return hinted;
+    }
+
+    /// What the dot or the name means that the pointer is on. A note over the dot says
+    /// already who is there, so only that of a name does here.
+    pub(in super::super) fn sign_at(&self, pointer: Pos2) -> Option<PaintedSign>
+    {
+        let named = |player: &PlayerPlace| {
+            let said = Said::from(&hints::map::PLAYER);
+            return if let Some(name) = &player.name { said.named(name.clone()) } else { said };
+        };
+        let on_dot = |mark: &&PlayerMark<'_>| return pointer.distance(mark.point) <= PLAYER_MARK + PLAYER_REACH;
+        if let Some(mark) = self.marks.iter().rev().find(on_dot)
+        {
+            return Some(PaintedSign::new(ring_around(mark.point), named(mark.player)));
+        }
+        let mut names = self.marks.iter().rev().filter_map(|mark| return Some((mark.player, mark.name.as_ref()?.0)));
+        let (player, place) = names.find(|(_, place)| return place.contains(pointer))?;
+        return Some(PaintedSign::new(place, named(player).now(player_text(player))));
     }
 
     /// The names lie over the markers, so they are drawn after them.

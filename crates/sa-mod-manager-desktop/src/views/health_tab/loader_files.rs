@@ -3,6 +3,8 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
 use super::super::page_parts::{ListLine, fold_card, told};
@@ -42,7 +44,7 @@ impl ManagerWindow
             several => format!("From {} mods", several.len()),
         };
         let mut taken_out = None;
-        fold_card(Icon::Game, "Loader files in the game folder", &about).show(ui, |ui| {
+        fold_card(Icon::Game, &hints::health::LOADER_FILES, &about).show(ui, |ui| {
             told(ui, "Windows loads these files before the game starts, so a run does not copy them.");
             for install in installs
             {
@@ -50,14 +52,16 @@ impl ManagerWindow
                 let color = if is_whole { colors(ui).done } else { colors(ui).warning };
                 let (title, state) = (self.title_of_mod(&install.mod_id), state_of(install));
                 let line = ListLine { icon: if is_whole { Icon::Check } else { Icon::Warning }, color, title: &title, told: &state, is_chosen: false };
+                let is_refused = !is_whole && !install.in_progress;
+                let why_not = if is_refused { "A file is gone or was changed since, so it would stop and change nothing" } else { "" };
                 let response = line.show(ui, |ui| {
-                    if labeled_button(ui, Icon::Remove, "Take out", Weight::Plain).clicked()
+                    if labeled_button(ui, Icon::Remove, "Take out", Weight::Plain).explained(hints::health::TAKE_OUT.refused(why_not)).clicked()
                     {
                         taken_out = Some(install.mod_id.clone());
                     }
                 });
                 let files: Vec<&str> = install.files.iter().map(|file| return file.destination.as_str()).collect();
-                response.on_hover_text(files.join("\n"));
+                response.explained(hints::health::LOADER_INSTALL.named(&title).now(files.join("\n")));
             }
         });
         if let Some(mod_id) = taken_out

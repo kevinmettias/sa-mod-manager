@@ -4,11 +4,13 @@
 use std::sync::Arc;
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Galley, Rect, Stroke, StrokeKind, Vec2, pos2, vec2};
 use eframe::epaint::RectShape;
+use super::hint::{Explained, Hint, Said};
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::mod_tile::{cut, paint_mod_tile};
 use super::moments::{ago, lasting};
-use super::page_parts::told;
-use super::progress_marks::{paint_bar, share_of, whole_percent};
+use super::page_parts::told_line;
+use super::progress_marks::{paint_bar, whole_percent};
 use crate::launch_dialog::mods_told;
 use crate::state::UiTab;
 use crate::theme::{self, Colors, colors};
@@ -78,7 +80,7 @@ impl Told
         let progress = match &game.progress
         {
             _ if !game.is_there => Err("Its folder is gone"),
-            GameProgress::Known { done, total } => Ok(share_of(*done, *total)),
+            GameProgress::Known { share, .. } => Ok(*share),
             GameProgress::Reading => Err("Reading the save\u{2026}"),
             GameProgress::Unknown => Err("No save yet"),
             GameProgress::Refused(_) => Err("Its save cannot be read"),
@@ -124,29 +126,32 @@ fn capital(words: &str) -> String
     return signs.next().map(|first| return first.to_uppercase().chain(signs).collect()).unwrap_or_default();
 }
 
-/// What is known besides, under the pointer.
-fn about(ui: &mut egui::Ui, game: &ShelfGame)
+/// What is known of a game besides, with what `hint` says of every one of them.
+fn about<'a>(hint: &'a Hint, game: &'a ShelfGame) -> Said<'a>
 {
-    ui.label(theme::strong(ui, &game.name, theme::BODY_SIZE));
-    ui.label(theme::muted(ui, game.root.display().to_string()));
-    if let GameProgress::Known { done, total } = &game.progress
+    let said = hint.named(game.name.as_str());
+    let folder = game.root.display();
+    if !game.is_there
     {
-        ui.label(format!("{done} of {total} on the checklist"));
+        return said.about(folder.to_string()).refused("Its folder is gone, so it cannot be opened.");
     }
-    if let GameProgress::Refused(why) = &game.progress
+    let steam = match game.asks_before
     {
-        ui.label(why);
-    }
-    if game.played > 0
-    {
-        ui.label(format!("Played for {} in all", lasting(game.played)));
-    }
-    match game.asks_before
-    {
-        Some(true) => ui.label(theme::muted(ui, "Steam asks which profile to play when it starts")),
-        Some(false) => ui.label(theme::muted(ui, "Steam starts it without asking for a profile")),
-        None => ui.label(theme::muted(ui, "Not from Steam")),
+        Some(true) => "Steam asks which profile to play when it starts.",
+        Some(false) => "Steam starts it without asking for a profile.",
+        None => "Not from Steam.",
     };
+    let progress = match &game.progress
+    {
+        GameProgress::Known { done, total, .. } => format!("{done} of {total} on the checklist"),
+        GameProgress::Refused(why) => format!("Its save cannot be read: {why}"),
+        GameProgress::Reading => "Its newest save is being read".to_string(),
+        GameProgress::Unknown => "No save of it is known yet".to_string(),
+    };
+    let profile = game.profile.as_ref().map(|(name, mods)| return format!("{} in {name}", capital(&mods_told(*mods))));
+    let played = (game.played > 0).then(|| return format!("Played for {} in all", lasting(game.played)));
+    let now: Vec<String> = [Some(progress), profile, played].into_iter().flatten().collect();
+    return said.about(format!("{folder}\n{steam}")).now(now.join("\n"));
 }
 
 /// The picture of a game, or a tile with its first letter. `near` is how near the pointer is.
@@ -227,7 +232,7 @@ fn cover_card(ui: &mut egui::Ui, width: f32, game: &ShelfGame, is_open: bool) ->
     paint_progress(ui, row(1.05), &words);
     paint_line(ui, row(2.1), &cut(ui, &words.profile, small.clone(), ink.muted, width), ink.muted);
     paint_line(ui, row(3.05), &cut(ui, &words.played, small, ink.faint, width), ink.faint);
-    return response.on_hover_ui(|ui| about(ui, game)).clicked();
+    return response.explained(about(&hints::games::GAME_COVER, game)).clicked();
 }
 
 /// One game in the menu. Returns whether it was clicked.
@@ -259,7 +264,7 @@ fn menu_row(ui: &mut egui::Ui, game: &ShelfGame, is_open: bool) -> bool
     paint_progress(ui, line(end - ROW_END, end, above), &words);
     let last = game.last_played.map(ago).unwrap_or_default();
     ui.painter().text(pos2(end, below), Align2::RIGHT_CENTER, last, small, ink.faint);
-    return response.on_hover_text(game.root.display().to_string()).clicked();
+    return response.explained(about(&hints::games::GAME_ROW, game)).clicked();
 }
 
 impl ManagerWindow
@@ -272,8 +277,7 @@ impl ManagerWindow
         let mut games = self.shelf.games().to_vec();
         if let (Some(game), Some(checklist)) = (games.iter_mut().find(|game| return game.root == open), &self.completion.checklist)
         {
-            let (done, total) = super::completion_tab::item_totals(&checklist.report);
-            game.progress = GameProgress::Known { done, total };
+            game.progress = GameProgress::of(&checklist.report, super::completion_tab::item_totals(&checklist.report));
         }
         return games;
     }
@@ -307,7 +311,7 @@ impl ManagerWindow
                             {
                                 chosen = Some(game.clone());
                             }
-                            if !game.is_there && ui.button("Take it off").on_hover_text("Only the note about it goes. Its folder is gone already").clicked()
+                            if !game.is_there && ui.button("Take it off").explained(&hints::games::GAME_TAKE_OFF).clicked()
                             {
                                 forgotten = Some(game.clone());
                             }
@@ -332,12 +336,13 @@ impl ManagerWindow
         if self.shelf.is_first_look()
         {
             let (_, width) = columns_of(ui.available_width(), usize::MAX);
-            let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), width * COVER_SHAPE + WORDS), egui::Sense::hover());
+            let (place, waiting) = ui.allocate_exact_size(vec2(ui.available_width(), width * COVER_SHAPE + WORDS), egui::Sense::hover());
+            waiting.explained(&hints::games::GAMES_WAITING);
             paint_waiting(ui, place, width);
             return;
         }
-        told(ui, "No supported game was found in your Steam libraries. Choose the folder of one.");
-        if labeled_button(ui, Icon::Folder, "Choose a folder\u{2026}", Weight::Main).clicked()
+        told_line(ui, "No supported game was found in your Steam libraries. Choose the folder of one.").explained(&hints::games::GAMES_NONE);
+        if labeled_button(ui, Icon::Folder, "Choose a folder\u{2026}", Weight::Main).explained(&hints::games::CHOOSE_FOLDER).clicked()
         {
             self.browse_game_folder();
         }
@@ -352,12 +357,14 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 if self.shelf.is_first_look()
                 {
-                    ui.spinner();
-                    ui.label(theme::muted(ui, "Looking for your games\u{2026}"));
+                    let sign = ui.spinner();
+                    let words = ui.label(theme::muted(ui, "Looking for your games\u{2026}"));
+                    sign.union(words).explained(&hints::games::GAMES_WAITING);
                 }
                 else
                 {
-                    ui.label(theme::muted(ui, "No supported game was found. Choose the folder of one below."));
+                    let words = ui.label(theme::muted(ui, "No supported game was found. Choose the folder of one below."));
+                    words.explained(&hints::games::GAMES_NONE);
                 }
             });
             return false;

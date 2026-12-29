@@ -5,8 +5,10 @@
 use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Sense, pos2, vec2};
 use super::super::window::{ManagerWindow, SaveLabel, SavePlace, SaveTitle};
 use super::cards::overline;
-use super::chips::badge;
+use super::chips::{Segment, badge, segments};
 use super::fact_table::warning_ink;
+use super::hint::{Explained, Said};
+use super::hints;
 use crate::capabilities::progress::Campaign;
 use crate::prelude::local_datetime;
 use super::icons::{ICON_SIDE, Icon, icon_button};
@@ -97,7 +99,8 @@ pub(super) fn saves_to_open_lines(ui: &mut egui::Ui, saves: &[SaveToOpen], open:
         for save in saves
         {
             let [name, when] = &save.line;
-            if save_line(ui, save.mark, [name, when], open == Some(save.path.as_path())).on_hover_text(&save.file).clicked()
+            let line = save_line(ui, save.mark, [name, when], open == Some(save.path.as_path()));
+            if line.explained(hints::saves::OPEN_SAVE.named(name.as_str()).about(save.file.as_str())).clicked()
             {
                 chosen = Some(save.path.clone());
             }
@@ -196,12 +199,12 @@ impl ManagerWindow
             });
             let title = bar_title(ui, "Save", &name);
             let menu = ui.menu_button(title, |ui| choice = self.save_menu(ui));
-            menu.response.on_hover_text("Choose which save is shown");
+            menu.response.explained(hints::saves::PICKER.now(name));
             if let Some(campaign) = offered.as_ref().and_then(|save| return save.campaign.as_ref())
             {
                 choice = self.campaign_choice(ui, campaign).or(choice.take());
             }
-            if icon_button(ui, Icon::Reload, "Read the save and the game's files again").clicked()
+            if icon_button(ui, Icon::Reload, &hints::saves::READ_AGAIN).clicked()
             {
                 choice = Some(SaveChoice::Reload);
             }
@@ -213,8 +216,9 @@ impl ManagerWindow
             {
                 if let Some(reading) = status.reading
                 {
-                    ui.spinner();
-                    ui.label(theme::muted(ui, reading));
+                    let sign = ui.spinner();
+                    let words = ui.label(theme::muted(ui, reading));
+                    sign.union(words).explained(hints::saves::READING.now(reading));
                 }
             }
             else if let Some(save) = status.shown
@@ -222,12 +226,13 @@ impl ManagerWindow
                 if let Some(doubt) = save.doubt
                 {
                     let warning = egui::RichText::new("Damaged or changed by another program").color(warning_ink(ui));
-                    ui.label(warning).on_hover_text(as_sentence(doubt));
+                    ui.label(warning).explained(hints::saves::DAMAGED.now(as_sentence(doubt)));
                 }
                 let time = offered.as_ref().filter(|save| return save.unix != 0).map(|save| return ago(save.unix));
                 // The origin is written to stand in a sentence; here it stands alone.
                 let told: Vec<String> = [Some(origin_line(save)), time].into_iter().flatten().collect();
-                ui.add(egui::Label::new(theme::muted(ui, told.join(" \u{b7} "))).truncate()).on_hover_text(save.place.describe());
+                let origin = ui.add(egui::Label::new(theme::muted(ui, told.join(" \u{b7} "))).truncate());
+                origin.explained(hints::saves::ORIGIN.now(save.place.describe()));
             }
         });
         self.save_titles.read_wanted(ui.ctx(), &self.game_root());
@@ -326,22 +331,26 @@ impl ManagerWindow
         let newest = self.newest_of_campaigns();
         if newest.len() < 2 || ui.available_width() < CAMPAIGNS_ROOM
         {
-            badge(ui, &shown.name, campaign_color(shown));
+            badge(ui, &shown.name, campaign_color(shown)).explained(hints::saves::STORY.named(shown.name.as_str()));
             return None;
         }
+        let stories: Vec<Segment<'_>> = newest
+            .iter()
+            .map(|(campaign, _)| return Segment { name: &campaign.name, mark: campaign_color(campaign), is_chosen: campaign == shown })
+            .collect();
         let mut choice = None;
-        for (campaign, save) in newest
+        for (response, (campaign, save)) in segments(ui, &stories).into_iter().zip(&newest)
         {
-            if campaign == *shown
+            if campaign == shown
             {
-                badge(ui, &campaign.name, campaign_color(&campaign)).on_hover_text("The save that is shown belongs to this story");
+                response.explained(hints::saves::STORY.named(campaign.name.as_str()));
                 continue;
             }
-            let name = egui::RichText::new(&campaign.name).size(theme::SMALL_SIZE).color(colors(ui).muted);
             let [title, when] = save.line();
-            if ui.add(egui::Button::new(name).frame(false)).on_hover_text(format!("Show its newest save: {title}, {when}")).clicked()
+            let said = hints::saves::OTHER_STORY.named(campaign.name.as_str()).now(format!("Its newest save is {title}, {when}"));
+            if response.explained(said).clicked()
             {
-                choice = Some(SaveChoice::Save(save.place));
+                choice = Some(SaveChoice::Save(save.place.clone()));
             }
         }
         return choice;
@@ -353,24 +362,25 @@ impl ManagerWindow
         let picked = self.save_source.picked();
         ui.set_width(MENU_WIDTH);
         ui.spacing_mut().item_spacing.y = 1.0;
-        if save_line(ui, None, ["The newest save", "follows the game"], picked.is_none()).clicked()
+        if save_line(ui, None, ["The newest save", "follows the game"], picked.is_none()).explained(&hints::saves::NEWEST).clicked()
         {
             choice = Some(SaveChoice::Newest);
         }
         let folder: Vec<OfferedSave> = self.folder_saves().into_iter().map(|save| return self.titled(save)).collect();
         let mut groups = by_campaign(folder);
-        groups.extend(self.set_saves().map(|saves| return ("Saves of this profile".to_string(), saves)));
+        groups.extend(self.set_saves().map(|saves| return (hints::saves::KEPT_FOR_PROFILE.name.to_string(), saves)));
         egui::ScrollArea::vertical().max_height(MENU_HEIGHT).show(ui, |ui| {
             for (name, saves) in groups.into_iter().filter(|(_, saves)| return !saves.is_empty())
             {
                 ui.add_space(8.0);
-                overline(ui, &name);
+                overline(ui, said_of_group(&name));
                 for save in saves
                 {
                     let save = self.titled(save);
                     let [name, when] = save.line();
                     let mark = save.campaign.as_ref().map(campaign_color);
-                    if save_line(ui, mark, [&name, &when], picked == Some(&save.place)).on_hover_text(&save.name).clicked()
+                    let line = save_line(ui, mark, [&name, &when], picked == Some(&save.place));
+                    if line.explained(hints::saves::SHOW_SAVE.named(name.as_str()).about(save.name.as_str())).clicked()
                     {
                         choice = Some(SaveChoice::Save(save.place));
                     }
@@ -378,7 +388,7 @@ impl ManagerWindow
             }
         });
         ui.separator();
-        if save_line(ui, None, ["Another file\u{2026}", ""], false).clicked()
+        if save_line(ui, None, ["Another file\u{2026}", ""], false).explained(&hints::saves::OTHER_FILE).clicked()
         {
             choice = Some(SaveChoice::Browse);
         }
@@ -390,6 +400,19 @@ impl ManagerWindow
     }
 }
 
+/// What is said of the heading over a group of saves in the menu.
+fn said_of_group(name: &str) -> Said<'_>
+{
+    for hint in [&hints::saves::IN_GAME_FOLDER, &hints::saves::KEPT_FOR_PROFILE]
+    {
+        if hint.name == name
+        {
+            return Said::from(hint);
+        }
+    }
+    return hints::saves::OF_ONE_STORY.named(name);
+}
+
 /// The saves of the game's folder, those of each story by themselves.
 fn by_campaign(saves: Vec<OfferedSave>) -> Vec<(String, Vec<OfferedSave>)>
 {
@@ -398,7 +421,7 @@ fn by_campaign(saves: Vec<OfferedSave>) -> Vec<(String, Vec<OfferedSave>)>
     {
         groups.entry(save.campaign.clone()).or_default().push(save);
     }
-    let name = |campaign: Option<Campaign>| return campaign.map_or_else(|| return "In the game's folder".to_string(), |campaign| return campaign.name);
+    let name = |campaign: Option<Campaign>| return campaign.map_or_else(|| return hints::saves::IN_GAME_FOLDER.name.to_string(), |campaign| return campaign.name);
     return groups.into_iter().map(|(campaign, saves)| return (name(campaign), saves)).collect();
 }
 

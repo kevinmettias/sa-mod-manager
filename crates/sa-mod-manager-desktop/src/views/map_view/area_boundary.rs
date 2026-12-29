@@ -147,19 +147,26 @@ pub(super) fn draw_ground(painter: &egui::Painter, area: &OutlinedArea, placed: 
     painter.add(ground);
 }
 
+/// How much is done in all the places of these names together.
+pub(super) fn done_in_places(map: &ShownMap, names: &[&str]) -> String
+{
+    let inside = map.model.markers.iter().filter(|marker| return names.iter().any(|name| return lies_in(marker, name)));
+    let tally = map.model.tally(inside);
+    return match (tally.total, tally.missing)
+    {
+        (0, _) => "nothing on this map lies here".to_string(),
+        (total, 0) if tally.done == total => format!("all {total} done"),
+        (total, _) => format!("{} of {total} done", tally.done),
+    };
+}
+
 /// What the picked places are called and how much is done there: all together, and
 /// each by itself.
 pub(super) fn boundary_note(map: &ShownMap, areas: &[OutlinedArea]) -> String
 {
     let done_in = |areas: &[OutlinedArea]| {
-        let inside = map.model.markers.iter().filter(|marker| return areas.iter().any(|area| return lies_in(marker, &area.name)));
-        let tally = map.model.tally(inside);
-        return match (tally.total, tally.missing)
-        {
-            (0, _) => "nothing on this map lies here".to_string(),
-            (total, 0) if tally.done == total => format!("all {total} done"),
-            (total, _) => format!("{} of {total} done", tally.done),
-        };
+        let names: Vec<&str> = areas.iter().map(|area| return area.name.as_str()).collect();
+        return done_in_places(map, &names);
     };
     let each = |area: &OutlinedArea| return format!("{}: {}", area.name, done_in(std::slice::from_ref(area)));
     if let [area] = areas

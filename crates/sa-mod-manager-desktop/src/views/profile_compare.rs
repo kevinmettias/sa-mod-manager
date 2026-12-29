@@ -3,6 +3,8 @@
 use eframe::egui;
 use crate::views::page_parts::picker;
 use super::cards::fold;
+use super::hint::Explained;
+use super::hints;
 use super::super::window::ManagerWindow;
 use super::{render_profile_diff, collect_profile_diff};
 
@@ -40,11 +42,11 @@ impl ManagerWindow
                 .find(|id| id != &self.profile_panel.compare_left)
                 .unwrap_or_default();
         }
-        fold("Compare profiles")
+        let shown = fold("Compare profiles")
             .id_salt("profile_compare")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    picker("profile_diff_left")
+                    let first = picker("profile_diff_left")
                         .width(COMPARE_COMBO_WIDTH)
                         .selected_text(
                             profiles
@@ -60,11 +62,13 @@ impl ManagerWindow
                                     &mut self.profile_panel.compare_left,
                                     id.clone(),
                                     label,
-                                );
+                                )
+                                .explained(hints::profiles::COMPARED_PROFILE.named(label));
                             }
                         });
+                    first.response.explained(&hints::profiles::FIRST_PROFILE);
                     ui.label("vs");
-                    picker("profile_diff_right")
+                    let second = picker("profile_diff_right")
                         .width(COMPARE_COMBO_WIDTH)
                         .selected_text(
                             profiles
@@ -80,19 +84,18 @@ impl ManagerWindow
                                     &mut self.profile_panel.compare_right,
                                     id.clone(),
                                     label,
-                                );
+                                )
+                                .explained(hints::profiles::COMPARED_PROFILE.named(label));
                             }
                         });
-                    if ui
-                        .button("Compare")
-                        .on_hover_text("Mod membership, enabled state and load-order differences")
-                        .clicked()
+                    second.response.explained(&hints::profiles::SECOND_PROFILE);
+                    if ui.button("Compare").explained(&hints::profiles::COMPARE_TWO).clicked()
                     {
                         self.compare_selected_profiles();
                     }
                     if self.profile_panel.compare_report.is_some()
                         // condition-operand: allow: each operand is one yes-or-no question about the panel; a predicate would add a call without naming anything
-                        && ui.button("Clear").clicked()
+                        && ui.button("Clear").explained(&hints::profiles::CLEAR_REPORT).clicked()
                     {
                         self.profile_panel.compare_report = None;
                     }
@@ -105,10 +108,12 @@ impl ManagerWindow
                         .show(ui, |ui| {
                             ui.label(
                                 egui::RichText::new(render_profile_diff(report)).monospace(),
-                            );
+                            )
+                            .explained(&hints::profiles::REPORT);
                         });
                 }
             });
+        shown.header_response.explained(&hints::profiles::COMPARE_PROFILES);
     }
 
     /// Recompute the compare panel from the two chosen profiles.

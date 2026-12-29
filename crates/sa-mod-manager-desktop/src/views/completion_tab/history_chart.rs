@@ -2,8 +2,10 @@
 //! set: a point for each save. Where the page is narrow it is folded in until
 //! somebody wants to see it.
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::super::cards::{card, heading};
+use super::super::hint::{Explained, Hint, hint_below};
+use super::super::hints;
 use super::super::local_datetime;
 use super::super::icons::{Icon, icon_button};
 use super::super::moments::{AxisDays, day_of};
@@ -45,6 +47,9 @@ const LEGEND_MARK: f32 = 18.0;
 /// Above this many saves the points are drawn smaller.
 const MANY_SAVES: usize = 60;
 
+/// How far the hint of a point stays away from the pointer.
+const BESIDE_POINTER: f32 = 24.0;
+
 /// One of the two lines.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Line
@@ -66,13 +71,18 @@ impl Line
         };
     }
 
-    fn name(self) -> &'static str
+    fn hint(self) -> &'static Hint
     {
         return match self
         {
-            Line::Game => "The game's percentage",
-            Line::Checklist => "The whole checklist",
+            Line::Game => &hints::story::LINE_GAME,
+            Line::Checklist => &hints::story::LINE_CHECKLIST,
         };
+    }
+
+    fn name(self) -> &'static str
+    {
+        return self.hint().name;
     }
 
     /// The height of a save on it, in percent.
@@ -133,10 +143,11 @@ fn chart_rows(
 {
     ui.spacing_mut().item_spacing.y = LINE_GAP;
     ui.horizontal(|ui| {
-        heading(ui, Icon::Telemetry, "Progress over the saves");
+        heading(ui, Icon::Telemetry, &hints::story::HISTORY);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let (icon, name) = if state.is_open { (Icon::ChevronUp, "Hide the chart") } else { (Icon::ChevronDown, "Show the chart") };
-            if icon_button(ui, icon, name).clicked()
+            let hidden = (Icon::ChevronDown, &hints::story::CHART_SHOW);
+            let (icon, hint) = if state.is_open { (Icon::ChevronUp, &hints::story::CHART_HIDE) } else { hidden };
+            if icon_button(ui, icon, hint).clicked()
             {
                 state.is_open = !state.is_open;
                 state.chosen = Some(state.is_open);
@@ -144,7 +155,7 @@ fn chart_rows(
             // In the heading it moves nothing when the reading ends.
             if state.is_open && state.is_loading()
             {
-                ui.spinner().on_hover_text("Reading the saves...");
+                ui.spinner().explained(&hints::story::READING_SAVES);
             }
         });
     });
@@ -154,13 +165,13 @@ fn chart_rows(
     }
     if let Some(error) = &state.error
     {
-        ui.weak(format!("The saves could not be read: {error}"));
+        ui.weak(format!("The saves could not be read: {error}")).explained(&hints::story::HISTORY);
     }
     let Some(progress) = &state.shown else
     {
         if state.is_loading()
         {
-            ui.weak("Reading the saves...");
+            ui.weak("Reading the saves...").explained(&hints::story::READING_SAVES);
         }
         return;
     };
@@ -179,7 +190,7 @@ fn chart_rows(
     else
     {
         let one = || return format!("There is one save of this playthrough so far, in {}. The chart starts with the second.", history.source.in_words());
-        ui.weak(progress.why_empty(&history.source).unwrap_or_else(one));
+        ui.weak(progress.why_empty(&history.source).unwrap_or_else(one)).explained(&hints::story::HISTORY);
     }
     left_out(ui, progress);
 }
@@ -220,7 +231,7 @@ fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, h
                 _ => format!("{value:.2}%"),
             };
             let color = line.color(ui.visuals().dark_mode);
-            legend_entry(ui, line.name(), &figure, |painter, center| {
+            legend_entry(ui, line.hint(), &figure, |painter, center| {
                 let reach = LEGEND_MARK / 2.0;
                 painter.hline(center.x - reach..=center.x + reach, center.y, Stroke::new(2.0_f32, color));
                 painter.circle_filled(center, 4.0, color);
@@ -229,25 +240,27 @@ fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, h
         if progress.saves.iter().any(|save| return save.kept.is_edited)
         {
             let color = ui.visuals().text_color();
-            legend_entry(ui, "Edited in the manager", "", |painter, center| {
+            legend_entry(ui, &hints::story::EDITED_SAVE, "", |painter, center| {
                 painter.add(diamond(center, 5.0, Color32::TRANSPARENT, Stroke::new(1.5_f32, color)));
             });
         }
     });
     if !is_newest_shown
     {
-        ui.add(egui::Label::new(egui::RichText::new("The figures are those of the newest save in the chart, not of the one shown above.").weak()).wrap());
+        let words = egui::RichText::new("The figures are those of the newest save in the chart, not of the one shown above.").weak();
+        ui.add(egui::Label::new(words).wrap()).explained(&hints::story::NEWEST_FIGURES);
     }
     if has_own_marks
     {
-        ui.weak("The chart is without your own marks: no save holds them.");
+        ui.weak("The chart is without your own marks: no save holds them.").explained(&hints::story::WITHOUT_MARKS);
     }
 }
 
 /// A name of the legend behind its mark, as one piece: a narrow window puts all
 /// of it on the next line.
-fn legend_entry(ui: &mut egui::Ui, name: &str, figure: &str, mark: impl FnOnce(&egui::Painter, Pos2))
+fn legend_entry(ui: &mut egui::Ui, hint: &Hint, figure: &str, mark: impl FnOnce(&egui::Painter, Pos2))
 {
+    let name = hint.name;
     let font = egui::TextStyle::Body.resolve(ui.style());
     let format = |color: Color32| return egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
     let mut text = egui::text::LayoutJob::default();
@@ -261,6 +274,7 @@ fn legend_entry(ui: &mut egui::Ui, name: &str, figure: &str, mark: impl FnOnce(&
     });
     mark(ui.painter(), pos2(cell.left() + LEGEND_MARK / 2.0, cell.center().y));
     ui.painter().galley(pos2(cell.left() + LEGEND_MARK + 6.0, cell.top()), text, ui.visuals().text_color());
+    response.explained(hint.now(if figure.is_empty() { String::new() } else { format!("{figure} in the newest save of the chart.") }));
 }
 
 /// Where the values of the chart lie on the screen.
@@ -348,7 +362,8 @@ fn chart(ui: &mut egui::Ui, progress: &HistoryProgress, marked: &Marked, can_com
     let painter = ui.painter_at(cell);
     axes(ui, &painter, &plot, progress);
     span_compared(ui, &painter, &plot, marked);
-    let hovered = response.hover_pos().and_then(|pointer| return plot.nearest(pointer.x));
+    let pointer = response.hover_pos();
+    let hovered = pointer.and_then(|pointer| return plot.nearest(pointer.x));
     if let Some(hovered) = hovered
     {
         let guide = Stroke::new(1.0_f32, ui.visuals().weak_text_color());
@@ -359,14 +374,26 @@ fn chart(ui: &mut egui::Ui, progress: &HistoryProgress, marked: &Marked, can_com
         draw_line(ui, &painter, &plot, progress, line, marked, hovered);
     }
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Other, true, spoken(progress)));
-    let hovered = hovered?;
+    let Some((pointer, hovered)) = pointer.zip(hovered) else
+    {
+        response.explained(&hints::story::HISTORY);
+        return None;
+    };
     let save = progress.saves.get(hovered)?;
-    let response = response.on_hover_ui_at_pointer(|ui| point_hint(ui, save, can_compare.then_some(marked.shown == Some(hovered))));
+    let mut near = response;
+    // The hint stands where the pointer is, for the chart is large.
+    near.rect = Rect::from_center_size(pointer, Vec2::splat(BESIDE_POINTER));
+    let near = match (pointer.x < area.left() - BESIDE_POINTER / 2.0, pointer.y > area.bottom())
+    {
+        (true, _) => near.explained(&hints::story::CHART_SCALE),
+        (false, true) => near.explained(&hints::story::CHART_DAYS),
+        (false, false) => near.explained_by(|ui| point_hint(ui, save, can_compare.then_some(marked.shown == Some(hovered)))),
+    };
     if can_compare
     {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    return response.clicked().then_some(hovered);
+    return near.clicked().then_some(hovered);
 }
 
 /// The percentages at the left with a faint line each, and the days below.
@@ -542,20 +569,21 @@ fn left_out(ui: &mut egui::Ui, progress: &HistoryProgress)
         1 => "1 save is left out. Point here to see why.".to_string(),
         count => format!("{count} saves are left out. Point here to see why."),
     });
-    line.on_hover_ui(|ui| {
-        for (reason, count) in reasons
+    line.explained_by(|ui| {
+        for (reason, count) in &reasons
         {
             ui.strong(format!("{count}: {reason}"));
-            for save in progress.left_out.iter().filter(|save| return save.reason == reason).take(NAMED_ITEMS)
+            for save in progress.left_out.iter().filter(|save| return save.reason == *reason).take(NAMED_ITEMS)
             {
                 let kept = &save.kept;
                 ui.weak(format!("{}   {}", local_datetime(kept.written_unix), kept.place.file_name()));
             }
-            if count > NAMED_ITEMS
+            if *count > NAMED_ITEMS
             {
                 ui.weak(format!("and {} more", count.saturating_sub(NAMED_ITEMS)));
             }
         }
+        hint_below(ui, &hints::story::LEFT_OUT);
     });
 }
 

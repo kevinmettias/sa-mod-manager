@@ -10,6 +10,8 @@ use super::story_card::story_card;
 use super::summary::item_totals;
 use super::super::cards::CARD_GAP;
 use super::super::game_facts::GameFacts;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, icon_button, icon_toggle};
 use super::super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::super::progress_marks::{progress_bar, share_of};
@@ -97,12 +99,13 @@ impl ManagerWindow
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if icon_button(ui, Icon::WholeMap, "Back to the whole window (Ctrl+B)").clicked()
+                    if icon_button(ui, Icon::WholeMap, &hints::map::WHOLE_WINDOW).clicked()
                     {
                         clicked = Some(HeadClick::WholeWindow);
                     }
-                    let above = "Stay above the game. A game that has the whole screen for itself covers it nevertheless: let it run in a window or borderless";
-                    if icon_toggle(ui, Icon::Above, above, self.beside_game.look.is_above).clicked()
+                    let is_above = self.beside_game.look.is_above;
+                    let now = if is_above { "It stays above the game." } else { "A click into the game covers this window." };
+                    if icon_toggle(ui, Icon::Above, hints::map::STAY_ABOVE.now(now), is_above).clicked()
                     {
                         clicked = Some(HeadClick::TurnAbove);
                     }
@@ -114,7 +117,7 @@ impl ManagerWindow
             });
             if self.completion.checklist.is_some() || self.completion.is_loading()
             {
-                progress_bar(ui, ui.available_width(), self.completion.checklist.as_ref().map_or(0.0, share_done));
+                progress_bar(ui, ui.available_width(), self.completion.checklist.as_ref().map_or(0.0, share_done)).explained(&hints::map::HOW_FAR_BAR);
             }
         });
         return clicked;
@@ -126,16 +129,18 @@ impl ManagerWindow
         let game = GameFacts::of(ui.ctx(), &self.inputs.game_root).name.clone();
         let Some(checklist) = &self.completion.checklist else
         {
-            ui.label(theme::strong(ui, game, theme::SUBTITLE_SIZE));
+            ui.label(theme::strong(ui, game, theme::SUBTITLE_SIZE)).explained(hints::map::HOW_FAR.refused("No save has been read yet."));
             return;
         };
         let report = &checklist.report;
         let of_checklist = || return format!("{:.1}%", report.true_percent_by_item);
         let percent = report.game_percent_text().map_or_else(of_checklist, |text| return format!("{text}%"));
-        ui.label(theme::strong(ui, percent, theme::TITLE_SIZE));
         let (done, total) = item_totals(report);
+        let of_all = format!("{done} of {total} things on the checklist are done.");
+        ui.label(theme::strong(ui, percent, theme::TITLE_SIZE)).explained(hints::map::HOW_FAR.now(of_all));
         let save = self.name_of_shown(&checklist.save);
-        ui.add(egui::Label::new(theme::muted(ui, save.clone())).truncate()).on_hover_text(format!("{game}\n{save}\n{done} of {total} done"));
+        let whole = format!("{save}, of {game}.");
+        ui.add(egui::Label::new(theme::muted(ui, save)).truncate()).explained(hints::map::SHOWN_SAVE.now(whole));
     }
 
     /// Without a checklist the window says why, unless the save is still being read.
@@ -171,7 +176,7 @@ impl ManagerWindow
             ui.spacing_mut().item_spacing.y = CARD_GAP;
             if nearest_of_each_kind(checklist, narrowed, 1).is_empty()
             {
-                ui.label(theme::muted(ui, "Nothing with a known place can be done now."));
+                ui.label(theme::muted(ui, "Nothing with a known place can be done now.")).explained(&hints::map::NOTHING_NEAR);
             }
             action = next_card(ui, checklist, narrowed, KINDS);
             action = story_card(ui, checklist).or(action.take());

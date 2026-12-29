@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, titled_card, told};
 use super::{ContentEntry, ProviderDifference, is_documentation_target, key_value_of_line, pair_lines_by_key, protected_target_kind_for_context};
@@ -68,17 +70,17 @@ impl ManagerWindow
             .collect();
         if shared.is_empty()
         {
-            titled_card(ui, Icon::Check, "Nothing in the way", |ui| told(ui, "No other mod that is on brings a file of this one."));
+            titled_card(ui, Icon::Check, &hints::mods::NOTHING_IN_THE_WAY, |ui| told(ui, "No other mod that is on brings a file of this one."));
             return;
         }
         let count = |wanted: Standing| return shared.iter().filter(|(_, standing)| return *standing == wanted).count();
         let [won, lost, undecided] = [Standing::Won, Standing::Lost, Standing::Undecided].map(count);
         let [done, warning] = [colors(ui).done, colors(ui).warning];
         figure_tiles(ui, &[
-            Figure::new("Shared files", shared.len()),
-            Figure::new("Won by this mod", won).colored_if(won > 0, done),
-            Figure::new("Won by another", lost).colored_if(lost > 0, warning),
-            Figure::new("Not decided", undecided).colored_if(undecided > 0, warning),
+            Figure::new(&hints::mods::SHARED_COUNT, shared.len()),
+            Figure::new(&hints::mods::WON_COUNT, won).colored_if(won > 0, done),
+            Figure::new(&hints::mods::LOST_COUNT, lost).colored_if(lost > 0, warning),
+            Figure::new(&hints::mods::UNDECIDED_COUNT, undecided).colored_if(undecided > 0, warning),
         ]);
         if lost > 0
         {
@@ -92,7 +94,7 @@ impl ManagerWindow
             (kept, is_left) = compared_values(ui, target, differences);
         }
         let mut asked = None;
-        titled_card(ui, Icon::Content, "The files", |ui| {
+        titled_card(ui, Icon::Content, &hints::mods::SHARED_LIST, |ui| {
             let list = LongList::new(ui, "shared_files", [shared.len(), FIRST_FILES]);
             list_lines(ui, |ui| {
                 for (entry, standing) in shared.iter().take(list.shown(ui))
@@ -161,17 +163,17 @@ fn shared_line(ui: &mut egui::Ui, entry: &ContentEntry, standing: Standing, winn
         {
             return;
         }
-        let hint = "Write the values of this mod over the winner's, each time the profile is started";
-        if labeled_button(ui, Icon::Flag, "Keep mine", Weight::Plain).on_hover_text(hint).clicked()
+        if labeled_button(ui, Icon::Flag, "Keep mine", Weight::Plain).explained(&hints::mods::KEEP_FILE).clicked()
         {
             asked = Some(Ask::KeepMine(entry.target.clone()));
         }
-        if labeled_button(ui, Icon::Eye, "Compare", Weight::Plain).on_hover_text("Show which values differ").clicked()
+        if labeled_button(ui, Icon::Eye, "Compare", Weight::Plain).explained(&hints::mods::COMPARE).clicked()
         {
             asked = Some(Ask::Compare(entry.target.clone()));
         }
     });
-    response.on_hover_text(format!("{}\nBrought by {}", entry.target, entry.providers.join(", ")));
+    let now = format!("{}, brought by {}", entry.target, entry.providers.join(", "));
+    response.explained(hints::mods::SHARED_FILE.named(name).now(now));
     return asked;
 }
 
@@ -181,7 +183,7 @@ fn compared_values(ui: &mut egui::Ui, target: &str, differences: &[ProviderDiffe
 {
     let mut kept = None;
     let mut is_left = false;
-    titled_card(ui, Icon::Eye, target, |ui| {
+    titled_card(ui, Icon::Eye, hints::mods::COMPARED.named(target), |ui| {
         let pairs: Vec<_> = differences
             .iter()
             .flat_map(|difference| return pair_lines_by_key(&difference.winner_lines, &difference.loser_lines))
@@ -200,16 +202,17 @@ fn compared_values(ui: &mut egui::Ui, target: &str, differences: &[ProviderDiffe
                 let about = format!("Now: {}  ·  Of this mod: {}", winner.text.trim(), own.text.trim());
                 let line = ListLine { icon: Icon::Edit, color: colors(ui).muted, title: &name, told: &about, is_chosen: false };
                 let response = line.show(ui, |ui| {
-                    if labeled_button(ui, Icon::Flag, "Keep mine", Weight::Plain).on_hover_text("Keep only this value of this mod").clicked()
+                    if labeled_button(ui, Icon::Flag, "Keep mine", Weight::Plain).explained(&hints::mods::KEEP_LINE).clicked()
                     {
                         kept = Some(WantedLine { target: target.to_string(), line: own.text.clone(), section: own.section.clone() });
                     }
                 });
-                response.on_hover_text(format!("Line {} of the winner, line {} of this mod", winner.line, own.line));
+                let now = format!("Line {} of the winner, line {} of this mod", winner.line, own.line);
+                response.explained(hints::mods::VALUE_LINE.named(&name).now(now));
             }
         });
         ui.horizontal(|ui| {
-            is_left = icon_button(ui, Icon::ChevronUp, "Close the comparison").clicked();
+            is_left = icon_button(ui, Icon::ChevronUp, &hints::mods::CLOSE_COMPARISON).clicked();
             let left_out = pairs.len().saturating_sub(COMPARED_LINES);
             if left_out > 0
             {

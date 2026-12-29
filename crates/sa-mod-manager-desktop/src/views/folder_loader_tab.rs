@@ -5,6 +5,8 @@
 use eframe::egui::{self, vec2};
 use std::collections::BTreeMap;
 use super::cards::CARD_GAP;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{counted, nothing_here, page_head};
 use super::scroll_fade::show_faded;
@@ -95,9 +97,8 @@ impl ManagerWindow
             return format!("{} loaded. Where two have the same file, the one further up wins", counted(ladder.loaded(), "folder is", "folders are"));
         });
         let mut asks = Vec::new();
-        page_head(ui, &loader, &about, |ui| {
-            let hint = format!("A run from the manager uses these numbers by itself. This writes them into the settings of {loader}, for a game that you start without the manager");
-            if ladder.is_some() && labeled_button(ui, Icon::Check, "Write to the game", Weight::Plain).on_hover_text(hint).clicked()
+        page_head(ui, hints::loader::PAGE.named(&loader), &about, |ui| {
+            if ladder.is_some() && labeled_button(ui, Icon::Check, hints::loader::WRITE.name, Weight::Plain).explained(&hints::loader::WRITE).clicked()
             {
                 asks.push(LoaderAsk::WriteNow);
             }

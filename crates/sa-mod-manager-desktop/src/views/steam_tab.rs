@@ -6,8 +6,10 @@ use eframe::egui;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use super::cards::card;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::moments::{ago, lasting};
+use super::moments::{ago, lasting, when};
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{Figure, figure_tiles, notice, page_head, thousands};
 use super::super::state::UiTab;
@@ -61,12 +63,12 @@ impl ManagerWindow
         self.steam_head(ui, &game);
         for problem in self.steam.error.iter().chain(&game.problems)
         {
-            notice(ui, Icon::Warning, colors(ui).warning, problem);
+            notice(ui, Icon::Warning, colors(ui).warning, problem).explained(&hints::steam::STEAM_PROBLEM);
         }
         figure_tiles(ui, &figures(&game, unix_now()));
         if let Some(text) = counted_besides(&game)
         {
-            play_record::note(ui, &text);
+            play_record::note(ui, &text).explained(&hints::steam::STEAM_COUNTS);
         }
         let beside = &game;
         // The plays name their profile as the rest of the window does.
@@ -86,16 +88,20 @@ impl ManagerWindow
     /// The page of a game that Steam knows nothing about, or has not told yet.
     fn without_steam(&mut self, ui: &mut egui::Ui)
     {
-        page_head(ui, "Steam", "Play time, achievements and what Steam keeps about the game", |_| {});
+        page_head(ui, &hints::window::PAGE_STEAM, "Play time, achievements and what Steam keeps about the game", |_| {});
         card(ui, |ui| {
             match &self.steam.error
             {
-                Some(error) => ui.label(format!("Steam's files could not be read: {error}")),
-                None if self.steam.has_answer => ui.label("This game is in none of Steam's libraries, so Steam keeps nothing about it."),
+                Some(error) => ui.label(format!("Steam's files could not be read: {error}")).explained(&hints::steam::STEAM_PROBLEM),
+                None if self.steam.has_answer =>
+                {
+                    ui.label("This game is in none of Steam's libraries, so Steam keeps nothing about it.").explained(&hints::steam::NOT_AT_STEAM)
+                }
                 None => ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(theme::muted(ui, "Reading what Steam keeps about the game..."));
-                }).response,
+                    let turning = ui.spinner();
+                    let words = ui.label(theme::muted(ui, "Reading what Steam keeps about the game..."));
+                    return turning.union(words).explained(&hints::window::WORK_DONE_NOW);
+                }).inner,
             };
         });
     }
@@ -109,20 +115,20 @@ impl ManagerWindow
             told.push_str(&format!(", build {build}"));
         }
         let steam = &mut self.steam;
-        page_head(ui, title, &told, |ui| {
-            if icon_button(ui, Icon::Reload, "Read Steam's files again").clicked()
+        page_head(ui, hints::steam::GAME_AT_STEAM.named(title), &told, |ui| {
+            if icon_button(ui, Icon::Reload, &hints::steam::READ_STEAM_FILES).clicked()
             {
                 steam.read_again(false);
             }
             if steam.is_loading()
             {
-                ui.spinner();
+                ui.spinner().explained(hints::window::WORK_DONE_NOW.now("What Steam keeps about the game is being read"));
             }
             let is_asking = steam.is_asking_online();
             let ask = ui.add_enabled_ui(!is_asking, |ui| return labeled_button(ui, Icon::Link, "Ask Steam online", Weight::Plain)).inner;
-            let hint = "How many play it now, how many players have each achievement, and the news. Only the number of the game is sent, \
-                        nothing about you";
-            if ask.on_hover_text(hint).clicked()
+            let last_time = game.online.as_ref().map(|online| return format!("Asked last: {}", when(online.asked_unix))).unwrap_or_default();
+            let hint = hints::steam::ASK_STEAM_ONLINE.now(last_time).refused(if is_asking { "Steam is being asked already" } else { "" });
+            if ask.explained(hint).clicked()
             {
                 steam.read_again(true);
             }
@@ -161,30 +167,32 @@ fn figures(game: &SteamGame, now: u64) -> Vec<Figure<'static>>
         let length = |minutes: u64| return lasting(minutes.saturating_mul(SECONDS_PER_MINUTE));
         if let Some(minutes) = played.minutes
         {
-            figures.push(Figure::new("Played", length(minutes.saturating_sub(game.manager_minutes))));
+            figures.push(Figure::new(&hints::steam::PLAYED, length(minutes.saturating_sub(game.manager_minutes))));
         }
         let since = now.saturating_sub(TWO_WEEKS);
         let of_the_manager = game.history.sessions.iter().filter(|session| return !session.is_play() && session.started_unix >= since);
         let besides = of_the_manager.map(PlaySession::seconds).sum::<u64>() / SECONDS_PER_MINUTE;
         let lately = played.minutes_two_weeks.saturating_sub(besides);
-        figures.push(Figure::new("In two weeks", if lately == 0 { "Nothing".to_string() } else { length(lately) }));
+        figures.push(Figure::new(&hints::steam::TWO_WEEKS, if lately == 0 { "Nothing".to_string() } else { length(lately) }));
         if let Some(last) = played.last_played_unix
         {
-            figures.push(Figure::new("Last played", ago(last_play(last, &game.history))));
+            let last = last_play(last, &game.history);
+            figures.push(Figure::new(Said::from(&hints::steam::LAST_PLAYED).about(when(last)), ago(last)));
         }
     }
     let awards = game.app.achievements.len();
     if awards > 0
     {
-        figures.push(Figure::new("Achievements", format!("{} of {awards}", game.app.unlocked())));
+        figures.push(Figure::new(&hints::steam::ACHIEVED, format!("{} of {awards}", game.app.unlocked())));
     }
-    if let Some(players) = game.online.as_ref().and_then(|online| return online.players_now)
+    if let Some((online, players)) = game.online.as_ref().and_then(|online| return online.players_now.map(|players| return (online, players)))
     {
-        figures.push(Figure::new("Players now", thousands(usize::try_from(players).unwrap_or(usize::MAX))));
+        let asked = online.players_now_unix.map(|unix| return format!("Asked {}", when(unix))).unwrap_or_default();
+        figures.push(Figure::new(Said::from(&hints::steam::PLAYERS_NOW).about(asked), thousands(usize::try_from(players).unwrap_or(usize::MAX))));
     }
     if !game.app.screenshots.is_empty()
     {
-        figures.push(Figure::new("Screenshots", game.app.screenshots.len()));
+        figures.push(Figure::new(&hints::steam::SCREENSHOTS, game.app.screenshots.len()));
     }
     return figures;
 }

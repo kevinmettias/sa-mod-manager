@@ -8,6 +8,8 @@ use super::changes_card::{SIGN_SIDE, listed, over_corner};
 use super::marker_list::{BADGE_COLUMN, TEXT_COLUMN};
 use super::session_strip::session_strip;
 use super::super::completion_tab::session_list::{points_in_figures, time_in_words};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, icon_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, SessionView, ShownMap};
@@ -93,29 +95,31 @@ fn head(ui: &mut egui::Ui, view: &mut SessionView) -> bool
     let mut step = None;
     let [title, length] = view.shown().map_or_else(|| return ["Your sessions".to_string(), String::new()], time_in_words);
     let below = view.shown().map(|session| return in_words(session, length)).unwrap_or_default();
+    let about = if view.shown().is_some() { &hints::map::SESSION } else { &hints::map::SESSIONS };
     // The line below belongs to the title.
     let between = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.add_space(BADGE_COLUMN - SIGN_SIDE / 2.0);
-        let (tile, _) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), egui::Sense::hover());
+        let (tile, on_tile) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), egui::Sense::hover());
+        on_tile.explained(about);
         let accent = colors(ui).accent;
         ui.painter().circle_filled(tile.center(), SIGN_SIDE / 2.0, accent.gamma_multiply(0.22));
         Icon::Clock.paint(ui.painter(), tile.center(), SIGN_SIDE * 0.72, accent);
         ui.add_space(TEXT_COLUMN - BADGE_COLUMN - SIGN_SIDE / 2.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            is_closed = icon_button(ui, Icon::Close, "Close (S)").clicked();
+            is_closed = icon_button(ui, Icon::Close, &hints::map::CLOSE_SESSION).clicked();
             if view.each.len() > 1
             {
-                for (icon, name, is_after) in [(Icon::ChevronRight, "The session after it (Page Down)", true), (Icon::ChevronLeft, "The session before it (Page Up)", false)]
+                for (icon, hint, is_after) in [(Icon::ChevronRight, &hints::map::LATER_SESSION, true), (Icon::ChevronLeft, &hints::map::EARLIER_SESSION, false)]
                 {
                     let beside = view.beside(is_after);
-                    let button = ui.add_enabled_ui(beside.is_some(), |ui| return icon_button(ui, icon, name)).inner;
+                    let button = ui.add_enabled_ui(beside.is_some(), |ui| return icon_button(ui, icon, hint)).inner;
                     step = beside.filter(|_| return button.clicked()).or(step);
                 }
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(theme::strong(ui, title, theme::SUBTITLE_SIZE)).truncate());
+                ui.add(egui::Label::new(theme::strong(ui, title, theme::SUBTITLE_SIZE)).truncate()).explained(about);
             });
         });
     });
@@ -124,7 +128,7 @@ fn head(ui: &mut egui::Ui, view: &mut SessionView) -> bool
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(TEXT_COLUMN);
-            ui.add(egui::Label::new(theme::muted(ui, below)).truncate());
+            ui.add(egui::Label::new(theme::muted(ui, below)).truncate()).explained(&hints::map::SESSION_SUM);
         });
     }
     ui.spacing_mut().item_spacing.y = between;

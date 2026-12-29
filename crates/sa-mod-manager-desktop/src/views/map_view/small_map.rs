@@ -11,6 +11,8 @@ use super::markers::look_of_marker;
 use super::open_sea::draw_open_sea;
 use super::route_line::{LINE_COLOR, points_of};
 use super::view_controls::OVERLAY_MARGIN;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapLook, MapPanelState, News, ShownMap};
 
@@ -261,7 +263,9 @@ impl SmallMap
         }
         let world = map.world_at(place_at(pointer));
         let name = world.and_then(|world| return map.model.region_at(world).or_else(|| return map.model.district_at(world)));
-        response.on_hover_text_at_pointer(name.unwrap_or("Click or drag to go there"));
+        let now = name.map(|name| return format!("You point at {name}.")).unwrap_or_default();
+        // Beside the small map, which has to be seen to choose a place on it.
+        response.explained(hints::map::SMALL_MAP.now(now));
     }
 }
 

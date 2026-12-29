@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
 use super::MapAction;
-use super::card_beside::hint_beside;
+use super::card_beside::said_beside;
 use super::markers::look_of;
 use super::next_places::{NextUp, next_above, next_below, next_in_one_line};
 use super::pointed::light_row;
@@ -11,6 +11,8 @@ use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::found_words::with_found;
 use super::super::completion_tab::goal_star;
+use super::super::hint::{Explained, are_names_only};
+use super::super::hints::map_lists as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_toggle};
 use super::super::progress_marks::{paint_bar, share_of};
 use super::super::state_marks::Standing;
@@ -211,13 +213,14 @@ pub(super) fn category_list(
         if !listed.idle.is_empty()
         {
             ui.add_space(6.0);
-            let title = theme::muted(ui, idle_title(panel, listed.idle.len()));
-            fold(title).id_salt("map_idle_categories").show_unindented(ui, |ui| {
+            let title = idle_title(panel, listed.idle.len());
+            let folded = fold(theme::muted(ui, title.as_str())).id_salt("map_idle_categories").show_unindented(ui, |ui| {
                 for category in &listed.idle
                 {
                     turned = category_row(ui, panel, map, category).or(turned.take());
                 }
             });
+            folded.header_response.explained(hints::IDLE_KINDS.named(title));
         }
         return (next_up == NextUp::Below).then(|| return next_below(ui, panel, map)).flatten().or(turned);
     });
@@ -231,7 +234,7 @@ pub(super) fn category_tools(ui: &mut egui::Ui, panel: &mut MapPanelState, map: 
 {
     ui.spacing_mut().item_spacing.x = TOOLS_GAP;
     let is_any_hidden = !panel.hidden_categories.is_empty();
-    let (icon, hint) = if is_any_hidden { (Icon::EyeOff, "Show every category") } else { (Icon::Eye, "Hide every category") };
+    let (icon, hint) = if is_any_hidden { (Icon::EyeOff, &hints::SHOW_EVERY_KIND) } else { (Icon::Eye, &hints::HIDE_EVERY_KIND) };
     if icon_toggle(ui, icon, hint, is_any_hidden).clicked()
     {
         if is_any_hidden
@@ -270,8 +273,8 @@ fn goals_alone(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     }
     let others = map.categories_but(&goals);
     let is_so = panel.hidden_categories == others;
-    let hint = if is_so { "Show every category" } else { "Show only your goals: what you gave a star" };
-    if icon_toggle(ui, Icon::StarFilled, hint, is_so).clicked()
+    let now = if is_so { "Only your goals are shown. A click shows every category again" } else { "" };
+    if icon_toggle(ui, Icon::StarFilled, hints::GOALS_ALONE.now(now), is_so).clicked()
     {
         panel.hidden_categories = if is_so { BTreeSet::new() } else { others };
     }
@@ -280,8 +283,9 @@ fn goals_alone(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 /// The line between the goals and the rest.
 fn goals_end(ui: &mut egui::Ui)
 {
-    let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 9.0), egui::Sense::hover());
+    let (line, response) = ui.allocate_exact_size(vec2(ui.available_width(), 9.0), egui::Sense::hover());
     ui.painter().hline(line.x_range().shrink(8.0), line.center().y, egui::Stroke::new(1.0_f32, colors(ui).line));
+    response.explained(&hints::GOALS_END);
 }
 
 /// One category: a click shows or hides its markers, and one on its star makes it a goal.
@@ -353,15 +357,17 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     {
         return Some(MapAction::TurnGoal(category.clone()));
     }
-    // The card would lie over the map, where the places of this category are to be
-    // seen, so it comes only with something to say.
+    // The card lies over the map, where the places of this category are to be seen. Who
+    // knows the list already gets it only with something to say.
     let is_on_eye = ui.rect_contains_pointer(Rect::from_x_y_ranges(only.right()..=row.right(), row.y_range()));
     let whole_name = shortened_line(ui, &report.name, f32::INFINITY, colors.text).size().x;
     let is_name_cut = whole_name > inner.right() - left - FIGURES_ROOM;
-    if is_on_eye || is_name_cut || !has_positions || listed.opens.is_some() || report.unknown_reason.is_some() || report.not_counted.is_some()
+    let has_news = is_on_eye || is_name_cut || !has_positions || listed.opens.is_some() || report.unknown_reason.is_some() || report.not_counted.is_some();
+    if has_news || !are_names_only(ui.ctx())
     {
         let gain = map.model.gains.of_category(category);
-        hint_beside(&response, None, |ui| row_hint(ui, (listed, gain), is_shown, has_positions));
+        let now = state_in_words((listed, gain), is_shown, has_positions);
+        said_beside(&response, None, hints::CATEGORY.named(&report.name).now(now));
     }
     if response.clicked() && !panel.hidden_categories.remove(category)
     {
@@ -377,7 +383,7 @@ fn only_button(ui: &mut egui::Ui, room: Rect) -> egui::Response
     let button = egui::Button::new(theme::muted(ui, "Only")).small().wrap_mode(egui::TextWrapMode::Extend);
     let layout = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
     let mut over = ui.new_child(egui::UiBuilder::new().id_salt("map_category_only").max_rect(room).layout(layout));
-    return over.add(button).on_hover_text("Show this category alone");
+    return over.add(button).explained(&hints::ONLY);
 }
 
 /// Whether the game's package says of anything when it can be done.
@@ -485,34 +491,40 @@ fn shortened_in(ui: &egui::Ui, (text, search): (&str, &str), font: egui::FontId,
     });
 }
 
-fn row_hint(ui: &mut egui::Ui, (listed, gain): (&ListedCategory<'_>, Option<&GameGain>), is_shown: bool, has_positions: bool)
+/// How a category stands: what its figures and its signs say here, what a click does, and
+/// what else is known of it. Each on a line of its own.
+fn state_in_words((listed, gain): (&ListedCategory<'_>, Option<&GameGain>), is_shown: bool, has_positions: bool) -> String
 {
     let report = listed.report;
-    ui.label(theme::strong(ui, report.name.as_str(), theme::BODY_SIZE));
-    ui.label(theme::muted(ui, if is_shown { "Click to hide" } else { "Click to show" }));
-    if let Some(hint) = listed.opens.and_then(ItemStanding::hint)
+    let count = listed.counted.map(|(count, word)| {
+        return match word
+        {
+            NOW => format!("{count} can be done now."),
+            "left" => format!("{count} left among what the filters let through."),
+            _ => format!("{count} fit the search and the filters."),
+        };
+    });
+    let click = match (has_positions, is_shown)
     {
-        ui.label(format!("Nothing here can be done yet. The first opens: {hint}"));
-    }
-    if let Some(gain) = gain
-    {
-        ui.label(gain.in_words());
-    }
-    if !has_positions
-    {
-        ui.label(
+        (true, true) => "On the map. A click hides it.",
+        (true, false) => "Hidden. A click shows it on the map.",
+        (false, _) =>
+        {
             "The game's files give no positions for these, so they are listed but not on the map. \
-             Your own map file can add them: see the notes below the list.",
-        );
-    }
-    if let Some(reason) = &report.unknown_reason
-    {
-        ui.label(format!("Not known one by one: {reason}."));
-    }
-    if let Some(reason) = &report.not_counted
-    {
-        ui.label(as_sentence(reason));
-    }
+             Your own map file can add them: see the notes below the list."
+        }
+    };
+    let opens = listed.opens.and_then(ItemStanding::hint);
+    let lines = [
+        Some(as_sentence(&listed.tally.in_words())),
+        count,
+        opens.map(|hint| return format!("Nothing here can be done yet. The first opens: {hint}")),
+        gain.map(GameGain::in_words),
+        Some(click.to_string()),
+        report.unknown_reason.as_ref().map(|reason| return format!("Not known one by one: {reason}.")),
+        report.not_counted.as_ref().map(|reason| return as_sentence(reason)),
+    ];
+    return lines.into_iter().flatten().collect::<Vec<String>>().join("\n");
 }
 
 #[cfg(test)]
@@ -579,8 +591,8 @@ pub(super) mod tests
         let mut click = |panel: &mut MapPanelState| {
             let pos = press(panel, Vec::new());
             let button = |pressed: bool| return egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-            // A hint lies over the switch in its first frame, before its size is known.
-            for events in [vec![egui::Event::PointerMoved(pos)], Vec::new(), vec![button(true)], vec![button(false)]]
+            // A hint comes in the second frame, and lies over the switch before its size is known.
+            for events in [vec![egui::Event::PointerMoved(pos)], Vec::new(), Vec::new(), vec![button(true)], vec![button(false)]]
             {
                 press(panel, events);
             }

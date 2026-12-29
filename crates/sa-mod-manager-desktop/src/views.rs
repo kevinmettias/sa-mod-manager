@@ -62,7 +62,7 @@ mod package_notice;
 mod state_marks;
 mod fact_table;
 pub(crate) mod hint;
-mod hints;
+pub(crate) mod hints;
 mod first_of_kind;
 mod page_columns;
 mod page_outline;

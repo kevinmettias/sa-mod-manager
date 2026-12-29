@@ -4,6 +4,8 @@
 use eframe::egui::{self, vec2};
 use super::super::super::window::{EditReview, SaveEditorLoaded, SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits};
 use super::super::cards::{CARD_GAP, card};
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{picker, told};
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
@@ -66,7 +68,7 @@ pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEdito
     if sheet.groups.is_empty()
     {
         told(ui, "Nothing on this page is called that.");
-        if labeled_button(ui, Icon::Search, "Search all fields for it", Weight::Plain).clicked()
+        if labeled_button(ui, Icon::Search, "Search all fields for it", Weight::Plain).explained(&hints::save_editor::SEARCH_ALL).clicked()
         {
             let words = words.to_string();
             editor.show_in_list(&words);
@@ -192,7 +194,8 @@ impl NamedPage<'_>
     {
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(theme::strong(ui, &group.name, theme::SUBTITLE_SIZE));
+            let title = ui.label(theme::strong(ui, &group.name, theme::SUBTITLE_SIZE));
+            title.explained(hints::save_editor::NAMED_GROUP.named(group.name.as_str()));
             if !group.note.is_empty()
             {
                 told(ui, &group.note);
@@ -230,7 +233,8 @@ impl NamedPage<'_>
         if let Some(problem) = problem
         {
             let color = colors(ui).danger;
-            ui.add(egui::Label::new(egui::RichText::new(problem).size(theme::SMALL_SIZE).color(color)).wrap());
+            let words = ui.add(egui::Label::new(egui::RichText::new(problem).size(theme::SMALL_SIZE).color(color)).wrap());
+            words.explained(hints::save_editor::VALUE_UNFIT.refused(problem));
         }
         else if !value.note.is_empty()
         {
@@ -243,9 +247,11 @@ impl NamedPage<'_>
     {
         let is_changed = value.present().any(|field| return self.edits.contains(&field.address));
         let colors = colors(ui);
+        let loaded = self.loaded;
+        let title = value.title(|address| return held(loaded, address));
         let mut words = egui::text::LayoutJob::default();
         let format = |size: f32, color: egui::Color32| return egui::TextFormat::simple(egui::FontId::proportional(size), color);
-        words.append(value.title(|address| return held(self.loaded, address)), 0.0, format(theme::BODY_SIZE, if is_changed { colors.accent } else { colors.text }));
+        words.append(title, 0.0, format(theme::BODY_SIZE, if is_changed { colors.accent } else { colors.text }));
         if !value.unit.is_empty()
         {
             words.append(&value.unit, 6.0, format(theme::SMALL_SIZE, colors.faint));
@@ -262,13 +268,16 @@ impl NamedPage<'_>
                     continue;
                 };
                 let column = group.columns.get(place).map(|column| return format!(" ({column})")).unwrap_or_default();
-                if ui.button(format!("Show it among all fields{column}")).clicked()
+                let label = format!("Show it among all fields{column}");
+                if ui.button(label.as_str()).explained(hints::save_editor::SHOW_AMONG_ALL.named(label.as_str())).clicked()
                 {
                     self.sought = Some(field.address.clone());
                     ui.close_menu();
                 }
             }
         });
+        let known = value.present().find_map(|field| return loaded.row(&field.address)).map_or("", |row| return row.details.as_str());
+        name.explained(hints::save_editor::NAMED_VALUE.named(title).about(known));
     }
 
     fn field(&mut self, ui: &mut egui::Ui, field: &SheetField, row: &SaveEditorRow, width: f32)
@@ -277,8 +286,10 @@ impl NamedPage<'_>
         if !row.editable
         {
             let is_number = field.names.is_none() && !field.is_switch;
-            let words = theme::muted(ui, if is_number { figure(&effective) } else { called(field, &effective) });
-            save_editor_cell(ui, width + FIELD_GAP + ICON_BUTTON_SIDE, words).on_hover_text("This can only be looked at");
+            let shown = if is_number { figure(&effective) } else { called(field, &effective) };
+            let words = theme::muted(ui, shown.as_str());
+            let cell = save_editor_cell(ui, width + FIELD_GAP + ICON_BUTTON_SIDE, words);
+            cell.explained(hints::save_editor::LOOK_ONLY.now(shown));
             return;
         }
         let mut area = value_area(ui, &row.address, width);
@@ -292,6 +303,7 @@ impl NamedPage<'_>
         };
         let along = self.loaded.along(&row.address);
         control.stage(row, &along, self.edits);
+        control.response.explained(control.hint.refused(self.problem(field).unwrap_or_default()));
         self.way_back(ui, field, row, &along);
     }
 
@@ -304,7 +316,9 @@ impl NamedPage<'_>
             ui.allocate_space(vec2(ICON_BUTTON_SIDE, ICON_BUTTON_SIDE));
             return;
         }
-        if icon_button(ui, Icon::Undo, &format!("Back to {}", shown_value(&called(field, &row.value)))).clicked()
+        let kept = called(field, &row.value);
+        let said = hints::save_editor::BACK.named(format!("Back to {}", shown_value(&kept))).now(format!("The save has: {kept}"));
+        if icon_button(ui, Icon::Undo, said).clicked()
         {
             self.edits.take_back(row, along);
         }
@@ -380,7 +394,7 @@ fn heads(ui: &mut egui::Ui, group: &SheetGroup)
         for (column, width) in group.columns.iter().zip(widths)
         {
             let words = theme::muted(ui, column);
-            save_editor_cell(ui, width + ICON_BUTTON_SIDE + FIELD_GAP, words);
+            save_editor_cell(ui, width + ICON_BUTTON_SIDE + FIELD_GAP, words).explained(hints::save_editor::COLUMN.named(column.as_str()));
         }
     });
 }
@@ -405,12 +419,12 @@ fn name_choice(ui: &mut egui::Ui, row: &SaveEditorRow, (names, shown): (&ValueNa
         .show_ui(ui, |ui| {
             for (value, name) in names.iter()
             {
-                ui.selectable_value(&mut chosen, value.to_string(), name);
+                ui.selectable_value(&mut chosen, value.to_string(), name).explained(hints::save_editor::CHOICE_ENTRY.named(name));
             }
         })
         .response;
     let typed = (chosen != effective).then_some(chosen);
-    return ValueControl { response, typed, is_step: true };
+    return ValueControl { response, typed, is_step: true, hint: &hints::save_editor::CHOICE };
 }
 
 /// How many decimals a number between these limits needs to be told from its
@@ -437,7 +451,7 @@ fn limited_number(ui: &mut egui::Ui, row: &SaveEditorRow, limits: [f64; 2], mut 
     let slider = egui::Slider::new(&mut number, least..=most).max_decimals(decimals).clamping(egui::SliderClamping::Edits);
     let response = ui.add(slider);
     let typed = response.changed().then(|| return rounded(number, decimals));
-    return ValueControl { response, typed, is_step: false };
+    return ValueControl { response, typed, is_step: false, hint: &hints::save_editor::SLIDER };
 }
 
 /// A number with no more than these decimals, and without zeros at its end.

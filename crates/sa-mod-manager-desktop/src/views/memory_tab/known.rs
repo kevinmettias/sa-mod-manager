@@ -36,7 +36,7 @@ pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown
         card(ui, |ui| nothing_here(ui, words, told));
         return;
     }
-    search_field(ui, &mut panel.table_search, ui.available_width().min(320.0), ["Search the table", "Search the values"]);
+    search_field(ui, &mut panel.table_search, ui.available_width().min(320.0), "Search the table");
     let sought = panel.table_search.to_lowercase();
     let is_sought = |row: &&ShownEntry| {
         return sought.is_empty() || row.entry.name.to_lowercase().contains(&sought) || row.entry.id.contains(&sought) || row.entry.group.to_lowercase().contains(&sought);

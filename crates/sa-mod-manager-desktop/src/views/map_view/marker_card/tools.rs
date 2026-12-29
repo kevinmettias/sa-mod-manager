@@ -7,6 +7,9 @@ use super::super::MapAction;
 use super::super::place::Place;
 use super::super::super::chips::noted_row;
 use super::super::super::compact_text::as_sentence;
+use super::super::super::hint::{Explained, Said};
+use super::super::super::hints::map_lists::ROUTE_HERE;
+use super::super::super::hints::marker_card as hints;
 use super::super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::super::theme;
 use super::super::super::super::window::{CardMenu, MarkerKey, ShownMap};
@@ -28,12 +31,12 @@ pub(super) fn tools(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, place
         }
         if is_way_offered(map, marker, card)
         {
-            let hint = match card.on_route
+            let now = match card.on_route
             {
-                OnRoute::Elsewhere => "Go there first, and on with the route from there",
-                _ => "Show the way from where the game goes on",
+                OnRoute::Elsewhere => "Your route goes there first, and on from there",
+                _ => "The way begins where the game goes on",
             };
-            if labeled_button(ui, Icon::Locate, "Take me there", Weight::Main).on_hover_text(hint).clicked()
+            if labeled_button(ui, Icon::Locate, "Take me there", Weight::Main).explained(hints::TAKE_ME_THERE.now(now)).clicked()
             {
                 action = Some(MapAction::GoThere(MarkerKey::of(marker)));
             }
@@ -47,7 +50,7 @@ pub(super) fn tools(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, place
             }
             note_button(ui, marker, card);
             if let Some(world) = marker.world.filter(|_| return map.can_place_markers())
-                && icon_button(ui, Icon::Route, "Start a route here, through every shown marker that is missing").clicked()
+                && icon_button(ui, Icon::Route, &ROUTE_HERE).clicked()
             {
                 action = Some(MapAction::PlanRoute(Some(world)));
             }
@@ -57,11 +60,11 @@ pub(super) fn tools(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, place
 }
 
 /// A small button with a menu below it, which closes as the menu wants.
-fn menu(ui: &mut egui::Ui, (menu, icon, name, is_on): (CardMenu, Icon, &str, bool), closes: egui::PopupCloseBehavior, rows: impl FnOnce(&mut egui::Ui))
+fn menu(ui: &mut egui::Ui, (menu, icon, said, is_on): (CardMenu, Icon, Said<'_>, bool), closes: egui::PopupCloseBehavior, rows: impl FnOnce(&mut egui::Ui))
 {
     let id = menu.id();
     let is_open = ui.memory(|memory| return memory.is_popup_open(id));
-    let button = icon_toggle(ui, icon, name, is_on || is_open);
+    let button = icon_toggle(ui, icon, said, is_on || is_open);
     if button.clicked()
     {
         ui.memory_mut(|memory| memory.toggle_popup(id));
@@ -81,16 +84,18 @@ fn hiding_menu(ui: &mut egui::Ui, marker: &MapMarker, place: &Place<'_>, hiding:
     let mut is_whole = place.is_shared() && ui.data(|data| return data.get_temp::<bool>(whole)).unwrap_or(false);
     let mut chosen = hiding;
     let icon = if hiding.is_some() { Icon::EyeOff } else { Icon::Eye };
-    let button = (CardMenu::Hiding, icon, "How it is drawn on the map", hiding.is_some());
+    let now = match hiding
+    {
+        None => "",
+        Some(Hiding::Faded) => "It is faded",
+        Some(Hiding::Invisible) => "It is invisible",
+    };
+    let button = (CardMenu::Hiding, icon, hints::HIDING.now(now), hiding.is_some());
     menu(ui, button, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
-        let ways = [
-            (None, "Shown", "", "It is drawn as it is"),
-            (Some(Hiding::Faded), "Faded", "H", "It can be seen through, and still be clicked"),
-            (Some(Hiding::Invisible), "Invisible", "Shift+H", "It is not drawn. The list Hidden brings it back"),
-        ];
-        for (way, name, key, hint) in ways
+        let ways = [(None, &hints::SHOWN), (Some(Hiding::Faded), &hints::FADED), (Some(Hiding::Invisible), &hints::INVISIBLE)];
+        for (way, hint) in ways
         {
-            if noted_row(ui, name, key, hiding == way).on_hover_text(hint).clicked()
+            if noted_row(ui, hint.name, hint.keys, hiding == way).explained(hint).clicked()
             {
                 chosen = way;
                 ui.memory_mut(|memory| memory.close_popup());
@@ -100,7 +105,7 @@ fn hiding_menu(ui: &mut egui::Ui, marker: &MapMarker, place: &Place<'_>, hiding:
         {
             ui.add_space(4.0);
             let text = format!("All {} items at this place", place.items.len());
-            if ui.checkbox(&mut is_whole, text).on_hover_text("Hide or show everything here together").changed()
+            if ui.checkbox(&mut is_whole, text.as_str()).explained(hints::ALL_HERE.named(text)).changed()
             {
                 ui.data_mut(|data| data.insert_temp(whole, is_whole));
             }
@@ -118,20 +123,20 @@ fn hiding_menu(ui: &mut egui::Ui, marker: &MapMarker, place: &Place<'_>, hiding:
 fn more_menu(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, card: &CardFacts<'_>) -> Option<MapAction>
 {
     let mut action = None;
-    menu(ui, (CardMenu::More, Icon::More, "More", false), egui::PopupCloseBehavior::CloseOnClick, |ui| {
-        if noted_row(ui, "Find it in the save editor", "", false).clicked()
+    menu(ui, (CardMenu::More, Icon::More, Said::from(&hints::MORE_MENU), false), egui::PopupCloseBehavior::CloseOnClick, |ui| {
+        if noted_row(ui, "Find it in the save editor", "", false).explained(&hints::IN_EDITOR).clicked()
         {
             action = Some(MapAction::EditSelected);
         }
         if let Some([x, y]) = marker.world
         {
             let position = format!("{x:.0}, {y:.0}");
-            if noted_row(ui, "Copy its position", &position, false).clicked()
+            if noted_row(ui, "Copy its position", &position, false).explained(&hints::COPY_POSITION).clicked()
             {
                 ui.ctx().copy_text(position);
             }
         }
-        if noted_row(ui, "Copy the command for it", "", false).on_hover_text("A line for a terminal that opens the map on this marker").clicked()
+        if noted_row(ui, "Copy the command for it", "", false).explained(&hints::COPY_COMMAND).clicked()
         {
             ui.ctx().copy_text(marker_command(card.game_root, map, marker));
         }
@@ -142,7 +147,8 @@ fn more_menu(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, card: &CardF
             // The rows fill the whole width, which would pull these words apart.
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(9, 2)).show(ui, |ui| {
-                    ui.add(egui::Label::new(theme::muted(ui, as_sentence(&format!("It cannot be marked in the save: {reason}")))).wrap());
+                    let words = as_sentence(&format!("It cannot be marked in the save: {reason}"));
+                    ui.add(egui::Label::new(theme::muted(ui, words)).wrap()).explained(&hints::CANNOT_MARK);
                 });
             });
         }
@@ -165,7 +171,8 @@ fn note_button(ui: &mut egui::Ui, marker: &MapMarker, card: &CardFacts<'_>)
 {
     let id = id_of_note(marker, card.edition);
     let is_open = is_note_open(ui, id, card.note);
-    if icon_toggle(ui, Icon::Edit, if card.note.is_empty() { "Add a note" } else { "Change your note" }, is_open).clicked()
+    let said = if card.note.is_empty() { Said::from(&hints::NOTE) } else { hints::NOTE.named("Change your note").now(card.note) };
+    if icon_toggle(ui, Icon::Edit, said, is_open).clicked()
     {
         let is_wanted = !is_open || !card.note.is_empty();
         ui.data_mut(|data| data.insert_temp(id, is_wanted));
@@ -194,5 +201,5 @@ pub(super) fn note_field(ui: &mut egui::Ui, marker: &MapMarker, note: &str, edit
         .desired_rows(2)
         .desired_width(f32::INFINITY)
         .hint_text("Your note");
-    return ui.add(field).changed().then_some(written);
+    return ui.add(field).explained(&hints::NOTE_FIELD).changed().then_some(written);
 }

@@ -5,11 +5,13 @@ use eframe::egui::{self, Color32};
 use super::super::super::window::{RawSought, RawTreeLine, SaveEditorState};
 use super::super::cards::{card_frame, overline};
 use super::super::chips::Chip;
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::mod_tile::cut;
 use super::super::page_parts::{left_label, notice_with};
 use super::super::search_field::search_field;
-use super::SAVE_EDITOR_LIST_HEIGHT;
+use super::{SAVE_EDITOR_LIST_HEIGHT, certainty};
 use crate::capabilities::raw_view::RawView;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::theme::{self, colors};
@@ -35,6 +37,19 @@ const NOTES_HEIGHT: f32 = 320.0;
 
 /// The room of the words before the numbers.
 const INSPECTOR_NAME: f32 = 110.0;
+
+/// The kinds of number that begin at a byte, each with what it can hold.
+const OF_ONE_BYTE: [[&str; 2]; 2] = [
+    ["u8", "A whole number from 0 to 255, in one byte."],
+    ["i8", "A whole number from -128 to 127, in one byte."],
+];
+const OF_SEVERAL_BYTES: [[&str; 2]; 5] = [
+    ["u16", "A whole number from 0 to 65,535, in two bytes."],
+    ["i16", "A whole number from -32,768 to 32,767, in two bytes."],
+    ["u32", "A whole number from 0 to 4,294,967,295, in four bytes."],
+    ["i32", "A whole number from -2,147,483,648 to 2,147,483,647, in four bytes."],
+    ["f32", "A number with a point, in four bytes."],
+];
 
 /// How much of the colour of a field its bytes have for a ground.
 const BYTE_GROUND: f32 = 0.34;
@@ -78,13 +93,15 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
         is_byte_clicked: false,
     };
     ui.horizontal(|ui| {
-        search_field(ui, &mut editor.raw_search, SEARCH_WIDTH, "Search the bytes");
-        for (title, lines) in [("Regions", &loaded.regions), ("What the reader says", &loaded.notes)]
+        search_field(ui, &mut editor.raw_search, SEARCH_WIDTH, &hints::save_editor::SEARCH_BYTES);
+        for (hint, lines) in [(&hints::save_editor::REGIONS, &loaded.regions), (&hints::save_editor::READER_SAYS, &loaded.notes)]
         {
             if !lines.is_empty()
             {
                 // On a menu of its own: the bytes keep their room.
-                ui.menu_button(format!("{title} ({})", lines.len()), |ui| note_list(ui, title, lines));
+                let title = format!("{} ({})", hint.name, lines.len());
+                let menu = ui.menu_button(title.as_str(), |ui| note_list(ui, hint.name, lines));
+                menu.response.explained(hint.named(title));
             }
         }
     });
@@ -108,7 +125,7 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
             ui.spacing_mut().item_spacing.y = RAW_ROW_GAP;
             // A line is never taller than the lists count with.
             ui.spacing_mut().interact_size.y = RAW_ROW_HEIGHT;
-            overline(ui, if is_tree { "Fields" } else { "Bytes" });
+            overline(ui, if is_tree { &hints::save_editor::FIELD_TREE } else { &hints::save_editor::BYTE_LIST });
             ui.add_space(5.0);
             if is_tree
             {
@@ -152,24 +169,27 @@ fn render_inspector(ui: &mut egui::Ui, view: &RawView, offset: usize, field: Opt
     notice_with(ui, Icon::Locate, color, |ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
         let title = field.map_or_else(|| return "No known field".to_string(), |field| return format!("{}  =  {}", field.path, value_text(&field.value)));
-        ui.add(egui::Label::new(theme::strong(ui, title, theme::BODY_SIZE)).truncate());
-        inspector_line(ui, &format!("Byte {:#08x}", info.offset), &[("u8", said(info.u8)), ("i8", said(info.i8))]);
-        for (name, order) in [("Low byte first", &info.little), ("High byte first", &info.big)]
+        let title = ui.add(egui::Label::new(theme::strong(ui, title, theme::BODY_SIZE)).truncate());
+        title.explained(said_of_field(&hints::save_editor::CHOSEN_FIELD, field));
+        let byte = hints::save_editor::BYTE_AT.named(format!("Byte {:#08x}", info.offset));
+        inspector_line(ui, byte, OF_ONE_BYTE.into_iter().zip([said(info.u8), said(info.i8)]));
+        for (hint, order) in [(&hints::save_editor::LOW_FIRST, &info.little), (&hints::save_editor::HIGH_FIRST, &info.big)]
         {
-            let numbers = [("u16", said(order.u16)), ("i16", said(order.i16)), ("u32", said(order.u32)), ("i32", said(order.i32)), ("f32", order.f32.map_or_else(|| return "–".to_string(), decimal))];
-            inspector_line(ui, name, &numbers);
+            let numbers = [said(order.u16), said(order.i16), said(order.u32), said(order.i32), order.f32.map_or_else(|| return "–".to_string(), decimal)];
+            inspector_line(ui, hint, OF_SEVERAL_BYTES.into_iter().zip(numbers));
         }
     });
 }
 
-fn inspector_line(ui: &mut egui::Ui, name: &str, numbers: &[(&str, String)])
+fn inspector_line<'a>(ui: &mut egui::Ui, name: impl Into<Said<'a>>, numbers: impl Iterator<Item = ([&'static str; 2], String)>)
 {
     ui.horizontal(|ui| {
         left_label(ui, name, INSPECTOR_NAME);
-        for (kind, number) in numbers
+        for ([kind, holds], number) in numbers
         {
-            ui.label(theme::muted(ui, *kind));
-            ui.label(egui::RichText::new(number).monospace().size(theme::SMALL_SIZE));
+            let sign = ui.label(theme::muted(ui, kind));
+            let figure = ui.label(egui::RichText::new(number).monospace().size(theme::SMALL_SIZE));
+            sign.union(figure).explained(hints::save_editor::NUMBER_KIND.named(kind).about(holds));
             ui.add_space(6.0);
         }
     });
@@ -199,16 +219,18 @@ fn render_search_hits(
     let hits = view.search(query);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-        ui.label(theme::muted(ui, match hits.len()
+        let count = ui.label(theme::muted(ui, match hits.len()
         {
             0 => "Nothing fits".to_string(),
             count if count > SHOWN_HITS => format!("{count} fit, the first {SHOWN_HITS}:"),
             count => format!("{count} fit:"),
         }));
+        count.explained(&hints::save_editor::HITS);
         for hit in hits.iter().take(SHOWN_HITS)
         {
             let label = hit.field_path.clone().unwrap_or_else(|| return format!("{:#x}", hit.offset));
-            if Chip::new(&label, selection.byte == Some(hit.offset)).show(ui).clicked()
+            let said = hints::save_editor::HIT.named(label.as_str()).about(format!("It begins at byte {:#x}.", hit.offset));
+            if Chip::new(&label, selection.byte == Some(hit.offset)).show(ui).explained(said).clicked()
             {
                 selection.byte = Some(hit.offset);
                 selection.sought = RawSought { fields: true, bytes: true };
@@ -248,7 +270,8 @@ fn render_tree(
                         None =>
                         {
                             let title = theme::strong(ui, line.label.as_str(), theme::SMALL_SIZE);
-                            ui.add(egui::Label::new(title).truncate());
+                            let title = ui.add(egui::Label::new(title).truncate());
+                            title.explained(hints::save_editor::TREE_GROUP.named(line.label.as_str()));
                         }
                     }
                 });
@@ -266,7 +289,7 @@ fn render_leaf(ui: &mut egui::Ui, view: &RawView, leaf: (usize, &str), selection
     let style = view.style_at(field.offset);
     let color = field_color(&style.category, style.color, index);
     let area = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), RAW_ROW_HEIGHT));
-    let response = ui.allocate_rect(area, egui::Sense::click()).on_hover_text(field_hint(field));
+    let response = ui.allocate_rect(area, egui::Sense::click()).explained(said_of_field(&hints::save_editor::TREE_FIELD, Some(field)));
     let is_chosen = selection.field == Some(index);
     let colors = colors(ui);
     if is_chosen || response.hovered()
@@ -308,7 +331,8 @@ fn render_rows(ui: &mut egui::Ui, view: &RawView, selection: &mut RawSelection)
                 };
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    ui.label(egui::RichText::new(format!("{:08x}", row.offset)).monospace().color(quiet));
+                    let offset = ui.label(egui::RichText::new(format!("{:08x}", row.offset)).monospace().color(quiet));
+                    offset.explained(&hints::save_editor::OFFSET);
                     ui.add_space(6.0);
                     for (index, byte) in row.bytes.iter().enumerate()
                     {
@@ -319,7 +343,7 @@ fn render_rows(ui: &mut egui::Ui, view: &RawView, selection: &mut RawSelection)
                         render_byte(ui, view, cell, selection);
                     }
                     ui.add_space(6.0);
-                    ui.label(egui::RichText::new(&row.ascii).monospace().color(quiet));
+                    ui.label(egui::RichText::new(&row.ascii).monospace().color(quiet)).explained(&hints::save_editor::LETTERS);
                 });
             }
         });
@@ -376,18 +400,21 @@ fn render_byte(
         selection.field = style.field_index;
         selection.is_byte_clicked = true;
     }
-    if let Some(field) = style.field_index.and_then(|index| return view.annotated.fields.get(index))
-    {
-        response.on_hover_text(field_hint(field));
-    }
+    let field = style.field_index.and_then(|index| return view.annotated.fields.get(index));
+    response.explained(said_of_field(&hints::save_editor::BYTE, field));
 }
 
-/// All that is known of a field.
-fn field_hint(field: &AnnotatedField) -> String
+/// A hint with the field that the thing under the pointer belongs to: what is known
+/// of it, and what the save has there.
+fn said_of_field<'a>(hint: &'a Hint, field: Option<&'a AnnotatedField>) -> Said<'a>
 {
-    let known = format!("{}\n{} of type {}", field.path, value_text(&field.value), field.kind.name());
-    let meaning = if field.description.is_empty() { String::new() } else { format!("\n{}", field.description) };
-    return format!("{known}{meaning}\nConfidence: {:?}", field.confidence);
+    let Some(field) = field else
+    {
+        return hint.about("No known field has this place.");
+    };
+    let meaning = if field.description.is_empty() { String::new() } else { format!("{}\n", field.description) };
+    let known = format!("{meaning}Kind {}, meaning {}", field.kind.name(), certainty(field.confidence));
+    return hint.named(field.path.as_str()).about(known).now(value_text(&field.value));
 }
 
 fn value_text(value: &serde_json::Value) -> String

@@ -5,11 +5,14 @@ use std::sync::Arc;
 use super::{ChecklistAction, ItemToMark};
 use super::bunch::name_below;
 use super::listing::ListedItem;
-use super::item_row::{about_item, facts_of_item, has_hint};
+use super::item_row::facts_of_item;
 use super::item_table::{ItemTable, NUMBERS, RowWidths, WORDS, with_gaps, without_its_place};
 use super::sections::{When, when_of};
-use super::super::compact_text::{Piece, is_named_after};
+use super::super::compact_text::{Piece, as_sentence, is_named_after};
+use super::super::fact_table::{row, value};
 use super::super::found_words::{is_found_in, with_found};
+use super::super::hint::{Explained, Hint, hint_below, title_of_card};
+use super::super::hints;
 use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
@@ -148,7 +151,7 @@ impl ItemCell<'_>
                 ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // The names stand below each other whatever the distances are.
                     ui.set_min_width(size.x);
-                    ui.label(theme::muted(ui, distance.as_str()));
+                    ui.label(theme::muted(ui, distance.as_str())).explained(&hints::completion::DISTANCE);
                 });
             }
             if let Some(look) = self.look
@@ -161,15 +164,9 @@ impl ItemCell<'_>
             }
             let (area, name) = ui.allocate_exact_size(vec2(ui.available_width(), ITEM_ROW_HEIGHT), egui::Sense::click());
             name.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &self.item.name));
-            let is_whole = self.paint_told(ui, row.left(), area, table);
-            let (standing, worth) = (self.item.standing.as_ref(), self.item.worth.as_ref());
-            let name = match has_hint(standing, worth)
-            {
-                true if self.is_mapped => name.on_hover_ui(|ui| about_item(ui, &self.item.name, standing, worth)),
-                true => name.on_hover_ui(|ui| facts_of_item(ui, &self.item.name, standing, worth)),
-                false if is_whole => name,
-                false => name.on_hover_text(&self.item.name),
-            };
+            self.paint_told(ui, row.left(), area, table);
+            let hint = if self.is_mapped { &hints::completion::ITEM } else { &hints::completion::ITEM_WITHOUT_PLACE };
+            let name = name.explained_by(|ui| self.about(ui, "", hint));
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
             if self.is_mapped && name.clicked()
             {
@@ -188,9 +185,7 @@ impl ItemCell<'_>
 
     /// The name with the numbers and the words behind it, each at its edge, or right behind a
     /// name that is longer than most.
-    ///
-    /// Returns whether the name has the room.
-    fn paint_told(&self, ui: &egui::Ui, left: f32, area: egui::Rect, table: &ItemTable) -> bool
+    fn paint_told(&self, ui: &egui::Ui, left: f32, area: egui::Rect, table: &ItemTable)
     {
         let Told { name: mut line, words, numbers } = self.told(ui);
         let numbers = numbers.map(|number| return number.and_then(|number| return ui.fonts(|fonts| return number.in_column(fonts, f32::INFINITY).map(|line| return fonts.layout_job(line)))));
@@ -200,7 +195,6 @@ impl ItemCell<'_>
         let ink = theme::ink(ui, colors(ui).accent);
         let mut is_told = is_found_in(self.search, &line.text);
         let name = ui.fonts(|fonts| return fonts.layout_job(with_found(line, self.search, ink)));
-        let is_whole = !name.elided;
         let foot = area.center().y - name.size().y / 2.0 + baseline(&name);
         let mut edge = area.left() + name.size().x;
         // Small letters stand on the line of the name.
@@ -228,7 +222,66 @@ impl ItemCell<'_>
                 paint(begins, word);
             }
         }
-        return is_whole;
+    }
+
+    /// The card of the item: how it stands, what it is and where, what is known of it, what
+    /// a click does `now`, and below that what there is to say about all of its kind.
+    pub(super) fn about(&self, ui: &mut egui::Ui, now: &str, hint: &Hint)
+    {
+        let item = self.item;
+        let ink = colors(ui).text;
+        title_of_card(ui, &item.name);
+        let needed = match item.is_needed
+        {
+            Some(true) => "Yes, the game's own 100% needs it",
+            Some(false) => "No, it is extra content",
+            None => "",
+        };
+        let characters = item.characters.join(", ");
+        let place = self.place_in_words();
+        let known = [
+            ("State", self.state_in_words()),
+            ("Kind", item.category.as_str()),
+            ("Given by", item.person.as_deref().unwrap_or_default()),
+            ("Who can", characters.as_str()),
+            ("Counts", needed),
+            ("Place", place.as_str()),
+        ];
+        for (label, words) in known.into_iter().filter(|(_, words)| return !words.is_empty())
+        {
+            row(ui, label, |ui| value(ui, words, ink));
+        }
+        facts_of_item(ui, item.standing.as_ref(), item.worth.as_ref());
+        if !now.is_empty()
+        {
+            row(ui, "Now", |ui| value(ui, now, theme::ink(ui, colors(ui).accent)));
+        }
+        hint_below(ui, hint);
+    }
+
+    /// How it stands, and who says so.
+    fn state_in_words(&self) -> &'static str
+    {
+        return match (self.marking, self.item.state)
+        {
+            (Marking::InSave { wanted: Some(true) }, _) => "Marked as done, which is not in the save yet",
+            (Marking::InSave { wanted: Some(false) }, _) => "Marked as not done, which is not in the save yet",
+            (Marking::ByHand(Some(true)), _) => "Done, by your own mark",
+            (Marking::ByHand(Some(false)), _) => "Not done, by your own mark",
+            (_, MarkerState::Done) => "Done",
+            (_, MarkerState::Missing) => "Not done yet",
+            (_, MarkerState::Unknown) => "The save does not record it",
+        };
+    }
+
+    /// The district and the region, and how far it is in a list that stands by that.
+    fn place_in_words(&self) -> String
+    {
+        let place = self.item.place.as_ref();
+        let area = place.and_then(|place| return place.area.as_deref());
+        let region = place.and_then(|place| return place.region.as_deref()).filter(|region| return Some(*region) != area);
+        let away = self.distance.as_ref().filter(|distance| return !distance.is_empty()).map(|distance| return format!("{distance} away"));
+        return [area, region, away.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
     }
 
     /// Its icon, with who gives it or what it belongs to.
@@ -236,7 +289,8 @@ impl ItemCell<'_>
     {
         let (area, response) = ui.allocate_exact_size(egui::Vec2::splat(TILE_SIDE), egui::Sense::hover());
         paint_tile_of(ui, area, look, self.item);
-        response.on_hover_text(self.item.person.as_ref().filter(|_| return !self.is_mixed).unwrap_or(&self.item.category));
+        let name = self.item.person.as_ref().filter(|_| return !self.is_mixed).unwrap_or(&self.item.category);
+        response.explained(hints::completion::ITEM_ICON.named(name).now(self.state_in_words()));
     }
 
     /// Whether something stands before the icon and the name. The icon tells the state as
@@ -253,11 +307,13 @@ impl ItemCell<'_>
         {
             if self.has_sign()
             {
-                state_sign(ui, self.item.state).on_hover_text(format!("It cannot be marked in the save: {reason}."));
+                let refused = format!("It cannot be marked in the save: {reason}");
+                state_sign(ui, self.item.state).explained(hints::completion::STATE_SIGN.now(self.state_in_words()).refused(refused));
             }
             return None;
         }
-        let shown = checklist_box(ui, self.shown_state(), true, self.is_asked()).on_hover_text(self.click_in_words().unwrap_or_default());
+        let hint = if matches!(self.marking, Marking::ByHand(_)) { &hints::completion::OWN_MARK } else { &hints::completion::SAVE_MARK };
+        let shown = checklist_box(ui, self.shown_state(), true, self.is_asked()).explained(hint.now(self.click_in_words().unwrap_or_default()));
         return shown.clicked().then(|| return self.clicked()).flatten();
     }
 
@@ -405,7 +461,8 @@ impl ItemCell<'_>
     pub(super) fn menu(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
     {
         let mut action = None;
-        if self.is_mapped && ui.button("Show on the map").clicked()
+        let offer = |ui: &mut egui::Ui, hint: &'static Hint| return ui.button(hint.name).explained(hint).clicked();
+        if self.is_mapped && offer(ui, &hints::completion::MAP_OF_ITEM)
         {
             action = Some(self.show_on_map());
         }
@@ -414,28 +471,34 @@ impl ItemCell<'_>
             Marking::InSave { wanted } =>
             {
                 let will_be_done = wanted.unwrap_or(self.item.state == MarkerState::Done);
-                let text = if will_be_done { "Mark as not done in the save" } else { "Mark as done in the save" };
-                if ui.button(text).clicked()
+                let hint = if will_be_done { &hints::completion::MARK_NOT_DONE } else { &hints::completion::MARK_DONE };
+                if offer(ui, hint)
                 {
                     action = Some(self.want(!will_be_done));
                 }
             }
             Marking::Refused(reason) =>
             {
-                ui.add_enabled(false, egui::Button::new("Mark in the save")).on_disabled_hover_text(reason);
+                let hint = &hints::completion::MARK_REFUSED;
+                ui.add_enabled(false, egui::Button::new(hint.name)).explained(hint.refused(as_sentence(reason)));
             }
             Marking::ByHand(marked) =>
             {
-                for (words, mark) in [("Mark as done yourself", Some(true)), ("Mark as not done yourself", Some(false)), ("Take your mark away", None)]
+                let marks = [
+                    (&hints::completion::OWN_DONE, Some(true)),
+                    (&hints::completion::OWN_NOT_DONE, Some(false)),
+                    (&hints::completion::OWN_NONE, None),
+                ];
+                for (hint, mark) in marks
                 {
-                    if mark != marked && ui.button(words).clicked()
+                    if mark != marked && offer(ui, hint)
                     {
                         action = Some(self.mark_own(mark));
                     }
                 }
             }
         }
-        if ui.button("Open in the save editor").clicked()
+        if offer(ui, &hints::completion::OPEN_IN_EDITOR)
         {
             action = Some(ChecklistAction::Edit {
                 category: self.item.category_id.clone(),

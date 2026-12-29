@@ -3,6 +3,8 @@
 use crate::actions::{ProfileRootTargetEdit, ProfileRootToggle};
 use crate::workspace::ProfileRootEnabledState;
 use eframe::egui;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::page_parts::{counted, text_field};
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
@@ -27,7 +29,7 @@ impl ManagerWindow
             ui.weak("No mod of this profile has folders of its own.");
             return;
         }
-        ui.label("Disable or retarget individual install roots for this profile without editing the mod.");
+        ui.label("Disable or retarget individual install roots for this profile without editing the mod.").explained(&hints::mods::ONE_PROFILE_ONLY);
         for entry in entries
         {
             let Some(item) = mods.iter().find(|item| item.config.id == entry.id) else {
@@ -37,18 +39,17 @@ impl ManagerWindow
             {
                 continue;
             }
-            egui::CollapsingHeader::new(format!(
-                "{} — {}",
-                entry.id,
-                counted(item.config.install_roots.len(), "root", "roots")
-            ))
+            let places = counted(item.config.install_roots.len(), "root", "roots");
+            egui::CollapsingHeader::new(format!("{} — {places}", entry.id))
             .id_salt(format!("root_overrides_{}", entry.id))
             .show(ui, |ui| {
                 for root in &item.config.install_roots
                 {
                     self.profile_root_override_row(ui, &entry.id, entry, root);
                 }
-            });
+            })
+            .header_response
+            .explained(hints::mods::MODS_FOLDERS.named(&entry.id).now(places));
         }
     }
 
@@ -69,6 +70,7 @@ impl ManagerWindow
         let effective_target = override_entry
             .and_then(|override_value| override_value.target.clone())
             .unwrap_or_else(|| root.target.clone());
+        let unchanged_target = format!("The mod itself sends it to {}", root.target);
         let mut enabled_changed = false;
         let mut save_target = None;
         // Borrow the edit buffer up front so the closure never touches `self`.
@@ -79,18 +81,16 @@ impl ManagerWindow
         ui.horizontal(|ui| {
             enabled_changed = ui
                 .checkbox(&mut enabled, "")
-                .on_hover_text("Enable this install root for this profile")
+                .explained(hints::mods::USE_FOLDER.now(if enabled { "It goes into the game" } else { "It is left out" }))
                 .changed();
-            ui.label(&root.source);
+            ui.label(&root.source).explained(hints::mods::FOLDER_SOURCE.named(&root.source));
             ui.label("→");
             ui.add_sized(
                 [ROOT_OVERRIDE_TARGET_WIDTH, ROW_HEIGHT],
                 text_field(target_buf),
-            );
-            if ui
-                .button("Retarget")
-                .on_hover_text("Point this root at a different game target for this profile")
-                .clicked()
+            )
+            .explained(hints::mods::FOLDER_TARGET.now(&unchanged_target));
+            if ui.button("Retarget").explained(&hints::mods::RETARGET).clicked()
             {
                 save_target = Some(target_buf.clone());
             }

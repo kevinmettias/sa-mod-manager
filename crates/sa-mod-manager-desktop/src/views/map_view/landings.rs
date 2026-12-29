@@ -4,7 +4,10 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::super::super::window::{MapPanelState, ShownMap};
+use super::super::hint::Said;
+use super::super::hints;
 use super::markers::look_of;
+use super::painted_sign::PaintedSign;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 /// A way shorter than this on the screen would lie under the mark it starts at.
@@ -16,6 +19,8 @@ const FEW: usize = 3;
 /// How strong a way is drawn that nobody asked for.
 const UNASKED: f32 = 0.55;
 const RING: f32 = 6.0;
+/// How far beside its ring the pointer still means an end.
+const REACH: f32 = 3.0;
 const CASING: Color32 = Color32::from_black_alpha(150);
 
 /// In how many pieces a way keeps names away, and how large each of them is.
@@ -68,6 +73,14 @@ impl<'m> Landings<'m>
     pub(super) fn covered(&self) -> impl Iterator<Item = Rect>
     {
         return self.drawn(None).into_iter().map(|way| return Rect::from_center_size(way.to, Vec2::splat(RING * 2.0)));
+    }
+
+    /// The end that the pointer is on.
+    pub(super) fn sign_at(&self, pointer: Pos2) -> Option<PaintedSign>
+    {
+        let way = self.drawn(None).into_iter().find(|way| return way.to.distance(pointer) <= RING + REACH)?;
+        let said = Said::from(&hints::map::LANDING).named(format!("The end of {}", way.marker.item_name));
+        return Some(PaintedSign::new(Rect::from_center_size(way.to, Vec2::splat(RING * 2.0)), said));
     }
 
     /// Where the ways there run, in small pieces: a name stands beside them where it can.
@@ -198,5 +211,7 @@ mod tests
         assert_eq!(ends(None), [1], "the first one is done");
         assert_eq!(ends(Some(0)), [0, 1]);
         assert_eq!(landings.covered().count(), 1);
+        let end = landings.covered().next().expect("the end of the second one").center();
+        assert!(landings.sign_at(end).is_some() && landings.sign_at(pos2(end.x + 40.0, end.y)).is_none());
     }
 }

@@ -3,7 +3,7 @@
 use crate::window::UiUpdateBadge;
 use eframe::egui;
 use super::super::super::window::{
-    ManagerWindow,
+    ConfirmAction, ManagerWindow, PendingConfirm,
     TaskResult,
 };
 use super::{UpdateCheckReport, Instant, check_updates_in_profile, check_updates, AppError, read_update_cache, list_update_batches, BTreeMap, required_dependency_ids, update_user_config, set_nexus_api_key, clear_nexus_api_key};
@@ -235,7 +235,17 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
-    pub(crate) fn clear_nexus_key_from_ui(&mut self)
+    pub(crate) fn request_clear_nexus_key(&mut self)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Clear the key".to_string(),
+            message: "The stored key is taken out of the Credential Manager of Windows. To check for updates again you need it, or a new one from the site.".to_string(),
+            confirm_label: "Clear key".to_string(),
+            action: ConfirmAction::ClearNexusKey,
+        });
+    }
+
+    pub(crate) fn clear_nexus_key_now(&mut self)
     {
         match clear_nexus_api_key()
         {

@@ -3,6 +3,9 @@
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
 use super::super::completion_tab::session_list::{gained_in_figures, session_hint};
+use super::super::fact_table::HINT_WIDTH;
+use super::super::hint::{Explained, Hint, Said, hint_below};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::moments::{AxisDays, day_of, lasting};
 use super::super::page_parts::titled_card;
@@ -97,7 +100,7 @@ fn how_long(runs: &[PlayedRun]) -> Option<String>
 /// The card with a bar for each run, the last at the right. It takes the height
 /// of `room` as far as that makes sense. The profile of a run is told as it is given.
 /// `brought` is what each run brought on the checklist, by the time it began.
-pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, runs: &[PlayedRun], brought: &BTreeMap<u64, SessionProgress>)
+pub(in crate::views) fn run_chart<'a>(ui: &mut egui::Ui, title: impl Into<Said<'a>>, room: f32, runs: &[PlayedRun], brought: &BTreeMap<u64, SessionProgress>)
 {
     let Some(how_long) = how_long(runs) else
     {
@@ -107,21 +110,21 @@ pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, run
     titled_card(ui, Icon::Telemetry, title, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
-            ui.label(theme::muted(ui, how_long));
+            ui.label(theme::muted(ui, how_long)).explained(&hints::telemetry::USUAL_LENGTH);
             let others = [
-                (runs.iter().any(|run| return run.has_failed), colors(ui).danger, "ended badly"),
-                (runs.iter().any(|run| return run.lasted.is_none() && !run.has_failed), colors(ui).faint, "length not known"),
-                (runs.iter().any(|run| return run.is_now), colors(ui).done, "playing now"),
+                (runs.iter().any(|run| return run.has_failed), colors(ui).danger, "ended badly", &hints::telemetry::LEGEND_FAILED),
+                (runs.iter().any(|run| return run.lasted.is_none() && !run.has_failed), colors(ui).faint, "length not known", &hints::telemetry::LEGEND_UNKNOWN),
+                (runs.iter().any(|run| return run.is_now), colors(ui).done, "playing now", &hints::telemetry::LEGEND_NOW),
             ];
             // One colour alone needs no words. How a time ended that only Steam has is
             // not known, so the usual colour does not say that it ended well.
             if others.iter().any(|(is_there, ..)| return *is_there)
             {
-                legend(ui, colors(ui).accent, "played");
+                legend(ui, colors(ui).accent, "played", &hints::telemetry::LEGEND_PLAYED);
             }
-            for (_, color, words) in others.into_iter().filter(|(is_there, ..)| return *is_there)
+            for (_, color, words, about) in others.into_iter().filter(|(is_there, ..)| return *is_there)
             {
-                legend(ui, color, words);
+                legend(ui, color, words, about);
             }
         });
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
@@ -129,13 +132,14 @@ pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, run
     });
 }
 
-fn legend(ui: &mut egui::Ui, color: Color32, words: &str)
+fn legend(ui: &mut egui::Ui, color: Color32, words: &str, about: &Hint)
 {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        let (spot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+        let (spot, mark) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
         ui.painter().rect_filled(spot, 2.5, color);
-        ui.label(theme::muted(ui, words));
+        let told = ui.label(theme::muted(ui, words));
+        mark.union(told).explained(about);
     });
 }
 
@@ -162,6 +166,10 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
             painter.text(pos2(ground.left() - 8.0, height), egui::Align2::RIGHT_CENTER, words, font.clone(), colors.muted);
         }
     }
+    let lengths = Rect::from_x_y_ranges(area.left()..=(ground.left() - 1.0), ground.y_range());
+    ui.interact(lengths, ui.id().with("run_chart_lengths"), Sense::hover()).explained(&hints::telemetry::CHART_LENGTHS);
+    let days = Rect::from_x_y_ranges(ground.x_range(), (ground.bottom() + 1.0)..=area.bottom());
+    ui.interact(days, ui.id().with("run_chart_days"), Sense::hover()).explained(&hints::telemetry::CHART_DAYS);
     // cast: allow as above
     let step = (ground.width() / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
     let half = (step * BAR_SHARE).min(MOST_BAR) / 2.0;
@@ -209,19 +217,21 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
             let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
             painter.text(pos2(middle, bar.top() - 3.0), egui::Align2::CENTER_BOTTOM, words, font, ink);
         }
-        response.on_hover_ui(|ui| {
-            ui.strong(&run.told);
+        response.explained_by(|ui| {
+            ui.set_max_width(HINT_WIDTH);
+            ui.label(theme::strong(ui, run.told.as_str(), theme::BODY_SIZE));
             if let Some(so_far) = run.lasted.filter(|_| return run.is_now)
             {
                 ui.label(format!("{} so far", lasting(so_far)));
             }
-            ui.label(&run.profile);
-            ui.weak(local_datetime(run.created_unix));
+            ui.label(theme::muted(ui, run.profile.as_str()));
+            ui.label(theme::muted(ui, local_datetime(run.created_unix)));
             if let Some(session) = session
             {
                 ui.separator();
                 session_hint(ui, session);
             }
+            hint_below(ui, &hints::telemetry::RUN_BAR);
         });
 
         let day = day_of(run.created_unix);

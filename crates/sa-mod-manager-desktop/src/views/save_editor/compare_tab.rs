@@ -2,9 +2,11 @@
 //! taking its values over as staged edits.
 
 use eframe::egui::{self, Align, Layout, Margin};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::local_datetime;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{counted, notice, picker, told};
+use super::super::page_parts::{counted, notice_with, picker, told, told_line};
 use super::super::search_field::search_field;
 use super::super::switch::switch_line;
 use super::super::super::window::{
@@ -35,6 +37,19 @@ fn can_take_all(open: usize, is_by_name: bool, is_narrowed: bool) -> bool
     return open > 0 && (is_by_name || is_narrowed || open <= TAKEN_UNSEARCHED);
 }
 
+/// Why the button for the whole list is off; empty when it can be pressed.
+fn why_not_all(open: usize, can_take_all: bool) -> String
+{
+    return match (can_take_all, open)
+    {
+        (true, _) => String::new(),
+        (false, 0) => "Nothing that is listed can be taken, or all of it is taken already".to_string(),
+        (false, _) => format!(
+            "More than {TAKEN_UNSEARCHED} fields could be taken. Search for something or choose a group first, so that only what belongs together is taken"
+        ),
+    };
+}
+
 pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
 {
     let Some(loaded) = &editor.loaded else
@@ -46,31 +61,33 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
     if let Some(error) = &comparison.error
     {
         let color = colors(ui).danger;
-        notice(ui, Icon::Warning, color, error);
+        notice_with(ui, Icon::Warning, color, |ui| {
+            ui.add(egui::Label::new(error.as_str()).wrap()).explained(&hints::save_editor::COMPARE_FAILED);
+        });
     }
     if comparison.other().is_none()
     {
-        told(ui, if comparison.chosen().is_some() && comparison.is_loading()
+        if comparison.chosen().is_some() && comparison.is_loading()
         {
-            "Reading the other save…"
+            told_line(ui, "Reading the other save…").explained(&hints::save_editor::COMPARE_READING);
         }
         else
         {
-            "Choose another save to see which fields differ, and take over the values you want."
-        });
+            told(ui, "Choose another save to see which fields differ, and take over the values you want.");
+        }
         return;
     }
     ui.horizontal(|ui| {
-        let hint = if comparison.is_by_name() { "Search values" } else { "Search fields" };
+        let hint = if comparison.is_by_name() { &hints::save_editor::SEARCH_VALUES } else { &hints::save_editor::SEARCH_DIFFERENT };
         search_field(ui, &mut comparison.search, SEARCH_WIDTH, hint);
         if !comparison.is_by_name()
         {
             group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);
         }
-        switch_line(ui, &mut comparison.only_editable, "Only what can be taken");
+        switch_line(ui, &mut comparison.only_editable, "Only what can be taken").explained(&hints::save_editor::ONLY_TAKEN);
         if comparison.has_names()
         {
-            switch_line(ui, &mut comparison.every_field, "Every field");
+            switch_line(ui, &mut comparison.every_field, "Every field").explained(&hints::save_editor::EVERY_FIELD);
         }
     });
     comparison.list(loaded, &editor.edits);
@@ -81,15 +98,13 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
         let thing = if comparison.is_by_name() { "value" } else { "field" };
         let fields = if total == 1 { format!("1 {thing} differs") } else { format!("{total} {thing}s differ") };
         let title = if listed == total { fields } else { format!("{fields}, {listed} shown") };
-        ui.label(theme::strong(ui, title, theme::BODY_SIZE));
+        ui.label(theme::strong(ui, title, theme::BODY_SIZE)).explained(&hints::save_editor::DIFFERENCES);
         let is_narrowed = !comparison.search.trim().is_empty() || (!comparison.is_by_name() && comparison.block_filter.is_some());
         let can_take_all = can_take_all(open, comparison.is_by_name(), is_narrowed);
-        let take_all = ui.add_enabled_ui(can_take_all, |ui| return labeled_button(ui, Icon::Import, &take_all_label(open), Weight::Plain));
-        if take_all
-            .inner
-            .on_hover_text("Stage every value in the list that fits the opened save, as one step")
-            .on_disabled_hover_text("Search for something or choose a group first, so that only values that belong together are taken")
-            .clicked()
+        let label = take_all_label(open);
+        let take_all = ui.add_enabled_ui(can_take_all, |ui| return labeled_button(ui, Icon::Import, &label, Weight::Plain));
+        let said = hints::save_editor::TAKE_ALL.named(label.as_str()).refused(why_not_all(open, can_take_all));
+        if take_all.inner.explained(said).clicked()
         {
             *action = Some(SaveEditorAction::Take(comparison.open().cloned().collect()));
         }
@@ -102,12 +117,13 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
             {
                 "Only fields that the editor lists are compared".to_string()
             };
-            ui.add(egui::Label::new(theme::muted(ui, about)).truncate());
+            let words = theme::muted(ui, about.as_str());
+            ui.add(egui::Label::new(words).truncate()).explained(hints::save_editor::ALL_DIFFERENCES.now(about));
         });
     });
     if listed > 0
     {
-        headings(ui, if comparison.is_by_name() { "Value" } else { "Field" });
+        headings(ui, if comparison.is_by_name() { &hints::save_editor::HEAD_VALUE } else { &hints::save_editor::HEAD_FIELD });
     }
     save_editor_list(ui, "save_editor_compare", listed, |ui, range| {
         for difference in range.filter_map(|line| return comparison.listed(line))
@@ -126,7 +142,7 @@ fn take_all_label(count: usize) -> String
 fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Option<SaveEditorAction>)
 {
     ui.horizontal(|ui| {
-        ui.label(theme::muted(ui, "Compare with"));
+        ui.label(theme::muted(ui, "Compare with")).explained(&hints::save_editor::COMPARE_WITH);
         let chosen = comparison.chosen();
         let listed = comparison.candidates().iter().find(|candidate| return Some(&candidate.place) == chosen);
         let selected = match (listed, chosen)
@@ -146,46 +162,63 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
                 for candidate in comparison.candidates()
                 {
                     let label = ui.selectable_label(Some(&candidate.place) == chosen, candidate_label(candidate));
-                    if label.on_hover_text(candidate.place.describe()).clicked()
+                    let said = hints::save_editor::COMPARE_SAVE.named(candidate_name(candidate)).about(candidate.place.describe());
+                    if label.explained(said).clicked()
                     {
                         *action = Some(SaveEditorAction::CompareWith(candidate.place.clone(), candidate.shown.clone()));
                     }
                 }
             });
-        if let Some(place) = chosen
-        {
-            picker.response.on_hover_text(place.describe());
-        }
-        if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).clicked()
+        let now = chosen.map(|place| return place.describe()).unwrap_or_default();
+        picker.response.explained(hints::save_editor::COMPARE_WITH.now(now));
+        if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).explained(&hints::save_editor::COMPARE_FILE).clicked()
             && let Some(path) = rfd::FileDialog::new().set_title("Select a save to compare with").pick_file()
         {
             *action = Some(SaveEditorAction::CompareWith(path.clone().into(), path));
         }
         if comparison.is_loading()
         {
-            ui.spinner();
+            let is_reading = chosen.is_some() && comparison.other().is_none() && comparison.error.is_none();
+            let now = if is_reading { "The chosen save is being read" } else { "The saves to choose from are being looked up" };
+            ui.spinner().explained(hints::save_editor::COMPARE_READING.now(now));
         }
     });
 }
 
+fn candidate_name(candidate: &SaveCandidate) -> String
+{
+    return candidate.shown.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
+}
+
 fn candidate_label(candidate: &SaveCandidate) -> String
 {
-    let name = candidate.shown.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = candidate_name(candidate);
     let written = if candidate.written_unix == 0 { "no date".to_string() } else { local_datetime(candidate.written_unix) };
     return format!("{written}   {name}{}", if candidate.is_edited { "   (edited here)" } else { "" });
 }
 
-fn headings(ui: &mut egui::Ui, first: &str)
+fn headings(ui: &mut egui::Ui, first: &Hint)
 {
     // As far in as the lines below, that stand on a plate.
     let margin = Margin { left: 15, right: 0, top: 0, bottom: 0 };
     egui::Frame::new().inner_margin(margin).show(ui, |ui| ui.horizontal(|ui| {
-        for (width, name) in [(SAVE_EDITOR_ADDRESS_WIDTH, first), (SAVE_EDITOR_VALUE_WIDTH, "The opened save"), (SAVE_EDITOR_VALUE_WIDTH, "The other save")]
+        for (width, hint) in [
+            (SAVE_EDITOR_ADDRESS_WIDTH, first),
+            (SAVE_EDITOR_VALUE_WIDTH, &hints::save_editor::OPENED),
+            (SAVE_EDITOR_VALUE_WIDTH, &hints::save_editor::OTHER),
+        ]
         {
-            let name = theme::muted(ui, name);
-            save_editor_cell(ui, width, name);
+            let name = theme::muted(ui, hint.name);
+            save_editor_cell(ui, width, name).explained(hint);
         }
     }));
+}
+
+/// What is known of a difference that has a name: its address, unless the details
+/// begin with it, and the details.
+fn about_difference(address: &str, details: &str) -> String
+{
+    return if details.lines().next() == Some(address) { details.to_string() } else { format!("{address}\n{details}").trim_end().to_string() };
 }
 
 fn compared_line(
@@ -198,58 +231,53 @@ fn compared_line(
 {
     let row = difference.row.and_then(|index| return loaded.rows.get(index));
     let details = row.map_or("", |row| return row.details.as_str());
-    let value = |ui: &mut egui::Ui, value: Option<&str>| {
-        match value
+    let value = |ui: &mut egui::Ui, hint: &Hint, value: Option<&str>| {
+        let (words, now) = match value
         {
-            Some(value) => save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new(value).size(theme::SMALL_SIZE)).on_hover_text(value),
-            None =>
-            {
-                let nothing = theme::muted(ui, "not in this save");
-                save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, nothing)
-            }
+            Some(value) => (egui::RichText::new(value).size(theme::SMALL_SIZE), value),
+            None => (theme::muted(ui, "not in this save"), "This save has no such value"),
         };
+        save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, words).explained(hint.now(now));
     };
     save_editor_line(ui, |ui| {
         if let Some(named) = &difference.named
         {
             let name = theme::strong(ui, named.name.as_str(), theme::SMALL_SIZE);
-            let about = format!("{}\n{}\n{details}", named.name, difference.address);
-            save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, name).on_hover_text(about.trim_end());
-            value(ui, named.ours.as_deref());
-            value(ui, named.theirs.as_deref());
+            let said = hints::save_editor::DIFFERENT.named(named.name.as_str()).about(about_difference(&difference.address, details));
+            save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, name).explained(said);
+            value(ui, &hints::save_editor::OPENED, named.ours.as_deref());
+            value(ui, &hints::save_editor::OTHER, named.theirs.as_deref());
         }
         else
         {
-            let address = save_editor_address(ui, &difference.address, None);
-            if !details.is_empty()
-            {
-                address.on_hover_text(details);
-            }
-            value(ui, row.map(|row| return row.value.as_str()));
-            value(ui, difference.theirs.as_deref());
+            let said = hints::save_editor::DIFFERENT.named(difference.address.as_str()).about(details);
+            save_editor_address(ui, &difference.address, None).explained(said);
+            value(ui, &hints::save_editor::OPENED, row.map(|row| return row.value.as_str()));
+            value(ui, &hints::save_editor::OTHER, difference.theirs.as_deref());
         }
         ui.allocate_ui(egui::vec2(TAKE_WIDTH, SAVE_EDITOR_ROW_HEIGHT), |ui| {
             ui.set_min_width(TAKE_WIDTH);
             if let Some(refusal) = difference.refusal
             {
-                ui.label(theme::muted(ui, "cannot")).on_hover_text(refusal);
+                ui.label(theme::muted(ui, "cannot")).explained(hints::save_editor::CANNOT.refused(refusal));
             }
             else if difference.is_staged(edits)
             {
-                ui.label(theme::muted(ui, "taken"));
+                ui.label(theme::muted(ui, "taken")).explained(&hints::save_editor::TAKEN);
             }
-            else if labeled_button(ui, Icon::Import, "Take", Weight::Plain).on_hover_text("Stage the other save's value for this field").clicked()
+            else if labeled_button(ui, Icon::Import, "Take", Weight::Plain).explained(&hints::save_editor::TAKE).clicked()
             {
                 *action = Some(SaveEditorAction::Take(vec![difference.clone()]));
             }
         });
         if let Some(named) = &difference.named
         {
-            ui.add(egui::Label::new(theme::muted(ui, named.group.as_str())).truncate());
+            let group = ui.add(egui::Label::new(theme::muted(ui, named.group.as_str())).truncate());
+            group.explained(hints::save_editor::DIFFERENT_GROUP.named(named.group.as_str()));
         }
         else if let Some(note) = row.map(|row| return row.note.as_str()).filter(|note| return !note.is_empty())
         {
-            ui.add(egui::Label::new(theme::muted(ui, note)).truncate()).on_hover_text(details);
+            ui.add(egui::Label::new(theme::muted(ui, note)).truncate()).explained(hints::save_editor::MEANING.about(details));
         }
     });
 }

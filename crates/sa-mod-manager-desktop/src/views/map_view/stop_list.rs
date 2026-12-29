@@ -5,12 +5,14 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2
 use super::MapAction;
 use super::category_list::{shortened_line, whole_words};
 use super::closed_areas::{can_hold_up_a_route, turn_through_closed};
-use super::card_beside::hint_beside;
-use super::hover_card::marker_hint;
+use super::card_beside::{hint_beside, said_beside};
+use super::hover_card::{click_line, marker_facts};
 use super::markers::look_of_marker;
 use super::pointed::light_row;
-use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, length_in_words, time_in_words, way_in_words, way_left};
+use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, how_long, length_in_words, time_in_words, way_in_words, way_left};
 use super::super::chips::toggle;
+use super::super::hint::Explained;
+use super::super::hints::map_lists as hints;
 use super::super::icons::{Icon, icon_button};
 use super::super::page_parts::counted;
 use super::super::scroll_fade::{end_exactly, fade_ends};
@@ -41,26 +43,23 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     ui.horizontal(|ui| {
         let left = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished).count();
         let count = if left == stops.len() { counted(left, "stop", "stops") } else { format!("{left} of {} stops left", stops.len()) };
-        ui.label(theme::muted(ui, count));
+        ui.label(theme::muted(ui, count)).explained(&hints::STOPS_COUNT);
         let mut goes_in = panel.through_closed;
         if route.closed_off() > 0
         {
-            is_turned = toggle(ui, &mut goes_in, Icon::Warning, &format!("{} closed off", route.closed_off()))
-                .on_hover_text("They lie where the police hunts you now. Click to go there all the same.")
-                .clicked();
+            let text = format!("{} closed off", route.closed_off());
+            is_turned = toggle(ui, &mut goes_in, Icon::Warning, &text).explained(hints::CLOSED_OFF.named(text)).clicked();
         }
         else if goes_in && can_hold_up_a_route(map)
         {
-            is_turned = toggle(ui, &mut goes_in, Icon::Warning, "Into closed areas")
-                .on_hover_text("The route leads to places where the police hunts you now. Click to leave them out.")
-                .clicked();
+            is_turned = toggle(ui, &mut goes_in, Icon::Warning, "Into closed areas").explained(&hints::INTO_CLOSED).clicked();
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The rows end before the scroll bar.
             ui.add_space(10.0 + ui.spacing().scroll.allocated_width());
             if let Some(way) = way_left(map, route)
             {
-                ui.label(theme::muted(ui, way));
+                ui.label(theme::muted(ui, way)).explained(hints::WAY_LEFT.now(how_long(map, route.travel())));
             }
         });
     });
@@ -194,7 +193,7 @@ fn stop_row(
     {
         let button = Rect::from_center_size(pos2(row.right() - BUTTON_ROOM / 2.0 - 4.0, row.center().y), vec2(BUTTON_ROOM, BUTTON_ROOM));
         let mut corner = ui.new_child(egui::UiBuilder::new().id_salt(("map_stop_out", index)).max_rect(button));
-        leaves_out = icon_button(&mut corner, Icon::Close, "Leave this stop out").clicked();
+        leaves_out = icon_button(&mut corner, Icon::Close, &hints::SKIP).clicked();
         right = button.left() - 4.0;
     }
     if let Some((leg, length)) = stop.leg.and_then(|leg| return Some((leg, length_in_words(map, leg.length)?)))
@@ -222,17 +221,38 @@ fn stop_row(
     let words = about(map, stop, marker);
     let words = whole_words(ui, &words.iter().map(String::as_str).collect::<Vec<_>>(), right - left, colors.faint);
     ui.painter().galley(pos2(left, row.center().y + 2.0), words, colors.faint);
-    hint_beside(&response, marker.map(|marker| return (map, marker, stop.leg)), |ui| {
-        if let Some(marker) = marker
+    let way = way_in_words(map, stop.way).filter(|_| return stop.standing == StopStanding::Ahead);
+    let way = way.map(|way| return format!("{way} until there"));
+    let Some(marker) = marker else
+    {
+        said_beside(&response, None, hints::ROUTE_STOP.named(name).now(way.unwrap_or_default()));
+        return (response, leaves_out);
+    };
+    hint_beside(&response, Some((map, marker, stop.leg)), |ui| {
+        marker_facts(ui, map, marker);
+        if let Some(way) = &way
         {
-            marker_hint(ui, map, marker, None);
+            ui.label(theme::muted(ui, way.as_str()));
         }
-        if let Some(way) = way_in_words(map, stop.way).filter(|_| return stop.standing == StopStanding::Ahead)
+        if is_hidden
         {
-            ui.label(theme::muted(ui, format!("{way} until there")));
+            ui.label(theme::muted(ui, "The crossed eye: you hid its mark."));
         }
+        click_line(ui, click_in_words(stop.standing));
     });
     return (response, leaves_out);
+}
+
+/// What a click on a stop does, which depends on how the route stands with it.
+fn click_in_words(standing: StopStanding) -> &'static str
+{
+    return match standing
+    {
+        StopStanding::Next => "The way leads here now. Click to see it",
+        StopStanding::Ahead => "Click to go there next. The stops before it stay on the route",
+        StopStanding::Passed => "You passed it, and it is still to be done. Click to go there next",
+        StopStanding::Finished => "Nothing is left to do here. Click to show it on the map",
+    };
 }
 
 /// What stands below the name: `2 more here`, who gives it, where and what it is.
@@ -295,7 +315,7 @@ mod tests
         };
         let mut action = None;
         let mut pointed = None;
-        let steps = [vec![], vec![egui::Event::PointerMoved(at)], vec![], vec![button(true)], vec![button(false)]];
+        let steps = [vec![], vec![egui::Event::PointerMoved(at)], vec![], vec![], vec![button(true)], vec![button(false)]];
         for (step, events) in steps.into_iter().enumerate()
         {
             let input = egui::RawInput { screen_rect: Some(ROOM), events, ..Default::default() };

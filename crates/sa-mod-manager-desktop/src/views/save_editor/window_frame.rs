@@ -4,6 +4,8 @@
 use eframe::egui::{self, Align, Layout, Margin, Sense, Stroke, vec2};
 use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle};
 use super::super::chips::choice;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::{notice, notice_with, text_field, titled_card, told};
 use super::super::save_picker::{MENU_WIDTH, SaveToOpen, saves_to_open_lines};
@@ -116,7 +118,7 @@ fn pick_save() -> Option<PathBuf>
 /// The button that opens another save: one of the game, or any file.
 fn open_another(ui: &mut egui::Ui, saves: &[SaveToOpen], open: Option<&Path>) -> Option<PathBuf>
 {
-    let button = labeled_button(ui, Icon::Folder, "Open another…", Weight::Plain);
+    let button = labeled_button(ui, Icon::Folder, "Open another…", Weight::Plain).explained(&hints::save_editor::OPEN_ANOTHER);
     if saves.is_empty()
     {
         return button.clicked().then(pick_save).flatten();
@@ -131,7 +133,7 @@ fn open_another(ui: &mut egui::Ui, saves: &[SaveToOpen], open: Option<&Path>) ->
         ui.set_width(MENU_WIDTH);
         picked = saves_to_open_lines(ui, saves, open);
         ui.separator();
-        if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).clicked()
+        if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).explained(&hints::save_editor::CHOOSE_FILE).clicked()
         {
             picked = pick_save();
         }
@@ -149,7 +151,7 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, saves: &[SaveTo
             let color = colors(ui).danger;
             notice(ui, Icon::Warning, color, error);
         }
-        titled_card(ui, Icon::Saves, "Open a save", |ui| {
+        titled_card(ui, Icon::Saves, &hints::save_editor::OPEN_A_SAVE, |ui| {
             told(ui, "Every value of it can be looked at, and those that are understood can be changed. Nothing is written until you apply the changes to the save.");
             if let Some(path) = saves_to_open_lines(ui, saves, None)
             {
@@ -157,14 +159,16 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, saves: &[SaveTo
             }
             ui.horizontal(|ui| {
                 let field = ui.add(text_field(&mut editor.path_input).hint_text("The path of a save").desired_width(PATH_WIDTH));
+                let field = field.explained(&hints::save_editor::PATH);
                 let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
                 let typed = editor.path_input.trim();
-                let open = ui.add_enabled_ui(!typed.is_empty(), |ui| return labeled_button(ui, Icon::ChevronRight, "Open", Weight::Plain).clicked());
-                if (open.inner || is_entered) && !typed.is_empty()
+                let open = ui.add_enabled_ui(!typed.is_empty(), |ui| return labeled_button(ui, Icon::ChevronRight, "Open", Weight::Plain)).inner;
+                let why_not = if typed.is_empty() { "No path is typed in yet" } else { "" };
+                if (open.explained(hints::save_editor::OPEN.refused(why_not)).clicked() || is_entered) && !typed.is_empty()
                 {
                     *action = Some(SaveEditorAction::Open(typed.into()));
                 }
-                if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Main).clicked()
+                if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Main).explained(&hints::save_editor::CHOOSE_FILE).clicked()
                     && let Some(path) = pick_save()
                 {
                     *action = Some(SaveEditorAction::Open(path));
@@ -184,11 +188,11 @@ fn strip(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<Sa
             ui.spacing_mut().item_spacing.x = 6.0;
             if is_named
             {
-                choice(ui, &mut editor.tab, SaveEditorTab::Named, "Main", None).on_hover_text("What most people look for in a save");
+                choice(ui, &mut editor.tab, SaveEditorTab::Named, "Main", None).explained(&hints::save_editor::TAB_MAIN);
             }
-            choice(ui, &mut editor.tab, SaveEditorTab::Fields, "All fields", fields);
-            choice(ui, &mut editor.tab, SaveEditorTab::Compare, "Compare", None);
-            choice(ui, &mut editor.tab, SaveEditorTab::Raw, "Bytes", None);
+            choice(ui, &mut editor.tab, SaveEditorTab::Fields, "All fields", fields).explained(&hints::save_editor::TAB_FIELDS);
+            choice(ui, &mut editor.tab, SaveEditorTab::Compare, "Compare", None).explained(&hints::save_editor::TAB_COMPARE);
+            choice(ui, &mut editor.tab, SaveEditorTab::Raw, "Bytes", None).explained(&hints::save_editor::TAB_BYTES);
             ui.add_space(8.0);
             if protection_chip(ui, !editor.edits.is_protected(), !editor.edits.is_empty())
             {
@@ -230,14 +234,14 @@ fn write_report(ui: &mut egui::Ui, editor: &mut SaveEditorState)
     let mut is_read = false;
     let color = colors(ui).warning;
     notice_with(ui, Icon::Text, color, |ui| {
-        ui.add(egui::Label::new(begun(&report.summary)).wrap());
+        ui.add(egui::Label::new(begun(&report.summary)).wrap()).explained(&hints::save_editor::REPORT);
         egui::ScrollArea::vertical().id_salt("write-notes").max_height(NOTES_HEIGHT).show(ui, |ui| {
             for note in &report.notes
             {
                 ui.add(egui::Label::new(begun(note)).wrap());
             }
         });
-        is_read = labeled_button(ui, Icon::Close, "Put this away", Weight::Plain).clicked();
+        is_read = labeled_button(ui, Icon::Close, "Put this away", Weight::Plain).explained(&hints::save_editor::PUT_AWAY).clicked();
     });
     if is_read
     {
@@ -256,9 +260,9 @@ fn way_back(ui: &mut egui::Ui, editor: &SaveEditorState, action: &mut Option<Sav
     let color = colors(ui).accent;
     notice_with(ui, Icon::Edit, color, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(text);
+            ui.label(text).explained(&hints::save_editor::LAST_EDIT);
             let back = labeled_button(ui, Icon::Undo, "Put the save back", Weight::Plain);
-            if back.on_hover_text("Make the save what it was before this edit. The save as it is now is kept too").clicked()
+            if back.explained(&hints::save_editor::PUT_BACK).clicked()
             {
                 *action = Some(SaveEditorAction::TakeBack);
             }
@@ -284,13 +288,13 @@ fn waiting_save(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
     let mut keeps_editing = false;
     let color = colors(ui).warning;
     notice_with(ui, Icon::Warning, color, |ui| {
-        ui.add(egui::Label::new(question).wrap());
+        ui.add(egui::Label::new(question).wrap()).explained(&hints::save_editor::WAITING);
         ui.horizontal(|ui| {
-            if labeled_button(ui, Icon::Folder, answer, Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Folder, answer, Weight::Plain).explained(hints::save_editor::OPEN_WAITING.named(answer)).clicked()
             {
                 *action = Some(SaveEditorAction::OpenWaiting);
             }
-            keeps_editing = labeled_button(ui, Icon::Edit, "Keep editing", Weight::Main).clicked();
+            keeps_editing = labeled_button(ui, Icon::Edit, "Keep editing", Weight::Main).explained(&hints::save_editor::KEEP_EDITING).clicked();
         });
     });
     if keeps_editing
@@ -311,7 +315,7 @@ fn draw_foot(ui: &mut egui::Ui, area: egui::Rect, editor: &SaveEditorState)
     let summary = editor.loaded.as_ref().map(|loaded| return loaded.summary.as_str()).unwrap_or_default();
     let width = inside.width() * 0.5;
     foot.allocate_ui_with_layout(vec2(width, FOOT_HEIGHT), Layout::right_to_left(Align::Center), |ui| {
-        ui.add(egui::Label::new(theme::muted(ui, summary)).truncate()).on_hover_text(summary);
+        ui.add(egui::Label::new(theme::muted(ui, summary)).truncate()).explained(hints::save_editor::ABOUT_SAVE.now(summary));
     });
     foot.with_layout(Layout::left_to_right(Align::Center), |ui| {
         if let Some(message) = &editor.message
@@ -319,7 +323,8 @@ fn draw_foot(ui: &mut egui::Ui, area: egui::Rect, editor: &SaveEditorState)
             let (mark, _) = ui.allocate_exact_size(vec2(ICON_SIDE, ICON_SIDE), Sense::hover());
             Icon::Check.paint(ui.painter(), mark.center(), ICON_SIDE * 0.85, colors.done);
             let message = begun(message);
-            ui.add(egui::Label::new(egui::RichText::new(&message).size(theme::SMALL_SIZE)).truncate()).on_hover_text(&message);
+            let words = ui.add(egui::Label::new(egui::RichText::new(&message).size(theme::SMALL_SIZE)).truncate());
+            words.explained(hints::save_editor::LAST_STEP.now(message.as_str()));
         }
     });
 }

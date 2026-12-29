@@ -2,8 +2,11 @@
 //! which one is chosen, and the list to pick one of many names from.
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, pos2, vec2};
+use super::compact_text::as_sentence;
 use super::page_parts::{picker, thousands};
 use super::super::theme::{self, colors};
+use super::hint::Explained;
+use super::hints::map_lists as hints;
 use super::icons::Icon;
 use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::regions::Tally;
@@ -13,6 +16,10 @@ const CHIP_PADDING: f32 = 11.0;
 const CHIP_ICON: f32 = 14.0;
 const CHIP_TILE: f32 = 18.0;
 const CHIP_GAP: f32 = 6.0;
+
+/// The room at both sides of a segment, and the dot in the colour of what it stands for.
+const SEGMENT_PADDING: f32 = 11.0;
+const SEGMENT_MARK: f32 = 7.0;
 
 /// The list that opens from a picker, and one name in it.
 const PICKER_LIST: egui::Vec2 = vec2(260.0, 460.0);
@@ -149,6 +156,64 @@ pub(super) fn toggle(ui: &mut egui::Ui, is_on: &mut bool, icon: Icon, text: &str
     return response;
 }
 
+/// One of a few things of which always exactly one is chosen, beside each other on one
+/// plate. `mark` is the colour that the thing has elsewhere.
+pub(super) struct Segment<'a>
+{
+    pub(super) name: &'a str,
+    pub(super) mark: Color32,
+    pub(super) is_chosen: bool,
+}
+
+/// Draw the segments, and give the response of each in their order.
+pub(super) fn segments(ui: &mut egui::Ui, shown: &[Segment<'_>]) -> Vec<egui::Response>
+{
+    let colors = colors(ui);
+    let is_enabled = ui.is_enabled();
+    let words: Vec<_> = shown
+        .iter()
+        .map(|segment| {
+            let font = if segment.is_chosen { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
+            return ui.painter().layout_no_wrap(segment.name.to_string(), font, Color32::PLACEHOLDER);
+        })
+        .collect();
+    let width_of = |words: &std::sync::Arc<egui::Galley>| return SEGMENT_PADDING * 2.0 + SEGMENT_MARK + CHIP_GAP + words.size().x;
+    let height = ui.spacing().interact_size.y;
+    let (plate, _) = ui.allocate_exact_size(vec2(words.iter().map(width_of).sum(), height), egui::Sense::hover());
+    let corner = CornerRadius::same(theme::CONTROL_CORNER);
+    ui.painter().rect(plate, corner, colors.sunken, Stroke::new(1.0_f32, colors.line), egui::StrokeKind::Inside);
+    let mut left = plate.left();
+    let mut responses = Vec::with_capacity(shown.len());
+    for (segment, words) in shown.iter().zip(words)
+    {
+        let cell = egui::Rect::from_min_size(pos2(left, plate.top()), vec2(width_of(&words), height));
+        left = cell.right();
+        let response = ui.interact(cell, ui.id().with(("segment", segment.name)), egui::Sense::click());
+        response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::RadioButton, is_enabled, segment.is_chosen, segment.name));
+        let is_near = response.hovered() || response.has_focus();
+        let ink = match (segment.is_chosen, is_near)
+        {
+            (true, _) =>
+            {
+                ui.painter().rect(cell, corner, colors.chosen, Stroke::new(1.0_f32, colors.accent), egui::StrokeKind::Inside);
+                colors.text
+            }
+            (false, true) =>
+            {
+                ui.painter().rect_filled(cell.shrink(2.0), corner, colors.hovered);
+                colors.text
+            }
+            (false, false) => colors.muted,
+        };
+        let mark_at = pos2(cell.left() + SEGMENT_PADDING + SEGMENT_MARK / 2.0, cell.center().y);
+        ui.painter().circle_filled(mark_at, SEGMENT_MARK / 2.0, segment.mark);
+        let words_at = pos2(mark_at.x + SEGMENT_MARK / 2.0 + CHIP_GAP, cell.center().y - words.size().y / 2.0);
+        ui.painter().galley(words_at, words, ink);
+        responses.push(response.on_hover_cursor(egui::CursorIcon::PointingHand));
+    }
+    return responses;
+}
+
 /// Which name of many is picked, or none of them.
 pub(super) struct NamePicker<'a>
 {
@@ -173,13 +238,14 @@ impl NamePicker<'_>
         let shown = ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| return list.show_ui(ui, |ui| {
             ui.set_min_width(PICKER_LIST.x);
             ui.spacing_mut().item_spacing.y = 1.0;
-            if picker_row(ui, self.any, None, picked.is_none()).clicked()
+            if picker_row(ui, self.any, None, picked.is_none()).explained(hints::ANY_NAME.named(self.any)).clicked()
             {
                 *picked = None;
             }
             for (name, tally) in names
             {
-                if picker_row(ui, name, Some(tally), picked.as_deref() == Some(*name)).clicked()
+                let said = hints::ONE_NAME.named(*name).now(as_sentence(&tally.in_words()));
+                if picker_row(ui, name, Some(tally), picked.as_deref() == Some(*name)).explained(said).clicked()
                 {
                     *picked = Some((*name).to_string());
                 }

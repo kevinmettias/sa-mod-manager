@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use super::matching::{Fit, fit_of, plain};
 use super::super::compact_text::distance_in_words;
+use super::super::hint::Hint;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::state_marks::CategoryLook;
 use super::super::super::state::UiTab;
@@ -37,13 +39,16 @@ pub(super) enum Kind
     Files,
     Profile,
     Game,
+    /// What a thing of the window is and does.
+    Explanation,
 }
 
 impl Kind
 {
     /// The kinds that things are of.
-    const ALL: [Self; 10] = [
+    const ALL: [Self; 11] = [
         Self::Page, Self::Command, Self::Category, Self::Place, Self::Item, Self::Value, Self::Mod, Self::Files, Self::Profile, Self::Game,
+        Self::Explanation,
     ];
 
     pub(super) fn title(self) -> &'static str
@@ -61,6 +66,7 @@ impl Kind
             Self::Files => "Files of the mods",
             Self::Profile => "Profiles",
             Self::Game => "Games",
+            Self::Explanation => "What things do",
         };
     }
 }
@@ -91,6 +97,8 @@ pub(super) enum Goal
     Profile(String),
     /// The folder of a registered game.
     Game(String),
+    /// The page with a thing, and what is said of the thing.
+    Explained(UiTab, &'static Hint),
     /// All that was found of a kind, on the page that lists it.
     List(Kind),
 }
@@ -115,7 +123,7 @@ impl Goal
             Self::Value(address) => Some(format!("value:{address}")),
             Self::Place { name, .. } => Some(format!("place:{name}")),
             Self::Mod(id) => Some(format!("mod:{id}")),
-            Self::Page(_) | Self::Command(_) | Self::Files(_) | Self::Profile(_) | Self::Game(_) | Self::List(_) => None,
+            Self::Page(_) | Self::Command(_) | Self::Files(_) | Self::Profile(_) | Self::Game(_) | Self::Explained(..) | Self::List(_) => None,
         };
     }
 }
@@ -229,13 +237,24 @@ pub(super) fn find(entries: Vec<Entry>, search: &str, recent: &[String]) -> Vec<
         .into_iter()
         .map(|(_, mut found)| {
             // The others are few.
-            let are_many = matches!(found.kind, Kind::Item | Kind::Category | Kind::Place | Kind::Value | Kind::Mod);
+            let are_many = matches!(found.kind, Kind::Item | Kind::Category | Kind::Place | Kind::Value | Kind::Mod | Kind::Explanation);
             let most = if !are_many { usize::MAX } else if has_others { BESIDE_OTHERS } else { ALONE };
             found.more = found.entries.len().saturating_sub(most);
             found.entries.truncate(most);
             return found;
         })
         .collect();
+}
+
+/// Everything that the window can explain. What it is good for and when to use it
+/// finds it too.
+pub(super) fn of_hints() -> impl Iterator<Item = Entry>
+{
+    return hints::with_their_pages().map(|(tab, hint)| {
+        let mut entry = Entry::new((Kind::Explanation, Goal::Explained(tab, hint)), Sign::Icon(Icon::Help), hint.name, hint.what);
+        entry.words = format!("{} {}", hint.why, hint.when);
+        return entry;
+    });
 }
 
 /// What is left of what was opened last, the newest first.

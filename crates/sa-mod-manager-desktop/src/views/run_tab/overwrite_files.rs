@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_parts::{fold_card, told};
 
@@ -24,7 +26,7 @@ impl ManagerWindow
             (true, 1) => "1 file that no enabled mod provides".to_string(),
             (true, count) => format!("{count} files that no enabled mod provides"),
         };
-        fold_card(Icon::Folder, "Unmanaged files", &state).show(ui, |ui| self.unmanaged_files(ui));
+        fold_card(Icon::Folder, &hints::launch::UNMANAGED, &state).show(ui, |ui| self.unmanaged_files(ui));
     }
 
     fn unmanaged_files(&mut self, ui: &mut egui::Ui)
@@ -77,12 +79,12 @@ impl ManagerWindow
                     .iter()
                     .take(OVERWRITE_VISIBLE_FILE_LIMIT)
                 {
-                    ui.monospace(file);
+                    ui.monospace(file).explained(hints::launch::UNMANAGED_FILE.named(file));
                 }
                 let hidden = self.overwrite_files.len().saturating_sub(OVERWRITE_VISIBLE_FILE_LIMIT);
                 if hidden > 0
                 {
-                    ui.weak(format!("{hidden} more not shown"));
+                    ui.weak(format!("{hidden} more not shown")).explained(&hints::launch::UNMANAGED_MORE);
                 }
             });
     }

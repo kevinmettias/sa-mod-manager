@@ -5,6 +5,8 @@ use eframe::egui::{self, CornerRadius, Rect, Stroke, Vec2, pos2};
 use crate::prelude::*;
 use crate::theme::{self, colors};
 use crate::views::{Icon, Weight, labeled_button};
+use crate::views::hint::Explained;
+use crate::views::hints::window as hints;
 use super::banner::{Banner, EDGE};
 use super::window_style::{Resizing, begin_look, launch_window_options, whole_window};
 
@@ -116,7 +118,7 @@ impl ErrorWindow
                 // and copied with the mouse or Ctrl+C, never edited.
                 let mut message = self.report.message.as_str();
                 let text = egui::TextEdit::multiline(&mut message).font(egui::TextStyle::Monospace).frame(false);
-                ui.add(text.desired_width(f32::INFINITY));
+                ui.add(text.desired_width(f32::INFINITY)).explained(&hints::ERROR_MESSAGE);
             });
         });
     }
@@ -128,7 +130,7 @@ impl ErrorWindow
             ui.spacing_mut().item_spacing.x = 8.0;
             let is_copied = self.copied_at.is_some_and(|copied| copied.elapsed() < COPIED_NOTE);
             let (icon, text) = if is_copied { (Icon::Check, "Copied") } else { (Icon::Copy, "Copy all") };
-            if labeled_button(ui, icon, text, Weight::Main).clicked()
+            if labeled_button(ui, icon, text, Weight::Main).explained(&hints::COPY_REPORT).clicked()
             {
                 ui.ctx().copy_text(self.report.text());
                 self.copied_at = Some(Instant::now());
@@ -138,12 +140,12 @@ impl ErrorWindow
                 ui.ctx().request_repaint_after(COPIED_NOTE);
             }
             if let Some(folder) = self.report.log_folder.clone()
-                && labeled_button(ui, Icon::Folder, "Open the log folder", Weight::Plain).clicked()
+                && labeled_button(ui, Icon::Folder, "Open the log folder", Weight::Plain).explained(hints::OPEN_LOGS.now(folder.display().to_string())).clicked()
             {
                 open_folder(&folder);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if labeled_button(ui, Icon::Close, "Close", Weight::Plain).clicked()
+                if labeled_button(ui, Icon::Close, "Close", Weight::Plain).explained(&hints::ERROR_CLOSE).clicked()
                 {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }

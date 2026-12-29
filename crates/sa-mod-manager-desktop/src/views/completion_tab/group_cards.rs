@@ -7,6 +7,9 @@ use super::listing::{EXTRA_CONTENT, EXTRA_SHORT, ItemGroup};
 use super::sections::When;
 use super::super::cards::CARD_GAP;
 use super::super::compact_text::{Piece, as_sentence, line_of_pieces};
+use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, hint_below, title_of_card};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, paint_tile, share_of, whole_percent};
 use super::super::state_marks::CategoryLook;
@@ -153,8 +156,36 @@ pub(super) fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
 /// The tile before the name of a list that has no card to show it.
 pub(super) fn list_tile(ui: &mut egui::Ui, sign: &GroupSign<'_>)
 {
-    let (tile, _) = ui.allocate_exact_size(Vec2::splat(LIST_TILE), egui::Sense::hover());
+    let (tile, response) = ui.allocate_exact_size(Vec2::splat(LIST_TILE), egui::Sense::hover());
     paint_sign(ui, tile, sign);
+    response.explained(hints::completion::GROUP_SIGN.now(sign_in_words(sign)));
+}
+
+/// What the looks of a sign say; nothing of one that never changes.
+fn sign_in_words(sign: &GroupSign<'_>) -> &'static str
+{
+    let look = |when: When| {
+        return match when
+        {
+            When::Now => "Bright, as something can be done now",
+            When::Unsaid => "Bright, as nothing says that it has to wait",
+            When::Later => "Hollow, as all that is left has to wait",
+            When::Missed => "Hollow, as what is left can no longer be done",
+            When::Done => "Green, as all of it is done",
+        };
+    };
+    return match sign
+    {
+        GroupSign::Category(_, when) | GroupSign::Person(_, when, _) => look(*when),
+        GroupSign::Icon(_) => "",
+        GroupSign::Kinds(kinds) => match kinds.as_slice()
+        {
+            [] => "A green tick, as nothing is left here",
+            [only] if only.is_later => look(When::Later),
+            [_] => "The one kind of thing that is left here",
+            _ => "A small sign for each kind of thing that is left, hollow where it has to wait",
+        },
+    };
 }
 
 /// The kinds of a group by their names, for the words that come up over it.
@@ -211,6 +242,8 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
 const STAR_BADGE: f32 = 17.0;
 const STAR_SHARE: f32 = 0.54;
 const STAR_REACH: f32 = 26.0;
+/// What the star is called below the card it stands on.
+const STAR: &str = "goal";
 
 /// What a click on a card asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -233,7 +266,7 @@ pub(in super::super) fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Re
     let at = pos2(tile.left() + 1.0, tile.top() + 1.0);
     let badge = STAR_BADGE.min(tile.width() * STAR_SHARE);
     let reach = Rect::from_center_size(at, Vec2::splat(STAR_REACH)).intersect(card.rect);
-    let star = ui.interact(reach, card.id.with("goal"), egui::Sense::click());
+    let star = ui.interact(reach, card.id.with(STAR), egui::Sense::click());
     let words = if is_goal { "No longer a goal" } else { "Make it a goal" };
     star.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, is_goal, words));
     let (painter, colors) = (ui.painter(), colors(ui));
@@ -249,15 +282,9 @@ pub(in super::super) fn goal_star(ui: &egui::Ui, card: &egui::Response, tile: Re
     painter.circle_filled(at, badge / 2.0, ground);
     let icon = if is_goal { Icon::StarFilled } else { Icon::Star };
     icon.paint(painter, at, badge * 0.68, ink);
-    let star = star.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui(|ui| {
-        ui.label(words);
-        ui.label(theme::muted(ui, GOAL_WORDS));
-    });
+    let star = star.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::completion::GOAL.named(words));
     return star.clicked();
 }
-
-/// What a goal is good for.
-pub(super) const GOAL_WORDS: &str = "Goals stand first here, on the Overview and in what is next";
 
 /// What stands in the corner of a card, by which the cards are put in order or compared.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -290,6 +317,59 @@ fn kinds_beside(kinds: &[KindLeft<'_>], font: &egui::FontId, ink: Color32) -> Ve
 {
     let words = kinds.iter().map(|kind| return if kind.left > 1 { format!("{} {}", kind.name, kind.left) } else { kind.name.to_string() });
     return words.map(|words| return Piece::new(words, font, ink)).collect();
+}
+
+/// The card of a group under the pointer: every figure of it in words, and below them what
+/// there is to say about all of these cards.
+fn about_group(ui: &mut egui::Ui, group: &ItemGroup, sign: &GroupSign<'_>, opening: Option<&Opening>, figure: Option<&CardFigure>)
+{
+    let ink = colors(ui).text;
+    title_of_card(ui, &group.name);
+    let now = match group.open.now
+    {
+        0 => group.open.now_in_words().map(|_| return "Nothing of it can be done at this point of the story".to_string()),
+        now => Some(format!("{now} can be done at this point of the story")),
+    };
+    let opens = opening.map(|opening| return match &opening.missions
+    {
+        Some(missions) => format!("The first of them after {missions}"),
+        None => as_sentence(&opening.hint),
+    });
+    let nearest = figure.and_then(|figure| return match figure
+    {
+        CardFigure::Distance(words) => Some(format!("The nearest of them is {words} away")),
+        CardFigure::Worth(_) => None,
+    });
+    let worth = match &group.gain
+    {
+        Some(gain) => Some(as_sentence(&gain.in_words())),
+        None => group.worth_in_figures().map(|worth| return format!("What is left there: {worth} of the game's own percentage")),
+    };
+    let known = [
+        ("Done", Some(format!("{} of {}, {:.2}%", group.done, group.total, group.percent))),
+        ("Left", Some(as_sentence(&group.left))),
+        ("Now", now),
+        ("Ends", group.open.ending_in_words().map(|ending| return format!("{ending} for good later in the story"))),
+        ("Opens", opens),
+        ("Distance", nearest),
+        ("Worth", worth),
+        ("Counts", group.is_extra.then(|| return "No, the game's own 100% does not need it".to_string())),
+        ("Goal", group.is_goal.then(|| return "Yes, the star on it takes it back".to_string())),
+        ("Sign", Some(sign_in_words(sign).to_string())),
+    ];
+    for (label, words) in known
+    {
+        if let Some(words) = words.filter(|words| return !words.is_empty())
+        {
+            row(ui, label, |ui| value(ui, &words, ink));
+        }
+    }
+    if let GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) = sign && !kinds.is_empty()
+    {
+        ui.add_space(4.0);
+        ui.scope(|ui| kinds_in_words(ui, kinds));
+    }
+    hint_below(ui, &hints::completion::GROUP_CARD);
 }
 
 /// One group, and what a click on it asks for.
@@ -339,9 +419,9 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let ink = if is_complete { colors.done } else { colors.text };
     let small = egui::FontId::proportional(theme::SMALL_SIZE);
     let count = line(&format!("{} / {}", group.done, group.total), theme::strong_font(ui.style(), theme::BODY_SIZE), ink, 120.0);
-    if let Some(figure) = figure
+    if let Some(figure) = &figure
     {
-        let (words, ink) = match &figure
+        let (words, ink) = match figure
         {
             CardFigure::Distance(words) => (words, colors.muted),
             // Green is what is done, and this is still to be won.
@@ -424,28 +504,9 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         paint_bar(&painter, bar, share_of(group.done, group.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = response.on_hover_ui(|ui| {
-        ui.strong(&group.name);
-        ui.label(group.left_in_words());
-        if let Some(missions) = opening.as_ref().and_then(|opening| return opening.missions.as_ref())
-        {
-            ui.label(format!("The first opens after {missions}"));
-        }
-        ui.weak(format!("{:.2}%", group.percent));
-        if let Some(gain) = &group.gain
-        {
-            ui.weak(as_sentence(&gain.in_words()));
-        }
-        else if let Some(worth) = group.worth_in_figures()
-        {
-            ui.weak(format!("What is left there: {worth} of the game's own percentage"));
-        }
-        if let GroupSign::Kinds(kinds) | GroupSign::Person(_, _, kinds) = sign && !kinds.is_empty()
-        {
-            ui.add_space(4.0);
-            kinds_in_words(ui, kinds);
-        }
-    });
+    // The star has words of its own, which those of the card would keep away.
+    let is_on_star = ui.ctx().read_response(response.id.with(STAR)).is_some_and(|star| return star.hovered());
+    let response = if is_on_star { response } else { response.explained_by(|ui| about_group(ui, group, sign, opening.as_ref(), figure.as_ref())) };
     return match (is_star_clicked, response.clicked())
     {
         (true, _) => Some(CardClick::Goal),

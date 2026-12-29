@@ -7,8 +7,11 @@ use std::sync::Arc;
 use super::lettering::{PLATE, PLATE_TEXT};
 use super::markers::{Hit, Marks, at_opacity};
 use super::name_room::{Obstacles, covered_share};
+use super::painted_sign::PaintedSign;
 use super::person_names::name_places;
 use super::super::compact_text::{fits_in, with_its_end};
+use super::super::hint::Said;
+use super::super::hints;
 use super::super::super::theme;
 use super::super::super::window::ShownMap;
 
@@ -58,6 +61,13 @@ impl NextTag
     pub(super) fn at(&self, pointer: Pos2, marks: &Marks) -> Option<Hit>
     {
         return self.plate.contains(pointer).then(|| return marks.mark_of(self.item)).flatten();
+    }
+
+    /// What the name stands for, while the pointer is on it and not on its mark.
+    pub(super) fn sign_at(&self, map: &ShownMap, pointer: Pos2) -> Option<PaintedSign>
+    {
+        let marker = map.model.markers.get(self.item).filter(|_| return self.plate.contains(pointer))?;
+        return Some(PaintedSign::new(self.plate, Said::from(&hints::map::NEXT_PLACE).named(format!("Next: {}", marker.item_name))));
     }
 
     pub(super) fn draw(&self, painter: &egui::Painter, seen: f32)
@@ -111,6 +121,7 @@ mod tests
         assert!(marks.bubbles.iter().all(|bubble| return !bubble.items().any(|item| return item == next)), "it is in no bubble");
         let tag = tag.expect("its name");
         assert!(tag.at(tag.plate().center(), &marks).is_some() && tag.at(pos2(1.0, 1.0), &marks).is_none());
+        assert!(tag.sign_at(&map, tag.plate().center()).is_some() && tag.sign_at(&map, point).is_none(), "the mark has a card of its own");
         let (_, moved) = tag_of(&MapPanelState::default(), &map, &[tag.plate()]);
         assert!(moved.is_none_or(|moved| return !moved.plate().intersects(tag.plate())), "it lies over nothing that is written");
     }

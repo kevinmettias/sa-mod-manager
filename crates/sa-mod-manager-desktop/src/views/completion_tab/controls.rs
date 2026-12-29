@@ -4,7 +4,9 @@
 use eframe::egui::{self, Key, vec2};
 use super::super::super::window::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping};
 use super::super::chips::{Chip, NamePicker, choice, counted_row};
-use super::super::page_parts::picker;
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
+use super::super::page_parts::{picker, thousands};
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, icon_button};
 use super::super::super::theme::colors;
 use super::listing::{FilterCounts, character_figures, grouping_to_show};
@@ -52,16 +54,12 @@ pub(super) enum Foldable
 impl Foldable
 {
     /// What the button that closes does, and the one that opens.
-    fn hints(self) -> [&'static str; 2]
+    fn hints(self) -> [&'static Hint; 2]
     {
         return match self
         {
-            Self::Nothing | Self::Groups => ["Close every group", "Open every group"],
-            Self::GroupsAndRegions =>
-            [
-                "Close every district. A second click folds the regions away",
-                "Show the districts of every region. A second click opens each district",
-            ],
+            Self::Nothing | Self::Groups => [&hints::completion::CLOSE_GROUPS, &hints::completion::OPEN_GROUPS],
+            Self::GroupsAndRegions => [&hints::completion::CLOSE_DISTRICTS, &hints::completion::OPEN_DISTRICTS],
         };
     }
 }
@@ -186,12 +184,14 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             Picker::Region =>
             {
                 let picker = NamePicker { id: "completion_region", width, any: "Everywhere", before: "" };
-                picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
+                let shown = picker.show(ui, region, &offered.regions);
+                shown.explained(hints::completion::REGION.now(region.as_deref().unwrap_or(picker.any)));
             }
             Picker::Character =>
             {
                 let picker = NamePicker { id: "completion_character", width, any: "As anyone", before: "" };
-                picker.show(ui, character, &offered.characters).on_hover_text("List and count only what this character can do");
+                let shown = picker.show(ui, character, &offered.characters);
+                shown.explained(hints::completion::CHARACTER.now(character.as_deref().unwrap_or(picker.any)));
             }
             Picker::Grouping => grouping_picker(ui, grouping, offered, width),
         }
@@ -207,7 +207,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let [close, open] = foldable.hints();
             let offers = [
-                (Icon::Export, "Export: write what is listed now to a page to tick on a phone, a text or a table", ControlClick::Export),
+                (Icon::Export, &hints::completion::EXPORT, ControlClick::Export),
                 (Icon::CloseAll, close, ControlClick::CloseAll),
                 (Icon::OpenAll, open, ControlClick::OpenAll),
             ];
@@ -227,23 +227,26 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     });
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
-        let mut offer = |ui: &mut egui::Ui, own: ChecklistFilter, text: &str| {
-            return choice(ui, filter, own, text, Some(counts.of(own)));
+        let mut offer = |ui: &mut egui::Ui, own: ChecklistFilter, hint: &'static Hint| {
+            let count = counts.of(own);
+            choice(ui, filter, own, hint.name, Some(count)).explained(hint.now(things_in_words(count)));
         };
-        offer(ui, ChecklistFilter::ToDo, "To do");
+        offer(ui, ChecklistFilter::ToDo, &hints::completion::TO_DO);
         if offered.has_story
         {
-            offer(ui, ChecklistFilter::Now, "Can do now").on_hover_text("What is left and can be done at this point of the story");
-            offer(ui, ChecklistFilter::Ending, "Ending").on_hover_text("What can be done now and no longer later in the story");
-            offer(ui, ChecklistFilter::Missed, "Missed").on_hover_text("What can no longer be done in this save");
+            offer(ui, ChecklistFilter::Now, &hints::completion::CAN_DO_NOW);
+            offer(ui, ChecklistFilter::Ending, &hints::completion::ENDING);
+            offer(ui, ChecklistFilter::Missed, &hints::completion::MISSED);
         }
-        offer(ui, ChecklistFilter::Done, "Done");
-        offer(ui, ChecklistFilter::All, "Everything");
+        offer(ui, ChecklistFilter::Done, &hints::completion::DONE);
+        offer(ui, ChecklistFilter::All, &hints::completion::EVERYTHING);
         if offered.tells_needed
         {
             ui.add_space(6.0);
-            let chip = Chip::new("Only what the game counts", *counted_only).or_shorter("Only what counts").icon(Icon::Flag).show(ui);
-            if chip.on_hover_text("Leave out the extra content that the game's own 100% does not need").clicked()
+            let hint = &hints::completion::COUNTED_ONLY;
+            let chip = Chip::new(hint.name, *counted_only).or_shorter("Only what counts").icon(Icon::Flag).show(ui);
+            let now = if *counted_only { "Extra content is left out" } else { "Extra content is listed and counted too" };
+            if chip.explained(hint.now(now)).clicked()
             {
                 *counted_only = !*counted_only;
             }
@@ -256,6 +259,17 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     });
     keep_apart(&before, region, grouping);
     return clicked;
+}
+
+/// How many things a filter lets through.
+fn things_in_words(count: usize) -> String
+{
+    return match count
+    {
+        0 => "Nothing".to_string(),
+        1 => "1 thing".to_string(),
+        count => format!("{} things", thousands(count)),
+    };
 }
 
 /// What is picked in a box.
@@ -289,10 +303,12 @@ fn order_menu(ui: &mut egui::Ui, order: &mut CardOrder, offered: impl Iterator<I
     let button = egui::Button::new("").frame(false).min_size(egui::Vec2::splat(ICON_BUTTON_SIDE));
     let menu = egui::menu::menu_custom_button(ui, button, |ui| {
         ui.set_min_width(200.0);
-        ui.weak("Which cards stand first");
+        let hint = &hints::completion::ORDER;
+        ui.weak("Which cards stand first").explained(hint.named("Which cards stand first").now(order_hint(*order).name));
         for own in offered
         {
-            if ui.selectable_label(*order == own, order_in_words(own)).clicked()
+            let hint = order_hint(own);
+            if ui.selectable_label(*order == own, hint.name).explained(hint).clicked()
             {
                 *order = own;
                 ui.close_menu();
@@ -308,19 +324,20 @@ fn order_menu(ui: &mut egui::Ui, order: &mut CardOrder, offered: impl Iterator<I
         _ => colors.accent,
     };
     Icon::Order.paint(ui.painter(), button.rect.center(), ICON_SIDE, ink);
-    button.on_hover_text(format!("Which cards stand first: {}", order_in_words(*order).to_lowercase()));
+    button.explained(hints::completion::ORDER.now(order_hint(*order).name));
 }
 
-fn order_in_words(order: CardOrder) -> &'static str
+/// What an order does, under the words of its line in the menu.
+fn order_hint(order: CardOrder) -> &'static Hint
 {
     return match order
     {
-        CardOrder::Game => "The usual order",
-        CardOrder::MostNow => "Most to do now",
-        CardOrder::NearlyDone => "Nearest to complete",
-        CardOrder::Nearest => "Nearest to you",
-        CardOrder::MostToGain => "Adds the most to the game's percentage",
-        CardOrder::Name => "By name",
+        CardOrder::Game => &hints::completion::ORDER_USUAL,
+        CardOrder::MostNow => &hints::completion::ORDER_MOST_NOW,
+        CardOrder::NearlyDone => &hints::completion::ORDER_NEARLY_DONE,
+        CardOrder::Nearest => &hints::completion::ORDER_NEAREST,
+        CardOrder::MostToGain => &hints::completion::ORDER_MOST_TO_GAIN,
+        CardOrder::Name => &hints::completion::ORDER_BY_NAME,
     };
 }
 
@@ -347,11 +364,13 @@ fn keep_apart(before: &(Option<String>, ChecklistGrouping), region: &mut Option<
 fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
 {
     let width = (ui.available_width() - ICONS_WIDTH - taken - SEARCH_MARGINS).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
+    let said = Said::from(&hints::completion::SEARCH);
+    let said = if width < WIDE_SEARCH { said.named("Search the checklist") } else { said };
     let field = egui::TextEdit::singleline(search)
         .desired_width(width)
         .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
-        .hint_text(if width < WIDE_SEARCH { "Search the checklist" } else { "Search items, categories and districts" });
-    let field = ui.add(field).on_hover_text("Ctrl+F searches, Escape shows everything again");
+        .hint_text(said.name());
+    let field = ui.add(field).explained(said);
     let ink = colors(ui).muted;
     Icon::Search.paint(ui.painter(), egui::pos2(field.rect.left() - 15.0, field.rect.center().y), 15.0, ink);
     let (is_asked, is_escaped) = ui.input_mut(|input| {
@@ -373,23 +392,23 @@ fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
     let close = egui::Rect::from_center_size(egui::pos2(field.rect.right() + 16.0, field.rect.center().y), egui::Vec2::splat(28.0));
     // A child of its own, which moves nothing that stands beside the field.
     let mut over_field = ui.new_child(egui::UiBuilder::new().max_rect(close));
-    if icon_button(&mut over_field, Icon::Close, "Empty the search").clicked()
+    if icon_button(&mut over_field, Icon::Close, &hints::window::EMPTY_SEARCH).clicked()
     {
         search.clear();
     }
 }
 
-/// How the items are put together, in the words of its box.
-fn grouping_in_words(grouping: ChecklistGrouping) -> &'static str
+/// How the items are put together, under the words of its box.
+fn grouping_hint(grouping: ChecklistGrouping) -> &'static Hint
 {
     return match grouping
     {
-        ChecklistGrouping::Category => "By category",
-        ChecklistGrouping::Story => "By part of the story",
-        ChecklistGrouping::Person => "By who gives it",
-        ChecklistGrouping::Region => "By region",
-        ChecklistGrouping::Area => "By district",
-        ChecklistGrouping::Nearest => "By distance",
+        ChecklistGrouping::Category => &hints::completion::BY_CATEGORY,
+        ChecklistGrouping::Story => &hints::completion::BY_STORY,
+        ChecklistGrouping::Person => &hints::completion::BY_PERSON,
+        ChecklistGrouping::Region => &hints::completion::BY_REGION,
+        ChecklistGrouping::Area => &hints::completion::BY_DISTRICT,
+        ChecklistGrouping::Nearest => &hints::completion::BY_DISTANCE,
     };
 }
 
@@ -401,17 +420,17 @@ fn grouping_picker(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &
     let mut shown = before;
     let room = vec2(width, ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-        let list = picker("completion_grouping").selected_text(grouping_in_words(before)).width(width).truncate();
+        let list = picker("completion_grouping").selected_text(grouping_hint(before).name).width(width).truncate();
         let shown = list.show_ui(ui, |ui| {
             ui.set_min_width(GROUPING_WIDTHS[0]);
             ui.spacing_mut().item_spacing.y = 1.0;
             grouping_choice(ui, &mut shown, offered);
         });
-        shown.response.on_hover_text("How the items are put together");
+        shown.response.explained(hints::completion::GROUPING.now(grouping_hint(before).name));
     });
     if offered.is_placing
     {
-        ui.spinner().on_hover_text("Reading from the game's files where the items are");
+        ui.spinner().explained(&hints::completion::PLACING);
     }
     if shown != before
     {
@@ -422,31 +441,38 @@ fn grouping_picker(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &
 /// The ways that this game and this save have, one under the other.
 fn grouping_choice(ui: &mut egui::Ui, shown: &mut ChecklistGrouping, offered: &Offered<'_>)
 {
-    let mut offer = |ui: &mut egui::Ui, is_offered: bool, grouping: ChecklistGrouping| {
-        let row = ui.add_enabled_ui(is_offered, |ui| return counted_row(ui, grouping_in_words(grouping), None, *shown == grouping)).inner;
-        if row.clicked()
+    // One that cannot be chosen says why not.
+    let mut offer = |ui: &mut egui::Ui, grouping: ChecklistGrouping, why_not: &str| {
+        let hint = grouping_hint(grouping);
+        let row = ui.add_enabled_ui(why_not.is_empty(), |ui| return counted_row(ui, hint.name, None, *shown == grouping)).inner;
+        if row.explained(hint.refused(why_not)).clicked()
         {
             *shown = grouping;
         }
-        return row;
     };
-    offer(ui, true, ChecklistGrouping::Category);
+    let refused = |is_offered: bool, why_not: &'static str| {
+        return match (is_offered, offered.is_placing)
+        {
+            (true, _) => "",
+            (false, true) => "The places are still being read from the game's files",
+            (false, false) => why_not,
+        };
+    };
+    offer(ui, ChecklistGrouping::Category, "");
     if offered.has_story
     {
-        offer(ui, true, ChecklistGrouping::Story).on_hover_text("Each item under the part of the story in which it can first be done");
+        offer(ui, ChecklistGrouping::Story, "");
     }
     if offered.has_people
     {
-        offer(ui, true, ChecklistGrouping::Person).on_hover_text("The missions of each person together");
+        offer(ui, ChecklistGrouping::Person, "");
     }
     if offered.has_wide_regions && !offered.regions.is_empty()
     {
-        offer(ui, true, ChecklistGrouping::Region).on_hover_text("What is done in each city and region, category by category");
+        offer(ui, ChecklistGrouping::Region, "");
     }
-    offer(ui, offered.has_places, ChecklistGrouping::Area).on_disabled_hover_text("The game's files give no places for this checklist");
-    offer(ui, offered.has_player, ChecklistGrouping::Nearest)
-        .on_hover_text("Starting from where you are while the game runs, or else from where you saved")
-        .on_disabled_hover_text("This save does not say where the player is");
+    offer(ui, ChecklistGrouping::Area, refused(offered.has_places, "The game's files give no places for this checklist"));
+    offer(ui, ChecklistGrouping::Nearest, refused(offered.has_player, "This save does not say where the player is"));
 }
 
 #[cfg(test)]

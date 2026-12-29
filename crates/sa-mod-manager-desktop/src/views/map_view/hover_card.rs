@@ -8,6 +8,7 @@ use super::super::chips::badge;
 use super::marker_card::{standing_badge, standing_ink};
 use super::closed_areas::closed_strip;
 use super::super::fact_table::{HINT_WIDTH, fact_table};
+use super::super::hint::{Explained, are_names_only};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
 use crate::capabilities::world_map::{ClosedArea, MapMarker, MarkerState};
@@ -34,10 +35,13 @@ const BELOW_TOP: f32 = 22.0;
 /// What egui leaves between a card and what it belongs to.
 const LEFT_BY_EGUI: f32 = 4.0;
 
+/// What a click on a mark does, wherever a mark is.
+pub(super) const OPENS_CARD: &str = "Click to open its card on the map";
+
 /// Say more of a mark on the map. The card stands still beside the mark while the
 /// pointer moves on it, whole in the window. `which` tells the marks apart: each
 /// has a card of its own, which comes in at its place.
-pub(super) fn hint_at_mark(map: &egui::Response, which: egui::Id, mark: Rect, add_contents: impl FnOnce(&mut egui::Ui))
+pub(super) fn hint_at_mark(map: &egui::Response, which: egui::Id, mark: Rect, add_contents: impl FnMut(&mut egui::Ui))
 {
     let mut beside = map.clone();
     beside.id = map.id.with(which);
@@ -45,7 +49,16 @@ pub(super) fn hint_at_mark(map: &egui::Response, which: egui::Id, mark: Rect, ad
     let window = map.ctx.screen_rect().shrink(FROM_EDGE);
     let corner = card_corner(mark, size.unwrap_or(vec2(HINT_WIDTH, 0.0)), window);
     beside.rect = Rect::from_min_size(pos2(corner.x, corner.y - LEFT_BY_EGUI), egui::Vec2::ZERO);
-    beside.on_hover_ui(add_contents);
+    beside.explained_by(add_contents);
+}
+
+/// What a click on the thing does, for a reader who still wants to be told.
+pub(super) fn click_line(ui: &mut egui::Ui, words: &str)
+{
+    if !are_names_only(ui.ctx())
+    {
+        ui.label(theme::muted(ui, words));
+    }
 }
 
 /// Where a card of `size` goes: to the right of the mark, or to its left where
@@ -63,18 +76,33 @@ fn card_corner(mark: Rect, size: egui::Vec2, window: Rect) -> egui::Pos2
 pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
 {
     place_hint(ui, map, marker, (&Place::of(map, marker), true), note);
+    click_line(ui, OPENS_CARD);
+}
+
+/// The same without what a click does, for where a click does something else.
+pub(super) fn marker_facts(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
+{
+    place_hint(ui, map, marker, (&Place::of(map, marker), true), None);
 }
 
 /// The same for a place whose items are all named beside it already.
 pub(super) fn named_place_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
 {
     place_hint(ui, map, marker, (&Place::of(map, marker), false), note);
+    click_line(ui, OPENS_CARD);
 }
 
 /// One item with its state, however many are at its place.
 pub(super) fn item_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
 {
     place_hint(ui, map, marker, (&Place::alone(map, marker), false), note);
+    click_line(ui, OPENS_CARD);
+}
+
+/// The same without what a click does, for who has more to say of the item first.
+pub(super) fn item_facts(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
+{
+    place_hint(ui, map, marker, (&Place::alone(map, marker), false), None);
 }
 
 fn place_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, (place, is_listed): (&Place<'_>, bool), note: Option<&str>)
@@ -215,7 +243,7 @@ pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
     {
         ui.label(theme::muted(ui, format!("and {unnamed} more categories")));
     }
-    ui.label(theme::muted(ui, "Click to zoom in"));
+    click_line(ui, "Click to zoom in");
 }
 
 /// How many of `all` a card names when it names about `most`, and how many it only

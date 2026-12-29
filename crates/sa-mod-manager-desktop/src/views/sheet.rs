@@ -2,6 +2,8 @@
 //! name of the thing and its commands, and keeps its size whatever it shows.
 
 use eframe::egui::{self, Align, Color32, CornerRadius, Layout, Margin, Rect, Sense, Stroke, UiBuilder, Vec2, pos2, vec2};
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{ICON_SIDE, Icon, icon_button};
 use super::mod_tile::{cut, paint_mod_tile};
 use crate::theme::{self, Colors};
@@ -80,7 +82,7 @@ impl Sheet<'_>
         let inside = area.shrink2(vec2(SHEET_MARGIN, 0.0));
         let mut right = ui.new_child(UiBuilder::new().max_rect(inside).layout(Layout::right_to_left(Align::Center)));
         right.spacing_mut().item_spacing.x = 6.0;
-        let is_closed = icon_button(&mut right, Icon::Close, "Close (Esc)").clicked();
+        let is_closed = icon_button(&mut right, Icon::Close, &hints::window::SHEET_CLOSE).clicked();
         commands(&mut right);
         let end = right.min_rect().left() - 12.0;
 
@@ -110,7 +112,7 @@ impl Sheet<'_>
         if !self.told.is_empty()
         {
             ui.painter().galley(pos2(left, below), told, colors.muted);
-            response.on_hover_text(self.told);
+            response.explained(Said::from(self.title).now(self.told));
         }
         return is_closed;
     }

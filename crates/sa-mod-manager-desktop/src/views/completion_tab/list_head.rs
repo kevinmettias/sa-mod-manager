@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, text::LayoutJob};
 use super::{ChecklistAction, Checklist, sign_of_list};
-use super::group_cards::{GOAL_WORDS, list_tile};
+use super::group_cards::list_tile;
 use super::item_cell::{Marking, items_to_mark};
 use super::listing::{ItemGroup, ListedItem, MapPart};
 use super::route_wish::{BesideRoute, RouteWish};
@@ -12,6 +12,8 @@ use super::super::chips::Chip;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::compact_text::as_sentence;
 use super::super::found_words::with_found;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 
 /// The room that the button to the map takes with the cross and a route beside it, and
 /// each button that marks everything. With less only the first has words.
@@ -57,10 +59,12 @@ impl HeadOf<'_>
             }
             let colors = theme::colors(ui);
             let name = LayoutJob::simple_singleline(group.name.clone(), theme::strong_font(ui.style(), theme::SUBTITLE_SIZE), colors.text);
-            ui.label(with_found(name, self.search, theme::ink(ui, colors.accent)));
+            let shown = ui.label(with_found(name, self.search, theme::ink(ui, colors.accent)));
+            shown.explained(hints::completion::LIST_NAME.named(group.name.as_str()).now(as_sentence(&group.left_in_words())));
             let count = group.items.len();
             let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
-            ui.label(theme::muted(ui, listed));
+            let shown = ui.label(theme::muted(ui, listed.as_str()));
+            shown.explained(hints::completion::LISTED.named(listed));
             let can_choose = !group.is_by_distance() && group.can_stand_by_distance();
             let is_offered = can_choose && match &mut head
             {
@@ -71,29 +75,33 @@ impl HeadOf<'_>
             {
                 ui.add_space(4.0);
                 let icon = if group.is_goal { Icon::StarFilled } else { Icon::Star };
-                if Chip::new("Goal", group.is_goal).icon(icon).show(ui).on_hover_text(GOAL_WORDS).clicked()
+                let hint = &hints::completion::GOAL;
+                let now = if group.is_goal { "This is one of your goals" } else { "" };
+                if Chip::new(hint.name, group.is_goal).icon(icon).show(ui).explained(hint.now(now)).clicked()
                 {
                     action = Some(ChecklistAction::Goal(group.key.clone()));
                 }
             }
             if is_offered
             {
-                let chip = Chip::new("Nearest first", self.is_nearest_first).icon(Icon::Locate).show(ui);
-                if chip.on_hover_text("Begin every list with what lies nearest to you, and say how far it is").clicked()
+                let hint = &hints::completion::NEAREST_FIRST;
+                let now = if self.is_nearest_first { "Every list begins with what is nearest" } else { "The lists have their usual order" };
+                if Chip::new(hint.name, self.is_nearest_first).icon(Icon::Locate).show(ui).explained(hint.now(now)).clicked()
                 {
                     action = Some(ChecklistAction::NearestFirst(!self.is_nearest_first));
                 }
             }
             if let Some(is_board) = self.has_numbers
             {
-                let chip = Chip::new("By number", is_board).icon(Icon::Library).show(ui);
-                if chip.on_hover_text("A board with a tile for each number, or else a line for each of them").clicked()
+                let hint = &hints::completion::BY_NUMBER;
+                let now = if is_board { "The numbers are tiles on a board" } else { "Each number has a line of its own" };
+                if Chip::new(hint.name, is_board).icon(Icon::Library).show(ui).explained(hint.now(now)).clicked()
                 {
                     action = Some(ChecklistAction::ByNumber(!is_board));
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if matches!(head, ListHead::BelowItsCard) && icon_button(ui, Icon::Close, "Close this list").clicked()
+                if matches!(head, ListHead::BelowItsCard) && icon_button(ui, Icon::Close, &hints::completion::CLOSE_LIST).clicked()
                 {
                     action = Some(ChecklistAction::Toggle(group.key.clone()));
                 }
@@ -109,21 +117,23 @@ impl HeadOf<'_>
     {
         let Self { checklist, group, listed, .. } = self;
         let mut action = None;
-        let offers = [("Mark all done", Icon::Check, true), ("Mark all not done", Icon::Undo, false)]
-            .map(|(text, icon, done)| return (text, icon, done, items_to_mark(listed, done)))
+        let both: [(&'static Hint, Icon, bool); 2] =
+            [(&hints::completion::MARK_ALL_DONE, Icon::Check, true), (&hints::completion::MARK_ALL_NOT_DONE, Icon::Undo, false)];
+        let offers = both
+            .map(|(hint, icon, done)| return (hint, icon, done, items_to_mark(listed, done)))
             .into_iter()
             .filter(|(_, _, _, items)| return group.category.is_some() && !items.is_empty())
             .collect::<Vec<_>>();
         // cast: allow two at the most
         let is_wide = ui.available_width() >= MAP_BUTTON_ROOM + MARK_BUTTON_ROOM * offers.len() as f32;
         let has_words = ui.available_width() >= FIRST_WORDS_ROOM;
-        let to_the_map = |ui: &mut egui::Ui| {
-            return if has_words { labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain) } else { icon_button(ui, Icon::Map, "Show on the map") };
+        let to_the_map = |ui: &mut egui::Ui, hint: &'static Hint| {
+            return if has_words { labeled_button(ui, Icon::Map, hint.name, Weight::Plain).explained(hint) } else { icon_button(ui, Icon::Map, hint) };
         };
         let mapped = group.category.and_then(|category| return checklist.report.categories.get(category));
         if let Some(category) = mapped.filter(|category| return checklist.mapped.contains(&category.id) && !group.items.is_empty())
         {
-            if to_the_map(ui).on_hover_text("Open the map with only this category").clicked()
+            if to_the_map(ui, &hints::completion::MAP_OF_CATEGORY).clicked()
             {
                 action = Some(ChecklistAction::ShowCategoriesOnMap(vec![category.id.clone()]));
             }
@@ -133,10 +143,10 @@ impl HeadOf<'_>
         {
             let hint = match &part
             {
-                MapPart::District(_) => "Open the map at this district",
-                MapPart::Person(_) => "Open the map with only what this person gives",
+                MapPart::District(_) => &hints::completion::MAP_OF_DISTRICT,
+                MapPart::Person(_) => &hints::completion::MAP_OF_PERSON,
             };
-            if to_the_map(ui).on_hover_text(hint).clicked()
+            if to_the_map(ui, hint).clicked()
             {
                 action = Some(ChecklistAction::ShowPartOnMap(part));
             }
@@ -144,21 +154,22 @@ impl HeadOf<'_>
         let beside = mapped.map(|category| return BesideRoute::Categories(vec![category.id.clone()])).or(group.on_the_map().map(BesideRoute::Part));
         if let Some(wish) = RouteWish::through(&checklist.mapped, group.items.iter(), beside.unwrap_or(BesideRoute::Everything))
         {
-            let button = if is_wide { labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain) } else { icon_button(ui, Icon::Route, "Plan a route") };
-            if button.on_hover_text("Open the map with a way through what is listed here and can be done now").clicked()
+            let hint = &hints::completion::ROUTE_THROUGH_LIST;
+            let button = if is_wide { labeled_button(ui, Icon::Route, hint.name, Weight::Plain).explained(hint) } else { icon_button(ui, Icon::Route, hint) };
+            if button.clicked()
             {
                 action = Some(ChecklistAction::PlanRoute(wish));
             }
         }
-        for (text, icon, done, items) in offers
+        for (hint, icon, done, items) in offers
         {
-            let reach = match items.len()
+            let said = hint.now(match items.len()
             {
-                1 => "The 1 item listed here that this would change".to_string(),
-                count => format!("The {count} items listed here that this would change"),
-            };
-            let button = if is_wide { labeled_button(ui, icon, text, Weight::Plain) } else { icon_button(ui, icon, text) };
-            if button.on_hover_text(reach).clicked()
+                1 => "1 item listed here would change".to_string(),
+                count => format!("{count} items listed here would change"),
+            });
+            let button = if is_wide { labeled_button(ui, icon, hint.name, Weight::Plain).explained(said) } else { icon_button(ui, icon, said) };
+            if button.clicked()
             {
                 action = Some(ChecklistAction::WantAll { items, done });
             }
@@ -176,22 +187,23 @@ impl HeadOf<'_>
         };
         if let Some(reason) = &report.unknown_reason
         {
-            ui.weak(format!("Not listed one by one: {reason}."));
+            ui.weak(format!("Not listed one by one: {reason}.")).explained(&hints::completion::NOT_ONE_BY_ONE);
         }
         if let Some(reason) = &report.not_counted
         {
             ui.horizontal(|ui| {
-                Icon::Warning.show(ui, 15.0, theme::colors(ui).warning);
-                ui.label(theme::muted(ui, as_sentence(reason)));
+                let sign = Icon::Warning.show(ui, 15.0, theme::colors(ui).warning);
+                let words = ui.label(theme::muted(ui, as_sentence(reason)));
+                sign.union(words).explained(&hints::completion::NOT_COUNTED);
             });
         }
         if let Some(gain) = &self.group.gain
         {
-            ui.label(theme::muted(ui, as_sentence(&gain.in_words())));
+            ui.label(theme::muted(ui, as_sentence(&gain.in_words()))).explained(&hints::completion::GAIN);
         }
         if let Some(list) = checklist.report.story.as_ref().and_then(|story| return story.shopping_list(&report.id))
         {
-            ui.label(theme::muted(ui, as_sentence(&list.in_words())));
+            ui.label(theme::muted(ui, as_sentence(&list.in_words()))).explained(&hints::completion::SHOPPING);
         }
     }
 }

@@ -6,6 +6,7 @@ use super::name_room::covered_share;
 use super::pointed::mark_room;
 use super::route_line::pieces_of;
 use super::super::fact_table::HINT_WIDTH;
+use super::super::hint::{Explained, Said};
 use super::super::super::window::ShownMap;
 use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::roads::Leg;
@@ -81,7 +82,19 @@ pub(super) type About<'a> = (&'a ShownMap, &'a MapMarker, Option<&'a Leg>);
 
 /// Say more of a row in the list beside the map. This opens over the map: below the row it
 /// would cover the ones that are looked at next.
-pub(super) fn hint_beside(row: &egui::Response, about: Option<About<'_>>, add_contents: impl FnOnce(&mut egui::Ui))
+pub(super) fn hint_beside(row: &egui::Response, about: Option<About<'_>>, add_contents: impl FnMut(&mut egui::Ui))
+{
+    over_the_map(row, about).explained_by(add_contents);
+}
+
+/// The same with the words of a hint, for a row that has no card of its own.
+pub(super) fn said_beside<'a>(row: &egui::Response, about: Option<About<'_>>, said: impl Into<Said<'a>>)
+{
+    over_the_map(row, about).explained(said);
+}
+
+/// The row as it is, only that what is said about it opens over the map.
+fn over_the_map(row: &egui::Response, about: Option<About<'_>>) -> egui::Response
 {
     let mut beside = row.clone();
     let mut corner = pos2(row.rect.right() + BESIDE, row.rect.top() + LEFT_BY_EGUI);
@@ -94,7 +107,7 @@ pub(super) fn hint_beside(row: &egui::Response, about: Option<About<'_>>, add_co
         corner = free_corner(corner, size, row.ctx.screen_rect().shrink(FROM_EDGE), &seen.wanted_free(map, marker, leg));
     }
     beside.rect = Rect::from_min_size(pos2(corner.x, corner.y - LEFT_BY_EGUI), Vec2::ZERO);
-    beside.on_hover_ui(add_contents);
+    return beside;
 }
 
 /// The corner of a card of `size` that is near `wanted` and covers little of what should

@@ -52,7 +52,7 @@ pub(super) fn page_look(tab: UiTab) -> (Icon, &'static str)
 }
 
 /// What a page is for.
-fn page_hint(tab: UiTab) -> &'static Hint
+pub(super) fn page_hint(tab: UiTab) -> &'static Hint
 {
     return match tab
     {

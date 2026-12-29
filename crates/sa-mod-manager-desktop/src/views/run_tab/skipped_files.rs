@@ -1,6 +1,8 @@
 //! The per-profile skip_files editor.
 
 use eframe::egui;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::rules_in_words;
 use super::super::page_parts::{fold_card, kept_line, told, text_field};
@@ -30,7 +32,7 @@ impl ManagerWindow
             })
             .unwrap_or_default();
         let count = rules_in_words(skip_patterns.len(), "Files of the mods that are never copied");
-        fold_card(Icon::Close, "Files skipped in this profile", &count).show(ui, |ui| {
+        fold_card(Icon::Close, &hints::launch::SKIPPED_FILES, &count).show(ui, |ui| {
             told(ui, "A file that matches is left out of every launch of this profile. The mod keeps it.");
             let mut remove: Option<String> = None;
             for pattern in &skip_patterns
@@ -59,8 +61,9 @@ impl ManagerWindow
                                 .cloned()
                                 .unwrap_or_else(|| return "scripts".to_string())
                         )),
-                );
-                if ui.button("Skip file").clicked()
+                )
+                .explained(&hints::launch::SKIPPED_FIELD);
+                if ui.button("Skip file").explained(&hints::launch::SKIPPED_ADD).clicked()
                 {
                     self.add_skip_pattern();
                 }

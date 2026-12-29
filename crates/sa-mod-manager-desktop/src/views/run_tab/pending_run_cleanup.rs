@@ -5,6 +5,8 @@ use eframe::egui;
 use super::super::super::window::{
     PendingRunStatus, ManagerWindow,
 };
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{ListLine, fold_card, titled_card, told};
 use crate::theme::colors;
@@ -27,7 +29,7 @@ impl ManagerWindow
     pub(in crate::views) fn run_panel_pending_runs(&mut self, ui: &mut egui::Ui)
     {
         let runs: Vec<_> = self.pending_runs.iter().cloned().chain(self.untracked_pending_run()).collect();
-        titled_card(ui, Icon::Remove, "Files of earlier runs", |ui| {
+        titled_card(ui, Icon::Remove, &hints::launch::EARLIER_RUNS, |ui| {
             told(ui, "These runs left files of mods in the game folder. Those of a game that has ended can be taken out; a running game keeps its own.");
             let colors = colors(ui);
             for record in runs
@@ -39,32 +41,34 @@ impl ManagerWindow
                     PendingRunStatus::Stale => colors.warning,
                     PendingRunStatus::Unknown | PendingRunStatus::Invalid => colors.danger,
                 };
+                let status = status_in_words(record.status);
                 let process = record.pid.map(|pid| return format!("process {pid}  ·  ")).unwrap_or_default();
                 let about = format!("{process}{}", record.detail);
                 let line = ListLine {
                     icon: if is_running { Icon::Play } else { Icon::Warning },
                     color,
-                    title: status_in_words(record.status),
+                    title: status,
                     told: &about,
                     is_chosen: false,
                 };
                 let journal = record.journal.display().to_string();
                 let response = line.show(ui, |ui| {
-                    if labeled_button(ui, Icon::Remove, "Clean", Weight::Plain).on_hover_text("Delete this run's materialized files (asks first)").clicked()
+                    let clean = labeled_button(ui, Icon::Remove, "Clean", Weight::Plain).explained(&hints::launch::RUN_CLEAN);
+                    if clean.clicked()
                     {
                         self.request_cleanup_record(record);
                     }
                 });
-                response.on_hover_text(format!("Its record: {journal}"));
+                response.explained(hints::launch::EARLIER_RUN.named(status).about(format!("Its record: {journal}")));
             }
             ui.horizontal(|ui| {
                 if labeled_button(ui, Icon::Remove, "Clean all that ended", Weight::Main)
-                    .on_hover_text("Delete all finished runs' materialized files (asks first)")
+                    .explained(&hints::launch::RUN_CLEAN_ALL)
                     .clicked()
                 {
                     self.request_cleanup_finished();
                 }
-                if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).clicked()
+                if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).explained(&hints::launch::RUNS_LOOK_AGAIN).clicked()
                 {
                     self.refresh_pending_runs();
                 }
@@ -75,9 +79,9 @@ impl ManagerWindow
     /// That no run left anything, as a line among the others about the game folder.
     pub(in crate::views) fn no_pending_runs(&mut self, ui: &mut egui::Ui)
     {
-        fold_card(Icon::Remove, "Files of earlier runs", "None are left in the game folder").show(ui, |ui| {
+        fold_card(Icon::Remove, &hints::launch::EARLIER_RUNS, "None are left in the game folder").show(ui, |ui| {
             told(ui, "The files of the mods are taken out when the game ends. Where that did not happen, the run is listed here with the way to clean it up.");
-            if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).explained(&hints::launch::RUNS_LOOK_AGAIN).clicked()
             {
                 self.refresh_pending_runs();
             }
@@ -90,7 +94,7 @@ impl ManagerWindow
         let items = &self.state.infrastructure;
         let present = items.iter().filter(|item| return item.present).count();
         let state = format!("{present} of {} are there", items.len());
-        fold_card(Icon::Game, "Programs and loaders", &state).show(ui, |ui| {
+        fold_card(Icon::Game, &hints::launch::PROGRAMS, &state).show(ui, |ui| {
             let colors = colors(ui);
             for item in items
             {
@@ -102,12 +106,15 @@ impl ManagerWindow
                     told: &path,
                     is_chosen: false,
                 };
-                line.show(ui, |ui| {
+                let state = if item.present { format!("It is there: {path}") } else { format!("It is not there: {path}") };
+                let said = hints::launch::PROGRAM_ROW.named(&item.label).now(state);
+                let response = line.show(ui, |ui| {
                     if !item.present
                     {
-                        ui.label(crate::theme::muted(ui, "Not there"));
+                        ui.label(crate::theme::muted(ui, "Not there")).explained(said.clone());
                     }
                 });
+                response.explained(said);
             }
         });
     }

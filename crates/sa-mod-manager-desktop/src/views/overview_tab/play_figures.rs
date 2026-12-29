@@ -3,7 +3,10 @@
 
 use eframe::egui::{self, CornerRadius, Pos2, Rect, Vec2, pos2, vec2};
 use super::super::super::window::PlayedRun;
+use super::super::compact_text::as_sentence;
 use super::super::completion_tab::TimeLeft;
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::moments::{day_before, day_named, day_of, lasting};
 use crate::theme::{self, colors};
 
@@ -131,19 +134,28 @@ impl PlayFigures
             painter.text(cell.left_top(), egui::Align2::LEFT_TOP, value, theme::strong_font(ui.style(), theme::SUBTITLE_SIZE), ink);
             painter.text(cell.left_bottom(), egui::Align2::LEFT_BOTTOM, label, egui::FontId::proportional(theme::TINY_SIZE), colors(ui).muted);
         }
-        let is_at_the_last = pointer.is_some_and(|pointer| return pointer.y > bars.bottom() && pointer.x >= area.right() - width);
         let is_clicked = response.clicked();
-        match (pointed_day, left.filter(|_| return is_at_the_last))
+        let mut near = response;
+        let said = match (pointed_day, pointer.filter(|pointer| return pointer.y > bars.bottom()))
         {
-            (Some(day), _) => response.on_hover_text_at_pointer(day.in_words()),
-            (None, Some(left)) => response.on_hover_ui(|ui| left.explain(ui)),
-            (None, None) => response.on_hover_text("As far as the manager and Steam have recorded it. Click to see each time you played."),
+            (Some((day, cell)), _) =>
+            {
+                // The hint stands below the day that it is about.
+                near.rect = cell;
+                hints::overview::PLAYED_DAY.now(as_sentence(&day.in_words()))
+            }
+            (None, Some(pointer)) if pointer.x < area.left() + width => Said::from(&hints::overview::PLAYED_LATELY),
+            (None, Some(pointer)) if pointer.x < area.left() + width * 2.0 => Said::from(&hints::overview::PLAYED_IN_ALL),
+            (None, Some(_)) => left.map_or(Said::from(&hints::overview::TIMES_PLAYED), TimeLeft::said),
+            (None, None) => Said::from(&hints::overview::PLAY_FIGURES),
         };
+        near.explained(said);
         return is_clicked;
     }
 
-    /// A bar for each day, today in full colour. Returns the day at the pointer.
-    fn bars(&self, ui: &egui::Ui, area: Rect, pointer: Option<Pos2>) -> Option<&PlayedDay>
+    /// A bar for each day, today in full colour. Returns the day at the pointer, and where
+    /// it stands.
+    fn bars(&self, ui: &egui::Ui, area: Rect, pointer: Option<Pos2>) -> Option<(&PlayedDay, Rect)>
     {
         let longest = self.days.iter().map(|day| return day.seconds).max().unwrap_or(0).max(LEAST_TOP);
         // cast: allow there are only a few days
@@ -158,7 +170,7 @@ impl PlayFigures
             let is_pointed = pointer.is_some_and(|pointer| return cell.expand2(vec2(BAR_GAP / 2.0, 0.0)).contains(pointer));
             if is_pointed
             {
-                pointed = Some(day);
+                pointed = Some((day, cell));
             }
             let is_today = index.saturating_add(1) == self.days.len();
             let least = if day.times > 0 { EMPTY_DAY * 2.0 } else { EMPTY_DAY };

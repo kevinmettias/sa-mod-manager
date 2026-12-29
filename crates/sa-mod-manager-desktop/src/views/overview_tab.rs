@@ -6,10 +6,13 @@ use eframe::egui;
 use super::super::window::{ManagerWindow, PendingRunStatus};
 use super::super::widgets::selected_profile_entries;
 use super::cards::CARD_GAP;
+use super::hint::Explained;
+use super::hints;
 use super::map_view::land_around::LandCard;
 use super::page_columns::{PageColumn, columns_from};
-use super::page_parts::{page_head, told};
+use super::page_parts::page_head;
 use crate::prelude::{Finding, Severity};
+use crate::theme;
 
 mod next_step;
 mod play_figures;
@@ -127,11 +130,12 @@ impl ManagerWindow
     fn choose_a_game(&mut self, ui: &mut egui::Ui)
     {
         let folder = self.inputs.game_root.trim().to_string();
-        page_head(ui, "Choose a game", "The supported games on this computer. A click opens one", |_| {});
+        page_head(ui, &hints::overview::CHOOSE_GAME, "The supported games on this computer. A click opens one", |_| {});
         self.games_shelf(ui);
         if !folder.is_empty()
         {
-            told(ui, &format!("No supported game is in {folder}."));
+            let words = theme::muted(ui, format!("No supported game is in {folder}."));
+            ui.add(egui::Label::new(words).wrap()).explained(&hints::overview::NO_GAME_HERE);
         }
     }
 }

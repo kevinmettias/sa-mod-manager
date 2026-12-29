@@ -6,6 +6,8 @@ use super::super::super::window::{FileChoice, ManagerWindow};
 use super::file_kinds::{counted, kind_chips, kinds_of, measured};
 use super::human_bytes;
 use super::super::cards::card_frame;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::mod_tile::cut;
 use super::super::page_parts::told;
@@ -47,15 +49,16 @@ impl ManagerWindow
             };
             let mut is_folder_wanted = false;
             ui.horizontal(|ui| {
-                search_field(ui, &mut details.file_search, SEARCH_WIDTH, "Search files");
+                search_field(ui, &mut details.file_search, SEARCH_WIDTH, &hints::mods::SEARCH_FILES);
                 let needle = details.file_search.trim().to_lowercase();
                 let listed = files_with(&details.files, &needle).filter(|file| return details.file_choice.takes(file));
                 let count = listed.clone().count();
                 let all = details.files.len();
                 let measure = measured(listed);
-                ui.label(theme::muted(ui, if count == all { measure } else { format!("{measure}  \u{b7}  of {}", counted(all)) }));
+                let measure = if count == all { measure } else { format!("{measure}  \u{b7}  of {}", counted(all)) };
+                ui.label(theme::muted(ui, measure)).explained(&hints::mods::HOW_LARGE);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    is_folder_wanted = labeled_button(ui, Icon::Folder, "Open the folder", Weight::Plain).clicked();
+                    is_folder_wanted = labeled_button(ui, Icon::Folder, "Open the folder", Weight::Plain).explained(&hints::mods::OPEN_FOLDER).clicked();
                 });
             });
             if is_folder_wanted
@@ -145,6 +148,7 @@ fn folder_line(ui: &mut egui::Ui, folder: &str, [files, size]: [&str; 2])
     let line = ui.fonts(|fonts| return fonts.layout_job(line));
     ui.painter().galley(pos2(area.left() + FILE_INDENT, middle - line.size().y / 2.0), line, colors.text);
     size_at_the_end(ui, area, size, colors.muted);
+    response.explained(hints::mods::FOLDER_OF_FILES.named(words));
 }
 
 fn size_at_the_end(ui: &egui::Ui, area: egui::Rect, size: &str, color: egui::Color32)
@@ -176,7 +180,8 @@ fn file_line(ui: &mut egui::Ui, file: &ModFile)
         ui.painter().galley(pos2(left, area.center().y - words.size().y / 2.0), words, color);
     }
     size_at_the_end(ui, area, &human_bytes(file.bytes), colors.muted);
-    if response.on_hover_text(format!("{}\nA click copies it", file.path)).clicked()
+    let now = file.target.as_ref().map_or_else(|| return "It stays out of the game".to_string(), |target| return format!("In the game: {target}"));
+    if response.explained(hints::mods::FILE_OF_MOD.named(&file.path).now(now)).clicked()
     {
         ui.ctx().copy_text(file.path.clone());
     }

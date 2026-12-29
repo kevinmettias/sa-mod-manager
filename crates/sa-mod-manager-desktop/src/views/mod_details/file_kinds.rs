@@ -4,6 +4,8 @@ use eframe::egui::{self, Align, Layout, vec2};
 use super::super::super::window::{FileChoice, ManagerWindow, ModDetailsTab};
 use super::super::cards::{card, heading};
 use super::super::chips::Chip;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_parts::{thousands, told};
 use super::human_bytes;
@@ -79,11 +81,11 @@ pub(super) fn kind_chips(ui: &mut egui::Ui, kinds: &[FileKind], chosen: &FileCho
             let about = format!("{}, {}", counted(kind.files), human_bytes(kind.bytes));
             let hint = match kind.choice
             {
-                FileChoice::NotCopied => format!("{about}. They stay in the library, as nothing says where in the game they go"),
-                FileChoice::Of(_) | FileChoice::All => about,
+                FileChoice::NotCopied => &hints::mods::NOT_COPIED,
+                FileChoice::Of(_) | FileChoice::All => &hints::mods::KIND_OF_FILES,
             };
             let chip = Chip::new(&kind.name, kind.choice == *chosen).count(thousands(kind.files));
-            if chip.show(ui).on_hover_text(hint).clicked()
+            if chip.show(ui).explained(hint.named(&kind.name).now(about)).clicked()
             {
                 clicked = Some(kind.choice.clone());
             }
@@ -105,8 +107,10 @@ impl ManagerWindow
         let clicked = card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.horizontal(|ui| {
-                heading(ui, Icon::Content, "What it brings");
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(theme::muted(ui, measured(details.files.iter()))));
+                heading(ui, Icon::Content, &hints::mods::BROUGHT);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(theme::muted(ui, measured(details.files.iter()))).explained(&hints::mods::HOW_LARGE);
+                });
             });
             if details.files.iter().all(|file| return file.kind.is_none())
             {

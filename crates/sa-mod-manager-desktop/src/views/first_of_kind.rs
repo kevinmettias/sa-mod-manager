@@ -1,11 +1,11 @@
 //! Of a list of things to do the first of each kind: what is named where there is
 //! no room for all of them, and which kind comes before which.
 
-use crate::capabilities::progress::ItemStanding;
+use crate::capabilities::progress::{ItemStanding, StoryStanding};
 
 /// When it is the turn of a thing that can be done now. The game's own 100% comes before
 /// what it does not need, and in both what lacks nothing before what needs more money or
-/// skill than the save has.
+/// skill than the save has. Of what is left the story comes first, because it opens the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Turn
 {
@@ -13,13 +13,21 @@ pub(super) struct Turn
     pub(super) is_extra: bool,
     /// Money or skill is missing for it.
     pub(super) is_short: bool,
+    /// The story does not go on with it.
+    pub(super) is_beside_story: bool,
 }
 
 impl Turn
 {
     pub(super) fn of(standing: Option<&ItemStanding>, is_needed: Option<bool>) -> Self
     {
-        return Self { is_extra: is_needed == Some(false), is_short: !standing.is_none_or(ItemStanding::is_within_reach) };
+        return Self { is_extra: is_needed == Some(false), is_short: !standing.is_none_or(ItemStanding::is_within_reach), is_beside_story: true };
+    }
+
+    /// The same for this item of a category, which can be the next mission.
+    pub(super) fn in_story(self, story: Option<&StoryStanding>, [category, item]: [&str; 2]) -> Self
+    {
+        return Self { is_beside_story: !story.is_some_and(|story| return story.goes_on_with(category, item)), ..self };
     }
 }
 
@@ -132,6 +140,19 @@ pub(super) mod tests
         let things = things.into_iter().map(|(kind, standing)| return (kind, Turn::of(standing, None)));
         let told: Vec<(usize, usize)> = first_of_each_kind(things).iter().map(|first| return (first.at, first.others)).collect();
         assert_eq!(told, [(2, 0), (3, 1), (1, 0)]);
+    }
+
+    #[test]
+    fn the_mission_that_opens_the_rest_comes_before_what_is_nearer()
+    {
+        let mission = Turn { is_beside_story: false, ..Turn::of(None, Some(true)) };
+        let hard = too_hard();
+        let things = [("jumps", Turn::of(None, Some(true))), ("missions", mission), ("extra", Turn::of(None, Some(false)))];
+        let told: Vec<usize> = first_of_each_kind(things.into_iter()).iter().map(|first| return first.at).collect();
+        assert_eq!(told, [1, 0, 2]);
+        let short = Turn { is_beside_story: false, ..Turn::of(Some(&hard), Some(true)) };
+        let told: Vec<usize> = first_of_each_kind([("missions", short), ("jumps", Turn::of(None, None))].into_iter()).iter().map(|first| return first.at).collect();
+        assert_eq!(told, [1, 0], "what cannot be done yet waits, whatever it is");
     }
 
     #[test]

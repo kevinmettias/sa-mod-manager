@@ -4,11 +4,15 @@
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
+use super::card_beside::said_beside;
 use super::category_list::shortened_line;
 use super::floating_windows::PIN_CARD;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH, card_head};
 use super::marker_list::ROW_HEIGHT;
 use super::super::cards::floating_frame;
+use super::super::hint::Explained;
+use super::super::hints::map_lists as hints;
+use super::super::hints::marker_card;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::place::Place;
@@ -74,13 +78,13 @@ pub(super) fn pin_list(ui: &mut egui::Ui, board: &PinBoard) -> Option<MapAction>
     let mut action = None;
     if let Some(problem) = board.problem()
     {
-        ui.colored_label(ui.visuals().warn_fg_color, format!("They cannot be read: {problem}"));
+        ui.colored_label(ui.visuals().warn_fg_color, format!("They cannot be read: {problem}")).explained(&hints::PINS_UNREAD);
     }
     else if board.pins().is_empty()
     {
         ui.add_space(theme::BODY_SIZE);
         ui.vertical_centered(|ui| {
-            ui.label("You set no pin yet.");
+            ui.label("You set no pin yet.").explained(&hints::NO_PIN);
             ui.label(theme::muted(ui, "Right-click the map to set one."));
         });
     }
@@ -113,16 +117,19 @@ fn pin_row(ui: &mut egui::Ui, pin: &MapPin, is_selected: bool) -> egui::Response
     let ink = if pin.is_done { colors.muted } else { colors.text };
     let left = row.left() + 38.0;
     let line = shortened_line(ui, name, row.right() - left - 8.0, ink);
+    let done = if pin.is_done { "Done" } else { "" };
+    let now = [done, pin.note.as_str()].into_iter().filter(|words| return !words.is_empty()).collect::<Vec<&str>>().join("\n");
+    said_beside(&response, None, hints::PIN_ROW.named(name).now(now));
     if pin.note.is_empty()
     {
         ui.painter().galley(pos2(left, row.center().y - line.size().y / 2.0), line, ink);
-        return response.on_hover_text("Show it on the map");
+        return response;
     }
     ui.painter().galley(pos2(left, row.top() + 4.0), line, ink);
     let first = pin.note.lines().next().unwrap_or_default();
     let below = shortened_line(ui, first, row.right() - left - 8.0, colors.faint);
     ui.painter().galley(pos2(left, row.center().y + 1.0), below, colors.faint);
-    return response.on_hover_text(&pin.note);
+    return response;
 }
 
 /// `edition` keeps the text of one pin out of the undo of another.
@@ -141,9 +148,9 @@ pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin
                 None => format!("{x:.0}, {y:.0}"),
             };
             let tile = |ui: &mut egui::Ui| {
-                Icon::Pin.show(ui, 30.0, PIN_COLOR);
+                Icon::Pin.show(ui, 30.0, PIN_COLOR).explained(&hints::PIN_CARD);
             };
-            if card_head(ui, tile, "Your pin", &below)
+            if card_head(ui, tile, &hints::PIN_CARD, hints::PIN_PLACE.named(below))
             {
                 action = Some(MapAction::Deselect);
             }
@@ -152,21 +159,20 @@ pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin
                 .id_salt(("map_pin_name", edition, pin.id))
                 .desired_width(f32::INFINITY)
                 .hint_text("Name");
-            ui.add(name);
-            ui.add(
-                egui::TextEdit::multiline(&mut changed.note)
-                    .id_salt(("map_pin_note", edition, pin.id))
-                    .desired_rows(3)
-                    .desired_width(f32::INFINITY)
-                    .hint_text("Note"),
-            );
+            ui.add(name).explained(&hints::PIN_NAME);
+            let note = egui::TextEdit::multiline(&mut changed.note)
+                .id_salt(("map_pin_note", edition, pin.id))
+                .desired_rows(3)
+                .desired_width(f32::INFINITY)
+                .hint_text("Note");
+            ui.add(note).explained(&hints::PIN_NOTE);
             ui.horizontal(|ui| {
-                switch_line(ui, &mut changed.is_done, "Done");
-                if labeled_button(ui, Icon::Route, "Start a route here", Weight::Plain).clicked()
+                switch_line(ui, &mut changed.is_done, "Done").explained(&hints::PIN_DONE);
+                if labeled_button(ui, Icon::Route, "Start a route here", Weight::Plain).explained(&hints::ROUTE_HERE).clicked()
                 {
                     action = Some(MapAction::PlanRoute(Some(pin.world)));
                 }
-                if icon_button(ui, Icon::Remove, "Take this pin away").clicked()
+                if icon_button(ui, Icon::Remove, &hints::REMOVE_PIN).clicked()
                 {
                     action = Some(MapAction::RemovePin(pin.id));
                 }
@@ -192,17 +198,18 @@ pub(super) fn marker_menu(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker,
 {
     let place = Place::of(map, marker);
     let keys: Vec<MarkerKey> = place.items.iter().map(|(_, item)| return MarkerKey::of(item)).collect();
-    ui.label(theme::strong(ui, place.name(marker), theme::BODY_SIZE));
+    ui.label(theme::strong(ui, place.name(marker), theme::BODY_SIZE)).explained(hints::HIDING_MENU.named(place.name(marker)));
     let one = if place.is_shared() { format!("all {} here", keys.len()) } else { "it".to_string() };
     let choices = [
-        (format!("Fade {one}"), Some(Hiding::Faded)),
-        (format!("Hide {one}"), Some(Hiding::Invisible)),
-        (format!("Show {one} again"), None),
+        (format!("Fade {one}"), Some(Hiding::Faded), &marker_card::FADED),
+        (format!("Hide {one}"), Some(Hiding::Invisible), &marker_card::INVISIBLE),
+        (format!("Show {one} again"), None, &marker_card::SHOWN),
     ];
     let mut action = None;
-    for (text, chosen) in choices
+    for (text, chosen, hint) in choices
     {
-        if chosen != hiding && ui.button(text).clicked()
+        // The keys belong to the item whose card is open, which this one need not be.
+        if chosen != hiding && ui.button(text.as_str()).explained(hint.named(text).keyed("")).clicked()
         {
             action = Some(MapAction::Hide(keys.clone(), chosen));
             ui.close_menu();
@@ -216,13 +223,13 @@ pub(super) fn place_menu(ui: &mut egui::Ui, place: [f64; 2]) -> Option<MapAction
     let mut action = None;
     let [x, y] = place;
     let choices = [
-        ("Set a pin here", MapAction::AddPin(place)),
-        ("Start a route here", MapAction::PlanRoute(Some(place))),
-        ("Copy the place", MapAction::CopyText(format!("{x:.1}, {y:.1}"))),
+        (&hints::SET_PIN, MapAction::AddPin(place)),
+        (&hints::ROUTE_HERE, MapAction::PlanRoute(Some(place))),
+        (&hints::COPY_PLACE, MapAction::CopyText(format!("{x:.1}, {y:.1}"))),
     ];
-    for (text, chosen) in choices
+    for (hint, chosen) in choices
     {
-        if ui.button(text).clicked()
+        if ui.button(hint.name).explained(hint).clicked()
         {
             action = Some(chosen);
             ui.close_menu();

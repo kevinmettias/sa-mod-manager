@@ -7,6 +7,8 @@ use egui::text::{LayoutJob, TextWrapping};
 use std::collections::BTreeMap;
 use super::cards::paint_fold_mark;
 use super::found_words::with_found;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{ICON_SIDE, Icon};
 use super::mod_tile::paint_mod_tile;
 use super::page_parts::{counted, thousands};
@@ -80,20 +82,32 @@ impl TreeLook<'_>
 {
     fn name<'text>(&'text self, id: &'text str) -> &'text str
     {
-        return self.names.get(id).map_or(id, String::as_str);
+        return name_in(self.names, id);
     }
 
     /// The other mods that bring the file too.
     fn others(&self, entry: &ContentEntry, id: &str) -> String
     {
-        let names: Vec<&str> = entry.providers.iter().filter(|other| return other.as_str() != id).map(|other| return self.name(other)).collect();
-        return names.join(", ");
+        return others_in(self.names, entry, id);
     }
 
     fn paint_tile(&self, ui: &egui::Ui, area: Rect, id: &str)
     {
         paint_mod_tile(ui, area, [id, self.name(id)], self.pictures.get(id).copied(), 1.0);
     }
+}
+
+/// The name of a mod, or its id where it has no name.
+fn name_in<'text>(names: &'text BTreeMap<String, String>, id: &'text str) -> &'text str
+{
+    return names.get(id).map_or(id, String::as_str);
+}
+
+/// The mods that bring the file beside the one with this id.
+fn others_in(names: &BTreeMap<String, String>, entry: &ContentEntry, id: &str) -> String
+{
+    let others: Vec<&str> = entry.providers.iter().filter(|other| return other.as_str() != id).map(|other| return name_in(names, other)).collect();
+    return others.join(", ");
 }
 
 /// What a line asks for.
@@ -364,12 +378,14 @@ fn branch_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &BranchLine<'_>, l
     let mut ask = response.clicked().then(|| return TreeAsk::Fold { key: branch.key.clone(), is_open: !is_open });
     response.context_menu(|ui| {
         ui.set_min_width(MENU_WIDTH);
-        if ui.button(if is_open { "Close" } else { "Open" }).clicked()
+        let fold = if is_open { "Close" } else { "Open" };
+        if ui.button(fold).explained(hints::content::OPEN_OR_CLOSE.named(fold)).clicked()
         {
             ask = Some(TreeAsk::Fold { key: branch.key.clone(), is_open: !is_open });
             ui.close_menu();
         }
-        if branch.is_mod && look.newcomer != Some(branch.name.as_str()) && ui.button("Details of the mod\u{2026}").clicked()
+        let has_details = branch.is_mod && look.newcomer != Some(branch.name.as_str());
+        if has_details && ui.button("Details of the mod\u{2026}").explained(&hints::content::MOD_DETAILS).clicked()
         {
             ask = Some(TreeAsk::Details(branch.name.clone()));
             ui.close_menu();
@@ -379,7 +395,7 @@ fn branch_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &BranchLine<'_>, l
             copy_button(ui, &branch.path);
         }
     });
-    response.on_hover_ui(|ui| branch_told(ui, branch, look));
+    response.explained(branch_said(branch, look));
     return ask;
 }
 
@@ -413,22 +429,25 @@ fn won_of_shared(branch: &Branch) -> Option<usize>
     return (branch.shared > 0).then(|| return won.saturating_sub(alone));
 }
 
-fn branch_told(ui: &mut egui::Ui, branch: &Branch, look: &TreeLook<'_>)
+/// What is said about a folder or a mod: how many files it has, how many of them are
+/// shared, and whose copies are used.
+fn branch_said<'a>(branch: &'a Branch, look: &'a TreeLook<'_>) -> Said<'a>
 {
-    if !branch.is_mod
-    {
-        ui.strong(&branch.path);
-    }
     let shared = if branch.shared > 0 { format!(", {} of them in more than one mod", thousands(branch.shared)) } else { String::new() };
-    ui.label(format!("{}{shared}", counted(branch.count, "file", "files")));
+    let mut now = vec![format!("{}{shared}", counted(branch.count, "file", "files"))];
+    if let Some(priority) = branch.priority
+    {
+        now.push(format!("Priority {priority} in the loader, where the higher number wins"));
+    }
     if branch.is_mod
     {
-        return;
+        now.extend(won_of_shared(branch).map(|won| return format!("Of the shared ones it wins {}", thousands(won))));
+        return hints::content::MOD_IN_LIST.named(look.name(&branch.name)).now(now.join("\n"));
     }
-    for (id, count) in branch.mods.iter().take(MOST_TILES.saturating_mul(2))
-    {
-        ui.label(theme::muted(ui, format!("{}  \u{b7}  {}", look.name(id), thousands(*count))));
-    }
+    let used = branch.mods.iter().take(MOST_TILES.saturating_mul(2));
+    now.extend(used.map(|(id, count)| return format!("{} from {}", counted(*count, "file", "files"), look.name(id))));
+    let hint = if look.newcomer.is_some() { &hints::import::BROUGHT_FOLDER } else { &hints::content::FOLDER };
+    return hint.named(branch.path.as_str()).now(now.join("\n"));
 }
 
 /// A file, and what its line needs to know about where it stands.
@@ -491,12 +510,15 @@ fn file_line(ui: &mut egui::Ui, listed: &ListedFiles, line: &FileLine<'_>, look:
         let ink = if menu.hovered() || menu.has_focus() { colors.text } else if is_near { colors.muted } else { colors.faint };
         Icon::More.paint(ui.painter(), menu.rect.center(), ICON_SIDE, ink);
     }
-    menu.on_hover_text(if entry.is_conflict() && look.newcomer.is_none() { "Choose the mod that wins this file" } else { "What can be done with this file" });
+    let in_menu = match (entry.is_conflict(), look.newcomer.is_some())
+    {
+        (true, false) => "Several mods bring this file, and the menu shows which one wins",
+        (true, true) => "The winner can be chosen on the Content page, once the package is imported and on",
+        (false, _) => "",
+    };
+    menu.explained(hints::content::FILE_MENU.now(in_menu));
     response.context_menu(|ui| ask = file_menu(ui, entry, look).or(ask.take()));
-    response.on_hover_ui(|ui| {
-        ui.strong(&entry.target);
-        ui.label(theme::muted(ui, format!("{}  \u{b7}  {}", entry.category.label(), told_source(entry, look))));
-    });
+    response.explained(line_said(entry, look));
     return ask;
 }
 
@@ -532,18 +554,53 @@ fn paint_file_source(ui: &egui::Ui, room: &LineRoom, line: &FileLine<'_>, look: 
     return true;
 }
 
-/// In words: where the file is from, and what decides it.
-fn told_source(entry: &ContentEntry, look: &TreeLook<'_>) -> String
+/// What is said about a file of the profile, under its path in the game.
+pub(super) fn file_said<'a>(entry: &'a ContentEntry, names: &BTreeMap<String, String>) -> Said<'a>
 {
+    let hint = match (entry.is_conflict(), entry.deployed_winner())
+    {
+        (false, _) => &hints::content::FILE,
+        (true, Some(_)) => &hints::content::SHARED_FILE,
+        (true, None) => &hints::content::UNDECIDED_FILE,
+    };
+    return hint.named(entry.target.as_str()).now(told_source(entry, names));
+}
+
+/// The same for a line of the list, which knows the rules of the profile, and the
+/// package that is only looked at.
+fn line_said<'a>(entry: &'a ContentEntry, look: &TreeLook<'_>) -> Said<'a>
+{
+    if look.newcomer.is_some()
+    {
+        let hint = if entry.is_conflict() { &hints::import::BROUGHT_SHARED } else { &hints::import::BROUGHT_FILE };
+        return hint.named(entry.target.as_str()).now(told_source(entry, look.names));
+    }
+    let said = file_said(entry, look.names);
+    if !entry.is_conflict() || entry.deployed_winner().is_none()
+    {
+        return said;
+    }
+    return match rule_of(entry, look.rules)
+    {
+        Some(((pattern, _), false)) => said.now(format!("{}\nThe rule \u{201c}{pattern}\u{201d} of this profile decides it", told_source(entry, look.names))),
+        Some((_, true)) => said.now(format!("{}\nA rule of this profile for this file decides it", told_source(entry, look.names))),
+        None => said,
+    };
+}
+
+/// In words: of which kind the file is, where it is from, and which copy is used.
+pub(super) fn told_source(entry: &ContentEntry, names: &BTreeMap<String, String>) -> String
+{
+    let kind = entry.category.label();
     let Some(winner) = entry.deployed_winner() else
     {
-        return format!("Several rules name another mod each, so none of these copies is used: {}", look.others(entry, ""));
+        return format!("{kind}  \u{b7}  Several rules name another mod each, so none of these copies is used: {}", others_in(names, entry, ""));
     };
     if !entry.is_conflict()
     {
-        return format!("From {}", look.name(winner));
+        return format!("{kind}  \u{b7}  From {}", name_in(names, winner));
     }
-    return format!("{} wins over {}", look.name(winner), look.others(entry, winner));
+    return format!("{kind}  \u{b7}  {} wins over {}", name_in(names, winner), others_in(names, entry, winner));
 }
 
 /// The rule that decides a file, and whether it is about this file alone.
@@ -565,13 +622,15 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
     if entry.is_conflict() && look.newcomer.is_none()
     {
         let rule = rule_of(entry, look.rules);
-        ui.label(theme::muted(ui, "Which mod wins this file"));
+        ui.label(theme::muted(ui, "Which mod wins this file")).explained(&hints::content::WHO_WINS);
         let can_choose = rule.is_none_or(|(_, is_own)| return is_own);
         for id in entry.providers.iter().rev()
         {
             let is_winner = entry.deployed_winner() == Some(id);
+            let said = hints::content::LET_WIN.named(look.name(id)).now(if is_winner { "This mod wins the file now" } else { "" });
+            let said = said.refused(if can_choose { "" } else { "A rule for several files decides it" });
             let choice = ui.add_enabled(can_choose, egui::SelectableLabel::new(is_winner, look.name(id)));
-            if choice.clicked()
+            if choice.explained(said).clicked()
             {
                 ask = (!is_winner).then(|| return TreeAsk::Winner { target: entry.target.clone(), id: id.clone() });
                 ui.close_menu();
@@ -581,7 +640,7 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
         {
             Some(((pattern, _), true)) =>
             {
-                if ui.button("Go by the order of the mods again").clicked()
+                if ui.button("Go by the order of the mods again").explained(&hints::content::BY_ORDER).clicked()
                 {
                     ask = Some(TreeAsk::ByOrder { pattern: pattern.clone() });
                     ui.close_menu();
@@ -589,7 +648,8 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
             }
             Some(((pattern, _), false)) =>
             {
-                ui.label(theme::muted(ui, format!("The rule \u{201c}{pattern}\u{201d} of this profile decides it.\nThe Play page has these rules.")));
+                let told = format!("The rule \u{201c}{pattern}\u{201d} of this profile decides it.\nThe Play page has these rules.");
+                ui.label(theme::muted(ui, told)).explained(&hints::content::WIDE_RULE);
             }
             None =>
             {}
@@ -599,7 +659,8 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
     let brought: Vec<&String> = entry.providers.iter().filter(|id| return look.newcomer != Some(id.as_str())).collect();
     for id in brought
     {
-        if ui.button(format!("Details of {}\u{2026}", look.name(id))).clicked()
+        let said = hints::content::MOD_DETAILS.named(format!("Details of {}", look.name(id)));
+        if ui.button(format!("Details of {}\u{2026}", look.name(id))).explained(said).clicked()
         {
             ask = Some(TreeAsk::Details(id.clone()));
             ui.close_menu();
@@ -611,7 +672,7 @@ fn file_menu(ui: &mut egui::Ui, entry: &ContentEntry, look: &TreeLook<'_>) -> Op
 
 fn copy_button(ui: &mut egui::Ui, path: &str)
 {
-    if ui.button("Copy the path").clicked()
+    if ui.button("Copy the path").explained(hints::content::COPY_TARGET.now(path)).clicked()
     {
         ui.ctx().copy_text(path.to_string());
         ui.close_menu();

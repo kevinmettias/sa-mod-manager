@@ -6,11 +6,15 @@
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rangef, Rect, Stroke, pos2, vec2};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use super::area_boundary::{draw_ground, lines_of};
+use super::area_boundary::{done_in_places, draw_ground, lines_of};
 use super::closed_line::closed_line;
 use super::hover_card::named_and_more;
 use super::lettering::Figure;
+use super::painted_sign::PaintedSign;
 use super::view_controls::OVERLAY_MARGIN;
+use super::super::compact_text::as_sentence;
+use super::super::hint::Said;
+use super::super::hints;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, OutlinedArea, ShownMap};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
@@ -242,6 +246,17 @@ impl DistrictShares
         let within = area.pieces.first().map(|corners| return Rect::from_points(corners).center());
         let city = within.and_then(|place| return map.world_at(place)).and_then(|world| return map.model.region_at(world));
         return !area.is_region && city.is_some_and(|city| return self.in_place.contains_key(city));
+    }
+
+    /// What is said about the name of a place, which takes this room: how much is done
+    /// there, counted as the figure under the name is where there is one.
+    pub(super) fn sign_of_name(&self, map: &ShownMap, (name, room): (&str, Rect)) -> PaintedSign
+    {
+        let done = self.figures.get(name).map_or_else(
+            || return as_sentence(&done_in_places(map, &[name])),
+            |figure| return format!("{} done, counting what the list shows", figure.words),
+        );
+        return PaintedSign::new(room, Said::from(&hints::map::DISTRICT_NAME).named(name.to_string()).now(done));
     }
 
     /// What is said of the place under the pointer: its shade, how much is done there and

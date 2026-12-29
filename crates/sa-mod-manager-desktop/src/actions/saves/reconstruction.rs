@@ -1,7 +1,8 @@
 //! Recording the current saves and reconstructing a profile from a save.
 
 use super::super::super::window::ManagerWindow;
-use super::{SaveReconstruction, human_bytes, record_current_saves, reconstruct_save};
+use super::{SaveReconstruction, record_current_saves, reconstruct_save};
+use crate::views::moments::lasting;
 
 pub(in crate::actions) const CANDIDATE_LIST_LIMIT: usize = 12;
 
@@ -23,10 +24,10 @@ impl ManagerWindow
         for candidate in reconstruction.candidates.iter().take(CANDIDATE_LIST_LIMIT)
         {
             text.push_str(&format!(
-                "\n[{}] {} ({} before)",
+                "\n[{}] {} ({} before the save)",
                 candidate.confidence,
                 candidate.archive,
-                human_bytes(candidate.delta_seconds)
+                lasting(candidate.delta_seconds)
             ));
         }
         self.last_error = None;

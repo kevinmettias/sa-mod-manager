@@ -1438,7 +1438,7 @@ mod tests
             let sections = card_sections(groups.iter().collect(), columns, together, CardOrder::Game);
             let in_words = |section: &CardSection<'_>| {
                 let cards = section.groups.iter().map(|group| return group.name.clone()).collect::<Vec<_>>().join(", ");
-                return section.head.as_ref().map_or_else(|| return cards.clone(), |head| return format!("{}: {cards}", head.text()));
+                return section.head.as_ref().map_or_else(|| return cards.clone(), |head| return format!("{}: {cards}", head.hint().name));
             };
             return sections.iter().map(in_words).collect::<Vec<String>>();
         };

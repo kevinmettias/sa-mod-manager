@@ -9,6 +9,9 @@ use super::item_table::{ItemTable, RowWidths};
 use super::listing::ListedItem;
 use super::super::cards::paint_fold_mark;
 use super::super::compact_text::{Piece, line_of_pieces};
+use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, hint_below, title_of_card};
+use super::super::hints;
 use super::super::map_view::light_row;
 use super::super::state_marks::CategoryLook;
 use super::super::super::theme::{self, colors};
@@ -239,12 +242,27 @@ impl Bunch<'_>
             {
                 action = Some(ChecklistAction::Toggle(key_of(first)));
             }
-            if !self.is_open
-            {
-                response.on_hover_text(self.names(MOST_IN_HINT, "\n"));
-            }
+            response.explained_by(|ui| self.about(ui));
         });
         return action;
+    }
+
+    /// The card of the row: which things are at the place, and what a click does.
+    fn about(&self, ui: &mut egui::Ui)
+    {
+        let ink = colors(ui).text;
+        title_of_card(ui, self.title);
+        row(ui, "Here", |ui| value(ui, &format!("{} at one place", self.all.len()), ink));
+        if let Some(distance) = Some(self.cell.distance.as_str()).filter(|distance| return !distance.is_empty())
+        {
+            row(ui, "Distance", |ui| value(ui, &format!("{distance} away"), ink));
+        }
+        if let Some(person) = &self.first.person
+        {
+            row(ui, "Given by", |ui| value(ui, person, ink));
+        }
+        row(ui, "Which", |ui| value(ui, &self.names(MOST_IN_HINT, "\n"), ink));
+        hint_below(ui, &hints::completion::SPOT);
     }
 
     fn width_with(&self, ui: &egui::Ui, pieces: &[Piece]) -> f32

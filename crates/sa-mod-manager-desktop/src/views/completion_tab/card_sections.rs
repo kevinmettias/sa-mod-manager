@@ -6,6 +6,8 @@
 use super::super::super::window::{CardOrder, ChecklistFilter, ChecklistGrouping};
 use super::listing::{ItemGroup, ListedItem};
 use super::sections::{When, when_of};
+use super::super::hint::Hint;
+use super::super::hints;
 use crate::capabilities::progress::Availability;
 
 /// So many rows of cards are taken in at a glance, and need no headings.
@@ -115,19 +117,20 @@ impl CardHead
         return matches!(self, Self::Extra | Self::ExtraLater);
     }
 
-    pub(super) fn text(self) -> &'static str
+    /// What stands over the cards, and what there is to say about it.
+    pub(super) fn hint(self) -> &'static Hint
     {
         return match self
         {
-            Self::Goals => "Your goals",
-            Self::Needed => "Needed for 100%",
-            Self::NeededLater => "Needed for 100%, opens later",
-            Self::Extra => "Extra content, not needed for 100%",
-            Self::ExtraLater => "Extra content, opens later",
-            Self::Standing(When::Now) => "Something to do now",
-            Self::Standing(When::Later) => "Nothing to do yet",
-            Self::Standing(When::Unsaid | When::Missed) => "Something left",
-            Self::Standing(When::Done) => "Complete",
+            Self::Goals => &hints::completion::CARDS_GOALS,
+            Self::Needed => &hints::completion::CARDS_NEEDED,
+            Self::NeededLater => &hints::completion::CARDS_NEEDED_LATER,
+            Self::Extra => &hints::completion::CARDS_EXTRA,
+            Self::ExtraLater => &hints::completion::CARDS_EXTRA_LATER,
+            Self::Standing(When::Now) => &hints::completion::CARDS_NOW,
+            Self::Standing(When::Later) => &hints::completion::CARDS_NOTHING_YET,
+            Self::Standing(When::Unsaid | When::Missed) => &hints::completion::CARDS_LEFT,
+            Self::Standing(When::Done) => &hints::completion::CARDS_COMPLETE,
         };
     }
 }
@@ -383,7 +386,7 @@ pub(super) mod tests
         put_in_order(&mut shown, order);
         let in_words = |section: CardSection<'_>| {
             let cards = section.groups.iter().map(|group| return group.name.as_str()).collect::<Vec<_>>().join(", ");
-            return section.head.map_or(cards.clone(), |head| return format!("{}: {cards}", head.text()));
+            return section.head.map_or(cards.clone(), |head| return format!("{}: {cards}", head.hint().name));
         };
         return card_sections(shown, columns, Together::ByNeed { is_told, parts_waiting: true }, order).into_iter().map(in_words).collect();
     }

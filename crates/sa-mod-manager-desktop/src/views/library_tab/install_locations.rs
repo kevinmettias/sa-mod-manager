@@ -8,6 +8,8 @@ use std::path::Path;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
 use super::super::cards::paint_fold_mark;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::mod_tile::cut;
 use super::super::switch::switch;
@@ -29,7 +31,8 @@ impl ManagerWindow
     {
         if item.config.install_roots.is_empty()
         {
-            ui.colored_label(colors(ui).warning, "Nothing was recognized in this package, so nothing of it would reach the game.");
+            let words = "Nothing was recognized in this package, so nothing of it would reach the game.";
+            ui.colored_label(colors(ui).warning, words).explained(&hints::mods::NOTHING_RECOGNIZED);
             return;
         }
         let kinds = self.install_kind_options();
@@ -156,7 +159,8 @@ fn location_line(ui: &mut egui::Ui, saved: &ModInstallRootJson, key: &str, openn
     let switch_area = Rect::from_min_max(pos2(left, area.top()), pos2(left + SWITCH_ROOM, area.bottom()));
     let name = format!("Install {}", saved.source);
     let id = egui::Id::new(("location_switch", key));
-    let switched = switch(ui, switch_area, id, saved.enabled, &name).on_hover_text("Whether these files go to the game");
+    let now = if saved.enabled { "On: they go into the game" } else { "Off: they are left out" };
+    let switched = switch(ui, switch_area, id, saved.enabled, &name).explained(hints::mods::PLACE_SWITCH.now(now));
 
     let end = area.right() - INSET;
     paint_fold_mark(ui.painter(), pos2(end - 6.0, middle), openness, if is_near { colors.text } else { colors.muted });
@@ -176,8 +180,8 @@ fn location_line(ui: &mut egui::Ui, saved: &ModInstallRootJson, key: &str, openn
     Icon::ChevronRight.paint(ui.painter(), pos2(arrow_at, middle), ICON_SIDE * 0.8, colors.faint);
     ui.painter().galley(pos2(target_at, middle - target.size().y / 2.0), target, quiet);
     let is_switched = switched.clicked();
-    let hint = format!("{} → {}\nA click opens it to be changed", saved.source, saved.target);
-    let is_opened = line.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint).clicked();
+    let line = line.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hints::mods::PLACE_LINE.now(&spoken));
+    let is_opened = line.clicked();
     return LineClicks { is_opened, is_switched };
 }
 
@@ -222,25 +226,27 @@ fn location_fields(ui: &mut egui::Ui, key: &str, edit: &mut ModInstallRootJson, 
         ui.horizontal(|ui| {
             let field = ((ui.available_width() - ICON_SIDE - 16.0) / 2.0 - 10.0).max(NARROWEST_FIELD);
             let path = |text| return text_field(text).desired_width(field).margin(Margin::symmetric(8, 5));
-            ui.add(path(&mut edit.source)).on_hover_text("The folder or file in the mod");
+            ui.add(path(&mut edit.source)).explained(&hints::mods::PLACE_SOURCE);
             let ink = colors(ui).faint;
             Icon::ChevronRight.show(ui, ICON_SIDE, ink);
-            ui.add(path(&mut edit.target)).on_hover_text("Where it goes in the game's folder. A dot is the folder itself");
+            ui.add(path(&mut edit.target)).explained(&hints::mods::PLACE_TARGET);
         });
         return ui.horizontal_wrapped(|ui| {
-            picker(("location_kind", key)).selected_text(kind_choice(&edit.kind)).width(PROFILE_COMBO_WIDTH).show_ui(ui, |ui| {
+            let list = picker(("location_kind", key)).selected_text(kind_choice(&edit.kind)).width(PROFILE_COMBO_WIDTH).show_ui(ui, |ui| {
                 for kind in kinds
                 {
-                    ui.selectable_value(&mut edit.kind, kind.clone(), kind_choice(kind));
+                    let name = kind_choice(kind);
+                    ui.selectable_value(&mut edit.kind, kind.clone(), &name).explained(hints::mods::PLACE_KIND_CHOICE.named(&name));
                 }
             });
-            switch_line(ui, &mut edit.optional, "May be missing").on_hover_text("The mod still installs when these files are not in its package");
+            list.response.explained(hints::mods::PLACE_KIND.now(kind_words(&edit.kind)));
+            switch_line(ui, &mut edit.optional, "May be missing").explained(&hints::mods::MAY_BE_MISSING);
             if !is_changed(edit, saved)
             {
                 return None;
             }
-            let is_saved = labeled_button(ui, Icon::Check, "Save", Weight::Main).clicked();
-            let is_undone = labeled_button(ui, Icon::Close, "Undo", Weight::Plain).clicked();
+            let is_saved = labeled_button(ui, Icon::Check, "Save", Weight::Main).explained(&hints::mods::PLACE_SAVE).clicked();
+            let is_undone = labeled_button(ui, Icon::Close, "Undo", Weight::Plain).explained(&hints::mods::PLACE_UNDO).clicked();
             return if is_saved { Some(LocationAsk::Save) } else { is_undone.then_some(LocationAsk::Undo) };
         });
     });

@@ -7,6 +7,8 @@ use super::super::super::widgets::selected_profile_entries;
 use super::super::super::window::ManagerWindow;
 use super::super::cards::{card, heading};
 use super::super::compact_text::plainly;
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::{findings_to_mend, needs_of_later_mods};
 use crate::prelude::{Finding, Severity};
@@ -86,21 +88,22 @@ pub(super) fn attention_height(notices: usize) -> f32
 }
 
 /// A low card: what it is about, a line about that, and its buttons at the end.
-fn low_card(ui: &mut egui::Ui, icon: Icon, name: &str, about: egui::RichText, hint: &str, buttons: impl FnOnce(&mut egui::Ui))
+fn low_card(ui: &mut egui::Ui, icon: Icon, about: egui::RichText, said: Said<'_>, buttons: impl FnOnce(&mut egui::Ui))
 {
     card(ui, |ui| {
         ui.allocate_ui_with_layout(vec2(ui.available_width(), LOW_CARD_ROW), Layout::left_to_right(Align::Center), |ui| {
             ui.set_min_height(LOW_CARD_ROW);
             let accent = colors(ui).accent;
-            icon.show(ui, ICON_SIDE, accent);
+            let sign = icon.show(ui, ICON_SIDE, accent);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 buttons(ui);
                 ui.add_space(4.0);
                 let words = egui::UiBuilder::new().max_rect(ui.available_rect_before_wrap()).layout(Layout::top_down(Align::Min));
                 let mut words = ui.new_child(words);
                 words.spacing_mut().item_spacing.y = 1.0;
-                words.add(egui::Label::new(theme::strong(&words, name, theme::BODY_SIZE)).truncate());
-                words.add(egui::Label::new(about).truncate()).on_hover_text(hint);
+                let name = words.add(egui::Label::new(theme::strong(&words, said.name(), theme::BODY_SIZE)).truncate());
+                let about = words.add(egui::Label::new(about).truncate());
+                (sign | name | about).explained(said);
             });
         });
     });
@@ -172,7 +175,7 @@ impl ManagerWindow
         card(ui, |ui| {
             let heading_at = ui.cursor().top();
             ui.spacing_mut().item_spacing.y = 0.0;
-            ui.horizontal(|ui| heading(ui, Icon::Health, "What needs you"));
+            ui.horizontal(|ui| heading(ui, Icon::Health, &hints::overview::NEEDS_YOU));
             ui.add_space(HEADING - (ui.cursor().top() - heading_at));
             for notice in notices.iter().take(told)
             {
@@ -186,7 +189,8 @@ impl ManagerWindow
                 }
             }
             let others = notices.len().saturating_sub(told);
-            if others > 0 && ui.link(format!("{others} more")).clicked()
+            let words = format!("{others} more");
+            if others > 0 && ui.link(words.as_str()).explained(hints::overview::MORE_NOTICES.named(words)).clicked()
             {
                 ui.data_mut(|data| data.insert_temp(unfolded, true));
             }
@@ -210,12 +214,12 @@ impl ManagerWindow
         };
         let told = theme::muted(ui, about.as_str());
         let mut asked = None;
-        low_card(ui, Icon::Content, &name, told, &about, |ui| {
-            if labeled_button(ui, Icon::Import, "Import a mod", Weight::Plain).on_hover_text("You see where its files go before anything is changed").clicked()
+        low_card(ui, Icon::Content, told, hints::overview::MODS_CARD.named(name).now(about), |ui| {
+            if labeled_button(ui, Icon::Import, "Import a mod", Weight::Plain).explained(&hints::overview::IMPORT_MOD).clicked()
             {
                 asked = Some(UiTab::Import);
             }
-            if has_mods && labeled_button(ui, Icon::Content, "Order the mods", Weight::Plain).clicked()
+            if has_mods && labeled_button(ui, Icon::Content, "Order the mods", Weight::Plain).explained(&hints::overview::ORDER_MODS).clicked()
             {
                 asked = Some(UiTab::Content);
             }
@@ -245,10 +249,8 @@ impl ManagerWindow
             }
         };
         let mut is_asked = false;
-        low_card(ui, Icon::Game, &name, about, &root, |ui| {
-            is_asked = labeled_button(ui, Icon::Game, "All about the game", Weight::Plain)
-                .on_hover_text("Its folders, how mods get into it, and other copies of it")
-                .clicked();
+        low_card(ui, Icon::Game, about, hints::overview::GAME_CARD.named(name).now(root), |ui| {
+            is_asked = labeled_button(ui, Icon::Game, "All about the game", Weight::Plain).explained(&hints::overview::ABOUT_GAME).clicked();
         });
         if is_asked
         {
@@ -282,8 +284,13 @@ fn notice_line(ui: &mut egui::Ui, notice: &Notice) -> egui::Response
     side.add(egui::Label::new(text).truncate().selectable(false));
     let ink = if is_near { colors.text } else { colors.faint };
     Icon::ChevronRight.paint(ui.painter(), pos2(line.right() - ICON_SIDE / 2.0, middle), ICON_SIDE, ink);
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    return if notice.about.is_empty() { response } else { response.on_hover_text(notice.about.as_str()) };
+    let hint = match notice.weight
+    {
+        NoticeWeight::Error => &hints::overview::NOTICE_ERROR,
+        NoticeWeight::Warning => &hints::overview::NOTICE_WARNING,
+        NoticeWeight::Hint => &hints::overview::NOTICE_HINT,
+    };
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(hint.named(text).now(notice.about.as_str()));
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 use eframe::egui;
 use crate::preferences::UiPreferences;
 use crate::theme::{self, Colors};
+use crate::views::hint::say_names_only;
 use super::super::window::with_program_icon;
 
 /// Whether the player can resize a launch window.
@@ -40,7 +41,9 @@ pub(super) fn launch_window_options(title: &str, size: egui::Vec2, resizing: Res
 pub(super) fn begin_look(context: &egui::Context)
 {
     theme::install(context);
-    theme::apply(context, UiPreferences::load().dark_mode);
+    let preferences = UiPreferences::load();
+    theme::apply(context, preferences.dark_mode);
+    say_names_only(context, preferences.short_hints);
 }
 
 /// Draw over the whole window, up to its edges.

@@ -3,9 +3,12 @@
 use eframe::egui::{self, Align, Color32, Layout, Sense, Vec2, vec2};
 use super::super::super::window::ManagerWindow;
 use super::super::cards::card;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{counted, told};
 use super::super::overview_tab::enabled_profile_count;
+use super::explained_whole;
 use super::findings::{Told, of_kind};
 use crate::prelude::DoctorReport;
 use crate::theme::{self, colors};
@@ -75,15 +78,19 @@ impl ManagerWindow
         card(ui, |ui| {
             let Some(verdict) = &verdict else
             {
-                ui.horizontal(|ui| {
-                    ui.add(egui::Spinner::new().size(MARK_ICON));
-                    told(ui, "Looking at the game, its mods and its saves");
+                explained_whole(ui, &hints::health::CHECKING, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(MARK_ICON));
+                        told(ui, "Looking at the game, its mods and its saves");
+                    });
                 });
                 return;
             };
+            let said = hints::health::VERDICT.named(&verdict.title).now(&verdict.about);
             ui.horizontal(|ui| {
                 ui.set_min_height(MARK);
-                let (mark, _) = ui.allocate_exact_size(Vec2::splat(MARK), Sense::hover());
+                let (mark, sign) = ui.allocate_exact_size(Vec2::splat(MARK), Sense::hover());
+                sign.explained(said.clone());
                 ui.painter().circle_filled(mark.center(), MARK / 2.0, theme::mixed(colors.surface, verdict.color, GROUND));
                 verdict.icon.paint(ui.painter(), mark.center(), MARK_ICON, theme::ink(ui, verdict.color));
                 ui.add_space(6.0);
@@ -91,15 +98,15 @@ impl ManagerWindow
                     if !waiting.is_empty()
                     {
                         let label = format!("Apply {}", counted(waiting.len(), "safe fix", "safe fixes"));
-                        let hint = format!("{}\n\nNo file of a mod is deleted", waiting.join("\n"));
-                        is_fix_asked = labeled_button(ui, Icon::Check, &label, Weight::Main).on_hover_text(hint).clicked();
+                        let hint = hints::health::SAFE_FIXES.named(&label).now(waiting.join("\n"));
+                        is_fix_asked = labeled_button(ui, Icon::Check, &label, Weight::Main).explained(hint).clicked();
                     }
                     let words = vec2(ui.available_width(), MARK);
                     ui.allocate_ui_with_layout(words, Layout::top_down(Align::Min).with_main_align(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.add_space(2.0);
-                        ui.add(egui::Label::new(theme::strong(ui, verdict.title.as_str(), theme::TITLE_SIZE)).truncate());
-                        ui.add(egui::Label::new(theme::muted(ui, verdict.about.as_str())).truncate()).on_hover_text(&verdict.about);
+                        ui.add(egui::Label::new(theme::strong(ui, verdict.title.as_str(), theme::TITLE_SIZE)).truncate()).explained(said.clone());
+                        ui.add(egui::Label::new(theme::muted(ui, verdict.about.as_str())).truncate()).explained(said);
                     });
                 });
             });

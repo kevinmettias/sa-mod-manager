@@ -22,6 +22,18 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
+    pub(crate) fn request_collect_old_runs(&mut self)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Clean up old runs".to_string(),
+            message: format!(
+                "The records of all but the newest {DEFAULT_GC_KEEP} runs go into the trash. What has been in the trash for more than a week is deleted for good."
+            ),
+            confirm_label: "Clean up".to_string(),
+            action: ConfirmAction::CollectOldRuns,
+        });
+    }
+
     pub(crate) fn collect_old_runs(&mut self)
     {
         let game_root = self.game_root();

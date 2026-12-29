@@ -2,6 +2,8 @@
 //! is to be known about it. The whole row can be dragged to another place.
 
 use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Pos2, Rect, Stroke, pos2, vec2};
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::page_parts::text_field;
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon};
 use super::super::drag_reorder::CarriedMod;
@@ -95,6 +97,12 @@ impl BeforeName
         };
         return Self { has_rank, has_picture, name_at };
     }
+
+    /// Where the switch and the number end, from the left edge.
+    fn parts_end(&self) -> f32
+    {
+        return if self.has_rank { RANK_AT + RANK_ROOM } else { SWITCH_AT + SWITCH_ROOM };
+    }
 }
 
 /// What of a row a test or the keyboard finds again.
@@ -147,8 +155,8 @@ impl ModRow<'_>
 
         let cell = |from: f32, width: f32| return Rect::from_min_size(pos2(area.left() + from, area.top()), vec2(width, area.height()));
         let id = egui::Id::new(("mod_switch", &self.entry.id));
-        let hint = if self.entry.enabled { "Leave this mod out of the profile's next start" } else { "Take this mod into the profile's next start" };
-        if switch(ui, cell(SWITCH_AT, SWITCH_ROOM), id, self.entry.enabled, "Mod is on").on_hover_text(hint).clicked()
+        let now = if self.entry.enabled { "On: the next start takes this mod in" } else { "Off: the next start leaves this mod out" };
+        if switch(ui, cell(SWITCH_AT, SWITCH_ROOM), id, self.entry.enabled, "Mod is on").explained(hints::mods::SWITCH.now(now)).clicked()
         {
             ask = Some(RowAsk::Enable(!self.entry.enabled));
         }
@@ -171,7 +179,36 @@ impl ModRow<'_>
             ask = Some(RowAsk::Details);
         }
         ask = ask.or_else(|| return self.keys(ui, &response));
-        return (response, ask);
+        let own_parts = [
+            Rect::from_min_max(pos2(area.left() + SWITCH_AT, area.top()), pos2(area.left() + before.parts_end(), area.bottom())),
+            Rect::from_min_max(pos2(signs_from, area.top()), area.max),
+        ];
+        return (self.with_hint(response, own_parts), ask);
+    }
+
+    /// Tell what the row is, and at its left end that it can be taken there. Its switch,
+    /// its number and its signs lie on it and speak for themselves, and where the pointer
+    /// is on `own_parts`, the row is silent: two hints at once would hide each other.
+    fn with_hint(&self, row: egui::Response, own_parts: [Rect; 2]) -> egui::Response
+    {
+        let pointer = row.hover_pos();
+        if pointer.is_some_and(|pointer| return own_parts.iter().any(|part| return part.contains(pointer)))
+        {
+            return row;
+        }
+        let place = format!("Place {} of {}", self.rank.saturating_add(1), self.count);
+        if pointer.is_some_and(|pointer| return pointer.x < row.rect.left() + SWITCH_AT)
+        {
+            return row.explained(hints::mods::GRIP.now(place).refused(self.why_not_moved()));
+        }
+        let state = if self.entry.enabled { "on" } else { "off" };
+        return row.explained(hints::mods::ROW.named(&self.display.title).now(format!("{place}, {state}")));
+    }
+
+    /// Why the order cannot be changed at the moment; empty where it can.
+    fn why_not_moved(&self) -> &'static str
+    {
+        return if self.can_move { "" } else { "Only some of the mods are shown. Show all mods to change the order" };
     }
 
     /// Where the row is on the way to its place in the list.
@@ -207,8 +244,8 @@ impl ModRow<'_>
         if !self.can_move
         {
             paint_rank(ui, number.center(), self.rank, colors(ui).muted);
-            let hint = "The mod's place in the whole order. Show all mods to change it";
-            ui.interact(number, rank_id(&self.entry.id), egui::Sense::hover()).on_hover_text(hint);
+            let fixed = ui.interact(number, rank_id(&self.entry.id), egui::Sense::hover());
+            fixed.explained(hints::mods::RANK.now(self.rank_in_words()).refused(self.why_not_moved()));
             return None;
         }
         let typed = self.typed_rank(ui, number);
@@ -218,16 +255,16 @@ impl ModRow<'_>
         let below = Rect::from_min_max(pos2(cell.left(), number.bottom()), pos2(cell.right(), cell.bottom() - 2.0));
         let down_id = egui::Id::new(("mod_down", &self.entry.id));
         for (area, id, icon, target, hint) in [
-            (above, move_up_id(&self.entry.id), Icon::ChevronUp, self.rank.checked_sub(1), "Move up: loads earlier"),
-            (below, down_id, Icon::ChevronDown, (self.rank < last).then(|| return self.rank.saturating_add(1)), "Move down: loads later and wins"),
+            (above, move_up_id(&self.entry.id), Icon::ChevronUp, self.rank.checked_sub(1), &hints::mods::MOVE_UP),
+            (below, down_id, Icon::ChevronDown, (self.rank < last).then(|| return self.rank.saturating_add(1)), &hints::mods::MOVE_DOWN),
         ]
         {
             let Some(target) = target else
             {
                 continue;
             };
-            let arrow = ui.interact(area, id, egui::Sense::click()).on_hover_text(hint);
-            arrow.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, hint));
+            let arrow = ui.interact(area, id, egui::Sense::click()).explained(hint);
+            arrow.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, hint.name));
             let color = if arrow.hovered() || arrow.has_focus() { colors(ui).accent } else { colors(ui).muted };
             if is_near || arrow.has_focus()
             {
@@ -241,6 +278,11 @@ impl ModRow<'_>
         return ask;
     }
 
+    fn rank_in_words(&self) -> String
+    {
+        return format!("Number {} of {}", self.rank.saturating_add(1), self.count);
+    }
+
     /// The number, or the field it is typed into after a click on it.
     fn typed_rank(&self, ui: &mut egui::Ui, area: Rect) -> Option<RowAsk>
     {
@@ -249,7 +291,7 @@ impl ModRow<'_>
         let Some(mut text) = ui.data(|data| return data.get_temp::<String>(id)) else
         {
             let number = ui.interact(area, id, egui::Sense::click()).on_hover_cursor(egui::CursorIcon::Text);
-            let number = number.on_hover_text("The mod's place in the order. Click to type another one");
+            let number = number.explained(hints::mods::RANK.now(self.rank_in_words()));
             number.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Place in the order"));
             let color = if number.hovered() { colors(ui).text } else { colors(ui).muted };
             paint_rank(ui, area.center(), self.rank, color);
@@ -261,7 +303,7 @@ impl ModRow<'_>
             return None;
         };
         let field = text_field(&mut text).id(field_id).horizontal_align(Align::Center).margin(vec2(2.0, 1.0));
-        let field = ui.put(area, field);
+        let field = ui.put(area, field).explained(&hints::mods::RANK_TYPED);
         let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
         if field.lost_focus()
         {
@@ -304,7 +346,7 @@ impl ModRow<'_>
             (false, false) => colors(ui).faint,
         };
         Icon::More.paint(ui.painter(), menu.rect.center(), ICON_SIDE, ink);
-        menu.on_hover_text("What can be done with this mod");
+        menu.explained(&hints::mods::ROW_MENU);
         self.flags.show(&mut side, &self.entry.id);
         if area.width() >= LEAST_FOR_KINDS
         {
@@ -341,26 +383,30 @@ impl ModRow<'_>
     fn menu(&self, ui: &mut egui::Ui) -> Option<RowAsk>
     {
         let mut ask = None;
-        let mut offer = |ui: &mut egui::Ui, is_offered: bool, text: &str, own: RowAsk| {
-            if ui.add_enabled(is_offered, egui::Button::new(text)).clicked()
+        // It is offered where nothing speaks against it.
+        let mut offer = |ui: &mut egui::Ui, why_not: &str, hint: &'static Hint, own: RowAsk| {
+            let entry = ui.add_enabled(why_not.is_empty(), egui::Button::new(hint.name));
+            if entry.explained(Said::from(hint).refused(why_not)).clicked()
             {
                 ask = Some(own);
                 ui.close_menu();
             }
         };
         ui.set_min_width(210.0);
-        offer(ui, true, "Details\u{2026}", RowAsk::Details);
-        offer(ui, true, "Show its files", RowAsk::Files);
-        offer(ui, true, "Show its conflicts", RowAsk::Conflicts);
+        offer(ui, "", &hints::mods::DETAILS, RowAsk::Details);
+        offer(ui, "", &hints::mods::SHOW_FILES, RowAsk::Files);
+        offer(ui, "", &hints::mods::SHOW_CONFLICTS, RowAsk::Conflicts);
         ui.separator();
         let last = self.count.saturating_sub(1);
-        let (can_rise, can_sink) = (self.can_move && self.rank > 0, self.can_move && self.rank < last);
-        offer(ui, can_rise, "Move to the top", RowAsk::MoveTo(0));
-        offer(ui, can_rise, "Move up", RowAsk::MoveTo(self.rank.saturating_sub(1)));
-        offer(ui, can_sink, "Move down", RowAsk::MoveTo(self.rank.saturating_add(1)));
-        offer(ui, can_sink, "Move to the bottom", RowAsk::MoveTo(last));
+        let why_not = self.why_not_moved();
+        let up = if why_not.is_empty() && self.rank == 0 { "It is the first mod already" } else { why_not };
+        let down = if why_not.is_empty() && self.rank >= last { "It is the last mod already" } else { why_not };
+        offer(ui, up, &hints::mods::TO_TOP, RowAsk::MoveTo(0));
+        offer(ui, up, &hints::mods::MOVE_UP, RowAsk::MoveTo(self.rank.saturating_sub(1)));
+        offer(ui, down, &hints::mods::MOVE_DOWN, RowAsk::MoveTo(self.rank.saturating_add(1)));
+        offer(ui, down, &hints::mods::TO_BOTTOM, RowAsk::MoveTo(last));
         ui.separator();
-        offer(ui, true, "Remove from the profile\u{2026}", RowAsk::Remove);
+        offer(ui, "", &hints::mods::REMOVE_FROM_PROFILE, RowAsk::Remove);
         return ask;
     }
 

@@ -7,6 +7,8 @@ use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::cards::{card, fold, overline};
 use super::super::compact_text::{plainly, with_commands};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::overview_tab::enabled_profile_count;
 use super::super::page_parts::{LongList, counted, fold_card};
@@ -41,6 +43,19 @@ impl Told
             Severity::Warning => Self::Warning,
             Severity::Info if finding.fact.is_some() => Self::Fact,
             Severity::Info => Self::Note,
+        };
+    }
+
+    /// What that means for whoever plays.
+    fn in_words(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Error => "It has to be mended",
+            Self::Warning => "It needs a look, and the game can be started",
+            Self::ForMods => "Only mods need it, and none is on yet",
+            Self::Note | Self::Fact => "Nothing is wrong with it",
+            Self::PutAside => "It does not count",
         };
     }
 
@@ -80,14 +95,14 @@ enum FindingAsk
     PutAside(usize, bool),
 }
 
-/// The page where more of a finding stands, by what it is about, and the words that lead there.
-fn page_of(category: &str) -> Option<(UiTab, Icon, &'static str)>
+/// The page where more of a finding stands, by what it is about, and the button that leads there.
+fn page_of(category: &str) -> Option<(UiTab, Icon, &'static Hint)>
 {
     return match category
     {
-        "run" => Some((UiTab::Telemetry, Icon::Telemetry, "See the runs")),
-        "saves" => Some((UiTab::Saves, Icon::Saves, "Open the saves")),
-        "library" | "local-packages" => Some((UiTab::Mods, Icon::Library, "Open the library")),
+        "run" => Some((UiTab::Telemetry, Icon::Telemetry, &hints::health::SEE_RUNS)),
+        "saves" => Some((UiTab::Saves, Icon::Saves, &hints::health::OPEN_SAVES)),
+        "library" | "local-packages" => Some((UiTab::Mods, Icon::Library, &hints::health::OPEN_LIBRARY)),
         _ => None,
     };
 }
@@ -132,7 +147,7 @@ impl ManagerWindow
         let has_mods_on = enabled_profile_count(self) > 0;
         let look = FindingLook { game_root: self.game_root(), window: self, has_mods_on };
         let mut asks = Vec::new();
-        for (kind, title) in [(Told::Error, "Has to be mended"), (Told::Warning, "Needs a look"), (Told::ForMods, "Before the first mod")]
+        for (kind, title) in [(Told::Error, &hints::health::ERRORS), (Told::Warning, &hints::health::WARNINGS), (Told::ForMods, &hints::health::FOR_MODS)]
         {
             let found: Vec<(usize, &Finding)> = of_kind(report, kind, has_mods_on).collect();
             if found.is_empty()
@@ -140,7 +155,7 @@ impl ManagerWindow
                 continue;
             }
             overline(ui, title);
-            let list = LongList::new(ui, title, [found.len(), super::HEALTH_LIST_LIMIT]);
+            let list = LongList::new(ui, title.name, [found.len(), super::HEALTH_LIST_LIMIT]);
             let shown = if asked.is_some() { found.len() } else { list.shown(ui) };
             for (place, finding) in found.into_iter().take(shown)
             {
@@ -152,7 +167,7 @@ impl ManagerWindow
         let notes: Vec<(usize, &Finding)> = of_kind(report, Told::Note, has_mods_on).collect();
         if !notes.is_empty()
         {
-            overline(ui, "Worth knowing");
+            overline(ui, &hints::health::NOTES);
         }
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -163,7 +178,7 @@ impl ManagerWindow
                 let [title, about] = [&finding.title, &finding.detail].map(|text| return plainly(text));
                 let key = format!("{} {place}", finding.id);
                 let is_asked_for = asked.as_deref() == Some(finding.id.as_str());
-                fold_card(icon, &title, &about).keyed(&key).colored(color).asked_for(is_asked_for).told_inside().show(ui, |ui| {
+                fold_card(icon, hints::health::NOTE.named(&title), &about).keyed(&key).colored(color).asked_for(is_asked_for).told_inside().show(ui, |ui| {
                     asks.extend(body(ui, &look, (place, finding)));
                 });
             }
@@ -192,18 +207,22 @@ impl ManagerWindow
 /// A finding that somebody has to act on, with all it says.
 fn open_card(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Finding), is_asked_for: bool) -> Option<FindingAsk>
 {
-    let (icon, color) = Told::of(finding, look.has_mods_on).mark(ui);
+    let kind = Told::of(finding, look.has_mods_on);
+    let (icon, color) = kind.mark(ui);
+    let title = plainly(&finding.title);
+    let said = hints::health::FINDING.named(&title).now(kind.in_words());
     let drawn = ui.scope(|ui| {
         return card(ui, |ui| {
             ui.horizontal_top(|ui| {
-                let (tile, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                let (tile, sign) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                sign.explained(said.clone());
                 let ground = theme::mixed(colors(ui).surface, color, 0.2);
                 ui.painter().rect_filled(tile, egui::CornerRadius::same(theme::CONTROL_CORNER), ground);
                 icon.paint(ui.painter(), tile.center(), ICON_SIDE, theme::ink(ui, color));
                 ui.add_space(4.0);
                 return ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 8.0;
-                    ui.add(egui::Label::new(theme::strong(ui, plainly(&finding.title), theme::SUBTITLE_SIZE)).wrap());
+                    ui.add(egui::Label::new(theme::strong(ui, title.as_str(), theme::SUBTITLE_SIZE)).wrap()).explained(said);
                     return body(ui, look, (place, finding));
                 }).inner;
             }).inner
@@ -227,8 +246,8 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
     if let Some(fix) = &finding.suggested_fix
     {
         ui.horizontal_top(|ui| {
-            Icon::Check.show(ui, ICON_SIDE, colors(ui).accent);
-            ui.add(egui::Label::new(with_commands(ui, fix)).wrap());
+            Icon::Check.show(ui, ICON_SIDE, colors(ui).accent).explained(&hints::health::WHAT_HELPS);
+            ui.add(egui::Label::new(with_commands(ui, fix)).wrap()).explained(&hints::health::WHAT_HELPS);
         });
     }
     // Names of files and numbers, for whoever looks closer.
@@ -236,7 +255,7 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
     if evidence.len() > EVIDENCE_AT_ONCE
     {
         let title = theme::muted(ui, counted(evidence.len(), "line", "lines"));
-        fold(title).id_salt(("evidence", place)).show(ui, |ui| lines_of(ui, &evidence));
+        fold(title).id_salt(("evidence", place)).show(ui, |ui| lines_of(ui, &evidence)).header_response.explained(&hints::health::EVIDENCE);
     }
     else
     {
@@ -246,19 +265,19 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
         if let Some(mod_id) = &finding.install_from
         {
             let from = look.window.title_of_mod(mod_id);
-            let hint = format!("Put what is missing into the game folder, from {from}. You are asked first, and it can be taken out again");
-            if labeled_button(ui, Icon::Import, "Install\u{2026}", Weight::Main).on_hover_text(hint).clicked()
+            let hint = hints::health::INSTALL.now(format!("The files come from {from}"));
+            if labeled_button(ui, Icon::Import, "Install\u{2026}", Weight::Main).explained(hint).clicked()
             {
                 ask = Some(FindingAsk::Install(mod_id.clone()));
             }
         }
         if finding.id == "install.interrupted"
-            && labeled_button(ui, Icon::Undo, "Undo the install\u{2026}", Weight::Main).on_hover_text("Put the game's folder back as it was before the install that was broken off").clicked()
+            && labeled_button(ui, Icon::Undo, "Undo the install\u{2026}", Weight::Main).explained(&hints::health::UNDO_INSTALL).clicked()
         {
             ask = Some(FindingAsk::Recover);
         }
-        if let Some((tab, icon, words)) = page_of(&finding.category)
-            && labeled_button(ui, icon, words, Weight::Plain).clicked()
+        if let Some((tab, icon, hint)) = page_of(&finding.category)
+            && labeled_button(ui, icon, hint.name, Weight::Plain).explained(hint).clicked()
         {
             ask = Some(FindingAsk::Open(tab));
         }
@@ -266,14 +285,12 @@ fn body(ui: &mut egui::Ui, look: &FindingLook<'_>, (place, finding): (usize, &Fi
         let known = egui::Id::new(("file of finding", place, &finding.id, &look.game_root));
         let file = ui.data_mut(|data| return data.get_temp_mut_or_insert_with(known, || return file_of(finding, &look.game_root)).clone());
         if let Some(file) = file
-            && labeled_button(ui, Icon::Folder, "Show the file", Weight::Plain).on_hover_text(file.display().to_string()).clicked()
+            && labeled_button(ui, Icon::Folder, "Show the file", Weight::Plain).explained(hints::health::SHOW_FILE.now(file.display().to_string())).clicked()
         {
             ask = Some(FindingAsk::ShowFile(file));
         }
         if finding.severity != Severity::Error
-            && labeled_button(ui, Icon::EyeOff, "Put aside", Weight::Plain)
-                .on_hover_text("You know this and it does not matter. It no longer counts, on any page, until it says something else. You can bring it back at the end of this list")
-                .clicked()
+            && labeled_button(ui, Icon::EyeOff, "Put aside", Weight::Plain).explained(&hints::health::PUT_ASIDE).clicked()
         {
             ask = Some(FindingAsk::PutAside(place, true));
         }
@@ -289,7 +306,7 @@ fn lines_of(ui: &mut egui::Ui, lines: &[&String])
     let color = colors(ui).muted;
     for line in lines
     {
-        ui.add(egui::Label::new(egui::RichText::new(line.as_str()).monospace().size(theme::SMALL_SIZE).color(color)).wrap());
+        ui.add(egui::Label::new(egui::RichText::new(line.as_str()).monospace().size(theme::SMALL_SIZE).color(color)).wrap()).explained(&hints::health::EVIDENCE);
     }
 }
 
@@ -303,7 +320,7 @@ fn put_aside(ui: &mut egui::Ui, report: &DoctorReport, asks: &mut Vec<FindingAsk
     }
     let state = counted(found.len(), "finding that does not count", "findings that do not count");
     let (icon, color) = Told::PutAside.mark(ui);
-    fold_card(icon, "Put aside", &state).keyed("put_aside").colored(color).show(ui, |ui| {
+    fold_card(icon, hints::health::PUT_ASIDE_LIST.named("Put aside"), &state).keyed("put_aside").colored(color).show(ui, |ui| {
         let list = LongList::new(ui, "put_aside", [found.len(), super::HEALTH_LIST_LIMIT]);
         for (place, finding) in found.into_iter().take(list.shown(ui))
         {
@@ -311,14 +328,15 @@ fn put_aside(ui: &mut egui::Ui, report: &DoctorReport, asks: &mut Vec<FindingAsk
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if !finding.put_aside
                     {
-                        ui.label(theme::muted(ui, "known as harmless"));
+                        ui.label(theme::muted(ui, "known as harmless")).explained(&hints::health::KNOWN_HARMLESS);
                     }
-                    else if labeled_button(ui, Icon::Undo, "Tell it again", Weight::Plain).clicked()
+                    else if labeled_button(ui, Icon::Undo, "Tell it again", Weight::Plain).explained(&hints::health::TELL_AGAIN).clicked()
                     {
                         asks.push(FindingAsk::PutAside(place, false));
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add(egui::Label::new(plainly(&finding.title)).truncate()).on_hover_text(plainly(&finding.detail));
+                        let title = plainly(&finding.title);
+                        ui.add(egui::Label::new(title.as_str()).truncate()).explained(hints::health::ASIDE_FINDING.named(&title).now(plainly(&finding.detail)));
                     });
                 });
             });

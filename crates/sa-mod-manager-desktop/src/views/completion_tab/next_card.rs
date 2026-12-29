@@ -5,19 +5,22 @@
 use eframe::egui;
 use super::ChecklistAction;
 use super::group_cards::GroupSign;
-use super::item_row::{ItemRow, about_item, sign_of_item, small_font};
+use super::item_row::{ItemRow, facts_of_item, sign_of_item, small_font};
 use super::route_card::{PlannedWay, route_card};
 use super::route_wish::route_menu;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{CARD_GAP, card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
+use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, Said, hint_below, title_of_card};
+use super::super::hints;
 use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
 use super::super::icons::Icon;
 use super::super::state_marks::availability_color;
 use super::sections::When;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
-use crate::capabilities::progress::{Availability, Ending, ItemStanding, Urgency};
+use crate::capabilities::progress::{Availability, Ending, ItemStanding, StoryStanding, Urgency};
 use std::collections::BTreeSet;
 
 /// What the checklist is narrowed to, which holds here too, and what the player
@@ -50,9 +53,12 @@ pub(super) struct NextItem<'a>
 }
 
 /// The nearest of each kind, those of the goals first.
-fn next_items<'l>(nearest: &'l [ListedItem], goals: &BTreeSet<String>) -> Vec<NextItem<'l>>
+fn next_items<'l>(nearest: &'l [ListedItem], goals: &BTreeSet<String>, story: Option<&StoryStanding>) -> Vec<NextItem<'l>>
 {
-    let things = nearest.iter().map(|item| return (item.category_id.as_str(), Turn::of(item.standing.as_ref(), item.is_needed)));
+    let things = nearest.iter().map(|item| {
+        let turn = Turn::of(item.standing.as_ref(), item.is_needed);
+        return (item.category_id.as_str(), turn.in_story(story, [&item.category_id, &item.id]));
+    });
     let firsts = first_of_each_kind(things).into_iter();
     let next = firsts.filter_map(|first| {
         let item = nearest.get(first.at)?;
@@ -95,16 +101,18 @@ impl AtRisk
     fn show(&self, ui: &mut egui::Ui) -> egui::Response
     {
         let ink = theme::ink(ui, colors(ui).warning);
+        let name = if self.count == 1 { "1 can soon be lost for good".to_string() } else { format!("{} can soon be lost for good", self.count) };
+        let first = self.first.in_words();
         let row = ItemRow {
             sign: Some(GroupSign::Icon(Icon::Clock)),
-            name: &if self.count == 1 { "1 can soon be lost for good".to_string() } else { format!("{} can soon be lost for good", self.count) },
+            name: &name,
             person: None,
-            below: vec![Piece::new(format!("first with {}", self.first.in_words()), &small_font(), ink)],
+            below: vec![Piece::new(format!("first with {first}"), &small_font(), ink)],
             end: String::new(),
             end_color: ink,
             is_open: None,
         };
-        return row.show(ui).on_hover_text("List what can be done now and no longer later in the story");
+        return row.show(ui).explained(hints::story::AT_RISK.named(name.as_str()).now(format!("The first of it is lost with {first}.")));
     }
 }
 
@@ -137,7 +145,7 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Neares
 pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Vec<MarkerKey>
 {
     let items = nearest_first(checklist, narrowed).map(|nearest| return nearest.items).unwrap_or_default();
-    return next_items(&items, narrowed.goals).iter().take(most).map(|next| return next.item.key()).collect();
+    return next_items(&items, narrowed.goals, checklist.report.story.as_ref()).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
 /// The route that is planned, and what to do next beside it, so many kinds at most.
@@ -159,7 +167,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
 fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
     let Nearest { items: nearest, all, at_risk } = nearest_first(checklist, narrowed)?;
-    let kinds = next_items(&nearest, narrowed.goals);
+    let kinds = next_items(&nearest, narrowed.goals, checklist.report.story.as_ref());
     if kinds.is_empty()
     {
         return None;
@@ -169,9 +177,9 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         ui.spacing_mut().item_spacing.y = 4.0;
         let whole_button = ui.available_width() >= WHOLE_BUTTON;
         ui.horizontal(|ui| {
-            heading(ui, Icon::Locate, "Next up");
+            heading(ui, Icon::Locate, &hints::story::NEXT_UP);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let whole_list = ui.button(format!("All {all}")).on_hover_text("List everything that can be done now by its distance");
+                let whole_list = ui.button(format!("All {all}")).explained(&hints::story::ALL_NOW);
                 if whole_list.clicked()
                 {
                     action = Some(ChecklistAction::ListNearest);
@@ -186,7 +194,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         {
             action = Some(ChecklistAction::List(ChecklistFilter::Ending));
         }
-        ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where())));
+        ui.label(theme::muted(ui, format!("Nearest of its kind to {}", checklist.from_where()))).explained(&hints::story::NEAREST_FROM);
         let goals = kinds.iter().take(most).filter(|next| return next.is_goal).count();
         let others = kinds.iter().take(most).skip(goals);
         let mut words = TurnWords::of(others.map(|next| return (next.turn, next.item.standing.as_ref())));
@@ -194,14 +202,19 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
         {
             let head = match at
             {
-                0 if goals > 0 => Some("Your goals"),
+                0 if goals > 0 => Some(Said::from(&hints::story::NEXT_GOALS)),
                 _ if at < goals => None,
-                _ => words.before(next.turn).or((goals > 0 && at == goals).then_some("Besides your goals")),
+                _ =>
+                {
+                    let of_turn = if next.turn.is_extra { &hints::story::NEXT_EXTRA } else { &hints::story::NEXT_SHORT };
+                    let is_after_goals = goals > 0 && at == goals;
+                    words.before(next.turn).map(|words| return of_turn.named(words)).or(is_after_goals.then_some(Said::from(&hints::story::NEXT_OTHERS)))
+                }
             };
-            if let Some(words) = head
+            if let Some(said) = head
             {
                 ui.add_space(6.0);
-                ui.label(theme::muted(ui, words));
+                ui.label(theme::muted(ui, said.name())).explained(said);
             }
             let row = next_row(ui, checklist, next);
             let (category, item) = (next.item.category_id.clone(), next.item.id.clone());
@@ -224,6 +237,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     let item = next.item;
     let (colors, small) = (colors(ui), small_font());
     let distance = item.place.as_ref().and_then(|place| return place.distance);
+    let away = distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
 
     // What presses comes first; what does not fit beside it is left out.
     // Somebody else than the one who is played is to be changed to first.
@@ -248,11 +262,29 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
         name: &item.name,
         person: item.person.as_deref(),
         below,
-        end: distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres)).unwrap_or_default(),
+        end: away.clone().unwrap_or_default(),
         end_color: colors.muted,
         is_open: None,
     };
-    return row.show(ui).on_hover_ui(|ui| about_item(ui, &item.name, item.standing.as_ref(), item.worth.as_ref()));
+    return row.show(ui).explained_by(|ui| about_next(ui, next, away.as_deref(), checklist.from_where()));
+}
+
+/// The card of a row: the item, how far it is, and what else of its kind can be done now.
+fn about_next(ui: &mut egui::Ui, next: &NextItem<'_>, away: Option<&str>, from: &str)
+{
+    let item = next.item;
+    title_of_card(ui, &item.name);
+    facts_of_item(ui, item.standing.as_ref(), item.worth.as_ref());
+    let ink = colors(ui).text;
+    if let Some(away) = away
+    {
+        row(ui, "Distance", |ui| value(ui, &format!("{away} in a straight line from {from}"), ink));
+    }
+    if next.others > 0
+    {
+        row(ui, "Of its kind", |ui| value(ui, &format!("{} more of {} can be done now", next.others, item.category), ink));
+    }
+    hint_below(ui, &hints::story::NEXT_ITEM);
 }
 
 #[cfg(test)]
@@ -301,7 +333,7 @@ mod tests
         let nearest = [item("races", true), item("jumps", false), item("tags", true), item("jumps", false), item("gyms", true)];
         let kinds = |goals: &[&str]| {
             let goals = goals.iter().map(|goal| return (*goal).to_string()).collect();
-            return next_items(&nearest, &goals).iter().map(|next| return (next.item.name.clone(), next.others)).collect::<Vec<_>>();
+            return next_items(&nearest, &goals, None).iter().map(|next| return (next.item.name.clone(), next.others)).collect::<Vec<_>>();
         };
         let named = |kinds: [(&str, usize); 4]| return kinds.map(|(name, others)| return (name.to_string(), others)).to_vec();
         assert_eq!(kinds(&[]), named([("races", 0), ("tags", 0), ("gyms", 0), ("jumps", 1)]));

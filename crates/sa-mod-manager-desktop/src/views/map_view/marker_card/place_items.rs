@@ -2,12 +2,16 @@
 //! and what is done in one line that opens, for it only takes room from the map.
 
 use eframe::egui::{self, CornerRadius, pos2, vec2};
+use super::standing_words;
 use super::super::MapAction;
 use super::super::category_list::shortened_line;
 use super::super::hover_card::own_part;
 use super::super::markers::look_of_marker;
 use super::super::place::Place;
 use super::super::super::cards::paint_fold_mark;
+use super::super::super::compact_text::as_sentence;
+use super::super::super::hint::Explained;
+use super::super::super::hints::marker_card as hints;
 use super::super::super::scroll_fade::show_faded_in_card;
 use super::super::super::state_marks::Standing;
 use super::super::super::super::theme::{self, colors};
@@ -56,10 +60,13 @@ pub(super) fn place_items(ui: &mut egui::Ui, map: &ShownMap, place: &Place<'_>, 
                 {
                     headed = Some(&item.category);
                     ui.add_space(3.0);
-                    ui.label(egui::RichText::new(map.category_name(&item.category)).size(theme::TINY_SIZE).color(colors(ui).faint));
+                    let category = map.category_name(&item.category);
+                    let words = ui.label(egui::RichText::new(category).size(theme::TINY_SIZE).color(colors(ui).faint));
+                    words.explained(hints::PLACE_KIND.named(category));
                 }
                 let is_selected = std::ptr::eq(*item, selected);
                 let row = item_row(ui, map, item, own_part(&item.item_name, name), is_selected);
+                let row = row.explained(hints::PLACE_ITEM.named(&item.item_name).now(as_sentence(&standing_words(item))));
                 if is_selected && is_new
                 {
                     // One more on either side says that the list goes on.
@@ -74,7 +81,7 @@ pub(super) fn place_items(ui: &mut egui::Ui, map: &ShownMap, place: &Place<'_>, 
         list(ui, &listed);
         if !done.is_empty()
         {
-            if done_row(ui, done.len(), fold, is_open).clicked()
+            if done_row(ui, done.len(), fold, is_open).explained(&hints::PLACE_DONE).clicked()
             {
                 is_open = !is_open;
             }

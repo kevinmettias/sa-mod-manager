@@ -99,5 +99,5 @@ fn another_file_is_compared_with_this_one()
     panel.compare_with(&other).expect("compared");
     let compared = panel.open.as_ref().and_then(|open| return open.compared.as_ref()).expect("beside it");
     assert_eq!(compared.differences.len(), 1);
-    assert_eq!(compared.differences[0].first, 4..7);
+    assert_eq!(compared.differences.first().map(|difference| return difference.first.clone()), Some(4..7));
 }

@@ -4,11 +4,12 @@
 use eframe::egui::{self, RichText};
 use super::{ChecklistAction, look_of};
 use super::group_cards::{GroupSign, KindLeft};
-use super::item_row::{ItemRow, about_item, place_asked, sign_of_item, small_font};
+use super::item_row::{ItemRow, about_item, facts_of_item, place_asked, sign_of_item, small_font};
 use super::sections::{When, listed};
 use super::super::cards::{card, heading};
-use super::super::compact_text::Piece;
-use super::super::fact_table::{HINT_WIDTH, fact_table};
+use super::super::compact_text::{Piece, as_sentence};
+use super::super::hint::{Explained, Hint, title_of_card};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::state_marks::{availability_color, missed_color, urgency_color};
@@ -92,6 +93,13 @@ impl Warning
         let later: Vec<String> = [count, later].into_iter().filter(|told| return !told.is_empty()).collect();
         return Self { at_stake, later: later.join(", "), until, event: event_in_words(&deadline.ending) };
     }
+
+    /// All but what is at stake: `1 more opens later, until “The Green Sabre”, 2 missions away`.
+    fn in_words(&self) -> String
+    {
+        let when = format!("{} {}", self.until, self.event);
+        return if self.later.is_empty() { when } else { format!("{}, {when}", self.later) };
+    }
 }
 
 /// The names of the few. The many are told by their category, when they have one in
@@ -167,10 +175,10 @@ pub(super) fn story_card(ui: &mut egui::Ui, checklist: &Checklist) -> Option<Che
     return card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         let whole = ui.horizontal(|ui| {
-            heading(ui, Icon::Flag, "The story");
+            heading(ui, Icon::Flag, &hints::story::STORY);
             return ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| return ui.button("All missions")).inner;
         });
-        let whole = whole.inner.on_hover_text("Every mission in order, with what it opens and what it ends");
+        let whole = whole.inner.explained(&hints::story::ALL_MISSIONS);
         let action = story_rows(ui, checklist, story);
         return if whole.clicked() { Some(ChecklistAction::ListMissions) } else { action };
     });
@@ -181,7 +189,7 @@ fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -
     let mut action = None;
     if let Some(told) = where_it_waits(story)
     {
-        ui.label(told);
+        ui.label(told.name).explained(told);
     }
     for part in story.parts.iter().filter(|part| return part.state == PartState::Current)
     {
@@ -190,10 +198,10 @@ fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -
     if let Some(mission) = &story.next_mission
     {
         ui.horizontal_wrapped(|ui| {
-            ui.weak("No mission can be played yet; the next:");
+            ui.weak("No mission can be played yet; the next:").explained(&hints::story::STORY_SHUT);
             action = item_link(ui, checklist, mission, None).or(action.take());
             let standing = story.of(&mission.category_id, &mission.id);
-            ui.weak(standing.map(ItemStanding::in_words).unwrap_or_default());
+            ui.weak(standing.map(ItemStanding::in_words).unwrap_or_default()).explained(&hints::story::STORY_SHUT);
         });
     }
     ui.separator();
@@ -206,7 +214,8 @@ fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -
             1 => "1 item can no longer be done in this save".to_string(),
             count => format!("{count} items can no longer be done in this save"),
         };
-        let link = ui.link(RichText::new(text).color(theme::ink(ui, missed_color()))).on_hover_text("List them");
+        let words = RichText::new(text.as_str()).color(theme::ink(ui, missed_color()));
+        let link = ui.link(words).explained(hints::story::MISSED.named(text));
         if link.clicked()
         {
             action = Some(ChecklistAction::List(ChecklistFilter::Missed));
@@ -220,29 +229,31 @@ fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -
 fn current_part(ui: &mut egui::Ui, checklist: &Checklist, part: &PartStanding) -> Option<ChecklistAction>
 {
     let mut action = None;
+    let about = || return hints::story::STORY_PART.named(part.name.as_str()).now(as_sentence(&part_in_words(part)));
     ui.horizontal(|ui| {
         let count = theme::muted(ui, format!("{} of {}", part.done, part.total));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(count);
+            ui.label(count).explained(about());
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(theme::strong(ui, part.name.as_str(), theme::BODY_SIZE)).truncate());
+                ui.add(egui::Label::new(theme::strong(ui, part.name.as_str(), theme::BODY_SIZE)).truncate()).explained(about());
             });
         });
     });
     let width = ui.available_width();
-    progress_bar(ui, width, share_of(part.done, part.total));
+    progress_bar(ui, width, share_of(part.done, part.total)).explained(about());
     if part.next.is_empty()
     {
         return None;
     }
-    ui.label(theme::muted(ui, if part.next.len() == 1 { "Next mission" } else { "Next missions" }));
+    let next = if part.next.len() == 1 { "Next mission" } else { hints::story::NEXT_MISSIONS.name };
+    ui.label(theme::muted(ui, next)).explained(hints::story::NEXT_MISSIONS.named(next));
     for item in part.next.iter().take(NAMES_LISTED)
     {
         action = mission_row(ui, checklist, item).or(action);
     }
     if let Some(more) = part.next.len().checked_sub(NAMES_LISTED).filter(|more| return *more > 0)
     {
-        ui.weak(format!("and {more} more"));
+        ui.weak(format!("and {more} more")).explained(&hints::story::MORE_MISSIONS);
     }
     return action;
 }
@@ -262,8 +273,7 @@ fn mission_row(ui: &mut egui::Ui, checklist: &Checklist, mission: &StoryItem) ->
         end_color: colors(ui).muted,
         is_open: None,
     };
-    let worth = checklist.gains.of_item(&mission.category_id, &mission.id);
-    let row = row.show(ui).on_hover_ui(|ui| about_item(ui, &mission.name, standing, worth));
+    let row = row.show(ui).explained_by(|ui| about_story_item(ui, checklist, mission));
     return place_asked(&row, checklist, &mission.category_id, &mission.id);
 }
 
@@ -292,13 +302,13 @@ fn conditions(ui: &egui::Ui, mission: &StoryItem, standing: Option<&ItemStanding
 }
 
 /// What to say when no part of the story is played now.
-fn where_it_waits(story: &StoryStanding) -> Option<&'static str>
+fn where_it_waits(story: &StoryStanding) -> Option<&'static Hint>
 {
     if story.parts.iter().any(|part| return part.state == PartState::Current)
     {
         return None;
     }
-    return Some(if story.next_mission.is_some() { "The story waits for something else" } else { "The story is told" });
+    return Some(if story.next_mission.is_some() { &hints::story::STORY_WAITS } else { &hints::story::STORY_TOLD });
 }
 
 /// What the story takes away: first what to do before it moves on, then the rest.
@@ -308,25 +318,26 @@ fn warnings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> 
     let warnings = Warnings::of(&deadlines, &pauses);
     if warnings.soon.is_empty() && warnings.later.is_empty()
     {
-        ui.weak("Nothing on this checklist is lost when the story moves on from here.");
+        ui.weak("Nothing on this checklist is lost when the story moves on from here.").explained(&hints::story::NOTHING_LOST);
         return None;
     }
     let mut action = None;
-    for (heading, listed) in [("Do these before the story moves on", &warnings.soon), ("What can still be lost", &warnings.later)]
+    for (head, listed) in [(&hints::story::DO_BEFORE, &warnings.soon), (&hints::story::STILL_LOST, &warnings.later)]
     {
         if listed.is_empty()
         {
             continue;
         }
         ui.add_space(2.0);
-        ui.label(theme::strong(ui, heading, theme::BODY_SIZE));
+        ui.label(theme::strong(ui, head.name, theme::BODY_SIZE)).explained(head);
         for deadline in listed
         {
             let warning = Warning::of(deadline);
             let row = warning_row(ui, checklist, &warning, deadline);
             let key = ("story_warning", &deadline.ending.key, &deadline.ending.again_after);
             let row = row.show_fold(ui, key, |ui| action = warning_details(ui, checklist, deadline).or(action.take()));
-            row.on_hover_text(format!("{} {}", warning.until, warning.event));
+            let hint = if deadline.ending.is_pause() { &hints::story::PAUSES } else { &hints::story::ENDS };
+            row.explained(hint.named(warning.at_stake.as_str()).now(as_sentence(&warning.in_words())));
         }
     }
     if warnings.further > 0
@@ -336,7 +347,7 @@ fn warnings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> 
             1 => "1 more ending lies further ahead".to_string(),
             more => format!("{more} more endings lie further ahead"),
         };
-        let link = ui.link(further).on_hover_text("List everything that can be done now and ends");
+        let link = ui.link(further.as_str()).explained(hints::story::FURTHER_ENDINGS.named(further));
         if link.clicked()
         {
             action = Some(ChecklistAction::List(ChecklistFilter::Ending));
@@ -391,24 +402,24 @@ fn warning_details(ui: &mut egui::Ui, checklist: &Checklist, deadline: &Deadline
     let is_in_title = deadline.ending.away == 0 && !deadline.ending.at_any_time;
     if let Some(mission) = deadline.ending.decided_in.as_ref().filter(|_| return !is_in_title)
     {
-        ui.label(theme::muted(ui, format!("Decided in “{mission}”.")));
+        ui.label(theme::muted(ui, format!("Decided in “{mission}”."))).explained(&hints::story::DECIDED_IN);
     }
     if deadline.ending.is_pause()
     {
-        ui.label(theme::muted(ui, format!("Open again after {}.", listed(&deadline.ending.again_after))));
+        ui.label(theme::muted(ui, format!("Open again after {}.", listed(&deadline.ending.again_after)))).explained(&hints::story::OPENS_AGAIN);
     }
     let kinds = [
-        ("", &deadline.items),
-        ("Open now, closed for a while, then open again until this:", &deadline.again),
-        ("Open later and end with it, too:", &deadline.opening),
-        ("Would open afterwards, and never do then:", &deadline.never),
+        (None, &deadline.items),
+        (Some(&hints::story::ENDS_AFTER_A_PAUSE), &deadline.again),
+        (Some(&hints::story::ENDS_AFTER_OPENING), &deadline.opening),
+        (Some(&hints::story::NEVER_OPENS), &deadline.never),
     ];
     let mut action = None;
-    for (words, items) in kinds.into_iter().filter(|(_, items)| return !items.is_empty())
+    for (head, items) in kinds.into_iter().filter(|(_, items)| return !items.is_empty())
     {
-        if !words.is_empty()
+        if let Some(head) = head
         {
-            ui.weak(words);
+            ui.weak(format!("{}:", head.name)).explained(head);
         }
         for item in items
         {
@@ -430,15 +441,7 @@ pub(super) fn item_link(ui: &mut egui::Ui, checklist: &Checklist, item: &StoryIt
     let color = standing.and_then(|standing| return availability_color(&standing.availability));
     let text = RichText::new(text).color(color.map_or(ui.visuals().text_color(), |mark| return theme::ink(ui, mark)));
     let name = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
-    let name = match standing
-    {
-        Some(standing) => name.on_hover_ui(|ui| {
-            ui.set_width(HINT_WIDTH);
-            ui.label(theme::strong(ui, &item.name, theme::BODY_SIZE));
-            fact_table(ui, standing, |_| return false);
-        }),
-        None => name,
-    };
+    let name = name.explained_by(|ui| about_story_item(ui, checklist, item));
     if !checklist.mapped.contains(&item.category_id)
     {
         return None;
@@ -447,6 +450,21 @@ pub(super) fn item_link(ui: &mut egui::Ui, checklist: &Checklist, item: &StoryIt
     return name.clicked().then(|| {
         return ChecklistAction::ShowOnMap { category: item.category_id.clone(), item: item.id.clone() };
     });
+}
+
+/// The card of an item: when it can be done and what it needs, and what a click does
+/// where the map has it.
+fn about_story_item(ui: &mut egui::Ui, checklist: &Checklist, item: &StoryItem)
+{
+    let standing = checklist.report.story.as_ref().and_then(|story| return story.of(&item.category_id, &item.id));
+    let worth = checklist.gains.of_item(&item.category_id, &item.id);
+    if checklist.mapped.contains(&item.category_id)
+    {
+        about_item(ui, &item.name, standing, worth);
+        return;
+    }
+    title_of_card(ui, &item.name);
+    facts_of_item(ui, standing, worth);
 }
 
 #[cfg(test)]

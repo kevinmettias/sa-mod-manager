@@ -4,6 +4,8 @@
 use eframe::egui::{self, Align, Color32, CornerRadius, Layout, Rect, Sense, Vec2, pos2, vec2};
 use super::award_list::Award;
 use super::super::compact_text::as_sentence;
+use super::super::hint::{Explained, Said};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::{lasting, when};
 use super::super::progress_marks::progress_bar;
@@ -54,24 +56,26 @@ pub(super) fn award_row(
     ui.add_space(4.0);
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 12.0;
-        paint_picture(ui, picture, award.achievement.unlocked);
+        let state = if award.achievement.unlocked { "You have it" } else { "You do not have it yet" };
+        let about = if is_told { hints::steam::AWARD.named(award.achievement.name.as_str()).now(state) } else { Said::from(&hints::steam::AWARD_HIDDEN) };
+        paint_picture(ui, picture, award.achievement.unlocked).explained(about.clone());
         let words = (ui.available_width() - SIDE_WIDTH - 12.0).max(LEAST_WORDS);
         ui.allocate_ui_with_layout(vec2(words, 0.0), Layout::top_down(Align::Min), |ui| {
             ui.set_width(words);
             ui.spacing_mut().item_spacing.y = 3.0;
             if !is_told
             {
-                ui.label(theme::strong(ui, "A hidden achievement", theme::BODY_SIZE));
-                if labeled_button(ui, Icon::Eye, "Show it", Weight::Plain).on_hover_text("It may tell something of the story").clicked()
+                ui.label(theme::strong(ui, hints::steam::AWARD_HIDDEN.name, theme::BODY_SIZE)).explained(about);
+                if labeled_button(ui, Icon::Eye, "Show it", Weight::Plain).explained(&hints::steam::AWARD_SHOW).clicked()
                 {
                     asked = Some(Asked::Reveal(award.achievement.id.clone()));
                 }
                 return;
             }
-            ui.label(theme::strong(ui, award.achievement.name.as_str(), theme::BODY_SIZE));
+            ui.label(theme::strong(ui, award.achievement.name.as_str(), theme::BODY_SIZE)).explained(about.clone());
             if !award.achievement.description.is_empty()
             {
-                ui.add(egui::Label::new(theme::muted(ui, award.achievement.description.as_str())).wrap());
+                ui.add(egui::Label::new(theme::muted(ui, award.achievement.description.as_str())).wrap()).explained(about);
             }
             if !award.achievement.unlocked
             {
@@ -96,9 +100,9 @@ pub(super) fn award_row(
     return asked;
 }
 
-fn paint_picture(ui: &mut egui::Ui, picture: Option<&egui::TextureHandle>, is_unlocked: bool)
+fn paint_picture(ui: &mut egui::Ui, picture: Option<&egui::TextureHandle>, is_unlocked: bool) -> egui::Response
 {
-    let (area, _) = ui.allocate_exact_size(Vec2::splat(PICTURE_SIDE), Sense::hover());
+    let (area, response) = ui.allocate_exact_size(Vec2::splat(PICTURE_SIDE), Sense::hover());
     let colors = colors(ui);
     let corner = CornerRadius::same(theme::CONTROL_CORNER);
     match picture
@@ -119,6 +123,7 @@ fn paint_picture(ui: &mut egui::Ui, picture: Option<&egui::TextureHandle>, is_un
             Icon::Award.paint(ui.painter(), area.center(), PICTURE_SIDE * 0.55, color);
         }
     }
+    return response;
 }
 
 /// How far the save is, and what is left.
@@ -132,25 +137,25 @@ fn standing_lines(ui: &mut egui::Ui, award: &Award<'_>)
             ui.spacing_mut().item_spacing.x = 10.0;
             let words = award.standing.map_or_else(|| return reported_in_words(award), standing_in_words);
             let width = (ui.available_width() * 0.5).min(LONGEST_BAR);
-            progress_bar(ui, width, share);
-            ui.add(egui::Label::new(theme::muted(ui, words)).wrap());
+            progress_bar(ui, width, share).explained(hints::steam::AWARD_PROGRESS.now(words.as_str()));
+            ui.add(egui::Label::new(theme::muted(ui, words.as_str())).wrap()).explained(&hints::steam::AWARD_PROGRESS);
         });
     }
     let Some(standing) = award.standing else
     {
         if let Some(reason) = award.untold
         {
-            ui.add(egui::Label::new(theme::muted(ui, as_sentence(reason))).wrap());
+            ui.add(egui::Label::new(theme::muted(ui, as_sentence(reason))).wrap()).explained(&hints::steam::AWARD_UNTOLD);
         }
         return;
     };
     if !standing.left.is_empty() && !standing.is_met()
     {
-        ui.add(egui::Label::new(theme::muted(ui, left_in_words(standing))).wrap());
+        ui.add(egui::Label::new(theme::muted(ui, left_in_words(standing))).wrap()).explained(&hints::steam::AWARD_LEFT);
     }
     if let Some(also) = &standing.also
     {
-        ui.add(egui::Label::new(theme::muted(ui, as_sentence(also))).wrap());
+        ui.add(egui::Label::new(theme::muted(ui, as_sentence(also))).wrap()).explained(&hints::steam::AWARD_ALSO);
     }
 }
 
@@ -160,13 +165,13 @@ fn ways_to_the_rest(ui: &mut egui::Ui, award: &Award<'_>) -> Option<Asked>
     let standing = award.standing.filter(|standing| return !award.achievement.unlocked && !standing.is_met())?;
     let categories = categories_of(standing)?;
     let mut asked = None;
-    if labeled_button(ui, Icon::Completion, "Checklist", Weight::Plain).on_hover_text("List what is left, with where it is").clicked()
+    if labeled_button(ui, Icon::Completion, "Checklist", Weight::Plain).explained(&hints::steam::AWARD_CHECKLIST).clicked()
     {
         asked = Some(Asked::List(categories.iter().map(|category| return (*category).to_string()).collect()));
     }
     if let [only] = categories.as_slice()
         && award.mapped.is_some_and(|mapped| return mapped.contains(*only))
-        && labeled_button(ui, Icon::Map, "Map", Weight::Plain).on_hover_text("Show what is left, and nothing else").clicked()
+        && labeled_button(ui, Icon::Map, "Map", Weight::Plain).explained(&hints::steam::AWARD_MAP).clicked()
     {
         asked = Some(Asked::OnMap((*only).to_string()));
     }
@@ -227,19 +232,20 @@ fn side_words(ui: &mut egui::Ui, award: &Award<'_>, history: &SteamHistory)
         let unlocked = award.achievement.unlocked_unix;
         let text = unlocked.map_or_else(|| return "Unlocked".to_string(), when);
         let response = ui.add(egui::Label::new(egui::RichText::new(text).size(theme::SMALL_SIZE).color(theme::ink(ui, colors(ui).done))).wrap());
-        if let Some((unix, session)) = unlocked.and_then(|unix| return history.session_at(unix).map(|session| return (unix, session)))
-        {
+        let session = unlocked.and_then(|unix| return history.session_at(unix).map(|session| return (unix, session))).map(|(unix, session)| {
             let into = lasting(unix.saturating_sub(session.started_unix));
             let with = session.profile.as_ref().map(|profile| return format!(", with the profile {profile}")).unwrap_or_default();
-            response.on_hover_text(format!("{into} into that session{with}"));
-        }
+            return format!("{into} into that session{with}.");
+        });
+        let without_date = if unlocked.is_none() { "Steam does not say when it was." } else { "" };
+        response.explained(hints::steam::AWARD_DATE.about(session.unwrap_or_else(|| return without_date.to_string())));
     }
     if let Some(percent) = award.had_by
     {
         let text = egui::RichText::new(format!("{} of all players", percent_in_words(percent))).size(theme::SMALL_SIZE);
         let is_rare = percent < RARE;
         let color = if is_rare { theme::ink(ui, colors(ui).accent) } else { colors(ui).muted };
-        ui.label(text.color(color)).on_hover_text(if is_rare { "Few players have it" } else { "How many of all players have it" });
+        ui.label(text.color(color)).explained(hints::steam::AWARD_HAD_BY.about(if is_rare { "This is a rare one." } else { "" }));
     }
 }
 

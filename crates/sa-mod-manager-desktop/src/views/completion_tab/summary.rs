@@ -2,6 +2,9 @@
 
 use eframe::egui;
 use super::super::cards::card;
+use super::super::compact_text::as_sentence;
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SincePanelState};
@@ -26,8 +29,9 @@ const STEPS_NAMED: usize = 3;
 /// One figure with its bar. It has the name that the filter gives it.
 struct Figure
 {
-    name: &'static str,
-    hint: String,
+    hint: &'static Hint,
+    /// What the hint adds to the figure.
+    now: String,
     /// Items, and no second percentage beside the one in the ring.
     value: String,
     share: f32,
@@ -41,14 +45,13 @@ pub(in crate::views) struct Headline
     pub(in crate::views) figure: String,
     pub(in crate::views) word: &'static str,
     pub(in crate::views) share: f32,
+    /// What the ring is of.
+    about: &'static Hint,
     /// What the count is of.
-    pub(in crate::views) title: &'static str,
+    pub(in crate::views) title: &'static Hint,
     pub(in crate::views) done: usize,
     pub(in crate::views) total: usize,
 }
-
-const WHOLE_CHECKLIST: &str = "The whole checklist";
-const OF_THE_GAME: &str = "What the game counts";
 
 impl Headline
 {
@@ -60,18 +63,44 @@ impl Headline
         let Some((percent, figure)) = game else
         {
             let figure = format!("{:.1}%", report.true_percent_by_item);
-            return Self { figure, word: "complete", share: share_of(done, total), title: WHOLE_CHECKLIST, done, total };
+            let title = &hints::story::WHOLE_CHECKLIST;
+            return Self { figure, word: "complete", share: share_of(done, total), about: &hints::story::ITEMS_PERCENT, title, done, total };
         };
+        let whole = (&hints::story::WHOLE_CHECKLIST, done, total);
         let needed = checklist.data.progress.needed_in_all(report);
-        let (title, done, total) = needed.map_or((WHOLE_CHECKLIST, done, total), |needed| return (OF_THE_GAME, needed.done, needed.total));
+        let (title, done, total) = needed.map_or(whole, |needed| return (&hints::story::COUNTED_BY_GAME, needed.done, needed.total));
         // cast: allow a share needs no more precision than f32
-        return Self { figure: format!("{figure}%"), word: "of the game", share: (percent / 100.0) as f32, title, done, total };
+        let share = (percent / 100.0) as f32;
+        return Self { figure: format!("{figure}%"), word: "of the game", share, about: &hints::story::GAME_PERCENT, title, done, total };
     }
 
-    pub(in crate::views) fn ring(&self, ui: &mut egui::Ui, side: f32) -> egui::Response
+    /// The ring with its figure, and in its hint what that is worked out from.
+    pub(in crate::views) fn ring(&self, ui: &mut egui::Ui, side: f32, report: &ProgressReport) -> egui::Response
     {
-        return figure_ring(ui, side, self.share, &self.figure, self.word);
+        let ring = figure_ring(ui, side, self.share, &self.figure, self.word);
+        return ring.explained(self.about.now(figures_of(report)));
     }
+
+    /// The count and what it is of.
+    pub(in crate::views) fn count(&self) -> Said<'static>
+    {
+        return self.title.now(count_in_words(self.done, self.total));
+    }
+}
+
+/// `147 of 437 are done, 290 are left.`
+fn count_in_words(done: usize, total: usize) -> String
+{
+    return format!("{done} of {total} are done, {} are left.", total.saturating_sub(done));
+}
+
+/// The percentages beside the one in the ring, and the checklist they are of.
+fn figures_of(report: &ProgressReport) -> String
+{
+    let of_items = format!("{:.2}% of all items of the checklist are done", report.true_percent_by_item);
+    let by_category = format!("{:.2}% as the average of its categories", report.true_percent_by_category);
+    let checklist = report.package.as_ref().map(|package| return format!(" The checklist is that of {} {}.", package.id, package.version));
+    return format!("{of_items}, {by_category}.{}", checklist.unwrap_or_default());
 }
 
 /// The figures, and what a click on a step asks to be listed.
@@ -82,18 +111,19 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[Sess
         let mut wanted = None;
         let is_wide = ui.available_width() >= WIDE_CARD;
         ui.horizontal(|ui| {
-            headline.ring(ui, RING_SIDE).on_hover_ui(|ui| about_ring(ui, checklist));
+            headline.ring(ui, RING_SIDE, &checklist.report);
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
-                ui.label(theme::muted(ui, headline.title));
+                ui.label(theme::muted(ui, headline.title.name)).explained(headline.count());
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
-                    ui.label(theme::strong(ui, headline.done.to_string(), theme::DISPLAY_SIZE));
-                    ui.label(egui::RichText::new(format!("of {}", headline.total)).color(colors(ui).muted));
+                    ui.label(theme::strong(ui, headline.done.to_string(), theme::DISPLAY_SIZE)).explained(headline.count());
+                    ui.label(egui::RichText::new(format!("of {}", headline.total)).color(colors(ui).muted)).explained(headline.count());
                 });
                 let left = headline.total.saturating_sub(headline.done);
-                ui.label(theme::muted(ui, if left == 0 { "Everything is done".to_string() } else { format!("{left} left to do") }));
+                let words = if left == 0 { "Everything is done".to_string() } else { format!("{left} left to do") };
+                ui.label(theme::muted(ui, words)).explained(headline.count());
                 super::since::gained_line(ui, since);
             });
             if is_wide
@@ -110,22 +140,6 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist, sessions: &[Sess
     });
 }
 
-fn about_ring(ui: &mut egui::Ui, checklist: &Checklist)
-{
-    let report = &checklist.report;
-    if report.game_percent.is_some()
-    {
-        ui.label("What the game itself shows for this save");
-        ui.label(theme::muted(ui, "It gives some things more weight than others, so this is not the share of the items."));
-    }
-    ui.label(theme::muted(ui, format!("{:.2}% of all items of the checklist, whether or not the game counts them", report.true_percent_by_item)));
-    ui.label(theme::muted(ui, format!("{:.2}% as the average of its categories", report.true_percent_by_category)));
-    if let Some(package) = &report.package
-    {
-        ui.label(theme::muted(ui, format!("Checklist of {} {}", package.id, package.version)));
-    }
-}
-
 /// The categories whose next item adds the most to the game's own percentage.
 /// A click lists one of them.
 fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
@@ -136,7 +150,7 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
         return None;
     }
     ui.add_space(4.0);
-    ui.label(theme::muted(ui, "Adds the most to the game's percentage now"));
+    ui.label(theme::muted(ui, hints::story::BEST_STEPS.name)).explained(&hints::story::BEST_STEPS);
     // Lines that belong together.
     ui.spacing_mut().item_spacing.y = 0.0;
     let mut wanted = None;
@@ -156,7 +170,8 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
             end_color: colors(ui).muted,
             is_open: None,
         };
-        if row.show(ui).on_hover_text("List what is left of it").clicked()
+        let about = hints::story::BEST_STEP.named(category.name.as_str()).now(as_sentence(&gain.in_words()));
+        if row.show(ui).explained(about).clicked()
         {
             wanted = Some(WantedList { region: None, category: Some(category.id.clone()) });
         }
@@ -171,7 +186,7 @@ pub(super) fn game_percentage(ui: &mut egui::Ui, checklist: &Checklist) -> Optio
     let parts = parts_of(checklist).filter(|_| return checklist.report.game_percent.is_some())?;
     return ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.label(theme::muted(ui, "Where it comes from")).on_hover_text("Each part is as wide as what a category adds to the game's percentage, and filled as far as it is done");
+        ui.label(theme::muted(ui, hints::story::GAIN_SOURCES.name)).explained(&hints::story::GAIN_SOURCES);
         return gain_bar(ui, &parts);
     }).inner;
 }
@@ -180,15 +195,15 @@ pub(super) fn game_percentage(ui: &mut egui::Ui, checklist: &Checklist) -> Optio
 fn other_count(checklist: &Checklist, headline: &Headline) -> Option<Figure>
 {
     let needed = checklist.data.progress.needed_in_all(&checklist.report)?;
-    if headline.title == OF_THE_GAME
+    if headline.title == &hints::story::COUNTED_BY_GAME
     {
         let (done, total) = item_totals(&checklist.report);
-        let hint = "Every item that is listed here, whether or not the game counts it".to_string();
-        return Some(Figure { name: WHOLE_CHECKLIST, hint, value: format!("{done} of {total}"), share: share_of(done, total) });
+        let hint = &hints::story::WHOLE_CHECKLIST;
+        return Some(Figure { hint, now: count_in_words(done, total), value: format!("{done} of {total}"), share: share_of(done, total) });
     }
     return Some(Figure {
-        name: OF_THE_GAME,
-        hint: format!("The items the game's own 100% needs: {:.1}% of them are done", needed.percent()),
+        hint: &hints::story::COUNTED_BY_GAME,
+        now: format!("{:.1}% of them are done. {}", needed.percent(), count_in_words(needed.done, needed.total)),
         value: format!("{} of {}", needed.done, needed.total),
         share: share_of(needed.done, needed.total),
     });
@@ -216,14 +231,15 @@ fn figure_line(ui: &mut egui::Ui, figure: &Figure)
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         let words = ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(figure.name).color(colors(ui).muted));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(theme::strong(ui, figure.value.as_str(), theme::BODY_SIZE));
+            let name = ui.label(egui::RichText::new(figure.hint.name).color(colors(ui).muted));
+            let value = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                return ui.label(theme::strong(ui, figure.value.as_str(), theme::BODY_SIZE));
             });
+            return name | value.inner;
         });
-        words.response.on_hover_text(&figure.hint);
         let width = ui.available_width();
-        progress_bar(ui, width, figure.share).on_hover_text(&figure.hint);
+        let bar = progress_bar(ui, width, figure.share);
+        (words.response | words.inner | bar).explained(figure.hint.now(figure.now.as_str()));
     });
 }
 

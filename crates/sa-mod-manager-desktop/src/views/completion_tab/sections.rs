@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 use super::listing::ListedItem;
+use super::super::hint::Hint;
+use super::super::hints;
 use crate::capabilities::progress::{Availability, ItemStanding};
 use crate::capabilities::world_map::MarkerState;
 
@@ -42,6 +44,23 @@ pub(super) struct SectionHead
 {
     pub(super) when: When,
     pub(super) text: String,
+}
+
+impl SectionHead
+{
+    /// What there is to say about a heading of this kind.
+    pub(super) fn hint(&self) -> &'static Hint
+    {
+        return match self.when
+        {
+            When::Now => &hints::completion::SECTION_NOW,
+            When::Later if self.text == hints::completion::SECTION_LATER.name => &hints::completion::SECTION_LATER,
+            When::Later => &hints::completion::SECTION_AFTER,
+            When::Unsaid => &hints::completion::SECTION_UNSAID,
+            When::Missed => &hints::completion::SECTION_MISSED,
+            When::Done => &hints::completion::SECTION_DONE,
+        };
+    }
 }
 
 /// Items of a group that stand together.
@@ -85,11 +104,11 @@ fn head_of(when: When, reason: Option<&Reason>) -> SectionHead
     let text = match (when, reason)
     {
         (_, Some(reason)) => format!("After {}", listed(&reason.after)),
-        (When::Now, None) => "Can be done now".to_string(),
-        (When::Later, None) => "Later".to_string(),
-        (When::Unsaid, None) => "Not known when".to_string(),
-        (When::Missed, None) => "Missed".to_string(),
-        (When::Done, None) => "Done".to_string(),
+        (When::Now, None) => hints::completion::SECTION_NOW.name.to_string(),
+        (When::Later, None) => hints::completion::SECTION_LATER.name.to_string(),
+        (When::Unsaid, None) => hints::completion::SECTION_UNSAID.name.to_string(),
+        (When::Missed, None) => hints::completion::SECTION_MISSED.name.to_string(),
+        (When::Done, None) => hints::completion::SECTION_DONE.name.to_string(),
     };
     return SectionHead { when, text };
 }

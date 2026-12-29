@@ -12,7 +12,9 @@ use super::useful_spots::{count_in_words, serving};
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
 use super::super::compact_text::distance_in_words;
-use super::super::fact_table::{fact_table, risk_row, row, row_of_tiles, value};
+use super::super::fact_table::{explained_row, explained_table, explained_value, risk_row, row_of_tiles};
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints::marker_card as hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::scroll_fade::show_faded_in_card;
@@ -116,8 +118,9 @@ pub(super) fn marker_card(
 
 /// The top of a card: the tile of the category, the name with a line under it,
 /// and the button that closes the card. Returns whether that was clicked.
-pub(super) fn card_head(ui: &mut egui::Ui, tile: impl FnOnce(&mut egui::Ui), name: &str, below: &str) -> bool
+pub(super) fn card_head<'a>(ui: &mut egui::Ui, tile: impl FnOnce(&mut egui::Ui), name: impl Into<Said<'a>>, below: impl Into<Said<'a>>) -> bool
 {
+    let (name, below) = (name.into(), below.into());
     let mut is_closed = false;
     ui.horizontal_top(|ui| {
         tile(ui);
@@ -125,10 +128,10 @@ pub(super) fn card_head(ui: &mut egui::Ui, tile: impl FnOnce(&mut egui::Ui), nam
         ui.vertical(|ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 1.0;
-            ui.add(egui::Label::new(theme::strong(ui, name, theme::SUBTITLE_SIZE)).wrap());
-            ui.add(egui::Label::new(theme::muted(ui, below)).wrap());
+            ui.add(egui::Label::new(theme::strong(ui, name.name(), theme::SUBTITLE_SIZE)).wrap()).titled(name);
+            ui.add(egui::Label::new(theme::muted(ui, below.name())).wrap()).titled(below);
         });
-        is_closed = icon_button(ui, Icon::Close, "Close (Escape)").clicked();
+        is_closed = icon_button(ui, Icon::Close, &hints::CLOSE_CARD).clicked();
     });
     return is_closed;
 }
@@ -144,21 +147,21 @@ fn other_starts(ui: &mut egui::Ui, marker: &MapMarker) -> Option<MapAction>
         return None;
     }
     let mut action = None;
-    row(ui, "Or at", |ui| {
+    explained_row(ui, &hints::OTHER_STARTS, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
             for other in marker.others.iter().take(STARTS_NAMED)
             {
                 let [x, y] = other.world;
                 let name = other.area.clone().unwrap_or_else(|| return format!("{x:.0}, {y:.0}"));
-                if ui.link(name).on_hover_text("Begin there instead, and go to that place").clicked()
+                if ui.link(name).explained(&hints::BEGIN_THERE).clicked()
                 {
                     action = Some(MapAction::BeginAt { place: other.world, marker: MarkerKey::of(marker), goes_there: true });
                 }
             }
             if let Some(more) = marker.others.len().checked_sub(STARTS_NAMED).filter(|more| return *more > 0)
             {
-                ui.label(theme::muted(ui, format!("and {more} more")));
+                ui.label(theme::muted(ui, format!("and {more} more"))).explained(&hints::OTHER_STARTS);
             }
         });
     });
@@ -179,10 +182,11 @@ fn card_rows(
     let beside = whole.items.len().saturating_sub(1);
     let place = if is_alone { Place::alone(map, marker) } else { whole };
     let look = look_of_marker(map, marker);
+    let category = map.category_name(&marker.category);
     let tile = |ui: &mut egui::Ui| {
-        look.tile(ui, TILE_SIDE);
+        look.tile(ui, TILE_SIDE).explained(hints::KIND.named(category));
     };
-    if card_head(ui, tile, place.name(marker), map.category_name(&marker.category))
+    if card_head(ui, tile, hints::ITEM.named(place.name(marker)), hints::KIND.named(category))
     {
         action = Some(MapAction::Deselect);
     }
@@ -190,24 +194,26 @@ fn card_rows(
     if place.is_shared()
     {
         ui.horizontal(|ui| {
-            ui.label(theme::muted(ui, place.summary()));
+            let words = ui.label(theme::muted(ui, place.summary()));
             let width = ui.available_width();
-            progress_bar(ui, width, share_of(place.count(MarkerState::Done), place.items.len()));
+            let bar = progress_bar(ui, width, share_of(place.count(MarkerState::Done), place.items.len()));
+            words.union(bar).explained(&hints::PLACE_SUMMARY);
         });
         action = place_items(ui, map, &place, marker, canvas.height() * ITEMS_SHARE).or(action.take());
         ui.separator();
-        ui.add(egui::Label::new(theme::strong(ui, marker.item_name.as_str(), theme::BODY_SIZE)).wrap());
+        let name = egui::Label::new(theme::strong(ui, marker.item_name.as_str(), theme::BODY_SIZE)).wrap();
+        ui.add(name).explained(hints::SELECTED.named(&marker.item_name));
     }
-    else if beside > 0 && ui.link(format!("and {beside} more at this place")).on_hover_text("Show all of them in this card").clicked()
+    else if beside > 0 && ui.link(format!("and {beside} more at this place")).explained(&hints::MORE_HERE).clicked()
     {
         action = place.items.first().map(|(index, _)| return MapAction::Select(*index));
     }
     ui.horizontal(|ui| {
-        standing_badge(ui, marker);
+        standing_badge(ui, marker).explained(standing_hint(marker));
         if let Some(person) = marker.giver()
         {
-            ui.label(theme::muted(ui, "from"));
-            ui.label(theme::strong(ui, person, theme::BODY_SIZE));
+            let from = ui.label(theme::muted(ui, "from"));
+            from.union(ui.label(theme::strong(ui, person, theme::BODY_SIZE))).explained(hints::GIVER.named(person));
         }
     });
     if let Some(area) = closed_unsaid(map, marker)
@@ -223,7 +229,7 @@ fn card_rows(
     if let Some(standing) = &marker.standing
     {
         let known = |name: &str| return map.model.markers.iter().filter(|marker| return marker.item_name == name).count() == 1;
-        if let Some(name) = fact_table(ui, standing, known)
+        if let Some(name) = explained_table(ui, standing, known)
         {
             action = Some(MapAction::GoToName(name));
         }
@@ -231,18 +237,20 @@ fn card_rows(
     let quiet = colors(ui).muted;
     if let Some(worth) = map.model.gains.of_item(&marker.category, &marker.item_id)
     {
-        row(ui, "Worth", |ui| value(ui, &worth.of_one_in_words(), colors(ui).text));
+        let ink = colors(ui).text;
+        explained_value(ui, &hints::WORTH, &worth.of_one_in_words(), ink);
     }
     match (marker.world, &marker.area)
     {
-        (Some([x, y]), Some(area)) => row(ui, "District", |ui| {
-            if ui.link(area).on_hover_text(format!("Show its boundary on the map. The place is at {x:.0}, {y:.0}")).clicked()
+        (Some([x, y]), Some(area)) => explained_row(ui, &hints::DISTRICT, |ui| {
+            let now = format!("The place itself is at {x:.0}, {y:.0}");
+            if ui.link(area).explained(hints::DISTRICT_LINK.now(now)).clicked()
             {
                 action = Some(MapAction::Outline(area.clone()));
             }
         }),
-        (Some([x, y]), None) => row(ui, "Position", |ui| value(ui, &format!("{x:.0}, {y:.0}"), quiet)),
-        (None, _) => row(ui, "Position", |ui| value(ui, "The game's files give none.", quiet)),
+        (Some([x, y]), None) => explained_value(ui, &hints::POSITION, &format!("{x:.0}, {y:.0}"), quiet),
+        (None, _) => explained_value(ui, &hints::POSITION, "The game's files give none.", quiet),
     }
     action = other_starts(ui, marker).or(action.take());
     if let Some((start, end)) = marker.world.zip(marker.end)
@@ -251,20 +259,21 @@ fn card_rows(
         let length = length.map(|length| return format!("{length} from there, ")).unwrap_or_default();
         let [x, y] = end;
         let place = map.model.district_at(end).map_or_else(|| return format!("at {x:.0}, {y:.0}"), |name| return format!("in {name}"));
-        row(ui, "Ends", |ui| value(ui, &format!("{length}{place}"), quiet));
+        explained_value(ui, &hints::ENDS, &format!("{length}{place}"), quiet);
     }
     for (_, useful) in serving(map, marker)
     {
-        row(ui, &useful.spec.name, |ui| value(ui, &count_in_words(useful), quiet));
+        explained_value(ui, hints::USEFUL_PLACES.named(&useful.spec.name), &count_in_words(useful), quiet);
     }
     if !marker.characters.is_empty()
     {
-        row(ui, "Playable by", |ui| value(ui, &marker.characters.join(", "), colors(ui).text));
+        let ink = colors(ui).text;
+        explained_value(ui, &hints::PLAYABLE_BY, &marker.characters.join(", "), ink);
     }
     if !near.is_empty()
     {
         ui.add_space(2.0);
-        row_of_tiles(ui, "Nearby", nearby::TILE_SIDE, |ui| action = near_tiles(ui, map, near).or(action.take()));
+        row_of_tiles(ui, &hints::NEARBY, nearby::TILE_SIDE, |ui| action = near_tiles(ui, map, near).or(action.take()));
     }
     // What is told ends here, and what can be done with it begins.
     ui.add_space(6.0);
@@ -272,16 +281,20 @@ fn card_rows(
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {
-        ui.weak(format!("Not known one by one: {reason}."));
+        ui.weak(format!("Not known one by one: {reason}.")).explained(&hints::COUNT_ONLY);
     }
     else if marker.state == MarkerState::Unknown || by_hand.is_some()
     {
-        ui.weak("The save does not record this item. You can mark it yourself:");
+        ui.weak("The save does not record this item. You can mark it yourself:").explained(&hints::OWN_MARK);
         ui.horizontal(|ui| {
             let mut marked = by_hand;
-            for (done, text) in [(None, "Not known"), (Some(true), "Done"), (Some(false), "Missing")]
+            for (done, text, hint) in [
+                (None, "Not known", &hints::NOT_KNOWN),
+                (Some(true), "Done", &hints::OWN_DONE),
+                (Some(false), "Missing", &hints::OWN_MISSING),
+            ]
             {
-                choice(ui, &mut marked, done, text, None);
+                choice(ui, &mut marked, done, text, None).explained(hint.named(text));
             }
             if marked != by_hand
             {
@@ -302,9 +315,16 @@ fn card_rows(
 }
 
 /// The chip that says how an item stands.
-pub(super) fn standing_badge(ui: &mut egui::Ui, marker: &MapMarker)
+pub(super) fn standing_badge(ui: &mut egui::Ui, marker: &MapMarker) -> egui::Response
 {
-    badge(ui, &standing_words(marker), standing_ink(ui, marker));
+    let ink = standing_ink(ui, marker);
+    return badge(ui, &standing_words(marker), ink);
+}
+
+/// What the word on that chip means.
+fn standing_hint(marker: &MapMarker) -> &'static Hint
+{
+    return if is_known_to_be_open(marker) { &hints::CAN_BE_DONE } else { Standing::of(marker).hint() };
 }
 
 fn standing_words(marker: &MapMarker) -> String
@@ -350,7 +370,7 @@ fn unfolded(ui: &mut egui::Ui, marker: &MapMarker) -> bool
     {
         risk_row(ui, standing);
     }
-    if labeled_button(ui, Icon::ChevronDown, "More", Weight::Plain).on_hover_text("When, where and with what it can be done").clicked()
+    if labeled_button(ui, Icon::ChevronDown, "More", Weight::Plain).explained(hints::MORE_FACTS.named("More")).clicked()
     {
         ui.data_mut(|data| data.insert_temp(id, true));
     }
@@ -396,19 +416,19 @@ fn mark_in_save(
         let color = colors(ui).accent;
         let mut is_taken_back = false;
         ui.horizontal_wrapped(|ui| {
-            badge(ui, text, color);
-            is_taken_back = ui.button("Take it back").clicked();
+            badge(ui, text, color).explained(hints::WAITING_MARK.named(text));
+            is_taken_back = ui.button("Take it back").explained(&hints::TAKE_BACK).clicked();
         });
         return is_taken_back.then_some(MapAction::WantSelected(!done));
     }
     let done = marker.state != MarkerState::Done;
     let button = if done
     {
-        labeled_button(ui, Icon::Check, "Mark done in the save", Weight::Plain)
+        labeled_button(ui, Icon::Check, "Mark done in the save", Weight::Plain).explained(&hints::MARK_DONE)
     }
     else
     {
-        labeled_button(ui, Icon::Close, "Mark not done in the save", Weight::Plain)
+        labeled_button(ui, Icon::Close, "Mark not done in the save", Weight::Plain).explained(&hints::MARK_NOT_DONE)
     };
     return button.clicked().then_some(MapAction::WantSelected(done));
 }

@@ -5,6 +5,8 @@ use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
 use super::super::super::state::{InfrastructureItem, UiTab};
 use super::super::cards::overline;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{ICON_SIDE, Icon};
 use super::super::scan_findings::{issues_of_scripts, warnings_in_words};
 use super::{GameInstall, RuntimeCapability};
@@ -16,14 +18,19 @@ struct Finding
     /// Nothing is wrong, or there is nothing to say yet.
     is_quiet: bool,
     text: String,
-    hint: String,
+    hint: &'static Hint,
 }
 
 impl Finding
 {
-    fn quiet(text: String) -> Self
+    fn quiet(text: String, hint: &'static Hint) -> Self
     {
-        return Self { is_quiet: true, text, hint: String::new() };
+        return Self { is_quiet: true, text, hint };
+    }
+
+    fn warning(text: String, hint: &'static Hint) -> Self
+    {
+        return Self { is_quiet: false, text, hint };
     }
 
     /// Draw the line. Returns whether what it warns of is to be shown.
@@ -31,11 +38,11 @@ impl Finding
     {
         if self.is_quiet
         {
-            ui.label(theme::muted(ui, &self.text));
+            ui.label(theme::muted(ui, &self.text)).explained(self.hint.named(&self.text));
             return false;
         }
         let text = egui::RichText::new(&self.text).color(colors(ui).warning);
-        return ui.selectable_label(false, text).on_hover_text(&self.hint).clicked();
+        return ui.selectable_label(false, text).explained(self.hint.named(&self.text)).clicked();
     }
 }
 
@@ -57,7 +64,7 @@ impl ManagerWindow
     {
         let context = crate::game::GameContext::resolve(&self.game_root());
         ui.columns_const(|[left, right]| {
-            overline(left, "Game setup");
+            overline(left, &hints::mods::SETUP_THERE);
             if let Some(err) = context.ambiguity_error()
             {
                 left.colored_label(left.visuals().warn_fg_color, err.to_string());
@@ -70,7 +77,7 @@ impl ManagerWindow
                     _ => setup_lines(left, &self.state.infrastructure),
                 }
             }
-            overline(right, "Last scan");
+            overline(right, &hints::mods::LAST_SCAN);
             self.findings(right);
         });
     }
@@ -83,13 +90,9 @@ impl ManagerWindow
         let loader_name = categories.loader_folders().label().to_string();
         let loader = match &self.loader_log
         {
-            None => Finding::quiet(format!("{loader_name}: not read yet")),
-            Some(log) if log.is_clean() => Finding::quiet(format!("{loader_name}: its last run was clean")),
-            Some(log) => Finding {
-                is_quiet: false,
-                text: format!("{loader_name}: {}", warnings_in_words(log)),
-                hint: format!("Show what {loader_name} wrote"),
-            },
+            None => Finding::quiet(format!("{loader_name}: not read yet"), &hints::mods::LOADER_FOUND),
+            Some(log) if log.is_clean() => Finding::quiet(format!("{loader_name}: its last run was clean"), &hints::mods::LOADER_FOUND),
+            Some(log) => Finding::warning(format!("{loader_name}: {}", warnings_in_words(log)), &hints::mods::LOADER_FOUND),
         };
         if loader.show(ui)
         {
@@ -99,12 +102,12 @@ impl ManagerWindow
         let script_name = categories.for_capability(RuntimeCapability::ScriptInventory).map_or_else(|| return "Scripts".to_string(), |category| return category.label());
         let scripts = match &self.script_diagnostics
         {
-            None => Finding::quiet(format!("{script_name}: not read yet")),
-            Some(found) if found.is_empty() => Finding::quiet(format!("{script_name}: nothing is wrong")),
+            None => Finding::quiet(format!("{script_name}: not read yet"), &hints::mods::SCRIPTS_FOUND),
+            Some(found) if found.is_empty() => Finding::quiet(format!("{script_name}: nothing is wrong"), &hints::mods::SCRIPTS_FOUND),
             Some(found) =>
             {
                 let count = issues_of_scripts(found);
-                Finding { is_quiet: false, text: format!("{script_name}: {count} to look at"), hint: format!("Show what is wrong with {script_name}") }
+                Finding::warning(format!("{script_name}: {count} to look at"), &hints::mods::SCRIPTS_FOUND)
             }
         };
         if scripts.show(ui)
@@ -120,12 +123,11 @@ impl ManagerWindow
         let stray = self.overwrite_files.len();
         let stray = if stray == 0
         {
-            Finding::quiet("Every file in the game's folder is known".to_string())
+            Finding::quiet("Every file in the game's folder is known".to_string(), &hints::mods::STRAY_FOUND)
         }
         else
         {
-            let hint = "Files in the game's folder that no mod brought. The Play page lists them".to_string();
-            Finding { is_quiet: false, text: format!("{stray} files belong to no mod"), hint }
+            Finding::warning(format!("{stray} files belong to no mod"), &hints::mods::STRAY_FOUND)
         };
         if stray.show(ui)
         {
@@ -137,10 +139,11 @@ impl ManagerWindow
 /// A game whose package declares no loader to look for.
 fn described_game(ui: &mut egui::Ui, install: &GameInstall)
 {
-    ui.label(&install.display_name);
+    ui.label(&install.display_name).explained(hints::mods::GAME_FOUND.named(&install.display_name));
     for variant in &install.variants
     {
-        ui.label(theme::muted(ui, format!("{} ({})", variant.display_name, variant.id)));
+        let name = format!("{} ({})", variant.display_name, variant.id);
+        ui.label(theme::muted(ui, &name)).explained(hints::mods::GAME_VARIANT.named(&name));
     }
 }
 
@@ -156,13 +159,15 @@ fn setup_lines(ui: &mut egui::Ui, items: &[InfrastructureItem])
     {
         let (icon, color): (Icon, Color32) = if item.present { (Icon::Check, colors(ui).done) } else { (Icon::Close, colors(ui).warning) };
         let line = ui.horizontal(|ui| {
-            icon.show(ui, ICON_SIDE * 0.85, color);
-            ui.label(&item.label);
+            let mut words = icon.show(ui, ICON_SIDE * 0.85, color) | ui.label(&item.label);
             if !item.present
             {
-                ui.label(theme::muted(ui, "not there"));
+                words |= ui.label(theme::muted(ui, "not there"));
             }
+            return words;
         });
-        line.response.on_hover_text(item.path.display().to_string());
+        let place = item.path.display();
+        let now = if item.present { format!("It is there: {place}") } else { format!("Missing. It belongs at {place}") };
+        (line.inner | line.response).explained(hints::mods::SETUP_LINE.named(&item.label).now(now));
     }
 }

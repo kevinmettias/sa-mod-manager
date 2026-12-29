@@ -4,6 +4,8 @@
 use eframe::egui::{self, vec2};
 use super::super::window::{Leaving, ManagerWindow, SavePlace};
 use super::chips::Chip;
+use super::hint::{Explained, Said};
+use super::hints;
 use super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::page_parts::told;
 use super::save_editor::changes;
@@ -23,7 +25,7 @@ const STEPS: [(Icon, &str); 3] = [
 pub(super) fn dialog<Answer>(
     context: &egui::Context,
     (id, width): (&str, f32),
-    (icon, title): (Icon, &str),
+    (icon, title): (Icon, Said<'_>),
     draw: impl FnOnce(&mut egui::Ui) -> Option<Answer>,
 ) -> (Option<Answer>, bool)
 {
@@ -32,8 +34,9 @@ pub(super) fn dialog<Answer>(
         ui.spacing_mut().item_spacing = vec2(8.0, 10.0);
         ui.horizontal(|ui| {
             let color = colors(ui).accent;
-            icon.show(ui, ICON_SIDE * 1.2, color);
-            ui.label(theme::strong(ui, title, theme::TITLE_SIZE));
+            let sign = icon.show(ui, ICON_SIDE * 1.2, color);
+            let words = ui.label(theme::strong(ui, title.name(), theme::TITLE_SIZE));
+            sign.union(words).explained(title);
         });
         return draw(ui);
     });
@@ -45,22 +48,16 @@ pub(super) fn dialog<Answer>(
 /// agreed to that.
 pub(super) fn protection_chip(ui: &mut egui::Ui, is_changing: bool, has_staged: bool) -> bool
 {
-    let (chip, meaning) = match (is_changing, has_staged)
+    let (chip, said) = match (is_changing, has_staged)
     {
-        (false, _) => (
-            Chip::new("Protected", false).icon(Icon::Lock),
-            "No click changes this save. Click here to start changing it; you are asked first",
-        ),
+        (false, _) => (Chip::new("Protected", false).icon(Icon::Lock), Said::from(&hints::saves::PROTECTED)),
         (true, true) => (
             Chip::new("Changing", true).icon(Icon::LockOpen),
-            "Changes are collected for this save, and none is written yet. Apply or drop them, and it can be protected again",
+            hints::saves::CHANGING.refused("Changes wait for this save. Apply or drop them, and it can be protected again"),
         ),
-        (true, false) => (
-            Chip::new("Changing", true).icon(Icon::LockOpen),
-            "Ticks and edits are collected for this save until you apply them. Click here to protect it again",
-        ),
+        (true, false) => (Chip::new("Changing", true).icon(Icon::LockOpen), Said::from(&hints::saves::CHANGING)),
     };
-    return chip.show(ui).on_hover_text(meaning).clicked();
+    return chip.show(ui).explained(said).clicked();
 }
 
 impl ManagerWindow
@@ -84,8 +81,10 @@ impl ManagerWindow
         let (name, place) = (question.name.clone(), question.place.in_short());
         let whole_place = question.place.describe();
         let not_again = &mut question.not_again;
-        let (answer, is_left) = dialog(context, ("start_changing", QUESTION_WIDTH), (Icon::Lock, "Change this save?"), |ui| {
-            ui.label(theme::strong(ui, &name, theme::BODY_SIZE)).on_hover_text(&whole_place);
+        let title = Said::from(&hints::saves::START_QUESTION);
+        let (answer, is_left) = dialog(context, ("start_changing", QUESTION_WIDTH), (Icon::Lock, title), |ui| {
+            let asked = ui.label(theme::strong(ui, &name, theme::BODY_SIZE));
+            asked.explained(hints::saves::ASKED_SAVE.named(name.as_str()).about(whole_place.as_str()));
             told(ui, &place);
             for (icon, step) in STEPS
             {
@@ -95,11 +94,11 @@ impl ManagerWindow
                     ui.add(egui::Label::new(step).wrap());
                 });
             }
-            ui.checkbox(not_again, "Do not ask again for this save until the manager is closed");
+            ui.checkbox(not_again, "Do not ask again for this save until the manager is closed").explained(&hints::saves::NOT_AGAIN);
             return ui
                 .horizontal(|ui| {
-                    let starts = labeled_button(ui, Icon::Edit, "Start changing this save", Weight::Main).clicked();
-                    let stops = labeled_button(ui, Icon::Close, "Cancel", Weight::Plain).clicked();
+                    let starts = labeled_button(ui, Icon::Edit, "Start changing this save", Weight::Main).explained(&hints::saves::START_CHANGING).clicked();
+                    let stops = labeled_button(ui, Icon::Close, "Cancel", Weight::Plain).explained(&hints::window::CANCEL).clicked();
                     return if starts { Some(true) } else { stops.then_some(false) };
                 })
                 .inner;
@@ -129,28 +128,26 @@ impl ManagerWindow
             Leaving::Save(_) => ("Show another save?", "Drop them and go on"),
             Leaving::Editor => ("Close the save editor?", "Drop them"),
         };
-        let (answer, is_left) = dialog(context, ("leaving_changes", QUESTION_WIDTH), (Icon::Warning, title), |ui| {
+        let (answer, is_left) = dialog(context, ("leaving_changes", QUESTION_WIDTH), (Icon::Warning, hints::saves::LEAVING.named(title)), |ui| {
             let wait = if count == 1 { "waits" } else { "wait" };
             ui.add(egui::Label::new(format!("{} {wait} to be written to the save. Nothing of it is in the save yet.", changes(count))).wrap());
             return ui
                 .horizontal_wrapped(|ui| {
                     let mut answer = None;
-                    if labeled_button(ui, Icon::Saves, "Apply to save\u{2026}", Weight::Main).on_hover_text("Look at the changes first, then write them").clicked()
+                    if labeled_button(ui, Icon::Saves, "Apply to save\u{2026}", Weight::Main).explained(&hints::saves::LEAVE_APPLY).clicked()
                     {
                         answer = Some(LeavingAnswer::Apply);
                     }
-                    if labeled_button(ui, Icon::Remove, drops, Weight::Plain).clicked()
+                    if labeled_button(ui, Icon::Remove, drops, Weight::Plain).explained(hints::saves::LEAVE_DROP.named(drops)).clicked()
                     {
                         answer = Some(LeavingAnswer::Drop);
                     }
                     if leaving == Leaving::Editor
-                        && labeled_button(ui, Icon::Clock, "Keep them for later", Weight::Plain)
-                            .on_hover_text("They are there when the editor is opened again, until the manager is closed")
-                            .clicked()
+                        && labeled_button(ui, Icon::Clock, "Keep them for later", Weight::Plain).explained(&hints::saves::KEEP_LATER).clicked()
                     {
                         answer = Some(LeavingAnswer::Keep);
                     }
-                    if labeled_button(ui, Icon::Edit, "Go on changing", Weight::Plain).clicked()
+                    if labeled_button(ui, Icon::Edit, "Go on changing", Weight::Plain).explained(&hints::saves::STAY).clicked()
                     {
                         answer = Some(LeavingAnswer::Stay);
                     }

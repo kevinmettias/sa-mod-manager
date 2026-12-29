@@ -2,6 +2,8 @@
 
 use eframe::egui::{self, Align, Align2, CornerRadius, FontId, Layout, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use super::ImportAsk;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, arc, labeled_button};
 use super::super::mod_tile::cut;
 use crate::theme::{self, colors};
@@ -73,13 +75,13 @@ pub(super) fn drop_place(ui: &mut egui::Ui, is_empty: bool, asks: &mut Vec<Impor
     };
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(buttons).layout(Layout::right_to_left(Align::Center)));
     row.spacing_mut().item_spacing.x = 8.0;
-    if labeled_button(&mut row, Icon::Folder, "A folder\u{2026}", Weight::Plain).on_hover_text("The folder of a mod that is unpacked already").clicked()
+    if labeled_button(&mut row, Icon::Folder, "A folder\u{2026}", Weight::Plain).explained(&hints::import::CHOOSE_FOLDER).clicked()
     {
         asks.push(ImportAsk::ChooseFolder);
     }
     let weight = if is_empty { Weight::Main } else { Weight::Plain };
-    if labeled_button(&mut row, Icon::File, "Choose files\u{2026}", weight).on_hover_text("One package or several of them").clicked()
-        || place.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+    if labeled_button(&mut row, Icon::File, "Choose files\u{2026}", weight).explained(&hints::import::CHOOSE_FILES).clicked()
+        || place.on_hover_cursor(egui::CursorIcon::PointingHand).explained(&hints::import::DROP).clicked()
     {
         asks.push(ImportAsk::ChooseFiles);
     }

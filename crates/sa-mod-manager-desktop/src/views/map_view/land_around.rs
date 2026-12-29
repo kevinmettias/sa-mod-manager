@@ -14,12 +14,15 @@ use super::name_motion::NameMotion;
 use super::name_room::Obstacles;
 use super::markers::{HOVER_GROWTH, at_opacity, draw_marker, look_of_marker};
 use super::open_sea::draw_open_sea;
+use super::painted_sign::{PaintedSign, at_pointer};
 use super::route_line::{along_the_route, draw_way_ahead};
 use super::rows_in_sight::{RowsInSight, size_of_marks, steady_part};
 use super::stop_numbers::StopNumbers;
 use super::way_sign::WaySign;
 use super::super::cards::{card, heading};
 use super::super::completion_tab::map_link;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::page_outline::{PageOutline, come_out_of_outline};
 use super::super::state_marks::Standing;
@@ -257,15 +260,16 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 let around = map.as_ref().filter(|map| return map.model.players.iter().any(|player| return !player.is_start));
                 let around = around.map(|map| return format!("Around {}", map.from_where()));
-                heading(ui, Icon::Map, title.unwrap_or(around.as_deref().unwrap_or("The map")));
+                let title = title.unwrap_or(around.as_deref().unwrap_or("The map"));
+                heading(ui, Icon::Map, hints::map::LAND_AROUND.named(title));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).clicked()
+                    if labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).explained(&hints::map::OPEN_MAP).clicked()
                     {
                         opened = Some(Opened::Map);
                     }
                     // Where the route is seen it can be taken away, with one button.
                     let has_button = self.map_panel.route.is_some() && !has_stops_beside;
-                    is_ended = has_button && icon_button(ui, Icon::Remove, "Remove route").clicked();
+                    is_ended = has_button && icon_button(ui, Icon::Remove, &hints::map::END_ROUTE).clicked();
                 });
             });
             let width = ui.available_width();
@@ -280,6 +284,7 @@ impl ManagerWindow
             {
                 ui.painter().rect_filled(canvas, CornerRadius::same(theme::CONTROL_CORNER), colors(ui).sunken);
                 PageOutline::begin(ui, OUTLINE).told(canvas.center(), READING);
+                response.explained(hints::map::LAND_PICTURE.now("The map is still being read."));
                 return;
             };
             let markers: Vec<&MapMarker> = places.iter().filter_map(|key| return map.marker(key)).filter(|marker| return map.place(marker).is_some()).collect();
@@ -292,9 +297,14 @@ impl ManagerWindow
             textures.finish();
             self.map_panel.textures = textures;
             come_out_of_outline(ui, OUTLINE, (canvas, theme::CONTROL_CORNER), colors(ui).sunken);
+            let is_on_a_mark = pointed.is_some();
             if response.clicked()
             {
                 opened = Some(pointed.map_or(Opened::Map, Opened::Marker));
+            }
+            if !is_on_a_mark
+            {
+                response.explained(&hints::map::LAND_PICTURE);
             }
         });
         if is_ended
@@ -465,6 +475,7 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     {
         note(&painter, pos2(at.x, at.y - PLAYER_ROOM / 2.0), Align2::CENTER_BOTTOM, &text);
     }
+    let sign_area = sign.as_ref().map(|sign| return sign.area);
     if let Some(sign) = sign
     {
         sign.draw(&painter, is_sign_pointed);
@@ -475,9 +486,13 @@ fn draw_land(ui: &egui::Ui, land: &Land<'_>, textures: &mut MapTextures, (canvas
     if let Some(marker) = under
     {
         let words = panel.pins.note(&marker.category, &marker.item_id);
-        response.on_hover_ui_at_pointer(|ui| marker_hint(ui, map, marker, words));
+        at_pointer(&response, (&marker.category, &marker.item_id)).explained_by(|ui| marker_hint(ui, map, marker, words));
     }
     let next = next.first().copied().filter(|_| return is_sign_pointed);
+    if let Some(area) = sign_area.filter(|_| return next.is_some())
+    {
+        PaintedSign::new(area, &hints::map::WAY_SIGN).explain(&response);
+    }
     return under.or(next).map(MarkerKey::of);
 }
 

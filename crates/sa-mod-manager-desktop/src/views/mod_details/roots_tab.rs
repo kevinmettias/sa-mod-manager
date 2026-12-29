@@ -4,6 +4,8 @@
 use eframe::egui;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_parts::{fold_card, titled_card, told};
 use super::{ReadmeOrderEntry, option_tree_lines};
@@ -13,7 +15,7 @@ impl ManagerWindow
 {
     pub(super) fn mod_details_roots_tab(&mut self, ui: &mut egui::Ui, item: &ModConfigItem)
     {
-        titled_card(ui, Icon::Game, "Into the game", |ui| {
+        titled_card(ui, Icon::Game, &hints::mods::INTO_THE_GAME, |ui| {
             told(ui, "The folders and files of the mod, and where each goes. A change is used from the next start on.");
             self.install_locations(ui, item);
         });
@@ -23,7 +25,7 @@ impl ManagerWindow
         {
             let count = if options.len() == 1 { "1 part".to_string() } else { format!("{} parts", options.len()) };
             let about = format!("{count} its author leaves to you. They are used only when they are chosen at the import");
-            fold_card(Icon::Content, "Parts to choose", &about).show(ui, |ui| {
+            fold_card(Icon::Content, &hints::mods::PARTS_TO_CHOOSE, &about).show(ui, |ui| {
                 for line in option_tree_lines(options)
                 {
                     ui.add(egui::Label::new(egui::RichText::new(line).monospace().size(theme::SMALL_SIZE)).wrap());
@@ -42,10 +44,10 @@ fn order_card(ui: &mut egui::Ui, order: &[ReadmeOrderEntry])
     {
         return;
     }
-    titled_card(ui, Icon::Route, "The order its author asks for", |ui| {
+    titled_card(ui, Icon::Route, &hints::mods::ASKED_ORDER, |ui| {
         for entry in order
         {
-            ui.add(egui::Label::new(format!("Load it {} {}", entry.kind, entry.target)).wrap()).on_hover_text(&entry.evidence);
+            ui.add(egui::Label::new(format!("Load it {} {}", entry.kind, entry.target)).wrap()).explained(hints::mods::IN_ITS_TEXTS.now(&entry.evidence));
         }
     });
 }

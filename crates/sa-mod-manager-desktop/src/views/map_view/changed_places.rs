@@ -9,10 +9,14 @@ use crate::capabilities::progress::ItemSteps;
 use std::collections::BTreeMap;
 use super::mark_motion::beat;
 use super::markers::{draw_count, look_of_marker};
+use super::painted_sign::PaintedSign;
+use super::super::hint::Said;
+use super::super::hints;
 use super::super::icons::{Icon, arc};
 use super::super::state_marks::Standing;
-use super::super::super::theme::colors;
+use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, News, ShownMap};
+use crate::capabilities::world_map::MapMarker;
 
 /// The least and the largest radius of a tick.
 const SMALLEST: f32 = 7.5;
@@ -77,6 +81,36 @@ fn changed_places(panel: &MapPanelState, map: &ShownMap) -> Vec<(Pos2, ChangedPl
     return places.into_values().collect();
 }
 
+/// What the tick or the ring over a mark says, for the card of that mark.
+fn changed_in_words(panel: &MapPanelState, map: &ShownMap, marker: &MapMarker) -> Option<&'static str>
+{
+    let place = marker.world?;
+    if panel.selected.as_ref().is_some_and(|key| return key.is(marker))
+    {
+        return None;
+    }
+    let is_here = |index: usize| return map.model.markers.get(index).is_some_and(|other| return other.world == Some(place));
+    let here: Vec<News> = panel.changes.as_ref()?.all().iter().filter(|change| return is_here(change.marker)).map(|change| return change.news).collect();
+    // On the map a tick lies over a ring too.
+    let shown = here.iter().find(|news| return **news == News::Done).or(here.first())?;
+    return Some(match shown
+    {
+        News::Done => "The green tick: something was done here since the save before.",
+        News::Further { .. } => "The blue ring: this is further along than in the save before, and the ring is filled as far.",
+        News::Opened => "The blue ring: something opened up here since the save before.",
+    });
+}
+
+/// The same as a line of that card, where there is something to say.
+pub(super) fn changed_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap, marker: &MapMarker)
+{
+    if let Some(words) = changed_in_words(panel, map, marker)
+    {
+        ui.separator();
+        ui.add(egui::Label::new(theme::muted(ui, words)).wrap());
+    }
+}
+
 impl ChangedPlaces
 {
     /// `radius` is that of the markers.
@@ -97,6 +131,21 @@ impl ChangedPlaces
     {
         let side = 2.0 * (self.radius + RING_OUT + RING / 2.0);
         return self.points.iter().map(move |(point, _)| return Rect::from_center_size(*point, egui::Vec2::splat(side)));
+    }
+
+    /// The tick or the ring that the pointer is on, where nothing else of the map lies under it.
+    pub(super) fn sign_at(&self, pointer: Pos2) -> Option<PaintedSign>
+    {
+        let reach = self.radius + RING_OUT;
+        let (point, place) = self.points.iter().rev().find(|(point, _)| return point.distance(pointer) <= reach)?;
+        let name = match (place.done, place.left)
+        {
+            (1.., _) => "Something was done here",
+            (_, Some((_, share))) if share < 1.0 => "Further along here",
+            _ => "Something opened up here",
+        };
+        let room = Rect::from_center_size(*point, egui::Vec2::splat(2.0 * reach));
+        return Some(PaintedSign::new(room, Said::from(&hints::map::CHANGED_PLACE).named(name)));
     }
 
     pub(super) fn draw(self, ui: &egui::Ui, painter: &egui::Painter, map: &ShownMap)
@@ -168,6 +217,8 @@ mod tests
         panel.changes = Some(MapChanges::sample(&map, &[0, 1, 3]));
         let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
         assert_eq!(places, [ChangedPlace { done: 2, left: None }], "and one without a place is only in the list");
+        let told = |index: usize| return map.model.markers.get(index).and_then(|marker| return changed_in_words(&panel, &map, marker));
+        assert!(told(0).is_some_and(|words| return words.contains("green tick")) && told(2).is_none(), "{:?} {:?}", told(0), told(2));
         panel.select(map.model.markers.first().expect("the sample has markers"));
         let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
         assert_eq!(places, [ChangedPlace { done: 1, left: None }]);

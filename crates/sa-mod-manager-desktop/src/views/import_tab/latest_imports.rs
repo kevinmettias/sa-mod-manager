@@ -1,6 +1,8 @@
 //! What stands beside the lists while no package is looked at: the mods that came in last.
 
 use eframe::egui;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
 use super::super::page_parts::{ListLine, list_lines, nothing_here, titled_card, told};
@@ -32,7 +34,7 @@ impl ManagerWindow
         }
         let mut opened = None;
         show_faded(ui, egui::ScrollArea::vertical().id_salt("latest_imports").auto_shrink(false), |ui| {
-            titled_card(ui, Icon::Clock, "Imported last", |ui| {
+            titled_card(ui, Icon::Clock, &hints::import::IMPORTED_LAST, |ui| {
                 told(ui, "Click a package at the left, and what it brings into the game stands here instead, before anything is written.");
                 ui.add_space(2.0);
                 list_lines(ui, |ui| {
@@ -49,12 +51,13 @@ impl ManagerWindow
                         };
                         let about = format!("{}  \u{b7}  {state}", ago(*at));
                         let line = ListLine { icon: Icon::Library, color, title: &display.title, told: &about, is_chosen: false };
-                        line.show(ui, |ui| {
-                            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).on_hover_text("Its files, texts, conflicts and notes").clicked()
+                        let shown = line.show(ui, |ui| {
+                            if labeled_button(ui, Icon::Edit, "Details", Weight::Plain).explained(&hints::import::DETAILS).clicked()
                             {
                                 opened = Some(id.clone());
                             }
                         });
+                        shown.explained(hints::import::IMPORTED_MOD.named(&display.title).now(&about));
                     }
                 });
             });

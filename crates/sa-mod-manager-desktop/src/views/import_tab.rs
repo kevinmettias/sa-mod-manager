@@ -6,6 +6,8 @@ use eframe::egui::{self, vec2};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use super::cards::CARD_GAP;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{counted, page_head};
 use super::scroll_fade::show_faded;
@@ -94,11 +96,11 @@ impl ManagerWindow
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         let mut asks = Vec::new();
         let settled = self.import.settled();
-        page_head(ui, "Import", "Look at what a mod brings, then let it in. Nothing of the game changes until you play", |ui| {
+        page_head(ui, &hints::import::IMPORT, "Look at what a mod brings, then let it in. Nothing of the game changes until you play", |ui| {
             if settled > 1
             {
                 let text = format!("Import all {settled}");
-                if labeled_button(ui, Icon::Import, &text, Weight::Main).on_hover_text("Import them one after another, and switch them on").clicked()
+                if labeled_button(ui, Icon::Import, &text, Weight::Main).explained(hints::import::IMPORT_ALL.named(&text)).clicked()
                 {
                     asks.push(ImportAsk::EveryImport);
                 }

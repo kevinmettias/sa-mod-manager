@@ -4,12 +4,15 @@
 
 use eframe::egui::{self, Pos2, pos2, vec2};
 use super::MapAction;
+use super::card_beside::said_beside;
 use super::category_list::{shortened_line, whole_words};
 use super::marker_list::{BADGE, ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
 use super::markers::look_of_marker;
 use super::route_line::way_to;
 use super::super::cards::heading;
 use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
+use super::super::hint::Explained;
+use super::super::hints::map_lists as hints;
 use super::super::icons::Icon;
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
@@ -57,7 +60,7 @@ impl NextPlaces
         nearest.retain(|index| return map.model.markers.get(*index).is_some_and(|marker| return marker.world.is_some()));
         sort_by_distance(map, &mut nearest);
         let markers = nearest.iter().filter_map(|index| return map.model.markers.get(*index));
-        let firsts = first_of_each_kind(markers.map(|marker| return (marker.category.as_str(), turn_of(marker))));
+        let firsts = first_of_each_kind(markers.map(|marker| return (marker.category.as_str(), turn_of(map, marker))));
         let is_by_kind = firsts.len() >= LEAST_ROWS;
         if is_by_kind
         {
@@ -66,7 +69,7 @@ impl NextPlaces
         else
         {
             // Each waits for its turn here as well.
-            nearest.sort_by_key(|index| return map.model.markers.get(*index).map(turn_of));
+            nearest.sort_by_key(|index| return map.model.markers.get(*index).map(|marker| return turn_of(map, marker)));
         }
         let is_goal = |index: &usize| return map.model.markers.get(*index).is_some_and(|marker| return panel.goals.contains(&marker.category));
         nearest.sort_by_key(|index| return !is_goal(index));
@@ -75,9 +78,10 @@ impl NextPlaces
     }
 }
 
-fn turn_of(marker: &MapMarker) -> Turn
+fn turn_of(map: &ShownMap, marker: &MapMarker) -> Turn
 {
-    return Turn::of(marker.standing.as_ref(), marker.is_needed);
+    let turn = Turn::of(marker.standing.as_ref(), marker.is_needed);
+    return turn.in_story(map.model.progress.story.as_ref(), [&marker.category, &marker.item_id]);
 }
 
 /// Less than this is too little for the categories with the block over them, and with
@@ -155,8 +159,12 @@ pub(super) fn next_in_one_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map
             ui.painter().galley(at, galley, inks.text);
         }
         ui.painter().galley(pos2(to, middle - far.size().y / 2.0), far, inks.text);
-        let hint = if next.goals > 0 { "Go to the nearest of your goals that you can do now" } else { "Go to the nearest thing that you can do now" };
-        if response.on_hover_text(hint).clicked()
+        let whom = map.other_near(marker).unwrap_or(map.from_where());
+        let away = way_to(map, marker).map(|way| return format!("{way} away from {whom}"));
+        let goal = (next.goals > 0).then(|| return "One of your goals".to_string());
+        let now = [away, goal].into_iter().flatten().collect::<Vec<String>>().join("\n");
+        said_beside(&response, Some((map, marker, None)), hints::NEXT_LINE.named(&marker.item_name).now(now));
+        if response.clicked()
         {
             action = Some(MapAction::GoTo(index));
         }
@@ -167,7 +175,7 @@ pub(super) fn next_in_one_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map
 /// The button that lists everything that can be done now.
 fn whole_list(ui: &mut egui::Ui, panel: &mut MapPanelState, all: usize)
 {
-    if ui.button(format!("All {all}")).on_hover_text("List everything on this map that can be done now by its distance").clicked()
+    if ui.button(format!("All {all}")).explained(&hints::ALL_NOW).clicked()
     {
         (panel.listing, panel.nearest_first, panel.only_now) = (MapListing::Markers, true, true);
     }
@@ -228,21 +236,21 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
     }
     ui.add_space(gap);
     ui.horizontal(|ui| {
-        heading(ui, Icon::Locate, "Next up");
+        heading(ui, Icon::Locate, &hints::NEXT_UP);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             whole_list(ui, panel, next.all);
         });
     });
     let from = map.from_where();
     let nearest = if next.is_by_kind { "Nearest of its kind to" } else { "Nearest to" };
-    ui.label(theme::muted(ui, format!("{nearest} {from}, in a straight line")));
+    ui.label(theme::muted(ui, format!("{nearest} {from}, in a straight line"))).explained(&hints::NEXT_FROM);
     ui.add_space(2.0);
     let mut action = None;
     // The gap of these rows is not that of what comes after them.
     let spacing = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, ROW_GAP);
     let listed = || return next.rows.iter().take(most).filter_map(|index| return Some((*index, map.model.markers.get(*index)?)));
     let others = listed().skip(next.goals);
-    let mut words = TurnWords::of(others.map(|(_, marker)| return (turn_of(marker), marker.standing.as_ref())));
+    let mut words = TurnWords::of(others.map(|(_, marker)| return (turn_of(map, marker), marker.standing.as_ref())));
     let mut room = most;
     for (at, (index, marker)) in listed().enumerate()
     {
@@ -251,7 +259,7 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
         {
             0 if next.goals > 0 => Some("Your goals"),
             _ if at < next.goals => None,
-            _ => words.before(turn_of(marker)).or((at > 0 && at == next.goals).then_some("Besides your goals")),
+            _ => words.before(turn_of(map, marker)).or((at > 0 && at == next.goals).then_some("Besides your goals")),
         };
         let taken = if words.is_some() { 2 } else { 1 };
         if room < taken
@@ -262,7 +270,7 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
         if let Some(words) = words
         {
             ui.add_space(4.0);
-            ui.label(theme::muted(ui, words));
+            ui.label(theme::muted(ui, words)).explained(hints::NEXT_PART.named(words));
         }
         let distance = way_to(map, marker);
         let look = RowLook {

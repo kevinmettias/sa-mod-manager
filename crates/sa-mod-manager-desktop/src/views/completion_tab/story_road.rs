@@ -5,11 +5,14 @@
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::{CardRow, ChecklistAction, ItemGroup, ListMaps, look_of};
 use super::group_cards::{CARD_HEIGHT, GroupSign, paint_sign};
-use super::item_row::{about_item, place_asked, sign_of_item};
+use super::item_row::{facts_of_item, place_asked, sign_of_item};
 use super::listing::{story_key, worth_in_figures};
 use super::region_table::WantedList;
 use super::sections::{When, when_of};
 use super::super::cards::CARD_GAP;
+use super::super::fact_table::{row, value};
+use super::super::hint::{Explained, Hint, Said, hint_below, title_of_card};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::mod_tile::cut;
 use super::super::state_marks::missed_color;
@@ -46,8 +49,16 @@ const MARK_HEIGHT: f32 = 24.0;
 const MARK_GAP: f32 = 6.0;
 const MARK_TILE: f32 = 15.0;
 
-/// How many names the words over a mark list.
+/// How many names a hint lists before it counts the rest.
 const NAMES_LISTED: usize = 12;
+
+/// The first of these names and how many more there are.
+fn first_names<'n>(names: impl ExactSizeIterator<Item = &'n str>) -> String
+{
+    let more = names.len().saturating_sub(NAMES_LISTED);
+    let names = names.take(NAMES_LISTED).collect::<Vec<&str>>().join(", ");
+    return if more == 0 { names } else { format!("{names} and {more} more") };
+}
 
 /// What stands on one line of the road.
 #[derive(Debug, PartialEq)]
@@ -160,39 +171,35 @@ impl<'a> Mark<'a>
         };
     }
 
-    /// What stands before the first of its kind.
-    fn lead(&self) -> &'static str
+    fn hint(&self) -> &'static Hint
     {
         return match self
         {
-            Self::Items { is_end: true, .. } => "Last chance",
-            Self::Items { is_end: false, .. } => "Opens",
-            Self::Person(_) => "New",
+            Self::Items { is_end: true, .. } => &hints::story::LAST_CHANCE,
+            Self::Items { is_end: false, .. } => &hints::story::OPENS,
+            Self::Person(_) => &hints::story::NEW_PERSON,
         };
     }
 
-    fn explain(&self, ui: &mut egui::Ui)
+    /// What stands before the first of its kind.
+    fn lead(&self) -> &'static str
     {
-        match self
+        return self.hint().name;
+    }
+
+    /// Its own hint, which names all that it stands for.
+    fn said(&self) -> Said<'_>
+    {
+        let said = self.hint().named(self.words().0);
+        return match self
         {
-            Self::Person(name) =>
-            {
-                ui.label(format!("{name} gives missions from then on"));
-            }
+            Self::Person(name) => said.now(format!("{name} gives missions once this one is done.")),
             Self::Items { items, is_end } =>
             {
-                let lead = if *is_end { "Can no longer be done after this mission" } else { "Can be done once this mission is done" };
-                ui.label(theme::muted(ui, lead));
-                for item in items.iter().take(NAMES_LISTED)
-                {
-                    ui.label(&item.name);
-                }
-                if let Some(more) = items.len().checked_sub(NAMES_LISTED).filter(|more| return *more > 0)
-                {
-                    ui.label(theme::muted(ui, format!("and {more} more")));
-                }
+                let names = first_names(items.iter().map(|item| return item.name.as_str()));
+                said.now(format!("{} {names}.", if *is_end { "This mission ends" } else { "This mission opens" }))
             }
-        }
+        };
     }
 
     /// The place of the only one, or the list of the category.
@@ -261,9 +268,11 @@ fn place_marks<'a, 'm>(ui: &egui::Ui, marks: &'m [Mark<'a>], width: f32) -> (Vec
 
 impl PlacedMark<'_, '_>
 {
-    /// Draw it from `origin` on. Returns what a click on it asks for.
-    fn show(self, ui: &egui::Ui, origin: egui::Pos2, id: egui::Id, checklist: &Checklist) -> Option<ChecklistAction>
+    /// Draw it from `origin` on. Returns what a click on it asks for, and whether the
+    /// pointer is on it.
+    fn show(self, ui: &egui::Ui, origin: egui::Pos2, id: egui::Id, checklist: &Checklist) -> (Option<ChecklistAction>, bool)
     {
+        let mut is_pointed = false;
         let colors = colors(ui);
         let moved = |at: egui::Pos2| return pos2(origin.x + at.x, origin.y + at.y);
         let place = Rect::from_min_size(moved(self.place.min), self.place.size());
@@ -279,8 +288,9 @@ impl PlacedMark<'_, '_>
         if let Some(lead) = self.lead
         {
             let at = moved(self.lead_at);
-            let height = lead.size().y;
-            painter.galley(pos2(at.x, at.y - height / 2.0), lead, colors.faint);
+            let word = Rect::from_min_size(pos2(at.x, at.y - lead.size().y / 2.0), lead.size());
+            painter.galley(word.min, lead, colors.faint);
+            is_pointed = ui.interact(word, id.with("lead"), egui::Sense::hover()).explained(self.mark.hint()).hovered();
         }
         let warns = matches!(self.mark, Mark::Items { is_end: true, .. });
         let edge = if warns { theme::mixed(colors.line, colors.warning, 0.6) } else { colors.line };
@@ -306,8 +316,9 @@ impl PlacedMark<'_, '_>
             let height = count.size().y;
             painter.galley(pos2(words_end + 6.0, place.center().y - height / 2.0), count, colors.muted);
         }
-        let response = response.on_hover_ui(|ui| self.mark.explain(ui));
-        return if response.clicked() { self.mark.asked(checklist) } else { None };
+        let response = response.explained(self.mark.said());
+        let asked = if response.clicked() { self.mark.asked(checklist) } else { None };
+        return (asked, is_pointed || response.hovered());
     }
 }
 
@@ -351,6 +362,35 @@ impl StopKind
             // The road leads through a part that is being played.
             Self::Part { state, .. } => state != PartState::Later,
             Self::Mission { when, .. } | Self::Run(when) => when == When::Done,
+        };
+    }
+
+    /// What its colour and its shape mean, and how this one stands.
+    fn said(self) -> Said<'static>
+    {
+        return match self
+        {
+            Self::Part { state, number, is_complete } =>
+            {
+                let stands = match state
+                {
+                    PartState::Done if is_complete => "Its missions are done, and nothing else is left in it.",
+                    PartState::Done => "Its missions are over, but other things are left to do in it.",
+                    PartState::Current => "The story is in this part now.",
+                    PartState::Later => "The story has not come to this part yet.",
+                };
+                hints::story::STOP_PART.named(format!("Part {number} of the story")).now(stands)
+            }
+            Self::Mission { when, changes_something } => hints::story::STOP_MISSION.now(match when
+            {
+                When::Done => "This mission is done.",
+                When::Now => "This mission can be played now.",
+                When::Missed => "This mission can no longer be played in this save.",
+                When::Later if changes_something => "This mission comes later, and something opens or ends with it.",
+                When::Later => "This mission comes later.",
+                When::Unsaid => "The save does not tell how this mission stands.",
+            }),
+            Self::Run(when) => hints::story::STOP_RUN.now(if when == When::Done { "These missions are done." } else { "These missions come later." }),
         };
     }
 
@@ -420,9 +460,12 @@ fn paint_rail(ui: &egui::Ui, x: f32, stops: &[Stop], behind: egui::layers::Shape
     });
     ui.painter().set(behind, Shape::Vec(segments.collect()));
     let seen = ui.clip_rect().y_range().expand(PART_NODE * 2.0);
-    for stop in stops.iter().filter(|stop| return seen.contains(stop.y))
+    for (index, stop) in stops.iter().enumerate().filter(|(_, stop)| return seen.contains(stop.y))
     {
-        stop.kind.paint(ui, pos2(x, stop.y));
+        let at = pos2(x, stop.y);
+        stop.kind.paint(ui, at);
+        let area = Rect::from_center_size(at, Vec2::splat(PART_NODE * 2.0));
+        ui.interact(area, ui.id().with(("story-stop", index)), egui::Sense::hover()).explained(stop.kind.said());
     }
 }
 
@@ -504,15 +547,42 @@ fn mission_row(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding, 
     }
     let origin = pos2(cell.left() + marks_from, if is_beside { cell.top() + 6.0 } else { cell.top() + ROW_HEIGHT });
     let row = response.id;
-    let mut asked = None;
+    let (mut asked, mut is_on_mark) = (None, false);
     for (index, mark) in placed.into_iter().enumerate()
     {
-        asked = mark.show(ui, origin, row.with(index), checklist).or(asked);
+        let (asks, is_pointed) = mark.show(ui, origin, row.with(index), checklist);
+        (asked, is_on_mark) = (asks.or(asked), is_on_mark || is_pointed);
     }
-    let standing = story.of(&mission.category_id, &mission.id);
-    let worth = checklist.gains.of_item(&mission.category_id, &mission.id);
-    let response = response.on_hover_ui(|ui| about_item(ui, &mission.name, standing, worth));
+    // A mark lies over the row and has a hint of its own: never two of them at once.
+    let response = if is_on_mark { response } else { response.explained_by(|ui| about_mission(ui, checklist, story, (mission, when))) };
     return asked.or_else(|| return place_asked(&response, checklist, &mission.category_id, &mission.id));
+}
+
+/// The card of a mission: when it can be played, what it needs, who gives it, and what a
+/// click does.
+fn about_mission(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding, (mission, when): (&StoryItem, When))
+{
+    let standing = story.of(&mission.category_id, &mission.id);
+    title_of_card(ui, &mission.name);
+    facts_of_item(ui, standing, checklist.gains.of_item(&mission.category_id, &mission.id));
+    let ink = colors(ui).text;
+    if let Some(giver) = story.giver_of(&mission.category_id, &mission.id)
+    {
+        row(ui, "Given by", |ui| value(ui, giver, ink));
+    }
+    let stands = match when
+    {
+        When::Done => "Done in this save",
+        When::Now => "Can be played now",
+        When::Missed => "Can no longer be played in this save",
+        When::Later => "Comes later in the story",
+        When::Unsaid => "The save does not tell how it stands",
+    };
+    row(ui, "Mission", |ui| value(ui, stands, ink));
+    if checklist.mapped.contains(&mission.category_id)
+    {
+        hint_below(ui, &hints::story::ROAD_MISSION);
+    }
 }
 
 /// The name of a mission, and behind it who gives it and what it adds to the game's own
@@ -554,6 +624,9 @@ fn run_row(ui: &mut egui::Ui, missions: &[Milestone], when: When, is_open: bool)
     {
         return response.clicked();
     }
+    let hint = if when == When::Done { &hints::story::RUN_DONE } else { &hints::story::RUN_LATER };
+    let names = first_names(missions.iter().map(|milestone| return milestone.mission.name.as_str()));
+    let response = response.explained(hint.named(told.as_str()).now(format!("{names}.")));
     let (painter, colors) = (ui.painter(), colors(ui));
     if response.hovered() || response.has_focus()
     {

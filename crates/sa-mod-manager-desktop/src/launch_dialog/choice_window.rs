@@ -5,6 +5,8 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Key, Rect, Strok
 use crate::prelude::*;
 use crate::theme::{self, Colors, colors};
 use crate::views::Icon;
+use crate::views::hint::{Explained, Hint};
+use crate::views::hints::window as hints;
 use crate::window::PanelLoad;
 use super::banner::{Banner, EDGE};
 use super::profiles_at_hand::{ProfileAtHand, ProfilesAtHand, mods_told};
@@ -55,6 +57,18 @@ impl LaunchChoice
     const fn needs_profile(self) -> bool
     {
         return matches!(self, Self::Play | Self::PlayWithMap);
+    }
+
+    /// What it does, what it is good for, and when it is the right one.
+    fn hint(self) -> &'static Hint
+    {
+        return match self
+        {
+            Self::Play => &hints::CHOICE_PLAY,
+            Self::PlayWithMap => &hints::CHOICE_MAP,
+            Self::Manager => &hints::CHOICE_MANAGER,
+            Self::NoMods => &hints::CHOICE_NO_MODS,
+        };
     }
 
     /// What it is called, and what comes of it.
@@ -251,7 +265,7 @@ impl ChoiceWindow
             ui.memory_mut(|memory| memory.toggle_popup(menu));
         }
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, format!("Profile: {name}")));
-        let response = response.on_hover_text("Play another profile. It becomes the active one");
+        let response = response.explained(hints::PLAY_ANOTHER.now(&name));
         egui::popup_below_widget(ui, menu, &response, egui::PopupCloseBehavior::CloseOnClick, |ui| {
             // The menu is as wide as the row it belongs to, with its own edge.
             let width = cell.width() - ui.spacing().menu_margin.sum().x - 2.0;
@@ -283,6 +297,7 @@ impl ChoiceWindow
             None => name.to_string(),
         };
         let is_able = ui.is_enabled();
+        let response = response.explained(choice.hint().named(&name).refused(if is_able { "" } else { "No profile is chosen above" }));
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, is_able, &name));
         let is_moved_over = response.hovered() && self.is_mouse_moved && ui.input(|input| return input.pointer.delta() != Vec2::ZERO);
         if is_able && (is_moved_over || response.gained_focus())

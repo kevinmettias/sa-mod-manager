@@ -7,6 +7,8 @@ use super::ImportAsk;
 use super::super::cards::{card, heading};
 use super::super::chips::{badge, badge_width};
 use super::super::compact_text::as_sentence;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, icon_button};
 use super::super::mod_tile::cut;
 use super::super::moments::ago;
@@ -40,13 +42,13 @@ pub(super) fn downloads_card(ui: &mut egui::Ui, tray: &mut ImportTray, asks: &mu
             Some(folder) => format!("In {}", folder.file_name().map_or_else(|| return folder.display().to_string(), |name| return name.to_string_lossy().to_string())),
         };
         ui.horizontal(|ui| {
-            heading(ui, Icon::Folder, &title);
+            heading(ui, Icon::Folder, hints::import::DOWNLOADS.named(&title));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if icon_button(ui, Icon::Edit, "Look into another folder").clicked()
+                if icon_button(ui, Icon::Edit, &hints::import::OTHER_FOLDER).clicked()
                 {
                     asks.push(ImportAsk::OtherDownloads);
                 }
-                if own.is_some() && icon_button(ui, Icon::Undo, "Look into the Downloads folder again").clicked()
+                if own.is_some() && icon_button(ui, Icon::Undo, &hints::import::USUAL_FOLDER).clicked()
                 {
                     asks.push(ImportAsk::UsualDownloads);
                 }
@@ -59,7 +61,7 @@ pub(super) fn downloads_card(ui: &mut egui::Ui, tray: &mut ImportTray, asks: &mu
         }
         let Some((_, packages)) = &tray.downloads.packages else
         {
-            told(ui, "Reading the folder\u{2026}");
+            ui.add(egui::Label::new(theme::muted(ui, "Reading the folder\u{2026}")).wrap()).explained(&hints::import::READING_FOLDER);
             return;
         };
         if packages.is_empty()
@@ -70,7 +72,7 @@ pub(super) fn downloads_card(ui: &mut egui::Ui, tray: &mut ImportTray, asks: &mu
         if packages.len() >= WITH_SEARCH
         {
             let width = ui.available_width() - SEARCH_MARGINS;
-            search_field(ui, &mut tray.downloads.search, width, "Find a download");
+            search_field(ui, &mut tray.downloads.search, width, &hints::import::SEARCH_DOWNLOADS);
         }
         let words = tray.downloads.search.trim().to_lowercase();
         let is_found = |package: &&DownloadedPackage| {
@@ -132,6 +134,12 @@ fn download_line(ui: &mut egui::Ui, package: &DownloadedPackage, is_brought: boo
         let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));
         badge(&mut side, text, color);
     }
-    let hint = if is_brought { format!("{file}\nClick to look at it") } else { format!("{file}\nClick to see what it brings") };
-    return line.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint).clicked();
+    let state = match (is_brought, package.is_known)
+    {
+        (true, _) => "\nIt is on this page already, and a click shows it",
+        (false, true) => "\nIts mod is in the library already",
+        (false, false) => "",
+    };
+    let said = hints::import::DOWNLOAD.named(&package.title).now(format!("{file}\n{about}{state}"));
+    return line.on_hover_cursor(egui::CursorIcon::PointingHand).explained(said).clicked();
 }

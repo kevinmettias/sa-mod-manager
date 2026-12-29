@@ -5,6 +5,8 @@
 use eframe::egui;
 use super::super::state::UiTab;
 use super::super::window::ManagerWindow;
+use super::hint::Explained;
+use super::hints;
 use super::icons::Icon;
 use super::page_parts::notice_with;
 use crate::prelude::{FolderLoaderLogSummary, RuntimeCapability, ScriptDiagnostics};
@@ -53,16 +55,17 @@ fn warned_lines(ui: &mut egui::Ui, log: &FolderLoaderLogSummary, loader_label: &
     }
     let warning = colors(ui).warning;
     notice_with(ui, Icon::Warning, warning, |ui| {
-        ui.label(theme::strong(ui, format!("{loader_label} wrote this down when the game last ran"), theme::BODY_SIZE));
+        let title = theme::strong(ui, format!("{loader_label} wrote this down when the game last ran"), theme::BODY_SIZE);
+        ui.label(title).explained(hints::content::LOADER_WARNED.now(warnings_in_words(log)));
         for line in log.errors.iter().chain(&log.warnings).take(MOST_LINES)
         {
-            ui.add(egui::Label::new(line).wrap());
+            ui.add(egui::Label::new(line).wrap()).explained(&hints::content::LOADER_LINE);
         }
         let more = count.saturating_sub(MOST_LINES);
         if more > 0 || log.truncated
         {
             let told = if more > 0 { format!("And {more} more in its log.") } else { "Its log goes on.".to_string() };
-            ui.label(theme::muted(ui, told));
+            ui.label(theme::muted(ui, told)).explained(&hints::content::MORE_LINES);
         }
     });
 }
@@ -77,13 +80,14 @@ fn expected_lines(ui: &mut egui::Ui, log: &FolderLoaderLogSummary, loader_label:
         1 => format!("1 line {loader_label} writes on every run, which is not a problem"),
         count => format!("{count} lines {loader_label} writes on every run, which are not a problem"),
     };
-    super::cards::fold(theme::muted(ui, title)).id_salt("expected-loader-lines").show(ui, |ui| {
+    let folded = super::cards::fold(theme::muted(ui, title)).id_salt("expected-loader-lines").show(ui, |ui| {
         for expected in &log.expected
         {
-            ui.add(egui::Label::new(theme::muted(ui, &expected.line)).wrap());
-            ui.add(egui::Label::new(theme::muted(ui, format!("    {}", expected.why))).wrap());
+            ui.add(egui::Label::new(theme::muted(ui, &expected.line)).wrap()).explained(&hints::content::USUAL_LINE);
+            ui.add(egui::Label::new(theme::muted(ui, format!("    {}", expected.why))).wrap()).explained(&hints::content::USUAL_LINE);
         }
     });
+    folded.header_response.explained(&hints::content::USUAL_LINES);
 }
 
 impl ManagerWindow

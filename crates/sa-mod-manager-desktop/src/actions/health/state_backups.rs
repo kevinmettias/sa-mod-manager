@@ -134,6 +134,17 @@ impl ManagerWindow
         }
     }
 
+    pub(crate) fn request_prune_state_backups(&mut self)
+    {
+        let kept = crate::settings::state_backup_keep();
+        self.request_confirm(PendingConfirm {
+            title: "Prune the state backups".to_string(),
+            message: format!("Only the newest {kept} copies stay. What only the older ones hold is deleted for good."),
+            confirm_label: "Prune".to_string(),
+            action: ConfirmAction::PruneStateBackups,
+        });
+    }
+
     pub(crate) fn prune_state_backups_now(&mut self)
     {
         let game_root = self.game_root();

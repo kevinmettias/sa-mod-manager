@@ -2,7 +2,11 @@
 //! much was done in it. A click or a drag over them goes from one to another.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Sense, pos2, vec2};
+use super::painted_sign::at_pointer;
 use super::super::completion_tab::session_list::session_hint;
+use super::super::fact_table::HINT_WIDTH;
+use super::super::hint::{Explained, are_names_only};
+use super::super::hints;
 use super::super::moments::{day_named, moment_named};
 use super::super::super::theme::{self, colors};
 use crate::workspace::SessionProgress;
@@ -92,9 +96,15 @@ pub(super) fn session_strip(ui: &mut egui::Ui, each: &[SessionProgress], at: usi
     let picked = response.interact_pointer_pos().and_then(under).filter(|number| return *number != at);
     if let Some(session) = pointed.and_then(|number| return each.get(number))
     {
-        response.on_hover_ui_at_pointer(|ui| {
+        at_pointer(&response, ("session", session.first_unix)).explained_by(|ui| {
+            ui.set_max_width(HINT_WIDTH);
             ui.label(theme::strong(ui, moment_named(session.started_unix()), theme::BODY_SIZE));
             session_hint(ui, session);
+            if !are_names_only(ui.ctx())
+            {
+                ui.separator();
+                ui.add(egui::Label::new(theme::muted(ui, hints::map::SESSION_BAR.what)).wrap());
+            }
         });
     }
     return picked;
@@ -174,7 +184,8 @@ mod tests
             return egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
         };
         frame(vec![egui::Event::PointerMoved(on(0.0))]);
-        // The hint lies over the bars until its size is known, a frame later.
+        // The hint comes a frame later, and lies over the bars until its size is known.
+        frame(Vec::new());
         frame(Vec::new());
         frame(vec![button(on(0.0), true)]);
         frame(vec![egui::Event::PointerMoved(on(1.0))]);

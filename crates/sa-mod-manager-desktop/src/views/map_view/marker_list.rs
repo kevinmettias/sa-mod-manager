@@ -5,11 +5,14 @@ use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::{shortened_found, shortened_line, shortened_small, whole_words_found};
 use super::card_beside::hint_beside;
+use super::hover_card::{OPENS_CARD, click_line, item_facts};
 use super::markers::look_of_marker;
 use super::route_line::way_to;
 use super::place::Place;
 use super::pointed::light_row;
 use super::super::found_words::is_found_in;
+use super::super::hint::Explained;
+use super::super::hints::map_lists as hints;
 use super::super::icons::Icon;
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::{Standing, availability_color, ending_ring, state_color};
@@ -40,11 +43,12 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
     let mut pointed = None;
     ui.horizontal(|ui| {
         let count = if listed.len() == 1 { "1 marker".to_string() } else { format!("{} markers", listed.len()) };
-        ui.label(theme::muted(ui, count));
+        ui.label(theme::muted(ui, count)).explained(&hints::MARKER_COUNT);
         if !map.model.players.is_empty()
         {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                switch_line(ui, &mut panel.nearest_first, "Nearest first").on_hover_text(format!("From {} outwards", map.from_where()));
+                let from = format!("Counted from {} outwards", map.from_where());
+                switch_line(ui, &mut panel.nearest_first, "Nearest first").explained(hints::NEAREST_FIRST.now(from));
             });
         }
     });
@@ -52,8 +56,8 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
     {
         ui.add_space(theme::BODY_SIZE);
         ui.vertical_centered(|ui| {
-            ui.label("No marker fits the search and the filters.");
-            if panel.is_filtered() && ui.button("Show every marker").clicked()
+            ui.label("No marker fits the search and the filters.").explained(&hints::NOTHING_FITS);
+            if panel.is_filtered() && ui.button("Show every marker").explained(&hints::SHOW_EVERY_MARKER).clicked()
             {
                 panel.clear_filters();
             }
@@ -188,7 +192,8 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     }
     let color = marker.standing.as_ref().and_then(|standing| return availability_color(&standing.availability));
     let hint = marker.standing.as_ref().and_then(ItemStanding::hint);
-    if ending_ring(marker).is_some() && hint.is_none()
+    let has_clock = ending_ring(marker).is_some() && hint.is_none();
+    if has_clock
     {
         Icon::Clock.paint(ui.painter(), pos2(right - 7.0, row.center().y), 15.0, color.unwrap_or(colors.warning));
         right -= 22.0;
@@ -227,14 +232,15 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     {
         ui.painter().galley(pos2(start, below), whole_words_found(ui, &place, below_the_name, right - start, colors.faint), colors.faint);
     }
-    hint_beside(&response, Some((map, marker, None)), |ui| row_hint(ui, map, marker));
+    hint_beside(&response, Some((map, marker, None)), |ui| row_hint(ui, map, marker, (has_clock, is_faded)));
     return response;
 }
 
-/// What the row is about, and not all of its place: that comes in a line of its own.
-fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
+/// What the row is about, and not all of its place: that comes in a line of its own. Then
+/// what the signs at its end stand for, and what a click does.
+fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, (has_clock, is_faded): (bool, bool))
 {
-    super::hover_card::item_hint(ui, map, marker, None);
+    item_facts(ui, map, marker);
     if let Some(others) = left_beside(map, marker)
     {
         ui.label(theme::muted(ui, others));
@@ -244,6 +250,16 @@ fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
         let whom = map.other_near(marker).unwrap_or(map.from_where());
         ui.label(theme::muted(ui, format!("{distance} away from {whom}")));
     }
+    let signs = [
+        (has_clock, "The clock: its time in the story ends, so do it before that."),
+        (is_faded, "The crossed eye: you hid its mark."),
+        (marker.world.is_none(), "The game's files give no place for it, so it stands only in this list."),
+    ];
+    for (_, words) in signs.into_iter().filter(|(is_there, _)| return *is_there)
+    {
+        ui.label(theme::muted(ui, words));
+    }
+    click_line(ui, OPENS_CARD);
 }
 
 /// What else is left at the place of an item: `2 more left here`.

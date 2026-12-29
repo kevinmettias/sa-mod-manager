@@ -5,8 +5,10 @@ use std::collections::BTreeMap;
 use super::cards::CARD_GAP;
 use super::chips::{Chip, choice};
 use super::compact_text::as_sentence;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::page_parts::{counted, nothing_here, notice, page_head, thousands, titled_card, told};
+use super::page_parts::{counted, nothing_here, notice, page_head, thousands, titled_card, told, told_line};
 use super::search_field::search_field;
 use super::tree_list::{TreeAsk, TreeLook, tree_list};
 use super::super::window::{FileOrder, FileWish, ListedFiles, LoaderLadder, ManagerWindow};
@@ -62,7 +64,7 @@ impl ManagerWindow
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         let in_folders = self.content.ladder.as_ref().map_or(0, LoaderLadder::shared_files);
         let about = self.content.index.as_ref().map_or_else(|| return UNREAD.to_string(), |index| return told_of(index, in_folders));
-        page_head(ui, "Content", &about, |ui| self.read_again_button(ui));
+        page_head(ui, &hints::content::CONTENT, &about, |ui| self.read_again_button(ui));
 
         // Take the cached index out so the filter controls can mutate `self`
         // freely while the (borrowed) index is rendered; it is restored after.
@@ -80,12 +82,12 @@ impl ManagerWindow
     {
         if self.content.scan.is_running()
         {
-            ui.label(theme::muted(ui, "Reading the files…"));
-            ui.spinner();
+            ui.label(theme::muted(ui, "Reading the files…")).explained(&hints::content::READING);
+            ui.spinner().explained(&hints::content::READING);
             return;
         }
         let button = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain);
-        if button.on_hover_text("Read the files of the mods again, after you changed some of them yourself").clicked()
+        if button.explained(&hints::content::READ_AGAIN).clicked()
         {
             self.rescan_content();
         }
@@ -96,8 +98,8 @@ impl ManagerWindow
     {
         match &self.content.failure
         {
-            Some(reason) => titled_card(ui, Icon::Warning, "The files could not be compared", |ui| told(ui, &as_sentence(reason))),
-            None => titled_card(ui, Icon::Content, "Reading the files", |ui| {
+            Some(reason) => titled_card(ui, Icon::Warning, &hints::content::NOT_COMPARED, |ui| told(ui, &as_sentence(reason))),
+            None => titled_card(ui, Icon::Content, &hints::content::READING, |ui| {
                 told(ui, "The files of every mod that is on are read, to see what each mod brings and which one wins where two bring the same file.");
             }),
         }
@@ -113,7 +115,7 @@ impl ManagerWindow
         if !index.not_indexed.is_empty()
         {
             let told = format!("Not read, because they are not in the library: {}", index.not_indexed.join(", "));
-            notice(ui, Icon::Warning, colors(ui).warning, &told);
+            notice(ui, Icon::Warning, colors(ui).warning, &told).explained(&hints::content::NOT_READ);
         }
         self.kind_choice(ui, index);
         // Files that the package describes no parts of stand in the tree.
@@ -137,7 +139,7 @@ impl ManagerWindow
         }
         if listed.places.is_empty()
         {
-            told(ui, "No file matches.");
+            told_line(ui, "No file matches.").explained(&hints::content::FILES_SHOWN);
         }
         else
         {
@@ -145,11 +147,12 @@ impl ManagerWindow
             let of_kind = self.content.category.as_ref().map_or(index.entries.len(), |category| return index.category_count(category));
             if listed.places.len() < of_kind
             {
-                told(ui, &format!("{} of {}", thousands(listed.places.len()), counted(of_kind, "file", "files")));
+                let shown = format!("{} of {}", thousands(listed.places.len()), counted(of_kind, "file", "files"));
+                told_line(ui, &shown).explained(&hints::content::FILES_SHOWN);
             }
             if let Some(category) = &self.content.category
             {
-                told(ui, &category.description());
+                told_line(ui, &category.description()).explained(hints::content::ABOUT_KIND.named(category.label()));
             }
             self.way_to_the_loader(ui);
             if has_tree
@@ -177,18 +180,14 @@ impl ManagerWindow
     {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::Vec2::splat(CONTROL_GAP);
-            choice(ui, &mut self.content.category, None, "All", Some(index.entries.len()));
+            choice(ui, &mut self.content.category, None, "All", Some(index.entries.len())).explained(&hints::content::ALL_KINDS);
             for category in index.categories.all()
             {
                 let count = index.category_count(&category);
                 if count > 0
                 {
-                    let (name, hint) = (category.short_label(), category.label());
-                    let shown = choice(ui, &mut self.content.category, Some(category), &name, Some(count));
-                    if hint != name
-                    {
-                        shown.on_hover_text(hint);
-                    }
+                    let (name, about) = (category.short_label(), hints::content::KIND.named(category.label()).about(category.description()));
+                    choice(ui, &mut self.content.category, Some(category), &name, Some(count)).explained(about);
                 }
             }
         });
@@ -206,17 +205,18 @@ impl ManagerWindow
             let room = ui.available_width() - beside;
             // Where the rest leaves it too little, it takes a line of its own.
             let width = if room < NARROWEST_SEARCH { ui.available_width() - SEARCH_MARGINS } else { room.min(SEARCH_WIDTH) };
-            search_field(ui, &mut self.content.search, width, "Search the files");
+            search_field(ui, &mut self.content.search, width, &hints::content::SEARCH_FILES);
             if has_tree
             {
                 let order = &mut self.content.order;
-                choice(ui, order, FileOrder::Folders, "By folder", None).on_hover_text("The folders of the game, with the mods that put files there");
-                choice(ui, order, FileOrder::Mods, "By mod", None).on_hover_text("The mods, with all the files each of them brings");
+                choice(ui, order, FileOrder::Folders, "By folder", None).explained(&hints::content::BY_FOLDER);
+                choice(ui, order, FileOrder::Mods, "By mod", None).explained(&hints::content::BY_MOD);
             }
             if shared > 0 || self.content.conflicts_only
             {
                 let chip = Chip::new("Shared", self.content.conflicts_only).icon(Icon::Warning).count(thousands(shared));
-                if chip.show(ui).on_hover_text("Only the files that more than one mod brings").clicked()
+                let now = if self.content.conflicts_only { "Only these files are listed" } else { "" };
+                if chip.show(ui).explained(hints::content::SHARED.now(now)).clicked()
                 {
                     self.content.conflicts_only = !self.content.conflicts_only;
                 }
@@ -225,7 +225,7 @@ impl ManagerWindow
             {
                 return;
             }
-            for (icon, hint, is_open) in [(Icon::OpenAll, "Open every folder", true), (Icon::CloseAll, "Close every folder", false)]
+            for (icon, hint, is_open) in [(Icon::OpenAll, &hints::content::OPEN_ALL, true), (Icon::CloseAll, &hints::content::CLOSE_ALL, false)]
             {
                 if icon_button(ui, icon, hint).clicked()
                 {
@@ -284,8 +284,9 @@ impl ManagerWindow
             count => format!("{} files are in several of these folders. The one with the highest number wins.", thousands(count)),
         };
         ui.horizontal_wrapped(|ui| {
-            told(ui, &words);
-            if labeled_button(ui, Icon::Sliders, "Change the numbers", Weight::Plain).on_hover_text(format!("On the page of {loader}")).clicked()
+            told_line(ui, &words).explained(&hints::content::IN_LOADER_FOLDERS);
+            let way = hints::content::CHANGE_NUMBERS.now(format!("They are on the page of {loader}"));
+            if labeled_button(ui, Icon::Sliders, "Change the numbers", Weight::Plain).explained(way).clicked()
             {
                 self.tab = UiTab::Loader;
             }

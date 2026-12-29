@@ -1,6 +1,8 @@
 //! The ModLoader IgnoreFiles editor.
 
 use eframe::egui;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::Icon;
 use super::rules_in_words;
 use super::super::page_parts::{fold_card, kept_line, told, text_field};
@@ -28,7 +30,7 @@ impl ManagerWindow
         let loader_label = categories.loader_folders().label();
         let title = format!("Files hidden from {loader_label}");
         let count = rules_in_words(ignore_patterns.len(), "Files that stay in their folder and are not loaded");
-        fold_card(Icon::EyeOff, &title, &count).keyed("ignored_files").show(ui, |ui| {
+        fold_card(Icon::EyeOff, hints::launch::HIDDEN_FILES.named(title), &count).keyed("ignored_files").show(ui, |ui| {
             told(ui, &format!("Written to the IgnoreFiles section of {loader_label}."));
             let mut remove: Option<String> = None;
             for pattern in &ignore_patterns
@@ -47,8 +49,9 @@ impl ManagerWindow
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                     text_field(&mut self.inputs.ignore_pattern)
                         .hint_text("file name or *.extension"),
-                );
-                if ui.button("Ignore file").clicked()
+                )
+                .explained(&hints::launch::HIDDEN_FIELD);
+                if ui.button("Ignore file").explained(&hints::launch::HIDDEN_ADD).clicked()
                 {
                     self.add_ignore_pattern();
                 }

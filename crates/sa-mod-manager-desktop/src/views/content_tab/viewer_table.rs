@@ -2,6 +2,9 @@
 //! as wide as the page and capped at a row limit.
 
 use super::super::super::theme::{self, colors};
+use super::super::hint::{Explained, Said};
+use super::super::hints;
+use super::super::tree_list::{file_said, told_source};
 use crate::model::{ViewerColumn, ViewerColumnKind};
 use crate::planning::ViewerRow;
 use eframe::egui::{self, Color32, Label, Rect, UiBuilder, pos2, vec2};
@@ -57,7 +60,7 @@ pub(in crate::views) fn viewer_table(ui: &mut egui::Ui, columns: &[ViewerColumn]
         {
             let mut ui = cell_ui(ui, cell);
             let label = Label::new(theme::muted(&ui, column.label.as_str())).truncate().selectable(false);
-            hinted(ui.add(label), &column.hint);
+            ui.add(label).explained(column_said(column));
         }
         ui.painter().hline(head.x_range(), head.bottom(), egui::Stroke::new(1.0_f32, colors(ui).line));
         for (index, row) in rows.iter().take(ROW_CAP).enumerate()
@@ -79,19 +82,64 @@ pub(in crate::views) fn viewer_table(ui: &mut egui::Ui, columns: &[ViewerColumn]
                 table_cell(&mut cell_ui(ui, cell), column, row, look);
             }
             response.context_menu(|ui| {
-                if ui.button("Copy the path").clicked()
+                if ui.button("Copy the path").explained(hints::content::COPY_TARGET.now(&row.entry.target)).clicked()
                 {
                     ui.ctx().copy_text(row.entry.target.clone());
                     ui.close_menu();
                 }
             });
+            response.explained(row_said(&columns, row, look));
         }
     });
     let hidden = rows.len().saturating_sub(ROW_CAP);
     if hidden > 0
     {
-        ui.weak(format!("{hidden} more files not shown"));
+        ui.weak(format!("{hidden} more files not shown")).explained(&hints::content::MORE_ROWS);
     }
+}
+
+/// What is said about the heading of a column.
+fn column_said(column: &ViewerColumn) -> Said<'_>
+{
+    let hint = match column.kind
+    {
+        ViewerColumnKind::Category => &hints::content::COLUMN_KIND,
+        ViewerColumnKind::Target => &hints::content::COLUMN_FILE,
+        ViewerColumnKind::Winner => &hints::content::COLUMN_WINNER,
+        ViewerColumnKind::Companions => &hints::content::COLUMN_COMPANIONS,
+        ViewerColumnKind::Overwrites => &hints::content::COLUMN_OVERWRITES,
+    };
+    // What a package says of a winner is about shared files, and stands with these.
+    let own = if column.kind == ViewerColumnKind::Winner { "" } else { own_words(column) };
+    return hint.named(column.label.as_str()).about(own);
+}
+
+/// What the package has to say about a column of this table; empty where it says nothing
+/// but what holds for every such column.
+fn own_words(column: &ViewerColumn) -> &str
+{
+    return if column.hint == ViewerColumn::of(column.kind).hint { "" } else { &column.hint };
+}
+
+/// What is said about a file and the ones that share its row. The cells are cut off
+/// where they are narrow, and this has all of it.
+fn row_said<'a>(columns: &[&ViewerColumn], row: &ViewerRow<'a>, look: TableLook<'_>) -> Said<'a>
+{
+    let mut now = told_source(row.entry, look.names);
+    let of_winner = columns.iter().find(|column| return row.entry.is_conflict() && column.kind == ViewerColumnKind::Winner);
+    let words = of_winner.map_or("", |column| return own_words(column));
+    if !words.is_empty()
+    {
+        now.push('\n');
+        now.push_str(words);
+    }
+    if !row.companions.is_empty()
+    {
+        let companions: Vec<&str> = row.companions.iter().map(|companion| return companion.target.as_str()).collect();
+        now.push_str("\nWith it: ");
+        now.push_str(&companions.join(", "));
+    }
+    return file_said(row.entry, look.names).now(now);
 }
 
 /// The columns that tell the rows apart. One that is empty in every row, or
@@ -159,34 +207,31 @@ fn table_cell(ui: &mut egui::Ui, column: &ViewerColumn, row: &ViewerRow<'_>, loo
         ViewerColumnKind::Category =>
         {
             let kind = theme::muted(ui, entry.category.short_label());
-            let shown = ui.add(Label::new(kind).truncate().selectable(false));
-            if column.hint.is_empty() { hinted(shown, &entry.category.label()) } else { hinted(shown, &column.hint) }
+            ui.add(Label::new(kind).truncate().selectable(false));
         }
         ViewerColumnKind::Target =>
         {
             let path = path_in(ui, &entry.target, ui.available_width());
-            ui.add(Label::new(path).truncate().selectable(false)).on_hover_text(&entry.target);
+            ui.add(Label::new(path).truncate().selectable(false));
         }
         ViewerColumnKind::Winner =>
         {
             let winner = entry.winner();
             let color = if entry.is_conflict() { look.conflict_color } else { colors(ui).text };
             let name = egui::RichText::new(look.name(winner)).color(color);
-            let shown = ui.add(Label::new(name).truncate().selectable(false));
-            if entry.is_conflict() { hinted(shown, &column.hint) } else { hinted(shown, winner) }
+            ui.add(Label::new(name).truncate().selectable(false));
         }
         ViewerColumnKind::Companions =>
         {
             let names: Vec<&str> = row.companions.iter().map(|companion| return base_name(&companion.target)).collect();
-            let paths: Vec<&str> = row.companions.iter().map(|companion| return companion.target.as_str()).collect();
-            listed(ui, &names, &paths.join("\n"));
+            listed(ui, &names);
         }
         ViewerColumnKind::Overwrites =>
         {
             let winner = entry.winner();
             let covered = entry.providers.iter().filter(|id| return entry.is_conflict() && id.as_str() != winner);
             let names: Vec<&str> = covered.map(|id| return look.name(id)).collect();
-            listed(ui, &names, &names.join("\n"));
+            listed(ui, &names);
         }
     }
 }
@@ -231,22 +276,14 @@ fn without_first_letter(text: &str) -> &str
 }
 
 /// The names in one cell, or a dash when there are none.
-fn listed(ui: &mut egui::Ui, names: &[&str], hint: &str)
+fn listed(ui: &mut egui::Ui, names: &[&str])
 {
     if names.is_empty()
     {
         ui.weak(NOTHING);
         return;
     }
-    hinted(ui.add(Label::new(names.join(", ")).truncate().selectable(false)), hint);
-}
-
-fn hinted(response: egui::Response, hint: &str)
-{
-    if !hint.is_empty()
-    {
-        response.on_hover_text(hint);
-    }
+    ui.add(Label::new(names.join(", ")).truncate().selectable(false));
 }
 
 /// The last path segment of a forward-slash target (its file name).

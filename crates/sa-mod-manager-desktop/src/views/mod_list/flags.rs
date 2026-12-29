@@ -4,6 +4,8 @@
 use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use super::super::super::window::UiUpdateBadge;
 use super::super::chips::{badge, badge_width};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::page_parts::counted;
 use super::{BTreeMap, GameCompatEvaluation, GameCompatStatus, ModContentFlags, ModOverwriteState};
@@ -26,20 +28,28 @@ pub(super) struct FlagSources<'a>
     pub(super) updates: Option<&'a BTreeMap<String, UiUpdateBadge>>,
 }
 
-/// One sign: an icon, a number where there is one, and what it means.
+/// One sign: an icon, a number where there is one, and what it means here.
 struct Flag
 {
     icon: Icon,
     figure: String,
     color: Color32,
-    hint: String,
+    hint: &'static Hint,
+    now: String,
 }
 
 impl Flag
 {
-    fn new(icon: Icon, figure: impl Into<String>, color: Color32, hint: impl Into<String>) -> Self
+    fn new(icon: Icon, figure: impl Into<String>, color: Color32, hint: &'static Hint) -> Self
     {
-        return Self { icon, figure: figure.into(), color, hint: hint.into() };
+        return Self { icon, figure: figure.into(), color, hint, now: String::new() };
+    }
+
+    /// With what it says about this one mod.
+    fn now(mut self, now: impl Into<String>) -> Self
+    {
+        self.now = now.into();
+        return self;
     }
 
     fn show(self, ui: &mut egui::Ui)
@@ -49,14 +59,14 @@ impl Flag
         let figure_room = if galley.size().x > 0.0 { galley.size().x + 3.0 } else { 0.0 };
         let size = vec2(FLAG_ICON + figure_room + 10.0, FLAG_HEIGHT);
         let (cell, response) = ui.allocate_exact_size(size, egui::Sense::hover());
-        response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &self.hint));
+        response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("{}. {}", self.hint.name, self.now)));
         let ground = theme::mixed(colors(ui).surface, self.color, 0.16);
         ui.painter().rect_filled(cell, CornerRadius::same(5), ground);
         let icon_at = pos2(cell.left() + 5.0 + FLAG_ICON / 2.0, cell.center().y);
         self.icon.paint(ui.painter(), icon_at, FLAG_ICON, self.color);
         let text_at = pos2(cell.left() + 8.0 + FLAG_ICON, cell.center().y - galley.size().y / 2.0);
         ui.painter().galley(text_at, galley, self.color);
-        response.on_hover_text(self.hint);
+        response.explained(self.hint.now(self.now));
     }
 }
 
@@ -78,8 +88,7 @@ impl FlagSources<'_>
         if let Some(evaluation) = self.compatibility.and_then(|map| return map.get(mod_id))
             && evaluation.status == GameCompatStatus::ExplicitIncompatible
         {
-            let hint = format!("Does not fit the installed game: {}", evaluation.reason);
-            flags.push(Flag::new(Icon::Warning, "", colors.danger, hint));
+            flags.push(Flag::new(Icon::Warning, "", colors.danger, &hints::mods::NOT_FOR_THIS_GAME).now(&evaluation.reason));
         }
         if let Some(update) = self.updates.and_then(|map| return map.get(mod_id))
         {
@@ -94,11 +103,11 @@ impl FlagSources<'_>
             {
                 if content.is_some_and(|flags| return flags.overwritten)
                 {
-                    flags.push(Flag::new(Icon::ChevronDown, "", colors.warning, "Mods further down replace some of its files"));
+                    flags.push(Flag::new(Icon::ChevronDown, "", colors.warning, &hints::mods::LOSES));
                 }
                 if content.is_some_and(|flags| return flags.overwrites_others)
                 {
-                    flags.push(Flag::new(Icon::ChevronUp, "", colors.done, "Replaces files of mods above it"));
+                    flags.push(Flag::new(Icon::ChevronUp, "", colors.done, &hints::mods::WINS));
                 }
             }
         }
@@ -122,13 +131,13 @@ impl FlagSources<'_>
         let (named, rest) = kinds.split_at(count);
         if !rest.is_empty()
         {
-            let hint: Vec<String> = rest.iter().map(|(category, files)| return files_of(category, *files)).collect();
-            badge(ui, &format!("+{}", rest.len()), quiet).on_hover_text(hint.join("\n"));
+            let unnamed: Vec<String> = rest.iter().map(|(category, files)| return format!("{}: {}", category.label(), files_in_words(*files))).collect();
+            badge(ui, &format!("+{}", rest.len()), quiet).explained(hints::mods::MORE_KINDS.now(unnamed.join("\n")));
         }
         // From right to left, so the first kind ends up at the left.
         for ((category, files), name) in named.iter().zip(names).rev()
         {
-            badge(ui, name, quiet).on_hover_text(files_of(category, *files));
+            badge(ui, name, quiet).explained(hints::mods::KIND.named(category.label()).now(files_in_words(*files)));
         }
     }
 }
@@ -160,10 +169,9 @@ fn names_that_fit(ways: [&[String]; 2], room: f32, width: impl Fn(&str) -> f32) 
     return (short, count);
 }
 
-fn files_of(category: &ContentCategory, files: usize) -> String
+fn files_in_words(files: usize) -> String
 {
-    let noun = if files == 1 { "file" } else { "files" };
-    return format!("{}: {files} {noun}", category.label());
+    return counted(files, "file", "files");
 }
 
 fn update_flags(colors: &theme::Colors, update: &UiUpdateBadge) -> Vec<Flag>
@@ -171,13 +179,13 @@ fn update_flags(colors: &theme::Colors, update: &UiUpdateBadge) -> Vec<Flag>
     let mut flags = Vec::new();
     if update.own
     {
-        let latest = update.latest.as_ref().map(|latest| return format!(": {latest}")).unwrap_or_default();
-        flags.push(Flag::new(Icon::Reload, "", colors.accent, format!("There is a newer version{latest}")));
+        let latest = update.latest.as_ref().map(|latest| return format!("Version {latest} is out")).unwrap_or_default();
+        flags.push(Flag::new(Icon::Reload, "", colors.accent, &hints::mods::NEWER_VERSION).now(latest));
     }
     if !update.dependencies.is_empty()
     {
-        let hint = format!("Something it needs has a newer version: {}", update.dependencies.join(", "));
-        flags.push(Flag::new(Icon::Reload, update.dependencies.len().to_string(), colors.warning, hint));
+        let figure = update.dependencies.len().to_string();
+        flags.push(Flag::new(Icon::Reload, figure, colors.warning, &hints::mods::NEEDED_NEWER).now(update.dependencies.join(", ")));
     }
     return flags;
 }
@@ -188,13 +196,13 @@ fn overwrite_flags(colors: &theme::Colors, state: &ModOverwriteState) -> Vec<Fla
     if state.overwritten
     {
         let (color, extent) = if state.full { (colors.danger, "all it brings") } else { (colors.warning, "a part of what it brings") };
-        let hint = format!("Mods further down replace {} of its files, {extent}", state.losses);
-        flags.push(Flag::new(Icon::ChevronDown, state.losses.to_string(), color, hint));
+        let now = format!("Others replace {}, {extent}", counted(state.losses, "file", "files"));
+        flags.push(Flag::new(Icon::ChevronDown, state.losses.to_string(), color, &hints::mods::LOSES).now(now));
     }
     if state.overwrites_others
     {
-        let hint = format!("Replaces {} of mods above it", counted(state.wins, "file", "files"));
-        flags.push(Flag::new(Icon::ChevronUp, state.wins.to_string(), colors.done, hint));
+        let now = format!("It replaces {} of others", counted(state.wins, "file", "files"));
+        flags.push(Flag::new(Icon::ChevronUp, state.wins.to_string(), colors.done, &hints::mods::WINS).now(now));
     }
     return flags;
 }

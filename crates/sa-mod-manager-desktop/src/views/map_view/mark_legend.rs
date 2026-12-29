@@ -5,6 +5,8 @@ use eframe::egui::{self, Pos2, pos2, vec2};
 use super::bubble::draw_sample_bubble;
 use super::category_list::tells_when;
 use super::markers::{draw_count, draw_marker, look_of_marker};
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::state_marks::{Standing, ending_ring};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
@@ -31,8 +33,9 @@ enum Sample<'m>
     WaitingCrowd,
 }
 
-/// The kinds of marks this map has, and what each says.
-fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static str)>
+/// The kinds of marks this map has, and what each says: its words are the name of what
+/// explains it.
+fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static Hint)>
 {
     let on_map = || return map.model.markers.iter().filter(|marker| return marker.world.is_some() && !marker.is_left_out);
     // All with the look of one item, so that only the state tells them apart. One with
@@ -42,23 +45,23 @@ fn samples(map: &ShownMap, is_grouped: bool) -> Vec<(Sample<'_>, &'static str)>
     {
         return Vec::new();
     };
-    let open = if tells_when(map) { "Can be done now" } else { "Missing" };
+    let open = if tells_when(map) { &hints::map::MARK_OPEN } else { &hints::map::MARK_MISSING };
     let words = [
         (Standing::Open, open),
-        (Standing::Later, "Comes later"),
-        (Standing::Done, "Done"),
-        (Standing::Missed, "Missed for good"),
-        (Standing::Unknown, "Not recorded"),
+        (Standing::Later, &hints::map::MARK_LATER),
+        (Standing::Done, &hints::map::MARK_DONE),
+        (Standing::Missed, &hints::map::MARK_MISSED),
+        (Standing::Unknown, &hints::map::MARK_UNKNOWN),
     ];
     let has = |standing: Standing| return on_map().any(|marker| return Standing::of(marker) == standing);
-    let mut samples: Vec<(Sample<'_>, &'static str)> =
+    let mut samples: Vec<(Sample<'_>, &'static Hint)> =
         words.into_iter().filter(|(standing, _)| return has(*standing)).map(|(standing, word)| return (Sample::Item(first, standing), word)).collect();
-    samples.extend(on_map().find(|marker| return ending_ring(marker).is_some()).map(|marker| return (Sample::Ending(marker), "Its time ends")));
-    samples.push((Sample::Shared(first), "Several items at one place"));
+    samples.extend(on_map().find(|marker| return ending_ring(marker).is_some()).map(|marker| return (Sample::Ending(marker), &hints::map::MARK_ENDING)));
+    samples.push((Sample::Shared(first), &hints::map::MARK_SHARED));
     if is_grouped
     {
-        samples.push((Sample::Crowd, "Several places close together"));
-        samples.extend((has(Standing::Later) && has(Standing::Open)).then_some((Sample::WaitingCrowd, "Several, and all come later")));
+        samples.push((Sample::Crowd, &hints::map::MARK_CROWD));
+        samples.extend((has(Standing::Later) && has(Standing::Open)).then_some((Sample::WaitingCrowd, &hints::map::MARK_WAITING)));
     }
     return samples;
 }
@@ -71,16 +74,17 @@ pub(super) fn mark_legend(ui: &mut egui::Ui, map: &ShownMap, is_grouped: bool)
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
         ui.horizontal_wrapped(|ui| {
-            for (sample, words) in samples(map, is_grouped)
+            for (sample, hint) in samples(map, is_grouped)
             {
-                let letters = ui.painter().layout_no_wrap(words.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+                let letters = ui.painter().layout_no_wrap(hint.name.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
                 let width = if WORDS_FROM + letters.size().x <= whole / 2.0 { whole / 2.0 } else { whole };
                 // Two halves may be a little more than the whole.
                 let (cell, response) = ui.allocate_exact_size(vec2(width.floor(), ROW_HEIGHT), egui::Sense::hover());
-                response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, words));
+                response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, hint.name));
                 let middle = cell.center().y;
                 draw_sample(ui.painter(), map, sample, pos2(cell.left() + WORDS_FROM / 2.0 - 3.0, middle));
                 ui.painter().galley(pos2(cell.left() + WORDS_FROM, middle - letters.size().y / 2.0), letters, ink);
+                response.explained(hint);
             }
         });
     });
@@ -112,7 +116,7 @@ mod tests
 
     fn words(map: &ShownMap, is_grouped: bool) -> Vec<&'static str>
     {
-        return samples(map, is_grouped).into_iter().map(|(_, words)| return words).collect();
+        return samples(map, is_grouped).into_iter().map(|(_, hint)| return hint.name).collect();
     }
 
     #[test]

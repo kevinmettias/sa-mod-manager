@@ -4,6 +4,8 @@
 use eframe::egui::{self, Align, Layout, Rect, Sense, vec2};
 use super::super::super::window::{ManagerWindow, UiUpdateBadge};
 use super::super::cards::card;
+use super::super::hint::{Explained, Hint};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::mod_tile::paint_mod_tile;
 use super::super::page_parts::{ListLine, fold_card, list_lines, text_field, titled_card, told};
@@ -38,14 +40,14 @@ impl ManagerWindow
         self.about_card(ui, shown);
         self.brought_card(ui);
         self.standing_card(ui, shown);
-        titled_card(ui, Icon::Folder, "Where it is kept", |ui| {
+        titled_card(ui, Icon::Folder, &hints::mods::WHERE_KEPT, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            path_line(ui, "Package", &shown.item.config.package);
+            path_line(ui, &hints::mods::KEPT_PACKAGE, &shown.item.config.package);
             if let Some(files) = &shown.item.config.source_root
             {
-                path_line(ui, "Files", files);
+                path_line(ui, &hints::mods::KEPT_FILES, files);
             }
-            path_line(ui, "Settings", &shown.item.path);
+            path_line(ui, &hints::mods::KEPT_SETTINGS, &shown.item.path);
         });
         self.own_texts(ui, shown.id());
     }
@@ -68,9 +70,10 @@ impl ManagerWindow
         card(ui, |ui| {
             let color = colors(ui).accent;
             let line = ListLine { icon: Icon::Import, color, title: &title, told: &needed, is_chosen: false };
-            line.show(ui, |ui| {
-                is_wanted = update.own && labeled_button(ui, Icon::Import, "Update…", Weight::Main).clicked();
+            let line = line.show(ui, |ui| {
+                is_wanted = update.own && labeled_button(ui, Icon::Import, "Update…", Weight::Main).explained(&hints::mods::UPDATE_MOD).clicked();
             });
+            line.explained(hints::mods::UPDATE_KNOWN.named(&title).now(&needed));
         });
         if is_wanted
         {
@@ -87,7 +90,8 @@ impl ManagerWindow
             ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
                 if shown.picture.is_some()
                 {
-                    let (place, _) = ui.allocate_exact_size(PICTURE, Sense::hover());
+                    let (place, picture) = ui.allocate_exact_size(PICTURE, Sense::hover());
+                    picture.explained(&hints::mods::MOD_PICTURE);
                     paint_mod_tile(ui, Rect::from_min_size(place.min, PICTURE), [shown.id(), &display.title], shown.picture, 1.0);
                     ui.add_space(8.0);
                 }
@@ -108,9 +112,8 @@ impl ManagerWindow
                         {}
                     }
                     ui.horizontal_wrapped(|ui| {
-                        let hint = "Read its package and its texts again, and ask its page for the name, the description and a picture";
-                        is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).on_hover_text(hint).clicked();
-                        ui.label(theme::muted(ui, name_origin(&display.title_source)));
+                        is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).explained(&hints::mods::READ_AGAIN).clicked();
+                        ui.label(theme::muted(ui, name_origin(&display.title_source))).explained(&hints::mods::NAME_ORIGIN);
                         Self::mod_details_screenshots(ui, &shown.item);
                     });
                 });
@@ -127,42 +130,41 @@ impl ManagerWindow
     {
         let config = &shown.item.config;
         let mut asked = None;
-        titled_card(ui, Icon::Clock, "Its versions", |ui| list_lines(ui, |ui| {
+        titled_card(ui, Icon::Clock, &hints::mods::ITS_VERSIONS, |ui| list_lines(ui, |ui| {
             let (words, button) = update_words(config);
             let color = colors(ui).muted;
             let line = ListLine { icon: Icon::Reload, color, title: "Updates", told: &words, is_chosen: false };
-            line.show(ui, |ui| {
-                if let Some((icon, name, ask)) = button
-                    && labeled_button(ui, icon, name, Weight::Plain).clicked()
+            let response = line.show(ui, |ui| {
+                if let Some((icon, hint, ask)) = button
+                    && labeled_button(ui, icon, hint.name, Weight::Plain).explained(hint).clicked()
                 {
                     asked = Some(ask);
                 }
                 if let Some(page) = &shown.page
-                    && icon_button(ui, Icon::Copy, "Copy the address of its page").clicked()
+                    && icon_button(ui, Icon::Copy, hints::mods::COPY_PAGE.now(page)).clicked()
                 {
                     ui.ctx().copy_text(page.clone());
                 }
             });
+            response.explained(hints::mods::UPDATES_FROM.now(&words));
             let words = config.game_compatibility.as_ref().map_or_else(
                 || return "No version of the game is named".to_string(),
                 game_version_words,
             );
             let line = ListLine { icon: Icon::Game, color, title: "Made for", told: &words, is_chosen: false };
             let response = line.show(ui, |ui| {
-                let (icon, name, hint, ask) = match config.game_compatibility
+                let (icon, hint, ask) = match config.game_compatibility
                 {
-                    None => (Icon::Search, "Look in its texts", "Read its texts for the versions of the game it names. What is found only warns", Ask::FindGameVersions),
-                    Some(_) => (Icon::Remove, "Forget", "Forget which versions of the game it is for", Ask::ForgetGameVersions),
+                    None => (Icon::Search, &hints::mods::FIND_GAME_VERSIONS, Ask::FindGameVersions),
+                    Some(_) => (Icon::Remove, &hints::mods::FORGET_GAME_VERSIONS, Ask::ForgetGameVersions),
                 };
-                if labeled_button(ui, icon, name, Weight::Plain).on_hover_text(hint).clicked()
+                if labeled_button(ui, icon, hint.name, Weight::Plain).explained(hint).clicked()
                 {
                     asked = Some(ask);
                 }
             });
-            if let Some(evidence) = config.game_compatibility.as_ref().and_then(|versions| return versions.evidence.as_ref())
-            {
-                response.on_hover_text(evidence);
-            }
+            let evidence = config.game_compatibility.as_ref().and_then(|versions| return versions.evidence.as_deref());
+            response.explained(hints::mods::MADE_FOR.now(evidence.unwrap_or(&words)));
         }));
         match asked
         {
@@ -183,16 +185,16 @@ impl ManagerWindow
             return;
         };
         let mut is_saved = false;
-        fold_card(Icon::Edit, "Your own name and texts", "What you write here is shown in place of what was read").show(ui, |ui| {
-            ui.label(theme::muted(ui, "Name"));
-            ui.add(text_field(&mut edits.display_name).desired_width(f32::INFINITY));
-            ui.label(theme::muted(ui, "In one line"));
-            ui.add(text_field(&mut edits.summary).desired_width(f32::INFINITY));
-            ui.label(theme::muted(ui, "Description"));
+        fold_card(Icon::Edit, &hints::mods::OWN_TEXTS, "What you write here is shown in place of what was read").show(ui, |ui| {
+            ui.label(theme::muted(ui, "Name")).explained(&hints::mods::OWN_NAME);
+            ui.add(text_field(&mut edits.display_name).desired_width(f32::INFINITY)).explained(&hints::mods::OWN_NAME);
+            ui.label(theme::muted(ui, "In one line")).explained(&hints::mods::OWN_LINE);
+            ui.add(text_field(&mut edits.summary).desired_width(f32::INFINITY)).explained(&hints::mods::OWN_LINE);
+            ui.label(theme::muted(ui, "Description")).explained(&hints::mods::OWN_DESCRIPTION);
             let field = egui::TextEdit::multiline(&mut edits.description).margin(egui::Margin::symmetric(9, 7));
-            ui.add(field.desired_rows(DESCRIPTION_ROWS).desired_width(f32::INFINITY));
+            ui.add(field.desired_rows(DESCRIPTION_ROWS).desired_width(f32::INFINITY)).explained(&hints::mods::OWN_DESCRIPTION);
             ui.horizontal(|ui| {
-                is_saved = labeled_button(ui, Icon::Check, "Save", Weight::Main).clicked();
+                is_saved = labeled_button(ui, Icon::Check, "Save", Weight::Main).explained(&hints::mods::SAVE_TEXTS).clicked();
                 ui.label(theme::muted(ui, "A field left empty shows what was read"));
             });
         });
@@ -232,11 +234,11 @@ fn name_origin(source: &str) -> &'static str
 }
 
 /// What is known of where new versions come out, and what can be done about it.
-fn update_words(config: &ModConfigJson) -> (String, Option<(Icon, &'static str, Ask)>)
+fn update_words(config: &ModConfigJson) -> (String, Option<(Icon, &'static Hint, Ask)>)
 {
     let Some(source) = &config.update_source else
     {
-        return ("It is not known where new versions come out".to_string(), Some((Icon::Search, "Look in its texts", Ask::FindSource)));
+        return ("It is not known where new versions come out".to_string(), Some((Icon::Search, &hints::mods::FIND_SOURCE, Ask::FindSource)));
     };
     let place = match source.kind.id()
     {
@@ -249,7 +251,7 @@ fn update_words(config: &ModConfigJson) -> (String, Option<(Icon, &'static str, 
     {
         return (format!("{place} is asked for new versions"), None);
     }
-    return (format!("{place} was found in its texts. It is asked once you say that it is right"), Some((Icon::Check, "It is right", Ask::ConfirmSource)));
+    return (format!("{place} was found in its texts. It is asked once you say that it is right"), Some((Icon::Check, &hints::mods::CONFIRM_SOURCE, Ask::ConfirmSource)));
 }
 
 fn game_version_words(versions: &ModGameCompatibility) -> String

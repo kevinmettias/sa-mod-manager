@@ -3,8 +3,10 @@
 
 use eframe::egui;
 use super::super::super::window::{EditReview, SaveEditorLoaded, SaveEditorState, SavePlace, StagedEdits};
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::super::page_parts::notice;
+use super::super::page_parts::notice_with;
 use super::value_check::{field_names, unproven_notice};
 use super::window_frame::window_id;
 use super::SaveEditorAction;
@@ -64,32 +66,31 @@ pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorSta
     };
     let count = editor.review.count;
     let can_save = count > 0 && editor.review.problems.is_empty();
-    let save = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Saves, &save_label(count), Weight::Main)).inner;
-    if save.on_hover_text(save_meaning(&loaded.place)).on_disabled_hover_text(why_not(count)).clicked()
+    let refused = if can_save { "" } else { why_not(count) };
+    let label = save_label(count);
+    let save = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Saves, &label, Weight::Main)).inner;
+    let said = hints::save_editor::APPLY.named(label.as_str()).now(save_target(&loaded.place)).refused(refused);
+    if save.explained(said).clicked()
     {
         *action = Some(SaveEditorAction::Apply);
     }
     let copy = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Copy, "Save a copy…", Weight::Plain)).inner;
-    let copy = copy.on_hover_text("Look at the changes, then write the changed save to another file. The opened one stays as it is");
-    let copy = copy.on_disabled_hover_text(why_not(count));
-    if copy.clicked()
+    if copy.explained(hints::save_editor::SAVE_COPY.refused(refused)).clicked()
         && let Some(path) = ask_for_output(loaded)
     {
         *action = Some(SaveEditorAction::SaveAs(path));
     }
     ui.add_space(6.0);
-    let discard = (count > 0).then(|| return "Discard all edits. Undo brings them back".to_string());
-    if history_button(ui, Icon::Remove, discard, "Nothing is changed")
+    let discard = (count > 0).then(|| return changes(count));
+    if history_button(ui, Icon::Remove, &hints::save_editor::DISCARD, (discard.as_deref(), "Nothing is changed"))
     {
         *action = Some(SaveEditorAction::Discard);
     }
-    let redo = editor.edits.redo_label().map(|label| return format!("Do {label} again (Ctrl+Y)"));
-    if history_button(ui, Icon::Redo, redo, "Nothing was undone")
+    if history_button(ui, Icon::Redo, &hints::save_editor::REDO, (editor.edits.redo_label(), "Nothing was undone"))
     {
         *action = Some(SaveEditorAction::Redo);
     }
-    let undo = editor.edits.undo_label().map(|label| return format!("Undo {label} (Ctrl+Z)"));
-    if history_button(ui, Icon::Undo, undo, "Nothing to undo")
+    if history_button(ui, Icon::Undo, &hints::save_editor::UNDO, (editor.edits.undo_label(), "Nothing to undo"))
     {
         *action = Some(SaveEditorAction::Undo);
     }
@@ -111,11 +112,11 @@ pub(super) fn save_editor_history(editor: &mut SaveEditorState, action: &SaveEdi
     }
 }
 
-/// A button that can be used while there is a `meaning`, which says what it does.
-fn history_button(ui: &mut egui::Ui, icon: Icon, meaning: Option<String>, nothing: &str) -> bool
+/// A button that can be used while there is a `step` for it, which its hint names.
+fn history_button(ui: &mut egui::Ui, icon: Icon, hint: &Hint, (step, nothing): (Option<&str>, &str)) -> bool
 {
-    let name = meaning.as_deref().unwrap_or(nothing);
-    return ui.add_enabled_ui(meaning.is_some(), |ui| return icon_button(ui, icon, name).clicked()).inner;
+    let said = step.map_or_else(|| return hint.refused(nothing), |step| return hint.now(format!("It is about {step}")));
+    return ui.add_enabled_ui(step.is_some(), |ui| return icon_button(ui, icon, said).clicked()).inner;
 }
 
 /// What the user has to know before the edits are written.
@@ -126,13 +127,22 @@ pub(super) fn save_editor_warnings(ui: &mut egui::Ui, review: &EditReview)
         let reasons: Vec<&str> = review.problems.values().map(String::as_str).collect();
         let text = format!("Values that do not fit, so nothing can be saved yet: {}", field_names(&review.refused));
         let color = colors(ui).danger;
-        notice(ui, Icon::Warning, color, &text).on_hover_text(reasons.join("\n"));
+        warning(ui, color, text, hints::save_editor::UNFIT.now(reasons.join("\n")));
     }
     if let Some(text) = unproven_notice(&review.unproven)
     {
         let color = colors(ui).warning;
-        notice(ui, Icon::Warning, color, &text).on_hover_text(review.unproven.join("\n"));
+        warning(ui, color, text, hints::save_editor::UNPROVEN.now(review.unproven.join("\n")));
     }
+}
+
+/// A notice whose words themselves say more under the pointer: they lie above the
+/// ground that the notice would answer with.
+fn warning(ui: &mut egui::Ui, color: egui::Color32, text: String, said: Said<'_>)
+{
+    notice_with(ui, Icon::Warning, color, |ui| {
+        ui.add(egui::Label::new(text).wrap()).explained(said);
+    });
 }
 
 fn save_label(count: usize) -> String
@@ -145,14 +155,13 @@ pub(in crate::views) fn changes(count: usize) -> String
     return if count == 1 { "1 change".to_string() } else { format!("{count} changes") };
 }
 
-fn save_meaning(place: &SavePlace) -> String
+/// Where the changes are going to be written.
+fn save_target(place: &SavePlace) -> String
 {
     return match place
     {
-        SavePlace::File(path) => format!("Look at what would change in {}, and what could break, before anything is written", path.display()),
-        SavePlace::InSet(_) => {
-            "Look at what would change, and what could break, before anything is written. It becomes a new revision of the save set".to_string()
-        }
+        SavePlace::File(path) => format!("The changes are meant for {}", path.display()),
+        SavePlace::InSet(_) => "The changes become a new revision of the save set, which the next launch plays".to_string(),
     };
 }
 

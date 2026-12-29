@@ -4,6 +4,8 @@
 use eframe::egui::{self, CornerRadius, FontId, Rect, Sense, Vec2, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::mod_tile::{cut, paint_mod_tile};
 use super::super::page_parts::{Figure, LongList, counted, figure_tiles, notice, thousands, titled_card, told};
@@ -71,18 +73,18 @@ fn check_result(ui: &mut egui::Ui, outcome: &PreflightOutcome, profile: &str)
     if outcome.blockers.is_empty()
     {
         let warnings = if outcome.warnings.is_empty() { String::new() } else { format!(", with {}", counted(outcome.warnings.len(), "warning", "warnings")) };
-        notice(ui, Icon::Check, colors.done, &format!("Nothing stands in the way of {profile}{warnings}."));
+        notice(ui, Icon::Check, colors.done, &format!("Nothing stands in the way of {profile}{warnings}.")).explained(&hints::launch::CHECK_CLEAR);
     }
     for blocker in &outcome.blockers
     {
-        notice(ui, Icon::Warning, colors.danger, blocker);
+        notice(ui, Icon::Warning, colors.danger, blocker).explained(&hints::launch::CHECK_BLOCKER);
     }
     let list = LongList::new(ui, "preflight-warnings", [outcome.warnings.len(), FIRST_WARNINGS]);
     for warning in outcome.warnings.iter().take(list.shown(ui))
     {
         ui.horizontal_top(|ui| {
-            Icon::Warning.show(ui, 16.0, colors.warning);
-            ui.add(egui::Label::new(egui::RichText::new(warning).size(theme::SMALL_SIZE)).wrap());
+            Icon::Warning.show(ui, 16.0, colors.warning).explained(&hints::launch::CHECK_WARNING);
+            ui.add(egui::Label::new(egui::RichText::new(warning).size(theme::SMALL_SIZE)).wrap()).explained(&hints::launch::CHECK_WARNING);
         });
     }
     list.more_button(ui);
@@ -93,16 +95,16 @@ impl ManagerWindow
     /// Only a loader with folder priorities has a profile to put in use.
     pub(super) fn before_play(&mut self, ui: &mut egui::Ui, has_loader: bool)
     {
-        titled_card(ui, Icon::Check, "Before you play", |ui| {
+        titled_card(ui, Icon::Check, &hints::launch::BEFORE_PLAY, |ui| {
             told(ui, "Both only look and tell. Play checks again by itself and stops when something is in the way.");
             ui.horizontal(|ui| {
                 if labeled_button(ui, Icon::Check, "Check for problems", Weight::Plain)
-                    .on_hover_text("Look at the shapes of the mods and at what does not go together, as the command `preflight` does")
+                    .explained(&hints::launch::CHECK_PROBLEMS)
                     .clicked()
                 {
                     self.check_preflight();
                 }
-                if labeled_button(ui, Icon::Eye, "Preview changes", Weight::Plain).on_hover_text("What a run would put into the game. Nothing is written").clicked()
+                if labeled_button(ui, Icon::Eye, "Preview changes", Weight::Plain).explained(&hints::launch::PREVIEW_CHANGES).clicked()
                 {
                     self.preview_run_plan();
                 }
@@ -121,12 +123,10 @@ impl ManagerWindow
             {
                 let categories = self.content_categories();
                 let loader = categories.loader_folders().label();
-                switch_line(ui, &mut self.profile_panel.activate, &format!("Let {loader} use this profile for the launch")).on_hover_text(format!(
-                    "Writes the profile into the settings of {loader}, and that down in the journal, so that its priorities and hidden files hold even when the game is started without them."
-                ));
+                let title = format!("Let {loader} use this profile for the launch");
+                switch_line(ui, &mut self.profile_panel.activate, &title).explained(hints::launch::LOADER_PROFILE.named(&title));
             }
-            switch_line(ui, &mut self.force_preflight, "Play even when a check stands in the way")
-                .on_hover_text("As `prepare-run --force` does. What was passed over is written into the journal of the run.");
+            switch_line(ui, &mut self.force_preflight, "Play even when a check stands in the way").explained(&hints::launch::FORCE_PLAY);
         });
     }
 
@@ -138,16 +138,16 @@ impl ManagerWindow
         figure_tiles(
             ui,
             &[
-                Figure::new("Files", thousands(plan.files.total)),
-                Figure::new("Size", human_bytes(plan.total_bytes)),
-                Figure::new("From mods", thousands(each.len())),
-                Figure::new("In several mods", thousands(plan.overwrites.len())),
+                Figure::new(&hints::launch::PLANNED_FILES, thousands(plan.files.total)),
+                Figure::new(&hints::launch::PLANNED_SIZE, human_bytes(plan.total_bytes)),
+                Figure::new(&hints::launch::PLANNED_MODS, thousands(each.len())),
+                Figure::new(&hints::launch::PLANNED_SHARED, thousands(plan.overwrites.len())),
             ],
         );
         if !plan.missing_sources.is_empty()
         {
             let words = format!("{} not there any more, so it is not copied:", counted(plan.missing_sources.len(), "part of a mod is", "parts of mods are"));
-            notice(ui, Icon::Warning, colors.danger, &format!("{words}\n{}", plan.missing_sources.join("\n")));
+            notice(ui, Icon::Warning, colors.danger, &format!("{words}\n{}", plan.missing_sources.join("\n"))).explained(&hints::launch::PLANNED_MISSING);
         }
         let largest = each.first().map_or(0, |brought| return brought.bytes);
         let list = LongList::new(ui, "planned-mods", [each.len(), FIRST_MODS]);
@@ -162,7 +162,8 @@ impl ManagerWindow
         let left_out = left_out(plan);
         if !left_out.is_empty()
         {
-            told(ui, &format!("{}.", left_out.join("  \u{b7}  ")));
+            let words = theme::muted(ui, format!("{}.", left_out.join("  \u{b7}  ")));
+            ui.add(egui::Label::new(words).wrap()).explained(&hints::launch::LEFT_OUT);
         }
     }
 
@@ -174,6 +175,7 @@ impl ManagerWindow
         let picture = thumbnail.as_deref().and_then(|path| return self.thumbnails.get_or_load(ui.ctx(), path)).map(|picture| return picture.id());
         let (line, response) = ui.allocate_exact_size(vec2(ui.available_width(), LINE_HEIGHT), Sense::click());
         let size = format!("{}, {}", counted(brought.files, "file", "files"), human_bytes(brought.bytes));
+        let about = hints::launch::BROUGHT_MOD.named(title.clone()).about(size.clone());
         response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{title}: {size}")));
         let colors = colors(ui);
         if response.hovered()
@@ -194,7 +196,7 @@ impl ManagerWindow
         let share = if largest == 0 { 0.0 } else { (brought.bytes as f64 / largest as f64) as f32 };
         let bar = Rect::from_min_max(pos2(from, line.bottom() - 5.0 - BAR_HEIGHT), pos2(to, line.bottom() - 5.0));
         paint_bar(ui.painter(), bar, share, [colors.accent, theme::mixed(colors.surface, colors.line, 0.7)]);
-        if response.on_hover_text("Its details").clicked()
+        if response.explained(about).clicked()
         {
             self.open_mod_details(&brought.mod_id);
         }

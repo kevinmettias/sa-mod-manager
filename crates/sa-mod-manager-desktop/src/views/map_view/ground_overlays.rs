@@ -5,7 +5,11 @@ use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rangef, Rect, Stro
 use std::sync::Arc;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, turf_color};
+use super::super::compact_text::as_sentence;
+use super::super::hint::Said;
+use super::super::hints;
 use super::closed_line::closed_line;
+use super::painted_sign::PaintedSign;
 use super::view_controls::OVERLAY_MARGIN;
 use crate::capabilities::world_map::Territories;
 
@@ -251,6 +255,29 @@ pub(super) struct TurfLegend
     pub(super) plate: Rect,
     /// Each gang's colour with its name and number; the last words may be about none.
     words: Vec<(Option<Color32>, Arc<egui::Galley>)>,
+}
+
+impl TurfLegend
+{
+    /// The gang that the pointer is on, or the words after all of them, which say that no
+    /// territory can be won yet.
+    pub(super) fn sign_at(&self, territories: &Territories, pointer: Pos2) -> Option<PaintedSign>
+    {
+        let mut left = self.plate.left() + LEGEND_GAP * 0.25;
+        for (gang, letters) in &self.words
+        {
+            let wide = gang.map_or(0.0, |_| return LEGEND_MARK + 6.0) + letters.size().x + LEGEND_GAP;
+            let room = Rect::from_x_y_ranges(left..=left + wide, self.plate.y_range());
+            left += wide;
+            if room.contains(pointer)
+            {
+                let why = territories.not_counted.as_deref().map(as_sentence).unwrap_or_default();
+                let count = || return Said::from(&hints::map::TURF_COUNT).named(letters.text().to_string());
+                return Some(PaintedSign::new(room, if gang.is_some() { count() } else { Said::from(&hints::map::TURF_WAITS).now(why) }));
+            }
+        }
+        return None;
+    }
 }
 
 /// Lay the legend out, standing on `floor`. A narrow map has no room for it;

@@ -4,7 +4,10 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, collapsing_header::CollapsingState, pos2, vec2};
 use super::super::cards::{card, heading, paint_fold_mark};
-use super::super::fact_table::row;
+use super::super::compact_text::as_sentence;
+use super::super::fact_table::explained_row;
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, share_of};
 use super::super::super::theme::{self, colors};
@@ -37,15 +40,15 @@ pub(super) fn skills_card(ui: &mut egui::Ui, checklist: &Checklist)
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal(|ui| {
-            heading(ui, Icon::Dumbbell, "Skills to train");
+            heading(ui, Icon::Dumbbell, &hints::story::SKILLS);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(theme::muted(ui, done_in_words(skills.iter())));
+                ui.label(theme::muted(ui, done_in_words(skills.iter()))).explained(&hints::story::SKILL_COUNT);
             });
         });
         let next = train_next(skills, NEXT);
         if next.is_empty()
         {
-            ui.label("Nothing is left that can be trained now.");
+            ui.label("Nothing is left that can be trained now.").explained(&hints::story::NO_SKILL_NOW);
         }
         for (place, skill) in next.iter().enumerate()
         {
@@ -63,8 +66,8 @@ pub(super) fn skills_card(ui: &mut egui::Ui, checklist: &Checklist)
             let name = if group.is_empty() { "All skills" } else { group };
             let (done, all) = done_of(members());
             let line = BarLine { name, end: format!("{done} of {all}"), share: share_of(done, all), marks: Vec::new(), told: Vec::new() };
-            let told = || return format!("{name}: {}", done_in_words(members()));
-            line.show(ui, ("skill_group", group), told, |ui| {
+            let said = hints::story::SKILL_GROUP.named(name).now(as_sentence(&done_in_words(members())));
+            line.show(ui, ("skill_group", group), said, |ui| {
                 // They belong to the group above them.
                 ui.indent(("skills_of", group), |ui| {
                     for (place, skill) in members().enumerate()
@@ -124,7 +127,8 @@ fn skill_row(ui: &mut egui::Ui, skill: &SkillStanding, place: (&str, usize), is_
         return ((goal.level / skill.max) as f32, color);
     });
     let line = BarLine { name: &skill.name, end: short_time(skill), share: skill.share(), marks: marks.collect(), told };
-    line.show(ui, ("skill", place, &skill.category, &skill.item), || return skill.level_in_words(), |ui| {
+    let said = hints::story::SKILL.named(skill.name.as_str()).now(as_sentence(&skill.level_in_words()));
+    line.show(ui, ("skill", place, &skill.category, &skill.item), said, |ui| {
         how_to_train(ui, skill);
         ui.add_space(8.0);
     });
@@ -157,8 +161,8 @@ struct BarLine<'a>
 
 impl BarLine<'_>
 {
-    /// Draw it, and below it `inside` once it is open. `hint` is for the pointer.
-    fn show(mut self, ui: &mut egui::Ui, key: impl std::hash::Hash, hint: impl FnOnce() -> String, inside: impl FnOnce(&mut egui::Ui))
+    /// Draw it, and below it `inside` once it is open. `said` is for the pointer.
+    fn show(mut self, ui: &mut egui::Ui, key: impl std::hash::Hash, said: Said<'_>, inside: impl FnOnce(&mut egui::Ui))
     {
         let id = ui.make_persistent_id(key);
         let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, false);
@@ -174,7 +178,7 @@ impl BarLine<'_>
         {
             self.paint(ui, cell, &response, state.openness(ui.ctx()));
         }
-        if response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui(|ui| { ui.label(hint()); }).clicked()
+        if response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(said).clicked()
         {
             state.toggle(ui);
         }
@@ -240,45 +244,50 @@ fn short_time(skill: &SkillStanding) -> String
 
 fn how_to_train(ui: &mut egui::Ui, skill: &SkillStanding)
 {
-    let say = |ui: &mut egui::Ui, label: &str, text: &str| {
-        row(ui, label, |ui| {
+    let say = |ui: &mut egui::Ui, hint: &Hint, text: &str| {
+        explained_row(ui, hint, |ui| {
             ui.add(egui::Label::new(text).wrap());
         });
     };
-    say(ui, "Level", &skill.level_in_words());
+    say(ui, &hints::story::SKILL_LEVEL, &skill.level_in_words());
     if let Some(now) = &skill.now
     {
-        way_rows(ui, "Do", now);
+        way_rows(ui, now);
         if now.up_to < skill.max
         {
-            say(ui, "Leads", &now.result_in_words());
+            say(ui, &hints::story::SKILL_LEADS, &now.result_in_words());
         }
     }
     if let Some(later) = &skill.later
     {
-        say(ui, "Better later", &format!("{}, {}", later.in_words(), later.result_in_words()));
+        say(ui, &hints::story::SKILL_LATER, &format!("{}, {}", later.in_words(), later.result_in_words()));
     }
     for goal in skill.goals.iter().filter(|goal| return goal.needed_for.is_some())
     {
-        say(ui, "Needs", goal.in_words().trim_start_matches("needs "));
+        say(ui, &hints::story::SKILL_NEEDS, goal.in_words().trim_start_matches("needs "));
     }
     if let Some(good_for) = &skill.good_for
     {
-        row(ui, "Good for", |ui| {
+        explained_row(ui, &hints::story::SKILL_GOOD_FOR, |ui| {
             let ink = colors(ui).muted;
             ui.add(egui::Label::new(egui::RichText::new(good_for).color(ink)).wrap());
         });
     }
 }
 
-fn way_rows(ui: &mut egui::Ui, label: &str, way: &Training)
+fn way_rows(ui: &mut egui::Ui, way: &Training)
 {
-    let facts = [(label, Some(&way.what)), ("Where", way.place.as_ref()), ("How often", way.amount.as_ref()), ("Details", way.note.as_ref())];
-    for (label, text) in facts
+    let facts = [
+        (&hints::story::SKILL_DO, Some(&way.what)),
+        (&hints::story::SKILL_WHERE, way.place.as_ref()),
+        (&hints::story::SKILL_AMOUNT, way.amount.as_ref()),
+        (&hints::story::SKILL_DETAILS, way.note.as_ref()),
+    ];
+    for (hint, text) in facts
     {
         if let Some(text) = text
         {
-            row(ui, label, |ui| {
+            explained_row(ui, hint, |ui| {
                 ui.add(egui::Label::new(text.as_str()).wrap());
             });
         }

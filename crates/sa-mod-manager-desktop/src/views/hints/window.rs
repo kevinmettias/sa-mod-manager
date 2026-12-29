@@ -29,9 +29,9 @@ hints! {
         when: "When a mod does not show up in the game although it is on.",
     }
     SHARED_IN_FOLDERS = "Shared files in the folders" {
-        what: "Files that several folders of the mod loader have. The folder with the higher number wins. A click opens the page that shows the order.",
+        what: "Files that several folders of the loader have. The folder with the higher number wins. A click opens the page that shows the order.",
         why: "You see at once whether a folder lies in the shade of another one.",
-        when: "When a mod in the loader's folder has no effect.",
+        when: "When a mod that the loader brings in has no effect.",
     }
     NOTHING_SHARED = "No shared files" {
         what: "No two mods of this profile bring the same file, so none of them can cancel another one out.",
@@ -43,9 +43,9 @@ hints! {
         why: "The game folder is then as clean as it was before you played.",
         when: "After a crash, a power cut, or a game that was closed by force.",
     }
-    LOADER_REPORTS = "Reported by the mod loader" {
-        what: "The mod loader wrote warnings into its log when the game last ran. A click opens its page, where each one is explained.",
-        why: "A mod that was not loaded is named here, with the reason.",
+    LOADER_REPORTS = "Reported by the loader" {
+        what: "The loader, which brings mods into the game while it starts, wrote warnings into its log when the game last ran. A click opens its page, which shows them.",
+        why: "A mod that could not be loaded is often named here.",
         when: "After the first start with a new mod, or when a mod does nothing.",
     }
     SCRIPT_REPORTS = "Reported about scripts" {
@@ -107,6 +107,7 @@ hints! {
         what: "Finds pages, commands, mods, categories, single things of the checklist, places on the map and your games, while you type.",
         why: "You reach anything in the window with a few letters, without knowing where it is.",
         when: "When you know what a thing is called but not where to find it.",
+        keys: "Ctrl+K",
     }
     ERROR_CLOSE = "Close" {
         what: "Takes this message away. The problem itself is written in the log and stays there.",
@@ -117,6 +118,82 @@ hints! {
         what: "Chooses another set of mods for this start. It becomes the active profile, also for the next time.",
         why: "You can change your mind without opening the whole manager.",
         when: "When Steam asks and you want to play with other mods today.",
+    }
+    FOUND = "Found" {
+        what: "Something that fits your words. A click or the Enter key goes straight to it, and the arrow keys move through the list.",
+        why: "One search reaches every page, so you do not have to remember where a thing is kept.",
+        when: "When the first line is not the one you meant: go down with the arrow keys.",
+    }
+    SHEET_CLOSE = "Close" {
+        what: "Puts this sheet away and shows the page below it again. A click beside the sheet does the same.",
+        why: "Nothing on the page has changed meanwhile, so you go on where you were.",
+        when: "When you have seen what you wanted to know.",
+        keys: "Esc",
+    }
+    COPY_PATH = "Copy the path" {
+        what: "Puts the whole path into the clipboard, ready to be pasted elsewhere.",
+        why: "No typing and no mistakes in a long path.",
+        when: "When another program or a person who helps you asks where the file is.",
+    }
+    SHOW_IN_FOLDER = "Show it in its folder" {
+        what: "Opens the file browser of Windows at this file or folder.",
+        why: "You see what lies beside it and can work on it with your own tools.",
+        when: "When you want to copy, look at or open the file yourself.",
+    }
+    SHOW_MORE = "Show all" {
+        what: "This list shows its first lines only. A click shows all of them, and another one folds the list again.",
+        why: "The page stays short, and nothing is kept from you.",
+        when: "When what you look for is not among the first lines.",
+    }
+    PACKAGES_FOLDER = "Choose the packages folder" {
+        what: "Asks for the folder that holds the game packages and writes it into the settings. The packages are read when the manager starts the next time.",
+        why: "Without packages the manager knows no game: no mods, no saves, no map.",
+        when: "When you moved the manager, or unpacked it without its folder of packages.",
+    }
+    PACKAGES_BY_HAND = "Do it by hand" {
+        what: "Shows the command and the line of the settings file that do the same as the button above.",
+        why: "It works without a window, and for more than one folder.",
+        when: "When you manage your settings in a file, or the button does not help.",
+    }
+    PACKAGES_REFUSED = "Game packages that are not loaded" {
+        what: "These packages are on the disk and were not read, because something in them is wrong or they need a newer manager. Opened, it says the reason for each.",
+        why: "Without its package a game has no page here, and this tells you why.",
+        when: "When a game that worked before is missing, above all after an update.",
+    }
+    CHOICE_PLAY = "Play" {
+        what: "Starts the game with the mods of the profile named above. The mods are put in place first and taken out again after the game.",
+        why: "It is the short way: Enter, and you play.",
+        when: "Nearly always. Choose another profile above if you want other mods today.",
+    }
+    CHOICE_MAP = "Play with the map beside the game" {
+        what: "Starts the game in the same way, and opens the small window with the map around you and what is still left there.",
+        why: "You see where to go next without leaving the game.",
+        when: "When you play in a window or have a second screen, and collect things.",
+    }
+    CHOICE_MANAGER = "Open the mod manager" {
+        what: "Opens the whole manager instead of the game. The game does not start until you click Play there.",
+        why: "You can look at your mods, your saves and your map first.",
+        when: "When you want to change something before you play.",
+    }
+    CHOICE_NO_MODS = "Play without mods" {
+        what: "Starts the game as it was installed. If mods of an earlier run are still in its folder, they are taken out first.",
+        why: "You find out whether a problem comes from the mods or from the game itself.",
+        when: "When the game crashes with mods, or for an online session that allows none.",
+    }
+    COPY_REPORT = "Copy all" {
+        what: "Puts the whole message into the clipboard, with what was started and what went wrong.",
+        why: "Somebody who helps you needs exactly this text.",
+        when: "Before you ask for help, or to look up the message.",
+    }
+    OPEN_LOGS = "Open the log folder" {
+        what: "Opens the folder where the manager writes down every error with its time.",
+        why: "Older problems are in there too, so you can see whether this one is new.",
+        when: "When the message above is not enough to understand what happened.",
+    }
+    ERROR_MESSAGE = "What went wrong" {
+        what: "The whole message, as it was written into the log. The text can be marked and copied.",
+        why: "It names the file or the step that failed, which is where to begin.",
+        when: "When the game did not start.",
     }
     REMOVE_LINE = "Remove" {
         what: "Takes this line off the list. It is only the note of the manager that goes, no file of the game is deleted.",
@@ -246,9 +323,9 @@ hints! {
         when: "After you downloaded a mod, as an archive or as a folder.",
     }
     PAGE_LOADER = "Loader" {
-        what: "The mods that lie in the folder of the game's mod loader, in the order in which they count.",
+        what: "The mods of this profile that the loader brings into the game while it starts, in the order in which they count.",
         why: "What stands higher wins when two of them change the same file, so the order decides what you see.",
-        when: "When you use mods from the loader's own folder, or two of them fight over a file.",
+        when: "When two mods bring the same file and the wrong one shows in the game, or after you added one.",
     }
     PAGE_PLAY = "Play" {
         what: "How the game is started: checks before the start, launch options, tools, and what happened in the last runs.",
@@ -281,14 +358,14 @@ hints! {
         when: "When you open the manager, or come back after a while.",
     }
     PAGE_HEALTH = "Health" {
-        what: "Checks the install and the mods for broken files, missing parts, conflicts and old versions, and offers a repair for each.",
-        why: "Most crashes come from things that are listed here.",
+        what: "Checks the install and the mods for broken files, missing parts, conflicts and old versions. It says what each finding means, and offers a repair where there is one.",
+        why: "Many crashes come from things that are listed here.",
         when: "After you added mods, after an update of the game, or when it crashes.",
     }
     PAGE_TELEMETRY = "Telemetry" {
-        what: "What was measured while you played: frames a second, memory, and when the game stuttered or stopped.",
-        why: "It shows whether a mod made the game slower, with figures and not with a feeling.",
-        when: "After you added a heavy mod, or when the game does not run smoothly.",
+        what: "What the manager wrote down about your runs: when you played and how long, which runs ended badly and where the game crashed, and how many files each mod brought.",
+        why: "It shows whether crashes began with a certain mod, with dates and not from memory.",
+        when: "When the game crashes more than once, or you wonder which mods bring the most.",
     }
     PAGE_GAMES = "Games" {
         what: "Every game that the manager knows, where it is installed, and what is supported for it.",

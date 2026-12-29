@@ -3,7 +3,9 @@
 
 use eframe::egui::{self, CornerRadius, Rect, Stroke, pos2, vec2};
 use super::super::compact_text::as_sentence;
-use super::super::super::theme::{self, colors};
+use super::super::hint::Explained;
+use super::super::hints;
+use super::super::super::theme::colors;
 use super::super::super::window::Checklist;
 use crate::capabilities::progress::GameGain;
 
@@ -81,16 +83,19 @@ pub(super) fn gain_bar(ui: &mut egui::Ui, parts: &[GainPart<'_>]) -> Option<Stri
         if is_pointed
         {
             ui.painter().rect_stroke(area.expand(1.5), CornerRadius::same(3), Stroke::new(1.5_f32, colors.accent), egui::StrokeKind::Outside);
-            pointed = Some(part);
+            pointed = Some((part, area));
         }
     }
-    let part = pointed?;
+    let Some((part, area)) = pointed else
+    {
+        response.explained(&hints::story::GAIN_SOURCES);
+        return None;
+    };
     let is_clicked = response.clicked();
-    response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| {
-        ui.label(theme::strong(ui, part.name, theme::BODY_SIZE));
-        ui.label(theme::muted(ui, as_sentence(&part.gain.in_words())));
-        ui.label(theme::muted(ui, "A click lists what is left of it"));
-    });
+    let mut near = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    // The card stands below the part that it is about, and not below the whole bar.
+    near.rect = area;
+    near.explained(hints::story::GAIN_PART.named(part.name).now(as_sentence(&part.gain.in_words())));
     return is_clicked.then(|| return part.category.to_string());
 }
 

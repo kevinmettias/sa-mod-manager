@@ -6,22 +6,25 @@
 //! it. Whole sentences in plain words, nothing twice, and no word that only the
 //! program knows. The name is what stands on the thing.
 
-/// Hints by name. In a test, `ALL` is a list of them.
+use crate::state::UiTab;
+use super::hint::Hint;
+
+/// Hints by name, and `ALL` as a list of them.
 macro_rules! hints
 {
     ($($constant:ident = $name:literal { what: $what:literal, why: $why:literal, when: $when:literal $(, keys: $keys:literal)? $(,)? })*) =>
     {
         $(
-            pub(in crate::views) const $constant: crate::views::hint::Hint =
+            pub(crate) const $constant: crate::views::hint::Hint =
                 crate::views::hint::Hint { name: $name, what: $what, why: $why, when: $when, keys: concat!($($keys)?) };
         )*
-        #[cfg(test)]
         pub(super) const ALL: &[(&str, crate::views::hint::Hint)] = &[$((stringify!($constant), $constant)),*];
     };
 }
 
 pub(super) mod completion;
 pub(super) mod content;
+pub(super) mod games;
 pub(super) mod health;
 pub(super) mod import;
 pub(super) mod launch;
@@ -36,7 +39,41 @@ pub(super) mod save_editor;
 pub(super) mod saves;
 pub(super) mod steam;
 pub(super) mod story;
-pub(super) mod window;
+pub(super) mod telemetry;
+pub(crate) mod window;
+
+/// The hints of one file, by the names of their constants.
+type OfPage = &'static [(&'static str, Hint)];
+
+/// Every file of hints with the page that it is about. What stands on every page is
+/// told of with the first one.
+const PAGES: &[(UiTab, OfPage)] = &[
+    (UiTab::Completion, completion::ALL),
+    (UiTab::Content, content::ALL),
+    (UiTab::Game, games::ALL),
+    (UiTab::Health, health::ALL),
+    (UiTab::Import, import::ALL),
+    (UiTab::Run, launch::ALL),
+    (UiTab::Loader, loader::ALL),
+    (UiTab::Map, map::ALL),
+    (UiTab::Map, map_lists::ALL),
+    (UiTab::Map, marker_card::ALL),
+    (UiTab::Mods, mods::ALL),
+    (UiTab::Home, overview::ALL),
+    (UiTab::Mods, profiles::ALL),
+    (UiTab::Saves, save_editor::ALL),
+    (UiTab::Saves, saves::ALL),
+    (UiTab::Steam, steam::ALL),
+    (UiTab::Completion, story::ALL),
+    (UiTab::Telemetry, telemetry::ALL),
+    (UiTab::Home, window::ALL),
+];
+
+/// All hints, each with the page that has what it explains.
+pub(super) fn with_their_pages() -> impl Iterator<Item = (UiTab, &'static Hint)>
+{
+    return PAGES.iter().flat_map(|(tab, hints)| return hints.iter().map(|(_, hint)| return (*tab, hint)));
+}
 
 #[cfg(test)]
 mod tests
@@ -49,26 +86,35 @@ mod tests
 
     fn all() -> Vec<(&'static str, Hint)>
     {
-        let pages: &[&[(&str, Hint)]] = &[
-            super::completion::ALL,
-            super::content::ALL,
-            super::health::ALL,
-            super::import::ALL,
-            super::launch::ALL,
-            super::loader::ALL,
-            super::map::ALL,
-            super::map_lists::ALL,
-            super::marker_card::ALL,
-            super::mods::ALL,
-            super::overview::ALL,
-            super::profiles::ALL,
-            super::save_editor::ALL,
-            super::saves::ALL,
-            super::steam::ALL,
-            super::story::ALL,
-            super::window::ALL,
-        ];
-        return pages.iter().flat_map(|page| return page.iter().copied()).collect();
+        return super::PAGES.iter().flat_map(|(_, hints)| return hints.iter().copied()).collect();
+    }
+
+    /// Every source file of the window but those with the words.
+    fn sources(folder: &std::path::Path, texts: &mut String)
+    {
+        for entry in std::fs::read_dir(folder).expect("the folder of the sources").flatten()
+        {
+            let path = entry.path();
+            if path.is_dir() && !path.ends_with("hints")
+            {
+                sources(&path, texts);
+            }
+            else if path.is_file() && !path.ends_with("hints.rs")
+            {
+                texts.push_str(&std::fs::read_to_string(&path).expect("a source file"));
+            }
+        }
+    }
+
+    #[test]
+    fn every_hint_is_said_somewhere()
+    {
+        let mut texts = String::new();
+        sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut texts);
+        let is_word = |character: char| return character.is_alphanumeric() || character == '_';
+        let words: std::collections::BTreeSet<&str> = texts.split(|character| return !is_word(character)).collect();
+        let unused: Vec<&str> = all().into_iter().map(|(constant, _)| return constant).filter(|constant| return !words.contains(constant)).collect();
+        assert!(unused.is_empty(), "nothing is explained with {unused:?}");
     }
 
     #[test]

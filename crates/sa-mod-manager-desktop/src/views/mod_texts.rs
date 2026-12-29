@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use std::collections::BTreeSet;
+use super::hint::Explained;
+use super::hints;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{ListLine, fold_card, list_lines, titled_card, told};
 use crate::theme::{self, colors};
@@ -15,11 +17,11 @@ pub(super) fn mod_texts(ui: &mut egui::Ui, all: &[(&str, &str)])
     {
         [] if links.is_empty() =>
         {
-            titled_card(ui, Icon::Text, "Texts", |ui| told(ui, "No text came with this mod."));
+            titled_card(ui, Icon::Text, &hints::mods::TEXTS, |ui| told(ui, "No text came with this mod."));
         }
         [(name, text)] =>
         {
-            titled_card(ui, Icon::Text, *name, |ui| written(ui, text));
+            titled_card(ui, Icon::Text, hints::mods::ONE_TEXT.named(*name), |ui| written(ui, text));
         }
         many =>
         {
@@ -30,13 +32,13 @@ pub(super) fn mod_texts(ui: &mut egui::Ui, all: &[(&str, &str)])
                 let length = length_of(text);
                 // A folder that all of them are in tells nothing.
                 let about = if folders.len() > 1 && !folder.is_empty() { format!("{folder}  \u{b7}  {length}") } else { length };
-                fold_card(Icon::Text, name, &about).keyed(path).show(ui, |ui| written(ui, text));
+                fold_card(Icon::Text, hints::mods::ONE_TEXT.named(name), &about).keyed(path).show(ui, |ui| written(ui, text));
             }
         }
     }
     if !links.is_empty()
     {
-        titled_card(ui, Icon::Link, "Links", |ui| list_lines(ui, |ui| {
+        titled_card(ui, Icon::Link, &hints::mods::LINKS, |ui| list_lines(ui, |ui| {
             for (path, text) in links
             {
                 link_line(ui, path, address_in(text).unwrap_or_default());
@@ -75,12 +77,13 @@ fn link_line(ui: &mut egui::Ui, path: &str, address: &str)
     let file = path.rsplit('/').next().unwrap_or(path);
     let name = file.rsplit_once('.').map_or(file, |(name, _)| return name);
     let line = ListLine { icon: Icon::Link, color: colors(ui).muted, title: name, told: address, is_chosen: false };
-    line.show(ui, |ui| {
-        if labeled_button(ui, Icon::Link, "Open", Weight::Plain).on_hover_text(address).clicked()
+    let line = line.show(ui, |ui| {
+        if labeled_button(ui, Icon::Link, "Open", Weight::Plain).explained(hints::mods::OPEN_LINK.now(address)).clicked()
         {
             ui.ctx().open_url(egui::OpenUrl::new_tab(address));
         }
     });
+    line.explained(hints::mods::LINK_LINE.named(name).now(address));
 }
 
 /// In letters of one width: authors line their texts up with blanks.

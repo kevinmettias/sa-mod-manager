@@ -6,6 +6,8 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Vec2, pos2, vec2};
 use super::group_cards::paint_category;
 use super::listing::RegionFigures;
 use super::super::cards::{card, heading};
+use super::super::hint::{Explained, Hint, Said};
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{paint_bar, progress_bar, share_of, whole_percent};
 use super::super::state_marks::CategoryLook;
@@ -27,7 +29,7 @@ const ROW_HEIGHT: f32 = 38.0;
 const TILE_SIDE: f32 = 22.0;
 
 /// The line that tells where the game's own percentage is still to be had.
-const WORTH_NAME: &str = "Left of the game's 100%";
+const WORTH_NAME: &str = hints::completion::REGION_WORTH.name;
 /// Less than this is nothing that one decimal would show.
 const LEAST_WORTH: f64 = 0.05;
 /// Between a tile and its name, and after the name.
@@ -77,12 +79,13 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
     let placeless = figures.placeless;
     return card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            heading(ui, Icon::Map, "Progress by region");
-            ui.label(theme::muted(ui, click_in_words(filter)));
+            heading(ui, Icon::Map, &hints::completion::REGION_TABLE);
+            ui.label(theme::muted(ui, click_in_words(filter))).explained(hints::completion::REGION_CLICK.now(click_in_words(filter)));
             if figures.open.count(None, None) > 0
             {
-                ui.label(theme::strong(ui, "Blue", theme::SMALL_SIZE).color(theme::ink(ui, colors(ui).accent)));
-                ui.label(theme::muted(ui, "can be done now."));
+                let blue = ui.label(theme::strong(ui, "Blue", theme::SMALL_SIZE).color(theme::ink(ui, colors(ui).accent)));
+                blue.explained(&hints::completion::REGION_BLUE);
+                ui.label(theme::muted(ui, "can be done now.")).explained(&hints::completion::REGION_BLUE);
             }
         });
         ui.add_space(6.0);
@@ -105,7 +108,7 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
                 1 => "1 item has no known place, so it counts in no region.".to_string(),
                 count => format!("{count} items have no known place, so they count in no region."),
             };
-            ui.label(theme::muted(ui, note));
+            ui.label(theme::muted(ui, note)).explained(&hints::completion::REGION_PLACELESS);
         }
         return wanted;
     });
@@ -216,7 +219,8 @@ impl Table<'_>
             let name = region.unwrap_or("All regions");
             let tally = self.tally(*region, None);
             let now = self.figures.open.count(*region, None);
-            let response = figure_cell(ui, cell, &format!("head {name}"), &hint(name, "Everything", tally, now));
+            let hint = if region.is_some() { &hints::completion::REGION_COLUMN } else { &hints::completion::REGION_COLUMN_OF_ALL };
+            let response = figure_cell(ui, cell, &format!("head {name}"), hint.named(name).now(stands(tally, now)));
             let share = share_of(tally.done, tally.total);
             let ink = if tally.is_complete() { colors.done } else { colors.muted };
             let percent = ui.painter().layout_no_wrap(whole_percent(f64::from(share) * 100.0), egui::FontId::proportional(theme::SMALL_SIZE), ink);
@@ -253,21 +257,24 @@ impl Table<'_>
         for (region, cell) in self.columns.iter().zip(cells)
         {
             let tally = self.tally(*region, Some(id));
+            let place = region.unwrap_or("All regions");
+            let title = format!("{place}, {name}");
             if tally.total == 0
             {
                 painter.text(cell.center(), Align2::CENTER_CENTER, "\u{2013}", egui::FontId::proportional(theme::SMALL_SIZE), colors.faint);
+                self.explain_dash(ui, (names, cell), &format!("{id} {place}"), hints::completion::REGION_NOTHING.named(title));
                 continue;
             }
-            let place = region.unwrap_or("All regions");
             let now = self.figures.open.count(*region, Some(id));
-            let response = figure_cell(ui, cell, &format!("{id} {place}"), &hint(place, name, tally, now));
+            let response = figure_cell(ui, cell, &format!("{id} {place}"), hints::completion::REGION_CELL.named(title).now(stands(tally, now)));
             paint_figures(ui, cell, tally, now, region.is_none());
             if response.clicked()
             {
                 wanted = Some(WantedList { region: region.map(str::to_string), category: Some(id.to_string()) });
             }
         }
-        self.name_of_line(ui, names, id, name, |ui, tile| paint_category(ui, tile, look, self.figures.when(id)));
+        let said = hints::completion::REGION_ROW.named(name).now(stands(self.tally(None, Some(id)), self.figures.open.count(None, Some(id))));
+        self.name_of_line(ui, names, id, said, |ui, tile| paint_category(ui, tile, look, self.figures.when(id)));
         painter.hline(ends, names.top(), (1.0_f32, colors.line));
         return wanted;
     }
@@ -284,14 +291,15 @@ impl Table<'_>
         for (region, cell) in self.columns.iter().zip(cells)
         {
             let worth = self.figures.worth(*region);
+            let place = region.unwrap_or("All regions");
             if worth < LEAST_WORTH
             {
                 ui.painter().text(cell.center(), Align2::CENTER_CENTER, "\u{2013}", egui::FontId::proportional(theme::SMALL_SIZE), colors.faint);
+                self.explain_dash(ui, (names, cell), &format!("worth {place}"), hints::completion::REGION_WORTH_NOTHING.named(place));
                 continue;
             }
-            let place = region.unwrap_or("All regions");
-            let hint = format!("{place}: what is left there adds {worth:.1}% to the game's own percentage");
-            let response = figure_cell(ui, cell, &format!("worth {place}"), &hint);
+            let said = hints::completion::REGION_WORTH_CELL.named(place).now(format!("What is left there adds {worth:.1}% to the game's own percentage"));
+            let response = figure_cell(ui, cell, &format!("worth {place}"), said);
             let is_most = region.is_some() && worth >= most;
             let font = if is_most || region.is_none() { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
             let ink = if is_most { colors.done } else { colors.text };
@@ -301,34 +309,60 @@ impl Table<'_>
                 wanted = Some(WantedList { region: region.map(str::to_string), category: None });
             }
         }
-        self.name_of_line(ui, names, "worth", WORTH_NAME, |ui, tile| {
+        self.name_of_line(ui, names, "worth", (&hints::completion::REGION_WORTH).into(), |ui, tile| {
             Icon::Flag.paint(ui.painter(), tile.center(), TILE_SIDE - 6.0, colors.accent);
         });
         ui.painter().hline(ends, names.top(), (1.0_f32, colors.line));
         return wanted;
     }
 
-    /// The tile and the name before a line, which stay in sight. Drawn last, for the
-    /// figures pass below them.
-    fn name_of_line(&self, ui: &egui::Ui, names: Rect, id: &str, name: &str, paint_tile: impl FnOnce(&egui::Ui, Rect))
+    /// Say something about a cell that has nothing to click, as far as neither the names
+    /// before its line nor the head of the table lie over it.
+    fn explain_dash(&self, ui: &egui::Ui, (names, cell): (Rect, Rect), id: &str, said: Said<'_>)
+    {
+        let seen = below_the_head(ui, cell);
+        let seen = seen.with_min_x(seen.left().max(names.right() + self.names_aside(ui, names)));
+        if seen.is_positive()
+        {
+            ui.interact(seen, ui.id().with(("region_dash", id)), egui::Sense::hover()).explained(said);
+        }
+    }
+
+    /// The tile and the name before a line, which stay in sight, with what is said about
+    /// them. Drawn last, for the figures pass below them.
+    fn name_of_line(&self, ui: &egui::Ui, names: Rect, id: &str, said: Said<'_>, paint_tile: impl FnOnce(&egui::Ui, Rect))
     {
         let colors = colors(ui);
         let painter = ui.painter();
         let aside = self.names_aside(ui, names);
         let names = names.translate(vec2(aside, 0.0));
-        if aside > 0.0
+        let response = if aside > 0.0
         {
-            cover(ui, names, id);
+            let covered = cover(ui, names, id);
             painter.vline(names.right(), names.y_range(), (1.0_f32, colors.line));
+            covered
         }
+        else
+        {
+            let seen = below_the_head(ui, names);
+            let seen = if seen.is_positive() { seen } else { Rect::from_min_size(names.min, Vec2::ZERO) };
+            ui.interact(seen, ui.id().with(("region_name", id)), egui::Sense::hover())
+        };
         let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
         paint_tile(ui, tile);
         let left = tile.right() + NAME_GAP;
-        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
+        let mut job = egui::text::LayoutJob::simple_singleline(said.name().to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
         job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - NAME_END - left);
         let text = ui.fonts(|fonts| return fonts.layout_job(job));
         painter.galley(pos2(left, names.center().y - text.size().y / 2.0), text, colors.text);
+        response.explained(said);
     }
+}
+
+/// The part of a line that the head of the table does not lie over while it stays in sight.
+fn below_the_head(ui: &egui::Ui, line: Rect) -> Rect
+{
+    return line.with_min_y(line.top().max(ui.clip_rect().top() + HEAD_HEIGHT));
 }
 
 /// Where something that begins at `start` is drawn so that it stays in sight, when
@@ -339,10 +373,10 @@ fn held_in_sight(start: f32, seen: f32, last: f32) -> f32
 }
 
 /// Lay the ground of the card over what passes below, which can not be clicked there.
-fn cover(ui: &egui::Ui, area: Rect, name: &str)
+fn cover(ui: &egui::Ui, area: Rect, name: &str) -> egui::Response
 {
     ui.painter().rect_filled(area, CornerRadius::ZERO, colors(ui).surface);
-    ui.interact(area, ui.id().with(("region_cover", name)), egui::Sense::click());
+    return ui.interact(area, ui.id().with(("region_cover", name)), egui::Sense::click());
 }
 
 /// The size in which no word of a name is broken in a column of this width.
@@ -376,29 +410,29 @@ fn figure_and_now(ui: &egui::Ui, cell: Rect, height: f32, figure: std::sync::Arc
     }
 }
 
-/// `Los Santos, Tags: 40 of 100 done, 60 left, 12 can be done now`.
-fn hint(region: &str, category: &str, tally: Tally, now: usize) -> String
+/// `40 of 100 done, 60 left, 12 can be done now`.
+fn stands(tally: Tally, now: usize) -> String
 {
     let left = match tally.left()
     {
-        0 => "all done".to_string(),
+        0 => "All done".to_string(),
         _ if tally.unsure > 0 => tally.in_words(),
         left => format!("{} of {} done, {left} left", tally.done, tally.total),
     };
     let now = if now > 0 { format!(", {now} can be done now") } else { String::new() };
-    return format!("{region}, {category}: {left}{now}");
+    return format!("{left}{now}");
 }
 
 /// The part of the table that is clicked, lit up under the pointer.
-fn figure_cell(ui: &mut egui::Ui, cell: Rect, name: &str, hint: &str) -> egui::Response
+fn figure_cell(ui: &mut egui::Ui, cell: Rect, name: &str, said: Said<'_>) -> egui::Response
 {
     let response = ui.interact(cell, ui.id().with(("region_cell", name)), egui::Sense::click());
-    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, hint));
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, said.name()));
     if response.hovered() || response.has_focus()
     {
         ui.painter().rect_filled(cell.shrink(2.0), CornerRadius::same(theme::CONTROL_CORNER), colors(ui).hovered);
     }
-    return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint);
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).explained(said);
 }
 
 fn paint_figures(ui: &egui::Ui, cell: Rect, tally: Tally, now: usize, is_sum: bool)
@@ -450,19 +484,20 @@ pub(super) fn region_head(ui: &mut egui::Ui, region: &str, tally: Tally) -> Opti
 {
     let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
-        heading(ui, Icon::Pin, region);
+        heading(ui, Icon::Pin, hints::completion::REGION_ALONE.named(region));
         ui.add_space(4.0);
-        progress_bar(ui, 160.0, share_of(tally.done, tally.total));
+        progress_bar(ui, 160.0, share_of(tally.done, tally.total)).explained(&hints::completion::REGION_SHARE);
         let ink = if tally.is_complete() { colors(ui).done } else { colors(ui).muted };
         // Of what the save only counts for all regions together there is no share.
         let percent = f64::from(share_of(tally.done, tally.total)) * 100.0;
         let share = if tally.unsure == 0 { format!(", {}", whole_percent(percent)) } else { String::new() };
-        ui.label(egui::RichText::new(format!("{}{share}", tally.in_words())).color(ink));
-        if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Open the map with only this region").clicked()
+        ui.label(egui::RichText::new(format!("{}{share}", tally.in_words())).color(ink)).explained(&hints::completion::REGION_SHARE);
+        let offer = |ui: &mut egui::Ui, icon: Icon, hint: &'static Hint| return labeled_button(ui, icon, hint.name, Weight::Plain).explained(hint).clicked();
+        if offer(ui, Icon::Map, &hints::completion::MAP_OF_REGION)
         {
             clicked = Some(RegionClick::ShowOnMap);
         }
-        if labeled_button(ui, Icon::Close, "Everywhere", Weight::Plain).on_hover_text("List all regions again").clicked()
+        if offer(ui, Icon::Close, &hints::completion::LEAVE_REGION)
         {
             clicked = Some(RegionClick::Leave);
         }
@@ -479,9 +514,9 @@ mod tests
     fn a_figure_says_what_it_stands_for()
     {
         let some = Tally { done: 40, missing: 60, unsure: 0, total: 100 };
-        assert_eq!(hint("Harbour", "Tags", some, 0), "Harbour, Tags: 40 of 100 done, 60 left");
-        assert_eq!(hint("Harbour", "Tags", some, 12), "Harbour, Tags: 40 of 100 done, 60 left, 12 can be done now");
-        assert_eq!(hint("Harbour", "Tags", Tally { done: 3, missing: 0, unsure: 0, total: 3 }, 0), "Harbour, Tags: all done");
+        assert_eq!(stands(some, 0), "40 of 100 done, 60 left");
+        assert_eq!(stands(some, 12), "40 of 100 done, 60 left, 12 can be done now");
+        assert_eq!(stands(Tally { done: 3, missing: 0, unsure: 0, total: 3 }, 0), "All done");
     }
 
     #[test]

@@ -3,8 +3,11 @@
 
 use eframe::egui::{self, CornerRadius, Rect, UiBuilder, pos2, vec2};
 use super::MapAction;
+use super::card_beside::said_beside;
 use super::category_list::shortened_line;
 use super::markers::look_of_marker;
+use super::super::hint::Explained;
+use super::super::hints::map_lists as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
@@ -31,7 +34,7 @@ pub(super) fn hidden_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownM
     {
         ui.add_space(theme::BODY_SIZE);
         ui.vertical_centered(|ui| {
-            ui.label("Nothing is hidden.");
+            ui.label("Nothing is hidden.").explained(&hints::NOTHING_HIDDEN);
             ui.add(egui::Label::new(theme::muted(ui, "Hide an item on its card, with a right click on its marker, or with H while its card is open.")).wrap());
         });
         return None;
@@ -42,16 +45,18 @@ pub(super) fn hidden_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownM
         return markers.map(MarkerKey::of).collect::<Vec<MarkerKey>>();
     };
     ui.horizontal(|ui| {
-        ui.label(theme::muted(ui, if hidden.len() == 1 { "1 item".to_string() } else { format!("{} items", hidden.len()) }));
+        let count = if hidden.len() == 1 { "1 item".to_string() } else { format!("{} items", hidden.len()) };
+        ui.label(theme::muted(ui, count)).explained(&hints::HIDDEN_COUNT);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Show all").on_hover_text("Bring everything back to the map").clicked()
+            if ui.small_button("Show all").explained(&hints::SHOW_ALL_HIDDEN).clicked()
             {
                 action = Some(MapAction::Hide(keys(), None));
             }
-            for (hiding, text) in [(Hiding::Invisible, "All invisible"), (Hiding::Faded, "All faded")]
+            for (hiding, hint) in [(Hiding::Invisible, &hints::ALL_INVISIBLE), (Hiding::Faded, &hints::ALL_FADED)]
             {
                 let is_new = hidden.iter().any(|(_, how)| return *how != hiding);
-                if ui.add_enabled(is_new, egui::Button::new(text).small()).clicked()
+                let refused = if is_new { "" } else { "All of them are drawn like this already." };
+                if ui.add_enabled(is_new, egui::Button::new(hint.name).small()).explained(hint.refused(refused)).clicked()
                 {
                     action = Some(MapAction::Hide(keys(), Some(hiding)));
                 }
@@ -111,17 +116,18 @@ fn hidden_row(
     ui.allocate_new_ui(UiBuilder::new().max_rect(buttons).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let is_invisible = hiding == Hiding::Invisible;
-        let hint = if is_invisible { "Invisible. Leave it faded instead" } else { "Faded. Make it invisible" };
+        let hint = if is_invisible { &hints::MAKE_FADED } else { &hints::MAKE_INVISIBLE };
         if icon_toggle(ui, Icon::EyeOff, hint, is_invisible).clicked()
         {
             let other = if is_invisible { Hiding::Faded } else { Hiding::Invisible };
             action = Some(MapAction::Hide(vec![MarkerKey::of(marker)], Some(other)));
         }
-        if icon_button(ui, Icon::Eye, "Show it again").clicked()
+        if icon_button(ui, Icon::Eye, &hints::SHOW_AGAIN).clicked()
         {
             action = Some(MapAction::Hide(vec![MarkerKey::of(marker)], None));
         }
     });
+    said_beside(&response, Some((map, marker, None)), hints::HIDDEN_ROW.named(&marker.item_name).now(how));
     if action.is_none() && response.clicked()
     {
         action = Some(MapAction::GoTo(index));

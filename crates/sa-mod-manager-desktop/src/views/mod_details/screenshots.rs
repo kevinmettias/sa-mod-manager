@@ -3,6 +3,8 @@
 use eframe::egui;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
+use super::super::hint::Explained;
+use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::log_warn;
 
@@ -27,7 +29,7 @@ impl ManagerWindow
             {
                 continue;
             }
-            let button = labeled_button(ui, Icon::Eye, "Its picture", Weight::Plain).on_hover_text(path.display().to_string());
+            let button = labeled_button(ui, Icon::Eye, "Its picture", Weight::Plain).explained(hints::mods::ITS_PICTURE.now(path.display().to_string()));
             if button.clicked()
                 && let Err(err) = std::process::Command::new("explorer").arg(&path).spawn()
             {

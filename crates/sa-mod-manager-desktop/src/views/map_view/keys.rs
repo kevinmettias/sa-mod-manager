@@ -1,4 +1,5 @@
-//! The keys of the map. They work while no text field has the keyboard.
+//! The keys of the map. They work while no text field has the keyboard. The hint of a
+//! button says which key does the same, so one that is new belongs there too.
 
 use eframe::egui::{self, Key, Rect, Vec2, vec2};
 use super::MapAction;
@@ -9,14 +10,6 @@ use crate::capabilities::world_map::pins::Hiding;
 const ARROW_STEP: f32 = 80.0;
 
 const KEY_ZOOM: f32 = 1.35;
-
-/// What the keys do, for the hint of the button that shows the whole map.
-pub(super) const KEYS_HINT: &str = "Keys: arrows move, + and - zoom, 0 shows the whole map, \
-N and P go along the route, F goes along with you while you play, L folds the list, Ctrl+F searches, \
-B shows the boundaries of all districts, D how much is done in each, O the small map, S what each time you played brought, with Page Up and Page Down from one to another, H fades what is selected and Shift+H hides it, Escape closes the card, then the \
-boundaries.\n\
-Click the name of a city or a district to see its boundary. Ctrl+click picks several districts, by name or by their ground, \
-and Ctrl+Shift+click whole cities. Right-click the map to set a pin or start a route.";
 
 /// The place on the search field that Ctrl+F gives the keyboard to.
 pub(super) fn search_id() -> egui::Id

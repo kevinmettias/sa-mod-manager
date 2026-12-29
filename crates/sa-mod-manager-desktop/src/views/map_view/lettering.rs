@@ -220,7 +220,7 @@ fn ways_to_write(painter: &egui::Painter, district: &DistrictLabel, size: egui::
 
 /// Name the districts that are large enough on the screen, the larger ones
 /// first, no two over each other, and beside the marks where there is room.
-/// Returns the name under the pointer.
+/// Returns the name under the pointer, and the room it takes.
 pub(super) fn draw_district_names<'d>(
     painter: &egui::Painter,
     districts: &'d [DistrictLabel],
@@ -228,7 +228,7 @@ pub(super) fn draw_district_names<'d>(
     obstacles: &Obstacles,
     look: MapLook,
     (choice, motion): (NameChoice<'_>, NameMotion),
-) -> Option<&'d str>
+) -> Option<(&'d str, Rect)>
 {
     let inks = name_inks(look);
     let canvas = painter.clip_rect();
@@ -262,7 +262,7 @@ pub(super) fn draw_district_names<'d>(
         let is_pointed = choice.pointer.is_some_and(|pointer| return area.expand(NAME_TARGET).contains(pointer));
         if is_pointed
         {
-            pointed = Some(district.name.as_str());
+            pointed = Some((district.name.as_str(), area));
         }
         if is_pointed || is_outlined
         {
