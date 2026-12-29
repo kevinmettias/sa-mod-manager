@@ -357,3 +357,95 @@ fn a_save_is_opened_without_its_key_and_the_key_goes_over_it_again()
     expected.splice(8..9, [0x77]);
     assert!(std::fs::read(&path).expect("read") == hide(&expected));
 }
+
+#[test]
+fn the_list_around_the_cursor_becomes_a_table()
+{
+    let mut save = vec![0xEE_u8; 200];
+    for index in 1..13_u8
+    {
+        save.extend([index, 0, 0, 0, 0x40, index.wrapping_mul(9), 1, 0, 200_u8.wrapping_sub(index), 3, 0, 0, 0, 0, 0, 0]);
+    }
+    save.extend([0xDD; 200]);
+    let (mut panel, _) = opened("bytes-rows", &save);
+    let context = eframe::egui::Context::default();
+    let wait = |panel: &mut BytesPanelState| {
+        for _ in 0..4000
+        {
+            panel.follow_rows().expect("followed");
+            if !panel.rows.is_busy()
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("it takes too long");
+    };
+    panel.find_rows(&context, 280, None).expect("begun");
+    wait(&mut panel);
+    let list = panel.rows.found.as_ref().and_then(|found| return found.list.clone()).expect("a list");
+    assert_eq!((list.from, list.length, list.count), (200, 16, 12));
+    assert!(panel.rows.columns().iter().all(|column| return !column.is_same));
+    panel.rows.shows_same = true;
+    assert_eq!(panel.rows.columns().iter().map(|column| return column.length).sum::<usize>(), 16);
+    panel.move_rows(16);
+    panel.stretch_rows(-2);
+    let moved = panel.rows.found.as_ref().and_then(|found| return found.list.clone()).expect("still there");
+    assert_eq!((moved.from, moved.count), (216, 10));
+    // What is typed is seen in the table at once.
+    panel.go_to(216, 1);
+    panel.type_byte(77).expect("typed");
+    let first = moved.columns.first().copied().expect("a column");
+    assert_eq!(panel.open.as_ref().map(|open| return moved.cell(&open.file.document, 0, &first)), Some("77".to_string()));
+}
+
+#[test]
+fn the_saves_of_a_game_are_followed_and_what_changes_anyway_is_left_out()
+{
+    let save = |clock: u8, money: u8| {
+        let mut save = vec![9_u8; 200];
+        save.splice(20..21, [clock]);
+        save.splice(100..101, [money]);
+        return save;
+    };
+    let (mut panel, path) = opened("bytes-saves", &save(1, 50));
+    let context = eframe::egui::Context::default();
+    panel.follow_saves(true).expect("followed");
+    let wait = |panel: &mut BytesPanelState| {
+        for _ in 0..600
+        {
+            if panel.look_for_save(&context).expect("looked")
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        panic!("no save was noticed");
+    };
+    let places = |panel: &BytesPanelState| {
+        let compared = panel.open.as_ref().and_then(|open| return open.compared.as_ref());
+        return compared.map(|compared| return compared.differences.iter().map(|difference| return difference.first.start).collect::<Vec<_>>()).unwrap_or_default();
+    };
+    // The game saves over the same file, and only its clock went on.
+    std::fs::write(&path, save(2, 50)).expect("the save");
+    wait(&mut panel);
+    assert_eq!((places(&panel), panel.side), (vec![20], BytesSide::Compared));
+    panel.ignore_differences().expect("left out");
+    assert_eq!(places(&panel), [] as [u64; 0]);
+    // Then something was bought, and the game writes a new file.
+    let next = path.with_file_name("next.bin");
+    std::fs::write(&next, save(3, 40)).expect("the save");
+    wait(&mut panel);
+    assert_eq!((places(&panel), panel.open.as_ref().map(|open| return open.file.path().to_path_buf())), (vec![100], Some(next)));
+    panel.ignore_nothing().expect("shown");
+    assert_eq!(places(&panel), [20, 100]);
+    // What the manager writes itself is no save of the game.
+    panel.go_to(100, 1);
+    panel.type_byte(99).expect("typed");
+    panel.write().expect("written");
+    for _ in 0..3
+    {
+        std::thread::sleep(std::time::Duration::from_millis(950));
+        assert!(!panel.look_for_save(&context).expect("looked"));
+    }
+}

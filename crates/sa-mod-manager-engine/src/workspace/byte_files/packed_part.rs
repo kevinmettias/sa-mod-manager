@@ -1,7 +1,7 @@
 //! A packed part of a file, or a file below a key, opened as a file of its own and put back into its place.
 
 use super::{ByteFile, cannot, kept_files_folder};
-use crate::prelude::{AppError, Path, PathBuf, fs, write_bytes_atomic};
+use crate::prelude::{AppError, PathBuf, fs, write_bytes_atomic};
 use sa_mod_manager_byte_editing::checksum_rule::ChecksumRule;
 use sa_mod_manager_byte_editing::inner_files::{InnerFile, InnerSearch, LengthField, LengthOf, inner_files, repack, take_out};
 use sa_mod_manager_byte_editing::laid_key::{LaidKey, with_key};

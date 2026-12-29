@@ -205,6 +205,51 @@ hints! {
         why: "Names of files, error messages and hidden options show what a file has to do with.",
         when: "As a first look at a file you know nothing about.",
     }
+    ROWS = "Table" {
+        what: "Shows a list of equal records as a table: one row for each vehicle, weapon or person, and one column for each thing that is kept of it.",
+        why: "Side by side it is soon clear which column is the colour, the ammunition or the place, and you can change it in the row that you want.",
+        when: "When the bytes at the left repeat in rows. It works without any template, also for games that nobody has described.",
+    }
+    FIND_ROWS = "Find the list here" {
+        what: "Looks around the cursor for records of the same length, finds out how long one is, and where the list begins and ends.",
+        why: "You need not count bytes or guess lengths yourself.",
+        when: "After you put the cursor into the middle of the list. The first and the last record tell less.",
+    }
+    RECORD_LENGTH = "Bytes in a record" {
+        what: "How long one record is. The most likely length is chosen, and the others that fit stand beside it.",
+        why: "A list can have a shorter list inside of each record, and then either length is right.",
+        when: "When the rows of the table look as if they were cut at the wrong place, or a column changes its meaning from row to row.",
+    }
+    MOVE_ROWS = "Where the list begins" {
+        what: "Lets the first record begin one or four bytes earlier or later. All rows move with it.",
+        why: "Where a record begins cannot always be told, and the columns only make sense when it is right.",
+        when: "When numbers look much too large, or a name begins in the middle.",
+    }
+    STRETCH_ROWS = "How many rows" {
+        what: "Shows one or ten rows more, or one fewer.",
+        why: "An empty record in the middle can end the list too early.",
+        when: "When something is missing at the end, or the last rows are something else.",
+    }
+    ALL_COLUMNS = "All columns" {
+        what: "Shows the columns too that are the same in every row.",
+        why: "They tell nothing about the difference between two records, so they are left out at first.",
+        when: "When you look for something that nobody has changed yet, such as empty room for a name.",
+    }
+    A_COLUMN = "A column" {
+        what: "How many bytes behind the beginning of a record this stands, and what kind of value it most likely is.",
+        why: "The kind is guessed from all rows together, which is surer than from one.",
+        when: "When you write down what you found out about the list.",
+    }
+    A_RECORD = "A record" {
+        what: "Where it begins. Click it to mark all of its bytes at the left.",
+        why: "A whole record can be copied and put over another one, such as a car over another car.",
+        when: "When you want to copy one thing of the list, or see all of its bytes.",
+    }
+    A_CELL = "A cell" {
+        what: "What stands there in this record. Click it to mark its bytes at the left.",
+        why: "Under Values you can type something else there.",
+        when: "When you know which column it is that you want to change.",
+    }
     FOLLOWING = "By value" {
         what: "Finds where a save keeps something, from what it was in two saves or more. Every usual kind of number is tried, also money that is kept in cents.",
         why: "You can change the money, the time or the ammunition in a save of a game that nobody has described yet.",
@@ -449,6 +494,31 @@ hints! {
         what: "The name of the file that this one is compared with, and how many places differ.",
         why: "You always know what the marks in the bytes are measured against.",
         when: "When you compared more than one file and are not sure which one it is now.",
+    }
+    FOLLOW_SAVES = "Follow the game's saves" {
+        what: "Waits for the next save that the game writes beside this one, or over it, opens it by itself, and shows what is different from the one before.",
+        why: "Do one thing in the game and save, and you see at once where the save keeps it.",
+        when: "While the game runs beside the manager. Open one of its saves first.",
+    }
+    FOLLOWED_FOLDER = "The saves are followed" {
+        what: "The folder in which the next save is awaited. The manager only reads there, and keeps a copy of each save to compare the next one with.",
+        why: "The game can write the same file again or a new one, and both are noticed.",
+        when: "As long as this is shown. Changes that you have not written yet hold it up.",
+    }
+    CHANGE_ANYWAY = "These change anyway" {
+        what: "Leaves the places out from now on that differ between the last two saves.",
+        why: "Clocks and counters change in every save, often at hundreds of places. Without them only what you did is left.",
+        when: "After a save before which you did nothing in the game. Once or twice is enough.",
+    }
+    SHOW_AGAIN = "Show them again" {
+        what: "Shows all places again, also those that were left out.",
+        why: "The place you look for may be among them, when something did happen before that save.",
+        when: "When nothing is left although you did something.",
+    }
+    STOP_FOLLOWING = "Stop following" {
+        what: "Waits for no more saves. The open one and the comparison stay as they are.",
+        why: "The page does not change by itself any more.",
+        when: "When you found what you looked for.",
     }
     TAKE_THIS = "Take this over" {
         what: "Puts what the other file has into this one, for the marked part only. Undo takes it back, and nothing is written before Write.",

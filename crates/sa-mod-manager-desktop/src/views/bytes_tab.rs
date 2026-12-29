@@ -25,6 +25,7 @@ mod many_list;
 mod notes;
 mod overview;
 mod picture_side;
+mod rows_side;
 mod script_side;
 mod template_tree;
 mod typing;
@@ -54,6 +55,7 @@ enum Wish
     TextTable,
     InTool(String),
     BackToWhole,
+    FollowSaves(bool),
     Close,
 }
 
@@ -80,6 +82,12 @@ impl ManagerWindow
 {
     pub(crate) fn bytes_panel(&mut self, ui: &mut egui::Ui)
     {
+        match self.bytes.look_for_save(ui.ctx())
+        {
+            Ok(true) => self.status = "the game has saved".to_string(),
+            Ok(false) => {}
+            Err(problem) => self.record_error(problem),
+        }
         let mut wish = None;
         self.bytes_head(ui, &mut wish);
         self.unwritten_question(ui);
@@ -197,6 +205,12 @@ impl ManagerWindow
                 if ui.button("Write to a new file…").explained(&hints::WRITE_COPY).clicked()
                 {
                     *wish = Some(Wish::WriteCopy);
+                    ui.close_menu();
+                }
+                let is_followed = self.bytes.saves.is_some();
+                if ui.button(if is_followed { "Stop following the saves" } else { "Follow the game's saves" }).explained(&hints::FOLLOW_SAVES).clicked()
+                {
+                    *wish = Some(Wish::FollowSaves(!is_followed));
                     ui.close_menu();
                 }
                 if ui.button("Compare with another file…").explained(&hints::COMPARE).clicked()
@@ -433,6 +447,11 @@ impl ManagerWindow
                     let done = self.bytes.use_table(&path);
                     self.tell_bytes(done.map(|()| return format!("texts are read with {}", path.display())));
                 }
+            }
+            Wish::FollowSaves(is_wanted) => {
+                let done = self.bytes.follow_saves(is_wanted);
+                let words = if is_wanted { "the next save of the game is opened by itself" } else { "the saves are not followed any more" };
+                self.tell_bytes(done.map(|()| return words.to_string()));
             }
             Wish::BackToWhole => {
                 let done = self.bytes.back_to_whole();

@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use crate::byte_editing::comparison::{Difference, by_place, taken_over, with_moves};
+use crate::byte_editing::comparison::{Difference, by_place, taken_over, with_moves, without};
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::hex;
 use crate::prelude::AppError;
@@ -107,14 +107,15 @@ impl BytesPanelState
             return Ok(Vec::new());
         };
         let document = &open.file.document;
+        let ignored = self.saves.as_ref().map(|saves| return saves.ignored.as_slice()).unwrap_or_default();
         if !self.finds_moves
         {
-            return Ok(by_place(document, &compared.other.document));
+            return Ok(without(&by_place(document, &compared.other.document), ignored));
         }
         let other = compared.other.held_bytes()?;
         open.file.held_bytes()?;
         let own = document.bytes_up_to(0, usize::try_from(document.end()).unwrap_or(usize::MAX));
-        return Ok(with_moves(&own, other));
+        return Ok(without(&with_moves(&own, other), ignored));
     }
 
     /// What stands here and there at a difference: the values, where the place has a name in both files.

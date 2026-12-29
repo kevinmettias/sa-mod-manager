@@ -2,7 +2,6 @@
 //! uses. And the other way round: which code uses a place. For a program as a file and while it runs.
 
 use sa_mod_manager_byte_editing::source::ByteSource;
-use sa_mod_manager_machine_code::Width;
 use sa_mod_manager_machine_code::image::Image;
 use sa_mod_manager_machine_code::reading::{Flow, Instruction, LONGEST, instructions, uses};
 use std::collections::HashMap;
@@ -265,6 +264,6 @@ mod tests
     fn a_file_that_is_no_program_has_no_names()
     {
         assert!(CodeNames::of(b"a text", None).is_none());
-        assert_eq!(Width::of_pointer(4), Some(Width::Bits32));
+        assert_eq!(sa_mod_manager_machine_code::Width::of_pointer(4), Some(sa_mod_manager_machine_code::Width::Bits32));
     }
 }

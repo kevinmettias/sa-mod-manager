@@ -2,7 +2,6 @@
 
 use super::Table;
 use crate::machine::{Machine, Stop, Value};
-use crate::syntax::Scalar;
 use sa_mod_manager_byte_editing::search::{BytePattern, Expression, Match, Query, SearchOptions, find_all, find_next, find_previous};
 use std::ops::Range;
 use std::rc::Rc;

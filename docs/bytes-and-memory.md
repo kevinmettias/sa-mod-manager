@@ -37,6 +37,8 @@ A place in a file is a number, `4660` or `0x1234`.
 | Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
 | Find where a save keeps a value that you know in two saves | `hex follow one.sav 48594 two.sav 1200`; also `up`, `down`, `changed`, `up:5`, `10..20` and `unknown`, with as many saves as you like |
+| See a list of equal records as a table: vehicles, weapons, people | `hex rows <file> --at <any place in it>`; `--every <bytes>` when you know how long a record is, with `--at` where the first begins |
+| See what changes in the saves each time the game writes one | `hex watch <a save>`; with `--idle 1` what changes in the next save without anything being done is left out afterwards |
 | Take over what another file has | `hex take <file> <other>`; `--at` and `--length` for one part, `--search money` for the places with that name in a save |
 | List texts | `hex strings <file> --search weapon` |
 | Compute checksums | `hex digest <file>`, or of a stretch with `--at` and `--length` |
@@ -94,6 +96,16 @@ running game plays from is not written, as with the save editor.
 same value is somewhere else in the next file: a save of GTA San Andreas has parts of different length before it. The
 places that `hex fields` lists follow such parts; for a template or a package, begin at a mark in the file, as `at`
 with an `anchor` does in a save layout.
+
+**Do one thing, save, and see where it is kept.** `hex watch`, or **Follow the game's saves** under **More** on the Bytes
+page, waits for the next save of the game, whether it writes the same file again or a new one beside it, and shows what
+is different from the one before. Clocks and counters change in every save: save once without doing anything, choose
+**These change anyway**, and from then on only what you did is shown.
+
+**Lists in a save.** `hex rows` and **Table** find the list of equal records around a place: how long a record is, where
+the list begins and ends, and what each column most likely holds. That is a good guess and no more. Checked against 30
+lists of real saves whose layout is known, about two of three lengths were right at once; the page has the other lengths
+that fit beside it, and buttons to move the beginning.
 
 **A save that nobody has described.** Three commands are enough to change a value in it. `hex follow` finds the place
 from what the game showed in two saves, also when a part before it has another length in each, `hex checksum` finds out how the save keeps its checksum, and

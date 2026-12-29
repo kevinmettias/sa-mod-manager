@@ -190,11 +190,17 @@ pub(super) fn compare(mut given: Given) -> Result<(), AppError>
         let found: Vec<_> = found.iter().map(|found| return serde_json::json!({ "first": side(&found.first), "second": side(&found.second) })).collect();
         return print_json_report(&found);
     }
+    print_differences(&first, &second, &found, limit(&given, USUAL_MATCHES)?);
+    return Ok(());
+}
+
+/// Each place with what stands there in both files, and its name in a save that is known.
+pub(super) fn print_differences(first: &ByteFile, second: &ByteFile, found: &[Difference], most: usize)
+{
     let names = first.save_fields();
-    let most = limit(&given, USUAL_MATCHES)?;
     for Difference { first: here, second: there } in found.iter().take(most)
     {
-        let shown = |file: &crate::workspace::byte_files::ByteFile, range: &std::ops::Range<u64>| {
+        let shown = |file: &ByteFile, range: &std::ops::Range<u64>| {
             let length = range.end.saturating_sub(range.start);
             let bytes = file.document.bytes_up_to(range.start, usize::try_from(length.min(12)).unwrap_or(12));
             return format!("{}{}", hex(&bytes), if length > 12 { format!(" … ({length})") } else { String::new() });
@@ -206,14 +212,13 @@ pub(super) fn compare(mut given: Given) -> Result<(), AppError>
             return !field.in_file_name && start < here.end && here.start < end;
         });
         let field = field.map(|field| return format!("  {}", field.path)).unwrap_or_default();
-        println!("{place}  {} -> {}{field}", shown(&first, here), shown(&second, there));
+        println!("{place}  {} -> {}{field}", shown(first, here), shown(second, there));
     }
     if found.is_empty()
     {
         println!("the files are the same");
-        return Ok(());
+        return;
     }
     let more = if found.len() > most { format!(", {most} shown") } else { String::new() };
     println!("{} differences{more}", found.len());
-    return Ok(());
 }

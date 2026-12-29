@@ -59,6 +59,60 @@ pub fn by_place(first: &dyn ByteSource, second: &dyn ByteSource) -> Vec<Differen
     return found;
 }
 
+/// The differences without the places that are `ignored`, which count in the first file. Of a difference where both have
+/// as many bytes, what lies between such places is left; any other goes as a whole when it touches one.
+#[must_use]
+pub fn without(differences: &[Difference], ignored: &[Range<u64>]) -> Vec<Difference>
+{
+    let mut left = Vec::new();
+    for Difference { first, second } in differences
+    {
+        let touching: Vec<&Range<u64>> = ignored.iter().filter(|range| return range.start < first.end && first.start < range.end).collect();
+        let length = |range: &Range<u64>| return range.end.saturating_sub(range.start);
+        if touching.is_empty()
+        {
+            left.push(Difference { first: first.clone(), second: second.clone() });
+            continue;
+        }
+        if length(first) != length(second)
+        {
+            continue;
+        }
+        let mut add = |from: u64, to: u64| {
+            if from < to
+            {
+                let there = |at: u64| return second.start.saturating_add(at.saturating_sub(first.start));
+                left.push(Difference { first: from..to, second: there(from)..there(to) });
+            }
+        };
+        let mut at = first.start;
+        for range in touching
+        {
+            add(at, range.start.min(first.end));
+            at = at.max(range.end);
+        }
+        add(at, first.end);
+    }
+    return left;
+}
+
+/// Places joined with others, in ascending order and none reaching into another.
+#[must_use]
+pub fn joined(mut places: Vec<Range<u64>>) -> Vec<Range<u64>>
+{
+    places.sort_by_key(|range| return (range.start, range.end));
+    let mut found: Vec<Range<u64>> = Vec::new();
+    for range in places
+    {
+        match found.last_mut().filter(|last| return range.start <= last.end)
+        {
+            Some(last) => last.end = last.end.max(range.end),
+            None => found.push(range),
+        }
+    }
+    return found;
+}
+
 /// The changes that give the first file what the second has at these differences. With `only`, just what lies in that
 /// stretch of the first: a part of a difference where both have as many bytes, and the whole of any other.
 ///

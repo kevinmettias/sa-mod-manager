@@ -29,7 +29,7 @@ const HEADER_BYTES: usize = 4096;
 
 pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
-    let (has_fields, has_compared) = panel.open.as_ref().map_or((false, false), |open| return (!open.fields.is_empty(), open.compared.is_some()));
+    let (has_fields, has_compared) = panel.open.as_ref().map_or((false, false), |open| return (!open.fields.is_empty(), open.compared.is_some() || panel.saves.is_some()));
     ui.horizontal_wrapped(|ui| {
         choice(ui, &mut panel.side, BytesSide::Values, "Values", None).explained(&hints::VALUES);
         if has_fields
@@ -39,6 +39,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         choice(ui, &mut panel.side, BytesSide::Change, "Change", None).explained(&hints::CHANGE);
         choice(ui, &mut panel.side, BytesSide::Found, "Found", Some(panel.found.len()).filter(|count| return *count > 0)).explained(&hints::FOUND);
         choice(ui, &mut panel.side, BytesSide::Following, "By value", None).explained(&hints::FOLLOWING);
+        choice(ui, &mut panel.side, BytesSide::Rows, "Table", None).explained(&hints::ROWS);
         choice(ui, &mut panel.side, BytesSide::Code, "Code", None).explained(&hints::CODE);
         if has_compared
         {
@@ -76,6 +77,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             BytesSide::Texts => super::notes::texts(ui, panel),
             BytesSide::Inside => super::inside_side::show(ui, panel),
             BytesSide::Following => super::following_side::show(ui, panel),
+            BytesSide::Rows => super::rows_side::show(ui, panel),
             BytesSide::Overview => super::overview::show(ui, panel),
             BytesSide::Picture => {
                 super::picture_side::show(ui, panel);

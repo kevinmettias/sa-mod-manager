@@ -5,14 +5,14 @@ use super::super::super::window::BytesPanelState;
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::thousands;
+use super::super::page_parts::{notice, thousands};
 use super::beside::{LINE_HEIGHT, leading_line, mono};
 use crate::prelude::AppError;
-use crate::theme;
+use crate::theme::{self, colors};
 
 pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
-    let mut done = panel.follow_comparison();
+    let mut done = panel.follow_comparison().and(saves_row(ui, panel));
     let Some(compared) = panel.open.as_ref().and_then(|open| return open.compared.as_ref()) else
     {
         return done;
@@ -64,5 +64,48 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     {
         panel.go_to(at, length);
     }
+    return done;
+}
+
+/// What is said and can be done while the saves of a game are followed.
+fn saves_row(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
+{
+    let Some(saves) = &panel.saves else
+    {
+        return Ok(());
+    };
+    let (count, left_out, folder) = (saves.count, saves.ignored.len(), saves.folder().display().to_string());
+    let words = if count == 0
+    {
+        "Waiting for the next save. Save in the game without doing anything first: what differs then changes in every save".to_string()
+    }
+    else if left_out == 0
+    {
+        "Did you do nothing before this save? Then leave these places out, and the next saves show only what you did".to_string()
+    }
+    else
+    {
+        format!("Do one thing in the game and save. {} places that change anyway are left out", thousands(left_out))
+    };
+    notice(ui, Icon::Eye, colors(ui).accent, &words).explained(hints::FOLLOWED_FOLDER.now(folder));
+    let mut done = Ok(());
+    ui.horizontal_wrapped(|ui| {
+        ui.add_enabled_ui(count > 0, |ui| {
+            let why_not = if count > 0 { "" } else { "The game has not saved yet." };
+            if labeled_button(ui, Icon::Check, "These change anyway", Weight::Main).explained(hints::CHANGE_ANYWAY.refused(why_not)).clicked()
+            {
+                done = panel.ignore_differences();
+            }
+        });
+        if left_out > 0 && ui.button("Show them again").explained(&hints::SHOW_AGAIN).clicked()
+        {
+            done = panel.ignore_nothing();
+        }
+        if labeled_button(ui, Icon::Close, "Stop following", Weight::Plain).explained(&hints::STOP_FOLLOWING).clicked()
+        {
+            done = panel.follow_saves(false);
+        }
+    });
+    ui.add_space(4.0);
     return done;
 }

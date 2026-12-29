@@ -18,23 +18,25 @@ mod following;
 mod inner;
 mod notes;
 mod patching;
+mod rows;
 mod scripts;
 mod showing;
 mod templates;
 mod texts;
 mod tools;
+mod watching;
 
 pub(super) use self::code::print_code;
 pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, take, follow, strings, digest, checksum, survey, key, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, repack, split, join, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, watch, take, follow, rows, strings, digest, checksum, survey, key, copy, code, uses, assemble, patch, template, templates, script, scripts, note, notes, table, files, repack, split, join, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--profile",
         "--at", "--length", "--columns", "--type", "--limit", "--from", "--shortest", "--search", "--kind", "--as", "--bits", "--address",
-        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every", "--checksum",
+        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every", "--checksum", "--for", "--idle",
     ],
     repeated: &["--answer"],
     without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete", "--mods", "--inside", "--packed"],
@@ -63,7 +65,9 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "find" => finding::find(given),
         "strings" => finding::strings(given),
         "follow" => following::follow_value(given),
+        "rows" => rows::rows(given),
         "compare" => finding::compare(given),
+        "watch" => watching::watch(given),
         "set" => changing::set(given),
         "replace" => changing::replace(given),
         "remove" => changing::remove(given),

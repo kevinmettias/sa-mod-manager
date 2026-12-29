@@ -11,6 +11,7 @@ use sa_mod_manager_byte_editing::checksum_rule::ChecksumRule;
 use sa_mod_manager_byte_editing::source::{ByteSource, FileBytes};
 use sa_mod_manager_byte_editing::text_table::TextTable;
 use std::time::SystemTime;
+pub use self::followed::{NewSave, SaveFollower};
 pub use self::inner::take_out_files;
 pub use self::kept_edits::{KeptEdits, keep_edits_in_profile};
 pub use self::many_files::{FileGroup, FoundInFile, FoundInFiles, FoundPlace, files_of_folder, files_of_mods, find_in_files, name_insides};
@@ -23,6 +24,7 @@ use super::save_write::OpenedSave;
 use super::save_write::backup_folder_of;
 use super::save_write::edit_log::edits_of;
 
+mod followed;
 mod kept_checksum;
 mod kept_edits;
 mod inner;

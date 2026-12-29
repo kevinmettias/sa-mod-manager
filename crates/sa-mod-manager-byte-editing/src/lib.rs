@@ -13,6 +13,7 @@ pub mod laid_key;
 pub mod listing;
 pub mod patch_files;
 pub mod pixels;
+pub mod records;
 pub mod search;
 pub mod source;
 pub mod survey;

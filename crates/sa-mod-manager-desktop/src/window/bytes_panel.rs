@@ -16,6 +16,7 @@ mod checksum_search;
 mod code_names;
 mod comparing;
 mod following;
+mod following_saves;
 mod inner_files;
 mod many_files;
 mod marked_part;
@@ -23,6 +24,7 @@ mod notes;
 mod overview;
 mod own_letters;
 mod picture;
+mod rows;
 mod script_run;
 mod template_run;
 #[cfg(test)]
@@ -33,6 +35,7 @@ pub(crate) use self::checksum_search::ChecksumSearch;
 pub(crate) use self::code_names::CodeOfFile;
 pub(crate) use self::comparing::ComparedFile;
 pub(crate) use self::following::ValueFollowing;
+pub(crate) use self::following_saves::FollowedSaves;
 pub(crate) use self::inner_files::{InnerFilesOfFile, Preview};
 pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::marked_part::MarkedPart;
@@ -40,6 +43,7 @@ pub(crate) use self::notes::{NoteDraft, TextsOfFile};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
 pub(crate) use self::own_letters::LetterSearch;
 pub(crate) use self::picture::{PictureOfFile, WIDEST_PICTURE};
+pub(crate) use self::rows::RowsOfFile;
 pub(crate) use self::script_run::{ScriptResult, ScriptsOfFile};
 pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};
 
@@ -75,6 +79,8 @@ pub(crate) enum BytesSide
     Inside,
     /// Where a value is kept that is known in several files.
     Following,
+    /// The list of equal records around the cursor.
+    Rows,
     /// How full it is.
     Overview,
     /// The bytes as dots of a picture.
@@ -148,6 +154,9 @@ pub(crate) struct BytesPanelState
     pub(crate) inner: InnerFilesOfFile,
     pub(crate) checksum: ChecksumSearch,
     pub(crate) following: ValueFollowing,
+    pub(crate) rows: RowsOfFile,
+    /// The saves of a game that are followed, as long as one of them is open.
+    pub(crate) saves: Option<FollowedSaves>,
     /// Bytes that were put in or taken out are looked for when another file is compared.
     pub(crate) finds_moves: bool,
     pub(crate) survey: SurveyOfFile,
@@ -429,6 +438,11 @@ impl BytesPanelState
         let checksum = if open.file.mend_checksum()? { ", with the checksum that the save needs" } else { "" };
         let written = open.file.write("bytes edited by hand")?;
         open.fields = named_places(&open.file);
+        self.own_write()?;
+        let Some(open) = &self.open else
+        {
+            return Ok(None);
+        };
         if let Some(from) = &open.from
         {
             use crate::byte_editing::source::ByteSource;
@@ -518,6 +532,11 @@ impl BytesPanelState
                     "texts" => BytesSide::Texts,
                     "inside" => BytesSide::Inside,
                     "follow" => BytesSide::Following,
+                    "rows" =>
+                    {
+                        self.find_rows(&eframe::egui::Context::default(), self.cursor, None)?;
+                        BytesSide::Rows
+                    }
                     "overview" => BytesSide::Overview,
                     "picture" =>
                     {

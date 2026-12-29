@@ -75,3 +75,16 @@ fn what_the_other_file_has_is_taken_over()
     let (one, other) = (b"0123456789abcdef-money 100-0123456789abcdef".as_slice(), b"0123456789abcdef-lots of money 100-0123456789abcdef".as_slice());
     assert_eq!(after(one, other, with_moves(one, other), Some(17..18)), String::from_utf8_lossy(other));
 }
+
+#[test]
+fn what_changes_anyway_is_left_out()
+{
+    let same = |from: u64, to: u64| return Difference { first: from..to, second: from..to };
+    let differences = [same(10, 20), same(30, 34), Difference { first: 90..90, second: 90..95 }];
+    assert_eq!(without(&differences, &[]), differences);
+    assert_eq!(without(&differences, &[12..14, 16..40]), [same(10, 12), same(14, 16), differences[2].clone()]);
+    assert_eq!(without(&differences, &[0..100]), []);
+    let shifted = Difference { first: 10..14, second: 110..114 };
+    assert_eq!(without(&[shifted], &[11..12]), [Difference { first: 10..11, second: 110..111 }, Difference { first: 12..14, second: 112..114 }]);
+    assert_eq!(joined(vec![5..9, 1..3, 3..4, 8..12, 20..21]), [1..4, 5..12, 20..21]);
+}

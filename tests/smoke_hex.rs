@@ -6,7 +6,9 @@ mod harness;
 
 use harness::*;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::Path;
+use std::process::Stdio;
 
 fn out(root: &Path, args: &[&str]) -> String
 {
@@ -539,4 +541,70 @@ fn a_key_that_lies_over_a_file_is_found_and_taken_off()
     assert_eq!(fs::read(&other).expect("the plain one"), plain);
     assert!(out(&root, &["hex", "key", out_name]).contains("no key lies over it"));
     assert_eq!(json(&root, &["hex", "key", out_name]), serde_json::Value::Null);
+}
+
+#[test]
+fn a_list_of_equal_records_is_shown_as_a_table()
+{
+    let root = temp_root("hex-rows");
+    let mut save = vec![0xEE; 200];
+    save.extend(12_u32.to_le_bytes());
+    for index in 0..12_u32
+    {
+        save.extend((100 + index).to_le_bytes());
+        save.extend((index * 700 + 90_000).to_le_bytes());
+        save.extend([0; 8]);
+    }
+    save.extend(vec![0xDD; 300]);
+    let path = root.join("some.sav");
+    fs::write(&path, &save).expect("the save");
+    let file = path.to_str().expect("a plain path");
+    let found = json(&root, &["hex", "rows", file, "--at", "300"]);
+    assert_eq!((&found["from"], &found["length"], &found["count"], &found["has_count"]), (&204.into(), &16.into(), &12.into(), &true.into()), "{found}");
+    assert_eq!(found["rows"][3]["cells"], serde_json::json!(["103", "92100"]));
+    let shown = out(&root, &["hex", "rows", file, "--at", "204", "--every", "16", "--length", "5"]);
+    assert!(shown.starts_with("5 records of 16 bytes from 0xcc on") && shown.contains("2 columns are the same"), "{shown}");
+    assert!(refusal(&root, &["hex", "rows", file]).contains("--at says where"));
+}
+
+#[test]
+fn the_saves_of_a_game_are_watched()
+{
+    let root = temp_root("hex-watch");
+    let path = root.join("slot.sav");
+    let save = |clock: u8, money: i32| {
+        let mut save = vec![7; 200];
+        save[20] = clock;
+        save.splice(100..104, money.to_le_bytes());
+        return save;
+    };
+    fs::write(&path, save(1, 500)).expect("the save");
+    let file = path.to_str().expect("a plain path");
+    let mut command = manager_command(&root);
+    command.args(["hex", "watch", file, "--idle", "1", "--for", "60"]).stdout(Stdio::piped());
+    let mut watching = command.spawn().expect("it starts");
+    let mut told = String::new();
+    // Each save is written once the program has said that it waits for it, however slow the computer is just now.
+    for line in BufReader::new(watching.stdout.take().expect("what it says")).lines()
+    {
+        let line = line.expect("a line");
+        told.push_str(&line);
+        told.push('\n');
+        if line.contains("do nothing before you save")
+        {
+            fs::write(&path, save(2, 500)).expect("the next save");
+        }
+        if line.contains("left out from now on")
+        {
+            fs::write(&path, save(3, 900)).expect("the next save");
+        }
+        if line.contains("F4 01 -> 84 03")
+        {
+            watching.kill().expect("it is stopped");
+        }
+    }
+    watching.wait().expect("it ends");
+    assert!(told.contains("1 places change without anything being done"), "{told}");
+    assert!(told.contains("00000064  F4 01 -> 84 03") && !told.contains("00000014  "), "{told}");
+    assert!(refusal(&root, &["hex", "watch", root.to_str().expect("a plain path")]).contains("name a save"));
 }
