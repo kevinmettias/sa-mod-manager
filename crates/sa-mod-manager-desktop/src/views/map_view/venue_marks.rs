@@ -39,6 +39,10 @@ const MERGED: f32 = 0.6;
 
 /// How often those that lie on each other give way, and the gap that they leave.
 const STEPS: usize = 12;
+
+/// The same for the way aside from the marks of items, and how far it leads, of the side.
+const ASIDE_STEPS: usize = 4;
+const FARTHEST_ASIDE: f32 = 1.6;
 const GAP: f32 = 2.0;
 
 /// Of marks with the same name that are nearer to each other than this many of their sides
@@ -184,6 +188,39 @@ impl<'m> VenueMarks<'m>
         spots.sort_by_key(|spot| return (spot.is_asked, spot.is_chosen, !spot.is_plain));
         give_way(&mut spots);
         return Self { spots, names: Vec::new(), side, zoom };
+    }
+
+    /// Step aside for the marks of items: a store that can be bought has one of its own, and
+    /// it would hide what is sold there. None goes farther from its place than it is wide.
+    pub(super) fn step_aside(&mut self, marks: &[Rect])
+    {
+        for spot in self.spots.iter_mut().filter(|spot| return !spot.is_asked)
+        {
+            let home = spot.at;
+            for _ in 0..ASIDE_STEPS
+            {
+                let touches = |mark: &&Rect| return apart(mark.center(), spot.at) < (mark.width() + spot.side) / 2.0;
+                let Some(mark) = marks.iter().filter(touches).min_by(|one, other| return apart(one.center(), spot.at).total_cmp(&apart(other.center(), spot.at))) else
+                {
+                    break;
+                };
+                let away = vec2(spot.at.x - mark.center().x, spot.at.y - mark.center().y);
+                let reach = (mark.width() + spot.side) / 2.0 + 1.0;
+                spot.at = if away.x.abs() >= away.y.abs()
+                {
+                    pos2(mark.center().x + if away.x < 0.0 { -reach } else { reach }, spot.at.y)
+                }
+                else
+                {
+                    pos2(spot.at.x, mark.center().y + if away.y < 0.0 { -reach } else { reach })
+                };
+            }
+            if apart(home, spot.at) > spot.side * FARTHEST_ASIDE
+            {
+                spot.at = home;
+            }
+        }
+        give_way(&mut self.spots);
     }
 
     /// What names stay clear of.
@@ -429,6 +466,20 @@ mod tests
             return count;
         };
         assert_eq!([names(1.0), names(4.0)], [1, 2], "far apart each has its own");
+    }
+
+    #[test]
+    fn a_shop_steps_aside_for_the_mark_of_the_store_itself()
+    {
+        let map = sample_venues();
+        let mut marks = VenueMarks::lay_out(CANVAS, &MapPanelState::default(), &map, (CANVAS, SHOWN_ZOOM), 10.0);
+        let places: Vec<Pos2> = marks.spots.iter().map(|spot| return spot.at).collect();
+        let store = Rect::from_center_size(places.first().copied().expect("a shop"), Vec2::splat(20.0));
+        marks.step_aside(&[store]);
+        let now: Vec<Pos2> = marks.spots.iter().map(|spot| return spot.at).collect();
+        let (first, side) = marks.spots.first().map(|spot| return (spot.at, spot.side)).expect("a shop");
+        assert!(apart(store.center(), first) >= (20.0 + side) / 2.0, "it stands beside the store");
+        assert_eq!(now.last(), places.last(), "the other one stays where it is");
     }
 
     #[test]

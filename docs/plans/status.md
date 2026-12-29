@@ -5670,3 +5670,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The codec of the save knows fields of some bits, as the layouts do. The byte of a stored vehicle has two of them now
   (`proof` and `part_flags`), where it was one number.
 - Not tried in the game yet.
+
+### 2026-12-29 — the stores of Saints Row 2 say what they sell
+
+- 14 chains with 30 stores are places of their own on the map of Stilwater: what is left in each of the clothes, tattoos
+  and music, 1,262 things with those of Gentlemen of the Row, with prices and the way to the nearest. It is data only: the
+  codec of the stores names each, and the checklist names the chain of each thing.
+- A square mark steps aside for the round one of an item at the same place, such as the store that can be bought.

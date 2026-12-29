@@ -145,6 +145,97 @@ position = { codec = "saints-row-2.crib-positions" }
 category = "stores"
 position = { codec = "saints-row-2.store-positions" }
 
+# The stores, each with what it sells: the name before the colon in the checklist, and for the
+# tattoos and the music the only chain of their kind. The codec names a store as the category
+# `stores` does. The four songs that are rewards are for sale nowhere.
+[[places]]
+name = "Sloppy Seconds"
+listed_under = "Shops"
+items = ["clothes/sloppy-seconds-*", "mod_clothes/sloppy-seconds-*"]
+position = { codec = "saints-row-2.store-positions", named = ["BAR_slop_own", "BAR_slop2_own", "RL_Slop_own"] }
+
+[[places]]
+name = "On the Rag"
+listed_under = "Shops"
+items = ["clothes/on-the-rag-*", "mod_clothes/on-the-rag-*"]
+position = { codec = "saints-row-2.store-positions", named = ["SU_rag_own", "SX_rag_own", "RL_rag_own", "AR_rag_own"] }
+
+[[places]]
+name = "Branded"
+listed_under = "Shops"
+items = ["clothes/branded-*", "mod_clothes/branded-*"]
+position = { codec = "saints-row-2.store-positions", named = ["MAR_branded_own", "DT_branded_own", "AIR_brand_own"] }
+
+[[places]]
+name = "Impressions"
+listed_under = "Shops"
+items = ["clothes/impressions-*", "mod_clothes/impressions-*"]
+position = { codec = "saints-row-2.store-positions", named = ["HER_imp_own"] }
+
+[[places]]
+name = "Let's Pretend"
+listed_under = "Shops"
+items = ["clothes/lets-pretend-*", "mod_clothes/lets-pretend-*"]
+position = { codec = "saints-row-2.store-positions", named = ["MA_pretend_own"] }
+
+[[places]]
+name = "Nobody Loves Me"
+listed_under = "Shops"
+items = ["clothes/nobody-loves-me-*", "mod_clothes/nobody-loves-me-*"]
+position = { codec = "saints-row-2.store-positions", named = ["MA_nobody_own"] }
+
+[[places]]
+name = "Leather & Lace"
+listed_under = "Shops"
+items = ["clothes/leather-lace-*", "mod_clothes/leather-lace-*"]
+position = { codec = "saints-row-2.store-positions", named = ["MA_lace_own"] }
+
+[[places]]
+name = "On Thin Ice"
+listed_under = "Shops"
+items = ["clothes/on-thin-ice-*", "mod_clothes/on-thin-ice-*"]
+position = { codec = "saints-row-2.store-positions", named = ["BAR_ice_own", "SU_ice_own", "HER_ice_own", "AIR_ice_own"] }
+
+[[places]]
+name = "Bling Bling"
+listed_under = "Shops"
+items = ["clothes/bling-bling-*", "mod_clothes/bling-bling-*"]
+position = { codec = "saints-row-2.store-positions", named = ["PJ_bling_own"] }
+
+[[places]]
+name = "Buy Jove"
+listed_under = "Shops"
+items = ["clothes/buy-jove-*"]
+position = { codec = "saints-row-2.store-positions", named = ["MU_gift_own"] }
+
+[[places]]
+name = "Spelunkers"
+listed_under = "Shops"
+items = ["clothes/spelunkers-*"]
+position = { codec = "saints-row-2.store-positions", named = ["CV_gift_own"] }
+
+[[places]]
+name = "Stilwater U Gift Shop"
+listed_under = "Shops"
+items = ["clothes/stilwater-u-gift-shop-*", "mod_clothes/stilwater-u-gift-shop-*"]
+position = { codec = "saints-row-2.store-positions", named = ["UN_gift_own"] }
+
+[[places]]
+name = "Rusty's Needle"
+listed_under = "Shops"
+items = ["tattoos/*", "mod_clothes/rustys-needle-*"]
+position = { codec = "saints-row-2.store-positions", named = ["AP_tat_own", "RL_tattoo_own", "DK_tat_own", "DT_tat_own"] }
+
+[[places]]
+name = "Scratch That"
+listed_under = "Shops"
+items = [
+    "music/classical-*", "music/easy-*", "music/electronica-*", "music/funk-*", "music/hip-*", "music/metal-*",
+    "music/reggae-*", "music/rock-*", "mod_music/classical-*", "mod_music/easy-*", "mod_music/electronica-*",
+    "mod_music/metal-*", "mod_music/reggae-*", "mod_music/rock-*",
+]
+position = { codec = "saints-row-2.store-positions", named = ["BAR_music_own", "UN_music_own", "SX_music_own", "AP_music_own"] }
+
 # A diversion can be begun anywhere. It is marked where the game itself puts the
 # vehicle or the thing it needs, and has no mark when that is nowhere for sure.
 [[layer]]

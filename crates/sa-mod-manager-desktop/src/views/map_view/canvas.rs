@@ -151,6 +151,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
     let mut venues = VenueMarks::lay_out(canvas, panel, map, (placed, shown.zoom), marks.radius());
+    venues.step_aside(&marks.covered(canvas));
     if !shares.is_instead_of_marks()
     {
         obstacles.marks.extend(venues.covered());
