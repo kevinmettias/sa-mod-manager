@@ -983,7 +983,7 @@ mod tests
         source.pick(save);
         let refused = Checklist::read(&source.request(&root), &ManualMarks::default());
         let message = refused.err().expect("a part of a save is refused");
-        assert!(message.contains("it has 9 bytes") && message.contains("cut off"), "{message}");
+        assert!(message.contains("has 9 bytes") && message.contains("cut off"), "{message}");
         fs::remove_dir_all(&root).expect("clean up");
     }
 }
