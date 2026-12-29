@@ -11,6 +11,7 @@ mod tests;
 
 use crate::package_store::platform_packages;
 use crate::prelude::*;
+use crate::search_words::SearchWords;
 use std::sync::Arc;
 
 pub use self::condition::SheetCondition;
@@ -221,17 +222,15 @@ impl SaveSheet
     #[must_use]
     pub fn matching<'v>(&'v self, words: &str, held: impl Fn(&str) -> Option<&'v str>) -> Self
     {
-        let words: Vec<String> = words.split_whitespace().map(str::to_lowercase).collect();
-        let has = |name: &str, word: &str| return name.to_lowercase().contains(word);
+        let words = SearchWords::new(words);
         let is_it = |group: &str, value: &'v SheetValue| {
-            return words.iter().all(|word| {
-                return has(value.title(&held), word) || has(group, word) || value.also_called.iter().any(|name| return has(name, word));
-            });
+            let told: Vec<&str> = [value.title(&held), group].into_iter().chain(value.also_called.iter().map(String::as_str)).collect();
+            return words.left_by(&told).is_empty();
         };
         let mut found = self.clone();
         for (group, whole) in found.groups.iter_mut().zip(&self.groups)
         {
-            if !words.iter().all(|word| return has(&whole.name, word))
+            if !words.are_in(&whole.name)
             {
                 group.values = whole.values.iter().filter(|value| return is_it(&whole.name, value)).cloned().collect();
             }

@@ -5800,3 +5800,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   the ground, so they follow hills and roofs. Barriers, the player's own pins and the menu of the right button are there as
   on the flat map. Marks far away are smaller, and what is done lies below the names. Open: the shapes of the land
   comparison, the small map and the names of closed areas are only on the flat map.
+
+### 2026-12-29 — a search does without apostrophes
+
+- "fishers lagoon" finds "Fisher's Lagoon" on the checklist, the map and in the save editor, as the search of the whole
+  window did already. In Saints Row 2 one name in eight has such a sign. The search of the save editor goes by the same
+  rule as the others now.

@@ -13,7 +13,7 @@ impl SearchWords
     #[must_use]
     pub fn new(search: &str) -> Self
     {
-        return Self { words: search.split_whitespace().map(str::to_lowercase).collect() };
+        return Self { words: plainly(search).split_whitespace().map(str::to_string).collect() };
     }
 
     #[must_use]
@@ -43,12 +43,26 @@ impl SearchWords
     }
 }
 
-/// Whether a text has a word, which is given in small letters. A number is found where one
+/// Whether a letter is a sign that nobody types for sure: `fishers` finds "Fisher's".
+#[must_use]
+pub fn is_left_out(letter: char) -> bool
+{
+    return matches!(letter, '\'' | '\u{2019}');
+}
+
+/// A text as it is compared: small letters, without the signs that are left out.
+#[must_use]
+pub fn plainly(text: &str) -> String
+{
+    return text.chars().filter(|letter| return !is_left_out(*letter)).flat_map(char::to_lowercase).collect();
+}
+
+/// Whether a text has a word, which is given as [`plainly`] writes it. A number is found where one
 /// begins: `3` finds "level 3" and "Tag 36", and not "Tag 13".
 #[must_use]
 pub fn has_word(text: &str, word: &str) -> bool
 {
-    let text = text.to_lowercase();
+    let text = plainly(text);
     return text.match_indices(word).any(|(place, _)| return is_a_beginning(&text, place, word));
 }
 
@@ -72,6 +86,7 @@ mod tests
         assert!(words.are_in("Tag 36 in Ganton") && !words.are_in("Tag 36 in Idlewood"));
         assert_eq!(words.left_by(&["Tag 36", "Gang tags"]), SearchWords::new("ganton"));
         assert!(words.left_by(&["Tag 36", "Ganton"]).is_empty());
+        assert!(SearchWords::new("fishers").are_in("Fisher's Lagoon") && SearchWords::new("Fisher\u{2019}s").are_in("Fishers"));
         assert!(SearchWords::new(" ").is_empty() && SearchWords::new("").are_in("anything"));
     }
 

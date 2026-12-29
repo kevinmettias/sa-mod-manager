@@ -2,7 +2,7 @@
 //! each of them is there.
 
 use eframe::egui::{Color32, text::{LayoutJob, LayoutSection, TextFormat}};
-use crate::capabilities::search_words::{SearchWords, is_a_beginning};
+use crate::capabilities::search_words::{SearchWords, is_a_beginning, is_left_out, plainly};
 use std::ops::Range;
 
 /// Whether every word of a search is in this text.
@@ -18,7 +18,7 @@ pub(super) fn is_found_in(search: &str, text: &str) -> bool
 /// its width.
 pub(super) fn with_found(mut line: LayoutJob, search: &str, ink: Color32) -> LayoutJob
 {
-    let typed = search.trim().to_lowercase();
+    let typed = plainly(search.trim());
     if typed.is_empty()
     {
         return line;
@@ -65,7 +65,7 @@ fn apart(mut places: Vec<Range<usize>>) -> Vec<Range<usize>>
 pub(super) fn from_what_was_found(text: &str, search: &str) -> String
 {
     const NEAR: usize = 24;
-    let typed = search.trim().to_lowercase();
+    let typed = plainly(search.trim());
     let words = SearchWords::new(search);
     let of_words = || return words.iter().filter_map(|word| return Some(places_of(word, text).first()?.start)).min();
     let found = places_of(&typed, text).first().map(|place| return place.start).or_else(of_words).unwrap_or(0);
@@ -134,6 +134,10 @@ fn length_at_the_start(search: &str, text: &str) -> Option<usize>
         {
             return Some(place);
         }
+        if is_left_out(letter) && place > 0
+        {
+            continue;
+        }
         left = left.strip_prefix(letter.to_lowercase().collect::<String>().as_str())?;
     }
     return left.is_empty().then_some(text.len());
@@ -193,6 +197,8 @@ mod tests
         assert_eq!(shown(&with_found(line_of(&["Tag 36", "Ganton", "Tags"]), "ganton tag", Color32::RED)), ["[Tag]", " 36", "[Ganton]", "Tags"]);
         assert_eq!(shown(&with_found(line_of(&["Stunt jump 3", "Jump 13"]), "3 jump", Color32::RED)), ["Stunt ", "[jump]", " ", "[3]", "Jump 13"]);
         assert_eq!(shown(&with_found(line_of(&["Race of races"]), "race races", Color32::RED)), ["[Race]", " of ", "[races]"]);
+        assert_eq!(shown(&with_found(line_of(&["Fisher's Lagoon"]), "fishers", Color32::RED)), ["[Fisher's]", " Lagoon"]);
+        assert_eq!(shown(&with_found(line_of(&["Madd Dogg's"]), "dogg", Color32::RED)), ["Madd ", "[Dogg]", "'s"]);
         assert!(is_found_in("ganton tag", "Tag 36 in Ganton") && !is_found_in("ganton tag", "Tag 36"));
         assert_eq!(from_what_was_found("Get the list of its chop shop first, then look in the pre-Barrio streets.", "streets barrio"), "\u{2026}then look in the pre-Barrio streets.");
     }
