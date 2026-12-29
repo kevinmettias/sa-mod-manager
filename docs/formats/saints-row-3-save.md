@@ -148,6 +148,16 @@ done is inferred from the names of the fields; nothing in the three saves speaks
 place in the list before is that of Officer Dealy, while his message goes on from Chandler's, so the
 package names neither.
 
+What a mission pays is in its `scripted_mission_start` in the zone files: `script_mission_cash` (`f32`),
+`script_mission_respect` (`u32`) and `script_mission_unlockables`, the hashes of names in `unlockables.xtbl`,
+whose texts say what each is. *Observed for all missions; that the amounts are paid as they stand there has not
+been checked in the game.* Where two of the unlockables belong to the two ends of a choice, the reward says "or".
+
+Two stores have `mission_only` in their `shop_flags`, Havemayer Estates and the `Friendly_Fire_MMP03`, and cost
+$100. `mission_us.le_strings` has the objectives "Purchase Estates" and "Purchase Friendly Fire", and `MM_P_03`
+is "Takeover the City". The other stores, the collectibles, the gang operations and the stunts name no mission
+in their objects, so nothing is said about when they open.
+
 Two of the 36 have a wrong place in the list of the phone. For Jake it says Camano Place, while the text
 of his message and the table both say Salander. For Ulysses it says Henry Steel Mills, while the point that
 the table names for him is in Salander. All other points lie in the hood that the list gives. *Verified* with

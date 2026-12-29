@@ -154,7 +154,7 @@ item = [
     { id = "dt-henry-steel-mills-rim-jobs", name = "Rim Jobs (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3B8DBF }, field = "taken", equals = 1 } },
     { id = "dt-henry-steel-mills-rustys-needle", name = "Rusty's Needle (Henry Steel Mills)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3B9017 }, field = "taken", equals = 1 } },
     { id = "dt-loren-square-fill-her-up-super-toy-shop", name = "Fill-Her-Up Super Toy Shop (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x033B363A }, field = "taken", equals = 1 } },
-    { id = "dt-loren-square-friendly-fire-mmp03", name = "Friendly Fire MMP03 (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3C0949 }, field = "taken", equals = 1 } },
+    { id = "dt-loren-square-friendly-fire-mmp03", name = "Friendly Fire (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3C0949 }, field = "taken", equals = 1 } },
     { id = "dt-loren-square-havemayer-estates", name = "Havemayer Estates (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BFBC1 }, field = "taken", equals = 1 } },
     { id = "dt-loren-square-high-rise-condos", name = "High Rise Condos (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BD79A }, field = "taken", equals = 1 } },
     { id = "dt-loren-square-image-as-designed", name = "Image As Designed (Loren Square)", state = { array = "city_block", where = { field = "handle_low", equals = 0x0F3BDA79 }, field = "taken", equals = 1 } },

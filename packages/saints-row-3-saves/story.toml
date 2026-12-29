@@ -295,80 +295,99 @@ state = { field = "assassinations[5].targets_3", at_least = 4 }
 
 [[available]]
 items = ["missions/m01"]
+reward = "250 respect"
 note = "The story begins with it."
 
 [[available]]
 items = ["missions/m02"]
 after = ["missions/m01"]
+reward = "500 respect. Shaundi as a homie"
 
 [[available]]
 items = ["missions/m03"]
 after = ["missions/m02"]
+reward = "$4,000 and 1,000 respect. Shaundi's Loft, the Reaper Drone and the upgrades of the phone"
 
 [[available]]
 items = ["missions/m04"]
 after = ["missions/m03"]
+reward = "$6,000 and 1,500 respect"
 
 [[available]]
 items = ["missions/m05"]
 after = ["missions/m04"]
+reward = "$6,000 and 1,500 respect. The Saints HQ and gang customization"
 
 [[available]]
 items = ["missions/sh01"]
 after = ["crew-missions/mm-p-06"]
+reward = "$6,000 and 1,500 respect"
 
 [[available]]
 items = ["missions/m06"]
 after = ["missions/sh01"]
+reward = "$6,000 and 2,000 respect. Oleg as a homie, the RC Possessor, and more cash if the tower stays or more respect if it falls"
 
 [[available]]
 items = ["missions/m07"]
 after = ["missions/m06"]
+reward = "$8,000 and 2,000 respect. Angel's Gym, Kinzie's Warehouse, Zimos' Pad and The Penetrator"
 
 [[available]]
 items = ["missions/m08"]
 after = ["missions/m07"]
+reward = "$8,000 and 2,000 respect. A gunship"
 
 [[available]]
 items = ["missions/sh02"]
 after = ["missions/m08", "crew-missions/mm-z-04"]
+reward = "$8,000 and 2,000 respect. Safeword"
 
 [[available]]
 items = ["missions/m09"]
 after = ["missions/sh02"]
+reward = "$8,000 and 2,000 respect. $25,000 at once for giving the women back, or $1,000 an hour for keeping them"
 
 [[available]]
 items = ["missions/m10"]
 after = ["missions/m09"]
+reward = "$8,000 and 2,000 respect. Viola as a homie"
 
 [[available]]
 items = ["missions/m11"]
 after = ["missions/m10"]
+reward = "$10,000 and 2,500 respect. The STAG VTOL"
 
 [[available]]
 items = ["missions/m12"]
 after = ["missions/m11"]
+reward = "$10,000 and 2,500 respect. The Cardinal outfit"
 
 [[available]]
 items = ["missions/m13"]
 after = ["missions/m12"]
+reward = "$11,999 and 3,000 respect. The SA-3 Airstrike, and Josh and Nyte Blayde as homies for keeping Josh, or a hood of the city for handing him over"
 risk = "Keep Josh at the end, and he and Nyte Blayde can be called from then on. Handing him to Cyrus brings a city district instead"
 
 [[available]]
 items = ["missions/m14"]
 after = ["missions/m10"]
+reward = "$10,000 and 2,500 respect. The Spotlight helicopter"
 
 [[available]]
 items = ["missions/m15"]
 after = ["missions/m14"]
+reward = "$10,000 and 2,500 respect"
 
 [[available]]
 items = ["missions/sh03"]
 after = ["missions/m15", "crew-missions/mm-k-05"]
+reward = "$10,000 and 2,500 respect. The Burns Hill Reactors"
 
 [[available]]
 items = ["missions/m16"]
 after = ["missions/sh03"]
+reward = "$12,000 and 3,000 respect. The Cyber Buster, the cyber tank and the mocap suit, and vehicle mods at half the price or weapons for a quarter less"
 
 [[available]]
 items = ["missions/mm-m16-5"]
@@ -377,114 +396,163 @@ after = ["missions/m16", "missions/m13"]
 [[available]]
 items = ["missions/m17"]
 after = ["missions/mm-m16-5"]
+reward = "$16,000 and 4,000 respect. Satchel Charges, the jet bike and the prototype tank"
 
 [[available]]
 items = ["missions/m18"]
 after = ["missions/m17"]
+reward = "$16,000 and 4,000 respect. The Sonic Boom and the STAG tank"
 
 [[available]]
 items = ["missions/m19"]
 after = ["missions/m18"]
+reward = "$16,000 and 4,000 respect. The gas mask, and Mayor Reynolds with a SWAT team or the zombie horde"
 
 [[available]]
 items = ["missions/m20"]
 after = ["missions/m17"]
+reward = "$16,000 and 4,000 respect"
 
 [[available]]
 items = ["missions/sh04"]
 after = ["missions/m20", "crew-missions/mm-a-04"]
+reward = "$12,000 and 3,000 respect. The 3 Count"
 
 [[available]]
 items = ["missions/m21"]
 after = ["missions/sh04"]
+reward = "$16,000 and 4,000 respect. Killbane's mask or his Apoca-Fists"
 
 [[available]]
 items = ["missions/m22"]
 after = ["missions/m19", "missions/m21"]
+reward = "$20,000 and 5,000 respect. The STAG N-Forcer"
 
 [[available]]
 items = ["crew-missions/mm-p-01"]
 after = ["missions/m05"]
+reward = "$500 and 500 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-02"]
 after = ["crew-missions/mm-p-01"]
+reward = "$500 and 500 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-03"]
 after = ["crew-missions/mm-p-02", "crew-missions/mm-p-01"]
+reward = "$500 and 500 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-04"]
 after = ["crew-missions/mm-p-03"]
+reward = "$500 and 500 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-05"]
 after = ["crew-missions/mm-p-04", "crew-missions/mm-p-03"]
+reward = "$500 and 500 respect"
 
 [[available]]
 items = ["crew-missions/mm-p-06"]
 after = ["crew-missions/mm-p-05", "crew-missions/mm-p-03", "crew-missions/mm-p-04"]
+reward = "$500 and 500 respect"
 
 [[available]]
 items = ["crew-missions/mm-a-01"]
 after = ["missions/m07"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-a-02"]
 after = ["crew-missions/mm-a-01"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-a-03"]
 after = ["crew-missions/mm-a-02", "crew-missions/mm-a-01"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-a-04"]
 after = ["crew-missions/mm-a-03", "crew-missions/mm-a-01", "crew-missions/mm-a-02"]
+reward = "$2,000 and 2,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-k-01"]
 after = ["missions/m07"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-k-02"]
 after = ["crew-missions/mm-k-01"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-k-03"]
 after = ["crew-missions/mm-k-02", "crew-missions/mm-k-01"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-k-04"]
 after = ["crew-missions/mm-k-03"]
+reward = "$2,000 and 2,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-k-05"]
 after = ["crew-missions/mm-k-04", "crew-missions/mm-k-03"]
+reward = "$10,000 and 2,500 respect"
 
 [[available]]
 items = ["crew-missions/mm-z-01"]
 after = ["missions/m07"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-z-02"]
 after = ["crew-missions/mm-z-01"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-z-03"]
 after = ["crew-missions/mm-z-02", "crew-missions/mm-z-01"]
+reward = "$1,000 and 1,000 respect"
 
 [[available]]
 items = ["crew-missions/mm-z-04"]
 after = ["crew-missions/mm-z-03", "crew-missions/mm-z-01", "crew-missions/mm-z-02"]
+reward = "$2,000 and 2,000 respect"
 
 [[available]]
-items = ["crew-missions/mm-p-07", "crew-missions/mm-a-05", "crew-missions/mm-k-06", "crew-missions/mm-z-05"]
+items = ["crew-missions/mm-p-07"]
+reward = "$10,000 and 2,500 respect"
 note = "The files of the game name no mission that has to come first."
 
 [[available]]
-items = ["missions/m23", "missions/m24"]
+items = ["crew-missions/mm-a-05"]
+reward = "$10,000 and 2,500 respect"
+note = "The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["crew-missions/mm-k-06"]
+reward = "$10,000 and 2,500 respect"
+note = "The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["crew-missions/mm-z-05"]
+reward = "$10,000 and 2,500 respect"
+note = "The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["missions/m23"]
 after = ["missions/m22"]
+reward = "10,000 respect. Zombie Gat as a homie, the STAG armor, two more outfits and Cyrus' VTOL"
+note = "\"Three Way\" ends with the choice between the two. It opens again afterwards, for the other end."
+
+[[available]]
+items = ["missions/m24"]
+after = ["missions/m22"]
+reward = "$100,000 and 5,000 respect. Zombie Gat as a homie, the space costume, two more outfits and the Mars rover"
 note = "\"Three Way\" ends with the choice between the two. It opens again afterwards, for the other end."
 
 [[available]]
@@ -592,8 +660,14 @@ items = ["activities/dt-ne-02", "activities/dt-ne-03"]
 after = ["activities/dt-ne-01"]
 place = "At its icon on the map"
 
+# Two stores have the flag `mission_only`: the objectives of "Takeover the City" are to buy them.
 [[available]]
-items = ["stores/*", "cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
+items = ["stores/dt-loren-square-friendly-fire-mmp03", "stores/dt-loren-square-havemayer-estates"]
+after = ["crew-missions/mm-p-02", "crew-missions/mm-p-01"]
+note = "You buy it in the mission \"Takeover the City\"."
+
+[[available]]
+items = ["stores/n*", "stores/s*", "stores/dt-henry-steel-mills-*", "stores/dt-sunset-park-*", "stores/dt-loren-square-fill-her-up-super-toy-shop", "stores/dt-loren-square-high-rise-condos", "stores/dt-loren-square-image-as-designed", "stores/dt-loren-square-planet-saints", "cribs/dt-boat-dock", "cribs/ne-airplane-hangar"]
 place = "At its icon on the map"
 note = "It is for sale."
 
@@ -654,7 +728,7 @@ note = "The mission \"The Belgian Problem\" ends with the choice between the two
 
 [[available]]
 items = ["cribs/saints-hq"]
-note = "Comes with a mission of the story."
+after = ["missions/m05"]
 
 [[available]]
 items = ["gang-operations/*"]
@@ -731,7 +805,17 @@ items = ["weapon-upgrades/*"]
 place = "Friendly Fire"
 
 [[available]]
-items = ["genki-bowl/mission-1", "genki-bowl/rm-1", "genki-bowl/es-1", "genki-bowl/bm-1", "genki-bowl/tbp-1", "gangstas-in-space/m01", "trouble-with-clones/m01"]
+items = ["genki-bowl/mission-1", "genki-bowl/rm-1", "genki-bowl/es-1", "genki-bowl/bm-1", "genki-bowl/tbp-1"]
+note = "Comes with the expansion. The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["gangstas-in-space/m01"]
+reward = "$8,000 and 2,000 respect. Aliens for the gang"
+note = "Comes with the expansion. The files of the game name no mission that has to come first."
+
+[[available]]
+items = ["trouble-with-clones/m01"]
+reward = "$8,000 and 2,000 respect"
 note = "Comes with the expansion. The files of the game name no mission that has to come first."
 
 [[available]]
@@ -773,18 +857,22 @@ after = ["genki-bowl/rm-2", "genki-bowl/es-2", "genki-bowl/bm-2"]
 [[available]]
 items = ["gangstas-in-space/m02"]
 after = ["gangstas-in-space/m01"]
+reward = "$10,000 and 2,500 respect. Space Brutina as a homie and the mind control helmet"
 
 [[available]]
 items = ["gangstas-in-space/m03"]
 after = ["gangstas-in-space/m02"]
+reward = "$12,000 and 3,000 respect. Kwilanna as a homie, the Aegean and the Scythe"
 
 [[available]]
 items = ["trouble-with-clones/m02"]
 after = ["trouble-with-clones/m01"]
+reward = "$10,000 and 2,500 respect. Aisha Brutella as a homie and the Torbitron"
 
 [[available]]
 items = ["trouble-with-clones/m03"]
 after = ["trouble-with-clones/m02"]
+reward = "$12,000 and 3,000 respect. Johnny Tag as a homie"
 
 [[available]]
 items = ["collectibles/*"]
@@ -1182,8 +1270,20 @@ items = ["homies/kwilanna"]
 after = ["gangstas-in-space/m03"]
 
 [[available]]
-items = ["homies/cheapyd", "homies/angry-tiger", "homies/sexy-kitten", "homies/sad-panda", "homies/tami", "homies/yarnball", "homies/space-brutina", "homies/aisha-brutella", "homies/johnny-tag"]
+items = ["homies/cheapyd", "homies/angry-tiger", "homies/sexy-kitten", "homies/sad-panda", "homies/tami", "homies/yarnball"]
 note = "Comes with an expansion."
+
+[[available]]
+items = ["homies/space-brutina"]
+after = ["gangstas-in-space/m02"]
+
+[[available]]
+items = ["homies/aisha-brutella"]
+after = ["trouble-with-clones/m02"]
+
+[[available]]
+items = ["homies/johnny-tag"]
+after = ["trouble-with-clones/m03"]
 
 [[available]]
 items = ["homies/zombie-attack"]

@@ -5393,3 +5393,14 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Each of the 40 names the district it drives about in, its cash and its respect. They had one sentence for
   all, and the map marks only the shop. The table of the game and its descriptions agree on all 40.
+
+### 2026-12-28 — Saints Row: The Third says what each mission brings
+
+- Every mission that pays has its cash and respect, and what it unlocks: homies, cribs, weapons, vehicles and
+  outfits, with both sides of a choice.
+- The Saints HQ and the homies Space Brutina, Aisha Brutella and Johnny Tag name the mission they come with.
+- Two stores of Loren Square are bought in the mission "Takeover the City", and no longer said to be for sale at
+  their icon. The one of them that was called "Friendly Fire MMP03" is a Friendly Fire.
+
+Left: Pierce, Angel, Kinzie and Zimos are still said to come with a mission of the story, without which. No
+table that was read says it.
