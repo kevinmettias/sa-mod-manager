@@ -104,6 +104,8 @@ pub(super) struct ItemCell<'a>
     pub(super) item: &'a ListedItem,
     pub(super) width: f32,
     pub(super) is_mapped: bool,
+    /// Its place can be seen in three dimensions.
+    pub(super) can_be_visited: bool,
     /// What it looks like, in a list whose items do not all look alike.
     pub(super) look: Option<CategoryLook<'a>>,
     /// The list has items of several categories, so each says which is its own.
@@ -502,6 +504,10 @@ impl ItemCell<'_>
         {
             action = Some(self.show_on_map());
         }
+        if self.can_be_visited && offer(ui, &hints::completion::VISIT_ITEM)
+        {
+            action = Some(ChecklistAction::Visit { category: self.item.category_id.clone(), item: self.item.id.clone() });
+        }
         match self.marking
         {
             Marking::InSave { wanted } =>
@@ -634,7 +640,7 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, tells_how: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, can_be_visited: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, tells_how: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");

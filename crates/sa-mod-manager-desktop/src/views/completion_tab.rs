@@ -238,6 +238,8 @@ enum ChecklistAction
     /// Whether what only has a number stands on a board, or below each other by name.
     ByNumber(bool),
     ShowOnMap { category: String, item: String },
+    /// Show what it looks like where the item is.
+    Visit { category: String, item: String },
     /// Open the save editor on the item's record.
     Edit { category: String, item: String },
     /// Keep the user's own mark for an item the save says nothing about.
@@ -354,6 +356,7 @@ impl ManagerWindow
             Some(ChecklistAction::TakeTime(minutes)) => self.take_route_time(minutes),
             Some(ChecklistAction::EndRoute) => self.end_route(),
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(&checklist, &category, &item)),
+            Some(ChecklistAction::Visit { category, item }) => self.visit_map_marker(map_link(&checklist, &category, &item)),
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             _ => {}
         }
@@ -740,6 +743,7 @@ impl ManagerWindow
             Some(ChecklistAction::TakeTime(minutes)) => self.take_route_time(minutes),
             Some(ChecklistAction::EndRoute) => self.end_route(),
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(checklist, &category, &item)),
+            Some(ChecklistAction::Visit { category, item }) => self.visit_map_marker(map_link(checklist, &category, &item)),
             Some(ChecklistAction::Edit { category, item }) =>
             {
                 let save = checklist.save.clone();
@@ -1088,6 +1092,7 @@ impl ManagerWindow
                 item: *item,
                 width: 0.0,
                 is_mapped: checklist.is_on_map(&item.category_id, &item.id),
+                can_be_visited: checklist.has_world && item.place.is_some(),
                 look: category.filter(|_| return !look_alike).map(|index| {
                     return look_of(checklist, index, &item.category_id).with_icon(checklist.icon_of_item(&item.category_id, &item.id));
                 }),

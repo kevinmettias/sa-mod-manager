@@ -37,6 +37,13 @@ const TILT_BEHIND: f32 = 1.24;
 const AHEAD: f32 = 0.3;
 /// The chest of the player, and not their feet, has to be seen.
 const CHEST: f32 = 1.2;
+/// So many metres around the player, who has to see the road, and around a place are cut open.
+const OPEN_AROUND_PLAYER: f32 = 24.0;
+const OPEN_AROUND_PLACE: f32 = 11.0;
+/// Around a place that is visited the camera leans so far, and goes around it once, by so much
+/// in a second.
+const TILT_OF_VISIT: f32 = 1.0;
+const ROUND: f32 = 0.16;
 /// The camera comes to where it was sent this much of the way in a second, over and over.
 const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
@@ -72,6 +79,19 @@ pub(crate) struct Flight
     /// The view goes along with the player of the running game, and whether it turns with them.
     is_along: bool,
     is_behind: bool,
+    visit: Option<Visit>,
+}
+
+/// A place that is seen from close by, because somebody wants to know what it looks like there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Visit
+{
+    /// On the map, 0 to 1 on both axes.
+    place: Pos2,
+    /// The camera is not on its way there yet.
+    is_new: bool,
+    /// So far it still goes around it by itself, as an angle.
+    left: f32,
 }
 
 #[derive(Default)]
@@ -169,6 +189,45 @@ impl Flight
             {
                 (self.state, self.of) = (State::None, None);
             }
+        }
+    }
+
+    /// Go close to this place of the map as soon as the world is there, and around it.
+    pub(crate) fn visit(&mut self, place: Pos2)
+    {
+        if !self.is_wanted
+        {
+            self.turn();
+        }
+        self.visit = Some(Visit { place, is_new: true, left: std::f32::consts::TAU });
+    }
+
+    /// The place to go to now, told once.
+    pub(crate) fn begin_visit(&mut self) -> Option<Pos2>
+    {
+        let visit = self.visit.as_mut().filter(|visit| return visit.is_new)?;
+        visit.is_new = false;
+        self.wanted.tilt = TILT_OF_VISIT;
+        return Some(visit.place);
+    }
+
+    /// The place that is visited: it has to be seen, whatever stands before it.
+    pub(crate) fn visited(&self) -> Option<Pos2>
+    {
+        return self.visit.map(|visit| return visit.place);
+    }
+
+    pub(crate) fn end_visit(&mut self)
+    {
+        self.visit = None;
+    }
+
+    /// Stay where it is: somebody looks more closely.
+    pub(crate) fn stand_still(&mut self)
+    {
+        if let Some(visit) = &mut self.visit
+        {
+            visit.left = 0.0;
         }
     }
 
@@ -313,6 +372,7 @@ impl Flight
         self.wanted.heading += heading;
         // Whoever looks around wants to see what is there.
         self.is_behind &= heading.abs() <= 0.0;
+        self.stand_still();
         self.wanted.tilt = (self.wanted.tilt + tilt).clamp(LEAST_TILT, MOST_TILT);
     }
 
@@ -361,12 +421,19 @@ impl Flight
         let part = 1.0 - (-HASTE * seconds).exp();
         self.shown.heading += (self.wanted.heading - self.shown.heading) * part;
         self.shown.tilt += (self.wanted.tilt - self.shown.tilt) * part;
+        let round = self.visit.as_mut().filter(|visit| return !visit.is_new && visit.left > 0.0).map(|visit| {
+            let round = (ROUND * seconds).min(visit.left);
+            visit.left -= round;
+            return round;
+        });
+        self.wanted.heading += round.unwrap_or(0.0);
+        self.shown.heading += round.unwrap_or(0.0);
         let is_near = (self.wanted.heading - self.shown.heading).abs() < 1e-3 && (self.wanted.tilt - self.shown.tilt).abs() < 1e-3;
         if is_near
         {
             self.shown = self.wanted;
         }
-        return !is_near;
+        return !is_near || round.is_some();
     }
 
     /// Be there at once.
@@ -393,7 +460,11 @@ impl Flight
         self.level = Some(if is_moving { level } else { street });
         let above = Camera::above([place[0], place[1], self.level.unwrap_or(street)], high);
         // From close behind them houses would stand in the way.
-        let open_to = self.is_along.then_some([x, y, street + CHEST]);
+        let visited = self.visited().filter(|_| return !self.is_along).map(|place| {
+            let [x, y] = flown.in_world(place);
+            return ([x, y, flown.street([x, y]) + CHEST], OPEN_AROUND_PLACE);
+        });
+        let open_to = if self.is_along { Some(([x, y, street + CHEST], OPEN_AROUND_PLAYER)) } else { visited };
         return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, open_to, ..above }, is_moving));
     }
 }
@@ -626,6 +697,34 @@ mod tests
         assert_eq!(flight.wanted, Pose { heading: 0.4, tilt: MOST_TILT });
         flight.lean(0.0, -9.0);
         assert_eq!(flight.wanted.tilt.to_bits(), LEAST_TILT.to_bits());
+    }
+
+    #[test]
+    fn a_place_is_visited_once_around_and_held_open()
+    {
+        let mut flight = Flight { is_wanted: false, ..Flight::over_a_plain(1000.0) };
+        flight.visit(pos2(0.25, 0.25));
+        assert!(flight.is_wanted, "it is opened for that");
+        flight.step(1.0);
+        assert!(flight.visited().is_some() && flight.wanted.heading.abs() < 1e-6, "nobody is there yet");
+        assert_eq!((flight.begin_visit(), flight.begin_visit()), (Some(pos2(0.25, 0.25)), None));
+        assert!((0..20).all(|_| return flight.step(1.0)), "it goes around");
+        assert!((flight.wanted.heading - 20.0 * ROUND).abs() < 1e-3);
+        let (camera, _) = flight.camera(pos2(0.5, 0.5), 200.0, 0.1).expect("a camera");
+        assert!(camera.open_to.is_some_and(|([x, y, _], _)| return (x - 250.0).abs() < 0.1 && (y - 750.0).abs() < 0.1));
+        for _ in 0..60
+        {
+            flight.step(1.0);
+        }
+        assert!((flight.wanted.heading - std::f32::consts::TAU).abs() < 1e-3 && !flight.step(1.0), "once, and then it rests");
+        flight.visit(pos2(0.5, 0.5));
+        flight.begin_visit();
+        flight.lean(0.1, 0.0);
+        let before = flight.wanted;
+        flight.step(1.0);
+        assert!(flight.wanted == before && flight.visited().is_some(), "a hand stops it, and the place stays open");
+        flight.end_visit();
+        assert!(flight.camera(pos2(0.5, 0.5), 200.0, 0.1).expect("a camera").0.open_to.is_none());
     }
 
     #[test]

@@ -24,8 +24,9 @@ pub struct Camera
     pub heading: f32,
     /// How far it leans: 0 looks straight down.
     pub tilt: f32,
-    /// A place that has to be seen: what stands between it and the eye is cut open.
-    pub open_to: Option<Place>,
+    /// A place that has to be seen, with so many metres around it: what stands between it and
+    /// the eye is cut open.
+    pub open_to: Option<(Place, f32)>,
 }
 
 /// What a camera sees in a picture of some shape.

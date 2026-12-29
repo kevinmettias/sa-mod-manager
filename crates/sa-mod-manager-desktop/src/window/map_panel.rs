@@ -657,6 +657,8 @@ pub(crate) struct MapPanelState
     pub(crate) names_hidden: bool,
     /// Close up there is no small map of everything in the corner.
     pub(crate) small_map_hidden: bool,
+    /// The marker of the link is to be seen in three dimensions.
+    visit_wanted: bool,
     /// Go along with the player as soon as it is known where they are.
     pub(crate) follow_wanted: bool,
     /// The picture is drawn dimmed, not in the game's own colours.
@@ -1326,6 +1328,8 @@ impl MapPanelState
 
     pub(crate) fn select(&mut self, marker: &MapMarker)
     {
+        // Another one is somewhere else.
+        self.flight.end_visit();
         self.selected = Some(MarkerKey::of(marker));
         self.is_alone = false;
         self.pins.selected = None;
@@ -1481,6 +1485,17 @@ impl MapPanelState
         }
     }
 
+    /// Show in three dimensions what it looks like where this marker is.
+    pub(crate) fn visit(&mut self, map: &ShownMap, marker: &MapMarker)
+    {
+        self.look_at(map, marker);
+        if let Some(point) = map.place(marker).filter(|_| return map.has_world())
+        {
+            self.live.is_followed = false;
+            self.flight.visit(point);
+        }
+    }
+
     /// Go to a place of the world.
     pub(crate) fn look_at_place(&mut self, map: &ShownMap, place: [f64; 2])
     {
@@ -1612,6 +1627,13 @@ impl MapPanelState
         self.link = Some(link);
     }
 
+    /// The same, and show in three dimensions what it looks like there.
+    pub(crate) fn follow_link_there(&mut self, link: String)
+    {
+        self.link = Some(link);
+        self.visit_wanted = true;
+    }
+
     fn open_link(&mut self)
     {
         let (Some(map), Some(link)) = (self.map.clone(), self.link.clone()) else
@@ -1630,6 +1652,7 @@ impl MapPanelState
             return;
         }
         self.link = None;
+        let is_visited = std::mem::take(&mut self.visit_wanted);
         if let [_, category, item] = parts.as_slice()
             && let key = (MarkerKey { category: (*category).to_string(), item: (*item).to_string() })
             && let Some(world) = map.venue_of(&key).and_then(|(chain, index)| return chain.worlds().nth(index))
@@ -1666,7 +1689,14 @@ impl MapPanelState
             self.hidden_categories = hidden;
             self.hidden_categories.remove(&marker.category);
         }
-        self.look_at(&map, marker);
+        if is_visited
+        {
+            self.visit(&map, marker);
+        }
+        else
+        {
+            self.look_at(&map, marker);
+        }
         self.notice = marker.world.is_none().then(|| {
             return format!("{} has no position in the game's files.", marker.item_name);
         });

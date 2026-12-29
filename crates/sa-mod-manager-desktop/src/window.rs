@@ -277,6 +277,13 @@ impl ManagerWindow
         self.map_panel.follow_link(link);
         self.tab = UiTab::Map;
     }
+
+    /// The same, and show in three dimensions what it looks like there.
+    pub(super) fn visit_map_marker(&mut self, link: String)
+    {
+        self.map_panel.follow_link_there(link);
+        self.tab = UiTab::Map;
+    }
 }
 
 /// An explicit `--game`/positional argument always wins; otherwise fall back to

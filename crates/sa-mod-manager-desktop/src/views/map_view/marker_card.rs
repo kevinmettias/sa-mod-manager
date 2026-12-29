@@ -404,7 +404,9 @@ fn is_way_offered(map: &ShownMap, marker: &MapMarker, card: &CardFacts<'_>) -> b
 fn is_marked_beside(map: &ShownMap, marker: &MapMarker, card: &CardFacts<'_>) -> bool
 {
     let is_known = marker.state != MarkerState::Unknown && card.by_hand.is_none() && map.count_only_reason(&marker.category).is_none();
-    return is_known && card.wanted.is_none() && !is_way_offered(map, marker, card);
+    // "Mark not done in the save" has no room beside the tools of a world.
+    let is_too_long = map.has_world() && marker.state == MarkerState::Done;
+    return is_known && card.wanted.is_none() && !is_too_long && !is_way_offered(map, marker, card);
 }
 
 /// The button that marks the item in the save, where that can be done.

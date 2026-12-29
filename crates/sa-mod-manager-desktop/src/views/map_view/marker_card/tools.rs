@@ -8,7 +8,7 @@ use super::super::place::Place;
 use super::super::super::chips::noted_row;
 use super::super::super::compact_text::as_sentence;
 use super::super::super::hint::{Explained, Said};
-use super::super::super::hints::map_lists::ROUTE_HERE;
+use super::super::super::hints::map_lists::{ROUTE_HERE, SEE_PLACE};
 use super::super::super::hints::marker_card as hints;
 use super::super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::super::theme;
@@ -49,6 +49,10 @@ pub(super) fn tools(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, place
                 action = hiding_menu(ui, marker, place, card.hiding).or(action.take());
             }
             note_button(ui, marker, card);
+            if marker.world.is_some() && map.has_world() && icon_button(ui, Icon::Block, &SEE_PLACE).clicked()
+            {
+                action = Some(MapAction::SeePlace(MarkerKey::of(marker)));
+            }
             if let Some(world) = marker.world.filter(|_| return map.can_place_markers())
                 && icon_button(ui, Icon::Route, &ROUTE_HERE).clicked()
             {

@@ -5980,3 +5980,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - While the map goes along with somebody, the card of the stop stays closed, the bar has one line, and planning a route or
   going on to the next stop does not take the map away from them. In three dimensions the notices on the ground and the
   legend of the gangs stay away as well, and only the next four stops are shown. A click on the name of the stop still shows it.
+
+### 2026-12-29 — what it looks like where something is
+
+- "See the place in 3D" on the card of a marker, and in the menu of an item on the checklist, goes close to the place in
+  the world of the game and around it once. What stands between it and the camera is cut open, and the mark stands on
+  the street there, also below a bridge. Dragging ends it, turning and coming closer only stop the round. A game
+  without a world to show does not offer it.

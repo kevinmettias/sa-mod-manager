@@ -224,7 +224,9 @@ would want it. The search finds these explanations as well, under "What things d
   lean, scroll to come closer to what the pointer is on, and turn with `Q` and `E`; the needle turns north up again. A small
   map in the corner shows which way you look and how much of the ground you see. "Done in each district" shades the streets
   and houses themselves, "Land area" lays another game over the hills, and a click on a name picks that place, as on the map.
-  The map stays until there is something to see, and then leans over into the world, which
+  "See the place in 3D", the block on the card of a marker and a line in the menu of an item on the checklist, goes close to
+  where something is and around it once, and cuts open what stands in front of it. The map stays until there is something
+  to see, and then leans over into the world, which
   is read from the game's files each time it is opened, what is near first. It needs a graphics card that knows packed
   textures, as those of the last fifteen years do.
   Close up, a small map in the

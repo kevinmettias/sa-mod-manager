@@ -147,7 +147,7 @@ fn a_house_in_front_of_a_place_is_cut_open_when_that_has_to_be_seen()
     let is_green = |[red, green, blue]: [u8; 3]| return green > red && green > blue;
     let hidden = middle(&shown(&mut drawing, &loading, (&camera, [320, 200])));
     assert!(!is_green(hidden), "the wall of the house is there: {hidden:?}");
-    let opened = middle(&shown(&mut drawing, &loading, (&Camera { open_to: Some(place), ..camera }, [320, 200])));
+    let opened = middle(&shown(&mut drawing, &loading, (&Camera { open_to: Some((place, 20.0)), ..camera }, [320, 200])));
     assert!(is_green(opened), "the field behind it: {opened:?}");
 }
 

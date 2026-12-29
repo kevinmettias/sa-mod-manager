@@ -370,6 +370,11 @@ hints! {
         why: "You see which of your own places are dealt with, without deleting them.",
         when: "When you did what you marked the place for.",
     }
+    SEE_PLACE = "See the place in 3D" {
+        what: "Goes close to where this is in the world of the game and around it once. What stands in front of it is cut open. Drag to stop it and look around by yourself, and press T for the map again.",
+        why: "You recognise the spot in the game: the roof, the wall or the bridge it is at.",
+        when: "When you stand near something and cannot find it.",
+    }
     ROUTE_HERE = "Start a route here" {
         what: "Plans a route that begins at this place and leads through every mark that is shown, missing and can be done now. A route that you already have is replaced.",
         why: "The way fits to where you will be, and not to where you saved.",

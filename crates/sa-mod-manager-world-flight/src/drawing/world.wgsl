@@ -186,7 +186,7 @@ fn is_in_the_way(place: vec3<f32>, on_screen: vec2<f32>) -> bool {
     }
     let aside = length(place - view.eye.xyz - look * share) / (view.opened.w * share);
     let grain = fract(52.9829189 * fract(dot(floor(on_screen), vec2<f32>(0.06711056, 0.00583715))));
-    return grain > smoothstep(0.62, 1.0, aside);
+    return grain > smoothstep(0.8, 1.0, aside);
 }
 
 @fragment

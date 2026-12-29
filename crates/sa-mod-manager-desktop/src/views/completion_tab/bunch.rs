@@ -358,6 +358,7 @@ pub(super) mod tests
                 item,
                 width: 300.0,
                 is_mapped: true,
+                can_be_visited: true,
                 look: None,
                 is_mixed: true,
                 marking: Marking::Refused("not here"),

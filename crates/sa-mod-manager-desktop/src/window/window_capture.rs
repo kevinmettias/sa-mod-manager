@@ -148,6 +148,8 @@ fn apply_view(
     {
         "save" => ui.save_source.pick(PathBuf::from(value)),
         "marker" => ui.open_map_marker(value.to_string()),
+        // The same, to see in three dimensions what it looks like there.
+        "visit" => ui.visit_map_marker(value.to_string()),
         "place" => ui.map_panel.go_to_district(value.to_string()),
         // Several places at once: `Ganton+Idlewood`.
         "places" => ui.map_panel.outline_all(value.split('+').map(str::to_string).collect()),

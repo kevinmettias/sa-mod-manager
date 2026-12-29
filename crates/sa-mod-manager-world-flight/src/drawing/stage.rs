@@ -22,8 +22,6 @@ use crate::water::Water;
 const AIR: [f32; 3] = [0.62, 0.74, 0.86];
 /// How far one sees in it when standing on the ground, and more from higher up.
 const CLEAR_AIR: (f32, f32) = (5200.0, 5.0);
-/// Around a place that has to be seen so many metres are cut open.
-const OPENED: f32 = 34.0;
 
 pub(super) struct Stage
 {
@@ -101,7 +99,7 @@ fn view_bytes((camera, seen): (&Camera, &Seen), suns: &[SunView; 2], paint: Opti
         [close.point(), wide.point(), 0.0, 0.0],
         // Without paint the place is far beyond the world.
         paint.map_or([1e9, 1e9, 1.0, 1.0], |paint| return [paint.corner[0], paint.corner[1], paint.sides[0], paint.sides[1]]),
-        camera.open_to.map_or([0.0; 4], |place| return with(place, OPENED)),
+        camera.open_to.map_or([0.0; 4], |(place, around)| return with(place, around)),
     ];
     let matrices = [seen.matrix(), close.matrix(), wide.matrix()];
     return bytes_of(matrices.into_iter().flatten().chain(vectors).flatten());

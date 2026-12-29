@@ -435,6 +435,11 @@ hints! {
         why: "You see what is around it and how to get there.",
         when: "When you want to do this thing next and do not know the way.",
     }
+    VISIT_ITEM = "See the place in 3D" {
+        what: "Opens the Map page in three dimensions, close to where this is, and goes around it once. What stands in front of it is cut open. The first time the world of the game is read, which takes some seconds.",
+        why: "You recognise the spot in the game: the roof, the wall or the bridge it is at.",
+        when: "When you stand near something and cannot find it.",
+    }
     MARK_DONE = "Mark as done in the save" {
         what: "Asks for this thing to be marked as done in the save. The first time you are asked whether this save may be changed. Nothing is written before you click \u{201c}Apply to save\u{2026}\u{201d} above the list.",
         why: "The game then treats it as if you had done it.",

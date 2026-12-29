@@ -116,6 +116,8 @@ enum MapAction
 {
     /// Select the marker at this place in the model's list and go to it.
     GoTo(usize),
+    /// Show in three dimensions what it looks like where this marker is.
+    SeePlace(MarkerKey),
     /// Select it where it is.
     Select(usize),
     /// The pointer is on it in the card of another one.
@@ -428,6 +430,13 @@ impl ManagerWindow
                 if let Some(marker) = map.model.markers.get(index)
                 {
                     self.map_panel.look_at(map, marker);
+                }
+            }
+            MapAction::SeePlace(key) =>
+            {
+                if let Some(marker) = map.marker(&key)
+                {
+                    self.map_panel.visit(map, marker);
                 }
             }
             MapAction::Select(index) =>

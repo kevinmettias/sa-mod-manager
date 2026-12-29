@@ -51,6 +51,7 @@ pub(super) fn fly_by_hand(ui: &egui::Ui, panel: &mut MapPanelState, response: &e
     else if response.dragged()
         && let Some(by) = response.interact_pointer_pos().and_then(|pointer| return sight.dragged(pointer, moved))
     {
+        panel.flight.end_visit();
         go(panel, (response.rect, picture), by);
     }
     let turned = ui.input(|input| return [(egui::Key::Q, -1.0), (egui::Key::E, 1.0)].iter().filter(|(key, _)| return input.key_down(*key)).map(|(_, way)| return *way).sum::<f32>());
@@ -66,6 +67,7 @@ pub(super) fn fly_by_hand(ui: &egui::Ui, panel: &mut MapPanelState, response: &e
     let factor = if response.double_clicked() { Some(2.0) } else { wheel_factor(ui) };
     if let Some(factor) = factor
     {
+        panel.flight.stand_still();
         // Whoever goes along with the player stays with them.
         let held = sight.under(pointer).filter(|_| return !panel.live.is_followed);
         let middle = panel.camera.center;

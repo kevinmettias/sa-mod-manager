@@ -45,6 +45,8 @@ pub(crate) struct Checklist
     pub(crate) icons: Option<Arc<IconSource>>,
     /// The package says how fast its world is crossed, so a length is in metres.
     pub(crate) is_in_metres: bool,
+    /// The world of the game can be seen in three dimensions.
+    pub(crate) has_world: bool,
     pub(crate) data: SaveChecklist,
     /// Why an item cannot be marked in the save; one that is missing here can.
     pub(crate) unmarkable: BTreeMap<(String, String), String>,
@@ -105,6 +107,7 @@ impl Checklist
             symbols: on_map.symbols,
             icons: on_map.icons,
             is_in_metres: on_map.is_in_metres,
+            has_world: on_map.has_world,
             data,
             unmarkable,
             places: Vec::new(),
@@ -228,6 +231,7 @@ struct OnMap
     symbols: BTreeMap<String, String>,
     icons: Option<Arc<IconSource>>,
     is_in_metres: bool,
+    has_world: bool,
 }
 
 impl OnMap
@@ -240,6 +244,7 @@ impl OnMap
         };
         return Self {
             is_in_metres: layout.routes.is_in_metres,
+            has_world: layout.satellite.is_some(),
             icons: IconSource::of(package_id, files_root, layout.icons.as_ref()),
             categories: layout.layers.into_iter().map(|layer| return layer.category).collect(),
             useful_places: layout.useful_places,
@@ -957,6 +962,7 @@ mod tests
         assert!(!on_map.symbols.is_empty(), "the map gives its categories signs");
         assert!(on_map.categories.contains("schools") && on_map.categories.contains("tags"), "{on_map:?}");
         assert!(on_map.is_in_metres, "the package says how fast its world is crossed");
+        assert!(on_map.has_world, "and where its shapes are");
         fs::remove_dir_all(&game).expect("clean up");
     }
 
