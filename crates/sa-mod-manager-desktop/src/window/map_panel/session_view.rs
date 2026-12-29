@@ -118,6 +118,10 @@ impl MapPanelState
 
     pub(crate) fn turn_sessions(&mut self)
     {
+        if self.land_shown
+        {
+            self.turn_land();
+        }
         if self.session.is_some() { self.close_session() } else { self.open_last_session(0) }
     }
 

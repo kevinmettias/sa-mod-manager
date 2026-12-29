@@ -100,6 +100,10 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     {
         panel.turn_shares();
     }
+    if panel.map.as_ref().is_some_and(|map| return !map.districts.is_empty()) && pressed(Key::A)
+    {
+        panel.turn_land();
+    }
     if pressed(Key::S)
     {
         panel.turn_sessions();
@@ -121,6 +125,11 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     if panel.shares_shown && is_nothing_picked && pressed(Key::Escape)
     {
         panel.turn_shares();
+        return None;
+    }
+    if panel.land_shown && is_nothing_picked && pressed(Key::Escape)
+    {
+        panel.turn_land();
         return None;
     }
     let has_route = panel.route.is_some();

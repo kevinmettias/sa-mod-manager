@@ -12,6 +12,12 @@ pub(super) const LONGEST_SIDE: usize = 2048;
 /// What differs by no more than this from the colour of the open sea is water.
 const WATER_REACH: u8 = 12;
 
+/// A sea that is as much more blue than red as this has a tint by which water is known.
+const BLUE_SEA: i16 = 16;
+
+/// Grey land can be a little blue; water is so at least by this much.
+const LEAST_BLUENESS: i16 = 10;
+
 /// Land that is narrower than this share of the grid's longer side is a bridge, a
 /// pier or a rock, which would only fray the coast.
 const NARROW_SHARE: f32 = 0.006;
@@ -43,10 +49,7 @@ impl Coast
     pub(super) fn find(picture: &ColorImage, sea: Color32) -> Option<Self>
     {
         let [width, height] = picture.size;
-        let looks_dry: Vec<bool> = picture.pixels.iter().map(|pixel| return !is_alike(*pixel, sea)).collect();
-        // cast: allow a side has at most a few thousand cells
-        let narrow = (width.max(height) as f32 * NARROW_SHARE / 2.0) as usize;
-        let is_solid = without_narrow(&looks_dry, width, narrow);
+        let is_solid = dry_cells(picture, sea);
         let mut is_land = vec![true; is_solid.len()];
         let (last_column, last_row) = (width.checked_sub(1)?, height.checked_sub(1)?);
         let sides = (0..width).flat_map(|x| return [(x, 0), (x, last_row)]).chain((0..height).flat_map(|y| return [(0, y), (last_column, y)]));
@@ -300,6 +303,32 @@ fn is_alike(one: Color32, other: Color32) -> bool
     return one.to_array().into_iter().zip(other.to_array()).all(|(one, other)| return one.abs_diff(other) <= WATER_REACH);
 }
 
+/// How much more blue than red a colour is. Water is, deep or shallow; streets, roofs and
+/// meadows are not.
+fn blueness(color: Color32) -> i16
+{
+    return i16::from(color.b()).saturating_sub(i16::from(color.r()));
+}
+
+/// Whether a colour is water on a map with this `sea`. Many maps draw it lighter along the
+/// coast or darker far out, but always in the same tint. A black or grey sea has none, and
+/// only its own colour is water.
+fn is_water(color: Color32, sea: Color32) -> bool
+{
+    let least = blueness(sea).saturating_mul(9).checked_div(20).unwrap_or_default().max(LEAST_BLUENESS);
+    return is_alike(color, sea) || (blueness(sea) >= BLUE_SEA && blueness(color) >= least);
+}
+
+/// The cells that are not water, without bridges and piers. Lakes are water too.
+pub(super) fn dry_cells(picture: &ColorImage, sea: Color32) -> Vec<bool>
+{
+    let [width, height] = picture.size;
+    let looks_dry: Vec<bool> = picture.pixels.iter().map(|pixel| return !is_water(*pixel, sea)).collect();
+    // cast: allow a side has at most a few thousand cells
+    let narrow = (width.max(height) as f32 * NARROW_SHARE / 2.0) as usize;
+    return without_narrow(&looks_dry, width, narrow);
+}
+
 /// The land without what a square of `reach` cells to each side does not fit on.
 fn without_narrow(is_land: &[bool], width: usize, reach: usize) -> Vec<bool>
 {
@@ -530,6 +559,19 @@ mod tests
         let outlines: Vec<Vec<Pos2>> = areas.iter().map(|area| return outline(*area)).collect();
         let grounds: Vec<&[Vec<Pos2>]> = outlines.iter().map(std::slice::from_ref).collect();
         return coast.ashore(&grounds);
+    }
+
+    #[test]
+    fn water_is_known_by_its_tint_whether_deep_or_shallow()
+    {
+        let sea = Color32::from_rgb(57, 74, 79);
+        let [shallow, foam, street, roof, meadow] = [[144, 160, 168], [208, 214, 220], [176, 176, 176], [28, 28, 34], [100, 120, 80]].map(|[red, green, blue]| return Color32::from_rgb(red, green, blue));
+        assert_eq!([sea, shallow, foam].map(|color| return is_water(color, sea)), [true; 3]);
+        assert_eq!([street, roof, meadow].map(|color| return is_water(color, sea)), [false; 3]);
+        // A strong blue asks for more than a hint of it.
+        assert!(!is_water(shallow, Color32::from_rgb(20, 60, 160)));
+        // A black sea has no tint, and what is a little blue on such a map is a park or a roof.
+        assert_eq!([Color32::BLACK, shallow].map(|color| return is_water(color, Color32::BLACK)), [true, false]);
     }
 
     #[test]

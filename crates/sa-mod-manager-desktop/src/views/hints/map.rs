@@ -20,6 +20,48 @@ hints! {
         when: "When you collect things and want to choose the next district. Leave one category in the list to see only that.",
         keys: "D",
     }
+    LAND_AREA = "Land area" {
+        what: "Measures how much land the map has, and each of its cities and counties. Pick some to add them up: they are compared with the rest of the land. Water does not count, and neither do bridges and piers.",
+        why: "You see how large the world is, and which part of it is city and which is countryside.",
+        when: "When you wonder whether the three cities together are larger than all that lies between them.",
+        keys: "A",
+    }
+    CLOSE_LAND = "Close the land area" {
+        what: "Closes this card and takes the places you picked off the map. The markers are bright again.",
+        why: "The map is about your markers again.",
+        when: "When you have compared what you wanted to.",
+        keys: "Esc",
+    }
+    LAND_SUM = "Size of the land" {
+        what: "The land of everything that is picked, or of the whole map when nothing is. It is counted on the picture of the map, a few metres at a time, so it is right to about two parts in a hundred.",
+        why: "One number for a whole city, or for several of them together.",
+        when: "When you want to compare two games, or two parts of one.",
+    }
+    LAND_REST = "The rest of the land" {
+        what: "All land that is not picked, and how large it is beside what is.",
+        why: "Pick the cities and this is the countryside, without picking every county.",
+        when: "When you compare one part of the map with everything else.",
+    }
+    LAND_ROW = "One of the places" {
+        what: "A click adds this place to the sum or takes it out again. The bar shows its size beside the largest one. On the map a click on the ground does the same, and with Shift held it picks a single district.",
+        why: "You put together exactly what you want to measure.",
+        when: "When you want to know how large several places are together.",
+    }
+    LAND_ELSEWHERE = "Outside of these" {
+        what: "Land that the game gives to none of the places in this list.",
+        why: "The list adds up to all land with it.",
+        when: "When you wonder why the places together are smaller than the map.",
+    }
+    LAND_OTHERS = "Take the others" {
+        what: "Picks every place of the list that is not picked now, and lets go of those that are.",
+        why: "From the cities you are at the countryside with one click, and back.",
+        when: "When you have measured one half of the map and want the other half.",
+    }
+    LAND_CLEAR = "Clear" {
+        what: "Lets go of every place, so that the size of the whole map is shown.",
+        why: "You begin a new sum without unpicking one after the other.",
+        when: "When you want to compare something else.",
+    }
     ZOOM_IN = "Zoom in" {
         what: "Brings the middle of the map closer. The mouse wheel does the same where the pointer is, and so does a double click.",
         why: "Markers that share one bubble come apart, and streets and names can be read.",

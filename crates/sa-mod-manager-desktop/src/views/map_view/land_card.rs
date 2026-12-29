@@ -1,0 +1,271 @@
+//! How large the places of the map are, over its upper left corner: all land, what is
+//! picked beside the rest, and each city and county to pick from.
+
+use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+
+use super::MapAction;
+use super::changes_card::{SIGN_SIDE, over_corner};
+use super::super::hint::Explained;
+use super::super::hints;
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::progress_marks::paint_bar;
+use super::super::scroll_fade::show_faded_in_card;
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{LandArea, MapPanelState, ShownMap};
+use crate::capabilities::world_map::measures::surface_in_words;
+
+const ROW_HEIGHT: f32 = 34.0;
+const BOX_SIDE: f32 = 15.0;
+/// The list scrolls when it is longer than this part of the map.
+const MOST_OF_HEIGHT: f32 = 0.46;
+/// So many names are written out before the others are counted.
+const NAMED: usize = 3;
+const SUM_SIZE: f32 = 26.0;
+/// From here on a share of what belongs nowhere is worth a line.
+const LEAST_ELSEWHERE: f64 = 0.005;
+
+/// Something everybody can picture, and its size in square kilometres.
+const PARK: (&str, f64) = ("Central Park", 3.41);
+const ISLAND: (&str, f64) = ("Manhattan", 59.1);
+/// Beyond so many parks the island says more.
+const MOST_PARKS: f64 = 6.5;
+
+/// A share of the land in square kilometres where they are known, and else in percent.
+fn size_in_words(land: &LandArea, share: f64) -> String
+{
+    return land.whole.map_or_else(|| return percent(share), |whole| return surface_in_words(whole * share));
+}
+
+fn percent(share: f64) -> String
+{
+    return if share > 0.0 && share < 0.01 { "< 1%".to_string() } else { format!("{:.0}%", share * 100.0) };
+}
+
+/// `about 2.8 times Central Park` or `about 51% of Manhattan`.
+fn beside_the_known(square_kilometres: f64) -> String
+{
+    let (parks, islands) = (square_kilometres / PARK.1, square_kilometres / ISLAND.1);
+    return match square_kilometres
+    {
+        _ if parks < 0.95 => format!("about {} of {}", percent(parks), PARK.0),
+        _ if parks <= MOST_PARKS => format!("about {parks:.1} times {}", PARK.0),
+        _ if islands < 0.95 => format!("about {} of {}", percent(islands), ISLAND.0),
+        _ => format!("about {islands:.1} times {}", ISLAND.0),
+    };
+}
+
+/// `Los Santos + San Fierro + Las Venturas`, or `Los Santos + San Fierro + Bohan and 4 more`.
+fn names_in_words(names: &[&str]) -> String
+{
+    let named = if names.len() > NAMED.saturating_add(1) { NAMED } else { names.len() };
+    let written = names.iter().take(named).copied().collect::<Vec<&str>>().join(" + ");
+    let more = names.len().saturating_sub(named);
+    return if more == 0 { written } else { format!("{written} and {more} more") };
+}
+
+/// Draw it while the map is about its places.
+pub(super) fn land_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let mut action = None;
+    let mut is_closed = false;
+    let right = over_corner(ui, canvas, |ui| {
+        is_closed = head(ui);
+        match map.land_area()
+        {
+            None =>
+            {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(theme::muted(ui, "Measuring the land\u{2026}"));
+                });
+            }
+            Some(None) => { ui.add(egui::Label::new(theme::muted(ui, "This map has no picture on which its land could be measured.")).wrap()); }
+            Some(Some(land)) => action = comparison(ui, canvas, panel, map, land),
+        }
+    });
+    panel.changes_beside = Some(right);
+    if is_closed
+    {
+        panel.turn_land();
+    }
+    return action;
+}
+
+/// What it is about. Returns whether it was closed.
+fn head(ui: &mut egui::Ui) -> bool
+{
+    let mut is_closed = false;
+    ui.horizontal(|ui| {
+        let (tile, on_tile) = ui.allocate_exact_size(vec2(SIGN_SIDE, SIGN_SIDE), Sense::hover());
+        on_tile.explained(&hints::map::LAND_AREA);
+        let accent = colors(ui).accent;
+        ui.painter().circle_filled(tile.center(), SIGN_SIDE / 2.0, accent.gamma_multiply(0.22));
+        Icon::Area.paint(ui.painter(), tile.center(), SIGN_SIDE * 0.72, accent);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            is_closed = icon_button(ui, Icon::Close, &hints::map::CLOSE_LAND).clicked();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(theme::strong(ui, "Land area", theme::SUBTITLE_SIZE)).truncate()).explained(&hints::map::LAND_AREA);
+            });
+        });
+    });
+    ui.add_space(4.0);
+    return is_closed;
+}
+
+fn comparison(ui: &mut egui::Ui, canvas: Rect, panel: &mut MapPanelState, map: &ShownMap, land: &LandArea) -> Option<MapAction>
+{
+    let picked = panel.land_of_picked(land);
+    let names: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
+    sum(ui, land, &names, picked);
+    ui.add_space(8.0);
+    let mut chosen = None;
+    let area = egui::ScrollArea::vertical().id_salt("map_land").max_height(canvas.height() * MOST_OF_HEIGHT);
+    show_faded_in_card(ui, area, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let largest = land.compared.first().map_or(1.0, |place| return place.share).max(land.elsewhere);
+        for place in &land.compared
+        {
+            let is_picked = names.contains(&place.name.as_str());
+            if row(ui, land, (&place.name, place.share, largest), Some(is_picked)).explained(&hints::map::LAND_ROW).clicked()
+            {
+                chosen = Some(MapAction::OutlineToo(place.name.clone()));
+            }
+        }
+        if land.elsewhere >= LEAST_ELSEWHERE
+        {
+            row(ui, land, ("Outside of these", land.elsewhere, largest), None).explained(&hints::map::LAND_ELSEWHERE);
+        }
+    });
+    let has_picked = !names.is_empty();
+    ui.add_space(6.0);
+    let [mut is_swapped, mut is_cleared] = [false; 2];
+    ui.add_enabled_ui(has_picked, |ui| {
+        ui.horizontal(|ui| {
+            is_swapped = labeled_button(ui, Icon::Undo, "Take the others", Weight::Plain).explained(&hints::map::LAND_OTHERS).clicked();
+            is_cleared = labeled_button(ui, Icon::Close, "Clear", Weight::Plain).explained(&hints::map::LAND_CLEAR).clicked();
+        });
+    });
+    if is_swapped
+    {
+        let others = land.compared.iter().map(|place| return place.name.as_str()).filter(|name| return !names.contains(name));
+        let others: Vec<String> = others.map(str::to_string).collect();
+        panel.pick_places(map, others.iter().map(String::as_str));
+    }
+    if is_cleared
+    {
+        panel.outlined.clear();
+    }
+    if land.has_water_in_it
+    {
+        ui.add(egui::Label::new(theme::muted(ui, "This map does not show what is water, so water counts too.")).wrap());
+    }
+    return chosen;
+}
+
+/// The size of what is picked beside that of the rest, or of all land.
+fn sum(ui: &mut egui::Ui, land: &LandArea, names: &[&str], picked: f64)
+{
+    let share = if names.is_empty() { 1.0 } else { picked };
+    let title = if names.is_empty() { "The whole map".to_string() } else { names_in_words(names) };
+    ui.add(egui::Label::new(theme::strong(ui, title, theme::BODY_SIZE)).wrap());
+    ui.horizontal(|ui| {
+        ui.label(theme::strong(ui, size_in_words(land, share), SUM_SIZE)).explained(&hints::map::LAND_SUM);
+        if !names.is_empty() && land.whole.is_some()
+        {
+            ui.label(theme::muted(ui, format!("{} of the land", percent(share))));
+        }
+    });
+    if let Some(whole) = land.whole
+    {
+        ui.label(theme::muted(ui, beside_the_known(whole * share)));
+    }
+    if names.is_empty()
+    {
+        ui.add(egui::Label::new(theme::muted(ui, "Pick places below or on the map to add them up.")).wrap());
+        return;
+    }
+    ui.add_space(4.0);
+    let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 8.0), Sense::hover());
+    // cast: allow a share is shown on a few hundred points
+    paint_bar(ui.painter(), bar, share as f32, [colors(ui).accent, colors(ui).line]);
+    ui.add_space(2.0);
+    let rest = 1.0 - share;
+    let beside = match (rest / share.max(f64::MIN_POSITIVE), share / rest.max(f64::MIN_POSITIVE))
+    {
+        _ if rest < 0.005 || share < 0.001 => String::new(),
+        (larger, _) if larger >= 1.05 => format!(", {larger:.1} times as large"),
+        (_, smaller) if smaller >= 1.05 => format!(", {smaller:.1} times smaller"),
+        _ => ", just as large".to_string(),
+    };
+    let words = format!("The rest: {}{beside}", size_in_words(land, rest));
+    ui.add(egui::Label::new(theme::muted(ui, words)).wrap()).explained(&hints::map::LAND_REST);
+}
+
+/// A place with a box to pick it, its size, and a bar beside the largest one. One that
+/// cannot be picked has no box.
+fn row(ui: &mut egui::Ui, land: &LandArea, (name, share, largest): (&str, f64, f64), picked: Option<bool>) -> egui::Response
+{
+    let sense = if picked.is_some() { Sense::click() } else { Sense::hover() };
+    let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), sense);
+    let is_picked = picked == Some(true);
+    let size = size_in_words(land, share);
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Checkbox, picked.is_some(), is_picked, format!("{name}, {size}")));
+    let colors = colors(ui);
+    let painter = ui.painter();
+    if picked.is_some() && (response.hovered() || response.has_focus())
+    {
+        painter.rect_filled(area, CornerRadius::same(theme::CONTROL_CORNER), ui.visuals().widgets.hovered.weak_bg_fill);
+    }
+    let line = area.top() + 12.0;
+    let left = area.left() + 4.0;
+    if picked.is_some()
+    {
+        let mark = Rect::from_center_size(pos2(left + BOX_SIDE / 2.0, line), vec2(BOX_SIDE, BOX_SIDE));
+        let corner = CornerRadius::same(4);
+        if is_picked
+        {
+            painter.rect_filled(mark, corner, colors.accent);
+            Icon::Check.paint(painter, mark.center(), BOX_SIDE * 0.86, colors.on_accent);
+        }
+        else
+        {
+            painter.rect_stroke(mark, corner, Stroke::new(1.3_f32, colors.muted), StrokeKind::Inside);
+        }
+    }
+    let text = left + BOX_SIDE + 8.0;
+    let right = area.right() - 6.0;
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let share_words = if land.whole.is_some() { percent(share) } else { String::new() };
+    let of_all = painter.text(pos2(right, line), egui::Align2::RIGHT_CENTER, share_words, egui::FontId::proportional(theme::TINY_SIZE), colors.muted);
+    let figure = painter.text(pos2(right - of_all.width().max(28.0) - 6.0, line), egui::Align2::RIGHT_CENTER, size, theme::strong_font(ui.style(), font.size), colors.text);
+    let ink = if picked.is_some() { colors.text } else { colors.muted };
+    let room = figure.left() - 8.0 - text;
+    let galley = egui::WidgetText::from(egui::RichText::new(name).color(ink)).into_galley(ui, Some(egui::TextWrapMode::Truncate), room, font);
+    painter.galley(pos2(text, line - galley.size().y / 2.0), galley, ink);
+    let bar = Rect::from_min_max(pos2(text, area.bottom() - 10.0), pos2(right, area.bottom() - 6.0));
+    let filled: Color32 = if is_picked { colors.accent } else { colors.muted.gamma_multiply(0.7) };
+    // cast: allow a share is shown on a few hundred points
+    paint_bar(painter, bar, (share / largest.max(f64::MIN_POSITIVE)) as f32, [filled, colors.line]);
+    return if picked.is_some() { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_size_is_told_beside_something_that_is_known()
+    {
+        let words = [1.7, 9.4, 30.3, 118.2].map(beside_the_known);
+        assert_eq!(words, ["about 50% of Central Park", "about 2.8 times Central Park", "about 51% of Manhattan", "about 2.0 times Manhattan"]);
+    }
+
+    #[test]
+    fn a_few_names_are_written_out_and_the_others_counted()
+    {
+        assert_eq!(names_in_words(&["A", "B", "C", "D"]), "A + B + C + D", "one more is as short as its number");
+        assert_eq!(names_in_words(&["A", "B", "C", "D", "E"]), "A + B + C and 2 more");
+        assert_eq!(names_in_words(&["A"]), "A");
+    }
+}

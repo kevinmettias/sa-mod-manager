@@ -1,5 +1,6 @@
 use super::*;
 use super::super::view_controls::OVERLAY_MARGIN;
+use super::super::super::icons::ICON_BUTTON_SIDE;
 use crate::capabilities::world_map::satellite::SatelliteSource;
 use super::super::super::super::window::{DistrictLabel, SessionView, sample_map, sample_sessions};
 
@@ -380,7 +381,7 @@ fn from_afar_the_shades_of_the_districts_stand_for_the_markers()
     }
     assert!(panel.marks_seen <= 0.0);
     assert!(!matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(_))), "nobody clicks what is not seen");
-    let button = pos2(ControlPlates::on(SCREEN, &map).beside_upper_left().x - 20.0, OVERLAY_MARGIN + 10.0);
+    let button = pos2(ControlPlates::on(SCREEN, &map).beside_upper_left().x - 20.0 - ICON_BUTTON_SIDE, OVERLAY_MARGIN + 10.0);
     for is_shown in [false, true]
     {
         click(&context, &mut panel, &map, button);
@@ -388,6 +389,26 @@ fn from_afar_the_shades_of_the_districts_stand_for_the_markers()
     }
     frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]);
     assert!(!panel.shares_shown);
+}
+
+#[test]
+fn while_the_land_is_measured_a_click_on_the_ground_picks_it()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_harbour();
+    let mut panel = MapPanelState::default();
+    panel.map = Some(std::sync::Arc::new(map_with_a_harbour()));
+    panel.shares_shown = true;
+    frame(&context, &mut panel, &map, vec![key(egui::Key::A)]);
+    assert!(panel.land_shown && !panel.shares_shown, "the map is about one thing at a time");
+    let marker = on_screen(&context, &mut panel, &map, map.place(map.model.markers.first().expect("it has one")).expect("it lies on the map"));
+    assert!(!matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(_))), "the click is for the ground");
+    panel.pick_places(&map, ["Harbour"].into_iter());
+    assert_eq!(panel.outlined.len(), 1);
+    assert!(matches!(frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]), Some(MapAction::Deselect)), "first what is picked");
+    panel.outlined.clear();
+    frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]);
+    assert!(!panel.land_shown);
 }
 
 #[test]

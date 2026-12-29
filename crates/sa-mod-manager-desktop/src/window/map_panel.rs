@@ -12,6 +12,7 @@ use super::map_picture::MapPicture;
 use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
 use super::ground_thumbnails::GroundThumbnails;
+use super::land_area::{LandArea, LandSearch};
 use super::map_satellite::{SatelliteView, WorldAsked};
 use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
@@ -134,6 +135,8 @@ pub(crate) struct ShownMap
     pub(crate) unseen: Arc<UnseenGround>,
     /// See [`ShownMap::boundaries`]. They stay the same in every save.
     pub(super) all_boundaries: Arc<OnceLock<Vec<OutlinedArea>>>,
+    /// See [`ShownMap::land_area`]. It stays the same in every save too.
+    pub(super) land_search: Arc<LandSearch>,
     /// The folder the image and the positions were read from.
     files_root: PathBuf,
     /// The game's own icons for what is on the map.
@@ -293,6 +296,7 @@ impl ShownMap
             turf: Arc::default(),
             unseen: Arc::default(),
             all_boundaries: Arc::default(),
+            land_search: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -329,7 +333,7 @@ impl ShownMap
             return WHOLE_PICTURE.contains(middle).then(|| return DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
         });
         self.districts = Arc::new(labels.collect());
-        self.all_boundaries = Arc::default();
+        (self.all_boundaries, self.land_search) = (Arc::default(), Arc::default());
         let districts = self.districts.iter().map(|district| return egui::Rect::from_center_size(district.middle, district.size));
         let markers = self.model.markers.iter().filter_map(|marker| return self.place(marker)).map(|place| return egui::Rect::from_min_max(place, place));
         let land = districts.chain(markers).reduce(|one, other| return one.union(other));
@@ -416,6 +420,7 @@ impl ShownMap
             turf: Arc::default(),
             unseen: Arc::default(),
             all_boundaries: Arc::clone(&self.all_boundaries),
+            land_search: Arc::clone(&self.land_search),
             files_root: self.files_root.clone(),
             icons: self.icons.clone(),
             late_shapes: None,
@@ -656,6 +661,10 @@ pub(crate) struct MapPanelState
     pub(crate) boundaries_shown: bool,
     /// The ground of each district is shaded by how much is done there.
     pub(crate) shares_shown: bool,
+    /// The map is about how large its places are, and a click on one picks it.
+    pub(crate) land_shown: bool,
+    /// The places that are picked with their land together, as a share of all land.
+    land_together: (Vec<String>, f64),
     /// How visible the markers are: less while the map is about something else.
     pub(crate) marks_seen: f32,
     /// The categories the player goes for, as the checklist has them.
@@ -721,6 +730,10 @@ impl MapPanelState
         }
         self.follow_sharpening(context);
         self.satellite.follow(context, self.map.as_deref(), reading.install_root);
+        if let Some(map) = self.map.as_ref().filter(|_| return self.land_shown)
+        {
+            ShownMap::find_land_area(map, context);
+        }
         self.follow_player(context, Some(reading.install_root).filter(|_| return reading.is_running));
         let request = source.request(reading.install_root);
         let profile = request.profile().map(str::to_string);
@@ -1128,8 +1141,43 @@ impl MapPanelState
         {
             // The map can be about one of the two at a time.
             self.close_session();
+            self.land_shown = false;
         }
         self.shares_shown = is_shown;
+    }
+
+    /// Compare how large the places of the map are, or stop that. The map is about one
+    /// thing at a time.
+    pub(crate) fn turn_land(&mut self)
+    {
+        let is_shown = !self.land_shown;
+        if is_shown
+        {
+            self.close_session();
+            self.shares_shown = false;
+            self.selected = None;
+        }
+        self.outlined.clear();
+        self.land_shown = is_shown;
+    }
+
+    /// The land of all that is picked together, as a share of all land.
+    pub(crate) fn land_of_picked(&mut self, land: &LandArea) -> f64
+    {
+        let (of, share) = &self.land_together;
+        if self.outlined.iter().map(|area| return &area.name).eq(of)
+        {
+            return *share;
+        }
+        let share = land.together(&self.outlined);
+        self.land_together = (self.outlined.iter().map(|area| return area.name.clone()).collect(), share);
+        return share;
+    }
+
+    /// Pick exactly these places; the map stays where it is.
+    pub(crate) fn pick_places<'n>(&mut self, map: &ShownMap, names: impl Iterator<Item = &'n str>)
+    {
+        self.outlined = names.filter_map(|name| return map.outlined(name)).collect();
     }
 
     /// How many items of each category the filters let through, whether the

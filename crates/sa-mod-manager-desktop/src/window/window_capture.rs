@@ -173,6 +173,7 @@ fn apply_view(
         "route-menu" => capture.opens_route_menu = value == "true",
         "changes" => ui.map_panel.changes_wanted = value == "true",
         // How much is done in each district.
+        "land" => ui.map_panel.land_shown = value == "true",
         "shares" => ui.map_panel.shares_shown = value == "true",
         // What the last time of playing brought, or one so many before it.
         "session" => ui.map_panel.open_last_session(value.parse().unwrap_or_default()),
@@ -536,6 +537,7 @@ impl ManagerWindow
             || self.map_panel.changes_wanted
             || (self.tab == UiTab::Map && self.map_panel.is_waiting_for_session())
             || (self.map_panel.shares_shown && self.map_panel.map.as_ref().is_some_and(|map| return !map.has_all_boundaries()))
+            || (self.map_panel.land_shown && self.map_panel.map.as_ref().is_some_and(|map| return map.land_area().is_none()))
             || self.map_panel.textures.is_waiting()
             || self.game_icons.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)

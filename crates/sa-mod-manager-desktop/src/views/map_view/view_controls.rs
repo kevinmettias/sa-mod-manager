@@ -76,7 +76,7 @@ impl ControlPlates
     pub(super) fn on(canvas: Rect, map: &ShownMap) -> Self
     {
         let fold = Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
-        let subjects = if map.districts.is_empty() { 1.0 } else { 2.0 };
+        let subjects = if map.districts.is_empty() { 1.0 } else { 3.0 };
         let subjects = Rect::from_min_size(pos2(fold.right() + PLATE_GAP, fold.top()), vec2(subjects * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING, PLATE_SIDE));
         let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
         let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
@@ -100,20 +100,22 @@ impl ControlPlates
     }
 }
 
-/// Opens what each time of playing brought or how much is done in each district, and
-/// closes it.
+/// Opens what each time of playing brought, how much is done in each district or how
+/// large each is, and closes it.
 pub(super) fn subject_buttons(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, plates: &ControlPlates)
 {
     let is_open = panel.session.is_some();
     let sessions = if is_open { "The card is open. A click closes it" } else { "" };
     let shares = if panel.shares_shown { "The districts are shaded. A click shows the markers again" } else { "" };
-    let [mut are_sessions, mut are_shares] = [false; 2];
+    let land = if panel.land_shown { "The card is open. A click closes it" } else { "" };
+    let [mut are_sessions, mut are_shares, mut is_land] = [false; 3];
     plate(ui, plates.subjects, |ui| {
         ui.horizontal(|ui| {
             are_sessions = icon_toggle(ui, Icon::Clock, hints::map::SESSIONS.now(sessions), is_open).clicked();
             if !map.districts.is_empty()
             {
                 are_shares = icon_toggle(ui, Icon::Districts, hints::map::SHARES.now(shares), panel.shares_shown).clicked();
+                is_land = icon_toggle(ui, Icon::Area, hints::map::LAND_AREA.now(land), panel.land_shown).clicked();
             }
         });
     });
@@ -124,6 +126,10 @@ pub(super) fn subject_buttons(ui: &mut egui::Ui, panel: &mut MapPanelState, map:
     if are_shares
     {
         panel.turn_shares();
+    }
+    if is_land
+    {
+        panel.turn_land();
     }
 }
 

@@ -102,9 +102,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     draw_tiles(&painter, panel, &ground, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
     let shares = DistrictShares::follow(ui.ctx(), panel, map, (placed, canvas));
-    panel.marks_seen = opacity_behind(ui.ctx(), panel.is_about_session()).min(shares.marks_seen());
+    panel.marks_seen = opacity_behind(ui.ctx(), panel.is_about_session() || panel.land_shown).min(shares.marks_seen());
     // One colour on the ground at a time, or none of them can be read.
-    let [is_turf_shown, are_closed_shown] = [panel.turf_hidden, panel.closed_hidden].map(|is_hidden| return !is_hidden && !panel.shares_shown);
+    let [is_turf_shown, are_closed_shown] = [panel.turf_hidden, panel.closed_hidden].map(|is_hidden| return !is_hidden && !panel.shares_shown && !panel.land_shown);
     if panel.unseen_covered && !panel.shares_shown
     {
         draw_unseen(&painter, &map.unseen, placed);
@@ -178,8 +178,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let pointer = response.hover_pos().filter(|pointer| return !controls.all().iter().any(|plate| return plate.contains(*pointer)));
     // With Ctrl held the pointer picks ground, whatever lies on it.
     let held_keys = ui.input(|input| return input.modifiers);
-    let is_picking = held_keys.command && !panel.calibrating && !response.dragged();
-    let ground = pointer.and_then(|pointer| return ground_at(map, picture_point(placed, pointer), held_keys.shift));
+    let is_picking = (held_keys.command || panel.land_shown) && !panel.calibrating && !response.dragged();
+    let ground = pointer.and_then(|pointer| return ground_at(map, picture_point(placed, pointer), held_keys.shift != panel.land_shown));
     let is_shown = panel.boundaries_shown;
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || is_shown);
     let shaded = pointer.filter(|_| return shares.is_instead_of_marks() && !is_picking && !panel.calibrating);
@@ -710,7 +710,7 @@ impl TopNote
                 |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
             )
         }
-        else if !panel.outlined.is_empty()
+        else if !panel.outlined.is_empty() && !panel.land_shown
         {
             hint = Some(&hints::map::PICKED_PLACES);
             boundary_note(map, &panel.outlined)

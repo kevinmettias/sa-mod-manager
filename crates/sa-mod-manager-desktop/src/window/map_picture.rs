@@ -6,6 +6,7 @@
 
 use eframe::egui::{Color32, ColorImage};
 use super::coast::{Coast, LONGEST_SIDE};
+use super::land_area::LandGrid;
 use super::map_enlarged::{Patch, PixelArea};
 use super::packed_picture::PackedPicture;
 use crate::capabilities::world_map::MapImage;
@@ -183,6 +184,13 @@ impl MapPicture
             return Coast::find(&level.whole(), self.edge?);
         };
         return self.coast.get_or_init(find).as_ref();
+    }
+
+    /// Which cells of it are land, and whether water counts too because no colour is the sea.
+    pub(super) fn land_grid(&self) -> Option<(LandGrid, bool)>
+    {
+        let level = self.levels.iter().find(|level| return level.width().max(level.height()) <= LONGEST_SIDE)?;
+        return Some((LandGrid::of(&level.whole(), self.edge), self.edge.is_none()));
     }
 
     /// What has to go over into that colour around the picture; none when the
