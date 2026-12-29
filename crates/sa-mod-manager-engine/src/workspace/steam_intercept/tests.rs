@@ -100,6 +100,7 @@ fn removing_the_launch_prompt_never_erases_launch_options_it_did_not_set()
         steam_root: None,
         localconfig: Some(&localconfig),
         replace,
+        keep_own: false,
         dry_run: false,
     };
     let options_now = || {
@@ -119,6 +120,19 @@ fn removing_the_launch_prompt_never_erases_launch_options_it_did_not_set()
     std::fs::write(&localconfig, with_options("-windowed")).expect("owner edits options");
     let _ = remove_steam_intercept(&request(false));
     assert_eq!(options_now(), "-windowed", "the owner's newer options are kept");
+
+    // For all games at once: the one with options of the owner is passed over, not
+    // changed, and the others go on.
+    let passed = install_steam_intercept(&SteamInterceptRequest { keep_own: true, ..request(false) }).expect("nothing stops it");
+    assert!(passed.changed == 0 && passed.targets.iter().all(|target| return target.keeps_own && target.proposed == "-windowed"));
+    assert_eq!(options_now(), "-windowed");
+    assert!(install_steam_intercept(&request(false)).is_err(), "one that is asked for by itself says why not");
+
+    // The programs were moved: the entry is the manager's own and is written anew.
+    install_steam_intercept(&request(true)).fixture("the fixture install request succeeds");
+    let moved = SteamInterceptRequest { manager: Path::new("elsewhere/manager.exe"), ..request(false) };
+    assert_eq!(install_steam_intercept(&moved).expect("its own entry needs no force").changed, 1);
+    assert!(options_now().contains("elsewhere/manager.exe"));
 
     // Installed again over options set since: removal gives those back.
     std::fs::write(&localconfig, with_options("-fresh")).expect("owner sets options");
@@ -147,6 +161,7 @@ fn the_launch_prompt_is_not_removed_while_steam_runs()
         steam_root: None,
         localconfig,
         replace: false,
+        keep_own: false,
         dry_run,
     };
     for action in the_launch_prompt_is_not_removed_while_steam_runs_cases()

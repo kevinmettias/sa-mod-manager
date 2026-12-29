@@ -135,7 +135,12 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
 
 fn take_all_label(count: usize) -> String
 {
-    return if count == 1 { "Take 1 value".to_string() } else { format!("Take {count} values") };
+    return match count
+    {
+        0 => "Take all values".to_string(),
+        1 => "Take 1 value".to_string(),
+        _ => format!("Take {count} values"),
+    };
 }
 
 /// The save to compare with: one of the profile's, or a file.
@@ -157,7 +162,8 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
             .show_ui(ui, |ui| {
                 if comparison.candidates().is_empty()
                 {
-                    ui.label(theme::muted(ui, "No other save of this profile was found."));
+                    let words = if comparison.is_loading() { "The saves of this profile are being looked up…" } else { "No other save of this profile was found." };
+                    ui.label(theme::muted(ui, words));
                 }
                 for candidate in comparison.candidates()
                 {

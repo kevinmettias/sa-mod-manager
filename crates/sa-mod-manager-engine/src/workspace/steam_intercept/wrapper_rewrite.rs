@@ -93,27 +93,29 @@ pub(super) fn run_steam_intercept(
                        {
             current.clone()
                        };
+        // A wrapper that the manager set, by an older path of its programs, is its own.
+        let is_owners = install && !manager_owned && !current.is_empty() && current != proposed;
+        let keeps_own = is_owners && request.keep_own && !request.replace;
         targets.push(SteamInterceptTarget {
             app_id: app.app_id.clone(),
             game_root: app.game_root.clone(),
             display_name: app.display_name.clone(),
             current: current.clone(),
-            proposed: proposed.clone(),
+            proposed: if keeps_own { current.clone() } else { proposed.clone() },
+            keeps_own,
         });
-        if current == proposed
+        if keeps_own || current == proposed
         {
             continue;
         }
-        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if install && current.contains("%command%") && !request.replace
+        if is_owners && current.contains("%command%") && !request.replace
         {
             return Err(AppError::Usage(format!(
                 "app {} already has a %command% wrapper ({}); remove it or pass --replace",
                 app.app_id, current
             )));
         }
-        // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if install && !current.is_empty() && !request.replace
+        if is_owners && !request.replace
         {
             return Err(AppError::Usage(format!(
                 "app {} already has launch options ({}); pass --replace to overwrite them",

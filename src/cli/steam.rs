@@ -323,6 +323,7 @@ pub(super) fn handle_steam_intercept_command(arguments: Vec<String>) -> Result<(
         steam_root: steam_root.as_deref(),
         localconfig: localconfig.as_deref(),
         replace,
+        keep_own: false,
         dry_run,
     };
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it

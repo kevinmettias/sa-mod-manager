@@ -298,7 +298,7 @@ fn a_save_that_tells_nothing_new_is_passed_over()
     let shown = played("a52");
     let found = |differs: &dyn Fn(usize) -> bool| {
         let shown = ShownSave { place: Some(&place("a52")), reading: &shown };
-        let done = |save: &SaveReading| return save.report.categories.iter().map(|category| return category.completed).sum::<usize>();
+        let done = |save: &SaveReading| return save.report.categories.iter().map(|category| return category.done).sum::<usize>();
         let found = save_before_a_change(&history, shown, read, |save| return differs(done(save)));
         return found.map(|(kept, _)| return kept.place.file_name());
     };

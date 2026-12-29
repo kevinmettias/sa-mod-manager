@@ -220,7 +220,7 @@ hints! {
         when: "After you installed another game, or when Steam starts one without asking.",
     }
     ASK_ON = "Turn on for all Steam games" {
-        what: "Writes the entry into Steam's launch options of every supported game, after a copy of Steam's settings was made. Steam has to be closed. If a game has launch options of your own, it stops and changes nothing.",
+        what: "Writes the entry into Steam's launch options of every supported game, after a copy of Steam's settings was made. Steam has to be closed. A game with launch options of your own is passed over and named below.",
         why: "One click does it for all games, and it is noted what stood there before.",
         when: "Once, and again after you installed another supported game.",
     }

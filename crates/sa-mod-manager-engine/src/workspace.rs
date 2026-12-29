@@ -454,7 +454,7 @@ pub use trash::{delete_trash_batch, empty_trash, list_trash, restore_trash};
 pub use trash::{TrashBatch, copy_paths_to_trash};
 pub use wrap::export_wrap;
 pub use steam_intercept::{
-    SteamInterceptRequest, install_steam_intercept, remove_steam_intercept,
+    SteamInterceptReport, SteamInterceptRequest, SteamInterceptTarget, install_steam_intercept, remove_steam_intercept,
     restore_steam_intercept_backup, status_steam_intercept,
 };
 pub use state_backup::{

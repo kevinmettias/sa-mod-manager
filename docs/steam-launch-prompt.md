@@ -132,7 +132,9 @@ the `LaunchOptions` value under
 previous values in `%APPDATA%\sa-mod-manager\steam-launch-options.json`.
 
 The **Games** page has the same: it says for how many of your games from Steam the
-choice is on, and **Turn on for all Steam games** and **Turn off** change it.
+choice is on, and **Turn on for all Steam games** and **Turn off** change it. A game that
+has launch options of your own is passed over there and named, while the command stops at
+it unless it is told to `--replace` them.
 
 ## Remove
 

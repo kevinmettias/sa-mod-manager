@@ -5714,3 +5714,20 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   missions the checklist says what they decide.
 - The other end of the Syndicate tower stays open, because the mission played again brings its achievement. It is ticked
   then, though its bonus does not come, and the note says so.
+
+### 2026-12-29 — a route through the shops
+
+- "Plan a shopping route" stands beside "Shops" in the list of places on the map, and "Route through the shops" over a
+  category that is sold in shops: Clothes, Tattoos, Food. The route leads from shop to shop with something left that can
+  be bought now, of each name to the nearest one, and says at every stop how many things that are and what they cost, and
+  over the list what all of it costs beside the money of the save. It can be reordered, shortened and followed like every
+  other route, also in the small window beside the game.
+- "To buy nearby" in Next up prefers the shop with the most to buy among those about equally near, and shows a second one
+  where there is room.
+- "What changed" passes over a save from which nothing differs: whoever saves twice in a row sees what was done before
+  that, and not "Nothing on the checklist changed".
+- On the map of the Overview a spot with several things of one name writes that name once.
+- Telemetry tells a run that crashed as such in "Recent activity" too where only Windows recorded the crash; the chart
+  did so already.
+- "Turn on for all Steam games" passes over a game that has launch options of its own and names it, where it stopped and
+  changed nothing. An entry of the manager with an older path of its programs is written anew without being asked twice.

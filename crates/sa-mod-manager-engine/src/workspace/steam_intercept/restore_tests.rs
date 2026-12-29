@@ -29,6 +29,7 @@ fn a_dry_run_restore_leaves_the_steam_config_alone()
         steam_root: None,
         localconfig: Some(&localconfig),
         replace: false,
+        keep_own: false,
         dry_run: true,
     };
 

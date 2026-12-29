@@ -3,6 +3,9 @@
 //! the package's built-in reader, and an unloaded package's save format is
 //! refused instead of falling back to another game's reader.
 
+// A key that JSON does not have reads as null.
+#![allow(clippy::indexing_slicing)]
+
 mod harness;
 
 use harness::*;

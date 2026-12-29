@@ -365,6 +365,7 @@ fn games_that_ask(roots: &[PathBuf]) -> BTreeMap<PathBuf, bool>
         steam_root: None,
         localconfig: None,
         replace: false,
+        keep_own: false,
         dry_run: true,
     };
     let targets = status_steam_intercept(&request).map(|report| return report.targets).unwrap_or_default();

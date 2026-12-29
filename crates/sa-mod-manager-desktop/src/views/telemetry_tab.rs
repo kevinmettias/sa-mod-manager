@@ -124,6 +124,7 @@ impl ManagerWindow
         let own = &self.telemetry.runs;
         let only_there = runs.iter().filter(|run| return !own.iter().any(|own| return own.created_unix == run.created_unix));
         let mut events = self.telemetry.recent_events.clone();
+        tell_bad_ends(&mut events, runs);
         events.extend(only_there.map(|run| {
             return TelemetryEvent {
                 created_unix: run.created_unix,
@@ -254,6 +255,19 @@ impl ManagerWindow
     }
 }
 
+/// Say of the runs how they ended where that is known only from elsewhere: a crash that
+/// Windows wrote down is none in the record of the launch.
+fn tell_bad_ends(events: &mut [TelemetryEvent], runs: &[PlayedRun])
+{
+    for event in events.iter_mut().filter(|event| return event.kind == "run" && !event.has_failed)
+    {
+        if let Some(run) = runs.iter().find(|run| return run.has_failed && run.created_unix == event.created_unix)
+        {
+            (event.has_failed, event.outcome) = (true, Some(run.told.clone()));
+        }
+    }
+}
+
 pub(super) struct TelemetryEventFilter<'a>
 {
     pub(super) events: &'a [TelemetryEvent],
@@ -278,4 +292,37 @@ pub(super) fn filtered_telemetry_events(filter: TelemetryEventFilter<'_>) -> Vec
         })
         .cloned()
         .collect();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_crash_that_only_windows_saw_is_told_in_the_list_as_well()
+    {
+        let event = |created_unix, kind: &str| return TelemetryEvent {
+            created_unix,
+            kind: kind.to_string(),
+            title: "Main".to_string(),
+            detail: String::new(),
+            outcome: Some("Played 5 min".to_string()),
+            has_failed: false,
+        };
+        let run = |created_unix, has_failed| return PlayedRun {
+            created_unix,
+            profile: "Main".to_string(),
+            lasted: Some(300),
+            has_failed,
+            told: "Crashed after 5 min".to_string(),
+            is_now: false,
+        };
+        let mut events = [event(10, "run"), event(20, "run"), event(20, "import")];
+        tell_bad_ends(&mut events, &[run(10, false), run(20, true)]);
+        assert_eq!(events.map(|event| return event.has_failed), [false, true, false]);
+        let mut crashed = [event(20, "run")];
+        tell_bad_ends(&mut crashed, &[run(20, true)]);
+        assert_eq!(crashed.map(|event| return event.outcome), [Some("Crashed after 5 min".to_string())]);
+    }
 }

@@ -50,6 +50,9 @@ pub struct SteamInterceptTarget
     pub display_name: String,
     pub current: String,
     pub proposed: String,
+    /// It has launch options that the manager did not set, and they were left alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_own: bool,
 }
 
 /// Result shared by `steam intercept install|status|remove`.
@@ -79,6 +82,8 @@ pub struct SteamInterceptRequest<'a>
     pub steam_root: Option<&'a Path>,
     pub localconfig: Option<&'a Path>,
     pub replace: bool,
+    /// Pass over a game with launch options of its own instead of stopping at it.
+    pub keep_own: bool,
     pub dry_run: bool,
 }
 
@@ -123,6 +128,7 @@ pub fn status_steam_intercept(
                 display_name: app.display_name,
                 proposed: String::new(),
                 current,
+                keeps_own: false,
             };
         })
         .collect();
