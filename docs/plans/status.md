@@ -5493,3 +5493,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - A game without achievements says so, and offers no pages about them.
 - "Nearest to done" leaves out what waits for the story, and what the story takes back again. The
   checklist says "better later" of such a category, where it said "all now".
+
+### 2026-12-28 — the settings of a profile are cards
+
+- The drawer "Profile" below the list of mods has a card each for the name, all mods at once, how it starts, comparing,
+  and copying, passing on and deleting. A field shows what is kept, and "Save" stands beside it only when it was
+  changed. Before, the start options stood in grey behind an empty field, and saving that took them away.
+- "All off" and "All on" remember which mods were on until the manager closes, and one click brings that back.
