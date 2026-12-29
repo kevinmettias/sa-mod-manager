@@ -316,7 +316,7 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
     );
     assert_eq!(
         category(&alone, "diversion_levels").unknown_reason.as_deref(),
-        Some("there is no `profile.dat` beside this save")
+        Some("not known here, as there is no `profile.dat` beside this save")
     );
 
     fs::write(root.join("profile.dat"), synthetic_profile()).expect("write the profile");

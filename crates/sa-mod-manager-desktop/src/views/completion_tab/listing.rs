@@ -6,6 +6,7 @@ use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping,
 use super::super::progress_marks::share_of;
 use super::sections::{When, when_of};
 use super::story_card;
+use super::super::compact_text::plainly;
 use super::super::page_parts::{counted, thousands};
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding};
 use crate::capabilities::search_words::SearchWords;
@@ -1001,7 +1002,7 @@ fn left_over(missing: usize, unknown: usize, unknown_reason: Option<&str>) -> St
 {
     if let Some(reason) = unknown_reason
     {
-        return reason.to_string();
+        return plainly(reason);
     }
     return match (missing, unknown)
     {

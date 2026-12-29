@@ -93,7 +93,7 @@ fn progress_reads_a_category_from_a_file_beside_the_save()
         let report = companion_report(beside);
         let levels = category_named(&report, "levels");
         assert_eq!((levels.done, levels.missing, levels.unknown), (0, 0, 2));
-        assert_eq!(levels.unknown_reason.as_deref(), Some(reason));
+        assert_eq!(levels.unknown_reason, Some(format!("not known here, as {reason}")));
         assert_eq!(report.steps.get("levels/two").map(ItemSteps::number), None);
         assert_eq!(category_named(&report, "own").done, 1, "the save itself is still read");
     };

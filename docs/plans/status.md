@@ -5885,3 +5885,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   dimensions and in the small window beside the game. `next_turn` tells a turn from a kink by the direction of the road
   18 m before and after it, and from the player's own direction at the beginning of the way. It was tried with posed
   places in San Andreas; nobody has driven with it yet.
+
+### 2026-12-29 — what a card does not know comes first
+
+- Where the game keeps a kind of thing in a file beside its saves and that file is missing, the card says "not known
+  here", and its list the rest: "Not known here, as there is no sr3DEF_PROFILE beside this save." The card began with the
+  name of the file and was cut off before it said what that means.

@@ -18,6 +18,13 @@ pub(super) fn plainly(text: &str) -> String
     return text.replace('`', "");
 }
 
+/// Why the items of a category are not known, as a sentence: the save has no record of
+/// each, or the reason says itself that nothing is known.
+pub(super) fn why_unknown(reason: &str) -> String
+{
+    return if reason.starts_with("not known") { as_sentence(reason) } else { as_sentence(&format!("not known one by one: {reason}")) };
+}
+
 /// Words with what stands between backticks set like something to type.
 pub(super) fn with_commands(ui: &egui::Ui, text: &str) -> egui::text::LayoutJob
 {
@@ -280,6 +287,13 @@ mod tests
         let before_more = |name: &str, room: usize| return shortened(name, |text| return text.chars().count() <= room);
         assert_eq!((before_more(plain, 10), before_more(plain, 37)), ("A long na\u{2026}".to_string(), plain.to_string()));
         assert_eq!(before_more(save, 27), in_room(save, 27));
+    }
+
+    #[test]
+    fn a_reason_says_once_that_something_is_not_known()
+    {
+        assert_eq!(why_unknown("the save stores only a count"), "Not known one by one: the save stores only a count.");
+        assert_eq!(why_unknown("not known here, as there is no `side.dat` beside this save"), "Not known here, as there is no side.dat beside this save.");
     }
 
     #[test]

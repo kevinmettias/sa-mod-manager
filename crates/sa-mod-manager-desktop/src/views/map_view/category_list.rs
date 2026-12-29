@@ -8,7 +8,7 @@ use super::markers::look_of;
 use super::next_places::{NextUp, next_above, next_below, next_in_one_line};
 use super::pointed::light_row;
 use super::super::cards::fold;
-use super::super::compact_text::{as_sentence, fits_in, with_its_end};
+use super::super::compact_text::{as_sentence, fits_in, why_unknown, with_its_end};
 use super::super::found_words::with_found;
 use super::super::completion_tab::goal_star;
 use super::super::hint::{Explained, Hint, are_names_only};
@@ -539,7 +539,7 @@ fn state_in_words((listed, gain): (&ListedCategory<'_>, Option<&GameGain>), is_s
         opens.map(|hint| return format!("Nothing here can be done yet. The first opens: {hint}")),
         gain.map(GameGain::in_words),
         Some(click.to_string()),
-        report.unknown_reason.as_ref().map(|reason| return format!("Not known one by one: {reason}.")),
+        report.unknown_reason.as_deref().map(why_unknown),
         report.not_counted.as_ref().map(|reason| return as_sentence(reason)),
     ];
     return lines.into_iter().flatten().collect::<Vec<String>>().join("\n");

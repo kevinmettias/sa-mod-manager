@@ -40,14 +40,16 @@ impl Companions
         });
     }
 
-    /// Why nothing is known from the file `name`.
+    /// Why nothing is known from the file `name`. What that means comes first, for a place
+    /// where the rest is cut off.
     pub(super) fn reason_unread(&self, name: &str) -> String
     {
-        return match self.files.get(name)
+        let why = match self.files.get(name)
         {
             Some(Err(reason)) => reason.clone(),
             Some(Ok(_)) | None => format!("`{name}` was not read with this save"),
         };
+        return format!("not known here, as {why}");
     }
 }
 

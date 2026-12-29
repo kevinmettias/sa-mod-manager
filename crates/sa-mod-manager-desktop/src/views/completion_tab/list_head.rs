@@ -12,7 +12,7 @@ use super::route_wish::{BesideRoute, RouteWish};
 use super::super::super::theme;
 use super::super::chips::Chip;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::super::compact_text::as_sentence;
+use super::super::compact_text::{as_sentence, why_unknown};
 use super::super::found_words::with_found;
 use super::super::page_parts::thousands;
 use super::super::hint::{Explained, Hint};
@@ -217,7 +217,7 @@ impl HeadOf<'_>
         };
         if let Some(reason) = &report.unknown_reason
         {
-            ui.weak(format!("Not listed one by one: {reason}.")).explained(&hints::completion::NOT_ONE_BY_ONE);
+            ui.weak(why_unknown(reason)).explained(&hints::completion::NOT_ONE_BY_ONE);
         }
         if let Some(reason) = &report.not_counted
         {

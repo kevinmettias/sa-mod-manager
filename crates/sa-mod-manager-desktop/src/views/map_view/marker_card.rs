@@ -12,7 +12,7 @@ use super::useful_spots::{count_in_words, serving};
 use super::what_follows::following;
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
-use super::super::compact_text::distance_in_words;
+use super::super::compact_text::{distance_in_words, why_unknown};
 use super::super::fact_table::{explained_row, explained_table, explained_value, risk_row, row_of_tiles};
 use super::super::hint::{Explained, Hint, Said};
 use super::super::hints::marker_card as hints;
@@ -290,7 +290,7 @@ fn card_rows(
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {
-        ui.weak(format!("Not known one by one: {reason}.")).explained(&hints::COUNT_ONLY);
+        ui.weak(why_unknown(reason)).explained(&hints::COUNT_ONLY);
     }
     else if marker.state == MarkerState::Unknown || by_hand.is_some()
     {
