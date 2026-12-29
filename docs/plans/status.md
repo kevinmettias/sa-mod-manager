@@ -5603,3 +5603,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Every ten CDs give one, and 5, 7, 12, 16, 21, 23 and 30 of the 45 territories, from `items_3d.xtbl` and `Hood_Awards`
   in `gameplay_constants.xtbl`. Zombie Carlos comes after "Red Asphalt". They no longer stand under "Can be done now".
 - The news helicopter is Mr. Wong with Gentlemen of the Row, not Legal Lee.
+
+### 2026-12-28 — the small things that GTA V counts say how they are done
+
+- "Miscellaneous" and "Friend activities" add 1.25% for each entry, and most were only a name. Each says now how it is
+  done, and that 25 stunt jumps, 25 flights under bridges and 8 knife flights are enough.

@@ -2047,11 +2047,13 @@ reward = "The Marshall, a monster truck"
 
 [[available]]
 items = ["friends/sc_fr_bar", "friends/sc_fr_cin", "friends/sc_fr_str"]
+note = "Call one of your friends, ask to hang out, and pick them up."
 after = ["missions/m_arm2"]
 until = ["missions/m_trv1"]
 
 [[available]]
 items = ["friends/sc_fr_bar", "friends/sc_fr_cin", "friends/sc_fr_str", "friends/sc_fr_dar"]
+note = "Call one of your friends, ask to hang out, and pick them up."
 after = ["missions/m_trv3"]
 
 [[available]]
@@ -2074,12 +2076,35 @@ after = ["missions/m_fib5"]
 
 [[available]]
 items = [
-    "miscellaneous/sc_msc_cin", "miscellaneous/sc_msc_veh", "miscellaneous/sc_msc_boo", "miscellaneous/sc_msc_hkr",
-    "miscellaneous/sc_msc_hld", "optional-activities/sc_msc_wsh", "optional-activities/sc_msc_mod",
-    "optional-activities/sc_msc_brb", "optional-activities/sc_msc_gun", "optional-activities/sc_msc_wtv",
-    "optional-activities/sc_msc_stk",
+    "miscellaneous/sc_msc_cin", "optional-activities/sc_msc_wsh", "optional-activities/sc_msc_mod",
+    "optional-activities/sc_msc_brb", "optional-activities/sc_msc_gun", "optional-activities/sc_msc_stk",
 ]
 after = ["missions/m_arm1"]
+
+[[available]]
+items = ["miscellaneous/sc_msc_veh"]
+after = ["missions/m_arm1"]
+note = "Buy a vehicle on a website, by phone or at a computer."
+
+[[available]]
+items = ["miscellaneous/sc_msc_boo"]
+after = ["missions/m_arm1"]
+note = "A dancer of the Vanilla Unicorn who likes you gives you her number. Call her later and go to her home."
+
+[[available]]
+items = ["miscellaneous/sc_msc_hkr"]
+after = ["missions/m_arm1"]
+note = "At night, stop a car beside a prostitute and sound the horn, then drive to a quiet spot."
+
+[[available]]
+items = ["miscellaneous/sc_msc_hld"]
+after = ["missions/m_arm1"]
+note = "Aim a gun at the clerk of a small store, and take the money."
+
+[[available]]
+items = ["optional-activities/sc_msc_wtv"]
+after = ["missions/m_arm1"]
+note = "Switch on the TV in a safehouse."
 
 [[available]]
 items = ["optional-activities/sc_msc_cab"]
@@ -2353,18 +2378,35 @@ until = ["event/trevor-gone"]
 # --------------
 
 [[available]]
-items = ["stunt-jumps/*", "miscellaneous/sc_msc_stj"]
+items = ["stunt-jumps/*"]
 after = ["missions/m_arm1"]
 
 [[available]]
-items = ["under-the-bridge/*", "miscellaneous/sc_msc_brg"]
+items = ["miscellaneous/sc_msc_stj"]
+after = ["missions/m_arm1"]
+note = "Any 25 of the 50 stunt jumps are enough."
+
+[[available]]
+items = ["under-the-bridge/*"]
 after = ["missions/m_arm1"]
 needs = ["A plane or a helicopter"]
 
 [[available]]
-items = ["knife-flights/*", "miscellaneous/sc_msc_kft"]
+items = ["miscellaneous/sc_msc_brg"]
+after = ["missions/m_arm1"]
+needs = ["A plane or a helicopter"]
+note = "Any 25 of the flights under a bridge are enough."
+
+[[available]]
+items = ["knife-flights/*"]
 after = ["missions/m_arm1"]
 needs = ["A plane, not a helicopter"]
+
+[[available]]
+items = ["miscellaneous/sc_msc_kft"]
+after = ["missions/m_arm1"]
+needs = ["A plane, not a helicopter"]
+note = "Any 8 of the 15 knife flights are enough."
 
 [[available]]
 items = ["peyote-plants/*"]
