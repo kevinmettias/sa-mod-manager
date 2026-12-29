@@ -1007,7 +1007,7 @@ impl MapPanelState
     /// the map was moved.
     pub(crate) fn stay_home(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
     {
-        let home = MapCamera::on_land(canvas, picture, map.land);
+        let home = MapCamera::beside_buttons(canvas, picture, map.land);
         if self.home == Some(home)
         {
             return;

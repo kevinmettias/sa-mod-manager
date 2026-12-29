@@ -7,6 +7,12 @@ use eframe::egui::{Pos2, Rangef, Rect, Vec2, pos2, vec2};
 /// The whole map fits the canvas.
 const WHOLE_MAP: f32 = 1.0;
 
+/// So far a map that fills its canvas gets smaller to lie beside the buttons on it.
+const LEAST_ZOOM: f32 = 0.8;
+
+/// The room of the buttons at the right side of the canvas.
+const BUTTONS_ROOM: f32 = 56.0;
+
 /// How far out the wheel can go.
 const FARTHEST: f32 = 0.5;
 
@@ -147,6 +153,22 @@ impl MapCamera
         return Self { zoom, center: land.center().clamp(pos2(0.0, 0.0), pos2(1.0, 1.0)), ..Self::default() };
     }
 
+    /// The same for the map with its buttons at the right side. Where the land would lie
+    /// under them it moves beside them, and gets smaller for that where it has to.
+    pub(crate) fn beside_buttons(canvas: Rect, picture: Vec2, land: Rect) -> Self
+    {
+        let whole = Self::on_land(canvas, picture, land);
+        let beside = canvas.with_max_x(canvas.right() - BUTTONS_ROOM);
+        let is_covered = whole.placed(canvas, picture).lerp_inside(land.max.to_vec2()).x > beside.right();
+        if !is_covered || beside.width() < BUTTONS_ROOM
+        {
+            return whole;
+        }
+        let zoom = zoom_for((beside, canvas), picture, land, 1.0).min(whole.zoom).max(LEAST_ZOOM);
+        let size = Self { zoom, ..whole }.placed(canvas, picture).size();
+        return Self { zoom, center: pos2(land.center().x + (canvas.center().x - beside.center().x) / size.x, whole.center.y), ..whole };
+    }
+
     /// The same view slid over the land, as far as there is some beside it: the
     /// open sea says nothing. What it showed of the land stays in sight.
     pub(crate) fn slid_over(self, canvas: Rect, picture: Vec2, land: Rect) -> Self
@@ -280,6 +302,19 @@ mod tests
         let everything = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         assert_eq!(MapCamera::on_land(CANVAS, PICTURE, everything), MapCamera::default());
         assert_eq!(MapCamera::on_land(CANVAS, PICTURE, Rect::from_min_max(MIDDLE, MIDDLE)), MapCamera::default(), "one place is no land");
+    }
+
+    #[test]
+    fn land_that_fills_a_small_canvas_lies_beside_the_buttons()
+    {
+        let (small, square) = (Rect::from_min_size(pos2(420.0, 100.0), vec2(566.0, 558.0)), vec2(4096.0, 4096.0));
+        let everything = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        let camera = MapCamera::beside_buttons(small, square, everything);
+        let placed = camera.placed(small, square);
+        assert!(placed.right() <= small.right() - BUTTONS_ROOM + 0.5, "{placed:?} in {small:?}");
+        assert!(placed.left() >= small.left() - 0.5 && placed.height() > small.height() * 0.85, "{placed:?} in {small:?}");
+        let wide = Rect::from_min_size(small.min, vec2(900.0, 558.0));
+        assert_eq!(MapCamera::beside_buttons(wide, square, everything), MapCamera::default(), "with room beside it the land stays in the middle");
     }
 
     #[test]
