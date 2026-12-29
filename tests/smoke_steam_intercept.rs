@@ -166,7 +166,7 @@ fn a_launch_without_mods_backs_the_saves_up_when_there_are_new_ones()
     }
     let exe = game.join("SR2_pc.exe");
     let system = std::env::var_os("SystemRoot").expect("Windows has a folder");
-    fs::copy(std::path::Path::new(&system).join("System32").join("hostname.exe"), &exe).expect("copy a program");
+    fs::copy(std::path::Path::new(&system).join("System32").join("rundll32.exe"), &exe).expect("copy a program");
     let save = saves.join("_1080805429091221013502121726164822.bbsave");
     fs::write(&save, b"first").expect("write the save");
     let profile = serde_json::json!({
