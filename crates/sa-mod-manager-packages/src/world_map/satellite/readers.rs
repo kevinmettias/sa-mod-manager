@@ -1,12 +1,13 @@
 //! Who reads what out of the game's files right now. Many squares are painted at once, and
 //! neighbours need the same things: each is read by one of them while the others wait for
-//! it. A module takes a good deal of memory, so only a few read at the same time.
+//! it. A module takes a good deal of memory, so only so many read at the same time.
 
 use std::collections::BTreeSet;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
-/// So many modules read at once.
-const MOST: usize = 3;
+/// So many modules read at once: one for each thread that paints. Reading takes far longer
+/// than painting, so with fewer of them the others stand and wait.
+const MOST: usize = super::MOST_THREADS;
 
 #[derive(Default)]
 pub(super) struct Readers

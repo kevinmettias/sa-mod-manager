@@ -13,10 +13,11 @@ use super::world_files::WorldFiles;
 use crate::prelude::AppError;
 
 /// How much the shapes and the textures may take each before the ones that were not
-/// used for the longest time are let go.
-const MOST_BYTES: usize = 256 * 1024 * 1024;
+/// used for the longest time are let go. All that is painted from at the same time in a
+/// dense city takes about this much.
+const MOST_BYTES: usize = 480 * 1024 * 1024;
 /// How much of that is left then.
-const LEFT_BYTES: usize = 180 * 1024 * 1024;
+const LEFT_BYTES: usize = 400 * 1024 * 1024;
 
 /// A triangle that is smaller than this many times what the smallest thing reaches from its
 /// middle is not made out either.
