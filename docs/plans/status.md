@@ -6038,3 +6038,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   police stations: 90 places in 25 kinds.
 - The package has their headings and marks. The coordinates stand in the scripts alone (`docs/formats/gta-v-save.md`,
   "Marker positions"), so they are in the user's own `map.toml`, as those of the pickups are.
+
+### 2026-12-29 — a list of missions says how far off each one is
+
+- In a list whose items wait for each other a row says "3 missions away" and no longer after which of the rows above it it
+  opens: that name was in the line before. "+4" stands for other things that have to be done as well. Who gives a mission
+  and where it begins have columns of their own again.
+- What opens sooner stands first among what comes later, unless the list goes by the distance.

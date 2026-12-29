@@ -364,6 +364,7 @@ pub(super) mod tests
                 marking: Marking::Refused("not here"),
                 has_boxes: false,
                 is_reason_told: false,
+                waits_in_list: false,
                 tells_how: false,
                 distance: Some("190 m".to_string()),
                 is_lit: false,

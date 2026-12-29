@@ -26,7 +26,7 @@ pub(crate) use self::route_wish::open_route_menu;
 use self::route_wish::RouteWish;
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
-use self::sections::{Section, SectionHead, When, sections_by_distance, sections_of};
+use self::sections::{Section, SectionHead, When, sections_by_distance, sections_of, soonest_first, waits_for};
 use self::shared_facts::shared_facts;
 use super::super::state::UiTab;
 use super::super::theme;
@@ -1065,7 +1065,12 @@ impl ManagerWindow
     fn sections_with_cells<'c>(&'c self, checklist: &'c Checklist, group: &'c ItemGroup, drawn: &[(&'c ListedItem, Marking<'c>)], tells_distance: bool) -> Vec<(Section, Vec<ItemCell<'c>>)>
     {
         // Of all items, so that a heading counts also those that are not drawn.
-        let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
+        let mut sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
+        // Of a list that is not drawn whole, what is drawn is the beginning of its own order.
+        if !group.is_by_distance() && !self.completion.nearest_first && drawn.len() >= group.items.len()
+        {
+            soonest_first(&mut sections, &group.items);
+        }
         let mut cells: Vec<Option<ItemCell<'c>>> = self.cells_of(checklist, group, drawn, tells_distance).into_iter().map(Some).collect();
         let with_cells = sections.into_iter().map(|section| {
             let its_own = section.items.iter().filter_map(|index| return cells.get_mut(*index)?.take());
@@ -1084,6 +1089,9 @@ impl ManagerWindow
         let look_alike = group.category.as_ref().is_some_and(|category| return !checklist.has_icons_by_item(*category));
         let shared = shared_beginnings(drawn.iter().map(|(item, _)| return item.name.as_str()));
         let is_note_told = shared_facts(&group.items).note.is_some();
+        // Missions of one list mostly wait for the one above them. How many are left until then
+        // says more than its name, line after line.
+        let names: std::collections::BTreeSet<&str> = group.items.iter().map(|item| return item.name.as_str()).collect();
         let cells = drawn.iter().map(|(item, marking)| {
             // What has no place keeps the column free, so that the names stand below each other.
             let distance = item.distance().and_then(|distance| return distance_in_words(distance, checklist.is_in_metres));
@@ -1100,6 +1108,7 @@ impl ManagerWindow
                 marking: *marking,
                 has_boxes,
                 is_reason_told: false,
+                waits_in_list: group.category.is_some() && waits_for(item).is_some_and(|(_, after)| return after.iter().any(|name| return names.contains(name.as_str()))),
                 tells_how: item.place.is_none() && !is_note_told,
                 distance: tells_distance.then(|| return distance.unwrap_or_default()),
                 is_lit: lit.is_some_and(|lit| return lit.category == item.category_id && lit.item == item.id),

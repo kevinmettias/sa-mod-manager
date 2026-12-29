@@ -76,7 +76,7 @@ pub(super) struct Section
 }
 
 /// The missions that an item waits for, and how many are to be done until then.
-fn waits_for(item: &ListedItem) -> Option<(usize, &[String])>
+pub(super) fn waits_for(item: &ListedItem) -> Option<(usize, &[String])>
 {
     if item.state == MarkerState::Done
     {
@@ -150,6 +150,24 @@ pub(super) fn sections_by_distance(items: &[ListedItem]) -> Vec<Section>
     return gathered(items, |_| return None);
 }
 
+/// Put what opens sooner before what opens later. What is as far off keeps its order, and so
+/// does what waits for nothing.
+pub(super) fn soonest_first(sections: &mut [Section], items: &[ListedItem])
+{
+    let away = |index: &usize| {
+        let standing = items.get(*index).filter(|item| return item.state != MarkerState::Done).and_then(|item| return item.standing.as_ref());
+        return match standing.map(|standing| return &standing.availability)
+        {
+            Some(Availability::Later(waiting)) => (waiting.missions, waiting.away),
+            _ => (0, 0),
+        };
+    };
+    for section in sections
+    {
+        section.items.sort_by_key(away);
+    }
+}
+
 fn gathered(items: &[ListedItem], reason_of: impl Fn(&ListedItem) -> Option<Reason>) -> Vec<Section>
 {
     // What has no reason to share comes after what has one.
@@ -211,6 +229,21 @@ mod tests
     fn head(text: &str) -> Option<String>
     {
         return Some(text.to_string());
+    }
+
+    #[test]
+    fn what_opens_sooner_stands_first_and_the_rest_keeps_its_order()
+    {
+        let far = |name: &str, missions: usize| {
+            let waiting = Waiting { after: vec![format!("before {name}")], away: missions, missions, ..Waiting::default() };
+            return item(name, MarkerState::Missing, Some(Availability::Later(waiting)));
+        };
+        let now = |name: &str| return item(name, MarkerState::Missing, Some(Availability::Now { ends: None }));
+        let items = [now("b"), far("eighth", 8), now("a"), far("first", 1), far("also eighth", 8), far("third", 3)];
+        let mut sections = sections_of(&items);
+        soonest_first(&mut sections, &items);
+        let names = |section: &Section| return section.items.iter().filter_map(|index| return items.get(*index)).map(|item| return item.name.clone()).collect::<Vec<_>>();
+        assert_eq!(sections.iter().map(names).collect::<Vec<_>>(), [vec!["b", "a"], vec!["first", "third", "eighth", "also eighth"]]);
     }
 
     #[test]

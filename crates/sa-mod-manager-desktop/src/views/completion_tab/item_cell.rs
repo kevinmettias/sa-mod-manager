@@ -17,7 +17,8 @@ use super::super::map_view::light_row;
 use super::super::state_marks::{CategoryLook, availability_color, checklist_box, state_sign};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::KnownPlace;
-use crate::capabilities::progress::ItemStanding;
+use super::super::page_parts::counted;
+use crate::capabilities::progress::{Availability, ItemStanding};
 use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MarkerState;
 
@@ -116,6 +117,8 @@ pub(super) struct ItemCell<'a>
     pub(super) has_boxes: bool,
     /// The heading above says already what the item waits for.
     pub(super) is_reason_told: bool,
+    /// What it waits for stands in the same list, so the line says how far off it is.
+    pub(super) waits_in_list: bool,
     /// It has no place on a map to go to, so the line says how it is got.
     pub(super) tells_how: bool,
     /// How far it is, in a list that stands by the distance.
@@ -443,6 +446,16 @@ impl ItemCell<'_>
         // Until when it can be done.
         let when = self.item.standing.as_ref().filter(|_| return !self.is_reason_told).and_then(|standing| {
             let ink = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
+            if let Availability::Later(waiting) = &standing.availability
+                && self.waits_in_list
+                && waiting.missions > 0
+            {
+                let missions = counted(waiting.missions, "mission", "missions");
+                // Other things have to be done as well. The card of the item names them.
+                let others = waiting.away.saturating_sub(waiting.missions);
+                let more = if others > 0 { format!(", +{others}") } else { String::new() };
+                return Some(Piece::new(format!("{missions} away{more}"), &quiet, colors.muted).or_shorter(format!("{missions} away")));
+            }
             return Some(Piece::new(standing.hint_to_the_end()?, &quiet, ink).or_shorter(standing.hint()?));
         });
         let found = found_fact(self.item, self.search).map(|fact| return Piece::new(fact, &quiet, colors.muted).or_shorter(from_what_was_found(fact, self.search)));
@@ -603,7 +616,7 @@ fn after_a_click(marked: Option<bool>) -> Option<bool>
 mod tests
 {
     use super::*;
-    use crate::capabilities::progress::{Availability, Facts};
+    use crate::capabilities::progress::Facts;
 
     fn item(id: &str, state: MarkerState) -> ListedItem
     {
@@ -642,7 +655,7 @@ mod tests
         let mission = item("mission", MarkerState::Missing);
         let look = Some(CategoryLook::new(1, None));
         let cell = |look: Option<CategoryLook<'static>>, has_boxes: bool| {
-            return ItemCell { item: &mission, width: 0.0, is_mapped: true, can_be_visited: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, tells_how: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
+            return ItemCell { item: &mission, width: 0.0, is_mapped: true, can_be_visited: true, look, is_mixed: false, marking: Marking::Refused("the game works it out"), has_boxes, is_reason_told: false, waits_in_list: false, tells_how: false, distance: None, is_lit: false, below: None, search: "", titled_by: None, shares_its_beginning: false };
         };
         assert!(!cell(look, false).has_sign(), "the icon says enough");
         assert!(cell(look, true).has_sign(), "the names stand below each other");
