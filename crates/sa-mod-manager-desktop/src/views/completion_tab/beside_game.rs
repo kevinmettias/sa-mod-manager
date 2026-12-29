@@ -8,12 +8,13 @@ use super::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use super::route_card::PlannedWay;
 use super::story_card::story_card;
 use super::summary::item_totals;
-use super::super::cards::CARD_GAP;
+use super::super::cards::{CARD_GAP, card};
 use super::super::game_facts::GameFacts;
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{Icon, icon_button, icon_toggle};
 use super::super::map_view::land_around::{LEAST_LAND, LandCard};
+use super::super::map_view::pickup_note::{NoteClick, note_lines};
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::scroll_fade::{FadedEnds, show_faded_at};
 use super::super::super::state::UiTab;
@@ -47,6 +48,32 @@ enum HeadClick
 
 impl ManagerWindow
 {
+    /// What the running game has that no save has yet: the last of it, and where the next one
+    /// of its kind is. It takes its room from the list, which scrolls, and not from the map.
+    fn just_picked_up(&mut self, ui: &mut egui::Ui)
+    {
+        let Some(map) = self.map_panel.map.clone() else
+        {
+            return;
+        };
+        self.map_panel.pose_pickup(&map);
+        let Some(changes) = self.map_panel.changes.take() else
+        {
+            return;
+        };
+        if !changes.is_unsaved || changes.latest(&map).is_empty()
+        {
+            self.map_panel.changes = Some(changes);
+            return;
+        }
+        let (click, next) = card(ui, |ui| return note_lines(ui, &map, &changes, false));
+        self.map_panel.changes = Some(changes).filter(|_| return click != Some(NoteClick::Close));
+        if let Some(marker) = next.and_then(|index| return map.model.markers.get(index))
+        {
+            self.turn_way_to(&MarkerKey::of(marker));
+        }
+    }
+
     /// All that the small window shows.
     pub(crate) fn beside_game_page(&mut self, context: &egui::Context)
     {
@@ -79,6 +106,7 @@ impl ManagerWindow
                 let places = if title.is_some() { Vec::new() } else { self.nearest_to_do(KINDS) };
                 self.land_around(ui, LandCard { room, title, places: &places, has_stops_beside: true });
             }
+            self.just_picked_up(ui);
             // The list says anew what the pointer is on, for the next picture of the map.
             self.map_panel.pointed = None;
             if self.completion.checklist.is_none()

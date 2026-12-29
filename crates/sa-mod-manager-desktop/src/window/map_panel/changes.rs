@@ -334,6 +334,15 @@ fn is_ahead_of_save(map: &ShownMap) -> bool
 
 impl MapPanelState
 {
+    /// Show something as just picked up, when a picture of the window asks for that.
+    pub(crate) fn pose_pickup(&mut self, map: &ShownMap)
+    {
+        if let Some(category) = self.picked_wanted.take()
+        {
+            self.changes = MapChanges::posed(map, &category);
+        }
+    }
+
     /// See what the save of `map` did since the one that was shown before.
     /// `is_same_profile` tells whether both are of one profile.
     pub(super) fn take_changes(&mut self, map: &ShownMap, is_same_profile: bool)

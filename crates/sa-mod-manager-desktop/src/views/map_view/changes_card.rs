@@ -45,10 +45,7 @@ pub(super) fn changes_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelStat
     {
         return session_card(ui, canvas, panel, map);
     }
-    if let Some(posed) = panel.picked_wanted.take()
-    {
-        panel.changes = MapChanges::posed(map, &posed);
-    }
+    panel.pose_pickup(map);
     let Some(changes) = panel.changes.take().filter(|changes| return !changes.all().is_empty()) else
     {
         panel.changes_beside = None;

@@ -23,63 +23,69 @@ const ARROW: f32 = 6.5;
 
 /// What the user does with the note.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum NoteClick
+pub(in super::super) enum NoteClick
 {
     /// See everything that changed.
     Unfold,
     Close,
 }
 
-/// Draw it. Returns where it ends to the right, what was done with it, and where to go.
+/// Draw it over the corner of the map. Returns where it ends to the right, what was done with
+/// it, and where to go.
 pub(super) fn pickup_note(ui: &egui::Ui, canvas: Rect, map: &ShownMap, changes: &MapChanges) -> (f32, Option<NoteClick>, Option<MapAction>)
+{
+    let mut clicked = (None, None);
+    let right = over_corner(ui, canvas, |ui| clicked = note_lines(ui, map, changes, true));
+    let (click, next) = clicked;
+    return (right, click, next.map(MapAction::GoTo));
+}
+
+/// What the note says, on whatever it lies. Returns what was done with it, and the marker that
+/// was clicked. Only where there is room for the whole card it can be unfolded.
+pub(in super::super) fn note_lines(ui: &mut egui::Ui, map: &ShownMap, changes: &MapChanges, can_unfold: bool) -> (Option<NoteClick>, Option<usize>)
 {
     let latest = changes.latest(map);
     let Some(marker) = latest.first().and_then(|index| return map.model.markers.get(*index)) else
     {
-        return (canvas.left(), None, None);
+        return (None, None);
     };
-    let (mut click, mut action) = (None, None);
+    let mut click = None;
     let coming = appearing(ui.ctx(), egui::Id::new("map_pickup"), &latest);
-    let right = over_corner(ui, canvas, |ui| {
-        ui.set_opacity(coming);
-        ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
-        ui.horizontal(|ui| {
-            let (tile, sign) = ui.allocate_exact_size(Vec2::splat(TILE), egui::Sense::hover());
-            look_of_marker(map, marker).paint_tile(ui.painter(), tile);
-            tick_on(ui.painter(), tile, (coming, colors(ui).done));
-            sign.explained(&hints::map::PICKED_UP);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if icon_button(ui, Icon::Close, &hints::map::CLOSE_NEWS).clicked()
-                {
-                    click = Some(NoteClick::Close);
-                }
-                if icon_button(ui, Icon::ChevronDown, &hints::map::UNFOLD_NEWS).clicked()
-                {
-                    click = Some(NoteClick::Unfold);
-                }
-                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    let more = latest.len().saturating_sub(1);
-                    let name = if more > 0 { format!("{} and {more} more", marker.item_name) } else { marker.item_name.clone() };
-                    ui.add(egui::Label::new(theme::strong(ui, name.as_str(), theme::BODY_SIZE)).truncate()).explained(hints::map::PICKED_UP.named(name));
-                    ui.add(egui::Label::new(theme::muted(ui, standing(map, marker))).truncate()).explained(&hints::map::PICKED_UP);
-                });
+    ui.set_opacity(coming);
+    ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+    ui.horizontal(|ui| {
+        let (tile, sign) = ui.allocate_exact_size(Vec2::splat(TILE), egui::Sense::hover());
+        look_of_marker(map, marker).paint_tile(ui.painter(), tile);
+        tick_on(ui.painter(), tile, (coming, colors(ui).done));
+        sign.explained(&hints::map::PICKED_UP);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if icon_button(ui, Icon::Close, &hints::map::CLOSE_NEWS).clicked()
+            {
+                click = Some(NoteClick::Close);
+            }
+            if can_unfold && icon_button(ui, Icon::ChevronDown, &hints::map::UNFOLD_NEWS).clicked()
+            {
+                click = Some(NoteClick::Unfold);
+            }
+            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                let more = latest.len().saturating_sub(1);
+                let name = if more > 0 { format!("{} and {more} more", marker.item_name) } else { marker.item_name.clone() };
+                ui.add(egui::Label::new(theme::strong(ui, name.as_str(), theme::BODY_SIZE)).truncate()).explained(hints::map::PICKED_UP.named(name));
+                ui.add(egui::Label::new(theme::muted(ui, standing(map, marker))).truncate()).explained(&hints::map::PICKED_UP);
             });
         });
-        if let Some((done, total)) = counted(map, marker)
-        {
-            // The bar grows from where it was, as this one counts now.
-            let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), BAR), egui::Sense::hover());
-            let id = egui::Id::new(("map_pickup_share", marker.category.as_str()));
-            let share = gliding(ui.ctx(), id, share_of(done, total), GROWING);
-            paint_bar(ui.painter(), bar, share, [colors(ui).done, colors(ui).line]);
-        }
-        if let Some(index) = nearest_left(map, &marker.category)
-        {
-            action = next_line(ui, map, index);
-        }
     });
-    return (right, click, action);
+    if let Some((done, total)) = counted(map, marker)
+    {
+        // The bar grows from where it was, as this one counts now.
+        let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), BAR), egui::Sense::hover());
+        let id = egui::Id::new(("map_pickup_share", marker.category.as_str()));
+        let share = gliding(ui.ctx(), id, share_of(done, total), GROWING);
+        paint_bar(ui.painter(), bar, share, [colors(ui).done, colors(ui).line]);
+    }
+    let next = nearest_left(map, &marker.category).filter(|index| return next_line(ui, map, *index));
+    return (click, next);
 }
 
 /// `CDs: 29 of 50, 3 not saved yet`.
@@ -114,9 +120,13 @@ fn nearest_left(map: &ShownMap, category: &str) -> Option<usize>
 }
 
 /// `Next  Hidden CD 12  180 m`, with an arrow that points there on the map.
-fn next_line(ui: &mut egui::Ui, map: &ShownMap, index: usize) -> Option<MapAction>
+/// Returns whether it was clicked.
+fn next_line(ui: &mut egui::Ui, map: &ShownMap, index: usize) -> bool
 {
-    let marker = map.model.markers.get(index)?;
+    let Some(marker) = map.model.markers.get(index) else
+    {
+        return false;
+    };
     let way = way_to(map, marker).unwrap_or_default();
     let from = map.model.players.first().and_then(|player| return map.place_of(player.world));
     let turn = from.zip(map.place(marker)).map(|(from, to)| return (to.y - from.y).atan2(to.x - from.x));
@@ -140,7 +150,7 @@ fn next_line(ui: &mut egui::Ui, map: &ShownMap, index: usize) -> Option<MapActio
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Next: {}", marker.item_name)));
     let is_clicked = response.clicked();
     response.explained(hints::map::PICKUP_NEXT.named(marker.item_name.as_str()).now(way));
-    return is_clicked.then_some(MapAction::GoTo(index));
+    return is_clicked;
 }
 
 /// A small green tick on the corner of a tile. It grows in.
