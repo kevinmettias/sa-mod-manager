@@ -8,7 +8,7 @@ use super::floating_windows::ROUTE_BAR;
 use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
-use super::super::compact_text::distance_in_words;
+use super::super::compact_text::{distance_in_words, with_its_end};
 use super::super::hint::{Explained, Hint};
 use super::super::hints::map_lists as hints;
 pub(super) use crate::capabilities::world_map::measures::travel_time_in_words as time_in_words;
@@ -51,6 +51,9 @@ pub(super) const TOLD_SECONDS: f64 = 10.0;
 
 /// Letters of a name the bar shows.
 const LONGEST_NAME: usize = 36;
+
+/// The same where no district stands beside it.
+const LONGEST_ALONE: usize = 56;
 
 /// Dashes beside the roads, and the gaps between them.
 const DASH: f32 = 6.0;
@@ -480,14 +483,17 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     let action = step_controls(ui, map, route);
     if let Some(marker) = marker_of(map, stop)
     {
-        ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).explained(hints::NEXT_STOP.named(&marker.item_name));
+        // A name that has the district in it says it already.
+        let area = marker.area.as_deref().filter(|area| return !marker.item_name.contains(area));
+        let longest = if area.is_some() { LONGEST_NAME } else { LONGEST_ALONE };
+        ui.label(theme::strong(ui, shortened(&marker.item_name, longest), theme::BODY_SIZE)).explained(hints::NEXT_STOP.named(&marker.item_name));
         if stop.missing.len() > 1
         {
             ui.label(format!("and {} more", stop.missing.len().saturating_sub(1))).explained(&hints::MORE_AT_STOP);
         }
-        if let Some(area) = &marker.area
+        if let Some(area) = area
         {
-            ui.weak(shortened(area)).explained(hints::STOP_DISTRICT.named(area));
+            ui.weak(shortened(area, LONGEST_NAME)).explained(hints::STOP_DISTRICT.named(area));
         }
     }
     if route.next_leg().is_some_and(|leg| return length_in_words(map, leg.length).is_some())
@@ -561,14 +567,16 @@ fn step_button(ui: &mut egui::Ui, can_step: bool, icon: Icon, (hint, why_not): (
     return ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, hint.refused(refused)).clicked()).inner;
 }
 
-/// The start of a long name.
-fn shortened(name: &str) -> String
+/// A long name without its middle, where its end tells it from others, or else its start.
+fn shortened(name: &str, longest: usize) -> String
 {
-    if name.chars().count() <= LONGEST_NAME
+    let is_short = |text: &str| return text.chars().count() <= longest;
+    let kept = with_its_end(name, is_short);
+    if is_short(&kept)
     {
-        return name.to_string();
+        return kept;
     }
-    let start: String = name.chars().take(LONGEST_NAME).collect();
+    let start: String = name.chars().take(longest).collect();
     return format!("{}\u{2026}", start.trim_end());
 }
 
@@ -577,6 +585,14 @@ mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn a_long_name_keeps_what_tells_it_from_others()
+    {
+        assert_eq!(shortened("Mulholland Intersection (stunt jump 59)", 56), "Mulholland Intersection (stunt jump 59)");
+        assert_eq!(shortened("Mulholland Intersection (stunt jump 59)", 30), "Mulholland In\u{2026} (stunt jump 59)");
+        assert_eq!(shortened("A name without an end of its own", 12), "A name witho\u{2026}");
+    }
 
     #[test]
     fn a_line_is_drawn_from_its_start_and_what_comes_later_is_fainter()
