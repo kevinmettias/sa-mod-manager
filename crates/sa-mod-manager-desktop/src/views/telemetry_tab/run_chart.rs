@@ -145,6 +145,9 @@ pub(in crate::views) fn run_chart<'a>(ui: &mut egui::Ui, title: impl Into<Said<'
     });
 }
 
+/// A figure is raised so many times at the most.
+const MOST_RAISED: usize = 6;
+
 /// Where it is kept whether figures stand over the bars, for the words above them.
 fn figures_id() -> egui::Id
 {
@@ -161,7 +164,7 @@ struct Figure
 
 /// Write the figures that have room beside the bars and the other figures. Returns whether
 /// one of them tells what was done.
-fn write_figures(ui: &egui::Ui, bars: &[Rect], figures: Vec<Figure>) -> bool
+fn write_figures(ui: &egui::Ui, top: f32, bars: &[Rect], figures: Vec<Figure>) -> bool
 {
     let done = colors(ui).done;
     let mut written: Vec<Rect> = Vec::new();
@@ -170,14 +173,32 @@ fn write_figures(ui: &egui::Ui, bars: &[Rect], figures: Vec<Figure>) -> bool
     {
         let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
         let words = ui.painter().layout_no_wrap(figure.words, font, figure.ink);
-        let place = Align2::CENTER_BOTTOM.anchor_size(pos2(figure.bar.center().x, figure.bar.top() - 3.0), words.size());
-        let is_free = |other: &Rect| return !other.intersects(place.shrink2(vec2(0.0, 2.0)));
-        if bars.iter().filter(|bar| return **bar != figure.bar).all(is_free) && written.iter().all(is_free)
+        let at = |bottom: f32| return Align2::CENTER_BOTTOM.anchor_size(pos2(figure.bar.center().x, bottom), words.size());
+        let others = || return bars.iter().filter(|bar| return **bar != figure.bar).chain(&written);
+        // Above whatever stands in its way, one after the other.
+        let mut place = at(figure.bar.top() - 3.0);
+        for _ in 0..MOST_RAISED
         {
-            is_done_told |= figure.ink == done;
-            ui.painter().galley(place.min, words, figure.ink);
-            written.push(place.expand2(vec2(4.0, 0.0)));
+            let core = place.shrink2(vec2(0.0, 2.0));
+            match others().filter(|other| return other.intersects(core)).map(|other| return other.top()).reduce(f32::min)
+            {
+                Some(above) => place = at(above - 1.0),
+                None => break,
+            }
         }
+        let core = place.shrink2(vec2(0.0, 2.0));
+        if place.top() < top || others().any(|other| return other.intersects(core))
+        {
+            continue;
+        }
+        if figure.bar.top() - place.bottom() > 6.0
+        {
+            // It says whose figure this is.
+            ui.painter().vline(figure.bar.center().x, (place.bottom() - 1.0)..=(figure.bar.top() - 1.0), Stroke::new(1.0_f32, figure.ink.gamma_multiply(0.55)));
+        }
+        is_done_told |= figure.ink == done;
+        ui.painter().galley(place.min, words, figure.ink);
+        written.push(place.expand2(vec2(3.0, 0.0)));
     }
     return is_done_told;
 }
@@ -362,7 +383,7 @@ fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun], brought: &BTreeMap<u6
             day_before = day;
         }
     }
-    let is_done_told = write_figures(ui, &places, figures);
+    let is_done_told = write_figures(ui, area.top(), &places, figures);
     if ui.data(|data| return data.get_temp(figures_id())) != Some(is_done_told)
     {
         ui.data_mut(|data| data.insert_temp(figures_id(), is_done_told));

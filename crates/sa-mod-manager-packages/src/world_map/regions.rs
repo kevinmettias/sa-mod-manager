@@ -10,6 +10,9 @@ pub use super::tally::{Tally, tallies};
 /// The name for what lies in no region, such as something out at sea.
 pub const ELSEWHERE: &str = "Elsewhere";
 
+/// The name for what has no known place at all.
+pub const WITHOUT_PLACE: &str = "Without a place on the map";
+
 /// The name a region goes by, also when it is none.
 #[must_use]
 pub fn region_name(region: Option<&str>) -> &str
@@ -57,12 +60,13 @@ impl<'a> RegionTallies<'a>
         };
     }
 
-    /// The regions, the one with the most items first and what lies in none last.
+    /// The regions, the one with the most items first, and last what lies in none and what
+    /// has no place.
     #[must_use]
     pub fn regions(&self) -> Vec<&'a str>
     {
         let mut regions: Vec<&str> = self.by_region.keys().copied().collect();
-        let rank = |region: &str| return (region == ELSEWHERE, usize::MAX.saturating_sub(self.region(region).total));
+        let rank = |region: &str| return (region == WITHOUT_PLACE, region == ELSEWHERE, usize::MAX.saturating_sub(self.region(region).total));
         regions.sort_by_key(|region| return rank(region));
         return regions;
     }

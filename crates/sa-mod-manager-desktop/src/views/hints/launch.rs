@@ -47,7 +47,7 @@ hints! {
         why: "Each playthrough can keep saves of its own, so that mods cannot spoil the saves of another one.",
         when: "Before you start a profile whose mods change what is written into a save.",
     }
-    SAVES_DEFAULT = "Default vault" {
+    SAVES_DEFAULT = "Saves of this profile" {
         what: "Isolated and virtual launches get a place for the saves of this profile alone. The first time you are asked whether to take over the saves you have or to start empty. In the game folder, your usual saves are used.",
         why: "You need not think about saves: they are kept apart wherever the game is kept apart.",
         when: "Nearly always. Choose something else only if this launch shall use other saves.",
@@ -114,7 +114,7 @@ hints! {
         when: "When a mod has no effect and you want to know whether it takes part at all.",
     }
     PLANNED_SHARED = "In several mods" {
-        what: "So many files are brought by more than one mod. Only one copy can be used: that of the mod that comes later in the order, or of the mod you chose under “Per-file winners”.",
+        what: "So many files are brought by more than one mod. Only one copy can be used: that of the mod that comes later in the order, or of the mod you chose under “Files with a fixed winner”.",
         why: "Here mods can cancel each other out without a message.",
         when: "When a mod works only in part. A high number is normal for mods that belong together.",
     }
@@ -138,7 +138,7 @@ hints! {
         why: "The order of the mods is the same whichever way the game is started.",
         when: "When you sometimes start the game outside the manager and want the same mods there.",
     }
-    FORCE_PLAY = "Play even when a check stands in the way" {
+    FORCE_PLAY = "Play even if a check fails" {
         what: "Play starts the game although the check found something that would stop it. What was passed over is written into the record of the run. It goes off by itself when you open another profile or game.",
         why: "You are not locked out when you know better than the check.",
         when: "When you have read what stands in the way and are sure that it does no harm. The game can crash if you are wrong.",
@@ -185,7 +185,7 @@ hints! {
         when: "When name and path are filled in.",
     }
 
-    WINNERS = "Per-file winners" {
+    WINNERS = "Files with a fixed winner" {
         what: "Rules that give one file, or a group of files, to a certain mod when several mods bring it. The other mods' copies of it are not used. All other files still follow the order of the mods.",
         why: "You can take the best part of each mod, which the order alone cannot do.",
         when: "When two mods are fine together except for a few files.",
@@ -281,7 +281,7 @@ hints! {
     PATCH_FILE = "File to change" {
         what: "The path of the text file as seen from the folder of the game, such as data/settings.ini. It is the file as it lies there after the mods were copied.",
         why: "It does not matter which mod brings the file, or whether it is one of the game.",
-        when: "For every patch. “Find configs” under “Preset remix” lists settings files that mods bring.",
+        when: "For every patch. “Find configs” under “Settings from two presets” lists settings files that mods bring.",
     }
     PATCH_MATCH = "Match text" {
         what: "A piece of text that marks the line you mean. Every line that contains it is meant. It is used by replace-line, remove-line and insert-after.",
@@ -314,7 +314,7 @@ hints! {
         when: "When the fields for the kind of change you chose are filled in.",
     }
 
-    REMIX = "Preset remix" {
+    REMIX = "Settings from two presets" {
         what: "When two mods bring the same settings file, only one copy of it is used. This takes single settings out of the other copy and keeps them as patches of this profile. No mod is changed.",
         why: "You can have the look of one graphics preset with a few values of another.",
         when: "When you cannot decide between two presets and want a mixture of them.",

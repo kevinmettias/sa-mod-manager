@@ -64,7 +64,7 @@ impl ManagerWindow
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         let in_folders = self.content.ladder.as_ref().map_or(0, LoaderLadder::shared_files);
         let about = self.content.index.as_ref().map_or_else(|| return UNREAD.to_string(), |index| return told_of(index, in_folders));
-        page_head(ui, &hints::content::CONTENT, &about, |ui| self.read_again_button(ui));
+        page_head(ui, hints::content::CONTENT.named("Files"), &about, |ui| self.read_again_button(ui));
 
         // Take the cached index out so the filter controls can mutate `self`
         // freely while the (borrowed) index is rendered; it is restored after.

@@ -306,7 +306,7 @@ impl ManagerWindow
             create_save_set(
                 &game_root,
                 &choice.save_set,
-                Some("Default vault for environment launches"),
+                Some("Saves of this profile for environment launches"),
                 source,
             )
         };

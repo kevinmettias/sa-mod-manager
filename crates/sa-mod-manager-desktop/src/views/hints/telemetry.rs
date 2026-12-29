@@ -6,12 +6,12 @@ hints! {
         why: "You can look up what happened and need not rely on your memory.",
         when: "When the game began to crash at some point, or you want to know how much you play.",
     }
-    EXPORT_FIGURES = "Figures" {
+    EXPORT_FIGURES = "Save figures" {
         what: "Writes what the manager itself counted, the table of the mods and the last events into a file, as JSON, a format for other programs. It goes into the folder of the manager inside the game folder. The line at the bottom says where.",
         why: "You can keep it, or work with it in a program of your own.",
         when: "When you want to make your own charts, or compare the figures of today with later ones. Runs that only Steam noted are not in it.",
     }
-    STATE_REPORT = "State report…" {
+    STATE_REPORT = "Save report…" {
         what: "Asks where to save, and writes how things stand into one file: the profile, its mods, what the checks found, conflicts, requirements and the trash. Choose Markdown to read it, JSON for other programs.",
         why: "Somebody who helps you gets everything in one go.",
         when: "Before you ask for help in a forum. Look through it first, as it holds the names of your folders.",

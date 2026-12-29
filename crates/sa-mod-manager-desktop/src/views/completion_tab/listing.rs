@@ -12,7 +12,7 @@ use super::super::page_parts::{counted, thousands};
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, GameGain, ItemStanding, NeededPart, NextGain, PartStanding};
 use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MarkerState;
-use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, region_name, tallies};
+use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, Tally, WITHOUT_PLACE, region_name, tallies};
 
 /// How many items the list of the nearest ones shows.
 const NEAREST_DRAWN: usize = 200;
@@ -24,7 +24,7 @@ const NEAREST: &str = "nearest";
 const LEAST_WORTH: f64 = 0.005;
 
 /// The group of items whose place the game's files do not give.
-pub(super) const NO_PLACE: &str = "Without a place on the map";
+pub(super) const NO_PLACE: &str = WITHOUT_PLACE;
 /// The group of items that lie in no district.
 pub(super) const NO_AREA: &str = "Outside every district";
 /// The group of items that the package ties to no part of the story.
@@ -313,7 +313,7 @@ impl ListingRequest<'_>
     fn counts(&self, item: &Seen<'_>) -> bool
     {
         let is_there = self.region.is_none_or(|wanted| {
-            return item.place.is_some_and(|place| return region_name(place.region.as_deref()) == wanted);
+            return item.region() == wanted;
         });
         let can_do = |wanted: &str| return item.characters.is_empty() || item.characters.contains(&wanted);
         return is_there && self.character.is_none_or(can_do) && (!self.counted_only || item.is_needed == Some(true));
@@ -467,6 +467,15 @@ pub(super) fn filter_counts(checklist: &Checklist, request: &ListingRequest<'_>)
     return FilterCounts::count(&seen, request.search);
 }
 
+impl<'a> Seen<'a>
+{
+    /// The region it counts in, or the name for what has no place.
+    fn region(&self) -> &'a str
+    {
+        return self.place.map_or(NO_PLACE, |place| return region_name(place.region.as_deref()));
+    }
+}
+
 /// What is told of the regions beside each other.
 pub(super) struct RegionFigures<'a>
 {
@@ -476,8 +485,6 @@ pub(super) struct RegionFigures<'a>
     waiting: BTreeSet<&'a str>,
     /// What is left in each region adds so much to the game's own percentage.
     worth: BTreeMap<&'a str, f64>,
-    /// How many items have no known place.
-    pub(super) placeless: usize,
 }
 
 impl RegionFigures<'_>
@@ -542,8 +549,8 @@ pub(super) fn region_figures(checklist: &Checklist, counted_only: bool) -> Regio
 {
     let mut seen = every_item(checklist);
     seen.retain(|item| return !counted_only || item.is_needed == Some(true));
-    let placeless = seen.iter().filter(|item| return item.place.is_none()).count();
-    let placed = || return seen.iter().filter_map(|item| return Some((item.place?.region.as_deref(), item)));
+    // What has no place counts as well, by itself: the whole is what the cards say.
+    let placed = || return seen.iter().map(|item| return (Some(item.region()), item));
     let tallies = RegionTallies::told_by(&checklist.report, placed().map(|(region, item)| return (region, item.category_id, item.state)));
     let is_open = |item: &Seen<'_>| {
         return item.state != MarkerState::Done && matches!(item.standing, Some(ItemStanding { availability: Availability::Now { .. }, .. }));
@@ -556,7 +563,7 @@ pub(super) fn region_figures(checklist: &Checklist, counted_only: bool) -> Regio
     {
         *worth.entry(region_name(region)).or_default() += item.worth.map_or(0.0, NextGain::share);
     }
-    return RegionFigures { tallies, open, waiting, worth, placeless };
+    return RegionFigures { tallies, open, waiting, worth };
 }
 
 /// What each of the characters has done of all they can do; nothing where everyone

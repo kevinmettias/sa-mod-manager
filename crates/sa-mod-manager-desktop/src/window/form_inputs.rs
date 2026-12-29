@@ -36,7 +36,7 @@ pub(crate) struct ProfileInputs
     pub(crate) adopt: String,
 }
 
-/// Preset remix form (Play panel): a deployed config target, the losing
+/// Settings from two presets form (Play panel): a deployed config target, the losing
 /// provider to take settings from, optional comma-separated selectors, and a
 /// `preset mix-plan` recipe file.
 pub(crate) struct PresetInputs

@@ -4,7 +4,7 @@
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Vec2, pos2, vec2};
 use super::group_cards::paint_category;
-use super::listing::RegionFigures;
+use super::listing::{NO_PLACE, RegionFigures};
 use super::super::cards::{card, heading};
 use super::super::hint::{Explained, Hint, Said};
 use super::super::hints;
@@ -77,7 +77,6 @@ fn click_in_words(filter: ChecklistFilter) -> &'static str
 
 pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &RegionFigures<'_>, filter: ChecklistFilter) -> Option<WantedList>
 {
-    let placeless = figures.placeless;
     return card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             heading(ui, Icon::Map, &hints::completion::REGION_TABLE);
@@ -91,7 +90,7 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
         });
         ui.add_space(6.0);
         let regions = figures.tallies.regions();
-        // The first column has all regions together.
+        // The first column has everything together.
         let columns: Vec<Option<&str>> = std::iter::once(None).chain(regions.into_iter().map(Some)).collect();
         // cast: allow a table has a handful of columns
         let count = columns.len() as f32;
@@ -101,16 +100,6 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
         let names = (width - column * count).clamp(longest, WIDEST_NAMES);
         let table = Table { figures, columns, column, names };
         let wanted = egui::ScrollArea::horizontal().id_salt("region_table").show(ui, |ui| return table.show(ui, checklist)).inner;
-        if placeless > 0
-        {
-            ui.add_space(4.0);
-            let note = match placeless
-            {
-                1 => "1 item has no known place, so it counts in no region.".to_string(),
-                count => format!("{} items have no known place, so they count in no region.", thousands(count)),
-            };
-            ui.label(theme::muted(ui, note)).explained(&hints::completion::REGION_PLACELESS);
-        }
         return wanted;
     });
 }
@@ -132,6 +121,17 @@ fn longest_name<'n>(ui: &egui::Ui, names: impl Iterator<Item = &'n str>) -> f32
         return names.map(wide).fold(0.0, f32::max);
     });
     return (TILE_SIDE + NAME_GAP + widest.ceil() + NAME_END).min(WIDEST_NAMES);
+}
+
+/// What stands over a column: a region, everything together, or what has no known place.
+fn name_of_column(region: Option<&str>) -> &str
+{
+    return match region
+    {
+        None => "Everything",
+        Some(NO_PLACE) => "No place",
+        Some(region) => region,
+    };
 }
 
 struct Table<'t>
@@ -217,10 +217,15 @@ impl Table<'_>
         }
         for (region, cell) in self.columns.iter().zip(cells.iter().copied())
         {
-            let name = region.unwrap_or("All regions");
+            let name = name_of_column(*region);
             let tally = self.tally(*region, None);
             let now = self.figures.open.count(*region, None);
-            let hint = if region.is_some() { &hints::completion::REGION_COLUMN } else { &hints::completion::REGION_COLUMN_OF_ALL };
+            let hint = match region
+            {
+                None => &hints::completion::REGION_COLUMN_OF_ALL,
+                Some(NO_PLACE) => &hints::completion::REGION_PLACELESS,
+                Some(_) => &hints::completion::REGION_COLUMN,
+            };
             let response = figure_cell(ui, cell, &format!("head {name}"), hint.named(name).now(stands(tally, now)));
             let share = share_of(tally.done, tally.total);
             let ink = if tally.is_complete() { colors.done } else { colors.muted };
@@ -258,7 +263,7 @@ impl Table<'_>
         for (region, cell) in self.columns.iter().zip(cells)
         {
             let tally = self.tally(*region, Some(id));
-            let place = region.unwrap_or("All regions");
+            let place = name_of_column(*region);
             let title = format!("{place}, {name}");
             if tally.total == 0
             {
@@ -288,11 +293,11 @@ impl Table<'_>
         let (names, cells) = self.cells(ui, ROW_HEIGHT);
         let colors = colors(ui);
         let ends = names.left()..=cells.last().map_or(names.right(), |cell| return cell.right());
-        let most = self.columns.iter().flatten().map(|region| return self.figures.worth(Some(region))).fold(0.0, f64::max);
+        let most = self.columns.iter().flatten().filter(|region| return **region != NO_PLACE).map(|region| return self.figures.worth(Some(region))).fold(0.0, f64::max);
         for (region, cell) in self.columns.iter().zip(cells)
         {
             let worth = self.figures.worth(*region);
-            let place = region.unwrap_or("All regions");
+            let place = name_of_column(*region);
             if worth < LEAST_WORTH
             {
                 ui.painter().text(cell.center(), Align2::CENTER_CENTER, "\u{2013}", egui::FontId::proportional(theme::SMALL_SIZE), colors.faint);
@@ -301,7 +306,7 @@ impl Table<'_>
             }
             let said = hints::completion::REGION_WORTH_CELL.named(place).now(format!("What is left there adds {worth:.1}% to the game's own percentage"));
             let response = figure_cell(ui, cell, &format!("worth {place}"), said);
-            let is_most = region.is_some() && worth >= most;
+            let is_most = region.is_some_and(|region| return region != NO_PLACE) && worth >= most;
             let font = if is_most || region.is_none() { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
             let ink = if is_most { colors.done } else { colors.text };
             ui.painter().text(cell.center(), Align2::CENTER_CENTER, format!("{worth:.1}%"), font, ink);

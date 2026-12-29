@@ -96,7 +96,7 @@ impl ManagerWindow
     pub(super) fn before_play(&mut self, ui: &mut egui::Ui, has_loader: bool)
     {
         titled_card(ui, Icon::Check, &hints::launch::BEFORE_PLAY, |ui| {
-            told(ui, "Both only look and tell. Play checks again by itself and stops when something is in the way.");
+            told(ui, "Both only check and change nothing. Play checks again by itself and stops when something is wrong.");
             ui.horizontal(|ui| {
                 if labeled_button(ui, Icon::Check, "Check for problems", Weight::Plain)
                     .explained(&hints::launch::CHECK_PROBLEMS)
@@ -126,7 +126,7 @@ impl ManagerWindow
                 let title = format!("Let {loader} use this profile for the launch");
                 switch_line(ui, &mut self.profile_panel.activate, &title).explained(hints::launch::LOADER_PROFILE.named(&title));
             }
-            switch_line(ui, &mut self.force_preflight, "Play even when a check stands in the way").explained(&hints::launch::FORCE_PLAY);
+            switch_line(ui, &mut self.force_preflight, "Play even if a check fails").explained(&hints::launch::FORCE_PLAY);
         });
     }
 

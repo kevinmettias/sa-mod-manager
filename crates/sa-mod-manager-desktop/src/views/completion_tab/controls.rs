@@ -9,7 +9,7 @@ use super::super::hints;
 use super::super::page_parts::{picker, thousands};
 use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon, icon_button};
 use super::super::super::theme::colors;
-use super::listing::{FilterCounts, character_figures, grouping_to_show};
+use super::listing::{FilterCounts, NO_PLACE, character_figures, grouping_to_show};
 use crate::capabilities::world_map::regions::Tally;
 use std::collections::BTreeSet;
 
@@ -112,6 +112,8 @@ impl<'a> Offered<'a>
 {
     pub(super) fn by(checklist: &'a Checklist, regions: Vec<(&'a str, Tally)>, is_placing: bool) -> Self
     {
+        // What has no place is no region to choose between.
+        let count = regions.iter().filter(|(name, _)| return *name != NO_PLACE).count();
         return Self {
             has_places: !checklist.places.is_empty(),
             has_player: !checklist.players.is_empty(),
@@ -121,8 +123,8 @@ impl<'a> Offered<'a>
             has_story: checklist.report.story.is_some(),
             has_ending_and_missed: checklist.report.story.as_ref().map_or([false; 2], |story| return story.has_ending_and_missed()),
             has_people: checklist.report.story.as_ref().is_some_and(|story| return !story.people().is_empty()),
-            has_wide_regions: are_wide(checklist, regions.len()),
-            regions: if regions.len() > 1 { regions } else { Vec::new() },
+            has_wide_regions: are_wide(checklist, count),
+            regions: if count > 1 { regions } else { Vec::new() },
             characters: character_figures(checklist),
         };
     }
@@ -237,6 +239,7 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
         let chosen = *filter;
+        let mut is_ending_asked = false;
         let mut offer = |ui: &mut egui::Ui, own: ChecklistFilter, hint: &'static Hint| {
             let count = counts.of(own);
             choice(ui, filter, own, hint.name, Some(count)).explained(hint.now(things_in_words(count)));
@@ -248,7 +251,14 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             let seldom = [(ChecklistFilter::Ending, &hints::completion::ENDING), (ChecklistFilter::Missed, &hints::completion::MISSED)];
             for ((own, hint), has_some) in seldom.into_iter().zip(offered.has_ending_and_missed)
             {
-                if has_some || chosen == own
+                if own == ChecklistFilter::Ending && (has_some || chosen == own)
+                {
+                    // It looks like the warning that it is.
+                    let count = counts.of(own);
+                    let chip = Chip::new(hint.name, chosen == own).icon(Icon::Warning).count(thousands(count)).warning();
+                    is_ending_asked = chip.show(ui).explained(hint.now(things_in_words(count))).clicked();
+                }
+                else if has_some || chosen == own
                 {
                     offer(ui, own, hint);
                 }
@@ -256,6 +266,10 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         }
         offer(ui, ChecklistFilter::Done, &hints::completion::DONE);
         offer(ui, ChecklistFilter::All, &hints::completion::EVERYTHING);
+        if is_ending_asked
+        {
+            *filter = ChecklistFilter::Ending;
+        }
         if offered.tells_needed
         {
             ui.add_space(6.0);

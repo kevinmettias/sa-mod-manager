@@ -75,11 +75,11 @@ impl ManagerWindow
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         page_head(ui, &hints::telemetry::TELEMETRY, "When you played, and what the manager did. Nothing of it is sent anywhere", |ui| {
-            if labeled_button(ui, Icon::Export, "Figures", Weight::Plain).explained(&hints::telemetry::EXPORT_FIGURES).clicked()
+            if labeled_button(ui, Icon::Saves, "Save figures", Weight::Plain).explained(&hints::telemetry::EXPORT_FIGURES).clicked()
             {
                 self.export_telemetry();
             }
-            if labeled_button(ui, Icon::Export, "State report…", Weight::Plain).explained(&hints::telemetry::STATE_REPORT).clicked()
+            if labeled_button(ui, Icon::Saves, "Save report…", Weight::Plain).explained(&hints::telemetry::STATE_REPORT).clicked()
             {
                 self.export_state_report();
             }

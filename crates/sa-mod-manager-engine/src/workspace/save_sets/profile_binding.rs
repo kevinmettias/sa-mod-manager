@@ -108,7 +108,7 @@ pub fn ensure_environment_vault(
     create_save_set(
         game_root,
         &name,
-        Some("Default vault for environment launches"),
+        Some("Saves of this profile for environment launches"),
         NewSaveSetSource::Live(roots),
     )?;
     set_profile_save_set(game_root, profile_name, Some(&name))?;

@@ -491,6 +491,11 @@ fn paint_rail(ui: &egui::Ui, x: f32, stops: &[Stop], behind: egui::layers::Shape
 /// When a mission can be played, for the end of its row.
 fn end_of_row(story: &StoryStanding, mission: &StoryItem, when: When, colors: &Colors) -> Option<(String, Color32)>
 {
+    // Of two only one can be the next one, and which one is up to the player.
+    let is_only = || {
+        let missions = story.road().flat_map(|(_, milestones)| return milestones);
+        return missions.filter(|milestone| return when_played(story, &milestone.mission) == When::Now).nth(1).is_none();
+    };
     let away = |missions: usize| {
         return match missions
         {
@@ -501,7 +506,7 @@ fn end_of_row(story: &StoryStanding, mission: &StoryItem, when: When, colors: &C
     };
     return match (when, story.of(&mission.category_id, &mission.id).map(|standing| return &standing.availability))
     {
-        (When::Now, _) => Some(("Play next".to_string(), colors.accent)),
+        (When::Now, _) => Some((if is_only() { "Play next" } else { "Can play now" }.to_string(), colors.accent)),
         (When::Missed, _) => Some(("missed".to_string(), missed_color())),
         (When::Later, Some(Availability::Later(waiting))) => Some((away(waiting.missions), colors.muted)),
         _ => None,

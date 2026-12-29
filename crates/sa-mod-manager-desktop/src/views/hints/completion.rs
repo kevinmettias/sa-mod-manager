@@ -132,7 +132,7 @@ hints! {
         why: "Everything that the story still keeps shut is out of the way.",
         when: "When you sit down to play and want something you can really start.",
     }
-    ENDING = "Soon missed" {
+    ENDING = "Can be missed" {
         what: "Lists what you can do now and will lose for good later in the story. What only pauses for a while and comes back is not listed.",
         why: "It is a warning in time, before a mission takes something away for ever.",
         when: "Before you play the next story mission, or before you save over an old save.",
@@ -560,17 +560,17 @@ hints! {
         when: "When you want to know where to go right now.",
     }
     REGION_PLACELESS = "Without a known place" {
-        what: "The game's files do not say where these things are, so no region counts them. They are listed when you put the items together by category.",
-        why: "It explains why the regions add up to less than the whole.",
-        when: "When the figures of this table and those of the cards are not the same.",
+        what: "Things that are nowhere on the map, such as skills, or of which the game's files do not say where they are. A click lists what the filter lets through among them.",
+        why: "With them the regions add up to the whole, which is what the cards count.",
+        when: "When you look for something that you can do wherever you are.",
     }
     REGION_COLUMN = "Column of a region" {
         what: "One city or region with the share of everything there that is done, and in blue how much of the rest can be done now. A click lists what the filter lets through there.",
         why: "The heads of the columns alone tell you how the regions compare.",
         when: "When you want to see one region by itself.",
     }
-    REGION_COLUMN_OF_ALL = "All regions" {
-        what: "All regions together: the share that is done, and in blue how much of the rest can be done now. A click lists what the filter lets through in the whole game.",
+    REGION_COLUMN_OF_ALL = "Everything" {
+        what: "All regions together, with what has no place: the share that is done, and in blue how much of the rest can be done now. A click lists what the filter lets through in the whole game.",
         why: "It is the measure to compare each region with.",
         when: "When you want to leave the table and go back to the cards.",
     }

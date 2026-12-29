@@ -6006,3 +6006,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - It opens on 78% of the width and 86% of the height, from 1060 by 760 up to 1620 by 1240, and smaller where the screen is.
   It was 1060 by 760 on every screen.
 - From a page width of 1440 on, three groups of values stand beside each other, as those of Michael, Franklin and Trevor.
+
+### 2026-12-29 — figures that agree with each other, and words that a player knows
+
+- The table by region counts everything. What has no place has a column of its own, so that the first column says the same
+  as the cards. It left 577 things out of GTA V, and gave another percentage than the page beside it.
+- Of two missions that can be played now neither is "Play next": both say "Can play now". Only a single one is the next.
+- What "can be missed" has the sign and the colour of a warning among the filters. It was called "Soon missed".
+- The sign "Next" goes to where it covers nothing, with a line to its mark. What an evening brought is written above
+  whatever stands in its way, with a line down to its bar. The largest gain of all had been left out.
+- A kind of content has one name in every row of the mods. "Files with a fixed winner", "Settings from two presets" and
+  "Saves of this profile" replace "Per-file winners", "Preset remix" and "Default vault".
+- What is written to a file has the sign for saving. An arrow upwards stood on a page that promises to send nothing.

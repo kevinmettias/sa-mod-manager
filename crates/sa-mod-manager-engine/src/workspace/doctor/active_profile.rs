@@ -65,7 +65,7 @@ pub(super) fn collect_profile_source_findings(game_root: &Path, findings: &mut V
 pub(super) fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let profile = read_active_profile(game_root);
-    let fix = "Clear or correct the rule: \"Per-file winners\" on the Play page, or `profile-unwinner`.";
+    let fix = "Clear or correct the rule: \"Files with a fixed winner\" on the Play page, or `profile-unwinner`.";
     if let Ok(problems) = super::super::compat::winner_override_problems(game_root, &profile)
     {
         for (index, problem) in problems.into_iter().enumerate()

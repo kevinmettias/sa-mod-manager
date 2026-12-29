@@ -42,7 +42,8 @@ impl ManagerWindow
             0 => "The game starts as it is".to_string(),
             all => format!("{on} of {all} mods on. A mod further down loads later, and its files win."),
         };
-        page_head(ui, hints::mods::ORDER.named(&name), &about, |ui| {
+        let title = format!("Mods in {name}");
+        page_head(ui, hints::mods::ORDER.named(&title), &about, |ui| {
             self.list_menu(ui, entries.is_empty());
             if is_wide && !entries.is_empty()
             {

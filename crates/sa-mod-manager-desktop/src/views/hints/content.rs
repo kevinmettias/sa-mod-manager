@@ -109,7 +109,7 @@ hints! {
     UNDECIDED_FILE = "File without a winner" {
         what: "Rules of this profile name different mods for this file, and they cancel each other out. No mod puts it into the game.",
         why: "It explains why none of these mods has an effect here.",
-        when: "When a line is marked in red: open Per-file winners on the Play page and keep only one of the rules.",
+        when: "When a line is marked in red: open “Files with a fixed winner” on the Play page and keep only one of the rules.",
     }
     FILE_MENU = "More for this file" {
         what: "Opens the menu of this file. It copies the path, leads to the details of the mods that bring the file, and lets you choose the winner where several mods of the profile have it.",
@@ -147,7 +147,7 @@ hints! {
         when: "When you changed the order of the mods, or no longer need this exception.",
     }
     WIDE_RULE = "A rule for several files" {
-        what: "A rule of this profile covers this file together with others, so the choice above is off. You can remove the rule under Per-file winners on the Play page.",
+        what: "A rule of this profile covers this file together with others, so the choice above is off. You can remove the rule under “Files with a fixed winner” on the Play page.",
         why: "A second rule for this file alone could name another mod, and then no copy would be used at all.",
         when: "When you want to choose the winner of this file and the names cannot be clicked.",
     }

@@ -21,12 +21,19 @@ pub(super) const NEXT_COLOR: Color32 = Color32::from_rgb(126, 180, 255);
 const LONGEST: f32 = 200.0;
 const EDGE: [f32; 2] = [7.0, 3.0];
 
+/// So far from its mark the name can stand, with a line to it, and how much of itself it may
+/// rather cover for each of these steps.
+const ASIDE: [f32; 5] = [0.0, 24.0, 48.0, 76.0, 108.0];
+const COST_OF_A_STEP: f32 = 0.07;
+
 pub(super) struct NextTag
 {
     /// The item in the model's list.
     item: usize,
     plate: Rect,
     letters: Arc<egui::Galley>,
+    /// From the edge of the mark to the name, where that stands apart from it.
+    line: Option<[Pos2; 2]>,
 }
 
 impl NextTag
@@ -45,11 +52,20 @@ impl NextTag
         words.append(&name, 7.0, TextFormat::simple(font, PLATE_TEXT));
         let letters = painter.fonts(|fonts| return fonts.layout_job(words));
         let size = vec2(letters.size().x + EDGE[0] * 2.0, letters.size().y + EDGE[1] * 2.0);
-        let places = name_places(point, reach, size);
         let is_free = |plate: &&Rect| return canvas.contains_rect(**plate) && !obstacles.plates.iter().any(|other| return other.intersects(**plate));
         let hides = |plate: &Rect| return covered_share(*plate, &obstacles.marks);
-        let plate = places.iter().filter(is_free).min_by(|one, other| return hides(one).total_cmp(&hides(other)))?;
-        return Some(Self { item, plate: *plate, letters });
+        // Beside the mark, or a little further away where that hides less of the others.
+        let places = ASIDE.into_iter().zip(0_u8..).flat_map(|(aside, step)| {
+            return name_places(point, reach + aside, size).map(|plate| return (plate, f32::from(step)));
+        });
+        let cost = |(plate, step): &(Rect, f32)| return hides(plate) + step * COST_OF_A_STEP;
+        let (plate, step) = places.filter(|(plate, _)| return is_free(&plate)).min_by(|one, other| return cost(one).total_cmp(&cost(other)))?;
+        let line = (step > 0.0).then(|| {
+            let end = plate.clamp(point);
+            let (across, down, far) = (end.x - point.x, end.y - point.y, point.distance(end).max(1.0));
+            return [pos2(point.x + across / far * reach, point.y + down / far * reach), end];
+        });
+        return Some(Self { item, plate, letters, line });
     }
 
     pub(super) fn plate(&self) -> Rect
@@ -73,6 +89,11 @@ impl NextTag
     pub(super) fn draw(&self, painter: &egui::Painter, seen: f32)
     {
         let painter = at_opacity(painter, seen);
+        if let Some(line) = self.line
+        {
+            painter.line_segment(line, Stroke::new(3.5_f32, PLATE.gamma_multiply(0.8)));
+            painter.line_segment(line, Stroke::new(1.5_f32, NEXT_COLOR));
+        }
         painter.rect(self.plate, 6.0, PLATE.gamma_multiply(0.94), Stroke::new(1.0_f32, NEXT_COLOR.gamma_multiply(0.7)), egui::StrokeKind::Inside);
         painter.galley(pos2(self.plate.left() + EDGE[0], self.plate.top() + EDGE[1]), Arc::clone(&self.letters), PLATE_TEXT);
     }

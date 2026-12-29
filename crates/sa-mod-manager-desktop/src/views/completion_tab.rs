@@ -15,7 +15,7 @@ use self::bunch::{ListRow, bunched};
 use self::item_cell::{ItemCell, Marking, is_found_by_a_heading};
 use self::list_head::{HeadOf, ListHead};
 use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick, with_spare_room};
-use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
+use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, NO_PLACE, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::item_table::shared_beginnings;
 use self::named_list::NamedList;
@@ -494,7 +494,7 @@ impl ManagerWindow
         let has_cards = !has_table && asked.has_cards(shown_groups);
         // Of one region alone, the line above says it all.
         let stands_by_region = has_cards && grouping == Some(ChecklistGrouping::Area) && offered.has_wide_regions && region.is_none();
-        let regions = (stands_by_region && shown_groups > FEW_DISTRICTS).then(|| return tallies.regions());
+        let regions = (stands_by_region && shown_groups > FEW_DISTRICTS).then(|| return tallies.regions().into_iter().filter(|region| return *region != NO_PLACE).collect::<Vec<_>>());
         let mut action = None;
         // The list borrows the whole panel, so these are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);

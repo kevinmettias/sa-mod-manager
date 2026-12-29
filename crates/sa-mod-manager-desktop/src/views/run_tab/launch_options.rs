@@ -101,13 +101,13 @@ impl ManagerWindow
         let names: Vec<String> = self.save_panel.sets.iter().map(|set| return set.name.clone()).collect();
         let current = match &self.save_panel.launch
         {
-            LaunchSaveSet::Default => "Default vault".to_string(),
+            LaunchSaveSet::Default => "Saves of this profile".to_string(),
             LaunchSaveSet::Shared => "Shared (unmanaged)".to_string(),
             LaunchSaveSet::Named(name) => name.clone(),
         };
         let shown = picker("launch_save_set").selected_text(current.as_str()).show_ui(ui, |ui| {
             let launch = &mut self.save_panel.launch;
-            if ui.selectable_label(matches!(launch, LaunchSaveSet::Default), "Default vault (first use prompts)").explained(&hints::launch::SAVES_DEFAULT).clicked()
+            if ui.selectable_label(matches!(launch, LaunchSaveSet::Default), "Saves of this profile (asks at first use)").explained(&hints::launch::SAVES_DEFAULT).clicked()
             {
                 *launch = LaunchSaveSet::Default;
             }

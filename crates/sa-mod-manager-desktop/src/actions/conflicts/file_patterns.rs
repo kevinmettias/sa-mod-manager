@@ -1,4 +1,4 @@
-//! Per-file winners and the profile's ignore and skip patterns: adding, removing and showing them.
+//! Files with a fixed winner and the profile's ignore and skip patterns: adding, removing and showing them.
 
 use super::super::super::window::ManagerWindow;
 use super::{set_profile_winner, set_profile_ignore_file, ProfileModActivation, set_profile_skip_file};

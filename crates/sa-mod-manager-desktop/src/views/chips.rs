@@ -37,13 +37,15 @@ pub(super) struct Chip<'a>
     /// The tile of a category or of an item, in the place of the icon.
     tile: Option<CategoryLook<'a>>,
     is_on: bool,
+    /// The number is a warning.
+    is_warning: bool,
 }
 
 impl<'a> Chip<'a>
 {
     pub(super) fn new(text: &'a str, is_on: bool) -> Self
     {
-        return Self { text, shorter: None, count: None, icon: None, tile: None, is_on };
+        return Self { text, shorter: None, count: None, icon: None, tile: None, is_on, is_warning: false };
     }
 
     pub(super) fn or_shorter(mut self, shorter: &'a str) -> Self
@@ -61,6 +63,13 @@ impl<'a> Chip<'a>
     pub(super) fn tile(mut self, look: CategoryLook<'a>) -> Self
     {
         self.tile = Some(look);
+        return self;
+    }
+
+    /// Show the number as a warning.
+    pub(super) fn warning(mut self) -> Self
+    {
+        self.is_warning = true;
         return self;
     }
 
@@ -110,7 +119,7 @@ impl<'a> Chip<'a>
         let edge = between(colors.line, colors.faint, colors.accent);
         // One that is off can be switched on, and does not look as if it could not.
         let ink = between(theme::mixed(colors.muted, colors.text, 0.55), colors.text, colors.text);
-        let quiet = between(colors.muted, colors.muted, colors.text);
+        let quiet = if self.is_warning { theme::ink(ui, colors.warning) } else { between(colors.muted, colors.muted, colors.text) };
         let painter = ui.painter();
         let corner = CornerRadius::same(theme::CONTROL_CORNER);
         painter.rect(cell, corner, fill, Stroke::new(1.0_f32, edge), egui::StrokeKind::Inside);
@@ -123,7 +132,13 @@ impl<'a> Chip<'a>
         }
         else if let Some(icon) = self.icon
         {
-            icon.paint(painter, icon_at, CHIP_ICON, if self.is_on { colors.accent } else { ink });
+            let sign = match (self.is_warning, self.is_on)
+            {
+                (true, _) => quiet,
+                (false, true) => colors.accent,
+                (false, false) => ink,
+            };
+            icon.paint(painter, icon_at, CHIP_ICON, sign);
         }
         left += icon_room;
         painter.galley(pos2(left + (text_width - text.size().x) / 2.0, middle - text.size().y / 2.0), text, ink);
