@@ -25,6 +25,8 @@ const LONGEST_NAME: usize = 260;
 
 /// The names of Windows' own interfaces, which are no files.
 const INTERFACE_PREFIXES: [&str; 2] = ["api-ms-win-", "ext-ms-"];
+/// Visual C++ 2005 and 2008: how the names of their libraries end, and what the folders that have them are called.
+const SIDE_BY_SIDE: [(&str, &str); 2] = [("80", "_microsoft.vc80."), ("90", "_microsoft.vc90.")];
 
 /// A plugin that a run brings and that does not start.
 pub(crate) struct SilentPlugin
@@ -121,6 +123,25 @@ impl WindowsFolders
         return root.join("System32").is_dir().then_some(Self { root, searched });
     }
 
+    /// Whether a side-by-side folder has the library. A program asks for these in a note of its own, and Windows then
+    /// takes them from there and from nowhere else.
+    fn has_side_by_side(&self, lower: &str, is_64_bit: bool) -> bool
+    {
+        let stem = lower.strip_suffix(".dll").unwrap_or(lower);
+        // The one for texts of all languages has a letter more.
+        let stem = stem.strip_suffix('u').unwrap_or(stem);
+        let Some((_, folder)) = SIDE_BY_SIDE.iter().find(|(end, _)| return stem.ends_with(end)) else
+        {
+            return false;
+        };
+        let begins = format!("{}{folder}", if is_64_bit { "amd64" } else { "x86" });
+        let Ok(folders) = fs::read_dir(self.root.join("WinSxS")) else
+        {
+            return false;
+        };
+        return folders.filter_map(Result::ok).any(|entry| return entry.file_name().to_string_lossy().to_lowercase().starts_with(&begins) && entry.path().join(lower).is_file());
+    }
+
     fn has(&self, library: &str, is_64_bit: bool) -> bool
     {
         let lower = library.to_lowercase();
@@ -131,7 +152,8 @@ impl WindowsFolders
         // A 64-bit Windows keeps the libraries of 32-bit programs apart.
         let for_32_bit = self.root.join("SysWOW64");
         let system = if !is_64_bit && for_32_bit.is_dir() { for_32_bit } else { self.root.join("System32") };
-        return [&system, &self.root].into_iter().chain(&self.searched).any(|folder| return folder.join(library).is_file());
+        return [&system, &self.root].into_iter().chain(&self.searched).any(|folder| return folder.join(library).is_file())
+            || self.has_side_by_side(&lower, is_64_bit);
     }
 }
 
@@ -239,6 +261,22 @@ mod tests
         assert_eq!(needs, Some(Needs { is_64_bit: false, libraries: vec!["bass.dll".to_string(), "KERNEL32.dll".to_string()] }));
         assert_eq!(needs_in(b"a text that somebody named .asi"), None);
         assert_eq!(needs_in(program_that_needs(&["bass.dll"]).get(..0x210).unwrap_or_default()), None, "a file that is cut off");
+    }
+
+    /// Many old plugins need these, and a warning that they will not start would be wrong.
+    #[test]
+    fn the_libraries_of_visual_c_2005_and_2008_are_found_where_windows_keeps_them()
+    {
+        let root = crate::test_support::test_fixture_root("side-by-side");
+        let folder = root.join("WinSxS").join("x86_microsoft.vc90.crt_1fc8b3b9a1e18e3b_9.0.30729.9635_none_508ff82ebcbafee0");
+        fs::create_dir_all(&folder).fixture("create the folder");
+        fs::create_dir_all(root.join("System32")).fixture("create the folder of the system");
+        fs::write(folder.join("msvcr90.dll"), b"").fixture("write the library");
+        let windows = WindowsFolders { root: root.clone(), searched: Vec::new() };
+        assert!(windows.has("MSVCR90.dll", false));
+        assert!(!windows.has("MSVCR90.dll", true), "it is there for programs of 32 bits only");
+        assert!(!windows.has("MSVCP90.dll", false) && !windows.has("MSVCR80.dll", false) && !windows.has("bass.dll", false));
+        fs::remove_dir_all(&root).fixture("remove the folders");
     }
 
     #[test]
