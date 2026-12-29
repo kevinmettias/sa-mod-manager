@@ -15,6 +15,8 @@ use std::collections::BTreeSet;
 
 /// The search takes what the other controls leave it, between these widths.
 const NARROWEST_SEARCH: f32 = 148.0;
+/// It gives way that far only when the pickers have their second width already.
+const EASY_SEARCH: f32 = 200.0;
 const WIDEST_SEARCH: f32 = 420.0;
 
 /// What the field takes beside the width of its text: the glass, the cross, and
@@ -295,19 +297,19 @@ enum Picker
     Grouping,
 }
 
-/// How many of the pickers, which are so wide, stand between the search, at its narrowest,
-/// and the buttons, and whether they do so only with the second of their widths.
+/// How many of the pickers, which are so wide, stand between the search and the buttons, and
+/// whether they do so only with the second of their widths and beside a narrow search.
 fn beside_search(row: f32, pickers: &[[f32; 2]]) -> (usize, bool)
 {
-    let count = |width_of: fn(&[f32; 2]) -> f32| {
-        let mut left = row - NARROWEST_SEARCH - SEARCH_MARGINS - ICONS_WIDTH;
+    let count = |search: f32, width_of: fn(&[f32; 2]) -> f32| {
+        let mut left = row - search - SEARCH_MARGINS - ICONS_WIDTH;
         let have_room = pickers.iter().take_while(|widths| {
             left -= width_of(widths);
             return left >= 0.0;
         });
         return have_room.count();
     };
-    let (usual, tight) = (count(|[usual, _]| return *usual), count(|[_, tight]| return *tight));
+    let (usual, tight) = (count(EASY_SEARCH, |[usual, _]| return *usual), count(NARROWEST_SEARCH, |[_, tight]| return *tight));
     return (tight, tight > usual);
 }
 
