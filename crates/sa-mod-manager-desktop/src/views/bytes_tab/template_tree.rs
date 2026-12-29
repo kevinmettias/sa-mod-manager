@@ -1,4 +1,4 @@
-//! The fields that a template finds in the open file, as a tree.
+//! The fields that a template finds in the open file, as a tree. The value of the chosen one can be typed over.
 
 use eframe::egui::{self, Label};
 use super::super::super::window::{BytesPanelState, TemplateRow};
@@ -6,7 +6,7 @@ use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{nothing_here, thousands, told};
-use super::beside::{LINE_HEIGHT, leading_line, mono};
+use super::beside::{LINE_HEIGHT, leading_line, mono, typed_over};
 use crate::prelude::AppError;
 use crate::theme::{self, colors};
 use crate::workspace::file_templates::own_template_folder;
@@ -15,6 +15,8 @@ use crate::workspace::file_templates::own_template_folder;
 const STEP: f32 = 14.0;
 const FOLD_WIDTH: f32 = 20.0;
 const MOST_SAID: usize = 4;
+/// A longer list of names is typed and not chosen from.
+const MOST_CHOICES: usize = 400;
 
 pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
@@ -37,10 +39,9 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             }
             asked = dialog.pick_file();
         }
-        if let Some(last) = panel.templates.last.clone().filter(|_| return !panel.templates.is_busy())
-            && icon_button(ui, Icon::Reload, &hints::TEMPLATE_AGAIN).clicked()
+        if panel.templates.last.is_some() && !panel.templates.is_busy() && icon_button(ui, Icon::Reload, &hints::TEMPLATE_AGAIN).clicked()
         {
-            asked = Some(last);
+            done = panel.run_template_again(ui.ctx());
         }
         if panel.templates.is_busy()
         {
@@ -51,8 +52,50 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     {
         done = done.and(panel.run_template(ui.ctx(), &path));
     }
+    done = done.and(changing(ui, panel));
     tree(ui, panel);
     return done;
+}
+
+/// The value of the field that was clicked, to be typed over or chosen among the names it can have.
+fn changing(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
+{
+    let (Some(run), Some(open)) = (&panel.templates.run, &panel.open) else
+    {
+        return Ok(());
+    };
+    let row = run.chosen.and_then(|chosen| return run.rows.get(chosen));
+    let Some((field, value)) = row.and_then(|row| return Some((&row.field, row.field.typed_value(&open.file.document)?))) else
+    {
+        if !run.rows.is_empty()
+        {
+            told(ui, "Click a field to change its value");
+        }
+        return Ok(());
+    };
+    let choices = field.choices();
+    let mut typed = None;
+    ui.horizontal(|ui| {
+        ui.label(theme::strong(ui, &field.name, theme::SMALL_SIZE)).explained(hints::A_FIELD.named(&field.name));
+        if !choices.is_empty() && choices.len() <= MOST_CHOICES
+        {
+            let list = egui::ComboBox::from_id_salt("bytes_template_choice").selected_text(&value).show_ui(ui, |ui| {
+                for choice in &choices
+                {
+                    if ui.selectable_label(*choice == value, *choice).clicked() && *choice != value
+                    {
+                        typed = Some((*choice).to_string());
+                    }
+                }
+            });
+            list.response.explained(&hints::FIELD_CHOICE);
+        }
+        if let Some(text) = typed_over(ui, &field.type_name, field.at, &value)
+        {
+            typed = Some(text);
+        }
+    });
+    return typed.map_or(Ok(()), |typed| return panel.write_field(ui.ctx(), &typed));
 }
 
 fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
@@ -77,6 +120,7 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     }
     let mut goes_to = None;
     let mut turned = None;
+    let chosen = run.chosen;
     let area = egui::ScrollArea::vertical().id_salt("bytes_template").auto_shrink([false, false]);
     area.show_rows(ui, ICON_BUTTON_SIDE, run.listed.len(), |ui, shown| {
         for index in run.listed.get(shown).unwrap_or_default()
@@ -101,9 +145,11 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
                 {
                     ui.add_sized([FOLD_WIDTH, LINE_HEIGHT], Label::new(""));
                 }
-                if leading_line(ui, line(ui, row), hints::A_FIELD.named(&row.name).now(hint(row)))
+                let text = line(ui, row);
+                let text = if chosen == Some(*index) { text.color(colors(ui).accent).strong() } else { text };
+                if leading_line(ui, text, hints::A_FIELD.named(&row.field.name).now(hint(row)))
                 {
-                    goes_to = Some((row.at, row.length));
+                    goes_to = Some((*index, row.field.at, row.field.length));
                 }
             });
         }
@@ -112,8 +158,9 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     {
         run.fold_or_unfold(index);
     }
-    if let Some((at, length)) = goes_to
+    if let Some((index, at, length)) = goes_to
     {
+        run.chosen = Some(index);
         panel.go_to(at, length);
     }
 }
@@ -121,12 +168,12 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
 fn line(ui: &egui::Ui, row: &TemplateRow) -> egui::RichText
 {
     let value = if row.value.is_empty() { String::new() } else { format!(" = {}", row.value) };
-    let text = mono(format!("{}{value}", row.name));
+    let text = mono(format!("{}{value}", row.field.name));
     return if row.value.is_empty() { text.color(colors(ui).muted) } else { text };
 }
 
 fn hint(row: &TemplateRow) -> String
 {
-    let comment = if row.comment.is_empty() { String::new() } else { format!("\n{}", row.comment) };
-    return format!("{}, {} bytes at {:X}{comment}", row.type_name, row.length, row.at);
+    let comment = row.field.comment.as_ref().filter(|comment| return !comment.is_empty()).map(|comment| return format!("\n{comment}")).unwrap_or_default();
+    return format!("{}, {} bytes at {:X}{comment}", row.field.type_name, row.field.length, row.field.at);
 }

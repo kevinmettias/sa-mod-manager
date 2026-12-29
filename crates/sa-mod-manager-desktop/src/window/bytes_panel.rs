@@ -4,13 +4,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use crate::byte_editing::digest::{DigestKind, digests};
+use crate::byte_editing::records::KnownList;
 use crate::byte_editing::search::{Expression, Match, Query, SearchOptions, find_all};
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::text_table::TextTable;
 use crate::byte_editing::values::{ValueKind, parse_place};
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, UnpackedFrom, notes_of, put_part_back, read_text_table, take_back_edit};
+use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, UnpackedFrom, named_lists, notes_of, put_part_back, read_text_table, take_back_edit};
 
 mod checksum_search;
 mod code_names;
@@ -104,6 +105,8 @@ pub(crate) struct OpenBytes
     pub(crate) file: ByteFile,
     /// By their place.
     pub(crate) fields: Vec<AnnotatedField>,
+    /// The lists that the names of the fields speak of.
+    pub(crate) lists: Vec<KnownList>,
     /// By their place too.
     pub(crate) notes: Vec<ByteNote>,
     pub(crate) compared: Option<ComparedFile>,
@@ -175,11 +178,11 @@ impl BytesPanelState
     pub(crate) fn open(&mut self, path: &Path) -> Result<(), AppError>
     {
         let file = ByteFile::open(path)?;
-        let fields = named_places(&file);
+        let (fields, lists) = places_and_lists(&file);
         let notes = notes_of(path)?;
         let side = if fields.is_empty() && self.side == BytesSide::Fields { BytesSide::Values } else { self.side };
         *self = Self {
-            open: Some(OpenBytes { file, fields, notes, compared: None, checksums: Vec::new(), from: None }),
+            open: Some(OpenBytes { file, fields, lists, notes, compared: None, checksums: Vec::new(), from: None }),
             side,
             is_big_endian: self.is_big_endian,
             search_kind: std::mem::take(&mut self.search_kind),
@@ -437,7 +440,7 @@ impl BytesPanelState
         };
         let checksum = if open.file.mend_checksum()? { ", with the checksum that the save needs" } else { "" };
         let written = open.file.write("bytes edited by hand")?;
-        open.fields = named_places(&open.file);
+        (open.fields, open.lists) = places_and_lists(&open.file);
         self.own_write()?;
         let Some(open) = &self.open else
         {
@@ -460,7 +463,7 @@ impl BytesPanelState
             return Ok(None);
         };
         let kept = open.file.keep_in_profile(game_root, None)?;
-        open.fields = named_places(&open.file);
+        (open.fields, open.lists) = places_and_lists(&open.file);
         return Ok(Some(kept));
     }
 
@@ -501,6 +504,12 @@ impl BytesPanelState
                 self.side = BytesSide::Following;
                 self.follow_value(&eframe::egui::Context::default())?;
             }
+            "bytes-template" =>
+            {
+                let (template, field) = value.split_once(';').unwrap_or((value, ""));
+                self.side = BytesSide::Template;
+                self.show_template_with(Path::new(template), field)?;
+            }
             "bytes-find" =>
             {
                 let (kind, sought) = value.split_once(':').unwrap_or(("hex", value));
@@ -537,6 +546,11 @@ impl BytesPanelState
                         self.find_rows(&eframe::egui::Context::default(), self.cursor, None)?;
                         BytesSide::Rows
                     }
+                    "saves" =>
+                    {
+                        self.follow_saves(true)?;
+                        self.side
+                    }
                     "overview" => BytesSide::Overview,
                     "picture" =>
                     {
@@ -567,7 +581,21 @@ pub(crate) fn place_of(field: &AnnotatedField) -> std::ops::Range<u64>
 
 fn named_places(file: &ByteFile) -> Vec<AnnotatedField>
 {
-    let mut fields = file.save_fields().map(|annotated| return annotated.fields).unwrap_or_default();
+    return file.save_fields().map(|annotated| return in_order(annotated.fields)).unwrap_or_default();
+}
+
+fn places_and_lists(file: &ByteFile) -> (Vec<AnnotatedField>, Vec<KnownList>)
+{
+    let Some(annotated) = file.save_fields() else
+    {
+        return Default::default();
+    };
+    let lists = named_lists(&annotated);
+    return (in_order(annotated.fields), lists);
+}
+
+fn in_order(mut fields: Vec<AnnotatedField>) -> Vec<AnnotatedField>
+{
     fields.retain(|field| return !field.in_file_name && field.length > 0);
     fields.sort_by_key(|field| return field.offset);
     return fields;

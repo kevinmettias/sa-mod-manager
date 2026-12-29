@@ -246,9 +246,34 @@ hints! {
         when: "When you want to copy one thing of the list, or see all of its bytes.",
     }
     A_CELL = "A cell" {
-        what: "What stands there in this record. Click it to mark its bytes at the left.",
-        why: "Under Values you can type something else there.",
+        what: "What stands there in this record. Click it to mark its bytes at the left, and to type another value above the table.",
+        why: "You change one thing of the list without counting bytes.",
         when: "When you know which column it is that you want to change.",
+    }
+    KNOWN_LISTS = "Known lists" {
+        what: "The lists of this save that the manager has names for, with the number of their records. Choose one to see it as a table whose columns have names.",
+        why: "Nothing has to be guessed or counted there, and you get from pickups to vehicles in one click.",
+        when: "When the save is of a game whose saves are described here.",
+    }
+    READ_COLUMN_AS = "Read the column as" {
+        what: "Which kind of value stands in this column. A shorter kind makes several columns of it, and a longer one takes in the next. No byte is changed.",
+        why: "The kind is a guess when nobody has described the list, and a wrong one shows numbers without sense.",
+        when: "When a column shows bytes or strange numbers: try short numbers and real numbers.",
+    }
+    SAME_IN_ALL = "Same in all records" {
+        what: "Puts the value that you clicked into this column of every record. Records that hold nothing but zeros are empty places in the list and stay empty. Undo takes all of it back at once.",
+        why: "All cars whole or all weapons full is one click, and not one change for each.",
+        when: "After you gave one record the value that all of them should have.",
+    }
+    TO_SPREADSHEET = "To a spreadsheet" {
+        what: "Writes the table into a .csv file, which Excel, LibreOffice and Google Sheets open. Each line says where its record is.",
+        why: "Many values are sorted, computed and filled in much faster there.",
+        when: "When you want to change a long list, or to look through it in peace.",
+    }
+    FROM_SPREADSHEET = "From a spreadsheet" {
+        what: "Reads such a .csv file again and takes over the values that are different now. Lines may be sorted or missing, but the first line and the column named at have to stay.",
+        why: "Only what you changed is written, and Undo takes all of it back at once.",
+        when: "After you changed the table there and saved it as .csv.",
     }
     FOLLOWING = "By value" {
         what: "Finds where a save keeps something, from what it was in two saves or more. Every usual kind of number is tried, also money that is kept in cents.",
@@ -546,7 +571,7 @@ hints! {
         when: "When a rule was found. Two that fit are rare; then compare with a second save, and only the right one stays.",
     }
     A_DIFFERENCE = "A difference" {
-        what: "Where the two files differ, the name of that place when it is known, and what stands there: here, and in the other file. Click it to go there.",
+        what: "Where the two files differ, the name of that place when it is known, and what stands there in both. The line above says which of the two comes first. Click it to go there.",
         why: "Named differences tell you what happened between two saves.",
         when: "When you look for the one change that matters among many.",
     }
@@ -643,7 +668,12 @@ hints! {
     A_FIELD = "A field of the file" {
         what: "The name and the value that the template gives to these bytes. Click it to mark them at the left.",
         why: "You see which bytes belong to which value.",
-        when: "When you want to change the value, or check whether the template is right.",
+        when: "When you want to change the value above the tree, or check whether the template is right.",
+    }
+    FIELD_CHOICE = "The names of the value" {
+        what: "The template gives names to the values that this field can have. Choose one, and the bytes are changed to match.",
+        why: "You need not know which number stands for what.",
+        when: "When you want another of the known values here.",
     }
     SEARCH_TEXTS = "Search the texts" {
         what: "Shows only the texts that have these letters in them. Large and small letters are the same.",

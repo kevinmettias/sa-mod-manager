@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use eframe::egui;
 use crate::byte_editing::source::{ByteSource, FileBytes};
-use crate::byte_templates::{Outcome, RunOptions};
+use crate::byte_templates::{Field, Outcome, RunOptions};
 use crate::prelude::AppError;
 use crate::workspace::byte_files::HeldBytes;
 use crate::workspace::file_templates::{KnownTemplate, find_template, fitting_templates, read_template};
@@ -22,13 +22,10 @@ const MOST_COPIED: u64 = 128 * 1024 * 1024;
 pub(crate) struct TemplateRow
 {
     pub(crate) depth: usize,
-    pub(crate) name: String,
-    pub(crate) type_name: String,
-    pub(crate) at: u64,
-    pub(crate) length: u64,
+    /// Without those in it, which have rows of their own.
+    pub(crate) field: Field,
+    /// The value as one line.
     pub(crate) value: String,
-    pub(crate) comment: String,
-    pub(crate) color: Option<[u8; 3]>,
     pub(crate) has_children: bool,
 }
 
@@ -44,6 +41,10 @@ pub(crate) struct TemplateRun
     /// What the template said, and why it stopped, when it did.
     pub(crate) messages: Vec<String>,
     pub(crate) fault: Option<String>,
+    /// The row that was clicked last.
+    pub(crate) chosen: Option<usize>,
+    /// How many bytes the file had. When it has another number, the places are not known any more.
+    end: u64,
 }
 
 impl TemplateRun
@@ -54,13 +55,8 @@ impl TemplateRun
             let field = walked.field;
             return TemplateRow {
                 depth: walked.depth,
-                name: field.name.clone(),
-                type_name: field.type_name.clone(),
-                at: field.at,
-                length: field.length,
+                field: without_children(field),
                 value: field.shown_value(source),
-                comment: field.comment.clone().unwrap_or_default(),
-                color: field.color,
                 has_children: field.children.iter().any(|child| return !child.is_hidden),
             };
         });
@@ -70,6 +66,7 @@ impl TemplateRun
             rows: rows.collect(),
             messages: outcome.messages.iter().map(|message| return message.text.clone()).chain(outputs).collect(),
             fault: outcome.fault.as_ref().map(ToString::to_string),
+            end: source.end(),
             ..Self::default()
         };
         // A file is often one structure as a whole, which says little while it is folded.
@@ -110,13 +107,48 @@ impl TemplateRun
         self.list();
     }
 
+    /// Stay as it was with what an earlier run over the same file showed: what is unfolded, and the row that is chosen.
+    fn stay_like(&mut self, earlier: Self)
+    {
+        let is_same = self.name == earlier.name && self.rows.len() == earlier.rows.len();
+        if is_same
+        {
+            (self.unfolded, self.chosen) = (earlier.unfolded, earlier.chosen);
+            self.list();
+        }
+    }
+
     /// The fields without others in them that are in this stretch, with the colour the template gives them.
     pub(crate) fn fields_in(&self, stretch: &std::ops::Range<u64>) -> Vec<(std::ops::Range<u64>, Option<[u8; 3]>)>
     {
-        let fields = self.rows.iter().filter(|row| return !row.has_children && row.at < stretch.end);
-        let places = fields.map(|row| return (row.at..row.at.saturating_add(row.length), row.color));
+        let fields = self.rows.iter().filter(|row| return !row.has_children && row.field.at < stretch.end);
+        let places = fields.map(|row| return (row.place(), row.field.color));
         return places.filter(|(place, _)| return place.end > stretch.start).collect();
     }
+}
+
+impl TemplateRow
+{
+    pub(crate) fn place(&self) -> std::ops::Range<u64>
+    {
+        return self.field.at..self.field.at.saturating_add(self.field.length);
+    }
+}
+
+fn without_children(field: &Field) -> Field
+{
+    return Field {
+        name: field.name.clone(),
+        type_name: field.type_name.clone(),
+        at: field.at,
+        length: field.length,
+        value: field.value.clone(),
+        shown: field.shown.clone(),
+        color: field.color,
+        comment: field.comment.clone(),
+        is_hidden: field.is_hidden,
+        children: Vec::new(),
+    };
 }
 
 /// The templates of the page: which fit the open file, and the one that was run.
@@ -174,13 +206,66 @@ impl BytesPanelState
         if let Some(done) = templates.running.as_ref().and_then(Job::take)
         {
             templates.running = None;
-            templates.run = Some(done?);
+            let mut run = done?;
+            if let Some(earlier) = templates.run.take()
+            {
+                run.stay_like(earlier);
+            }
+            templates.run = Some(run);
         }
         return Ok(());
     }
 
     /// Run the template that this names, a file or one that is known.
     pub(crate) fn run_template(&mut self, context: &egui::Context, template: &Path) -> Result<(), AppError>
+    {
+        self.templates.run = None;
+        return self.begin_template(context, template);
+    }
+
+    /// Run a template to its end, and choose the first field of that name. For a picture, which cannot click.
+    pub(super) fn show_template_with(&mut self, template: &Path, field: &str) -> Result<(), AppError>
+    {
+        let context = egui::Context::default();
+        self.run_template(&context, template)?;
+        while self.templates.running.is_some()
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            self.follow_templates(&context)?;
+        }
+        if let Some(run) = &mut self.templates.run
+        {
+            run.chosen = run.rows.iter().position(|row| return row.field.name == field);
+        }
+        return Ok(());
+    }
+
+    /// Run the last template once more. What it found before is shown until it is done.
+    pub(crate) fn run_template_again(&mut self, context: &egui::Context) -> Result<(), AppError>
+    {
+        return self.templates.last.clone().map_or(Ok(()), |last| return self.begin_template(context, &last));
+    }
+
+    /// Let the chosen field say `text`. The template is run again, as others can depend on it.
+    pub(crate) fn write_field(&mut self, context: &egui::Context, text: &str) -> Result<(), AppError>
+    {
+        let row = self.templates.run.as_ref().and_then(|run| return Some((run.end, run.rows.get(run.chosen?)?.field.clone())));
+        let Some(((end, field), open)) = row.zip(self.open.as_mut()) else
+        {
+            return Ok(());
+        };
+        let document = &mut open.file.document;
+        if document.end() != end
+        {
+            return Err(AppError::Usage("bytes were put in or taken out since the template was run; run it again first".to_string()));
+        }
+        let bytes = field.changed(text, document).map_err(AppError::Usage)?;
+        document.replace_all(&field.name, &[(field.at..field.at.saturating_add(field.length), bytes)]).map_err(AppError::Usage)?;
+        self.go_to(field.at, field.length.max(1));
+        return self.run_template_again(context);
+    }
+
+    fn begin_template(&mut self, context: &egui::Context, template: &Path) -> Result<(), AppError>
     {
         let Some(open) = &self.open else
         {
@@ -189,7 +274,6 @@ impl BytesPanelState
         let path = find_template(&template.to_string_lossy())?;
         let source = content(open)?;
         self.templates.last = Some(path.clone());
-        self.templates.run = None;
         self.templates.running = Some(Job::begin(context, move |_| {
             let template = read_template(&path)?;
             let options = RunOptions { most_fields: MOST_FIELDS, most_steps: MOST_STEPS, ..RunOptions::default() };
@@ -214,7 +298,7 @@ mod tests
 
     fn names(run: &TemplateRun) -> Vec<&str>
     {
-        return run.listed.iter().filter_map(|index| return run.rows.get(*index)).map(|row| return row.name.as_str()).collect();
+        return run.listed.iter().filter_map(|index| return run.rows.get(*index)).map(|row| return row.field.name.as_str()).collect();
     }
 
     #[test]
@@ -237,5 +321,20 @@ mod tests
         assert_eq!(names(&run), ["whole", "one", "two"]);
         let places: Vec<_> = run.fields_in(&(1..2)).into_iter().map(|(place, _)| return place).collect();
         assert_eq!(places, [1..2], "only what lies there, and not the structure around it");
+    }
+
+    #[test]
+    fn a_second_run_looks_like_the_one_before_unless_it_found_other_fields()
+    {
+        let text = "struct Pair { u8 one; u8 two; };\nPair first @ 0;\nPair second @ 2;";
+        let mut earlier = run(text, vec![1, 2, 3, 4]);
+        earlier.fold_or_unfold(3);
+        earlier.chosen = Some(4);
+        let mut later = run(text, vec![1, 2, 9, 4]);
+        later.stay_like(earlier.clone());
+        assert_eq!((names(&later), later.chosen), (vec!["first", "second", "one", "two"], Some(4)));
+        let mut other = run("u8 one @ 0;", vec![1, 2, 3, 4]);
+        other.stay_like(earlier);
+        assert_eq!((names(&other), other.chosen), (vec!["one"], None));
     }
 }

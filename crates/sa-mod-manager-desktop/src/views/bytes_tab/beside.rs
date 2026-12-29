@@ -191,7 +191,7 @@ fn meaning_of(name: &str) -> String
 }
 
 /// A field with a value that is there. Returns what was typed instead, once Enter is pressed.
-fn typed_over(ui: &mut egui::Ui, name: &str, at: u64, text: &str) -> Option<String>
+pub(super) fn typed_over(ui: &mut egui::Ui, name: &str, at: u64, text: &str) -> Option<String>
 {
     let id = ui.id().with((name, at));
     let mut typed = ui.data(|data| return data.get_temp::<String>(id)).unwrap_or_else(|| return text.to_string());

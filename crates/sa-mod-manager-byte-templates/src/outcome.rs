@@ -1,5 +1,6 @@
 //! What running a template comes to: fields, messages, and maybe a fault.
 
+mod naming;
 mod places;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]

@@ -215,6 +215,19 @@ fn the_named_places_of_a_save_go_out_as_a_template_and_come_back()
         };
         assert_eq!(places(found["fields"].as_array().expect("fields"), "at"), places(known, "offset"), "{format}");
     }
+    // Names with a number in them make lists, whose columns have names as well.
+    let lists = read(&["hex", "rows", copy, "--json"]);
+    let list = lists.as_array().and_then(|lists| return lists.iter().max_by_key(|list| return list["length"].as_u64())).expect("a list");
+    let name = list["name"].as_str().expect("a name");
+    let table = read(&["hex", "rows", copy, "--search", name, "--all", "--limit", "1", "--json"]);
+    assert_eq!((&table["from"], &table["count"]), (&list["from"], &list["count"]), "{name}");
+    let named: Vec<&serde_json::Value> = table["columns"].as_array().expect("columns").iter().filter(|column| return column["name"].is_string()).collect();
+    assert!(!named.is_empty(), "{table}");
+    let is_known = |column: &serde_json::Value| {
+        let at = table["from"].as_u64().unwrap_or(0) + column["offset"].as_u64().unwrap_or(0);
+        return known.iter().any(|field| return field["offset"].as_u64() == Some(at) && field["length"] == column["length"]);
+    };
+    assert!(named.iter().all(|column| return is_known(column)), "{table}");
 }
 
 /// A small program of Windows itself, which is only read.
@@ -565,6 +578,68 @@ fn a_list_of_equal_records_is_shown_as_a_table()
     let shown = out(&root, &["hex", "rows", file, "--at", "204", "--every", "16", "--length", "5"]);
     assert!(shown.starts_with("5 records of 16 bytes from 0xcc on") && shown.contains("2 columns are the same"), "{shown}");
     assert!(refusal(&root, &["hex", "rows", file]).contains("--at says where"));
+}
+
+#[test]
+fn the_values_of_a_list_are_changed_here_and_in_a_spreadsheet()
+{
+    let root = temp_root("hex-rows-changed");
+    let mut save = vec![0xEE; 200];
+    for index in 0..12_u32
+    {
+        save.extend((100 + index).to_le_bytes());
+        save.extend((index * 700 + 90_000).to_le_bytes());
+        save.extend([0; 8]);
+    }
+    // An empty place at its end.
+    save.extend([0; 16]);
+    let path = root.join("some.sav");
+    fs::write(&path, &save).expect("the save");
+    let file = path.to_str().expect("a plain path");
+    let list = ["hex", "rows", file, "--at", "200", "--every", "16", "--length", "13"];
+    let with = |more: &[&str]| return out(&root, &[list.as_slice(), more].concat());
+    let second = |row: usize| return u32::from_le_bytes(fs::read(&path).expect("the save")[204 + row * 16..208 + row * 16].try_into().expect("four"));
+    let dry = with(&["--set", "+4=5", "--dry-run"]);
+    assert!(dry.contains("12 of 13 records change") && dry.contains("1 are empty and left alone") && dry.contains("nothing was written"), "{dry}");
+    with(&["--set", "+4=777", "--row", "2..3"]);
+    assert_eq!([0, 1, 2, 3].map(second), [90_000, 777, 777, 92_100]);
+    let table = root.join("list.csv");
+    let table_name = table.to_str().expect("a plain path");
+    with(&["--export", "csv", "--out", table_name]);
+    let text = fs::read_to_string(&table).expect("the table");
+    assert!(text.starts_with("record,at,i32 +0,i32 +4\n1,0xC8,100,90000\n2,0xD8,101,777\n"), "{text}");
+    fs::write(&table, text.replace("101,777", "101,42")).expect("changed");
+    let taken = out(&root, &["hex", "rows", file, "--import", table_name]);
+    assert!(taken.contains("1 values are different"), "{taken}");
+    assert_eq!([1, 2].map(second), [42, 777]);
+    let refused = |more: &[&str]| return refusal(&root, &[list.as_slice(), more].concat());
+    assert!(refused(&["--set", "+5=1"]).contains("there are +0, +4"));
+    assert!(refused(&["--set", "+4=1", "--row", "14"]).contains("only 13 records"));
+    assert!(refused(&["--set", "+4=1", "--row", "0"]).contains("the first is 1"));
+    assert!(refused(&["--set", "4"]).contains("such as +8=1000"));
+    let read = with(&["--as", "+4=u16", "--row", "1"]);
+    assert!(read.contains("+4") && read.contains("+6") && read.contains("u16"), "{read}");
+}
+
+#[test]
+fn a_field_that_a_template_finds_is_changed_by_its_name()
+{
+    let root = temp_root("hex-template-set");
+    let path = root.join("some.sav");
+    fs::write(&path, [2, 0, 100, 0, 60, 0, 1]).expect("the save");
+    let template = root.join("made.hexpat");
+    fs::write(&template, "enum Gang : u8 { Grove = 1, Ballas = 5 };\nstruct Man { u16 health; };\nstruct All { u16 count; Man men[count]; Gang gang; };\nAll all @ 0;").expect("the template");
+    let (file, with) = (path.to_str().expect("a plain path"), template.to_str().expect("a plain path"));
+    let told = out(&root, &["hex", "template", file, "--with", with, "--set", "men[1].health=999"]);
+    assert!(told.contains("all.men[1].health was 60"), "{told}");
+    out(&root, &["hex", "template", file, "--with", with, "--set", "gang=Ballas"]);
+    assert_eq!(fs::read(&path).expect("the save"), [2, 0, 100, 0, 0xE7, 3, 5]);
+    out(&root, &["hex", "undo", file]);
+    assert_eq!(fs::read(&path).expect("the save")[6], 1);
+    let refused = |set: &str| return refusal(&root, &["hex", "template", file, "--with", with, "--set", set]);
+    assert!(refused("health=1").contains("all.men[0].health, all.men[1].health"));
+    assert!(refused("money=1").contains("no field called `money`"));
+    assert!(refused("gang=Police").contains("Grove, Ballas"));
 }
 
 #[test]

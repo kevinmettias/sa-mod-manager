@@ -171,9 +171,9 @@ fn named_at(panel: &BytesPanelState, at: u64) -> Option<(String, String)>
         return Some((note.name.clone(), note.value(&open.file.document).unwrap_or_default()));
     }
     let run = panel.templates.run.as_ref().filter(|_| return panel.side == BytesSide::Template);
-    if let Some(row) = run.and_then(|run| return run.rows.iter().find(|row| return !row.has_children && (row.at..row.at.saturating_add(row.length)).contains(&at)))
+    if let Some(row) = run.and_then(|run| return run.rows.iter().find(|row| return !row.has_children && row.place().contains(&at)))
     {
-        return Some((row.name.clone(), row.value.clone()));
+        return Some((row.field.name.clone(), row.value.clone()));
     }
     return panel.field_at(at).map(|field| return (field.path.clone(), field.shown()));
 }

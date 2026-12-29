@@ -1,11 +1,17 @@
 //! Rows of equal records: the vehicles in a garage, the weapons, the people of a save. Each has the same length, and
 //! much of what is in one is in the next at the same place too. So the length can be found, and with it a table.
 
+mod known;
+mod spreadsheet;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub use self::known::{KnownList, NamedPlace, known_lists};
+pub use self::spreadsheet::{changes_of_spreadsheet, spreadsheet};
+
 use crate::source::ByteSource;
+use std::ops::Range;
 use crate::values::{Endian, NumberKind, TextKind, ValueKind};
 
 /// So much on both sides of a place is looked at.
@@ -45,7 +51,13 @@ pub struct Records
     /// The number of records stands right before them, as games write it.
     pub has_count: bool,
     pub columns: Vec<Column>,
+    /// What stands in a column, by how far it is from the beginning of a record. Only somebody who knows the list can
+    /// say so, and a list that was found has none.
+    pub names: Vec<(usize, String)>,
 }
+
+/// A stretch, and the bytes that are to be there.
+pub type Change = (Range<u64>, Vec<u8>);
 
 /// What stands in every record at the same place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +87,82 @@ impl Records
     {
         let bytes = source.bytes_up_to(self.place(row, column), column.length);
         return column.kind.show(&bytes).unwrap_or_default();
+    }
+
+    /// What a column is called.
+    #[must_use]
+    pub fn name(&self, column: &Column) -> Option<&str>
+    {
+        return self.names.iter().find(|(offset, _)| return *offset == column.offset).map(|(_, name)| return name.as_str());
+    }
+
+    /// The column that `text` means: its name, or how far it is from the beginning of a record, such as `+1C`.
+    #[must_use]
+    pub fn column(&self, text: &str) -> Option<&Column>
+    {
+        let text = text.trim();
+        let offset = match text.strip_prefix('+')
+        {
+            Some(offset) => usize::from_str_radix(offset, 16).ok()?,
+            None => self.names.iter().find(|(_, name)| return name.eq_ignore_ascii_case(text)).map(|(offset, _)| return *offset)?,
+        };
+        return self.columns.iter().find(|column| return column.offset == offset);
+    }
+
+    /// Read what stands at the beginning of a column as another kind. A number that is shorter than the column stands in
+    /// it several times, and one that is longer takes in what follows.
+    ///
+    /// # Errors
+    /// When a record has no room for such a number there.
+    pub fn read_as(&mut self, source: &dyn ByteSource, column: &Column, kind: ValueKind) -> Result<(), String>
+    {
+        let first = self.columns.iter().position(|known| return known.offset == column.offset).ok_or("there is no such column")?;
+        let wide = kind.length().unwrap_or(column.length).max(1);
+        let mut end = column.offset.saturating_add(column.length);
+        let mut last = first;
+        while end < column.offset.saturating_add(wide)
+        {
+            last = last.saturating_add(1);
+            let next = self.columns.get(last).ok_or_else(|| return format!("a record ends before {} fits there", kind.id()))?;
+            end = next.offset.saturating_add(next.length);
+        }
+        let mut new = Vec::new();
+        let mut offset = column.offset;
+        while offset < end
+        {
+            let is_whole = offset.saturating_add(wide) <= end;
+            let (length, kind) = if is_whole { (wide, kind) } else { (1, ValueKind::Number(NumberKind::U8, Endian::Little)) };
+            new.push(Column { offset, length, kind, is_same: self.is_same(source, offset, length) });
+            offset = offset.saturating_add(length);
+        }
+        self.columns.splice(first..=last, new);
+        return Ok(());
+    }
+
+    fn is_same(&self, source: &dyn ByteSource, offset: usize, length: usize) -> bool
+    {
+        let place = |row: u64| return self.place(row, &Column { offset, length, kind: ValueKind::Bytes, is_same: false });
+        let first = source.bytes_up_to(place(0), length);
+        return (1..self.count.min(TOLD_BY)).all(|row| return source.bytes_up_to(place(row), length) == first);
+    }
+
+    /// The rows that are in use. One of zeros only is an empty place in the list.
+    pub fn used_rows(&self, source: &dyn ByteSource) -> impl Iterator<Item = u64>
+    {
+        let start = |row: u64| return self.from.saturating_add(row.saturating_mul(u64::try_from(self.length).unwrap_or(0)));
+        return (0..self.count).filter(move |row| return source.bytes_up_to(start(*row), self.length).iter().any(|byte| return *byte != 0));
+    }
+
+    /// What has to be written so that a column says `text` in these rows. Where it says so already, nothing has to be.
+    ///
+    /// # Errors
+    /// When `text` is no value for that column.
+    pub fn written(&self, source: &dyn ByteSource, column: &Column, rows: impl Iterator<Item = u64>, text: &str) -> Result<Vec<Change>, String>
+    {
+        let bytes = column.kind.encode_for(text, column.length)?;
+        let cells = rows.filter(|row| return *row < self.count).map(|row| return self.place(row, column));
+        let differing = cells.filter(|at| return source.bytes_up_to(*at, column.length) != bytes);
+        return Ok(differing.map(|at| return (at..at.saturating_add(u64::try_from(column.length).unwrap_or(0)), bytes.clone())).collect());
     }
 
     /// How many bytes of a record stand in columns that make sense: names, real numbers, and whole ones that do not all
@@ -109,7 +197,7 @@ impl Records
             return u64::try_from(rows).unwrap_or(1);
         }).min(most);
         let has_count = from.checked_sub(4).and_then(|before| return number_at(source, before)) == Some(count);
-        return Self { from, length, count, has_count, columns: columns(source, from, length, count) };
+        return Self { from, length, count, has_count, columns: columns(source, from, length, count), names: Vec::new() };
     }
 
     /// The list that a place is in, with records of the given length or of the most likely one. Nothing when there is
@@ -121,7 +209,7 @@ impl Records
         let lengths = length.map_or_else(|| return lengths_in(&bytes, cursor), |length| return vec![length]);
         let list = lengths.into_iter().filter(|length| return *length > 0).filter_map(|length| return List::around(&bytes, cursor, length)).find(|list| return list.count >= FEWEST_ROWS)?;
         let from = start.saturating_add(u64::try_from(list.from).ok()?);
-        let at = |from: u64| return Self { from, length: list.length, count: list.count, has_count: list.has_count, columns: columns(source, from, list.length, list.count) };
+        let at = |from: u64| return Self { from, length: list.length, count: list.count, has_count: list.has_count, columns: columns(source, from, list.length, list.count), names: Vec::new() };
         if list.has_count || !list.length.is_multiple_of(4)
         {
             return Some(at(from));

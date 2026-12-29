@@ -379,12 +379,7 @@ fn apply_view(
             (ui.bytes.search_kind, ui.bytes.search) = ("text".to_string(), sought.to_string());
             ui.bytes.find_in_many(&egui::Context::default(), Path::new(folder), Some(PathBuf::from(folder)))?;
         }
-        "bytes-at" | "bytes-mark" | "bytes-follow" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" => ui.bytes.look(key, value)?,
-        "bytes-template" =>
-        {
-            ui.bytes.look("bytes-side", "template")?;
-            ui.bytes.run_template(&egui::Context::default(), Path::new(value))?;
-        }
+        "bytes-at" | "bytes-mark" | "bytes-follow" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" | "bytes-template" => ui.bytes.look(key, value)?,
         "memory-place" => ui.memory.place = value.to_string(),
         "memory-search" => ui.memory.table_search = value.to_string(),
         "editor-names" => ui.save_editor.named_search = value.to_string(),

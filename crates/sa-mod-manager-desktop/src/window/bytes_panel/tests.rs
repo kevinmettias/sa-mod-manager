@@ -400,6 +400,114 @@ fn the_list_around_the_cursor_becomes_a_table()
 }
 
 #[test]
+fn the_values_of_a_table_are_changed_one_by_one_in_all_records_and_in_a_spreadsheet()
+{
+    let mut save = vec![0xEE_u8; 200];
+    for index in 1..11_u8
+    {
+        save.extend([index, 0, 0, 0, 0x40, index.wrapping_mul(9), 1, 0, 200_u8.wrapping_sub(index), 3, 0, 0, 7, 0, 0, 0]);
+    }
+    // Two empty places at its end.
+    save.extend([0; 32]);
+    save.extend([0xDD; 200]);
+    let (mut panel, path) = opened("bytes-rows-changed", &save);
+    let document = |panel: &BytesPanelState| return panel.open.as_ref().map(|open| return open.file.document.bytes_up_to(0, 1000)).unwrap_or_default();
+    let list = panel.open.as_ref().map(|open| return crate::byte_editing::records::Records::given(&open.file.document, 200, 16, Some(12))).expect("a list");
+    panel.rows.found = Some(super::rows::FoundRows { at: 200, list: Some(list.clone()), lengths: vec![16] });
+    let column = list.columns.iter().find(|column| return column.offset == 8).copied().expect("a column");
+    // The cursor in the third record.
+    panel.go_to(200 + 2 * 16 + 9, 1);
+    assert_eq!(panel.chosen_cell(), Some((2, column)));
+    panel.write_cell("5000").expect("written");
+    assert_eq!(document(&panel).get(240..244), Some(5000_i32.to_le_bytes().as_slice()));
+    panel.write_column().expect("written");
+    assert_eq!(panel.rows.said, "9 other records changed; 2 are empty and were left alone");
+    let now = document(&panel);
+    assert!((0..10).all(|row| return now.get(208 + row * 16..212 + row * 16) == Some(5000_i32.to_le_bytes().as_slice())));
+    assert_eq!(now.get(360..392), Some([0; 32].as_slice()));
+    // One step back takes all of them back.
+    panel.undo();
+    assert_eq!(document(&panel).get(208..210), Some([199, 3].as_slice()));
+    let table = path.with_file_name("table.csv");
+    panel.save_spreadsheet(&table).expect("written out");
+    let text = std::fs::read_to_string(&table).expect("the table");
+    std::fs::write(&table, text.replace(",5000", ",77")).expect("changed");
+    panel.take_spreadsheet(&table).expect("taken over");
+    assert_eq!((document(&panel).get(240), panel.rows.said.as_str()), (Some(&77), "1 values changed. Write puts them into the file"));
+    panel.take_spreadsheet(&table).expect("taken over");
+    assert_eq!(panel.rows.said, "Nothing in it is different");
+    assert!(panel.write_cell("many").is_err());
+    panel.go_to(241, 1);
+    panel.read_column_as("u16").expect("it fits");
+    assert_eq!(panel.chosen_cell().map(|(row, column)| return (row, column.offset, column.length)), Some((2, 8, 2)));
+    panel.go_to(10, 1);
+    assert_eq!(panel.chosen_cell(), None);
+}
+
+#[test]
+fn a_list_that_has_names_is_shown_without_a_search()
+{
+    let (mut panel, _) = opened("bytes-known-list", &[0, 0, 5, 1, 6, 2, 7, 3, 0]);
+    let places: Vec<_> = (0..3_u64).map(|index| {
+        let kind = crate::byte_editing::values::ValueKind::parse("u8").expect("known");
+        return crate::byte_editing::records::NamedPlace { name: format!("cars[{index}].model"), at: 2 + index * 2, length: 1, kind };
+    }).collect();
+    panel.open.as_mut().expect("a file").lists = crate::byte_editing::records::known_lists(&places);
+    panel.find_rows(&eframe::egui::Context::default(), 5, None).expect("found");
+    assert!(!panel.rows.is_busy(), "nothing has to be searched");
+    let list = panel.rows.found.as_ref().and_then(|found| return found.list.clone()).expect("a list");
+    assert_eq!((list.from, list.length, list.count, list.names.clone()), (2, 2, 3, vec![(0, "model".to_string())]));
+    panel.go_to(4, 1);
+    panel.write_cell("60").expect("written");
+    assert_eq!(content(&panel), [0, 0, 5, 1, 60, 2, 7, 3, 0]);
+}
+
+#[test]
+fn a_field_of_a_template_is_typed_over_and_the_template_reads_the_file_again()
+{
+    let (mut panel, path) = opened("bytes-field", &[2, 0, 100, 0, 1, 0, 0, 0]);
+    let template = path.with_file_name("made.hexpat");
+    std::fs::write(&template, "enum Gang : u8 { Grove = 1, Ballas = 5 };\nstruct Man { u16 health; };\nstruct All { u16 count; Man men[count]; };\nAll all @ 0;\nGang gang @ 7;").expect("the template");
+    let context = eframe::egui::Context::default();
+    let wait = |panel: &mut BytesPanelState| {
+        for _ in 0..4000
+        {
+            panel.follow_templates(&context).expect("followed");
+            if !panel.templates.is_busy()
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("it takes too long");
+    };
+    let choose = |panel: &mut BytesPanelState, name: &str| {
+        let run = panel.templates.run.as_mut().expect("it ran");
+        run.chosen = run.rows.iter().position(|row| return row.field.name == name);
+        assert!(run.chosen.is_some(), "{name}");
+    };
+    let values = |panel: &BytesPanelState| return panel.templates.run.iter().flat_map(|run| return &run.rows).filter(|row| return !row.value.is_empty()).map(|row| return row.value.clone()).collect::<Vec<_>>();
+    panel.run_template(&context, &template).expect("begun");
+    wait(&mut panel);
+    assert_eq!(values(&panel), ["2", "100", "1", "0"]);
+    choose(&mut panel, "gang");
+    panel.write_field(&context, "Ballas").expect("written");
+    wait(&mut panel);
+    assert_eq!(values(&panel), ["2", "100", "1", "Ballas (5)"]);
+    // Another number of men makes other fields of the same bytes.
+    choose(&mut panel, "count");
+    panel.write_field(&context, "1").expect("written");
+    wait(&mut panel);
+    assert_eq!(values(&panel), ["1", "100", "Ballas (5)"]);
+    // After bytes were put in, the places are other ones.
+    choose(&mut panel, "gang");
+    panel.go_to(0, 1);
+    panel.is_inserting = true;
+    panel.type_byte(9).expect("typed");
+    assert!(panel.write_field(&context, "Grove").is_err());
+}
+
+#[test]
 fn the_saves_of_a_game_are_followed_and_what_changes_anyway_is_left_out()
 {
     let save = |clock: u8, money: u8| {
@@ -430,6 +538,7 @@ fn the_saves_of_a_game_are_followed_and_what_changes_anyway_is_left_out()
     std::fs::write(&path, save(2, 50)).expect("the save");
     wait(&mut panel);
     assert_eq!((places(&panel), panel.side), (vec![20], BytesSide::Compared));
+    assert!(panel.is_beside_the_save_before());
     panel.ignore_differences().expect("left out");
     assert_eq!(places(&panel), [] as [u64; 0]);
     // Then something was bought, and the game writes a new file.
@@ -439,6 +548,8 @@ fn the_saves_of_a_game_are_followed_and_what_changes_anyway_is_left_out()
     assert_eq!((places(&panel), panel.open.as_ref().map(|open| return open.file.path().to_path_buf())), (vec![100], Some(next)));
     panel.ignore_nothing().expect("shown");
     assert_eq!(places(&panel), [20, 100]);
+    panel.compare_with(&path).expect("compared");
+    assert!(!panel.is_beside_the_save_before(), "this file was chosen");
     // What the manager writes itself is no save of the game.
     panel.go_to(100, 1);
     panel.type_byte(99).expect("typed");

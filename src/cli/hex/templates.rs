@@ -8,9 +8,11 @@ use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::byte_files::ByteFile;
 use crate::workspace::byte_tools::exported_template;
 use crate::workspace::file_templates::{find_template, fitting_templates, known_templates, own_template_folder, read_template};
-use super::{Given, count, file, limit, print_json_report, told};
+use super::{Given, count, file, finish, limit, print_json_report, told, usage_error};
 
 const USUAL_FIELDS: usize = 200;
+/// So many names are said when several fields could be meant.
+const MOST_NAMED: usize = 8;
 
 fn template_for(given: &Given, file: &ByteFile) -> Result<PathBuf, AppError>
 {
@@ -39,7 +41,38 @@ pub(super) fn run(mut given: Given) -> Result<(), AppError>
     }
     let path = template_for(&given, &file)?;
     let start = given.parsed("--at", parse_place)?.unwrap_or(0);
+    if let Some(asked) = given.value("--set")
+    {
+        return set(&given, file, &path, start, asked);
+    }
     return run_over(&given, &path, &file.document, start);
+}
+
+/// `cars[3].health=1000`: write a new value into a field that the template finds.
+fn set(given: &Given, mut file: ByteFile, template: &Path, start: u64, asked: &str) -> Result<(), AppError>
+{
+    let (name, value) = asked.split_once('=').ok_or_else(|| return usage_error("--set names a field and its new value, such as cars[3].health=1000"))?;
+    let outcome = read_template(template)?.run(&file.document, &RunOptions { start, ..RunOptions::default() });
+    let found = outcome.named(name);
+    let (whole, field) = match found.as_slice()
+    {
+        [one] => one,
+        [] =>
+        {
+            let why = outcome.fault.as_ref().map(|fault| return format!("; the template stopped at {fault}")).unwrap_or_default();
+            return Err(told(format!("{} finds no field called `{name}`{why}", template.display())));
+        }
+        several =>
+        {
+            let names: Vec<&str> = several.iter().take(MOST_NAMED).map(|(whole, _)| return whole.as_str()).collect();
+            return Err(told(format!("{} fields are called `{name}`; say more of the name: {}", several.len(), names.join(", "))));
+        }
+    };
+    let before = field.shown_value(&file.document);
+    let bytes = field.changed(value, &file.document).map_err(told)?;
+    file.document.overwrite(field.at, &bytes).map_err(told)?;
+    println!("{whole} was {before}");
+    return finish(given, file, &format!("hex template {whole}={value}"));
 }
 
 /// Run a template over a file, or over the memory of a game, and list what it finds.

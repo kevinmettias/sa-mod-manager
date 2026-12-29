@@ -19,7 +19,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex checksum` | a list of `rule`, `way`, `at`, `length` |
 | `hex follow` | a list of `at` (in the first file), `places` (one for each file), `from_end`, `type`, `times` (kept so many times as large), `values` (one for each file), `name` |
 | `hex key` | `key`, `length`, `from`, `is_text`, or null when there is none |
-| `hex rows` | `from`, `length` (of a record), `count`, `has_count` (the number stands before the list), `columns` with `offset`, `length`, `type`, `is_same`, and `rows` with `at`, `cells` |
+| `hex rows` | `from`, `length` (of a record), `count`, `has_count` (the number stands before the list), `columns` with `offset`, `name`, `length`, `type`, `is_same`, and `rows` with `at`, `cells`; without `--at` and `--search` the lists that have names, each with `name`, `from`, `length`, `count` |
 | `hex strings` | a list of `at`, `kind`, `text` |
 | `hex files` | a list of `at`, `length`, `kind`, `name`, `note`, `unpacked_length`, `unpacked_kind`; `written` is the path with `--files`. For a folder or `--mods`: `searched`, `in` with `mod`, `file`, `files`, and `not_read` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |

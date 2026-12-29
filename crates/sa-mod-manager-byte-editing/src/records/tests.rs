@@ -109,3 +109,24 @@ fn a_list_can_be_given_by_hand()
     assert_eq!(Records::given(&save, 704, 48, Some(9999)).count, (save.len() as u64 - 704) / 48, "no more than there are");
     assert_eq!(Records::given(&save, 5000, 48, None).count, 0);
 }
+
+#[test]
+fn a_column_is_read_as_another_kind()
+{
+    let bytes: Vec<u8> = (0..5_u8).flat_map(|row| return [row, 0, 7, 0, 1, 2, 3, 4, 0, 0, 128, 63]).collect();
+    let mut list = Records::given(&bytes, 0, 12, Some(5));
+    list.columns = [(0, 4), (4, 1), (5, 3), (8, 4)].map(|(offset, length)| return Column { offset, length, kind: ValueKind::Bytes, is_same: false }).to_vec();
+    let kind = |name: &str| return ValueKind::parse(name).expect("known");
+    let first = list.columns[0];
+    list.read_as(&bytes, &first, kind("u16")).expect("it fits");
+    let second = list.columns[2];
+    list.read_as(&bytes, &second, kind("u16")).expect("it fits");
+    let last = *list.columns.last().expect("a column");
+    list.read_as(&bytes, &last, kind("f32")).expect("it fits");
+    let told: Vec<_> = list.columns.iter().map(|column| return (column.offset, column.kind.id(), column.is_same, list.cell(&bytes, 3, column))).collect();
+    let told: Vec<_> = told.iter().map(|(offset, kind, is_same, cell)| return (*offset, kind.as_str(), *is_same, cell.as_str())).collect();
+    // One that is longer than the column takes in the next, and of what is left over each half is one.
+    assert_eq!(told, [(0, "u16", false, "3"), (2, "u16", true, "7"), (4, "u16", true, "513"), (6, "u16", true, "1027"), (8, "f32", true, "1")]);
+    assert!(list.read_as(&bytes, &last, kind("f64")).is_err());
+    assert!(list.read_as(&bytes, &Column { offset: 1, ..last }, kind("u8")).is_err());
+}

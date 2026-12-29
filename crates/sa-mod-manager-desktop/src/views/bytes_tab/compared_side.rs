@@ -24,8 +24,12 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         let is_here = difference.first.is_empty() && difference.first.start == marked.start;
         return is_here || difference.first.start < marked.end && marked.start < difference.first.end;
     });
-    ui.label(theme::strong(ui, compared.path.file_name().unwrap_or_default().to_string_lossy(), theme::SMALL_SIZE)).explained(hints::OTHER_FILE.now(compared.path.display().to_string()));
-    ui.label(theme::muted(ui, if count == 0 { "The files are the same".to_string() } else { format!("{}{more} places differ: here \u{2192} there", thousands(count)) }));
+    let is_before = panel.is_beside_the_save_before();
+    let other_name = compared.path.file_name().unwrap_or_default().to_string_lossy();
+    let title = if is_before { format!("Since the save before, {other_name}") } else { other_name.into_owned() };
+    ui.label(theme::strong(ui, title, theme::SMALL_SIZE)).explained(hints::OTHER_FILE.now(compared.path.display().to_string()));
+    let sides = if is_before { "before \u{2192} now" } else { "here \u{2192} there" };
+    ui.label(theme::muted(ui, if count == 0 { "Nothing differs".to_string() } else { format!("{}{more} places differ: {sides}", thousands(count)) }));
     ui.horizontal_wrapped(|ui| {
         ui.add_enabled_ui(is_at_one, |ui| {
             let why_not = if is_at_one { "" } else { "Nothing differs in the marked part." };
@@ -54,7 +58,9 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             let length = difference.first.end.saturating_sub(difference.first.start);
             let field = panel.field_at(difference.first.start).map(|field| return format!("{}  ", field.path)).unwrap_or_default();
             let (own, other) = panel.both_sides(difference).unwrap_or_default();
-            if leading_line(ui, mono(format!("{:08X}  {field}{own} \u{2192} {other}", difference.first.start)), &hints::A_DIFFERENCE)
+            // What the game changed reads in the order in which it happened.
+            let (from, to) = if is_before { (other, own) } else { (own, other) };
+            if leading_line(ui, mono(format!("{:08X}  {field}{from} \u{2192} {to}", difference.first.start)), &hints::A_DIFFERENCE)
             {
                 goes_to = Some((difference.first.start, length));
             }

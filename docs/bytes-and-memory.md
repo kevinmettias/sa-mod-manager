@@ -37,7 +37,10 @@ A place in a file is a number, `4660` or `0x1234`.
 | Cut a file into parts, and put them together | `hex split <file> --every 1000000 --files <folder>`, `hex join <file>.001 --out <new file>` |
 | Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
 | Find where a save keeps a value that you know in two saves | `hex follow one.sav 48594 two.sav 1200`; also `up`, `down`, `changed`, `up:5`, `10..20` and `unknown`, with as many saves as you like |
-| See a list of equal records as a table: vehicles, weapons, people | `hex rows <file> --at <any place in it>`; `--every <bytes>` when you know how long a record is, with `--at` where the first begins |
+| See which lists of a save have names | `hex rows <save>`, and one of them with `--search stored_car` |
+| See any list of equal records as a table: vehicles, weapons, people | `hex rows <file> --at <any place in it>`; `--every <bytes>` when you know how long a record is, with `--at` where the first begins; `--as +8=u16` when a column holds another kind of value than was guessed |
+| Change a value in such a list | `hex rows <file> --search gang --set weapon_a=30 --row 3`, or `--at <place> --set +8=1000`; `--row 2..5` for several, and without `--row` for every record that is not empty |
+| Change the list in a spreadsheet | `hex rows <file> --at <place> --export csv --out list.csv`, and after the change there `hex rows <file> --import list.csv` |
 | See what changes in the saves each time the game writes one | `hex watch <a save>`; with `--idle 1` what changes in the next save without anything being done is left out afterwards |
 | Take over what another file has | `hex take <file> <other>`; `--at` and `--length` for one part, `--search money` for the places with that name in a save |
 | List texts | `hex strings <file> --search weapon` |
@@ -45,6 +48,7 @@ A place in a file is a number, `4660` or `0x1234`.
 | Find out which checksum a file carries, and where | `hex checksum <file>`, and with a second save of the game `hex checksum <file> <second>` for short ones |
 | Keep it right while you change the file | `hex set <file> i32:99999 --at 0x40 --checksum "crc32 0x8..end at 0x4"`, also with `replace`, `change`, `take`, `patch apply` and `script` |
 | Read a file with a template | `hex template <file>` with the one that fits, or `--with <x.hexpat or x.bt>` |
+| Change a field that the template finds | `hex template <file> --set "cars[3].health=1000"`; a value that has a name takes the name too |
 | See which parts are packed or encrypted | `hex survey <file>` |
 | Find the key that a game laid over a save | `hex key <file>`; `hex change <file> xor --with "<key>" --at <place> --out <new file>` takes it off and lays it on |
 | Copy bytes into source code | `hex copy <file> --at 0 --length 16 --as c` |
@@ -63,7 +67,9 @@ when the highest byte comes first, and `text`, `latin1`, `utf16`, `utf16be` and 
 
 **Templates.** `hex template` runs the patterns of ImHex and the binary templates of 010 Editor itself; neither has
 to be installed. It lists every field it finds with its place, type and value; `--search`, `--depth` and `--limit`
-make the list shorter. `hex templates` lists the ones that are on this computer: your own, in
+make the list shorter. `--set` writes a value into a field, named as the tree shows it: `garage.cars[3].health`, or
+as much of the end as tells it from others. On the page, click a field and type the new value above the tree; the template
+is then run again, as other fields may depend on it. `hex templates` lists the ones that are on this computer: your own, in
 `%APPDATA%\sa-mod-manager\templates`, those that packages bring along (programs of Windows, `.img` archives,
 `.dff` and `.txd` files so far), and those of the editors that are installed. The other way round,
 `hex template <save> --export hexpat` or `bt` writes what the package knows about a save as a template.
@@ -102,10 +108,13 @@ page, waits for the next save of the game, whether it writes the same file again
 is different from the one before. Clocks and counters change in every save: save once without doing anything, choose
 **These change anyway**, and from then on only what you did is shown.
 
-**Lists in a save.** `hex rows` and **Table** find the list of equal records around a place: how long a record is, where
+**Lists in a save.** Of the saves that a package describes the lists have names, and so have their columns: a save of GTA
+San Andreas has some thirty, from pickups and garages to gangs. Nothing is guessed there. For any other file `hex rows` and **Table** find the list of equal records around a place: how long a record is, where
 the list begins and ends, and what each column most likely holds. That is a good guess and no more. Checked against 30
 lists of real saves whose layout is known, about two of three lengths were right at once; the page has the other lengths
-that fit beside it, and buttons to move the beginning.
+that fit beside it, and buttons to move the beginning. Click a value there to type another one, **Same in all records**
+puts it into every record that is not empty, and **To a spreadsheet** and back changes many at once: only the values that
+are different come back. The lines may be sorted or taken out, as each says where its record is.
 
 **A save that nobody has described.** Three commands are enough to change a value in it. `hex follow` finds the place
 from what the game showed in two saves, also when a part before it has another length in each, `hex checksum` finds out how the save keeps its checksum, and

@@ -36,7 +36,7 @@ const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--profile",
         "--at", "--length", "--columns", "--type", "--limit", "--from", "--shortest", "--search", "--kind", "--as", "--bits", "--address",
-        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every", "--checksum", "--for", "--idle",
+        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name", "--table", "--every", "--checksum", "--for", "--idle", "--row", "--import",
     ],
     repeated: &["--answer"],
     without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete", "--mods", "--inside", "--packed"],

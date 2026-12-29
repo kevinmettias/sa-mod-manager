@@ -7,7 +7,7 @@ use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::hex;
 use crate::prelude::AppError;
 use crate::workspace::byte_files::ByteFile;
-use super::{AnnotatedField, BytesPanelState, BytesSide, named_places, place_of};
+use super::{AnnotatedField, BytesPanelState, BytesSide, named_places, place_of, places_and_lists};
 
 /// More differences than this are not listed.
 const MOST_DIFFERENCES: usize = 20_000;
@@ -148,7 +148,7 @@ impl BytesPanelState
         };
         let changes = taken_over(&compared.other.document, &differences, only.as_ref()).map_err(AppError::Usage)?;
         open.file.document.replace_all("Taken over", &changes).map_err(AppError::Usage)?;
-        open.fields = named_places(&open.file);
+        (open.fields, open.lists) = places_and_lists(&open.file);
         self.compare_again()?;
         return Ok(changes.len());
     }

@@ -1,5 +1,7 @@
 //! One field that a template found in the bytes.
 
+mod changing;
+
 use sa_mod_manager_byte_editing::source::ByteSource;
 use sa_mod_manager_byte_editing::values::ValueKind;
 use std::sync::Arc;

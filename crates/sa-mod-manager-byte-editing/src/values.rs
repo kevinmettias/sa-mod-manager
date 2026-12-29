@@ -74,6 +74,24 @@ impl ValueKind
         };
     }
 
+    /// The bytes that `text` stands for in a place of `length` bytes. After a text that is shorter come zeros.
+    ///
+    /// # Errors
+    /// When `text` is no such value, or has no room there.
+    pub fn encode_for(self, text: &str, length: usize) -> Result<Vec<u8>, String>
+    {
+        let mut bytes = self.encode(text)?;
+        if matches!(self, Self::Text(_)) && bytes.len() < length
+        {
+            bytes.resize(length, 0);
+        }
+        if bytes.len() != length
+        {
+            return Err(format!("`{text}` takes {} bytes, and the place has {length}", bytes.len()));
+        }
+        return Ok(bytes);
+    }
+
     /// What `bytes` say when they are of this kind.
     #[must_use]
     pub fn show(self, bytes: &[u8]) -> Option<String>

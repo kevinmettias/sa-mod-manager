@@ -1,7 +1,7 @@
 //! Following the saves that the game writes: the next one is opened by itself, beside what it was before.
 
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use eframe::egui;
 use crate::byte_editing::comparison::joined;
@@ -20,6 +20,8 @@ pub(crate) struct FollowedSaves
     pub(crate) count: usize,
     /// The places that change in every save, whatever is done in the game.
     pub(crate) ignored: Vec<Range<u64>>,
+    /// The copy of the save before the newest one.
+    before: Option<PathBuf>,
 }
 
 impl FollowedSaves
@@ -38,7 +40,7 @@ impl BytesPanelState
         let path = self.open.as_ref().map(|open| return open.file.path().to_path_buf());
         self.saves = match path.filter(|_| return is_wanted)
         {
-            Some(path) => Some(FollowedSaves { follower: SaveFollower::of(&path)?, looked: Instant::now(), count: 0, ignored: Vec::new() }),
+            Some(path) => Some(FollowedSaves { follower: SaveFollower::of(&path)?, looked: Instant::now(), count: 0, ignored: Vec::new(), before: None }),
             None => None,
         };
         if is_wanted
@@ -67,6 +69,7 @@ impl BytesPanelState
             return Ok(false);
         };
         saves.count = saves.count.saturating_add(1);
+        saves.before = Some(new.before.clone());
         let (saves, side, place) = (self.saves.take(), self.side, (self.cursor, self.anchor, self.first_row));
         let rule = self.open.as_ref().and_then(|open| return open.file.checksum_rule().copied());
         self.open(&new.path)?;
@@ -81,6 +84,14 @@ impl BytesPanelState
         self.compare_with(&new.before)?;
         self.side = if side == BytesSide::Values { side } else { BytesSide::Compared };
         return Ok(true);
+    }
+
+    /// Whether the open save is compared with the one before it, and not with a file that somebody chose.
+    pub(crate) fn is_beside_the_save_before(&self) -> bool
+    {
+        let compared = self.open.as_ref().and_then(|open| return open.compared.as_ref());
+        let before = self.saves.as_ref().and_then(|saves| return saves.before.as_ref());
+        return compared.zip(before).is_some_and(|(compared, before)| return compared.path == *before);
     }
 
     /// Leave the places out from now on that differ at the moment, as they change in every save.
