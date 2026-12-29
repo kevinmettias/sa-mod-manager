@@ -157,6 +157,9 @@ pub(super) struct AnchorSchema
     pub(super) id: String,
     pub(super) marker: String,
     pub(super) position: AnchorPosition,
+    /// A save need not have this part. What is placed by it is left out then.
+    #[serde(default)]
+    pub(super) optional: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

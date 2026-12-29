@@ -98,9 +98,21 @@ fn held_states(
     let total = category.items.len();
     let (states, verify_count) = match &category.state
     {
-        StateSpec::Count { field, in_order } =>
+        StateSpec::Count { field, in_order, order } =>
         {
             let count = stored_count(fields, field).map(|count| return count.min(total));
+            let ordered = order.as_ref().zip(count).and_then(|(order, count)| return order.done(fields, count, total));
+            if let Some(done) = ordered
+            {
+                return SaveStates {
+                    states: done.into_iter().map(Some).collect(),
+                    left_out: BTreeSet::new(),
+                    count,
+                    recorded: Recorded::ByItem,
+                    unknown_reason: None,
+                    not_counted: None,
+                };
+            }
             // No item done, or every item done, names them all in any order.
             if let Some(count) = count
                 && (*in_order || count == 0 || count == total)

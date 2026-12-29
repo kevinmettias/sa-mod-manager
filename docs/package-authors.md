@@ -153,7 +153,7 @@ do without:
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
 | `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
-| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter; `percent` in [`save-editor.toml`](#save-editortoml) |
+| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter; `percent` in [`save-editor.toml`](#save-editortoml); `optional` in a `[[format.anchor]]` of `save-layout.toml`, and `order` beside a `count_field` in `progress.toml` |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -1697,6 +1697,7 @@ An unknown field is an error in this file.
 | `encode` | codec id | – | The codec that encrypts it again. Needs `decode`. Without it nothing in a decoded save can be edited. |
 | `written_along` | list of field paths, one `*` for any characters | – | What the `encode` codec, or without `route` the module that edits the saves, changes by itself along with an edit, such as the game's own percentage. Any other field that changes without being asked for stops the edit. With `encode`, bytes that belong to no field are left to the codec, so name the fields as narrowly as the format allows. |
 | `[[format.anchor]] id`, `marker`, `position` | string, text, `after`/`before` | **required** in the table | A text in the file from which places are counted. Every occurrence is numbered from 0. If it is not in the file, that is an error. |
+| `[[format.anchor]] optional` | true/false | false | For a part that not every save has, such as the record of a script that runs for a while. Where the text, or the occurrence that a place asks for, is not there, the fields and arrays that are placed by it are left out. |
 | `[format.checksum]` | table | – | See below. |
 | `whole_when_same` | list of two field paths | – | Two fields with the same value in every save that is whole, for a save whose codec checks it: the checksum the save has and the one that was computed. Where they differ, or one is not in the save, the user reads that the save is damaged and cannot edit it. |
 | `size_in` | field path | – | The field in which the save says how long it is. For a save whose checksum does not notice a missing part, such as a plain sum of its bytes. With another length the save counts as damaged. |
@@ -1976,6 +1977,7 @@ codec for them with [`item_names`](#codec-operations).
 | `{ sum = ["stats.hats", "stats.shoes"], at_least = 500 }` | the fields come to so much together; two fields or more |
 | `{ any_of = [ { field = "a" }, { field = "b" } ] }` | one of these states holds; for what the save keeps in one of several places |
 | `{ count_field = "stats.relics", in_order = true }` | the count reaches the item. Without `in_order` only the number done is known, not which. |
+| `{ count_field = "stats.jobs", order = { array = "jobs.order", first = 1 } }` | the item is among the first ones of an order that the save has: the array holds the number of the item at each place, and the first item of the category has the number `first`, 0 if left out. In a save without the array, or where it names an item twice, only the number done is known. |
 
 A `where` can also have an `array` of its own, for games that keep the ids in one array and the state in
 another at the same positions. A form with `handles`, `first`, `into`, `generation` and `removed` reads the

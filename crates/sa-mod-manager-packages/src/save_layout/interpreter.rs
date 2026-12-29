@@ -42,7 +42,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
     };
     for field in &format.field
     {
-        if field.when.as_ref().is_some_and(|when| return !when.holds(&output.integers))
+        if !layout.has_part_of(&field.at) || field.when.as_ref().is_some_and(|when| return !when.holds(&output.integers))
         {
             continue;
         }
@@ -63,7 +63,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
     }
     for array in &format.array
     {
-        if array.when.as_ref().is_some_and(|when| return !when.holds(&output.integers))
+        if !layout.has_part_of(&array.at) || array.when.as_ref().is_some_and(|when| return !when.holds(&output.integers))
         {
             continue;
         }

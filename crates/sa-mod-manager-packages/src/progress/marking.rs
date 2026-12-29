@@ -303,9 +303,14 @@ impl<'a> MarkPlanner<'a>
         }
         let state = match &category.state
         {
-            StateSpec::Count { field, in_order } =>
+            StateSpec::Count { field, in_order, order } =>
             {
                 let count = self.integer(field)?;
+                let ordered = order.as_ref().and_then(|order| return order.done(&self.fields, usize::try_from(count).ok()?, category.items.len()));
+                if let Some(done) = ordered.and_then(|done| return done.get(index).copied())
+                {
+                    return Ok(done);
+                }
                 if !*in_order
                 {
                     return Err("the save stores only how many are done, not which".to_string());

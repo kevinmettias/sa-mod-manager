@@ -556,7 +556,7 @@ fn progress_refuses_contradictory_item_states()
     );
     refused(
         "items = { count = 1, id_format = \"{}\" }\nstate = { field = \"n\", in_order = true }",
-        "`in_order` belongs to a `count_field` state",
+        "`in_order` and `order` belong to a `count_field` state",
     );
     refused(
         "items = { count = 1, id_format = \"{}\" }\nstate = { count_field = \"n\", verify_count = \"n\" }",

@@ -16,14 +16,16 @@
 //!   handle no longer names a live element.
 //! - `{ any_of = [...] }`: done when any of the states in the list is.
 //! - `{ count_field }`: the save has only a count. With `in_order = true` the
-//!   items are numbered as they are done, so the first ones are done. `verify_count`
+//!   items are numbered as they are done, so the first ones are done. `order` names an array
+//!   of the save with the number of the item at each place, and the first of those are done.
+//!   Where a save does not have it, only the count is known. `verify_count`
 //!   beside another form names the save's own count, which checks and completes
 //!   the states.
 
 use crate::prelude::*;
 use super::element_state::{ElementSearch, ElementState};
 use super::save_fields::element_path;
-use super::state::{ConditionValue, ElementKey, HandleState, ItemState, StateCondition, StateSpec};
+use super::state::{ConditionValue, DoneOrder, ElementKey, HandleState, ItemState, StateCondition, StateSpec};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -36,6 +38,8 @@ pub(super) struct StateSchema
     /// The items of a `count_field` state are numbered in the order they are done.
     #[serde(default)]
     in_order: bool,
+    /// The save has the order in which the items of a `count_field` state are done.
+    order: Option<DoneOrder>,
     verify_count: Option<String>,
     equals: Option<ConditionValue>,
     at_least: Option<ConditionValue>,
@@ -97,14 +101,19 @@ pub(super) fn resolve_states(
         {
             return Err(invalid(category_id, "count_field state takes no other state keys"));
         }
+        if state.in_order && state.order.is_some()
+        {
+            return Err(invalid(category_id, "the items are done `in_order`, or in an `order` of the save, and not both"));
+        }
         return Ok(StateSpec::Count {
             field: non_empty(category_id, "count_field", count_field)?,
             in_order: state.in_order,
+            order: state.order.clone(),
         });
     }
-    if category_state.into_iter().chain(item_states.iter().flatten()).any(|state| return state.in_order)
+    if category_state.into_iter().chain(item_states.iter().flatten()).any(|state| return state.in_order || state.order.is_some())
     {
-        return Err(invalid(category_id, "`in_order` belongs to a `count_field` state"));
+        return Err(invalid(category_id, "`in_order` and `order` belong to a `count_field` state"));
     }
     let mut states = Vec::with_capacity(item_states.len());
     for (index, item_state) in item_states.iter().enumerate()

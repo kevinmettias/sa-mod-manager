@@ -16,6 +16,22 @@ id = "block"
 marker = "BLOCK"
 position = "after"
 
+# The records of two scripts that run while their job is open. A script begins its record with its
+# name, and its own variables begin 134 bytes after the first letter of that. The name stands in
+# other lists as well: that of the first is told apart by the zeros behind it, and the record of
+# the second is after the list of what is loaded.
+[[format.anchor]]
+id = "stevie"
+marker = "car_theft_texts\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+position = "before"
+optional = true
+
+[[format.anchor]]
+id = "exports"
+marker = "roman10p"
+position = "before"
+optional = true
+
 [format.checksum]
 algorithm = "sum32"
 store = { at = { anchor = "block", index = 31, plus = 4 }, type = "u32" }
@@ -3477,6 +3493,21 @@ when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -4833, add = [ { field = "stats.block_size", mul = 1 } ] }
 count = 219
 element = { type = "i32", category = "stats", description = "Statistic 253 and up, minus 253, of this number. The best result of each mission target stands among them, -1 before the mission is played.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "stevie.order"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "stevie", plus = 2194 }
+count = 30
+element = { type = "u32", category = "progress", description = "The car that Stevie asks for at this place, by its number in the script's list from the Banshee (0) to the Washington (29).", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "exports.order"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "exports", index = 1, plus = 2346 }
+count = 10
+stride = 12
+element = { type = "u32", category = "progress", description = "The car that is wanted at this place for the Exotic Exports, by its number from the Banshee (0) to the Sanchez (9).", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
 
 [[format.preset]]
 id = "health-armour"

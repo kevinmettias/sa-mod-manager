@@ -89,6 +89,20 @@ impl<'a> LayoutContext<'a>
         };
     }
 
+    /// Whether the save has the part that a place is counted from. Only an `optional` one can
+    /// be missing without an error.
+    pub(super) fn has_part_of(&self, place: &LocationSchema) -> bool
+    {
+        return match place
+        {
+            LocationSchema::Anchored { anchor, index, .. } if self.format.anchor.iter().any(|known| return known.id == *anchor && known.optional) =>
+            {
+                self.anchors.positions.get(anchor).is_some_and(|found| return found.len() > *index)
+            }
+            _ => true,
+        };
+    }
+
     pub(super) fn span_end(
         &self,
         anchor: &str,
@@ -204,6 +218,10 @@ fn resolve_anchors(format: &FormatSchema, bytes: &[u8]) -> Result<ResolvedAnchor
                 AnchorPosition::Before => start,
             };
             bases.push(offset);
+        }
+        if bases.is_empty() && anchor.optional
+        {
+            continue;
         }
         if bases.is_empty()
         {

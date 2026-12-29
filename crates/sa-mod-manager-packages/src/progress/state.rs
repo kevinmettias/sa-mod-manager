@@ -238,6 +238,8 @@ pub enum StateSpec
     {
         field: String,
         in_order: bool,
+        /// The save says in which order the items are done.
+        order: Option<DoneOrder>,
     },
     /// One state per item, in item order. `verify_count` names the save's own
     /// count of done items, which must agree with the states.
@@ -246,6 +248,37 @@ pub enum StateSpec
         states: Vec<ItemState>,
         verify_count: Option<String>,
     },
+}
+
+/// An array with the number of the item that comes first, second and so on, drawn anew for
+/// each playthrough. The first item of the category has the number `first`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DoneOrder
+{
+    pub array: String,
+    #[serde(default)]
+    pub first: i64,
+}
+
+impl DoneOrder
+{
+    /// Which items are done when the first `count` of the order are. None when the save does
+    /// not have the order, or what is there names an item twice.
+    pub(super) fn done(&self, fields: &SaveFields<'_>, count: usize, total: usize) -> Option<Vec<bool>>
+    {
+        let mut done: Vec<Option<bool>> = vec![None; total];
+        for place in 0..total
+        {
+            let number = fields.value(&element_path(&self.array, place, None))?.as_i64()?;
+            let state = done.get_mut(usize::try_from(number.checked_sub(self.first)?).ok()?)?;
+            if state.replace(place < count).is_some()
+            {
+                return None;
+            }
+        }
+        return done.into_iter().collect();
+    }
 }
 
 impl StateSpec

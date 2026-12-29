@@ -185,10 +185,10 @@ needed_for_game_percent = true
 adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
-mark = { never = "the save keeps how many cars are delivered, not which" }
-# The save says how many are delivered. Which ones it does not say: the order the
-# cars are wanted in is drawn anew each time and not saved.
-state = { count_field = "stats.exotic_exports_done" }
+mark = { never = "the job itself keeps its own count of the cars, in a place the editor does not know" }
+# The save says how many are delivered. The order is drawn once, by the script of the job. While
+# that runs, the save has it, with each car by its number. The items stand in that order.
+state = { count_field = "stats.exotic_exports_done", order = { array = "exports.order" } }
 item = [
     { id = "export-banshee", name = "Banshee" },
     { id = "export-cavalcade", name = "Cavalcade" },
@@ -524,8 +524,41 @@ adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the job itself keeps its own count of the cars, in a place the editor does not know" }
-items = { count = 30, id_format = "car_thefts-{:02}", name_format = "Car theft {n}" }
-state = { count_field = "stats.cars_sold_to_stevie", in_order = true }
+# The order is drawn once, by the script that sends Stevie's messages. While that runs, the save
+# has it, with each car by its number in the script's own list. The items stand in that list's order.
+state = { count_field = "stats.cars_sold_to_stevie", order = { array = "stevie.order" } }
+item = [
+    { id = "car_thefts-00", name = "Banshee" },
+    { id = "car_thefts-01", name = "Bobber" },
+    { id = "car_thefts-02", name = "Bobcat" },
+    { id = "car_thefts-03", name = "Buccaneer" },
+    { id = "car_thefts-04", name = "Comet" },
+    { id = "car_thefts-05", name = "Cavalcade" },
+    { id = "car_thefts-06", name = "Cognoscenti" },
+    { id = "car_thefts-07", name = "Coquette" },
+    { id = "car_thefts-08", name = "DF8-90" },
+    { id = "car_thefts-09", name = "Dilettante" },
+    { id = "car_thefts-10", name = "Dukes" },
+    { id = "car_thefts-11", name = "Contender" },
+    { id = "car_thefts-12", name = "Faggio" },
+    { id = "car_thefts-13", name = "Infernus" },
+    { id = "car_thefts-14", name = "Intruder" },
+    { id = "car_thefts-15", name = "Manana" },
+    { id = "car_thefts-16", name = "Huntley Sport" },
+    { id = "car_thefts-17", name = "Moonbeam" },
+    { id = "car_thefts-18", name = "NRG 900" },
+    { id = "car_thefts-19", name = "Patriot" },
+    { id = "car_thefts-20", name = "PMP 600" },
+    { id = "car_thefts-21", name = "Rancher" },
+    { id = "car_thefts-22", name = "Rebla" },
+    { id = "car_thefts-23", name = "Sabre GT" },
+    { id = "car_thefts-24", name = "Sentinel" },
+    { id = "car_thefts-25", name = "Sultan" },
+    { id = "car_thefts-26", name = "Super GT" },
+    { id = "car_thefts-27", name = "Turismo" },
+    { id = "car_thefts-28", name = "Voodoo" },
+    { id = "car_thefts-29", name = "Washington" },
+]
 
 [[category]]
 id = "unique_stunt_jumps"

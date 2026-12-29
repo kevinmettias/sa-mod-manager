@@ -236,6 +236,30 @@ item = [
 }
 
 #[test]
+fn progress_names_the_items_done_when_the_save_has_their_order()
+{
+    let layout = SEARCHED_LAYOUT.replace("path = \"found\"\nat = 36\ncount = { field = \"found_count\" }", "path = \"order\"\nat = 36\ncount = 4");
+    let jobs = |state: &str, order: [u32; 4], done: u32| {
+        let text = format!("[[category]]\nid = \"c\"\nname = \"C\"\nitems = {{ count = 4, id_format = \"{{}}\" }}\nstate = {{ {state} }}\n");
+        let words: Vec<u32> = [vec![done], vec![0; 8], order.to_vec()].concat();
+        let mut bytes: Vec<u8> = words.iter().flat_map(|word| return word.to_le_bytes()).collect();
+        bytes.resize(64, 0);
+        let layout = parse_save_layout(&layout).expect("the layout");
+        let read = layout.match_file("save.searched", 64).expect("it matches").interpret(&bytes).expect("the save");
+        let progress = parse_progress(&text).expect("the checklist");
+        return category_named(&evaluate_progress(&progress, &read, &ManualMarks::default()), "c").clone();
+    };
+    let ordered = "count_field = \"found_count\", order = { array = \"order\", first = 1 }";
+    let two = jobs(ordered, [3, 1, 4, 2], 2);
+    assert_eq!(two.item_states, vec![Some(true), Some(false), Some(true), Some(false)]);
+    assert_eq!((two.done, two.missing, two.unknown), (2, 2, 0));
+    let spoiled = jobs(ordered, [3, 3, 4, 2], 2);
+    assert_eq!(spoiled.item_states, vec![None; 4], "an order that names a job twice is none");
+    assert_eq!((spoiled.done, spoiled.missing), (2, 2), "how many are done is still known");
+    assert_eq!(jobs(ordered, [0; 4], 4).item_states, vec![Some(true); 4], "with all of them done no order is needed");
+}
+
+#[test]
 fn progress_counts_numbered_items_off_in_order_when_the_data_says_so()
 {
     let deliveries = |state: &str| {

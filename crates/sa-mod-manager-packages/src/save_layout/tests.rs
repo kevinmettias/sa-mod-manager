@@ -614,6 +614,52 @@ element = { fields = [ { path = "low", at = 0, type = "u8" }, { path = "high", a
     assert!(empty.contains("nothing in the file is marked `BLK` as the part `block` is, so it was cut off or is damaged"), "{empty}");
 }
 
+#[test]
+fn a_part_that_a_save_need_not_have_takes_only_its_own_fields_along()
+{
+    let layout = parse_layout(
+        r#"
+[[format]]
+id = "scripts"
+match = { size = 16 }
+endian = "little"
+
+[[format.anchor]]
+id = "job"
+marker = "JOB\u0000"
+position = "before"
+optional = true
+
+[[format.field]]
+path = "money"
+at = 0
+type = "u8"
+
+[[format.field]]
+path = "job.step"
+at = { anchor = "job", index = 1, plus = 4 }
+type = "u8"
+
+[[format.array]]
+path = "job.order"
+at = { anchor = "job", index = 1, plus = 5 }
+count = 2
+element = { type = "u8" }
+"#,
+    );
+    let read = |bytes: &[u8]| {
+        let format = layout.match_file("save", 16).expect("format matches");
+        let read = format.interpret(bytes).expect("a save with or without the job");
+        return read.fields.iter().map(|field| return format!("{} {}", field.path, field.value)).collect::<Vec<_>>();
+    };
+    let mut bytes = vec![7u8; 16];
+    assert_eq!(read(&bytes), ["money 7"]);
+    write_test_bytes(&mut bytes, 2, b"JOB\0");
+    assert_eq!(read(&bytes), ["money 7"], "the first is another list with that name");
+    write_test_bytes(&mut bytes, 7, b"JOB\0\x03\x01\x00");
+    assert_eq!(read(&bytes), ["money 7", "job.step 3", "job.order[0] 1", "job.order[1] 0"]);
+}
+
 
 fn write_test_bytes(bytes: &mut [u8], offset: usize, data: &[u8])
 {
