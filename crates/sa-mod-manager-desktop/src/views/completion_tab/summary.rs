@@ -9,7 +9,7 @@ use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SincePanelState};
 use super::super::page_parts::thousands;
-use super::gain_bar::{gain_bar, parts_of};
+use super::gain_bar::{gain_bar, most_of_the_rest, parts_of};
 use super::group_cards::GroupSign;
 use super::item_row::ItemRow;
 use super::look_of;
@@ -201,6 +201,16 @@ pub(super) fn game_percentage(ui: &mut egui::Ui, checklist: &Checklist) -> Optio
     }).inner;
 }
 
+/// Below that bar, where there is room for it: the categories with most of what is missing.
+fn rest_of_percentage(ui: &mut egui::Ui, checklist: &Checklist)
+{
+    let parts = parts_of(checklist).filter(|_| return checklist.report.game_percent.is_some());
+    if let Some(words) = parts.and_then(|parts| return most_of_the_rest(&parts))
+    {
+        ui.label(theme::muted(ui, words)).explained(&hints::story::GAIN_REST);
+    }
+}
+
 /// The count that the headline does not tell, where there are two.
 fn other_count(checklist: &Checklist, headline: &Headline) -> Option<Figure>
 {
@@ -223,6 +233,7 @@ fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist, headline: &Headline, s
 {
     ui.add_space(6.0);
     let category = game_percentage(ui, checklist);
+    rest_of_percentage(ui, checklist);
     if checklist.report.game_percent.is_some()
     {
         time_left_line(ui, &checklist.report, sessions);

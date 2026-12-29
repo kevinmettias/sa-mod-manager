@@ -35,6 +35,21 @@ pub(super) fn parts_of(checklist: &Checklist) -> Option<Vec<GainPart<'_>>>
     return Some(parts.collect());
 }
 
+/// So many categories are named below the bar, and less than this is not worth a name.
+const NAMED: usize = 2;
+const LEAST_NAMED: f64 = 1.0;
+
+/// Where most of the rest lies: `Most of the rest: Races 12.4%, Schools 8.1%`. `None` where
+/// hardly anything is left.
+pub(super) fn most_of_the_rest(parts: &[GainPart<'_>]) -> Option<String>
+{
+    let mut left: Vec<(&str, f64)> = parts.iter().map(|part| return (part.name, part.gain.percent - part.gain.reached)).collect();
+    left.retain(|(_, percent)| return *percent >= LEAST_NAMED);
+    left.sort_by(|one, other| return other.1.total_cmp(&one.1));
+    let named: Vec<String> = left.iter().take(NAMED).map(|(name, percent)| return format!("{name} {percent:.1}%")).collect();
+    return (!named.is_empty()).then(|| return format!("Most of the rest: {}", named.join(", ")));
+}
+
 /// Where parts that add so much stand between `left` and `right`, each as its two sides.
 fn sides_of(percents: &[f64], [left, right]: [f32; 2]) -> Vec<[f32; 2]>
 {
@@ -103,6 +118,17 @@ pub(super) fn gain_bar(ui: &mut egui::Ui, parts: &[GainPart<'_>]) -> Option<Stri
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn the_categories_with_most_of_the_rest_are_named()
+    {
+        let part = |name: &'static str, percent: f64, reached: f64| {
+            return GainPart { category: name, name, gain: GameGain { percent, reached, next: None } };
+        };
+        let parts = [part("Missions", 40.0, 38.0), part("Races", 20.0, 4.0), part("Schools", 10.0, 2.5), part("Tags", 30.0, 30.0)];
+        assert_eq!(most_of_the_rest(&parts).as_deref(), Some("Most of the rest: Races 16.0%, Schools 7.5%"));
+        assert_eq!(most_of_the_rest(&[part("Tags", 30.0, 29.5)]), None);
+    }
 
     #[test]
     fn each_part_is_as_wide_as_what_it_adds()

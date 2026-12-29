@@ -36,6 +36,11 @@ hints! {
         why: "A wide part with little green is where most of the missing percentage lies.",
         when: "When the percentage hardly moves and you wonder what would move it.",
     }
+    GAIN_REST = "Most of the rest" {
+        what: "The categories in which most of the missing percentage lies, and how much of the game's 100% is still to be had in each. They are the widest grey parts of the bar.",
+        why: "You see at once which kind of thing will bring you closer to 100%, whether it can be done now or later.",
+        when: "When you plan more than one evening.",
+    }
     GAIN_PART = "A category in the bar" {
         what: "One category of the bar that makes up the game's 100%. Its width is what all of it adds, the green in it is what you have of that. A click lists what is left of this category.",
         why: "It shows whether finishing this category is worth much to the percentage.",

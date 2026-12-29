@@ -299,7 +299,7 @@ fn a_link_waits_for_the_map_and_clears_what_would_hide_its_marker()
     assert!(panel.notice.as_ref().is_some_and(|notice| return notice.contains("no position")), "{:?}", panel.notice);
     panel.follow_link("demo:jumps:jump-9".to_string());
     panel.open_link();
-    assert!(panel.notice.as_ref().is_some_and(|notice| return notice.contains("has no place on this map")), "{:?}", panel.notice);
+    assert!(panel.notice.as_ref().is_some_and(|notice| return notice.contains("no known place")), "{:?}", panel.notice);
 }
 
 #[test]

@@ -6045,3 +6045,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   opens: that name was in the line before. "+4" stands for other things that have to be done as well. Who gives a mission
   and where it begins have columns of their own again.
 - What opens sooner stands first among what comes later, unless the list goes by the distance.
+
+### 2026-12-29 — the bar of the game's 100% says where the rest is
+
+- Below "Where it comes from" stand the two categories with most of the missing percentage: "Most of the rest: Activity
+  levels 22.8%, Missions 14.3%". The parts of the bar had their names only under the pointer.
+- When the map is asked for something without a known place it says so, and not that it "has no place on this map".
